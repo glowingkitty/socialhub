@@ -57,7 +57,7 @@ struct ChatScreen: View {
                             MessageSecondaryClick { point in
                                 guard let log = anchors[MessageBubbleBounds.log], proxy[log].contains(point),
                                       let message = chat.messages.first(where: { message in
-                                    message.upload == nil && anchors[message.id].map { proxy[$0].contains(point) } == true
+                                    anchors[message.id].map { proxy[$0].contains(point) } == true
                                 }) else { return false }
                                 controls = .actions(message.id)
                                 return true
@@ -670,7 +670,12 @@ struct ChatMessageLog: View {
                     if conversation.messages.isEmpty {
                         welcome
                     }
+                    let notice = model.voiceTranscriptionNotice(in: conversation.id)
+                    let firstAfterNotice = notice.flatMap { date in
+                        conversation.messages.first(where: { ($0.sentAt ?? .distantPast) >= date })?.id
+                    }
                     ForEach(conversation.messages) { message in
+                        if message.id == firstAfterNotice { voiceTranscriptionNote }
                         if message.call != nil {
                             CallLineView(message: message)
                                 // The same spacing as message bubbles (Marco, 6 Dec 2026; web `.call-line` margin).
@@ -702,6 +707,7 @@ struct ChatMessageLog: View {
                                 .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
                     }
+                    if notice != nil && firstAfterNotice == nil { voiceTranscriptionNote }
                     Color.clear.frame(height: 1).id(Self.bottomId)
                 }
                 .padding(.horizontal, sidePadding)
@@ -862,7 +868,7 @@ struct ChatMessageLog: View {
             }
             // Where an own message is (docs/specs/chat-sending.md; web MessageStatus). Photos,
             // videos and files show their progress and retry in the grid.
-            if own, model.guest.isLive, selection == nil {
+            if own, model.guest.isLive || AppModel.chatMessageStateFixture != nil, selection == nil {
                 let phase = message.upload?.phase
                 if phase == .failed, message.media?.isEmpty ?? true {
                     MessageStatusLine(state: .failed, reason: message.upload?.error) { model.retryLive(message.id, in: conversation.id) }
@@ -879,13 +885,26 @@ struct ChatMessageLog: View {
             ? theme.accentSoft : Color.clear))
         .simultaneousGesture(TapGesture().onEnded { if selection != nil { onSelect(message.id) } })
         .onLongPressGesture(minimumDuration: 0.44) {
-            if selection == nil && message.upload == nil { showActions(message) }
+            if selection == nil { showActions(message) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-message-row-\(message.id)")
         .accessibilityAction(named: Text("Message actions")) {
-            if selection == nil && message.upload == nil { showActions(message) }
+            if selection == nil { showActions(message) }
         }
+    }
+
+    private var voiceTranscriptionNote: some View {
+        Text("🔒 Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent.")
+            .font(.lexend(11.5))
+            .foregroundStyle(theme.muted)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12.8).padding(.vertical, 5.6)
+            .background(RoundedRectangle(cornerRadius: 16).fill(theme.surfaceSoft))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6.4)
+            .accessibilityIdentifier("voice-transcription-notice")
+            .blur(radius: focusedMessage == nil ? 0 : 7)
     }
 
     /// A group member's name or photo: their regular profile, as Group info opens it (web
@@ -1028,7 +1047,7 @@ struct MessageBubble: View {
             if message.details?.forwarded == true {
                 GridRow { Text("Forwarded").font(.lexend(11)).foregroundStyle(theme.muted).padding(.bottom, 4) }
             }
-            if message.details?.replyTo != nil {
+            if message.details?.deleted != true, message.details?.replyTo != nil {
                 GridRow { ChatMessageQuote(original: quote, jump: jump).padding(.bottom, 4) }
             }
             if let expiry = message.details?.expiry, expiry.status != .opened, message.upload == nil {
@@ -1058,7 +1077,18 @@ struct MessageBubble: View {
                         .padding(.bottom, 2)
                 }
             }
-            if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
+            if message.details?.deleted == true {
+                GridRow {
+                    Text("🗑 This message was deleted").font(.lexend(16)).italic()
+                        .foregroundStyle(theme.ink.opacity(0.75))
+                        .accessibilityIdentifier("deleted-message")
+                }
+            } else if let attachment = message.attachment {
+                GridRow {
+                    Text(message.text.isEmpty ? "File: \(attachment)" : "\(message.text)\nFile: \(attachment)")
+                        .font(.lexend(16)).foregroundStyle(theme.ink)
+                }
+            } else if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
 
                 GridRow {
                     if let linkAddress {

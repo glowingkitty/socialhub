@@ -48,7 +48,7 @@ final class VoiceSession {
     @ObservationIgnored var notify: (String) -> Void = { _ in }
     /// A recording became sendable (Stop, or a draft restored): the sender's device transcribes it
     /// at once (TranscriptStore.beginSender; docs/specs/voice-transcription.md "C").
-    @ObservationIgnored var onRecorded: (ChatFileUpload) -> Void = { _ in }
+    @ObservationIgnored var onRecorded: (String, ChatFileUpload) -> Void = { _, _ in }
     let folder: URL
     private let synthetic: Bool
 
@@ -186,7 +186,7 @@ final class VoiceSession {
             endLive()
             let preview = Preview(upload: upload, recovered: false)
             previews[current.chatId] = preview
-            onRecorded(upload)
+            onRecorded(current.chatId, upload)
             writeMeta(.init(chatId: current.chatId, title: current.title, complete: true, elapsed: upload.duration ?? current.elapsed))
             return preview
         } catch {
@@ -225,7 +225,7 @@ final class VoiceSession {
                 let upload = try await Task.detached { try VoiceRecorder.prepare(audio, fallback: meta.elapsed) }.value
                 guard live?.chatId != chatId, previews[chatId] == nil else { return }
                 previews[chatId] = Preview(upload: upload, recovered: !meta.complete)
-                onRecorded(upload)
+                onRecorded(chatId, upload)
             } catch {
                 dropDraft(chatId)
                 notify(VoiceSessionLogic.unrecoverable)

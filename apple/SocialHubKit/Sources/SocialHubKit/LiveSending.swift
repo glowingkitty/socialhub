@@ -51,6 +51,21 @@ extension LiveSession {
         try await deliver(id)
     }
 
+    /// Remove platform retries before asking the shared core to drop its durable send.
+    @discardableResult
+    public func cancelSend(_ id: String, in chatId: String) async throws -> Bool {
+        pendingSends.removeAll { $0.chatId == chatId && $0.message.id == id }
+        queuedSends[chatId]?.removeAll { $0.id == id }
+        if queuedSends[chatId]?.isEmpty == true { queuedSends[chatId] = nil }
+        let result = try await call("chat_cancel_send", ["id": .string(chatId), "message": .string(id)])
+        let cancelled = result["cancelled"].bool == true
+        if let index = chats.firstIndex(where: { $0.id == chatId }) {
+            chats[index].messages.removeAll { $0.id == id && $0.upload != nil }
+        }
+        onChange?()
+        return cancelled
+    }
+
     /// The local state of a message on its way (both the list and the chat's copy).
     func setUpload(_ id: String, _ upload: MessageUpload?) {
         if let at = pendingSends.firstIndex(where: { $0.message.id == id }) { pendingSends[at].message.upload = upload }
@@ -79,6 +94,7 @@ extension LiveSession {
             try await call("chat_send", args, bytes: pending.file?.bytes)
         } catch let error as CoreError where pending.file == nil && pending.sticker == nil
                     && error.raw.contains("device_enrollment_pending") {
+            guard pendingSends.contains(where: { $0.message.id == id }) else { return }
             // Not an error for the person: it goes out (same id) once this device was added.
             pendingSends.removeAll { $0.message.id == id }
             if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].messages.removeAll { $0.id == id } }
@@ -86,6 +102,7 @@ extension LiveSession {
                       mentions: pending.mentions, id: id)
             return
         } catch {
+            guard pendingSends.contains(where: { $0.message.id == id }) else { return }
             setUpload(id, MessageUpload(phase: .failed, error: CoreErrors.message(error, fallback: "Couldn’t send the message.")))
             throw error
         }

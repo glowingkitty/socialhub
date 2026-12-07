@@ -379,11 +379,29 @@ final class TranscriptStore {
     @ObservationIgnored private var failed: Set<String> = []
     private let demoKey = "demo-transcripts"
 
+    private static let noticesKey = "voice-transcription-notices"
+    private var notices: [String: [String: Date]] =
+        UserDefaults.standard.dictionary(forKey: TranscriptStore.noticesKey) as? [String: [String: Date]] ?? [:]
+
+    func notice(in chatId: String, owner: String) -> Date? { notices[owner]?[chatId] }
+
+    private func recordNotice(in chatId: String, owner: String) {
+        guard notices[owner] == nil else { return }
+        notices[owner] = [chatId: Date()]
+        UserDefaults.standard.set(notices, forKey: Self.noticesKey)
+    }
+
+    func clearNotices() {
+        notices = [:]
+        UserDefaults.standard.removeObject(forKey: Self.noticesKey)
+    }
+
     private struct Request {
         var chatId: String
         var message: Message
         var index: Int
         var live: LiveSession?
+        var owner: String
         var audio: @MainActor () async throws -> URL
     }
     @ObservationIgnored private var queue: [(key: String, request: Request)] = []
@@ -414,11 +432,11 @@ final class TranscriptStore {
     // MARK: Receiver fallback
 
     /// Queue a received voice message without a transcript (see the seam at the top).
-    func ensure(chatId: String, message: Message, index: Int, live: LiveSession?, audio: @escaping @MainActor () async throws -> URL) {
+    func ensure(chatId: String, message: Message, index: Int, live: LiveSession?, owner: String, audio: @escaping @MainActor () async throws -> URL) {
         let key = Self.key(message.id, index)
         guard TranscriptLookup.needsFallback(message: message, index: index, saved: saved), !busy.contains(key), !failed.contains(key),
               !queue.contains(where: { $0.key == key }) else { return }
-        queue.append((key, Request(chatId: chatId, message: message, index: index, live: live, audio: audio)))
+        queue.append((key, Request(chatId: chatId, message: message, index: index, live: live, owner: owner, audio: audio)))
         pump()
     }
 
@@ -446,6 +464,7 @@ final class TranscriptStore {
             defer { try? FileManager.default.removeItem(at: audio) }
             var language: String?
             let text = try await TranscriptionLogic.run(message: request.message, audio: audio, model: speech) { text, detected in
+                self.recordNotice(in: request.chatId, owner: request.owner)
                 language = TranscriptionLanguage.tag(detected: detected)
                 if let live = request.live {
                     try await live.saveTranscript(request.chatId, message: request.message.id, index: request.index, text: text, language: language)
@@ -477,7 +496,7 @@ final class TranscriptStore {
     }
 
     /// Stop ended a recording: transcribe it now, off the main thread (SenderTranscriptRule).
-    func beginSender(_ upload: ChatFileUpload) {
+    func beginSender(_ upload: ChatFileUpload, in chatId: String, owner: String) {
         guard upload.kind == .audio, upload.transcript == nil,
               SenderTranscriptRule.shouldTranscribe(SpeechModelStore.shared.state), let speech = SpeechModelStore.shared.speech else { return }
         let data = upload.data
@@ -496,6 +515,7 @@ final class TranscriptStore {
             await MainActor.run {
                 TranscriptStore.shared.jobs[key]?.done = true
                 TranscriptStore.shared.jobs[key]?.result = transcript
+                if transcript != nil { TranscriptStore.shared.recordNotice(in: chatId, owner: owner) }
             }
         }
     }

@@ -322,6 +322,7 @@ final class AppModel: DemoStateHolder {
         // On-device voice transcripts: the model (downloaded automatically) and the sender's
         // transcription after Stop (Features/Chats/AppModel+Transcripts.swift).
         startTranscription()
+        seedChatMessageState()
     }
 
     var contactPhotoRevision = 0

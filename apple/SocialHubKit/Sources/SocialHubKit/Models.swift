@@ -464,6 +464,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var system: GroupEvent?
     /// Photos and videos (ChatMediaLogic.swift).
     public var media: [ChatMedia]?
+    /// Name of a legacy encrypted file attachment.
+    public var attachment: String?
     /// Only on the sender's device while sending.
     public var upload: MessageUpload?
     /// A call's history line ("Voice call · 4:12"; Calls.swift).

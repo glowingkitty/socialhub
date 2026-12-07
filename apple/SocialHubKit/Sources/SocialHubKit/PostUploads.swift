@@ -209,11 +209,11 @@ public final class PostUploadQueue {
         for listener in listeners.values { listener() }
     }
 
-    private func drop(_ entry: Entry) {
+    private func drop(_ entry: Entry, localOnly: Bool = false) {
         guard let handle = entry.handle else { return }
         entry.handle = nil
         let core = self.core
-        Task { _ = try? await core("media_discard", ["handle": .string(handle)], nil) }
+        Task { _ = try? await core(localOnly ? "media_forget" : "media_discard", ["handle": .string(handle)], nil) }
     }
 
     private func read(_ item: PreparedPostMedia, _ part: PreparedPart) async throws -> Data {
@@ -347,11 +347,11 @@ public final class PostUploadQueue {
     }
 
     /// Cancel and delete one upload.
-    public func discard(_ id: String) {
+    public func discard(_ id: String, localOnly: Bool = false) {
         guard let entry = entries.removeValue(forKey: id) else { return }
         entry.cancelled = true
         entry.aiTimer?.cancel()
-        if entry.state.phase != .uploading { drop(entry) }
+        if entry.state.phase != .uploading { drop(entry, localOnly: localOnly) }
         emit()
     }
 

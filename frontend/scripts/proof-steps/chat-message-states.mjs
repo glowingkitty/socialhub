@@ -43,4 +43,23 @@ export default async function steps(page, { caption, checkpoint, device }) {
   await page.waitForTimeout(1500);
   await action.click();
   await expect(page.locator("body")).toHaveAttribute("data-action", "delete:");
+
+  await page.goto(`${base}/#chats`);
+  await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+  const log = page.getByRole("log", { name: "Messages" });
+  await expect(log).toBeVisible();
+  const original = "Workshop starts at six.";
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill(original);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const sent = log.locator(".chat-message-row").filter({ hasText: original });
+  await expect(sent).toBeVisible();
+  await sent.press("Shift+F10");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete messages" });
+  caption("Deleting a sent message for everyone replaces its text in this conversation.");
+  await dialog.getByRole("button", { name: "Delete for everyone" }).click();
+  await expect(log.locator(".deleted-message").last()).toContainText("This message was deleted");
+  await expect(log.getByText(original, { exact: true })).toHaveCount(0);
+  await checkpoint("conversation-deleted");
+
 }

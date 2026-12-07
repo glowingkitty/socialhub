@@ -14,13 +14,21 @@ extension AppModel {
     /// `.downloading(share)` (show the note with a progress bar), `.ready` or `.unavailable(reason)`.
     var transcriptionModelState: TranscriptionModelState { SpeechModelStore.shared.state }
 
+    private var transcriptionOwner: String {
+        guest.live?.status?.accountId ?? guest.live?.status?.deviceId ?? "demo"
+    }
+
+    func voiceTranscriptionNotice(in chatId: String) -> Date? {
+        TranscriptStore.shared.notice(in: chatId, owner: transcriptionOwner)
+    }
+
     /// Call when a voice message appears: a received one without a transcript is transcribed on
     /// this device automatically (queued until the model is ready) and saved encrypted for the
     /// account (a guest's stays on this device).
     func ensureTranscript(for message: Message, index: Int) {
         guard TranscriptLookup.needsFallback(message: message, index: index, saved: TranscriptStore.shared.saved),
               let chat = state.conversations.first(where: { chat in chat.messages.contains { $0.id == message.id } }) else { return }
-        TranscriptStore.shared.ensure(chatId: chat.id, message: message, index: index, live: guest.live) { [weak self] in
+        TranscriptStore.shared.ensure(chatId: chat.id, message: message, index: index, live: guest.live, owner: transcriptionOwner) { [weak self] in
             guard let self else { throw CancellationError() }
             let data = try await self.chatMediaData(chat, message, index: index, part: .full)
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(message.id)-\(index)-\(UUID().uuidString).m4a")
@@ -32,8 +40,14 @@ extension AppModel {
     /// Launch: the model check or automatic download, and the sender's transcription after Stop.
     func startTranscription() {
         SpeechModelStore.shared.prepare()
-        voice.onRecorded = { upload in TranscriptStore.shared.beginSender(upload) }
+        voice.onRecorded = { [weak self] chatId, upload in
+            guard let self else { return }
+            TranscriptStore.shared.beginSender(upload, in: chatId, owner: self.transcriptionOwner)
+        }
         if Self.transcriptFixtureRequested { seedTranscriptFixture() }
+        if Self.transcriptFixtureRequested && ProcessInfo.processInfo.arguments.contains("-SHResetVoiceNotice") {
+            TranscriptStore.shared.clearNotices()
+        }
     }
 
     static var transcriptFixtureRequested: Bool { ProcessInfo.processInfo.arguments.contains("-SHTestTranscriber") }

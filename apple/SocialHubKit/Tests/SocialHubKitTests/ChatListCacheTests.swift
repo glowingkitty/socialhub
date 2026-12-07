@@ -86,6 +86,26 @@ final class ChatListCacheTests: XCTestCase {
         XCTAssertNil(session.chat("c1")?.previewPending)
     }
 
+    func testEncryptedListSnapshotKeepsMediaKindAndDeletedFlag() async throws {
+        let session = try await signedIn()
+        seed()
+        bridge.messages["c1"] = [
+            ["id": "photo", "text": "Look at this", "created_at": "2026-12-05T19:00:00Z",
+             "media": [["kind": "image", "width": 4, "height": 3]]]
+        ]
+        bridge.messages["g1"] = [
+            ["id": "deleted", "text": "This message was deleted", "created_at": "2026-12-05T18:00:00Z", "deleted": true]
+        ]
+        try await session.refreshChats()
+        await waitUntil { session.chats.allSatisfy { !$0.messages.isEmpty } }
+        let snapshot = try XCTUnwrap(session.chatListSnapshot(conversations: []))
+        let decoded = try XCTUnwrap(ChatListSnapshot.decoded(snapshot.encoded()))
+        let chats = try XCTUnwrap(makeSession().restoreChatList(decoded, expectedAccount: "me1"))
+        let previews = Dictionary(uniqueKeysWithValues: chats.map { ($0.id, ChatList.preview($0)) })
+        XCTAssertEqual(previews["c1"], "📷 Look at this")
+        XCTAssertEqual(previews["g1"], "🗑 Message deleted")
+    }
+
     func testSnapshotRoundTripRestoresRowsBeforeTheCoreAnswers() async throws {
         let session = try await signedIn()
         seed()

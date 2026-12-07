@@ -1366,7 +1366,7 @@ public final class LiveSession {
                 self.person($0)?.name ?? "Someone"
             }
         } else {
-            text = message.attachment.map { "Sent \($0)" } ?? message.text
+            text = GroupChats.preview(message.asMessage(), name: { self.person($0)?.name ?? "Someone" })
         }
         // One-to-one chats show the sender's picture; groups the glyph.
         return (sender, text, message.authorId == "me", found.group == nil ? message.authorId : nil)
@@ -1391,10 +1391,13 @@ public final class LiveSession {
     public func sendMedia(_ chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
                           files: PostDraftFiles, attachments: [ChatFileUpload] = [],
                           expiry: ChatMediaPolicy? = nil, replyTo: String? = nil,
+                          messageId: String? = nil, onSubmit: @MainActor () -> Void = {},
                           progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
+        try Task.checkCancellation()
         if items.isEmpty {
-            return try await sendFiles(chatId, text: text, attachments: attachments, before: [], replyTo: replyTo, progress: progress)
+            return try await sendFiles(chatId, text: text, attachments: attachments, before: [], replyTo: replyTo,
+                                       messageId: messageId, onSubmit: onSubmit, progress: progress)
         }
         let queue = chatUploads[chatId] ?? PostUploadQueue(files: files, core: { [client] op, args, bytes in
             try await client.call(op, args, bytes: bytes)
@@ -1404,6 +1407,7 @@ public final class LiveSession {
         let handles = try await queue.ready(prepared) { stage in
             if case let .uploading(done, total, _, _) = stage { progress(done, total) }
         }
+        try Task.checkCancellation()
         var media: [JSONValue] = []
         for (index, item) in items.enumerated() {
             var entry: [String: JSONValue] = ["handle": .string(handles[index]), "kind": .string(item.0.kind.rawValue),
@@ -1415,12 +1419,15 @@ public final class LiveSession {
         }
         if !attachments.isEmpty {
             // Voice messages and files go in the same message, after the photos and videos.
-            let id = try await sendFiles(chatId, text: text, attachments: attachments, before: media, replyTo: replyTo, progress: progress)
+            let id = try await sendFiles(chatId, text: text, attachments: attachments, before: media, replyTo: replyTo,
+                                         messageId: messageId, onSubmit: onSubmit, progress: progress)
             queue.consumed(prepared.map(\.id))
             return id
         }
+        onSubmit()
         let sent = try await call("chat_send_media", [
             "id": .string(chatId), "text": .string(text), "media": .array(media),
+            "message_id": messageId.map(JSONValue.string) ?? .null,
             "expiry": expiry?.wire ?? .null, "reply_to": replyTo.map(JSONValue.string) ?? .null,
         ])
         queue.consumed(prepared.map(\.id))
@@ -1430,27 +1437,48 @@ public final class LiveSession {
         return sent["id"].text ?? ""
     }
 
+    /// Release queued visual uploads. Submitted media could belong to an accepted message.
+    public func discardChatDrafts(_ ids: [String], in chatId: String, submitted: Bool) {
+        for id in ids { chatUploads[chatId]?.discard(id, localOnly: submitted) }
+    }
+
     // MARK: Voice messages and files (docs/specs/chat-files.md; web chat-files.ts, real.ts)
 
     /// Upload voice messages and files as `chat_file` objects (encrypted chunks, resumable, with
     /// progress), then send one message with them after `before` (photos and videos already up).
     func sendFiles(_ chatId: String, text: String, attachments: [ChatFileUpload], before: [JSONValue], replyTo: String? = nil,
+                   messageId: String?, onSubmit: @MainActor () -> Void,
                    progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
         var media = before
+        var handles: [String] = []
+        var submitted = false
+        var sentSuccessfully = false
+        defer {
+            if !sentSuccessfully, !handles.isEmpty {
+                Task {
+                    for handle in handles {
+                        _ = try? await call(submitted ? "media_forget" : "media_discard", ["handle": .string(handle)])
+                    }
+                }
+            }
+        }
         let total = attachments.reduce(0) { $0 + ChatFilesLogic.chunks($1.data.count) }
         var finished = 0
         for item in attachments {
+            try Task.checkCancellation()
             try ChatFilesLogic.check(item)
             let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true)], bytes: item.data)
             guard let handle = begun["handle"].text else { throw CoreError("unknown_media") }
+            handles.append(handle)
             var done = 0
             var attempts = 0
             while true {
+                try Task.checkCancellation()
                 do {
                     let part = try await call("media_upload_part", ["handle": .string(handle), "first": .number(Double(done)), "count": .number(2)])
                     done = part["done"].int ?? done
-                    await progress(finished + done, total)
+                    progress(finished + done, total)
                     if part["complete"].bool == true { break }
                     attempts = 0
                 } catch where attempts < 3 {
@@ -1462,10 +1490,15 @@ public final class LiveSession {
             finished += ChatFilesLogic.chunks(item.data.count)
             media.append(item.json(handle: handle))
         }
+        try Task.checkCancellation()
+        submitted = true
+        onSubmit()
         let sent = try await call("chat_send_media", [
             "id": .string(chatId), "text": .string(text), "media": .array(media),
+            "message_id": messageId.map(JSONValue.string) ?? .null,
             "reply_to": replyTo.map(JSONValue.string) ?? .null,
         ])
+        sentSuccessfully = true
         if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
         try? await readChat(chatId)
         onChange?()

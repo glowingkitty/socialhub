@@ -523,6 +523,7 @@ struct ChatListItem: View {
             } else {
                 Text(previewText)
                     .font(.lexend(16))
+                    .italic(conversation.messages.last?.details?.deleted == true)
                     .foregroundStyle(theme.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)

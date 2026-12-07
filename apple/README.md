@@ -205,6 +205,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Chat message states (7 Dec 2026). `ChatListCacheTests.testEncryptedListSnapshotKeepsMediaKindAndDeletedFlag`
+  checks previews after a cache reload. `LiveSessionTests.testCancelledEnrollmentSendIsNeverRetried` checks that
+  cancelling also removes a device-enrollment retry. `ChatMessageStatesUITests` covers the named reference
+  states `chat-preview-photo`, `chat-preview-video`, `chat-preview-file`, `chat-preview-deleted`,
+  `chat-bubble-deleted`, `chat-unsent-failed`, and `chat-unsent-sending` on iPhone and iPad.
+  `TranscriptionUITests.testLocalNoticePersistsInTheFirstChat` records `chat-voice-transcription-notice`
+  and checks that it survives relaunch and stays out of other chats.
+- Chat message state parity. iPhone, iPad and Mac share the chat views, including the attachment
+  prefixes, muted italic deleted messages and the delete menu for queued sends. Watch uses the same
+  cached previews and offers delete for the pending bubbles it displays. The Watch confirmation is
+  a system dialog (allowed, platform convention). The private transcription notice appears only on
+  a device that runs the speech model. Web and Watch currently display available transcripts and
+  have no voice transcription engine to trigger the notice.
+
 - Account security and app lock (7 Dec 2026, docs/specs/account-security.md, mirrors web
   `security-settings.spec.ts`). New Settings group **Security** after "Privacy and security":
   Devices (this device first, "Signed in … · Active …", Sign out with a confirmation, Sign out of

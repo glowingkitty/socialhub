@@ -33,7 +33,7 @@ extension LiveSession {
 
     func queueSend(_ text: String, in chatId: String, replyTo: String?, linkPreview: ChatLinkPreview?,
                    mentions: [ChatMention] = [], id: String? = nil) {
-        queuedSends[chatId, default: []].append(QueuedSend(id: id ?? "queued-\(UUID().uuidString)", text: text, replyTo: replyTo,
+        queuedSends[chatId, default: []].append(QueuedSend(id: id ?? Self.newMessageId(), text: text, replyTo: replyTo,
                                                            linkPreview: linkPreview, mentions: mentions, createdAt: ChatActions.iso(Date())))
         if let index = chats.firstIndex(where: { $0.id == chatId }) {
             if chats[index].enrolling != true { chats[index].enrolling = true }
@@ -92,7 +92,7 @@ extension LiveSession {
                 args = .object(object)
             }
             do { try await call("chat_send", args) } catch { return }
-            queuedSends[chatId]?.removeFirst()
+            queuedSends[chatId]?.removeAll { $0.id == next.id }
             if queuedSends[chatId]?.isEmpty == true { queuedSends[chatId] = nil }
         }
         if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }

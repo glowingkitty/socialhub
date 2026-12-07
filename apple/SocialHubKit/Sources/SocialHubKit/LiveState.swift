@@ -46,11 +46,12 @@ extension LiveMessage {
 
     public func asMessage(timeZone: TimeZone = .current) -> Message {
         let date = sentDate
-        var message = Message(id: id, authorId: authorId, text: displayText,
+        var message = Message(id: id, authorId: authorId, text: text,
                               time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date, system: system, media: media)
         message.sticker = ownSticker ?? stickerId.flatMap(StickerCatalog.sticker)
         message.call = call
         message.callTranscript = callTranscript
+        message.attachment = attachment
         message.details = details
         message.upload = upload
         message.expiresAt = DisappearingTimer.parseExpiry(expiresAt)
@@ -84,10 +85,10 @@ public enum LiveMirror {
                 unread += max(0, after - before)
             }
             if chat.id == openChatId { unread = 0 }
-            // The sender's own photos and videos still uploading (the app's `sending-…` bubbles) stay
-            // at the end until sent; texts on their way come with the session's messages.
+            // App-side media uploads stay at the end until the server returns their message id.
+            // Texts on their way come with the session's messages.
             let ids = Set(messages.map(\.id))
-            let sending = old?.messages.filter { $0.upload != nil && $0.id.hasPrefix("sending-") && !ids.contains($0.id) } ?? []
+            let sending = old?.messages.filter { $0.isUnsent && $0.media?.isEmpty == false && !ids.contains($0.id) } ?? []
             return Conversation(id: chat.id, personIds: chat.personIds, title: chat.title, unread: unread,
                                 messages: messages + sending, pinned: old?.pinned, archived: old?.archived,
                                 mutedUntil: chat.mutedSynced ? chat.mutedUntil : old?.mutedUntil,

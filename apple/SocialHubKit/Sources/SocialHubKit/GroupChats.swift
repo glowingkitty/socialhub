@@ -125,8 +125,22 @@ public enum GroupChats {
     /// (`TranscriptLookup`; the one inside the message wins).
     public static func preview(_ message: Message, name: (String) -> String, transcript: String? = nil) -> String {
         if let system = message.system { return systemText(system, authorId: message.authorId, name: name) }
-        if let media = message.media, !media.isEmpty, message.text.isEmpty { return ChatMediaLogic.summary(media, transcript: transcript) }
-        return message.text
+        if message.details?.deleted == true { return "🗑 Message deleted" }
+        let media = message.media ?? []
+        var icons: [String] = []
+        if media.contains(where: { $0.kind == .image }) { icons.append("📷") }
+        if media.contains(where: { $0.kind == .video }) { icons.append("🎥") }
+        if message.attachment != nil || media.contains(where: { $0.kind == .file }) { icons.append("📎") }
+        guard !icons.isEmpty else {
+            return message.text.isEmpty && !media.isEmpty ? ChatMediaLogic.summary(media, transcript: transcript) : message.text
+        }
+        let caption = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var summary = caption
+        if summary.isEmpty {
+            summary = message.attachment ?? ChatMediaLogic.summary(media.filter { $0.kind != .audio })
+            if summary.hasPrefix("📎 ") { summary.removeFirst("📎 ".count) }
+        }
+        return (icons + [summary]).joined(separator: " ")
     }
 
     /// The demo's stand-in for the guidelines check of a name (web `checkDemoName`).

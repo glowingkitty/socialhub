@@ -112,15 +112,18 @@ public enum ChatMessageAction: Sendable {
 }
 
 extension Message {
+    public var isUnsent: Bool { upload.map { $0.phase != .sent } ?? false }
+
     public var mayEdit: Bool {
-        details?.canEdit ?? (mayDelete && sticker == nil && media?.isEmpty != false && !text.isEmpty)
+        !isUnsent && (details?.canEdit ?? (mayDelete && sticker == nil && media?.isEmpty != false && !text.isEmpty))
     }
 
     public var mayDelete: Bool {
-        details?.canDelete ?? (authorId == "me" && details?.deleted != true && (sentAt.map { Date().timeIntervalSince($0) < 86_400 } ?? false))
+        !isUnsent && (details?.canDelete ?? (authorId == "me" && details?.deleted != true
+            && (sentAt.map { Date().timeIntervalSince($0) < 86_400 } ?? false)))
     }
 
-    public var mayForward: Bool { details?.expiry == nil && details?.deleted != true && system == nil && call == nil }
+    public var mayForward: Bool { !isUnsent && details?.expiry == nil && details?.deleted != true && system == nil && call == nil }
 }
 
 extension Conversation {

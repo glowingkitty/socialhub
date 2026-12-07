@@ -71,6 +71,7 @@ public struct ChatListSnapshot: Codable, Equatable, Sendable {
         public var media: [ChatMedia]?
         public var stickerId: String?
         public var call: CallRecord?
+        public var deleted: Bool?
         /// Disappearing messages: a cached preview vanishes on time too (docs/specs/disappearing-messages.md).
         public var expiresAt: String?
     }
@@ -133,7 +134,8 @@ extension LiveSession {
                 }
                 return ChatListSnapshot.CachedMessage(id: message.id, authorId: message.authorId, sender: message.sender, text: message.text,
                                                       createdAt: message.createdAt, attachment: message.attachment, system: message.system,
-                                                      media: media, stickerId: message.stickerId, call: message.call, expiresAt: message.expiresAt)
+                                                      media: media, stickerId: message.stickerId, call: message.call, deleted: message.details?.deleted,
+                                                      expiresAt: message.expiresAt)
             }
             var group = chat.group
             group?.joinRequests = nil
@@ -170,9 +172,15 @@ extension LiveSession {
         chats = snapshot.chats.map { cached in
             if let photo = cached.group?.photo { groupPhotos[cached.id] = (cached.groupPhotoVersion ?? 0, photo) }
             let last = cached.last.map {
-                LiveMessage(id: $0.id, authorId: $0.authorId, sender: $0.sender, text: $0.text, createdAt: $0.createdAt,
+                var message = LiveMessage(id: $0.id, authorId: $0.authorId, sender: $0.sender, text: $0.text, createdAt: $0.createdAt,
                             attachment: $0.attachment, system: $0.system, media: $0.media, stickerId: $0.stickerId, call: $0.call,
                             expiresAt: $0.expiresAt)
+                if $0.deleted == true {
+                    var details = ChatMessageDetails()
+                    details.deleted = true
+                    message.details = details
+                }
+                return message
             }
             return LiveChat(id: cached.id, personIds: cached.personIds, title: cached.title, messages: last.map { [$0] } ?? [],
                             waitingSince: cached.waitingSince, group: cached.group, enrolling: cached.enrolling,

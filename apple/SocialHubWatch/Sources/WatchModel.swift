@@ -833,6 +833,18 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     }
 
     /// "Not sent · Retry": the same message again.
+    func deletePending(_ messageId: String, in chatId: String) async {
+        guard let live else { return }
+        do {
+            if try await live.cancelSend(messageId, in: chatId) == false {
+                try await live.messageAction(.hide([messageId]), in: chatId)
+            }
+            mirrorLive()
+        } catch {
+            notice = CoreErrors.message(error, fallback: "Couldn’t delete the message.")
+        }
+    }
+
     func retrySend(_ messageId: String, in chatId: String) async {
         try? await live?.retrySend(messageId)
         mirrorLive()

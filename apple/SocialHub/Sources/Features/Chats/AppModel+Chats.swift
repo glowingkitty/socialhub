@@ -99,6 +99,14 @@ extension AppModel {
     }
 
     func runMessageAction(_ action: ChatMessageAction, in chatId: String) async throws {
+        var action = action
+        if case let .hide(ids) = action {
+            let pending = conversation(chatId)?.messages.filter { ids.contains($0.id) && $0.isUnsent } ?? []
+            for message in pending { try await cancelPendingMessage(message, in: chatId) }
+            let sent = ids.filter { id in !pending.contains(where: { $0.id == id }) }
+            guard !sent.isEmpty else { return }
+            action = .hide(sent)
+        }
         if let live = guest.live {
             try await live.messageAction(action, in: chatId)
             mirrorLive()
@@ -328,5 +336,43 @@ extension AppModel {
             }
         }
         if minutes != nil { ChatReminders.shared.askPermission() }
+    }
+}
+
+
+extension AppModel {
+    static var chatMessageStateFixture: String? {
+        guard ProcessInfo.processInfo.arguments.contains("-SHUITest") else { return nil }
+        return UserDefaults.standard.string(forKey: "SHChatMessageState")
+    }
+
+    /// The same content as the bare web previews used for screenshot comparison.
+    func seedChatMessageState() {
+        guard let variant = Self.chatMessageStateFixture,
+              let index = state.conversations.firstIndex(where: { $0.id == "christopher" }) else { return }
+        var message = ChatMessages.make(text: "", at: Date())
+        message.id = "message-state-fixture"
+        message.time = variant.hasPrefix("unsent") ? "16:12" : "10:41"
+        switch variant {
+        case "photo":
+            message.text = "Look at this"
+            message.media = [ChatMedia(kind: .image, width: 4, height: 3)]
+        case "video":
+            message.media = [ChatMedia(kind: .video, width: 16, height: 9)]
+        case "file":
+            message.text = "Workshop plan"
+            message.media = [ChatMedia(kind: .file, width: 1, height: 1, filename: "plan.pdf")]
+        case "deleted":
+            message.text = "This message was deleted"
+            var details = ChatMessageDetails()
+            details.deleted = true
+            message.details = details
+        case "unsent-failed", "unsent-sending":
+            message.text = "The workshop opens at six."
+            message.upload = MessageUpload(phase: variant == "unsent-failed" ? .failed : .sending)
+        default:
+            return
+        }
+        state.conversations[index].messages.append(message)
     }
 }

@@ -55,7 +55,8 @@ struct ChatRow: View {
             Text(ChatList.preview(chat, name: { model.person($0)?.name ?? "Someone" }, transcript: { message, index in
                 model.transcripts[chat.id]?[TranscriptionLogic.key(message: message.id, index: index)]?.text
             }))
-                .font(WatchFont.lexend(14, .medium)).foregroundStyle(WatchColor.muted).lineLimit(3)
+                .font(WatchFont.lexend(14, .medium)).italic(chat.messages.last?.details?.deleted == true)
+                .foregroundStyle(WatchColor.muted).lineLimit(3)
         }
         .foregroundStyle(WatchColor.ink)
         .padding(10)
@@ -172,6 +173,8 @@ struct MessageBubble: View {
     /// Under the newest own message the server has: "Sent", "Delivered", "Read" (ChatReceipts.swift).
     var sentLabel: String? = nil
 
+    @State private var confirmingDelete = false
+
     var body: some View {
         let mine = message.authorId == "me"
         if let call = message.call {
@@ -211,7 +214,13 @@ struct MessageBubble: View {
                     }
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
-                    if message.sticker == nil, !message.text.isEmpty {
+                    if message.details?.deleted == true {
+                        Text("🗑 This message was deleted")
+                            .font(WatchFont.lexend(14, .medium)).italic().foregroundStyle(WatchColor.ink.opacity(0.75))
+                    } else if let attachment = message.attachment {
+                        Text(message.text.isEmpty ? "File: \(attachment)" : "\(message.text)\nFile: \(attachment)")
+                            .font(WatchFont.lexend(14, .medium))
+                    } else if message.sticker == nil, !message.text.isEmpty {
                         Text(message.text).font(WatchFont.lexend(14, .medium))
                     }
                     Spacer(minLength: 0)
@@ -246,6 +255,14 @@ struct MessageBubble: View {
             .frame(maxWidth: 160, alignment: mine ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
             .accessibilityElement(children: (group && !mine) || !mentions.isEmpty ? .contain : .combine)
+            .onLongPressGesture {
+                if mine && message.isUnsent { confirmingDelete = true }
+            }
+            .confirmationDialog("Delete messages", isPresented: $confirmingDelete) {
+                Button("Delete unsent message", role: .destructive) {
+                    Task { await model.deletePending(message.id, in: chatId) }
+                }
+            }
             if mine, model.live != nil { status }
         }
     }

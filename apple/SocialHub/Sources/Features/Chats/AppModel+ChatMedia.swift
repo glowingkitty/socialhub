@@ -43,6 +43,9 @@ final class ChatMediaCache {
     func forgetAll() {
         data = [:]; expired = []; failed = []; unavailable = []; requested = []; tapped = []
         revisions = revisions.mapValues { $0 + 1 }
+        for task in uploadTasks.values { task.cancel() }
+        uploadTasks = [:]
+        sending = [:]
     }
     /// Every needed size is in the store now (downloaded, refilled, or the demo's answer).
     func arrive(_ item: String) {
@@ -59,7 +62,8 @@ final class ChatMediaCache {
     }
     /// Prepared items of the sender's own messages still sending (Retry), by pending message id.
     var sending: [String: (chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
-                           attachments: [ChatFileUpload], expiry: ChatMediaPolicy?, replyTo: String?)] = [:]
+                           attachments: [ChatFileUpload], localAttachments: [ChatMedia], expiry: ChatMediaPolicy?, replyTo: String?, submitted: Bool)] = [:]
+    var uploadTasks: [String: Task<Void, Never>] = [:]
     func forget(_ chat: String, _ message: String) {
         let prefix = "\(chat)/\(message)/"
         data = data.filter { !$0.key.hasPrefix(prefix) }
@@ -144,7 +148,7 @@ extension AppModel {
     }
     private func removeMessage(_ chatId: String, _ messageId: String) {
         guard let c = state.conversations.firstIndex(where: { $0.id == chatId }) else { return }
-        state.conversations[c].messages.removeAll { $0.id == messageId }
+        state.conversations[c].messages.removeAll { $0.id == messageId && $0.isUnsent }
     }
 
     /// Photos and videos as one message: a bubble at once, prepared on this device, then (accounts)
@@ -157,7 +161,7 @@ extension AppModel {
             return
         }
         let now = Date()
-        let pendingId = "sending-\(UUID().uuidString)"
+        let pendingId = LiveSession.newMessageId()
         let files = chatMediaDrafts
         // Prepared in the composer already: the real shapes and thumbnails at once (no jump).
         let early = ready?.count == sources.count ? ready : nil
@@ -182,6 +186,11 @@ extension AppModel {
         pending.details = details
         state.conversations[c].messages.append(pending)
         Task { @MainActor in
+            defer {
+                if ChatMediaCache.shared.sending[pendingId] == nil {
+                    removeTemporaryAttachments(attached)
+                }
+            }
             // Voice messages: the transcript made on this device since Stop goes inside the same
             // message. Waits at most until 10 s after Stop, never for a model that isn't ready
             // (SenderTranscriptRule; docs/specs/voice-transcription.md "C").
@@ -212,8 +221,14 @@ extension AppModel {
                     items.append((prepared, blur, name))
                 }
             } catch {
+                for item in items { files.remove(item.0.id) }
+                guard conversation(chatId)?.messages.contains(where: { $0.id == pendingId }) == true else { return }
                 removeMessage(chatId, pendingId)
                 notify((error as? LocalizedError)?.errorDescription ?? "These photos or videos couldn’t be prepared.")
+                return
+            }
+            guard conversation(chatId)?.messages.contains(where: { $0.id == pendingId }) == true else {
+                for item in items { files.remove(item.0.id) }
                 return
             }
             guard let live = guest.live else {
@@ -229,7 +244,7 @@ extension AppModel {
             }
             let local = items.map { ChatMediaLogic.item($0.0, files: files, blur: $0.blur, filename: $0.filename) } + shownItems
             patchMessage(chatId, pendingId) { $0.media = local; $0.upload = MessageUpload(phase: .uploading) }
-            ChatMediaCache.shared.sending[pendingId] = (chatId, text, items, outgoing, expiry, replyTo)
+            ChatMediaCache.shared.sending[pendingId] = (chatId, text, items, outgoing, attached, expiry, replyTo, false)
             await uploadChatMedia(pendingId, live: live)
         }
     }
@@ -246,30 +261,69 @@ extension AppModel {
 
     /// Upload (or resume) a pending media message and send it; Retry calls this again.
     func uploadChatMedia(_ pendingId: String, live: LiveSession? = nil) async {
-        guard let live = live ?? guest.live, let job = ChatMediaCache.shared.sending[pendingId] else { return }
+        let cache = ChatMediaCache.shared
+        guard cache.uploadTasks[pendingId] == nil, let live = live ?? guest.live,
+              cache.sending[pendingId] != nil else { return }
+        let task = Task { @MainActor in await deliverChatMedia(pendingId, live: live) }
+        cache.uploadTasks[pendingId] = task
+        await task.value
+        cache.uploadTasks[pendingId] = nil
+    }
+
+    private func deliverChatMedia(_ pendingId: String, live: LiveSession) async {
+        guard let job = ChatMediaCache.shared.sending[pendingId] else { return }
         patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .uploading) }
         do {
             let id = try await live.sendMedia(job.chatId, text: job.text, items: job.items, files: chatMediaDrafts,
-                                              attachments: job.attachments, expiry: job.expiry, replyTo: job.replyTo) { [weak self] done, total in
+                                              attachments: job.attachments, expiry: job.expiry, replyTo: job.replyTo,
+                                              messageId: pendingId, onSubmit: {
+                ChatMediaCache.shared.sending[pendingId]?.submitted = true
+            }) { [weak self] done, total in
                 self?.patchMessage(job.chatId, pendingId) {
                     $0.upload = MessageUpload(phase: total > 0 && done >= total ? .sending : .uploading, done: done, total: total)
                 }
             }
+            try Task.checkCancellation()
             // The sender keeps its original (docs/specs/media-sync.md): the prepared sizes and the
             // voice/file bytes move into this device's media store under the real message id,
             // then they are acknowledged. View-once and timed media are never kept.
             await keepSentMedia(job.chatId, message: id, items: job.items.map(\.0), attachments: job.attachments,
                                 keep: job.expiry == nil)
+            removeTemporaryAttachments(job.localAttachments)
             ChatMediaCache.shared.sending[pendingId] = nil
             removeMessage(job.chatId, pendingId)
             mirrorLive()
         } catch {
+            guard !Task.isCancelled else { return }
             // Keep the reason (shown under "Not sent · Retry") and log it for device diagnostics.
             let raw = (error as? CoreError)?.raw ?? String(describing: error)
             chatSendLog.error("chat media send failed: \(raw, privacy: .public)")
             patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .failed, error: raw) }
             notify(CoreErrors.message(error, fallback: "The message couldn’t be sent. Try again."))
         }
+    }
+
+    private func removeTemporaryAttachments(_ media: [ChatMedia]) {
+        for item in media where item.kind == .audio || item.kind == .file {
+            if let file = item.local?["full"] { try? FileManager.default.removeItem(atPath: file) }
+        }
+    }
+
+    func cancelPendingMessage(_ message: Message, in chatId: String) async throws {
+        let cache = ChatMediaCache.shared
+        cache.uploadTasks[message.id]?.cancel()
+        let job = cache.sending.removeValue(forKey: message.id)
+        removeTemporaryAttachments(job?.localAttachments ?? message.media ?? [])
+        removeMessage(chatId, message.id)
+        if let job {
+            let ids = job.items.map { $0.0.id }
+            guest.live?.discardChatDrafts(ids, in: chatId, submitted: job.submitted)
+            for id in ids { chatMediaDrafts.remove(id) }
+        }
+        if let live = guest.live, try await live.cancelSend(message.id, in: chatId) == false {
+            try await live.messageAction(.hide([message.id]), in: chatId)
+        }
+        mirrorLive()
     }
 
     /// One size of a chat photo, video, voice message or file: this device's pending file or the

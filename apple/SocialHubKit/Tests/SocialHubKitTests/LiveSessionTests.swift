@@ -290,6 +290,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "read_receipts_set":
                 if args["scope"].string == "default" { readReceiptDefault = args["on"].bool ?? false }
                 return ["ok": true]
+            case "chat_cancel_send": return ["cancelled": true]
             case "chat_send":
                 // The core ends the chat's manual reminder after a reply.
                 reminderRecord[args["id"].string ?? ""] = nil
@@ -900,6 +901,24 @@ final class LiveSessionTests: XCTestCase {
             XCTAssertEqual(CoreErrors.message(error), "Create an account to send files.")
         }
         XCTAssertFalse(bridge.ops().contains("chat_send"))
+    }
+
+    func testCancelledEnrollmentSendIsNeverRetried() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        bridge.chatList = [["id": "c1", "sequence": 0]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1"], ["id": "p2", "username": "mika_42"]]]
+        try await session.refreshChats()
+        let id = LiveSession.newMessageId()
+        session.queueSend("Discard this", in: "c1", replyTo: nil, linkPreview: nil, id: id)
+        XCTAssertEqual(session.chat("c1")?.messages.last?.upload?.phase, .sending)
+        let cancelled = try await session.cancelSend(id, in: "c1")
+        XCTAssertTrue(cancelled)
+        XCTAssertEqual(bridge.args(of: "chat_cancel_send")?["message"], .string(id))
+        try await session.retrySend(id)
+        await session.sendQueued(in: "c1")
+        XCTAssertFalse(bridge.ops().contains("chat_send"))
+        XCTAssertFalse(session.chat("c1")?.messages.contains { $0.id == id } ?? true)
     }
 
     func testAccountSendsTextAndFilesAndChatsMapIntoDemoState() async throws {

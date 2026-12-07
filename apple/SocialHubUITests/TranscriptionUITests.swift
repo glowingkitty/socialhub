@@ -48,6 +48,25 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["voice-transcript-more"].exists)
     }
 
+    func testLocalNoticePersistsInTheFirstChat() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHResetVoiceNotice"])
+        app.buttons["chat-christopher"].tap()
+        let notice = app.staticTexts["voice-transcription-notice"]
+        waitFor(notice, timeout: 30)
+        XCTAssertEqual(app.staticTexts.matching(identifier: "voice-transcription-notice").count, 1)
+        snapshot(app, "\(device)-light-chat-voice-transcription-notice")
+        app.terminate()
+
+        let reopened = launch(section: "chats")
+        reopened.buttons["chat-christopher"].tap()
+        waitFor(reopened.staticTexts["voice-transcription-notice"])
+        reopened.buttons["breadcrumb"].tap()
+        let otherChat = reopened.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chat-' AND identifier != 'chat-christopher'")).firstMatch
+        waitFor(otherChat)
+        otherChat.tap()
+        XCTAssertFalse(reopened.staticTexts["voice-transcription-notice"].exists)
+    }
+
     func testWhileTheModelDownloadsTheBubbleShowsProgress() {
         let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestTranscriberDownloading"])
         app.buttons["chat-christopher"].tap()

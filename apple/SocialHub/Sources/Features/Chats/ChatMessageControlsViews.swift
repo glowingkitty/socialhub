@@ -228,7 +228,8 @@ struct ChatMessageControlSheet: View {
             }.disabled(destinations.isEmpty || busy || !messages(ids).allSatisfy(\.mayForward))
         case let .delete(ids):
             title("Delete messages")
-            ChatControlButton(title: "Delete for me") { perform { try await submit(.hide(ids)) } }.disabled(busy)
+            let unsent = !ids.isEmpty && messages(ids).allSatisfy(\.isUnsent)
+            ChatControlButton(title: unsent ? "Delete unsent message" : "Delete for me") { perform { try await submit(.hide(ids)) } }.disabled(busy)
             if !ids.isEmpty && messages(ids).allSatisfy(\.mayDelete) {
                 ChatControlButton(title: "Delete for everyone") {
                     perform { for id in ids { try await submit(.delete(id)) } }
@@ -255,7 +256,7 @@ struct ChatMessageControlSheet: View {
     }
 
     @ViewBuilder private func actions(_ message: Message) -> some View {
-        if message.details?.deleted != true {
+        if !message.isUnsent && message.details?.deleted != true {
             HStack(spacing: 4) {
                 ForEach(quick.indices, id: \.self) { index in
                     let (emoji, name) = quick[index]
@@ -291,7 +292,7 @@ struct ChatMessageControlSheet: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        let visible = message.details?.deleted != true && message.details?.expiry == nil
+        let visible = !message.isUnsent && message.details?.deleted != true && message.details?.expiry == nil
         VStack(alignment: .leading, spacing: 0) {
             if visible {
                 actionRow("Reply", icon: "arrowshape.turn.up.left") { reply(message); close() }
@@ -306,7 +307,9 @@ struct ChatMessageControlSheet: View {
             }
             if message.mayForward { actionRow("Forward", icon: "arrowshape.turn.up.right") { show(.forward([message.id])) } }
             actionRow("Delete", icon: "trash", danger: true) { show(.delete([message.id])) }
-            actionRow("Select", icon: "checkmark.circle") { select(message); close() }
+            if !message.isUnsent {
+                actionRow("Select", icon: "checkmark.circle") { select(message); close() }
+            }
         }
         .padding(4)
         .frame(maxWidth: 320)
