@@ -192,6 +192,13 @@ cmd_run() {
   else
     FAIL_SHA="$main"; save
     say "release failed (exit $rc); log $log"
+    # Infrastructure (Xcode lock wait timed out, Mac offline, SSH dropped, step timeout): nobody's
+    # change broke it; the next run retries without waking a chat.
+    if grep -qE "could not move the Mac checkout|is offline or asleep|did not finish within|SSH connection failed|could not set the release marker" "$log"; then
+      say "infrastructure failure (Mac lock, connection or timeout); retrying on the next run"
+      LAST_START=0; save
+      return 1
+    fi
     # Report once per main commit; a signing failure once per distinct error (main keeps moving
     # while Marco fixes the portal, and the owner should not be woken every hour).
     local fail_key="$main"
