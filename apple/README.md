@@ -230,6 +230,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   reminder card with "Turn on in Settings" when denied; granted shows nothing; screenshots
   `<device>-light-notification-ask-explain`, `-remind` and `-banner`). Kit compiled on Linux, app
   and UI test files syntax-checked (`swiftc -parse`) only. No Apple tests on the Mac.
+- Priority reports, removal requests, nude image blurring (7 Dec 2026,
+  docs/specs/removal-requests.md, mirrors web `removal-request.spec.ts`). New: kit
+  `RemovalRequestsTests` (reasons and words, readiness and op args, receipt and failures, the demo
+  never dismisses priority reports, the blur policy); updated `LivePostsTests`
+  (`testReportReasonsDisclosureAndToasts`), `ModerationTests` (`testReportSheetWording`),
+  `SettingsGroupsTests`. UI: `RemovalRequestUITests` (Settings form to the receipt, screenshots
+  `settings-removal` and `settings-removal-received`; the Privacy note), updated
+  `PostActionsUITests` (sheet categories), `SettingsMenuUITests` (groups), `StickerPacksUITests`
+  (priority reasons in a message report). The blur itself needs a device or simulator with
+  Sensitive Content Warning on (Apple's test image); not automated.
 - Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
   web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
   lines, "Disappears in …", who may change it, demo change/stamp/prune, refused values and
@@ -3039,6 +3049,25 @@ chat · <time>" (kit `GroupEvent.Kind.cleared`, `GroupChats.systemText`), decryp
 cleared messages dropped from memory (`ChatMediaCache.prune`, web `pruneChatMedia`), the demo
 leaves the same line. Parity pass against web `ChatMessageActions.tsx`, `ChatsPage.tsx`,
 `group-chats.ts`: no differences besides the platform dialog chrome (sheet on Apple, modal on web).
+
+## Priority reports, removal requests and nude image blurring (7 Dec 2026)
+
+Same as web (docs/specs/removal-requests.md): the priority reasons "Intimate image shared without
+consent", "Threatening to share intimate images (sextortion)", "Fake or AI image of me",
+"Impersonation" (profiles, messages and message requests only) and "Child safety" in the report
+dialog (`ReportReason.offered(for:)`) and the post report sheet (`ReportCategory`); the demo never
+dismisses them (`DemoModerationStore.report`), like web `demoReport`. Settings → "Request removal of
+content" (`SettingsGroup.removal`, `RemovalRequestFormView`) is a native form with the web's fields
+and words, sent through the core op `removal_request` (`LiveSession.removalRequest`); the fixture
+demo answers locally. Parity pass against web `RemovalRequestForm.tsx`, `ReportDialog.tsx`,
+`ReportSheet.tsx`, `AppShell.tsx` (states `settings-removal` in `apple-reference.mjs`). Differences:
+- Apple only (allowed, owner decision): nude image blurring through SensitiveContentAnalysis when
+  the system's Sensitive Content Warning is on (`SensitiveImageGuard.swift`: chat photos in the
+  bubble and the viewer, post photos in the feed, the grid and the viewer, from people who are not
+  close friends), and the note under Settings → Privacy and security (Mac: "System Settings").
+  Entitlement `com.apple.developer.sensitivecontentanalysis.client` in `project.yml`.
+- Web only (allowed): the public page `/removal-request` (URL routing); Apple shows its address.
+- Platform: radio and checkbox marks are custom rows; the privacy policy link opens the legal sheet.
 
 ## Pending web changes
 

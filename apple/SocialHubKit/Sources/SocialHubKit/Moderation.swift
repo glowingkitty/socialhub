@@ -83,6 +83,10 @@ public enum StatementCopy {
         "threat": "Threat of violence",
         "sexual": "Sexual content",
         "child_safety": "Endangering a child",
+        "sextortion": "Threatening to share intimate images",
+        "intimate_image": "Intimate image shared without consent",
+        "fake_image": "Fake or AI image of a real person",
+        "impersonation": "Impersonation",
         "self_harm": "Encouraging self-harm",
         "disinformation": "False conspiracy claims",
         "toxic": "Insulting or abusive content",
@@ -176,8 +180,17 @@ public enum StatementCopy {
 // MARK: Reports
 
 /// Report categories (the DSA reason; docs/specs/posting.md "Reports"), in the sheet's order.
+/// The priority reasons follow "Sexual content"; impersonation is reported on the profile.
 public enum ReportCategory: String, CaseIterable, Sendable {
-    case harassment, hate, violence, sexual, spam, other
+    case harassment, hate, violence, sexual
+    case intimateImage = "intimate_image"
+    case sextortion
+    case fakeImage = "fake_image"
+    case childSafety = "child_safety"
+    case spam, other
+
+    /// A person reviews these first; the check never dismisses them.
+    public var isPriority: Bool { PriorityReasons.all.contains(rawValue) }
 
     public var label: String {
         switch self {
@@ -185,6 +198,10 @@ public enum ReportCategory: String, CaseIterable, Sendable {
         case .hate: "Hate"
         case .violence: "Violence"
         case .sexual: "Sexual content"
+        case .intimateImage: PriorityReasons.intimateImage
+        case .sextortion: PriorityReasons.sextortion
+        case .fakeImage: PriorityReasons.fakeImage
+        case .childSafety: PriorityReasons.childSafety
         case .spam: "Spam or ads"
         case .other: "Other"
         }
@@ -753,14 +770,18 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
     public mutating func report(id target: String, text: String, revision: Int?, category: ReportCategory,
                                 reportId: String = "demo-report-\(UUID().uuidString)") -> ReportAnswer {
         let key = "\(target):\(revision ?? 0)"
+        // Priority reasons are never dismissed by the check: a person decides unless it is removed.
+        func shown(_ result: ReportAnswer.Result) -> ReportAnswer.Result {
+            category.isPriority && result != .removed ? .review : result
+        }
         if let known = answers[key] {
-            return ReportAnswer(id: reportId, result: known.result, category: known.category, reason: known.reason, stored: true)
+            return ReportAnswer(id: reportId, result: shown(known.result), category: known.category, reason: known.reason, stored: true)
         }
         let check = DemoModeration.check(text)
         let result: ReportAnswer.Result = check.breaks ? .removed : category == .other ? .review : .allowed
         let stored = StoredAnswer(result: result, category: check.breaks ? check.category : category.rawValue, reason: check.reason)
         answers[key] = stored
-        return ReportAnswer(id: reportId, result: result, category: stored.category, reason: stored.reason, stored: false)
+        return ReportAnswer(id: reportId, result: shown(result), category: stored.category, reason: stored.reason, stored: false)
     }
 
     public mutating func humanReview(_ reportId: String) {

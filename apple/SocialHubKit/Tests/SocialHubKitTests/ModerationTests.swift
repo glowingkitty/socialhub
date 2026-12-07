@@ -149,7 +149,10 @@ final class ModerationTests: XCTestCase {
     // MARK: Report sheet
 
     func testReportSheetWording() {
-        XCTAssertEqual(ReportCategory.allCases.map(\.label), ["Harassment", "Hate", "Violence", "Sexual content", "Spam or ads", "Other"])
+        XCTAssertEqual(ReportCategory.allCases.map(\.label), [
+            "Harassment", "Hate", "Violence", "Sexual content", "Intimate image shared without consent",
+            "Threatening to share intimate images (sextortion)", "Fake or AI image of me", "Child safety", "Spam or ads", "Other",
+        ])
         XCTAssertEqual(ReportSheetCopy.title(nil, noun: .comment), "Report comment")
         let removed = ReportAnswer(id: "r", result: .removed, category: "spam")
         XCTAssertEqual(ReportSheetCopy.title(removed, noun: .post), "Removed — it breaks the community guidelines")

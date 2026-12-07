@@ -257,6 +257,13 @@ struct DemoMenu: View {
                 Text("Your contacts, close friends and private profile are end-to-end encrypted.")
                     .font(.lexend(10.4)).foregroundStyle(theme.muted)
                     .padding(.top, 10)
+                // Nude image blurring follows the system setting (SensitiveContentAnalysis); no
+                // switch of our own. Apple only: the web has no on-device equivalent.
+                Text(SensitiveContentPolicy.note)
+                    .font(.lexend(10.4)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+                    .accessibilityIdentifier("sensitive-content-note")
                 CallRelaySettingView()
                 // Silent rejects can be undone here (docs/specs/invite-links.md).
                 RejectedRequestsView()
@@ -323,6 +330,13 @@ struct DemoMenu: View {
                         .accessibilityIdentifier("menu-legal-\(doc.rawValue)")
                 }
             }
+        case .removal:
+            // DSA Art. 16 removal requests, also public on the web at /removal-request.
+            Text(RemovalRequestCopy.publicNote())
+                .font(.lexend(10.4)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 8)
+            RemovalRequestFormView()
         case .about:
             Text("SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.")
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)

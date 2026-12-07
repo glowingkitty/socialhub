@@ -303,6 +303,7 @@ struct PostMediaViewer: View {
             } else if let local {
                 // The full photo (or the video's full poster) over the feed size (web PostMediaViewer).
                 LocalPostImage(attachment: local, part: local.isVideo ? .poster : .full, contentMode: .fit)
+                    .checkingSensitive(from: item.authorId)
             } else {
                 WebPhoto(path: item.image ?? "media:post/\(item.id)", contentMode: .fit, placeholderKey: "post/\(item.id)",
                          shape: item.mediaLayout == "portrait" ? .portrait : .landscape)

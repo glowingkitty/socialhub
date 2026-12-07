@@ -678,6 +678,9 @@ STATES.push(
     measure: [".settings-back", ".settings-title", ".menu-legal a"] },
   { id: "settings-appearance", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("appearance")],
     measure: [".settings-back", ".settings-title", ".settings-page select"] },
+  // Removal requests (DSA Art. 16; docs/specs/removal-requests.md): Apple RemovalRequestUITests.
+  { id: "settings-removal", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("removal")],
+    measure: [".settings-back", ".settings-title", ".removal-reason", ".removal-field textarea"] },
   { id: "privacy-export", hash: "people", devices: guestSocialDevices, explicit: true,
     steps: [openSettings, settingsGroup("data"), { click: 'role=button[name="Export my data"]', waitFor: ".privacy-dialog h2" }],
     measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },

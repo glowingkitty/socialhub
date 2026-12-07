@@ -819,7 +819,7 @@ struct ReportPostDialog: View {
     private func reasons(columns: Int) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: columns),
                   alignment: .leading, spacing: 2) {
-            ForEach(ReportReason.allCases, id: \.self) { item in
+            ForEach(ReportReason.offered(for: kind), id: \.self) { item in
                 ReportReasonRow(label: item.label, selected: reason == item) { reason = item }
                     .accessibilityIdentifier("report-reason-\(item.rawValue)")
             }

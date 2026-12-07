@@ -43,10 +43,11 @@ final class PostActionsUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-post-options-menu")
             report.tap()
 
-            // The report sheet (ReportSheet.swift): six categories, picking one sends it.
+            // The report sheet (ReportSheet.swift): the categories (priority reasons too), picking one sends it.
             waitFor(element(app, "report-sheet"))
             waitFor(app.staticTexts["Report post"])
-            for label in ["Harassment", "Hate", "Violence", "Sexual content", "Spam or ads", "Other"] {
+            for label in ["Harassment", "Hate", "Violence", "Sexual content", "Intimate image shared without consent",
+                          "Threatening to share intimate images (sextortion)", "Fake or AI image of me", "Child safety", "Spam or ads", "Other"] {
                 XCTAssertTrue(app.buttons[label].exists, "Missing category \(label)")
             }
             XCTAssertFalse(app.buttons["Send report"].exists)

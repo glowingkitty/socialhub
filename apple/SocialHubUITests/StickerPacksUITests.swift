@@ -206,6 +206,10 @@ final class StickerPacksUITests: SocialHubUITestCase {
         item.tap()
         waitFor(app.descendants(matching: .any).matching(identifier: "report-dialog").firstMatch)
         waitFor(app.staticTexts["Report sticker"])
+        // A message: the priority reasons, impersonation included (docs/specs/removal-requests.md).
+        for reason in ["intimate_image", "sextortion", "fake_image", "impersonation", "child_safety"] {
+            XCTAssertTrue(app.buttons["report-reason-\(reason)"].exists, reason)
+        }
         app.buttons["report-reason-spam"].tap()
         app.buttons["report-send"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "report-dialog").firstMatch.waitForNonExistence(timeout: 5))

@@ -81,13 +81,22 @@ final class LivePostsTests: XCTestCase {
 
     func testReportReasonsDisclosureAndToasts() {
         XCTAssertEqual(ReportReason.allCases.map(\.rawValue), [
-            "harassment", "hate", "threat", "violence", "sexual", "child_safety", "self_harm", "disinformation", "toxic", "spam", "other",
+            "harassment", "hate", "threat", "violence", "sexual", "intimate_image", "sextortion", "fake_image", "impersonation",
+            "child_safety", "self_harm", "disinformation", "toxic", "spam", "other",
         ])
         XCTAssertEqual(ReportReason.allCases.map(\.label), [
             "Harassment or bullying", "Hate or racism", "Threat of violence", "Graphic violence", "Sexual content",
-            "Endangers a child", "Encourages self-harm", "False conspiracy claims", "Insulting or abusive",
+            "Intimate image shared without consent", "Threatening to share intimate images (sextortion)", "Fake or AI image of me",
+            "Impersonation", "Child safety", "Encourages self-harm", "False conspiracy claims", "Insulting or abusive",
             "Spam or advertising", "Something else",
         ])
+        // Impersonation is about an account: not offered for posts (web `reportReasons`).
+        XCTAssertFalse(ReportReason.offered(for: .post).contains(.impersonation))
+        XCTAssertTrue(ReportReason.offered(for: .profile).contains(.impersonation))
+        XCTAssertTrue(ReportReason.offered(for: .messageRequest).contains(.impersonation))
+        XCTAssertEqual(ReportReason.allCases.filter(\.isPriority).map(\.rawValue),
+                       ["intimate_image", "sextortion", "fake_image", "impersonation", "child_safety"])
+        XCTAssertEqual(ReportRequest(kind: .message, id: "m", reason: .sextortion).args["reason"], "sextortion")
         XCTAssertEqual(ReportCopy.title(.post), "Report post")
         XCTAssertEqual(ReportCopy.disclosure(.post, encrypted: true),
                        "This post is end-to-end encrypted. To report it, your device sends this post’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared. It’s hidden for you straight away. The person you report isn’t told who reported them.")

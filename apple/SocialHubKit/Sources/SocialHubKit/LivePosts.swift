@@ -125,11 +125,25 @@ public enum ReportKind: String, CaseIterable, Sendable {
 }
 
 /// What a person can report and why (matches the server's reasons, web `REPORT_REASONS`).
+/// The priority reasons (intimate images, fake images, impersonation, child safety) come after
+/// "Sexual content", in the web order (`frontend/src/lib/report-reasons.ts`).
 public enum ReportReason: String, CaseIterable, Sendable {
     case harassment, hate, threat, violence, sexual
+    case intimateImage = "intimate_image"
+    case sextortion
+    case fakeImage = "fake_image"
+    case impersonation
     case childSafety = "child_safety"
     case selfHarm = "self_harm"
     case disinformation, toxic, spam, other
+
+    /// The reasons offered for `kind`: impersonation is about an account, so not for posts.
+    public static func offered(for kind: ReportKind) -> [ReportReason] {
+        allCases.filter { $0 != .impersonation || kind != .post }
+    }
+
+    /// A person reviews these first (the server's `reports::PRIORITY`).
+    public var isPriority: Bool { PriorityReasons.all.contains(rawValue) }
 
     public var label: String {
         switch self {
@@ -138,7 +152,11 @@ public enum ReportReason: String, CaseIterable, Sendable {
         case .threat: "Threat of violence"
         case .violence: "Graphic violence"
         case .sexual: "Sexual content"
-        case .childSafety: "Endangers a child"
+        case .intimateImage: PriorityReasons.intimateImage
+        case .sextortion: PriorityReasons.sextortion
+        case .fakeImage: PriorityReasons.fakeImage
+        case .impersonation: PriorityReasons.impersonation
+        case .childSafety: PriorityReasons.childSafety
         case .selfHarm: "Encourages self-harm"
         case .disinformation: "False conspiracy claims"
         case .toxic: "Insulting or abusive"
