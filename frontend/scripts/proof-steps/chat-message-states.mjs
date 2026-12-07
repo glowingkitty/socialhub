@@ -44,8 +44,7 @@ export default async function steps(page, { caption, checkpoint, device }) {
   await action.click();
   await expect(page.locator("body")).toHaveAttribute("data-action", "delete:");
 
-  await page.goto(`${base}/#chats`);
-  await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+  await show("pages/ChatsPage", "detail");
   const log = page.getByRole("log", { name: "Messages" });
   await expect(log).toBeVisible();
   const original = "Workshop starts at six.";
