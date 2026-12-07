@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { addressCity, addressLabel, cityPoint, knownCity, mapsHref, searchAddresses, searchCities } from '../../src/lib/places';
-import { initialPins, mapPins, visibleProfileAddress } from '../../src/lib/people-map';
+import { initialPins, mapPins, meetingPlaceOf, visibleProfileAddress } from '../../src/lib/people-map';
 import { CONTACT_PREFIX, contactPerson } from '../../src/lib/contact-cards';
+import { PROFILE_LINK } from '../../src/lib/private-messengers';
 import { distanceMetres } from '../../src/lib/places';
 import { people } from '../../src/lib/fixtures';
 import type { SavedContact } from '../../src/lib/types';
@@ -82,7 +83,7 @@ test('map pins: only addresses you saved or close friends shared, never the home
   expect(marco.closeFriend && marco.homeAddress).toBeTruthy();
   expect(christopher.homeAddress && !christopher.closeFriend).toBeTruthy();
   expect(amina.homeAddress).toBeUndefined();
-  const pins = mapPins([...contacts.map(contactPerson), marco, christopher, amina, marco], contacts);
+  const pins = mapPins([...contacts.map(contactPerson), marco, christopher, amina, marco], contacts, { home: true, met: false });
   expect(pins.map((pin) => [pin.id, pin.source])).toEqual([
     [`${CONTACT_PREFIX}a`, 'contact'],
     ['marco', 'close-friend'],
@@ -92,6 +93,50 @@ test('map pins: only addresses you saved or close friends shared, never the home
   // Close-friend status is what makes a profile address visible.
   expect(visibleProfileAddress({ ...christopher, closeFriend: true })).toEqual(christopher.homeAddress);
   expect(visibleProfileAddress({ ...marco, closeFriend: false })).toBeNull();
+});
+
+test('profile address visibility: close friends only by default, or everyone met; never for people not met', () => {
+  const christopher = people.find((person) => person.id === 'christopher')!;
+  const noah = people.find((person) => person.id === 'noah')!;
+  expect(christopher.homeAddressVisibility).toBe('close_friends');
+  expect(visibleProfileAddress(christopher)).toBeNull();
+  expect(visibleProfileAddress({ ...christopher, homeAddressVisibility: undefined, closeFriend: true })).toEqual(christopher.homeAddress);
+  // Noah shares it with everyone he's met: visible though he is not a close friend.
+  expect(noah.closeFriend).toBeFalsy();
+  expect(noah.homeAddressVisibility).toBe('met');
+  expect(visibleProfileAddress(noah)).toEqual(noah.homeAddress);
+  // Not met (or a disconnected person): never, whatever the setting.
+  expect(visibleProfileAddress({ ...noah, connected: false })).toBeNull();
+  expect(visibleProfileAddress({ ...christopher, connected: false, closeFriend: true })).toBeNull();
+});
+
+test('where-we-met pins: handshake badge, one per person you met, date kept, layers filter each kind', () => {
+  const byId = (id: string) => people.find((person) => person.id === id)!;
+  const lena = byId('lena'), marco = byId('marco'), sofia = byId('sofia');
+  const metContact = contact({ id: 'e', meetingPlace: { name: 'Café Lumen', date: '2026-03-02', latitude: 52.5, longitude: 13.4, source: 'nearby' } });
+  const typedMet = contact({ id: 'f', meetingPlace: { name: 'Somewhere', source: 'typed' } });
+  const contacts = [metContact, typedMet];
+  // Sofia is not a connection: even with a place she gets no pin.
+  const pins = mapPins([contactPerson(metContact), contactPerson(typedMet), lena, marco, { ...sofia, meetingPlace: { name: 'Market', latitude: 41.1, longitude: -8.6, source: 'nearby' } }], contacts);
+  const met = pins.filter((pin) => pin.badge === 'met');
+  expect(met.map((pin) => [pin.id, pin.personId, pin.source])).toEqual([
+    [`${CONTACT_PREFIX}e#met`, `${CONTACT_PREFIX}e`, 'met'],
+    ['lena#met', 'lena', 'met'],
+    ['marco#met', 'marco', 'met'],
+  ]);
+  expect(met[0]).toMatchObject({ latitude: 52.5, longitude: 13.4, met: { name: 'Café Lumen', date: '2026-03-02' } });
+  expect(met[1].met).toEqual({ name: 'Neighbourhood Garden', date: lena.meetingPlace!.date });
+  // A home pin and a met pin for the same person never share an id.
+  expect(new Set(pins.map((pin) => pin.id)).size).toBe(pins.length);
+  expect(mapPins([lena, marco], [], { home: false, met: true }).every((pin) => pin.badge === 'met')).toBe(true);
+  expect(mapPins([lena, marco], [], { home: true, met: false }).every((pin) => pin.badge === 'home')).toBe(true);
+  expect(mapPins([lena, marco], [], { home: false, met: false })).toEqual([]);
+  // Your own linked private record wins over the profile's place.
+  const linked = contact({ id: 'g', accounts: [{ platform: 'link', kind: PROFILE_LINK, raw: 'lena', id: 'x' } as never], meetingPlace: { name: 'Bookshop', latitude: 52.49, longitude: 13.42, source: 'search' } });
+  expect(meetingPlaceOf(lena, [linked])?.name).toBe('Bookshop');
+  expect(meetingPlaceOf(lena, [])?.name).toBe('Neighbourhood Garden');
+  // A linked record whose place has no map point hides the profile's place rather than mixing them.
+  expect(meetingPlaceOf(lena, [{ ...linked, meetingPlace: { name: 'Typed', source: 'typed' } }])).toBeNull();
 });
 
 test('first view fits the people around the current city', () => {

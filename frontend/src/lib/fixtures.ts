@@ -156,6 +156,10 @@ const profileAddresses:Record<string,HomeAddress>={
  christopher:{label:'Werkhofstraße 9, 10405 Berlin, Germany',street:'Werkhofstraße',housenumber:'9',postcode:'10405',city:'Berlin',country:'Germany',latitude:52.5341,longitude:13.4236,source:'search'},
 };
 for(const person of people)if(profileAddresses[person.id])person.homeAddress=profileAddresses[person.id];
+// Noah (met, not a close friend) shares his address with everyone he's met, so it shows for you.
+const metVisibleAddress:HomeAddress={label:'Kastanienallee 18, 20359 Hamburg, Germany',street:'Kastanienallee',housenumber:'18',postcode:'20359',city:'Hamburg',country:'Germany',latitude:53.5503,longitude:9.9601,source:'search'};
+for(const person of people)if(person.id==='noah'){person.homeAddress=metVisibleAddress;person.homeAddressVisibility='met';}
+for(const person of people)if(profileAddresses[person.id]&&!person.homeAddressVisibility)person.homeAddressVisibility='close_friends';
 
 // Post locations with mixed precisions: exact spots, city and country centres, and none.
 const berlin={latitude:52.52,longitude:13.405},hamburg={latitude:53.5511,longitude:9.9937},leipzig={latitude:51.3397,longitude:12.3731},potsdam={latitude:52.3906,longitude:13.0645},germany={latitude:51.1657,longitude:10.4515},portugal={latitude:39.3999,longitude:-8.2245},denmark={latitude:56.2639,longitude:9.5018},lisbon={latitude:38.7223,longitude:-9.1393},porto={latitude:41.1579,longitude:-8.6291},cologne={latitude:50.9375,longitude:6.9603},munich={latitude:48.1351,longitude:11.582},copenhagen={latitude:55.6761,longitude:12.5683},hannover={latitude:52.3759,longitude:9.732};

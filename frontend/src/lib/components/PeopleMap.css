@@ -69,3 +69,36 @@
   font: 600 0.78rem/1.3 var(--font, sans-serif);
   box-shadow: 0 4px 14px #0003;
 }
+
+/* Where you met: the handshake badge and the tap card (docs/specs/people-map.md). */
+.people-map-badge svg.stroke{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;width:15px;height:15px}
+.people-map-badge.met{color:var(--met-pin,#b2541a)}
+.people-map-badge.top{bottom:auto;top:-6px}
+.people-map-pin.met{border-style:dashed;border-color:var(--met-pin,#b2541a)}
+.people-map .people-map-met-popup .leaflet-popup-content-wrapper{border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 6px 20px #0004;border:1px solid var(--line)}
+.people-map .people-map-met-popup .leaflet-popup-tip{background:var(--surface)}
+.people-map .people-map-met-popup .leaflet-popup-content{margin:12px 14px;font:inherit;line-height:1.35}
+.people-map .people-map-met-popup a.leaflet-popup-close-button{width:32px;height:32px;font-size:20px;line-height:30px;color:var(--muted)}
+.people-map-met-card p{margin:0}
+.people-map-met-card .who{font-weight:700;padding-right:24px}
+.people-map-met-card .where{display:flex;gap:6px;align-items:center;margin-top:4px}
+.people-map-met-icon{display:inline-grid;color:var(--met-pin,#b2541a)}
+.people-map-met-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.people-map-met-card .when{color:var(--muted);font-size:.85rem;margin-top:2px}
+.people-map-met-open{margin-top:10px;min-height:44px;width:100%;border:0;border-radius:12px;background:var(--accent);color:var(--inverse);font:inherit;font-weight:700;cursor:pointer}
+.people-map-met-open:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* Legend and pin filters. */
+/* Under the floating top bar on phones; centred between its buttons on wide screens. */
+.people-map-legend{position:absolute;z-index:500;left:max(12px,env(safe-area-inset-left));top:calc(78px + env(safe-area-inset-top));display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px);padding:4px;border-radius:16px;background:color-mix(in srgb,var(--page) 92%,transparent);box-shadow:var(--shadow)}
+.people-map-legend button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px 0 8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}
+.people-map-legend button[aria-pressed="false"]{background:transparent;color:var(--muted);border-style:dashed}
+.people-map-legend button[aria-pressed="false"] .people-map-legend-icon{opacity:.5}
+.people-map-legend button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.people-map-legend-icon{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--page);box-shadow:0 1px 3px #0004}
+.people-map-legend-icon.home{color:var(--accent)}
+.people-map-legend-icon.met{color:var(--met-pin,#b2541a)}
+.people-map-legend-icon svg{width:15px;height:15px;fill:currentColor}
+.people-map-legend-icon svg.stroke{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media (min-width:760px){.people-map-legend{top:calc(20px + env(safe-area-inset-top));left:50%;translate:-50% 0}}
+.people-map[data-gestures="cooperative"] .people-map-legend{display:none}

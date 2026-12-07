@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cityPoint, type CityOption } from "#lib/places";
 import { demo, saveDemo } from "#lib/demo";
-import type { HomeAddress } from "#lib/types";
+import type { HomeAddress, HomeVisibility } from "#lib/types";
 import HomeAddressInput from "./HomeAddressInput";
 import { CITY_MAX, ownProfileApi, PRIVATE_ABOUT_MAX, PUBLIC_ABOUT_MAX } from "#lib/own-profile";
 import { ownPublic } from "#lib/public-directory";
@@ -186,19 +186,39 @@ export default function OwnAbout({ account, nameEditor }: Props) {
 }
 
 /**
- * The demo profile's optional home address, for close friends only (the fixtures People map).
- * Accounts don't have it on the profile yet.
+ * Your optional home address (docs/specs/people-map.md), with who may see it: close friends
+ * only (the default) or everyone you've met. Never public, never in a share link or the QR
+ * profile. The demo keeps it in this browser; accounts keep it end-to-end encrypted and send it
+ * only to the people allowed.
  */
 function DemoHomeAddress() {
   const [draft, setDraft] = useState<HomeAddress | null>(demo.me.homeAddress ? { ...demo.me.homeAddress } : null);
+  const [visibility, setVisibility] = useState<HomeVisibility>(demo.me.homeAddressVisibility ?? "close_friends");
   const [saved, setSaved] = useState(false);
+  const hint = visibility === "met" ? "Visible to everyone you’ve met" : "Visible to close friends only";
   return (
     <section className="own-about-group sc-profilepage panel stack own-address" aria-label="Home address" data-component="OwnAbout">
       <h2>Home address</h2>
-      <HomeAddressInput value={draft} onChange={(address) => { setDraft(address); setSaved(false); }} hint="Visible to close friends only" />
+      <HomeAddressInput value={draft} onChange={(address) => { setDraft(address); setSaved(false); }} hint={hint} />
+      <fieldset className="own-address-visibility sc-profilepage">
+        <legend>Who sees it</legend>
+        {([["close_friends", "Close friends only"], ["met", "Everyone I’ve met"]] as const).map(([value, label]) => (
+          <label key={value}>
+            <input type="radio" name="home-visibility" value={value} checked={visibility === value}
+              onChange={() => { setVisibility(value); setSaved(false); }} />
+            <span>{label}</span>
+          </label>
+        ))}
+        <p className="own-address-note">Never public and never in your share link. Shown on the map as a house.</p>
+      </fieldset>
       <button type="button" className="button" onClick={() => {
-        if (draft) demo.me.homeAddress = JSON.parse(JSON.stringify(draft));
-        else delete demo.me.homeAddress;
+        if (draft) {
+          demo.me.homeAddress = JSON.parse(JSON.stringify(draft));
+          demo.me.homeAddressVisibility = visibility;
+        } else {
+          delete demo.me.homeAddress;
+          delete demo.me.homeAddressVisibility;
+        }
         saveDemo();
         setSaved(true);
       }}>Save address</button>

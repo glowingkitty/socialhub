@@ -6,6 +6,7 @@ import { useStore } from "#lib/store";
 import "./ProfileCards.css";
 import PrivateMessengers from "./PrivateMessengers";
 import { mapsHref } from "#lib/places";
+import { sharedProfileAddress } from "#lib/people-map";
 import { contactDisplayName } from "#lib/demo";
 import type { MeetingPlace, Person, SavedContact } from "#lib/types";
 
@@ -31,7 +32,8 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
   const [confirmDelete, setConfirmDelete] = useState(false);
   const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
   const place: MeetingPlace | null | undefined = contact ? contact.meetingPlace : person?.connected ? person.meetingPlace : undefined;
-  const address = contact ? contact.homeAddress : person?.closeFriend && person.connected ? person.homeAddress : undefined;
+  // A profile address only when its owner shares it with you (close friends, or everyone they've met).
+  const address = contact ? contact.homeAddress : person ? sharedProfileAddress(person) : undefined;
 
   // A person's city is the "From …" line above; contacts list their home cities here.
   const cities = contact?.homeCities ?? [];

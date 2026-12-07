@@ -58,7 +58,8 @@ import ProfileCard from "#lib/components/ProfileCard";
 import { contactCards, contactPerson, CONTACT_PREFIX } from "#lib/contact-cards";
 import { contactCities } from "#lib/contact-cards";
 import ProfilePage from "./ProfilePage";
-import { mapPins } from "#lib/people-map";
+import { loadLayers, mapPins, pinKinds, saveLayers, type MapLayers } from "#lib/people-map";
+import PeopleMapLegend from "#lib/components/PeopleMapLegend";
 import { knownCity } from "#lib/places";
 import SectionList from "#lib/components/SectionList";
 import SectionOverview from "#lib/components/SectionOverview";
@@ -85,6 +86,11 @@ export default function PeoplePage({
 }: Props) {
   useStore();
   const page = usePage();
+  const [mapLayers, setMapLayersState] = useState<MapLayers>(loadLayers);
+  const setMapLayers = (layers: MapLayers) => {
+    setMapLayersState(layers);
+    saveLayers(layers);
+  };
   const paneMotion = usePaneMotion();
   const state = useMutableState(() => ({
     localSelection: null as string | null,
@@ -208,8 +214,10 @@ export default function PeoplePage({
             ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, relationOf(person) !== "other")),
         })), ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city))];
   const entries = [...shown, ...filler];
-  // The full map (map button): only real home addresses, as round photo pins.
-  const located = mapPins(entries, demo.contacts);
+  // The full map (map button): real home addresses (house) and where you met (handshake), as
+  // round photo pins; the legend toggles each kind (docs/specs/people-map.md).
+  const located = mapPins(entries, demo.contacts, mapLayers);
+  const pinKindsShown = pinKinds(entries, demo.contacts);
 
   const interests = interestOptions([...availablePeople, ...fillerPool].map((person) => interestKeysOf(person, relationOf(person) !== "other")), mine);
 
@@ -327,7 +335,9 @@ export default function PeoplePage({
             map={
               <div className="map osm" data-component="SectionMap">
                 <MapBoundary>
-                  <PeopleMap pins={located} center={knownCity(context.city)} onOpen={open} />
+                  <PeopleMap pins={located} center={knownCity(context.city)} onOpen={open}>
+                    <PeopleMapLegend kinds={pinKindsShown} layers={mapLayers} onChange={setMapLayers} />
+                  </PeopleMap>
                 </MapBoundary>
               </div>
             }
