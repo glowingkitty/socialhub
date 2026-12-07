@@ -2,6 +2,7 @@
   display: grid;
   gap: 14px;
   max-width: 640px;
+  container: removal / inline-size;
   width: 100%;
   margin: 0 auto;
   font-size: 0.95rem;
@@ -10,7 +11,7 @@
 }
 .removal-request p { margin: 0; }
 .removal-request h2 { margin: 0 0 6px; font-size: 1.15rem; }
-.removal-intro { font-size: 1rem; }
+.removal-intro { font-size: inherit; }
 .removal-hint { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
 .removal-hint a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .removal-field { display: grid; gap: 4px; font-weight: 600; }
@@ -63,7 +64,7 @@
   padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px 48px;
 }
 .removal-page h1 { max-width: 640px; margin: 18px auto 12px; font-size: 1.6rem; }
-@media (min-width: 600px) {
+@container removal (min-width: 520px) {
   .removal-reasons { grid-template-columns: 1fr 1fr; column-gap: 8px; }
   .removal-reasons legend { grid-column: 1 / -1; }
 }
