@@ -1087,6 +1087,30 @@ STATES.push(
     devices: guestSocialDevices, measure: [".profile-interests-step", ".pps-progress", ".profile-interests-step h2", ".pps-lead", ...pickerMeasure] },
 );
 
+const protectionPreview = {
+  path: "/dev/preview/AccountProtection", devices: composerDevices,
+  measure: [".notify-ask", '[role="dialog"]', ".protect-option", ".recovery-key-text"],
+};
+const securityPreview = {
+  path: "/dev/preview/SecuritySettings", query: { chrome: "0", variant: "demo" },
+  devices: composerDevices, measure: [".protection-summary", '[role="dialog"]', '[role="dialog"] h2'],
+};
+STATES.push(
+  { id: "account-login", path: "/dev/preview/AccountLoginPreview", query: { chrome: "0" },
+    devices: composerDevices, measure: [".ag-card", ".ag-form", ".ag-form input"] },
+  { id: "account-recover", path: "/dev/preview/AccountLoginPreview", query: { chrome: "0", variant: "recover" },
+    devices: composerDevices, measure: [".ag-card", ".ag-form", ".ag-form input"] },
+  { ...protectionPreview, id: "protect-card", query: { chrome: "0" } },
+  { ...protectionPreview, id: "protect-dialog", query: { chrome: "0", variant: "dialog" } },
+  { ...protectionPreview, id: "security-recovery-save", query: { chrome: "0", variant: "recoveryKey" } },
+  { ...securityPreview, id: "security-authenticator-setup", steps: [
+    { click: 'role=radio[name=/^Authenticator app/]', waitFor: 'role=img[name="Authenticator setup QR code"]' },
+  ] },
+  { ...securityPreview, id: "security-second-factor-off", steps: [
+    { click: 'role=radio[name=/^Password only/]', waitFor: 'role=dialog[name="Turn off the second step?"]' },
+  ] },
+);
+
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
 
 async function main() {

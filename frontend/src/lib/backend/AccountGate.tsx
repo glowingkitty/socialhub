@@ -144,7 +144,7 @@ const emailLooksValid = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val
  * field is always there; the second step (email code or authenticator) appears only after a
  * correct password, so the form never shows whether an address has an account.
  */
-function LogIn() {
+export function LogIn() {
   const { busy, error, run, setError } = useBusy();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -227,7 +227,7 @@ function LogIn() {
  * Forgotten password with the recovery key: email → code → key + new password. The code is
  * only sent when the address has a recovery key; the screen reads the same either way.
  */
-function Recover({ initialEmail, onBack }: { initialEmail: string; onBack: () => void }) {
+export function Recover({ initialEmail, onBack }: { initialEmail: string; onBack: () => void }) {
   const { busy, error, run, setError } = useBusy();
   const [email, setEmail] = useState(initialEmail);
   const [verification, setVerification] = useState("");
