@@ -16,6 +16,7 @@ import type { CallRecord, CallTranscriptLine, CallTranscriptSection } from "#lib
 import { endTone, startTone, stopTone } from "./ringtone";
 import { demoCamera, demoScreen } from "./demo-media";
 import { newSectionId, toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
+import { createDemoGroupCalls } from "./demo-group";
 
 /** A fixed, plausible code for the demo (the real one comes from the call's keys). */
 const DEMO_CODE = { emoji: ["🐼", "🚲", "🌙", "🔑"], names: ["panda", "bicycle", "moon", "key"] };
@@ -51,6 +52,9 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
   };
   const later = (ms: number, run: () => void) => timers.push(setTimeout(run, ms));
   const stop = (stream: MediaStream | null | undefined) => stream?.getTracks().forEach((t) => t.stop());
+  /** Group chats: the simulated group call (demo-group.ts). */
+  const group = createDemoGroupCalls();
+  const inGroup = () => !!calls.current?.group;
 
   function view(chatId: string, direction: CallView["direction"], phase: CallView["phase"], media: CallMedia): CallView | null {
     const chat = demo.conversations.find((c) => c.id === chatId);
@@ -189,6 +193,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
   }
   return {
     async start(chatId, media) {
+      if (group.isGroup(chatId)) return group.start(chatId, media);
       const call = view(chatId, "outgoing", "calling", media);
       if (!call) return;
       clear();
@@ -208,6 +213,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       });
     },
     incoming(chatId, options = {}) {
+      if (group.isGroup(chatId)) return group.incoming(chatId, options.video);
       if (calls.current && calls.current.phase !== "ended") return;
       const call = view(chatId, "incoming", "incoming", options.video ? "video" : "audio");
       if (!call) return;
@@ -220,15 +226,21 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       startTone("ring");
       later(45_000, () => finish("missed"));
     },
+    async join(chatId, media) {
+      group.join(chatId, media);
+    },
     async accept(video = true) {
+      if (inGroup()) return group.accept(video);
       if (calls.current?.phase !== "incoming") return;
       clear();
       connect(video && calls.current.media === "video");
     },
     async decline() {
+      if (inGroup()) return group.decline();
       if (calls.current?.phase === "incoming") finish("declined");
     },
     async hangUp() {
+      if (inGroup()) return group.hangUp();
       const call = calls.current;
       if (!call) return;
       if (call.phase === "ended") {
@@ -237,10 +249,14 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       }
       finish(call.phase === "active" ? "completed" : call.phase === "incoming" ? "declined" : "cancelled");
     },
-    setMuted() {
-      /* Nothing is recorded in the demo. */
+    setMuted(muted) {
+      // Nothing is recorded in the demo; a group call's own tile shows it.
+      if (inGroup()) group.setMuted(muted);
     },
-    setCamera,
+    async setCamera(on) {
+      if (inGroup()) return group.setCamera(on);
+      return setCamera(on);
+    },
     transcribe(action) {
       const t = calls.current?.transcribe;
       if (calls.current?.phase !== "active" || !t?.section) return;
@@ -250,6 +266,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     },
 
     async switchCamera() {
+      if (inGroup()) return group.switchCamera();
       const c = calls.current;
       if (!c?.camera) return;
       c.facing = c.facing === "user" ? "environment" : "user";

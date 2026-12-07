@@ -808,7 +808,7 @@ type ChatMessage = {
   /** Spaces and events named with "@" (core snapshot, snake_case). */
   mentions?: { kind: "space" | "event"; id: string; name: string; starts_at?: string; area?: string }[] | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
-  call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
+  call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
   call_transcript?: { media: "audio" | "video"; truncated?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
@@ -1097,7 +1097,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
     ...(message.created_at ? { sentAt: message.created_at } : {}),
     ...(message.expires_at ? { expiresAt: message.expires_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
-    ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id } } : {}),
+    ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id, ...(message.call.group === true ? { group: true } : {}) } } : {}),
     ...(message.call_transcript ? {
       callTranscript: {
         media: message.call_transcript.media,
