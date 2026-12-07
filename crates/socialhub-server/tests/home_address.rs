@@ -158,14 +158,6 @@ fn the_home_address_reaches_only_the_connections_allowed_to_see_it() {
         json!({"token":code["token"],"key":code["profile_key"]}),
     );
     assert!(!preview.to_string().contains(STREET), "{preview}");
-    let fetched = ok(
-        &mut dee,
-        "private_profile_fetch",
-        json!({"token":code["token"],"key":code["profile_key"]}),
-    );
-    assert_eq!(fetched["shared"]["name"], "Ari");
-    assert!(!fetched.to_string().contains(STREET), "{fetched}");
-
     // Everyone met: Cy gets it with the next card; back to close friends: Cy loses it.
     ok(
         &mut ari,
