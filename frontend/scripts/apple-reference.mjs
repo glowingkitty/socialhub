@@ -186,6 +186,12 @@ export const STATES = [
   { id: "call-locked", path: "/dev/preview/ChatCallButton", query: { chrome: "0", variant: "notMetLink" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".chat-call", waitFor: ".chat-call-hint.shown" }],
     measure: [".chat-call", ".chat-call-hint.shown"] },
+  // Group calls (docs/specs/calls.md "Group calls"): the grid, video seats, the incoming sheet and
+  // the full-video note. Apple: GroupCallViews.swift (`group-call-screen`, `group-call-incoming`);
+  // UI test GroupCallsUITests (group-call-active / -video / -incoming).
+  ...[["active", "active"], ["video", "video"], ["six", "six"], ["incoming", "incoming"], ["incoming-video-full", "incomingVideoFull"], ["audio-only", "audioOnly"]].map(([name, variant]) => ({
+    id: `group-call-${name}`, path: "/dev/preview/GroupCallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".group-grid", ".group-tile", ".call-controls", ".group-incoming-who", ".group-incoming-full", ".group-seat-note"] })),
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,

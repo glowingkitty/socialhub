@@ -25,14 +25,14 @@ final class WebRTCCallMedia: NSObject, CallMedia {
     /// cancellation (`capturePostProcessingDelegate`, CallTranscription.swift).
     static let audioProcessing = LKRTCDefaultAudioProcessingModule(config: nil, capturePostProcessingDelegate: nil,
                                                                    renderPreProcessingDelegate: nil)
-    private static let factory: LKRTCPeerConnectionFactory = {
+    static let factory: LKRTCPeerConnectionFactory = {
         _ = LKRTCInitializeSSL()
         return LKRTCPeerConnectionFactory(audioDeviceModuleType: .platformDefault, bypassVoiceProcessing: false,
                                           encoderFactory: LKRTCDefaultVideoEncoderFactory(),
                                           decoderFactory: LKRTCDefaultVideoDecoderFactory(),
                                           audioProcessingModule: audioProcessing)
     }()
-    private static let noConstraints = LKRTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
+    static let noConstraints = LKRTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
 
     var onEvent: ((CallMediaEvent) -> Void)?
     private var pc: LKRTCPeerConnection?

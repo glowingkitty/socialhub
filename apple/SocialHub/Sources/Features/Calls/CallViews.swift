@@ -23,6 +23,8 @@ struct CallLayer: View {
         if let calls = model.calls, let call = calls.current {
             if calls.minimized {
                 CallPillView()
+            } else if call.group != nil {
+                GroupCallScreenView(call: call, calls: calls)
             } else {
                 CallScreenView(call: call, calls: calls, partner: model.person(call.personId))
             }
@@ -753,6 +755,8 @@ struct ChatRowCallIndicator: View {
 struct CallLineView: View {
     @Environment(\.theme) private var theme
     let message: Message
+    /// In group chats, who started a call you didn't start ("Lena · 14:05"; web `CallLine` `by`).
+    var by: String? = nil
     var body: some View {
         let record = message.call
         let outgoing = record?.outgoing == true
@@ -763,7 +767,8 @@ struct CallLineView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(text).font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
-                Text(record.map { CallText.detail($0, time: message.time) } ?? "\(outgoing ? "Outgoing" : "Incoming") · \(message.time)")
+                Text(record.map { r in r.group == true && !r.outgoing && by != nil ? "\(by!) · \(message.time)" : CallText.detail(r, time: message.time) }
+                     ?? "\(outgoing ? "Outgoing" : "Incoming") · \(message.time)")
                     .font(.lexend(11.5)).foregroundStyle(theme.muted)
             }
         }

@@ -94,7 +94,8 @@ public struct NotificationPayload: Equatable, Sendable {
         post = fields["post"].text
         call = fields["call"].text ?? fields["c"].text ?? fields["id"].text
         comment = fields["comment"].text
-        group = fields["group"].bool ?? false
+        // `"g": 1` on a VoIP push: a group call.
+        group = fields["group"].bool ?? (fields["g"].int == 1)
         media = fields["media"].text ?? fields["m"].text
         count = max(1, fields["count"].int ?? 1)
         sealed = fields["sealed"].text ?? fields["s"].text
@@ -168,6 +169,12 @@ public enum NotificationTexts {
             let on = preview.post.map { "On “\($0)”" }
             let body = [preview.text, on].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
             return NotificationText(title: "\(from) commented on your post", body: body)
+        case .missedCall where payload.group:
+            // Group calls (web notification-seal.js): "Missed group voice call in Climbing crew".
+            return NotificationText(title: preview.group.map { "Missed group \(call) in \($0)" } ?? "Missed group \(call)", body: "Tap to open the chat.")
+        case .call where payload.group:
+            let title = preview.group.map { from.isEmpty ? "Group call in \($0)" : "\(from) is calling \($0)" } ?? "Incoming group call"
+            return NotificationText(title: title, body: "End-to-end encrypted group \(call). Open SocialHub to join.")
         case .missedCall:
             return NotificationText(title: "Missed \(call) from \(from)", body: "Tap to open the chat.")
         case .call:

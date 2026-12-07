@@ -437,6 +437,24 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   and Apple; differences allowed (haptics none here; the web hint is a CSS tooltip, Apple an overlay).
 - Chat files lose their metadata (6 Dec 2026, docs/specs/chat-files.md "Metadata"): no Swift
   change, since Apple sends files through the same core `media_begin` (`file: true`) as the web.
+- Group calls, peer-to-peer mesh (7 Dec 2026, docs/specs/calls.md "Group calls", mirrors web
+  `group-calls.spec.ts` (flows and real backend) and `group-call-levels.spec.ts`). New: kit
+  `GroupCallsTests` (texts, levels 360p→120p from uplink/CPU/heat/battery, lines, notifications;
+  start announces `join`, offers to larger ids and says hello to smaller ones, relay for members
+  not met, same code from sorted fingerprints, "started" and last-out "completed" lines, leave;
+  the incoming sheet with video full joins audio only, the camera needs a video seat; `call_full`;
+  the one-to-one engine never answers busy for a group call; the demo); UI `GroupCallsUITests`
+  (members join, verify, mute on your tile, minimise, leave and the two lines; three video seats;
+  the incoming sheet with Join with camera off, Decline and the header's Join button; screenshots
+  `group-call-active`, `-video`, `-incoming`, `-join` in light and dark matching the web states
+  `group-call-*` in `frontend/scripts/apple-reference.mjs`). Kit and kit tests compiled on Linux
+  (`swift build --build-tests`); app files (`WebRTCGroupMedia.swift`, `GroupCallViews.swift`, the
+  call, chat and CallKit changes) and the UI test syntax-checked (`swiftc -parse`) only: the app
+  compiles first on the Mac at the next batched TestFlight build. No Apple tests on the Mac.
+  Parity: same states, texts, seats, signals and frame keys as the web (Apple and web devices meet
+  in one mesh); allowed differences only (docs/specs/calls.md "Web and Apple differences": device
+  signals for the video level, CallKit's incoming screen on iOS, SF Symbols, demo video drawn in
+  SwiftUI). The Watch has no group calls (it starts one-to-one calls on the phone only).
 
 - Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
   web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system

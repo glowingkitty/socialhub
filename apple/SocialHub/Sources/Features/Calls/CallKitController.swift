@@ -79,6 +79,18 @@ final class CallKitController: NSObject {
         controller.request(CXTransaction(action: action)) { _ in }
     }
 
+    /// Joining a running group call from the app (docs/specs/calls.md "Group calls"): tell CallKit
+    /// and report it connected at once (nobody rings; the others are already talking).
+    func startJoined(_ view: CallView) {
+        let uuid = uuid(view.id)
+        let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .generic, value: view.title))
+        action.isVideo = view.media == .video
+        controller.request(CXTransaction(action: action)) { [weak self] error in
+            guard error == nil else { return }
+            Task { @MainActor in self?.provider.reportOutgoingCall(with: uuid, connectedAt: Date()) }
+        }
+    }
+
     private func uuid(_ callId: String) -> UUID {
         if let existing = uuids[callId] { return existing }
         let uuid = UUID()
@@ -167,7 +179,10 @@ extension CallKitController: PKPushRegistryDelegate {
                                   for type: PKPushType, completion: @escaping () -> Void) {
         var fields: [String: JSONValue] = [:]
         for (key, value) in payload.dictionaryPayload {
-            if let key = key as? String, let value = value as? String { fields[key] = .string(value) }
+            guard let key = key as? String else { continue }
+            if let value = value as? String { fields[key] = .string(value) }
+            // `"g": 1`: a group call (the caller's name and the group come from the sealed preview).
+            else if let value = value as? NSNumber { fields[key] = .number(value.doubleValue) }
         }
         fields["kind"] = "call"
         let info = NotificationPayload(.object(fields))
