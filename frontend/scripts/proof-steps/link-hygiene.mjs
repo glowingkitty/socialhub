@@ -16,6 +16,9 @@ export default async function steps(page, { caption, checkpoint }) {
   await pause(page, 700);
 
   caption("A new group's invite link works for 30 days by default");
+  const chats = new URL(page.url());
+  chats.hash = "chats";
+  await page.goto(chats.href);
   await page.getByRole("button", { name: "Start a new chat" }).click();
   await page.getByRole("dialog", { name: "Say hello to someone" }).getByRole("button", { name: /New group/ }).click();
   const dialog = page.getByRole("dialog", { name: "New group" });

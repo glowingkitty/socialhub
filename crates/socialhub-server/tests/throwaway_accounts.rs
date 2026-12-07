@@ -159,7 +159,7 @@ fn guest_proof_of_work_rises_during_a_registration_spike() {
         .collect();
     // A minute boundary can split the run; the rise shows either way, within the bounds.
     assert_eq!(bits[0], 4, "{bits:?}");
-    assert!(bits.iter().any(|b| *b == 8), "raised by one step: {bits:?}");
+    assert!(bits.contains(&8), "raised by one step: {bits:?}");
     assert!(bits.iter().all(|b| (4..=12).contains(b)), "{bits:?}");
     // A guest still registers at the raised level (the client reads `bits`).
     let mut g = s.client();
