@@ -122,6 +122,7 @@ case "$command" in
   check) find_webhook; echo "Discord webhook: $webhook_source"; exit 0 ;;
   pdf-password)
     set +x
+    (( ! dry_run )) || die "password delivery has no dry-run mode"
     [[ ! -t 0 ]] || die "supply the review PDF password on stdin"
     IFS= read -r password || die "missing review PDF password"
     [[ "$password" =~ ^[A-Za-z0-9_-]{20,64}$ ]] || die "invalid review PDF password format"

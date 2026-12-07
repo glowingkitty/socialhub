@@ -11,8 +11,9 @@ case "${2:-}" in
   build) command=(build "${@:3}") ;;
   migrate) command=(run --rm --no-deps migrate) ;;
   deploy) command=(up -d --no-build "${@:3}") ;;
-  review-seed|review-reset|review-verify)
+  review-seed|review-reset)
     command=(run --rm -T --no-deps review-device "${2#review-}") ;;
+  review-verify) command=(run --rm -i -T --no-deps review-device verify) ;;
   review-device) command=(up -d --no-build --no-deps review-device) ;;
   review-stop) command=(stop review-device) ;;
   signup-access) command=(run --rm --no-deps server signup-access "${@:3}") ;;
