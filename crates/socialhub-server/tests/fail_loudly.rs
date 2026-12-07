@@ -37,7 +37,10 @@ fn png(w: u32, h: u32, rgb: [u8; 3]) -> Vec<u8> {
 }
 
 fn post_photo(c: &mut Sdk, text: &str) -> anyhow::Result<Value> {
-    let rgb = [30, 120, 200];
+    post_colored_photo(c, text, [30, 120, 200])
+}
+
+fn post_colored_photo(c: &mut Sdk, text: &str, rgb: [u8; 3]) -> anyhow::Result<Value> {
     let full = png(1600, 1200, rgb);
     let mut m = c
         .prepare_media(&mut MemorySource(&full), "post", None, None)
@@ -99,6 +102,54 @@ fn without_a_csam_provider_public_pictures_wait_and_the_admin_is_emailed_once() 
     assert_eq!(
         s.json("SELECT to_json(problem) FROM provider_status WHERE provider='csam'"),
         json!("not_configured")
+    );
+}
+
+#[test]
+fn beta_releases_wait_for_jev_and_are_logged_notified_and_rechecked() {
+    let t = token();
+    let mut system = System::configured(|s| {
+        s.product_name = t.clone();
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.csam.hash_providers.clear();
+        s.beta_public_media_without_csam = true;
+        s.ai_detection.provider = "mock_quota".into();
+    });
+    let mut alice = system.user("alice", true);
+    let first = post_photo(&mut alice, "a picture").unwrap();
+    assert_eq!(first["status"], "published", "{first}");
+    assert_eq!(first["moderation"]["beta_csam_deferred"], true);
+    assert_eq!(first["moderation"]["ai_detection_deferred"], true);
+    let unreadable = post_colored_photo(&mut alice, "another picture", [128, 128, 0]).unwrap();
+    assert_eq!(unreadable["status"], "pending_moderation");
+    assert_eq!(unreadable["moderation"]["cause"], "beta_jev_unavailable");
+    assert_eq!(system.count("SELECT count(*) FROM beta_csam_rechecks"), 1);
+
+    // Reproduce a pending post from before the beta config was deployed. Its old retry is
+    // scheduled far into the future, but the new config should re-evaluate it now.
+    let waiting = post_photo(&mut alice, "waiting for hash checks").unwrap();
+    system.sql(&format!(
+        "DELETE FROM beta_csam_rechecks WHERE post_id='{id}';
+         UPDATE posts SET status='pending_moderation', created_at=now()-interval '2 minutes',
+           moderation=jsonb_build_object('cause','csam_unavailable','next_attempt_at',(now()+interval '1 hour')::text)
+           WHERE id='{id}'",
+        id=id(&waiting)
+    ));
+    system.maintain();
+    assert_eq!(system.count("SELECT count(*) FROM beta_csam_rechecks"), 2);
+    system.sql("UPDATE beta_csam_rechecks SET published_at=now()-interval '2 minutes'");
+    system.maintain();
+    system.maintain();
+    let digest = mails(&t, "beta_csam_release");
+    assert_eq!(digest.len(), 1);
+    assert_eq!(digest[0]["posts"].as_array().unwrap().len(), 2);
+
+    system.state.settings.csam.hash_providers = vec!["mock".into()];
+    system.maintain();
+    assert_eq!(
+        system.count("SELECT count(*) FROM beta_csam_rechecks WHERE result='clean'"),
+        2
     );
 }
 

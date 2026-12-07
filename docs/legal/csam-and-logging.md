@@ -69,6 +69,24 @@ launch.
 Change from the earlier pipeline (chat 00794807): `SOCIALHUB_EVIDENCE_KEY` and the `evidence-*`
 objects are gone; `csam_reports.objects` is always 0; tests check that no `evidence-*` object exists.
 
+### Temporary staging and TestFlight exception (7 December 2026)
+
+Staging enables `SOCIALHUB_BETA_PUBLIC_MEDIA_WITHOUT_CSAM` by default, including for TestFlight
+clients using that server. Other deployments default to false. With the flag enabled and no
+hash provider configured, a public image or video post can publish only when Jev passes the
+guidelines and media safety checks. Sightengine still labels AI-generated media through its
+existing retry queue. Reports, profile photos and other publication types use their existing
+rules. A configured hash provider immediately disables the exception on the restarted server,
+including during a provider outage.
+
+The publication transaction records the post ID, a digest of its media manifest and the
+publication time. The worker emails the admin a batched list of IDs and retries failed sends.
+The release log and email contain no images, text or decryption keys. The worker starts the
+hash rechecks once a provider is configured, retries provider failures, and records the result.
+Deleted or superseded versions whose media is no longer available are recorded as superseded.
+A confirmed match follows the existing suspension, deletion and reporting procedure. Review
+the exception with counsel before expanding beta access. **[lawyer]**
+
 ## 2. What the law requires us to log
 
 **Short answer: nothing that we do not already keep. No law requires a platform like SocialHub to

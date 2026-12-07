@@ -1995,7 +1995,14 @@ async fn paid_partnership_set(
         "edit_rate_limited",
     )
     .await?;
-    let next = if status == "awaiting_paid_answer" {
+    let next = if status == "awaiting_paid_answer"
+        && !s.settings.beta_media_exception()
+        && moderation
+            .as_ref()
+            .is_some_and(|v| v["beta_csam_deferred"] == true)
+    {
+        "pending_moderation".to_owned()
+    } else if status == "awaiting_paid_answer" {
         moderation
             .as_ref()
             .and_then(|m| m["then"].as_str())

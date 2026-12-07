@@ -251,13 +251,26 @@ pub async fn handle_match(
     images: &[Image],
     outcome: &Outcome,
 ) -> Result<String> {
+    let mut tx = state.pool.begin().await?;
+    let id = record_match(state, &mut tx, subject, images, outcome).await?;
+    tx.commit().await?;
+    notify_match(state, subject, outcome, &id).await;
+    Ok(id)
+}
+
+pub(crate) async fn record_match(
+    state: &AppState,
+    tx: &mut sqlx::PgConnection,
+    subject: &Subject<'_>,
+    images: &[Image],
+    outcome: &Outcome,
+) -> Result<String> {
     let id = uuid::Uuid::new_v4().to_string();
     let now = state.now();
     let hashes: Vec<String> = images
         .iter()
         .map(|image| format!("{:x}", Sha256::digest(&image.bytes)))
         .collect();
-    let mut tx = state.pool.begin().await?;
     sqlx::query("INSERT INTO csam_reports(id,account_id,context,reference,provider,detail,image_hashes,objects,status,created_at,retain_until)VALUES($1,$2,$3,$4,$5,$6,$7,$8,'to_report',$9,$10)")
         .bind(&id).bind(subject.account).bind(subject.context).bind(subject.reference)
         .bind(&outcome.provider).bind(&outcome.detail).bind(&hashes).bind(images.len() as i32)
@@ -267,7 +280,15 @@ pub async fn handle_match(
     sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,note,updated_at,review_required)VALUES($1,$2,'csam match',$3,true) ON CONFLICT(account_id) DO UPDATE SET suspended_until=excluded.suspended_until,note=excluded.note,updated_at=excluded.updated_at,review_required=true,reviewed_at=NULL")
         .bind(subject.account).bind(now + chrono::Duration::days(3650)).bind(now)
         .execute(&mut *tx).await?;
-    tx.commit().await?;
+    Ok(id)
+}
+
+pub(crate) async fn notify_match(
+    state: &AppState,
+    subject: &Subject<'_>,
+    outcome: &Outcome,
+    id: &str,
+) {
     let body = format!(
         "A {} matched known child sexual abuse material ({}).\n\nThe content was blocked and deleted at once (nothing is stored, only its hashes) and the account was suspended.\nNo content is attached or shown.\n\nReport: {id}\nAccount: {}\nContext: {} {}\n\nNext steps (legally required, see docs/reports/moderation-and-csam.md \"Reporting runbook\"):\n  socialhub-server moderation csam-reports\n  socialhub-server moderation csam-reported {id} --reference <authority report id>\n",
         subject.context.replace('_', " "),
@@ -294,7 +315,6 @@ pub async fn handle_match(
             eprintln!("CSAM admin notification failed: {}", e.detail);
         }
     }
-    Ok(id)
 }
 
 /// Handle a match in unverified pictures a reporter's device supplied (a chat message, a

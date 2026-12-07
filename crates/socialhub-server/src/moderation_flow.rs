@@ -357,12 +357,13 @@ pub async fn moderate_post_nudged(
     id: &str,
     nudge: bool,
 ) -> Result<(String, Value)> {
-    let row: Option<(String, Value, bool)> =
-        sqlx::query_as("SELECT status,payload,parent_id IS NOT NULL FROM posts WHERE id=$1")
-            .bind(id)
-            .fetch_optional(&state.pool)
-            .await?;
-    let Some((status, payload, comment)) = row else {
+    let row: Option<(String, Value, bool, String, String)> = sqlx::query_as(
+        "SELECT status,payload,parent_id IS NOT NULL,kind,visibility FROM posts WHERE id=$1",
+    )
+    .bind(id)
+    .fetch_optional(&state.pool)
+    .await?;
+    let Some((status, stored_payload, comment, kind, visibility)) = row else {
         return Err(crate::error::ApiError::unavailable());
     };
     // Public comments have their own, stricter spam rules (no self-promotion).
@@ -382,7 +383,7 @@ pub async fn moderate_post_nudged(
     // An address only attendees will see is checked too.
     let payload = {
         let mut c = state.pool.acquire().await?;
-        crate::gatherings::with_place(&mut c, id, &payload).await?
+        crate::gatherings::with_place(&mut c, id, &stored_payload).await?
     };
     let text_owned = crate::gatherings::moderation_text(&payload);
     let text = text_owned.as_str();
@@ -397,8 +398,18 @@ pub async fn moderate_post_nudged(
         .as_ref()
         .map(|c| c.declared.clone())
         .unwrap_or_default();
-    // Known CSAM: blocked, preserved as evidence, reported, account suspended (csam.rs).
-    if let Some(c) = &collected {
+    let beta = state.settings.beta_media_exception()
+        && !comment
+        && kind == "post"
+        && visibility == "public"
+        && payload["media"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty());
+    if beta && collected.is_none() {
+        return still_pending(state, id, "beta_jev_unavailable").await;
+    }
+    // Known CSAM: delete the content, record the match and suspend the account (csam.rs).
+    if let Some(c) = collected.as_ref().filter(|_| !beta) {
         let outcome = crate::csam::check_recorded(state, &c.images).await;
         if outcome.matched {
             let author: String = sqlx::query_scalar("SELECT author_id FROM posts WHERE id=$1")
@@ -459,8 +470,19 @@ pub async fn moderate_post_nudged(
     let mut nudity_unknown = false;
     let verdict = match verdict {
         Ok(v) if v.outcome != Outcome::Block => {
-            let pass = media_pass_of(state, &payload["media"], &ai_items, &declared).await;
-            let explicit_by = if pass.explicit {
+            // In beta Jev owns both safety decisions, independently of the AI label.
+            let beta_explicit = if beta {
+                match jev_beta_safety(state, &ai_items).await {
+                    Some(explicit) => explicit,
+                    None => return still_pending(state, id, "beta_jev_unavailable").await,
+                }
+            } else {
+                false
+            };
+            let pass = media_pass_of(state, &payload["media"], &ai_items, &declared, beta).await;
+            let explicit_by = if beta {
+                beta_explicit.then_some("jev")
+            } else if pass.explicit {
                 Some("sightengine")
             } else if pass.deferred.is_some() && !ai_items.is_empty() {
                 match jev_explicit(state, &ai_items).await {
@@ -501,7 +523,12 @@ pub async fn moderate_post_nudged(
                 .and_then(Value::as_str)
                 .unwrap_or(e.detail.as_str())
                 .to_owned();
-            return still_pending(state, id, &cause).await;
+            return still_pending(
+                state,
+                id,
+                if beta { "beta_jev_unavailable" } else { &cause },
+            )
+            .await;
         }
     };
     if v.outcome == Outcome::Block {
@@ -528,6 +555,11 @@ pub async fn moderate_post_nudged(
         _ => "held",
     };
     let mut value = v.value();
+    if beta {
+        value["explicit_check"] = json!("jev");
+        value["beta_csam_deferred"] = json!(v.outcome == Outcome::Allow);
+        value["beta_jev_review"] = json!(v.outcome != Outcome::Allow);
+    }
     if nudity_unknown {
         // Held, not for a person: the recheck publishes it when the pictures are clean.
         value["nudity_unchecked"] = json!(true);
@@ -557,12 +589,13 @@ pub async fn moderate_post_nudged(
         value["sightengine_problem"] = json!(problem);
     }
     let updated = sqlx::query(
-        "UPDATE posts SET status=$1,moderation=$2,labels=$4 WHERE id=$3 AND status='pending_moderation'",
+        "UPDATE posts SET status=$1,moderation=$2,labels=$4 WHERE id=$3 AND status='pending_moderation' AND payload::jsonb=$5",
     )
     .bind(next)
     .bind(&value)
     .bind(id)
     .bind(if labels.is_null() { None } else { Some(&labels) })
+    .bind(&stored_payload)
     .execute(&state.pool)
     .await?
     .rows_affected();
@@ -650,7 +683,7 @@ async fn still_pending(state: &AppState, id: &str, cause: &str) -> Result<(Strin
     eprintln!("moderation: post check attempt {attempts} did not finish ({cause})");
     // Without CSAM matching nobody may publish the pictures, a person included: the post keeps
     // waiting (retried every 10 minutes at most) and the admin has the urgent provider alert.
-    let csam_wait = cause == "csam_unavailable";
+    let csam_wait = matches!(cause, "csam_unavailable" | "beta_jev_unavailable");
     if !csam_wait
         && (attempts >= MAX_CHECK_ATTEMPTS
             || now - first >= chrono::Duration::minutes(MAX_PENDING_MINUTES))
@@ -736,9 +769,11 @@ pub async fn retry_pending(state: &AppState) -> Result<usize> {
     // called every few seconds; one post's error never stops the others or the maintenance run.
     let ids: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM posts WHERE status='pending_moderation' AND created_at<now()-interval '30 seconds'
-           AND (moderation->>'next_attempt_at' IS NULL OR (moderation->>'next_attempt_at')::timestamptz<=now())
+           AND (($1 AND kind='post' AND parent_id IS NULL AND visibility='public' AND moderation->>'cause'='csam_unavailable')
+             OR moderation->>'next_attempt_at' IS NULL OR (moderation->>'next_attempt_at')::timestamptz<=now())
          ORDER BY sequence LIMIT 20",
     )
+    .bind(state.settings.beta_media_exception())
     .fetch_all(&state.pool)
     .await?;
     let mut done = 0;
@@ -795,6 +830,7 @@ async fn media_pass_of(
     media: &Value,
     items: &[(usize, Vec<Image>)],
     declared: &[usize],
+    ai_only: bool,
 ) -> MediaPass {
     let s = &state.settings.ai_detection;
     if s.provider == "none" {
@@ -823,10 +859,11 @@ async fn media_pass_of(
     if failure.is_none() {
         'items: for (index, images) in items {
             let label = fresh.contains(index);
-            let models = if label {
-                "nudity-2.1,genai"
-            } else {
-                "nudity-2.1"
+            let models = match (ai_only, label) {
+                (true, false) => continue,
+                (true, true) => "genai",
+                (false, true) => "nudity-2.1,genai",
+                (false, false) => "nudity-2.1",
             };
             let mut best: Option<f64> = None;
             for image in images {
@@ -871,6 +908,20 @@ async fn media_pass_of(
         explicit,
         deferred,
     }
+}
+
+/// In the beta path a missing safety answer must hold the post, even if AI detection works.
+async fn jev_beta_safety(state: &AppState, items: &[(usize, Vec<Image>)]) -> Option<bool> {
+    let images: Vec<Image> = items.iter().flat_map(|(_, i)| i.clone()).collect();
+    let v = check(state, "public_media", "", images).await.ok()?;
+    if v.outcome == Outcome::Block && v.category == "sexual" {
+        return Some(true);
+    }
+    let photo = v.photo?;
+    if photo.explicit >= crate::ai_detect::EXPLICIT_AT {
+        return Some(true);
+    }
+    (v.outcome == Outcome::Allow).then_some(false)
 }
 
 /// Jev's reading of a post's pictures for explicit nudity, when Sightengine can't answer (the

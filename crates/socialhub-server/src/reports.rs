@@ -951,13 +951,19 @@ async fn decide_post(
     } else {
         json!({"outcome":"allow","category":"none","reason":""})
     };
-    let n = sqlx::query("UPDATE posts SET status=$1,moderation=$2 WHERE id=$3 AND status IN('held','restricted','pending_moderation','published','development_fixture','blocked','removed')")
+    let n = sqlx::query("UPDATE posts SET status=$1,moderation=$2 WHERE id=$3 AND status IN('held','restricted','pending_moderation','published','development_fixture','blocked','removed')
+        AND ($1 <> 'published' OR NOT (coalesce(moderation->>'cause','') IN ('csam_unavailable','beta_jev_unavailable')
+             OR coalesce(moderation->>'beta_jev_review','')='true'))")
         .bind(status)
         .bind(reason)
         .bind(post)
         .execute(&mut *tx)
         .await?
         .rows_affected();
+    anyhow::ensure!(
+        n != 0 || status != "published",
+        "post cannot be published from its current moderation state"
+    );
     changed["post"] = json!({"id":post,"status":status,"updated":n});
     let report_status = if status == "removed" {
         "actioned"

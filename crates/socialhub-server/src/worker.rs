@@ -176,6 +176,9 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let deleted_objects = crate::privacy::drain_objects(state, 200).await?;
     // Outside the transaction: a model call must not hold row locks.
     let moderated = crate::moderation_flow::retry_pending(state).await?;
+    if let Err(e) = crate::beta_csam::maintain(state).await {
+        eprintln!("beta CSAM maintenance: {}", e.detail);
+    }
     // AI-generated checks queued while Sightengine was down (never stops the other work).
     let ai_rechecked = match crate::ai_recheck::drain(state).await {
         Ok(v) => v,

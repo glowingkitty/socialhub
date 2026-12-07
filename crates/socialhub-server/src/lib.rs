@@ -7,6 +7,7 @@ pub mod api;
 pub mod apns;
 pub mod audit;
 pub mod authenticator;
+mod beta_csam;
 pub mod calls;
 pub mod chat;
 mod chat_media_retirement;

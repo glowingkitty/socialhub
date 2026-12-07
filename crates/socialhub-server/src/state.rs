@@ -11,6 +11,7 @@ pub struct Settings {
     pub database_url: String,
     pub redis_url: String,
     pub development: bool,
+    pub beta_public_media_without_csam: bool,
     pub allow_development_fixtures: bool,
     pub s3_endpoint: String,
     pub s3_access_key: String,
@@ -83,6 +84,7 @@ impl Default for Settings {
                 "postgresql://socialhub:development-only-socialhub@127.0.0.1:5457/socialhub".into(),
             redis_url: "redis://127.0.0.1:6387/0".into(),
             development: false,
+            beta_public_media_without_csam: false,
             allow_development_fixtures: false,
             s3_endpoint: "http://127.0.0.1:9017".into(),
             s3_access_key: "GK00000000000000000000000000000001".into(),
@@ -133,12 +135,13 @@ impl Settings {
             if let Some(k) = k.strip_prefix("SOCIALHUB_") {
                 let key = k.to_lowercase();
                 let v = match key.as_str() {
-                    "development" | "allow_development_fixtures" | "signup_email_allowlist" => {
-                        Value::Bool(matches!(
-                            v.to_lowercase().as_str(),
-                            "true" | "1" | "yes" | "on"
-                        ))
-                    }
+                    "development"
+                    | "allow_development_fixtures"
+                    | "signup_email_allowlist"
+                    | "beta_public_media_without_csam" => Value::Bool(matches!(
+                        v.to_lowercase().as_str(),
+                        "true" | "1" | "yes" | "on"
+                    )),
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
                     // Empty means unset (the staging compose file passes them through).
                     "signup_cap" | "signup_email_domain" if v.trim().is_empty() => continue,
@@ -192,6 +195,10 @@ impl Settings {
     pub fn web_url(&self) -> &str {
         self.web_url.as_deref().unwrap_or(&self.origin)
     }
+    pub(crate) fn beta_media_exception(&self) -> bool {
+        self.beta_public_media_without_csam && self.csam.hash_providers.is_empty()
+    }
+
     pub fn validate(&self) -> anyhow::Result<()> {
         self.moderation.validate(self.development)?;
         self.ai_detection.validate(self.development)?;
@@ -262,7 +269,18 @@ impl Settings {
                 .is_none_or(|k| k.len() >= 32 && k.bytes().all(|b| b.is_ascii_graphic())),
             "SOCIALHUB_TEST_ACCOUNT_SECRET must be at least 32 visible ASCII characters"
         );
-        if !self.development && self.csam.hash_providers.is_empty() {
+        if self.beta_media_exception() {
+            anyhow::ensure!(
+                self.moderation
+                    .admin_email
+                    .as_ref()
+                    .is_some_and(|e| e.contains('@')),
+                "the beta public media exception requires SOCIALHUB_ADMIN_EMAIL"
+            );
+            eprintln!(
+                "WARNING: beta public post media exception is enabled; hash rechecks are queued"
+            );
+        } else if !self.development && self.csam.hash_providers.is_empty() {
             // Not fatal (the server keeps public pictures waiting instead), but loud.
             eprintln!("WARNING: no CSAM hash provider is configured (SOCIALHUB_CSAM): public pictures wait and profile pictures are refused until one is");
         }
