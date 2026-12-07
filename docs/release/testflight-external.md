@@ -57,7 +57,8 @@ Discord in plain text) and reaches Marco in a password-protected PDF, with the P
 a separate message.
 
 `scripts/staging-review-fixture.sh seed` (or `reset`) erases the earlier review accounts,
-creates the review account and its demo contact Jamie Demo (profile, posts, a 1:1 chat and the
+creates the review account and its demo contact Jamie Demo, shown as `review_contact` in the
+chat list (profile, posts, a 1:1 chat and the
 Sunday Walk group, only generated images), hides both from discovery, keeps them out of the
 nightly test cleanup, and sets them to expire 21 days after creation (the worker erases them
 then; run `reset` to recreate). It then starts the review device, which adds new reviewer
