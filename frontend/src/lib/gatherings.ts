@@ -10,8 +10,8 @@ import { demo, saveDemo } from "./demo";
 import { showFixtureMedia, forgetRemoteMedia, type PostMediaView } from "./demo-post-store";
 import type { PreparedPostMedia } from "./demo-post-media";
 import { similarEvents } from "./similar-events";
-import type { EventsBackend, ItemMedia, ItemNotice, ProjectsBackend, PublishResult } from "./backend/types";
-import type { EventBody, EventItem, ItemAudience, ListingSource, Project, ProjectBody, RsvpStatus } from "./types";
+import type { EventAttendee, EventsBackend, ItemMedia, ItemNotice, ProjectsBackend, PublishResult } from "./backend/types";
+import type { AddressVisibility, EventArea, EventBody, EventItem, ItemAudience, ListingSource, Project, ProjectBody, RsvpStatus, SignupApproval, SignupQuestion } from "./types";
 
 // ---- wording (the Apple app uses the same copy) ---------------------------------------------
 
@@ -32,12 +32,66 @@ export const ONLINE_NUDGE_TITLE = "Events work noticeably better in person";
 export const ONLINE_NUDGE =
   "People who meet face to face get to know each other far better. Could this happen somewhere you can all meet? If it really has to be online, add the link people use to join.";
 export const EXTERNAL_HINT = "Add the link to the event page. SocialHub never opens or copies that page: you enter the details here yourself.";
-export const RSVP_LABELS = { join: "Join event", leave: "Going · Leave event", interested: "Interested", notGoing: "Not going" };
+export const RSVP_LABELS = {
+  join: "Join event", leave: "Going · Leave event", interested: "Interested", notGoing: "Not going",
+  ask: "Ask to join", pending: "Waiting for the host · Withdraw", declined: "The host declined your sign-up.",
+};
 export const NOTICE_TEXT: Record<ItemNotice["kind"], (title: string) => string> = {
   invited: (title) => `You’re invited to ${title}.`,
   changed: (title) => `${title} has changed. Check the time and place.`,
   cancelled: (title) => `${title} was cancelled.`,
+  signup: (title) => `Someone asked to join ${title}.`,
+  accepted: (title) => `You’re in! The host accepted your sign-up for ${title}.`,
+  declined: (title) => `The host declined your sign-up for ${title}.`,
 };
+
+// ---- address and sign-ups (docs/specs/events-projects.md "Address and sign-ups") --------------
+
+/** The area circle's radius (the server's `AREA_RADIUS_M`). */
+export const AREA_RADIUS_M = 500;
+export const ADDRESS_CHOICE_LEGEND = "Who sees the address";
+export const ADDRESS_CHOICES: [AddressVisibility, string, string][] = [
+  ["attendees", "Only people who sign up", "Everyone else sees an area of about 500 m on the map, not the exact place."],
+  ["everyone", "Show it to everyone", "Anyone who can see the event sees the address."],
+];
+export const ADDRESS_PRIVATE_HINT = "Only the people who can see this event see the address.";
+export const ADDRESS_HIDDEN = "The exact address is shown to people who sign up.";
+export const ADDRESS_PENDING = "You’ll see the exact address once the host accepts your sign-up.";
+export const ADDRESS_AREA = "Somewhere in this area";
+export const SIGNUP_LEGEND = "Sign-ups";
+export const APPROVAL_LABEL = "Approve each sign-up";
+export const APPROVAL_HINT = "People who sign up wait until you accept them.";
+export const QUESTIONS_LABEL = "Questions for people who sign up (optional)";
+export const QUESTIONS_HINT = "Only you see the answers. They’re deleted 30 days after the event.";
+export const ADD_QUESTION = "Add a question";
+export const REQUIRED_LABEL = "Required";
+export const SIGNUP_FORM_HINT = "Only the host sees your answers.";
+export const MAX_QUESTIONS = 10;
+export const MAX_QUESTION = 200;
+export const MAX_ANSWER = 1000;
+export const HOST_LIST_HINT = "Only you as the host see this list and the answers.";
+export const APPROVAL_TEXT: Record<SignupApproval, string> = { pending: "Waiting for you", accepted: "Accepted", declined: "Declined" };
+
+/** An event's sign-up questions (empty when it has no form). */
+export const questionsOf = (event: Pick<EventItem, "body">): SignupQuestion[] => event.body?.signup?.questions ?? [];
+/** Signing up opens the form (questions) or asks the host (approval). */
+export const needsSignupForm = (event: Pick<EventItem, "body">) => questionsOf(event).length > 0;
+export const needsApproval = (event: Pick<EventItem, "body">) => !!event.body?.signup?.approval;
+/** A fresh question id (letters and digits, unique within the form). */
+export function questionId(existing: SignupQuestion[]): string {
+  let n = existing.length + 1;
+  while (existing.some((q) => q.id === `q${n}`)) n++;
+  return `q${n}`;
+}
+/** Required questions answered, nothing too long (the core checks again before sealing). */
+export function checkAnswers(questions: SignupQuestion[], answers: Record<string, string>): string | null {
+  for (const q of questions) {
+    const a = (answers[q.id] ?? "").trim();
+    if (q.required && !a) return "answers_required";
+    if (a.length > MAX_ANSWER) return "answer_too_long";
+  }
+  return null;
+}
 
 const ITEM_ERRORS: [RegExp, string][] = [
   [/address_required/, "Add the address where you’ll meet. Events are about meeting in person."],
@@ -60,6 +114,13 @@ const ITEM_ERRORS: [RegExp, string][] = [
   [/item_not_editable/, "This can’t be changed while it’s being checked. Try again in a moment."],
   [/too_many_media/, "Events have one cover photo or video."],
   [/host_only/, "Only the host sees who is coming."],
+  [/answers_required/, "Answer the required questions."],
+  [/answer_too_long/, "Answers can be at most 1,000 characters."],
+  [/signup_declined/, "The host declined your sign-up for this event."],
+  [/address_choice_public_only/, "Only public events can hide the address."],
+  [/question_required|invalid_signup/, "Each question needs some text."],
+  [/too_many_questions/, "An event can have at most 10 questions."],
+  [/no_signup/, "This sign-up is no longer there."],
   [/transport_failed/, "The server can’t be reached. Check your connection."],
 ];
 export function itemError(error: unknown, fallback = "Something went wrong. Try again."): string {
@@ -130,7 +191,9 @@ export interface CoreItemView {
   item?: (EventBody & ProjectBody & Record<string, unknown>) | null;
   media?: { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean }[] | null;
   labels?: { index: number; ai: boolean }[] | null;
-  rsvp?: { going: number; interested: number; mine: RsvpStatus | null; connections_going: { id: string; username: string }[] } | null;
+  rsvp?: { going: number; interested: number; mine: RsvpStatus | null; connections_going: { id: string; username: string }[]; approval?: SignupApproval | null; pending?: number } | null;
+  /** Signed-out catalog: the area circle of a hidden address (signed in, the core puts it into `item.place.area`). */
+  area?: EventArea | null;
   invitees?: string[] | null;
   revision?: number;
   status?: string | null;
@@ -146,7 +209,10 @@ export function audienceOf(view: CoreItemView): ItemAudience {
 export function toEventItem(view: CoreItemView, ownId: string | undefined, person: (id: string, username: string) => { id: string; name: string }, hostPerson?: string): EventItem | null {
   const body = view.item;
   if (view.body_access !== "available" || !body || typeof body.starts_at !== "string") return null;
-  const lat = body.place?.lat_e6, lon = body.place?.lon_e6;
+  // A place only attendees see: everyone else gets the area circle instead of the address.
+  const hidden = body.place?.visibility === "attendees" && !body.place.address;
+  const area = hidden ? body.place?.area ?? view.area ?? undefined : undefined;
+  const lat = hidden ? area?.lat_e6 : body.place?.lat_e6, lon = hidden ? area?.lon_e6 : body.place?.lon_e6;
   const cover = view.media?.[0];
   const status = view.status && view.status !== "published" && view.status !== "development_fixture" ? view.status as EventItem["status"] : undefined;
   const own = !!view.author_id && view.author_id === ownId;
@@ -159,9 +225,11 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
     date: eventDateLabel(body.starts_at),
     time: eventTimeLabel(body.starts_at, body.ends_at),
     externalUrl: body.external?.url,
-    venue: body.place?.label ?? "",
-    address: body.place?.address ?? "",
+    venue: hidden ? "" : body.place?.label ?? "",
+    address: hidden ? "" : body.place?.address ?? "",
     ...(typeof lat === "number" && typeof lon === "number" ? { latitude: lat / 1e6, longitude: lon / 1e6 } : {}),
+    ...(hidden ? { addressHidden: true } : {}),
+    ...(area ? { area: { latitude: area.lat_e6 / 1e6, longitude: area.lon_e6 / 1e6, radiusM: area.radius_m } } : {}),
     listingSource: view.listing_source,
     hostId: hostPerson,
     host: own || view.listing_source ? undefined : view.author,
@@ -182,6 +250,8 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
       interested: view.rsvp?.interested ?? 0,
       mine: view.rsvp?.mine ?? null,
       connectionsGoing: (view.rsvp?.connections_going ?? []).map((p) => person(p.id, p.username)),
+      approval: view.rsvp?.approval ?? null,
+      pending: view.rsvp?.pending ?? 0,
     },
     ...(cover ? { cover: cover.mime.startsWith("video/") ? "video" as const : "image" as const } : {}),
     ...((view.labels ?? []).some((l) => l?.ai) ? { ai: true } : {}),
@@ -237,6 +307,8 @@ function checkEvent(body: EventBody) {
   if (!body.title.trim()) throw new Error("title_required");
   if (!body.place && !body.online) throw new Error("address_required");
   if (body.place && body.place.address.trim().length < 3) throw new Error("address_required");
+  for (const q of body.signup?.questions ?? []) if (!q.text.trim() || q.text.length > MAX_QUESTION) throw new Error("question_required");
+  if ((body.signup?.questions?.length ?? 0) > MAX_QUESTIONS) throw new Error("too_many_questions");
   if (body.online && !validHttps(body.online.url)) throw new Error("online_link_required");
   if (body.external && !validHttps(body.external.url)) throw new Error("invalid_external_link");
   const start = new Date(body.starts_at), end = new Date(body.ends_at);
@@ -305,9 +377,28 @@ export const fixtureEvents: EventsBackend = {
     forgetRemoteMedia(id);
     saveDemo();
   },
+  async signup(id, answers) {
+    const item = demo.events.find((e) => e.id === id);
+    if (!item) return;
+    const problem = checkAnswers(questionsOf(item), answers);
+    if (problem) throw new Error(problem);
+    await fixtureEvents.rsvp(id, "going");
+    // The demo has no host on the other side: an approval sign-up stays waiting.
+    if (needsApproval(item) && item.rsvp) {
+      item.rsvp.going--;
+      item.going = false;
+      item.rsvp.approval = "pending";
+      saveDemo();
+    }
+  },
+  async decide() {},
   async rsvp(id, status) {
     const item = demo.events.find((e) => e.id === id);
     if (!item) return;
+    if (item.rsvp?.approval === "pending") {
+      item.rsvp.going++;
+      item.rsvp.approval = null;
+    }
     const rsvp = item.rsvp ?? { going: item.attendees.length + (item.going ? 1 : 0), interested: 0, mine: item.going ? "going" as const : null, connectionsGoing: item.attendees.map((person) => ({ id: person, name: "" })) };
     if (rsvp.mine === "going") rsvp.going--;
     if (rsvp.mine === "interested") rsvp.interested--;
@@ -318,7 +409,7 @@ export const fixtureEvents: EventsBackend = {
     item.going = status === "going";
     saveDemo();
   },
-  async attendees(id) {
+  async attendees(id): Promise<EventAttendee[]> {
     const item = demo.events.find((e) => e.id === id);
     return item?.rsvp?.mine === "going" ? [{ id: "me", name: demo.me.name, status: "going" }] : [];
   },

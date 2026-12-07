@@ -66,6 +66,7 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
             "external",
             "media",
             "interests",
+            "signup",
         ],
         "project" => &["title", "text", "media", "links", "interests"],
         _ => bail!("invalid_item"),
@@ -108,12 +109,20 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
         "invalid_event_time"
     );
     match (p.get("place"), p.get("online")) {
-        (Some(place), None) => ensure!(
-            place["address"]
-                .as_str()
-                .is_some_and(|a| a.trim().chars().count() >= 3 && a.chars().count() <= 300),
-            "address_required"
-        ),
+        (Some(place), None) => {
+            ensure!(
+                place["address"]
+                    .as_str()
+                    .is_some_and(|a| a.trim().chars().count() >= 3 && a.chars().count() <= 300),
+                "address_required"
+            );
+            ensure!(
+                place
+                    .get("visibility")
+                    .is_none_or(|v| v == "everyone" || v == "attendees"),
+                "invalid_event_place"
+            );
+        }
         (None, Some(online)) => ensure!(
             online["url"].as_str().is_some_and(valid_url),
             "online_link_required"
@@ -127,7 +136,122 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
             "invalid_external_link"
         );
     }
+    signup_questions(p)?;
     Ok(())
+}
+
+/// At most this many sign-up questions; each question and each answer at most this long.
+pub const MAX_QUESTIONS: usize = 10;
+pub const MAX_QUESTION: usize = 200;
+pub const MAX_ANSWER: usize = 1000;
+/// Sign-up answers are deleted this long after the event ends (the server's rule).
+pub const ANSWERS_DAYS_AFTER_END: i64 = 30;
+
+/// The sign-up form of an event: `{approval?: bool, questions?: [{id, text, required}]}`
+/// (the server's rules). Returns the questions.
+pub fn signup_questions(p: &Value) -> Result<Vec<Value>> {
+    let Some(s) = p.get("signup") else {
+        return Ok(vec![]);
+    };
+    let o = s.as_object().context("invalid_signup")?;
+    ensure!(
+        o.keys().all(|k| k == "approval" || k == "questions")
+            && s.get("approval").is_none_or(Value::is_boolean),
+        "invalid_signup"
+    );
+    let questions = match s.get("questions") {
+        None => vec![],
+        Some(q) => q.as_array().context("invalid_signup")?.clone(),
+    };
+    ensure!(questions.len() <= MAX_QUESTIONS, "too_many_questions");
+    let mut ids = std::collections::HashSet::new();
+    for q in &questions {
+        let id = q["id"].as_str().unwrap_or("");
+        ensure!(
+            q.as_object().is_some_and(|o| o.len() == 3)
+                && !id.is_empty()
+                && id.len() <= 16
+                && id.chars().all(|c| c.is_ascii_alphanumeric())
+                && ids.insert(id.to_owned())
+                && q["required"].is_boolean(),
+            "invalid_signup"
+        );
+        ensure!(
+            q["text"]
+                .as_str()
+                .is_some_and(|t| !t.trim().is_empty() && t.chars().count() <= MAX_QUESTION),
+            "question_required"
+        );
+    }
+    Ok(questions)
+}
+
+/// Check sign-up answers (`{question id: text}`) against the questions: every required one
+/// answered, only known ones, none too long. Returns the answers without empty ones.
+pub fn check_answers(questions: &[Value], answers: &Value) -> Result<Value> {
+    let empty = serde_json::Map::new();
+    let given = match answers {
+        Value::Null => &empty,
+        a => a.as_object().context("invalid_answers")?,
+    };
+    let mut out = serde_json::Map::new();
+    for (id, text) in given {
+        ensure!(
+            questions.iter().any(|q| q["id"] == id.as_str()),
+            "invalid_answers"
+        );
+        let t = text.as_str().context("invalid_answers")?;
+        ensure!(t.chars().count() <= MAX_ANSWER, "answer_too_long");
+        if !t.trim().is_empty() {
+            out.insert(id.clone(), json!(t.trim()));
+        }
+    }
+    for q in questions {
+        if q["required"] == true {
+            ensure!(
+                out.contains_key(q["id"].as_str().unwrap_or("")),
+                "answers_required"
+            );
+        }
+    }
+    Ok(Value::Object(out))
+}
+
+/// The encryption context of one person's sign-up answers to one event's host.
+fn answers_context(post_id: &str, account_id: &Value, host_id: &Value) -> Value {
+    crate::purpose(
+        "event-answers",
+        json!({"v":1,"post_id":post_id,"account_id":account_id,"host_id":host_id}),
+    )
+}
+
+/// A readable event view with the exact place merged in when the server sent it (host and
+/// accepted attendees) and it matches the digest the host signed; otherwise the place says
+/// it is hidden and carries the area circle (`{visibility, hidden, area?}`). The signed-up
+/// state and the sign-up policy come along.
+pub(crate) fn merge_place(view: &mut Value, record: &Value) {
+    view["signup_policy"] = record["signup_policy"].clone();
+    let place = &view["item"]["place"];
+    if place["visibility"] != "attendees" {
+        return;
+    }
+    let wanted = place["digest"].clone();
+    let exact = &record["place"];
+    let mut merged =
+        if exact.is_object() && digest(exact).ok().as_ref().map(|d| json!(d)) == Some(wanted) {
+            let mut p = exact.clone();
+            if let Some(o) = p.as_object_mut() {
+                o.remove("nonce");
+            }
+            p
+        } else {
+            json!({"hidden":true})
+        };
+    merged["visibility"] = json!("attendees");
+    if record["area"].is_object() {
+        merged["area"] = record["area"].clone();
+    }
+    view["item"]["place"] = merged;
 }
 
 /// The host name shown next to an external link ("Tickets / details on lu.ma").
@@ -306,6 +430,37 @@ impl<T: Transport> Client<T> {
             None
         };
         let private = audience != "public";
+        // The address choice (public events): "attendees" keeps the exact place out of the
+        // signed payload, which carries only its salted digest; the server stores the place
+        // apart and shows it to the host and accepted attendees. Private events keep their
+        // place inside the ciphertext, readable by their chosen audience.
+        let mut payload = payload;
+        let mut hidden_place = Value::Null;
+        if kind == "event" && payload["place"].is_object() {
+            let attendees = payload["place"]["visibility"] == "attendees";
+            ensure!(!(attendees && private), "address_choice_public_only");
+            let mut exact = json!({});
+            for k in ["address", "label", "lat_e6", "lon_e6"] {
+                if let Some(v) = payload["place"].get(k).filter(|v| !v.is_null()) {
+                    exact[k] = v.clone();
+                }
+            }
+            if attendees {
+                exact["nonce"] = crypto(json!({}), "random_key")?["key"].clone();
+                payload["place"] = json!({"visibility":"attendees","digest":digest(&exact)?});
+                hidden_place = exact;
+            } else {
+                payload["place"] = exact;
+            }
+        }
+        let signup = if kind == "event" && private {
+            let questions = signup_questions(&payload)?;
+            let approval = payload["signup"]["approval"] == true;
+            let required = questions.iter().any(|q| q["required"] == true);
+            (approval || required).then(|| json!({"approval":approval,"answers_required":required}))
+        } else {
+            None
+        };
         let mut context = json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":null,"root_id":id,"visibility":if private {"private"} else {"public"},"epoch_id":epoch.as_ref().map(|e|e["id"].clone()),"kind":kind,"revision":revision});
         let mut invites = vec![];
         let (body, wrapper) = if private {
@@ -366,6 +521,12 @@ impl<T: Transport> Client<T> {
         }
         if !invites.is_empty() {
             request["invites"] = json!(invites);
+        }
+        if hidden_place.is_object() {
+            request["hidden_place"] = hidden_place;
+        }
+        if let Some(signup) = signup {
+            request["signup"] = signup;
         }
         match existing {
             Some(id) => self.call(
@@ -504,9 +665,93 @@ impl<T: Transport> Client<T> {
         )
     }
 
-    /// The host's attendees: `[{id, username, status}]`.
+    /// Sign up ("going") with the event's sign-up form: `answers` is `{question id: text}`.
+    /// Required questions must be answered. The answers are sealed here to the host's
+    /// receiving key (a fresh content key, wrapped with HPKE), so only the host's devices can
+    /// read them; the server stores ciphertext. Returns the event's new `rsvp` state (with
+    /// `approval: "pending"` when the host approves sign-ups).
+    pub fn event_signup(&mut self, id: &str, answers: &Value) -> Result<Value> {
+        let record = self.get(&format!("/events/{id}"))?;
+        ensure!(!record["listing_source"].is_object(), "not_an_event");
+        let view = self.item_views(&json!([record.clone()]))?.remove(0);
+        ensure!(view["body_access"] == "available", "unavailable");
+        let questions = signup_questions(&view["item"])?;
+        let answers = check_answers(&questions, answers)?;
+        let mut body = json!({"status":"going"});
+        if answers.as_object().is_some_and(|a| !a.is_empty()) {
+            let host_id = view["author_id"].clone();
+            // A connection: their pinned keys. Anyone else (a public event): the host's public
+            // identity as the event carries it (the same keys `/people/{id}` would return).
+            let host = if self.state["peers"][text(&host_id)?].is_object() {
+                self.person(text(&host_id)?)?
+            } else {
+                record["author"].clone()
+            };
+            ensure!(host["id"] == host_id, "invalid_record");
+            let context = answers_context(id, &self.account["id"], &host_id);
+            let key = crypto(json!({}), "random_key")?["key"].clone();
+            let envelope = crypto(
+                json!({"key":key,"plaintext":crate::encoded(crate::canonical(&answers)?),"context":context}),
+                "seal",
+            )?;
+            let packet = self.wrap_for(&host, &key, &context)?;
+            body["answers"] = json!({"envelope":envelope,"packet":packet});
+            // Private events: the server cannot read the end, so the device tells it when the
+            // answers go (30 days after the end).
+            if let Ok(end) = time(&view["item"]["ends_at"]) {
+                body["answers_expire_at"] =
+                    json!((end + chrono::Duration::days(ANSWERS_DAYS_AFTER_END)).to_rfc3339());
+            }
+        }
+        self.call(
+            "PUT",
+            &format!("/events/{id}/rsvp"),
+            Some(body),
+            BTreeMap::new(),
+        )
+    }
+
+    /// The host's attendees: `[{id, username, status, approval, answers}]`, with each
+    /// sign-up's answers opened on this device (`answers: {question id: text}`;
+    /// `answers_unreadable: true` when a packet cannot be opened).
     pub fn attendees(&mut self, id: &str) -> Result<Value> {
-        Ok(self.get(&format!("/events/{id}/attendees"))?["attendees"].take())
+        let mut list = self.get(&format!("/events/{id}/attendees"))?["attendees"].take();
+        let me = self.account["id"].clone();
+        for a in list.as_array_mut().into_iter().flatten() {
+            let sealed = a["answers"].take();
+            if !sealed.is_object() {
+                continue;
+            }
+            let context = answers_context(id, &a["id"], &me);
+            let opened = self
+                .open_grant(&sealed["packet"], &context)
+                .and_then(|key| {
+                    let o = crypto(
+                        json!({"key":key,"envelope":sealed["envelope"],"context":context}),
+                        "open",
+                    )?;
+                    crate::decode_json(&o["plaintext"])
+                });
+            match opened {
+                Ok(answers) => a["answers"] = answers,
+                Err(_) => a["answers_unreadable"] = json!(true),
+            }
+        }
+        Ok(list)
+    }
+
+    /// The host accepts or declines a pending sign-up (`decision`: accepted | declined).
+    pub fn decide_signup(&mut self, id: &str, account: &str, decision: &str) -> Result<Value> {
+        ensure!(
+            decision == "accepted" || decision == "declined",
+            "invalid_decision"
+        );
+        self.call(
+            "PUT",
+            &format!("/events/{id}/attendees/{account}"),
+            Some(json!({"decision":decision})),
+            BTreeMap::new(),
+        )
     }
 
     pub fn item_notices(&mut self) -> Result<Value> {

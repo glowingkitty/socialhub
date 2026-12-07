@@ -21,7 +21,17 @@
 .event-attendees { padding: 12px; border-radius: 14px; border: 1px solid var(--line); }
 .event-attendees h3 { margin: 0 0 6px; font-size: 1rem; }
 .event-attendees ul { display: grid; gap: 4px; margin: 0 0 6px; padding: 0; list-style: none; }
-.event-attendees li { display: flex; justify-content: space-between; gap: 8px; }
+.event-attendees li { display: grid; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.event-attendees li:last-child { border-bottom: 0; }
+.event-attendee-head { display: flex; justify-content: space-between; gap: 8px; }
+.event-attendees li[data-approval="pending"] .event-attendee-head small { color: var(--accent); font-weight: 650; }
+.event-answers { display: grid; gap: 4px; margin: 0; }
+.event-answers dt { color: var(--muted); font-size: 0.8rem; }
+.event-answers dd { margin: 0; white-space: pre-wrap; }
+.event-decide { display: flex; gap: 8px; }
+.signup-required { color: var(--accent); font-weight: 650; }
+.event-rsvp .join.pending { opacity: 0.85; }
+.event-area-note { display: block; margin-top: 4px; }
 .event-attendees small { color: var(--muted); }
 .event-cover { position: relative; }
 .event-cover .media-badges { position: absolute; top: 10px; right: 10px; }

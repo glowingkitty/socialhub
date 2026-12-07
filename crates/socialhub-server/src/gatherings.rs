@@ -13,7 +13,12 @@
 //! - a plain index of public events (time, place, interests) for the list, map and filters;
 //! - RSVPs with plain counts, the reader's own connections who are going, and the attendee
 //!   list for the host only;
-//! - in-app notices (invited, changed, cancelled).
+//! - in-app notices (invited, changed, cancelled, signup, accepted, declined);
+//! - the address choice of public events: everyone, or only people who signed up (the signed
+//!   payload then carries only a digest of the place, the exact place is stored apart and shown
+//!   to the host and accepted attendees, everyone else gets a randomly offset area circle);
+//! - sign-ups that need the host's approval, and a sign-up form whose answers are sealed to the
+//!   host on the attendee's device.
 //!
 //! External events carry the link the user pasted. The server never fetches it, and neither
 //! does any client (no previews, no scraping).
@@ -51,6 +56,18 @@ const MAX_EVENT_DAYS: i64 = 31;
 /// Events start at most this far ahead.
 const MAX_AHEAD_DAYS: i64 = 2 * 366;
 pub const RSVP: [&str; 3] = ["going", "interested", "not_going"];
+/// Radius of the area circle shown instead of the address of a public event whose host shows
+/// the address only to people who signed up. 500 m: a few blocks in a city, enough to plan the
+/// trip, not enough to find a front door.
+pub const AREA_RADIUS_M: i32 = 500;
+/// The sign-up form: at most this many custom text questions, each at most this long.
+const MAX_QUESTIONS: usize = 10;
+const MAX_QUESTION: usize = 200;
+/// The sealed answers of one sign-up (canonical JSON).
+const MAX_ANSWERS_BYTES: usize = 64 * 1024;
+/// Sign-up answers are deleted this long after the event ends.
+pub const ANSWERS_DAYS_AFTER_END: i64 = 30;
+pub const APPROVAL: [&str; 2] = ["accepted", "declined"];
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -60,6 +77,7 @@ pub fn router() -> Router<AppState> {
         .route("/public/events/similar", get(public_similar_events))
         .route("/events/{id}", get(event_get))
         .route("/events/{id}/attendees", get(attendees))
+        .route("/events/{id}/attendees/{account}", put(attendee_decide))
         .route("/events/{id}/rsvp", put(rsvp_put).delete(rsvp_delete))
         .route("/people/{id}/events", get(author_events))
         .route("/people/{id}/projects", get(author_projects))
@@ -210,6 +228,343 @@ pub struct When {
     pub lon_e6: Option<i64>,
 }
 
+/// An exact place: an address (3 to 300 characters), an optional label and an optional map
+/// point (both coordinates or none). `extra` keys are allowed besides (`visibility`, `nonce`).
+fn check_place(p: &Value, extra: &[&str]) -> Result<(bool, Option<i64>, Option<i64>)> {
+    let mut keys = vec!["address", "label", "lat_e6", "lon_e6"];
+    keys.extend_from_slice(extra);
+    if !only(p, &keys)
+        || p.get("label")
+            .is_some_and(|l| l.as_str().is_none_or(|l| l.chars().count() > 120))
+    {
+        return Err(ApiError::invalid("invalid_event_place"));
+    }
+    text_field(p, "address", 3, MAX_ADDRESS).map_err(|_| ApiError::invalid("address_required"))?;
+    let lat = coordinate(p, "lat_e6", 90_000_000)?;
+    let lon = coordinate(p, "lon_e6", 180_000_000)?;
+    if lat.is_some() != lon.is_some() {
+        return Err(ApiError::invalid("invalid_event_place"));
+    }
+    Ok((false, lat, lon))
+}
+
+/// The sign-up rules of an event payload: `{approval?: bool, questions?: [{id, text,
+/// required}]}`. Returns (approval needed, a required question exists).
+pub fn signup_rules(payload: &Value) -> Result<(bool, bool)> {
+    let Some(s) = payload.get("signup") else {
+        return Ok((false, false));
+    };
+    let invalid = || ApiError::invalid("invalid_signup");
+    if !only(s, &["approval", "questions"]) || s.get("approval").is_some_and(|a| !a.is_boolean()) {
+        return Err(invalid());
+    }
+    let none = vec![];
+    let questions = match s.get("questions") {
+        None => &none,
+        Some(q) => q.as_array().ok_or_else(invalid)?,
+    };
+    if questions.len() > MAX_QUESTIONS {
+        return Err(invalid());
+    }
+    let mut ids = HashSet::new();
+    let mut required = false;
+    for q in questions {
+        let id = q["id"].as_str().unwrap_or("");
+        if !exact(q, &["id", "text", "required"])
+            || id.is_empty()
+            || id.len() > 16
+            || !id.chars().all(|c| c.is_ascii_alphanumeric())
+            || !ids.insert(id)
+            || !q["required"].is_boolean()
+        {
+            return Err(invalid());
+        }
+        text_field(q, "text", 1, MAX_QUESTION).map_err(|_| invalid())?;
+        required |= q["required"] == true;
+    }
+    Ok((s["approval"] == true, required))
+}
+
+/// What the server keeps about an event besides its payload (`event_settings`).
+#[derive(Clone, Default)]
+pub struct Settings {
+    pub approval: bool,
+    pub answers_required: bool,
+    /// A public event's exact place when only attendees see it.
+    pub place: Option<Value>,
+}
+
+/// The sign-up policy a client declares for a PRIVATE event (the server cannot read its
+/// payload): whether sign-ups need approval and whether answers are required.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignupPolicy {
+    #[serde(default)]
+    pub approval: bool,
+    #[serde(default)]
+    pub answers_required: bool,
+}
+
+/// The settings of a new revision. Public events: derived from the payload, and the exact
+/// place (`hidden_place`) must match the digest the signed payload carries. Private events:
+/// the declared policy; their place stays inside the ciphertext.
+pub(crate) fn settings_of(
+    kind: &str,
+    public: bool,
+    payload: &Value,
+    hidden_place: Option<&Value>,
+    signup: Option<&SignupPolicy>,
+) -> Result<Settings> {
+    if kind != "event" {
+        if hidden_place.is_some() || signup.is_some() {
+            return Err(ApiError::invalid("invalid_request"));
+        }
+        return Ok(Settings::default());
+    }
+    if !public {
+        if hidden_place.is_some() {
+            return Err(ApiError::invalid("invalid_hidden_place"));
+        }
+        let s = signup.cloned().unwrap_or(SignupPolicy {
+            approval: false,
+            answers_required: false,
+        });
+        return Ok(Settings {
+            approval: s.approval,
+            answers_required: s.answers_required,
+            place: None,
+        });
+    }
+    if signup.is_some() {
+        return Err(ApiError::invalid("invalid_request"));
+    }
+    let (approval, answers_required) = signup_rules(payload)?;
+    let wanted = (payload["place"]["visibility"] == "attendees")
+        .then(|| payload["place"]["digest"].as_str())
+        .flatten();
+    let place = match (wanted, hidden_place) {
+        (None, None) => None,
+        (Some(d), Some(h)) => {
+            check_place(h, &["nonce"])?;
+            if h["nonce"]
+                .as_str()
+                .is_none_or(|n| n.len() < 16 || n.len() > 64)
+                || digest(h) != d
+            {
+                return Err(ApiError::invalid("invalid_hidden_place"));
+            }
+            Some(h.clone())
+        }
+        _ => return Err(ApiError::invalid("invalid_hidden_place")),
+    };
+    Ok(Settings {
+        approval,
+        answers_required,
+        place,
+    })
+}
+
+/// A point offset at random from `(lat, lon)`, uniformly within `radius` metres: the centre of
+/// the area circle, which then always contains the real point.
+pub fn area_centre(lat: i64, lon: i64, radius: f64) -> (i64, i64) {
+    use rand::Rng;
+    let mut rng = rand::thread_rng();
+    let r = radius * rng.gen::<f64>().sqrt();
+    let theta = rng.gen::<f64>() * std::f64::consts::TAU;
+    let dlat = r * theta.cos() / 111_320.0;
+    let cos = (lat as f64 / 1e6).to_radians().cos().max(0.01);
+    let dlon = r * theta.sin() / (111_320.0 * cos);
+    let lat = (lat + (dlat * 1e6).round() as i64).clamp(-90_000_000, 90_000_000);
+    let mut lon = lon + (dlon * 1e6).round() as i64;
+    if lon > 180_000_000 {
+        lon -= 360_000_000;
+    } else if lon < -180_000_000 {
+        lon += 360_000_000;
+    }
+    (lat, lon)
+}
+
+/// Store an event's settings after a create or edit. The area circle's offset is drawn once
+/// and kept while the point stays the same, so asking again never reveals more; a new point
+/// gets a new offset. The public index then holds the circle's centre, not the real point.
+pub(crate) async fn store_settings(tx: &mut PgConnection, p: &Post, s: &Settings) -> Result<()> {
+    if p.kind != "event" {
+        return Ok(());
+    }
+    let old: Option<(Option<Value>, Option<i32>, Option<i32>)> = sqlx::query_as(
+        "SELECT place::jsonb,area_lat_e6,area_lon_e6 FROM event_settings WHERE post_id=$1",
+    )
+    .bind(&p.id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if !s.approval && !s.answers_required && s.place.is_none() {
+        sqlx::query("DELETE FROM event_settings WHERE post_id=$1")
+            .bind(&p.id)
+            .execute(&mut *tx)
+            .await?;
+        return Ok(());
+    }
+    let point = s
+        .place
+        .as_ref()
+        .and_then(|h| Some((h["lat_e6"].as_i64()?, h["lon_e6"].as_i64()?)));
+    let area = point.map(|(lat, lon)| match &old {
+        Some((Some(was), Some(a), Some(b)))
+            if was["lat_e6"].as_i64() == Some(lat) && was["lon_e6"].as_i64() == Some(lon) =>
+        {
+            (*a as i64, *b as i64)
+        }
+        _ => area_centre(lat, lon, AREA_RADIUS_M as f64),
+    });
+    sqlx::query("INSERT INTO event_settings(post_id,approval,answers_required,place,area_lat_e6,area_lon_e6,area_radius_m)VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(post_id) DO UPDATE SET approval=excluded.approval,answers_required=excluded.answers_required,place=excluded.place,area_lat_e6=excluded.area_lat_e6,area_lon_e6=excluded.area_lon_e6,area_radius_m=excluded.area_radius_m")
+        .bind(&p.id)
+        .bind(s.approval)
+        .bind(s.answers_required)
+        .bind(s.place.as_ref())
+        .bind(area.map(|a| a.0 as i32))
+        .bind(area.map(|a| a.1 as i32))
+        .bind(area.map(|_| AREA_RADIUS_M))
+        .execute(&mut *tx)
+        .await?;
+    if let Some((lat, lon)) = area {
+        sqlx::query("UPDATE event_index SET lat_e6=$2,lon_e6=$3 WHERE post_id=$1")
+            .bind(&p.id)
+            .bind(lat as i32)
+            .bind(lon as i32)
+            .execute(&mut *tx)
+            .await?;
+    }
+    Ok(())
+}
+
+/// The stored settings row, as kept in `posts.previous` while an edit is checked.
+async fn settings_snapshot(c: &mut PgConnection, id: &str) -> Result<Value> {
+    let row: Option<Value> =
+        sqlx::query_scalar("SELECT row_to_json(s)::jsonb FROM event_settings s WHERE post_id=$1")
+            .bind(id)
+            .fetch_optional(&mut *c)
+            .await?;
+    Ok(row.unwrap_or(Value::Null))
+}
+
+/// Put back the settings of a restored revision exactly (the same circle).
+async fn restore_settings(tx: &mut PgConnection, id: &str, snap: &Value) -> Result<()> {
+    sqlx::query("DELETE FROM event_settings WHERE post_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    if snap.is_object() {
+        sqlx::query("INSERT INTO event_settings SELECT * FROM jsonb_populate_record(NULL::event_settings,$1::jsonb)")
+            .bind(snap)
+            .execute(&mut *tx)
+            .await?;
+        if let (Some(lat), Some(lon)) = (snap["area_lat_e6"].as_i64(), snap["area_lon_e6"].as_i64())
+        {
+            sqlx::query("UPDATE event_index SET lat_e6=$2,lon_e6=$3 WHERE post_id=$1")
+                .bind(id)
+                .bind(lat as i32)
+                .bind(lon as i32)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+/// (approval needed, answers required) of an event.
+async fn signup_policy(c: &mut PgConnection, id: &str) -> Result<(bool, bool)> {
+    let row: Option<(bool, bool)> =
+        sqlx::query_as("SELECT approval,answers_required FROM event_settings WHERE post_id=$1")
+            .bind(id)
+            .fetch_optional(&mut *c)
+            .await?;
+    Ok(row.unwrap_or((false, false)))
+}
+
+/// Whether `reader` may see the exact place: the host, and people who signed up ("going")
+/// without needing approval or whose sign-up the host accepted.
+pub(crate) async fn sees_place(c: &mut PgConnection, p: &Post, reader: &str) -> Result<bool> {
+    if p.author_id == reader {
+        return Ok(true);
+    }
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM event_rsvps WHERE post_id=$1 AND account_id=$2 AND status='going' AND approval IN('none','accepted'))",
+    )
+    .bind(&p.id)
+    .bind(reader)
+    .fetch_one(c)
+    .await?)
+}
+
+/// The area circles of public events (`{lat_e6, lon_e6, radius_m}` by id).
+pub(crate) async fn areas(c: &mut PgConnection, ids: &[String]) -> Result<HashMap<String, Value>> {
+    let rows: Vec<(String, i32, i32, i32)> = sqlx::query_as("SELECT post_id,area_lat_e6,area_lon_e6,area_radius_m FROM event_settings WHERE post_id=ANY($1) AND area_lat_e6 IS NOT NULL")
+        .bind(ids)
+        .fetch_all(&mut *c)
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, lat, lon, r)| (id, json!({"lat_e6":lat,"lon_e6":lon,"radius_m":r})))
+        .collect())
+}
+
+/// approval, answers required, exact place, area centre and radius
+type SettingsRow = (
+    bool,
+    bool,
+    Option<Value>,
+    Option<i32>,
+    Option<i32>,
+    Option<i32>,
+);
+
+/// An event view as `projection` builds it: everyone gets the area circle and the sign-up
+/// policy; the exact place only goes to the host and accepted attendees (`place`, checked by
+/// the client against the digest in the signed payload).
+pub(crate) async fn extend_view(
+    c: &mut PgConnection,
+    p: &Post,
+    reader: &str,
+    view: &mut Value,
+) -> Result<()> {
+    if p.kind != "event" {
+        return Ok(());
+    }
+    let row: Option<SettingsRow> = sqlx::query_as(
+        "SELECT approval,answers_required,place::jsonb,area_lat_e6,area_lon_e6,area_radius_m FROM event_settings WHERE post_id=$1",
+    )
+    .bind(&p.id)
+    .fetch_optional(&mut *c)
+    .await?;
+    let Some((approval, required, place, lat, lon, radius)) = row else {
+        return Ok(());
+    };
+    view["signup_policy"] = json!({"approval":approval,"answers_required":required});
+    if let (Some(lat), Some(lon), Some(r)) = (lat, lon, radius) {
+        view["area"] = json!({"lat_e6":lat,"lon_e6":lon,"radius_m":r});
+    }
+    if place.is_some() && sees_place(c, p, reader).await? {
+        view["place"] = place.unwrap_or(Value::Null);
+    }
+    Ok(())
+}
+
+/// The payload with a hidden exact place merged back in, for the text check (Jev sees the
+/// real address, also when only attendees will see it).
+pub async fn with_place(c: &mut PgConnection, id: &str, payload: &Value) -> Result<Value> {
+    let place: Option<Value> = sqlx::query_scalar(
+        "SELECT place::jsonb FROM event_settings WHERE post_id=$1 AND place IS NOT NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut *c)
+    .await?;
+    let mut out = payload.clone();
+    if let Some(place) = place {
+        out["place"] = place;
+    }
+    Ok(out)
+}
+
 /// Check an event's time and place (`now` for "not over yet").
 /// `now: None` skips the "not over, not too far ahead" rule (re-indexing a stored revision).
 pub fn event_when(payload: &Value, now: Option<DateTime<Utc>>) -> Result<When> {
@@ -236,21 +591,22 @@ pub fn event_when(payload: &Value, now: Option<DateTime<Utc>>) -> Result<When> {
     // A physical address is the default and required; online events need a link instead.
     let (place, online) = (payload.get("place"), payload.get("online"));
     let (online, lat_e6, lon_e6) = match (place, online) {
-        (Some(p), None) => {
-            if !only(p, &["address", "label", "lat_e6", "lon_e6"])
-                || p.get("label")
-                    .is_some_and(|l| l.as_str().is_none_or(|l| l.chars().count() > 120))
+        (Some(p), None) if p["visibility"] == "attendees" => {
+            // Only people who signed up see the address: the payload carries its digest.
+            if !exact(p, &["visibility", "digest"])
+                || p["digest"]
+                    .as_str()
+                    .is_none_or(|d| d.is_empty() || d.len() > 128)
             {
                 return Err(ApiError::invalid("invalid_event_place"));
             }
-            text_field(p, "address", 3, MAX_ADDRESS)
-                .map_err(|_| ApiError::invalid("address_required"))?;
-            let lat = coordinate(p, "lat_e6", 90_000_000)?;
-            let lon = coordinate(p, "lon_e6", 180_000_000)?;
-            if lat.is_some() != lon.is_some() {
+            (false, None, None)
+        }
+        (Some(p), None) => {
+            if p.get("visibility").is_some_and(|v| v != "everyone") {
                 return Err(ApiError::invalid("invalid_event_place"));
             }
-            (false, lat, lon)
+            check_place(p, &["visibility"])?
         }
         (None, Some(o)) => {
             if !exact(o, &["url"]) || !valid_url(&o["url"]) {
@@ -306,6 +662,7 @@ pub(crate) fn valid_public_at(
                     "external",
                     "media",
                     "interests",
+                    "signup",
                 ],
             ) || !media_ok(1)
             {
@@ -317,6 +674,7 @@ pub(crate) fn valid_public_at(
                 }
             }
             event_when(payload, now)?;
+            signup_rules(payload)?;
         }
         "project" => {
             if !only(payload, &["title", "text", "media", "links", "interests"]) || !media_ok(10) {
@@ -342,7 +700,8 @@ pub(crate) fn valid_public_at(
 }
 
 /// Everything a person wrote into a public item, for the text check: title, description,
-/// address and links (an external link is checked as text; it is never opened).
+/// address (an address only attendees see is merged in first, `with_place`), sign-up
+/// questions and links (an external link is checked as text; it is never opened).
 pub fn moderation_text(payload: &Value) -> String {
     let mut parts: Vec<&str> = vec![];
     for k in ["title", "text"] {
@@ -357,6 +716,15 @@ pub fn moderation_text(payload: &Value) -> String {
         &payload["external"]["url"],
     ] {
         if let Some(t) = t.as_str() {
+            parts.push(t);
+        }
+    }
+    for q in payload["signup"]["questions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        if let Some(t) = q["text"].as_str() {
             parts.push(t);
         }
     }
@@ -490,6 +858,12 @@ pub(crate) async fn after_write(
                 .bind(&p.id).bind(w.starts_at).bind(w.ends_at).bind(w.online)
                 .bind(w.lat_e6.map(|x| x as i32)).bind(w.lon_e6.map(|x| x as i32)).bind(&tags)
                 .execute(&mut *tx).await?;
+            // Sign-up answers follow the (new) end of the event.
+            sqlx::query("UPDATE event_rsvps SET answers_expire_at=$2 WHERE post_id=$1 AND answers IS NOT NULL")
+                .bind(&p.id)
+                .bind(w.ends_at + Duration::days(ANSWERS_DAYS_AFTER_END))
+                .execute(&mut *tx)
+                .await?;
         } else {
             sqlx::query("INSERT INTO project_index(post_id,interests)VALUES($1,$2)")
                 .bind(&p.id)
@@ -610,7 +984,11 @@ pub(crate) async fn restore_previous(tx: &mut PgConnection, id: &str, prev: &Val
             signature,
         })
         .collect();
-    after_write(tx, &p, &invites, false).await
+    after_write(tx, &p, &invites, false).await?;
+    if let Some(settings) = prev.get("settings") {
+        restore_settings(tx, id, settings).await?;
+    }
+    Ok(())
 }
 
 /// Before an item is deleted: attendees learn it was cancelled (the title only for a public
@@ -639,6 +1017,8 @@ pub(crate) async fn before_delete(tx: &mut PgConnection, id: &str) -> Result<()>
         "DELETE FROM post_invites WHERE post_id=$1",
         "DELETE FROM event_index WHERE post_id=$1",
         "DELETE FROM project_index WHERE post_id=$1",
+        // The exact place and sign-up policy go with the event.
+        "DELETE FROM event_settings WHERE post_id=$1",
     ] {
         sqlx::query(sql).bind(id).execute(&mut *tx).await?;
     }
@@ -671,29 +1051,43 @@ async fn rsvp_extras(
         .map(|id| {
             (
                 id.clone(),
-                json!({"going":0,"interested":0,"mine":null,"connections_going":[]}),
+                json!({"going":0,"interested":0,"pending":0,"mine":null,"approval":null,"connections_going":[]}),
             )
         })
         .collect();
-    let counts = sqlx::query("SELECT post_id, count(*) FILTER (WHERE status='going') AS going, count(*) FILTER (WHERE status='interested') AS interested FROM event_rsvps WHERE post_id=ANY($1) GROUP BY post_id")
+    // "Going" counts people who signed up without needing approval or whom the host accepted;
+    // sign-ups waiting for the host are `pending` (shown to the host only, `views`).
+    let counts = sqlx::query("SELECT post_id, count(*) FILTER (WHERE status='going' AND approval IN('none','accepted')) AS going, count(*) FILTER (WHERE status='interested') AS interested, count(*) FILTER (WHERE status='going' AND approval='pending') AS pending FROM event_rsvps WHERE post_id=ANY($1) GROUP BY post_id")
         .bind(ids).fetch_all(&mut *c).await?;
     for r in counts {
         let e = out.get_mut(&r.get::<String, _>("post_id")).unwrap();
         e["going"] = json!(r.get::<i64, _>("going"));
         e["interested"] = json!(r.get::<i64, _>("interested"));
+        e["pending"] = json!(r.get::<i64, _>("pending"));
     }
-    let mine: Vec<(String, String)> = sqlx::query_as(
-        "SELECT post_id,status FROM event_rsvps WHERE account_id=$1 AND post_id=ANY($2)",
+    let mine: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT post_id,status,approval FROM event_rsvps WHERE account_id=$1 AND post_id=ANY($2)",
     )
     .bind(reader)
     .bind(ids)
     .fetch_all(&mut *c)
     .await?;
-    for (id, status) in mine {
-        out.get_mut(&id).unwrap()["mine"] = json!(status);
+    for (id, status, approval) in mine {
+        let e = out.get_mut(&id).unwrap();
+        // A declined sign-up reads as "declined", never as going.
+        e["mine"] = json!(if approval == "declined" {
+            "not_going".to_owned()
+        } else {
+            status
+        });
+        e["approval"] = if approval == "none" {
+            Value::Null
+        } else {
+            json!(approval)
+        };
     }
     // Only the reader's own active connections: never a list of strangers.
-    let friends: Vec<(String, String, Option<String>)> = sqlx::query_as("SELECT r.post_id,a.id,a.username FROM event_rsvps r JOIN connections c ON c.owner_id=$1 AND c.peer_id=r.account_id AND c.active JOIN accounts a ON a.id=r.account_id WHERE r.post_id=ANY($2) AND r.status='going' ORDER BY r.updated_at")
+    let friends: Vec<(String, String, Option<String>)> = sqlx::query_as("SELECT r.post_id,a.id,a.username FROM event_rsvps r JOIN connections c ON c.owner_id=$1 AND c.peer_id=r.account_id AND c.active JOIN accounts a ON a.id=r.account_id WHERE r.post_id=ANY($2) AND r.status='going' AND r.approval IN('none','accepted') ORDER BY r.updated_at")
         .bind(reader).bind(ids).fetch_all(&mut *c).await?;
     for (id, account, username) in friends {
         if let Some(list) = out.get_mut(&id).unwrap()["connections_going"].as_array_mut() {
@@ -715,6 +1109,9 @@ async fn views(c: &mut PgConnection, reader: &str, rows: Vec<Post>) -> Result<Ve
         let mut view = social::projection(c, &p, reader, false, false, None).await?;
         if let Some(e) = extras.get(&p.id) {
             view["rsvp"] = e.clone();
+            if p.author_id != reader {
+                view["rsvp"]["pending"] = json!(0);
+            }
         }
         if let Some(id) = &p.epoch_id {
             if let Some(e) = social::epoch(c, id).await? {
@@ -767,6 +1164,17 @@ async fn events(
     ))
 }
 
+/// Counts for signed-out readers (no pending count).
+async fn signed_out_counts(c: &mut PgConnection, ids: &[String]) -> Result<HashMap<String, Value>> {
+    let mut counts = rsvp_extras(c, "", ids).await?;
+    for v in counts.values_mut() {
+        if let Some(o) = v.as_object_mut() {
+            o.remove("pending");
+        }
+    }
+    Ok(counts)
+}
+
 /// A signed-out visitor receives the published event itself and its aggregate attendance.
 async fn public_events(
     State(s): State<AppState>,
@@ -790,13 +1198,16 @@ async fn public_events(
          ORDER BY i.starts_at, p.sequence DESC LIMIT $1",
     ).bind(q.limit).bind(tags.as_deref()).fetch_all(&mut *conn).await?;
     let ids = rows.iter().map(|row| row.0.clone()).collect::<Vec<_>>();
-    let counts = rsvp_extras(&mut conn, "", &ids).await?;
+    let counts = signed_out_counts(&mut conn, &ids).await?;
+    let mut areas = areas(&mut conn, &ids).await?;
     let listings = crate::community_catalog::events(&mut conn, q.limit, tags.as_deref()).await?;
     Ok(Json(
         json!({"events":rows.into_iter().map(|(id, author_id, author, mut item)| {
         if let Some(fields) = item.as_object_mut() { fields.remove("media"); }
         let rsvp = counts.get(&id);
-        json!({"id":id,"author_id":author_id,"author":author,"item":item,"rsvp":rsvp,
+        // A place only attendees see: the payload holds its digest, the view the area circle.
+        let area = areas.remove(&id);
+        json!({"id":id,"author_id":author_id,"author":author,"item":item,"rsvp":rsvp,"area":area,
             "body_access":"available","visibility":"public"})
     }).collect::<Vec<_>>(), "community_events": listings}),
     ))
@@ -993,7 +1404,8 @@ async fn public_similar_events(
     .bind(&ids)
     .fetch_all(&mut *c)
     .await?;
-    let counts = rsvp_extras(&mut c, "", &ids).await?;
+    let counts = signed_out_counts(&mut c, &ids).await?;
+    let mut areas = areas(&mut c, &ids).await?;
     let mut by_id: HashMap<String, (String, String, Value)> = rows
         .into_iter()
         .map(|(id, author_id, author, item)| (id, (author_id, author, item)))
@@ -1007,7 +1419,7 @@ async fn public_similar_events(
             }
             Some(
                 json!({"id":id,"author_id":author_id,"author":author,"item":item,
-                "rsvp":counts.get(id),"body_access":"available","visibility":"public"}),
+                "rsvp":counts.get(id),"area":areas.remove(id),"body_access":"available","visibility":"public"}),
             )
         })
         .collect();
@@ -1048,7 +1460,8 @@ async fn event_get(
     Ok(Json(views(&mut c, &a.id, vec![p]).await?.remove(0)))
 }
 
-/// The host's attendee list (going and interested). Nobody else gets one.
+/// The host's attendee list (going, also pending or declined sign-ups, and interested) with
+/// each sign-up's sealed answers, which only the host's device can open. Nobody else gets one.
 async fn attendees(
     State(s): State<AppState>,
     h: HeaderMap,
@@ -1060,17 +1473,84 @@ async fn attendees(
     if p.author_id != a.id {
         return Err(ApiError::new(403, "host_only"));
     }
-    let rows: Vec<(String, Option<String>, String)> = sqlx::query_as("SELECT a.id,a.username,r.status FROM event_rsvps r JOIN accounts a ON a.id=r.account_id WHERE r.post_id=$1 AND r.status IN('going','interested') ORDER BY r.updated_at")
+    let rows: Vec<AttendeeRow> = sqlx::query_as("SELECT a.id,a.username,r.status,r.approval,r.answers::jsonb FROM event_rsvps r JOIN accounts a ON a.id=r.account_id WHERE r.post_id=$1 AND (r.status IN('going','interested') OR r.approval='declined') ORDER BY r.updated_at")
         .bind(&id).fetch_all(&mut *c).await?;
     Ok(Json(
-        json!({"attendees":rows.into_iter().map(|(id,username,status)|json!({"id":id,"username":username.unwrap_or_default(),"status":status})).collect::<Vec<_>>()}),
+        json!({"attendees":rows.into_iter().map(|(id,username,status,approval,answers)|json!({"id":id,"username":username.unwrap_or_default(),"status":if approval == "declined" {"going".to_owned()} else {status},"approval":approval,"answers":answers})).collect::<Vec<_>>()}),
     ))
+}
+
+/// id, username, status, approval, sealed answers
+type AttendeeRow = (String, Option<String>, String, String, Option<Value>);
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Decision {
+    decision: String,
+}
+
+/// The host accepts or declines a sign-up. The person gets a notice; an accepted attendee
+/// then sees the address (if only attendees see it) and counts as going.
+async fn attendee_decide(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((id, account)): Path<(String, String)>,
+    ApiJson(d): ApiJson<Decision>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if !APPROVAL.contains(&d.decision.as_str()) {
+        return Err(ApiError::invalid("invalid_decision"));
+    }
+    opaque_id(&account)?;
+    let mut c = s.pool.acquire().await?;
+    let p = readable(&mut c, &id, &a.id, "event").await?;
+    if p.author_id != a.id {
+        return Err(ApiError::new(403, "host_only"));
+    }
+    let n = sqlx::query("UPDATE event_rsvps SET approval=$3,updated_at=now() WHERE post_id=$1 AND account_id=$2 AND status='going' AND approval<>'none'")
+        .bind(&id)
+        .bind(&account)
+        .bind(&d.decision)
+        .execute(&mut *c)
+        .await?
+        .rows_affected();
+    if n == 0 {
+        return Err(ApiError::new(404, "no_signup"));
+    }
+    let title = (p.visibility == "public")
+        .then(|| p.payload["title"].as_str())
+        .flatten();
+    notify(
+        &mut c,
+        std::slice::from_ref(&account),
+        &id,
+        &d.decision,
+        title,
+    )
+    .await?;
+    Ok(Json(json!({"id":account,"approval":d.decision})))
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RsvpBody {
     status: String,
+    /// The sign-up form's answers, sealed to the host: `{envelope, packet}` (core `event_signup`).
+    #[serde(default)]
+    answers: Option<Value>,
+    /// Private events (the server cannot read their end): when the answers are deleted, as the
+    /// attendee's device computed it (30 days after the end). Public events use their index.
+    #[serde(default)]
+    answers_expire_at: Option<DateTime<Utc>>,
+}
+
+/// Sealed answers: an envelope with a content key wrapped (HPKE) to the host.
+fn valid_answers(v: &Value) -> Result<()> {
+    if !exact(v, &["envelope", "packet"]) || canonical(v).len() > MAX_ANSWERS_BYTES {
+        return Err(ApiError::invalid("invalid_answers"));
+    }
+    envelope(&v["envelope"], false)?;
+    envelope(&v["packet"], true)
 }
 
 async fn rsvp_gate(s: &AppState, ip: &ClientIp, a: &crate::state::Account, p: &Post) -> Result<()> {
@@ -1116,8 +1596,70 @@ async fn rsvp_put(
     let mut c = s.pool.acquire().await?;
     let p = readable(&mut c, &id, &a.id, "event").await?;
     rsvp_gate(&s, &ip, &a, &p).await?;
-    sqlx::query("INSERT INTO event_rsvps(post_id,account_id,status)VALUES($1,$2,$3) ON CONFLICT(post_id,account_id) DO UPDATE SET status=excluded.status,updated_at=now()")
-        .bind(&id).bind(&a.id).bind(&d.status).execute(&mut *c).await?;
+    let going = d.status == "going";
+    if let Some(x) = &d.answers {
+        if !going || p.author_id == a.id {
+            return Err(ApiError::invalid("invalid_answers"));
+        }
+        valid_answers(x)?;
+    }
+    let (needs_approval, answers_required) = signup_policy(&mut c, &id).await?;
+    let was: Option<(String, String, bool)> = sqlx::query_as(
+        "SELECT status,approval,answers IS NOT NULL FROM event_rsvps WHERE post_id=$1 AND account_id=$2",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .fetch_optional(&mut *c)
+    .await?;
+    let was_approval = was.as_ref().map_or("none", |w| w.1.as_str()).to_owned();
+    if going && was_approval == "declined" {
+        return Err(ApiError::new(403, "signup_declined"));
+    }
+    let had_answers = was.as_ref().is_some_and(|w| w.0 == "going" && w.2);
+    if going && answers_required && p.author_id != a.id && d.answers.is_none() && !had_answers {
+        return Err(ApiError::invalid("answers_required"));
+    }
+    // Approval: the host's own answer and events without approval need none; an accepted or
+    // declined decision stays; everyone else waits for the host.
+    let approval = if was_approval == "accepted" || was_approval == "declined" {
+        was_approval.clone()
+    } else if going && needs_approval && p.author_id != a.id {
+        "pending".to_owned()
+    } else {
+        "none".to_owned()
+    };
+    let expire = match &d.answers {
+        None => None,
+        Some(_) => {
+            let ends: Option<DateTime<Utc>> =
+                sqlx::query_scalar("SELECT ends_at FROM event_index WHERE post_id=$1")
+                    .bind(&id)
+                    .fetch_optional(&mut *c)
+                    .await?;
+            let now = s.now();
+            Some(match ends {
+                Some(e) => e + Duration::days(ANSWERS_DAYS_AFTER_END),
+                None => d.answers_expire_at.unwrap_or(now).clamp(
+                    now + Duration::days(1),
+                    now + Duration::days(MAX_AHEAD_DAYS + MAX_EVENT_DAYS + ANSWERS_DAYS_AFTER_END),
+                ),
+            })
+        }
+    };
+    // Answers live only with a sign-up: another answer drops them.
+    sqlx::query("INSERT INTO event_rsvps(post_id,account_id,status,approval,answers,answers_expire_at)VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(post_id,account_id) DO UPDATE SET status=excluded.status,approval=excluded.approval,answers=CASE WHEN excluded.status<>'going' THEN NULL ELSE coalesce(excluded.answers,event_rsvps.answers) END,answers_expire_at=CASE WHEN excluded.status<>'going' THEN NULL ELSE coalesce(excluded.answers_expire_at,event_rsvps.answers_expire_at) END,updated_at=now()")
+        .bind(&id).bind(&a.id).bind(&d.status).bind(&approval).bind(d.answers.as_ref()).bind(expire).execute(&mut *c).await?;
+    if approval == "pending" && was_approval != "pending" {
+        // The host learns someone asked to join.
+        notify(
+            &mut c,
+            std::slice::from_ref(&p.author_id),
+            &id,
+            "signup",
+            None,
+        )
+        .await?;
+    }
     let extras = rsvp_extras(&mut c, &a.id, std::slice::from_ref(&id)).await?;
     Ok(Json(extras.get(&id).cloned().unwrap_or(Value::Null)))
 }
@@ -1131,7 +1673,16 @@ async fn rsvp_delete(
     let a = current(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
-    sqlx::query("DELETE FROM event_rsvps WHERE post_id=$1 AND account_id=$2")
+    // A declined sign-up is remembered (as "not going", without answers), so leaving and
+    // signing up again does not ask the host a second time.
+    sqlx::query(
+        "DELETE FROM event_rsvps WHERE post_id=$1 AND account_id=$2 AND approval<>'declined'",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .execute(&mut *c)
+    .await?;
+    sqlx::query("UPDATE event_rsvps SET status='not_going',answers=NULL,answers_expire_at=NULL WHERE post_id=$1 AND account_id=$2")
         .bind(&id)
         .bind(&a.id)
         .execute(&mut *c)
@@ -1200,6 +1751,13 @@ struct ItemUpdate {
     media_refs: Vec<String>,
     #[serde(default)]
     invites: Vec<Invite>,
+    /// A public event whose address only attendees see: the exact place (its digest is in the
+    /// signed payload).
+    #[serde(default)]
+    hidden_place: Option<Value>,
+    /// Private events: the sign-up policy (the server cannot read the payload).
+    #[serde(default)]
+    signup: Option<SignupPolicy>,
 }
 
 /// Edit an event or project: a new signed revision of the same item (same id, kind and
@@ -1292,6 +1850,13 @@ async fn item_update(
         envelope(&d.payload, false)?;
         envelope(&wrapped, false)?;
     }
+    let settings = settings_of(
+        &old.kind,
+        public,
+        &d.payload,
+        d.hidden_place.as_ref(),
+        d.signup.as_ref(),
+    )?;
     crate::limits::check_actor(
         &s,
         &a,
@@ -1342,8 +1907,15 @@ async fn item_update(
         m.insert("status".into(), json!(old.status));
         m.insert("revision".into(), json!(old.revision));
         m.insert("media_refs".into(), json!(old_refs));
-        Value::Object(m)
+        m
     });
+    let previous = match previous {
+        None => None,
+        Some(mut m) => {
+            m.insert("settings".into(), settings_snapshot(&mut tx, &id).await?);
+            Some(Value::Object(m))
+        }
+    };
     let p: Post = sqlx::query_as("UPDATE posts SET header=$2,signature=$3,notice_signature=$4,payload=$5,wrapped_key=$6,epoch_id=$7,status=$8,revision=$9,updated_at=now(),previous=$10,labels=NULL,moderation=NULL WHERE id=$1 RETURNING *")
         .bind(&id)
         .bind(hd)
@@ -1362,6 +1934,7 @@ async fn item_update(
         .execute(&mut *tx)
         .await?;
     after_write(&mut tx, &p, &d.invites, true).await?;
+    store_settings(&mut tx, &p, &settings).await?;
     tx.commit().await?;
     if p.status == "pending_moderation" {
         let (status, moderation) = crate::moderation_flow::moderate_post(&s, &p.id).await?;
@@ -1412,6 +1985,16 @@ async fn notices_seen(
         .await?
         .rows_affected();
     Ok(Json(json!({"seen":n})))
+}
+
+/// Delete sign-up answers 30 days after their event ended (maintenance).
+pub async fn expire_answers(tx: &mut PgConnection) -> Result<u64> {
+    Ok(sqlx::query(
+        "UPDATE event_rsvps SET answers=NULL,answers_expire_at=NULL WHERE answers_expire_at<now()",
+    )
+    .execute(tx)
+    .await?
+    .rows_affected())
 }
 
 /// Delete notices older than 30 days (maintenance).

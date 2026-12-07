@@ -379,6 +379,11 @@ pub async fn moderate_post_nudged(
         return Ok((status, m.unwrap_or(Value::Null)));
     }
     // Posts: the text. Events and projects: title, description, address and links as well.
+    // An address only attendees will see is checked too.
+    let payload = {
+        let mut c = state.pool.acquire().await?;
+        crate::gatherings::with_place(&mut c, id, &payload).await?
+    };
     let text_owned = crate::gatherings::moderation_text(&payload);
     let text = text_owned.as_str();
     let collected = collect(state, &payload["media"]).await;

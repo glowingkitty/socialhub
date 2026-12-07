@@ -25,3 +25,5 @@
 /* Count bubble (same idea as the People map's clusters). */
 .community-cluster{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--accent);color:var(--inverse);border:3px solid var(--page);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 28%,transparent),0 2px 8px #0005;cursor:pointer;font-size:.95rem;font-weight:700;line-height:1}
 .community-leaflet .leaflet-marker-icon:focus-visible .community-cluster{outline:3px solid #5080b7;outline-offset:3px}
+/* An address only attendees see: the area circle around its randomly offset centre. */
+.community-leaflet .event-area-circle{fill:var(--accent);fill-opacity:.14;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 5}

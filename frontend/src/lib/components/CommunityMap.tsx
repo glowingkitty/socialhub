@@ -45,7 +45,8 @@ export default function CommunityMap({ kind, items, selectedId = "", onSelect, o
   const label = kind === "event" ? "Map of events" : "Map of community spaces";
   const single = !onExpand && items.length === 1 ? items[0] : null;
   const point = single ? gatheringPoint(single) : null;
-  const href = single && point ? mapsHref({ label: single.address, ...point }) : undefined;
+  // A hidden address has no spot to open in a maps app (the circle's centre is not the place).
+  const href = single && point && !("addressHidden" in single && single.addressHidden) ? mapsHref({ label: single.address, ...point }) : undefined;
   // The first view fits the places around the current city (farther ones join on zoom-out).
   const center = knownCity(circleContext(demo.me).city);
   return (

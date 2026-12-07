@@ -449,6 +449,19 @@ enum Command {
         /// Connection ids to invite (audience invited).
         #[arg(long)]
         invite: Vec<String>,
+        /// Who sees the address of a public event: everyone, or attendees (people who signed
+        /// up; everyone else sees a randomly offset area circle).
+        #[arg(long, default_value = "everyone")]
+        address_for: String,
+        /// Sign-ups need the host's approval.
+        #[arg(long)]
+        approval: bool,
+        /// A required sign-up question (repeatable).
+        #[arg(long)]
+        question: Vec<String>,
+        /// An optional sign-up question (repeatable).
+        #[arg(long)]
+        optional_question: Vec<String>,
     },
     EventShow {
         event_id: String,
@@ -475,8 +488,17 @@ enum Command {
         event_id: String,
         status: String,
     },
+    /// Sign up ("going"). `--answer q1=text` answers the sign-up form (sealed to the host).
     EventJoin {
         event_id: String,
+        #[arg(long)]
+        answer: Vec<String>,
+    },
+    /// The host accepts or declines a sign-up: accepted or declined.
+    EventDecide {
+        event_id: String,
+        account_id: String,
+        decision: String,
     },
     EventLeave {
         event_id: String,
@@ -1640,8 +1662,22 @@ fn run() -> Result<()> {
             external_url,
             audience,
             invite,
+            address_for,
+            approval,
+            question,
+            optional_question,
         } => {
             let mut e = json!({"title":title,"text":description,"starts_at":starts_at,"ends_at":ends_at,"timezone":timezone});
+            let questions: Vec<Value> = question
+                .iter()
+                .map(|q| (q, true))
+                .chain(optional_question.iter().map(|q| (q, false)))
+                .enumerate()
+                .map(|(i, (q, required))| json!({"id":format!("q{}", i + 1),"text":q,"required":required}))
+                .collect();
+            if approval || !questions.is_empty() {
+                e["signup"] = json!({"approval":approval,"questions":questions});
+            }
             match (address, online_url) {
                 (Some(a), None) => {
                     let mut place = json!({"address": a});
@@ -1653,6 +1689,11 @@ fn run() -> Result<()> {
                         place["lat_e6"] = json!(lat);
                         place["lon_e6"] = json!(lon);
                     }
+                    anyhow::ensure!(
+                        ["everyone", "attendees"].contains(&address_for.as_str()),
+                        "invalid_event_place"
+                    );
+                    place["visibility"] = json!(address_for);
                     e["place"] = place;
                 }
                 (None, Some(u)) => e["online"] = json!({"url":u}),
@@ -1689,7 +1730,12 @@ fn run() -> Result<()> {
             }
             if let Some(v) = address {
                 e.as_object_mut().context("invalid_item")?.remove("online");
+                // The address choice stays.
+                let visibility = e["place"]["visibility"].clone();
                 e["place"] = json!({"address":v});
+                if !visibility.is_null() {
+                    e["place"]["visibility"] = visibility;
+                }
             }
             let audience = match view["audience_kind"].as_str() {
                 Some(a) => a.to_owned(),
@@ -1699,7 +1745,19 @@ fn run() -> Result<()> {
         }
         Command::EventDelete { event_id } => c.delete_post(&event_id)?,
         Command::EventRsvp { event_id, status } => c.rsvp(&event_id, &status)?,
-        Command::EventJoin { event_id } => c.rsvp(&event_id, "going")?,
+        Command::EventJoin { event_id, answer } => {
+            let mut answers = serde_json::Map::new();
+            for a in answer {
+                let (id, text) = a.split_once('=').context("invalid_answers")?;
+                answers.insert(id.to_owned(), json!(text));
+            }
+            c.event_signup(&event_id, &Value::Object(answers))?
+        }
+        Command::EventDecide {
+            event_id,
+            account_id,
+            decision,
+        } => c.decide_signup(&event_id, &account_id, &decision)?,
         Command::EventLeave { event_id } => c.leave_event(&event_id)?,
         Command::EventAttendees { event_id } => c.attendees(&event_id)?,
         Command::EventIcs {

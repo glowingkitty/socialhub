@@ -111,11 +111,88 @@ visibility and audience (`409 audience_change_not_allowed`; delete and recreate 
   (`403 account_required`). Private and invited events are among connections. RSVPs end when
   the event is over.
 
+## Address and sign-ups
+
+Owner decision (7 Dec 2026, misuse fix 6, `docs/reports/misuse-threat-assessment.md` 3.5 and
+3.15): a public event must not publish a home address next to a username.
+
+### Who sees the address
+
+- **Existing and imported community events keep showing their full address** (their payload has
+  no `visibility`; community listings are venues).
+- Creating a **public** event, the host chooses *Only people who sign up* (preselected for new
+  events) or *Show it to everyone*. Editing keeps the choice and can change it.
+- *Only people who sign up*: the core takes the exact place out of the signed payload. The payload
+  carries `place: {visibility: "attendees", digest}`, the digest of the exact place plus a random
+  32-byte salt (`nonce`, so the digest cannot be matched against the addresses in the area). The
+  exact place travels beside the payload as `hidden_place` and is stored in `event_settings`.
+  The server checks the digest. The host and **accepted attendees** (answered "going" on an event
+  without approval, or accepted by the host) get it in the view (`place`), and the core checks it
+  against the signed digest before showing it. "Interested" is not a sign-up.
+- Everyone else gets an **area circle** (`area: {lat_e6, lon_e6, radius_m}`): radius **500 m**
+  (`AREA_RADIUS_M`; a few city blocks, enough to plan the trip, not enough to find a door), centre
+  offset from the real point uniformly within the radius (`area_centre`: `r = R·√u`, random
+  angle), so the circle always contains the place. The offset is drawn **once** and kept while the
+  point stays the same (an edit that moves the point draws a new one), so repeated requests cannot
+  average it out. Without a map point there is no circle, only "The exact address is shown to
+  people who sign up".
+- Nothing else carries the place: the public index (`event_index`, used by the map and the
+  duplicate check's distance filter) holds the circle's centre; the signed-out catalog and the
+  duplicate check return the payload and the circle; notices carry the title only; the calendar
+  file of a non-attendee has no `LOCATION`; crossposting is for posts only; reports and Jev see
+  the exact place (`with_place`). Tested in `tests/event_signups.rs`
+  (`an_address_for_attendees_never_reaches_anyone_else`, raw responses of `/events`,
+  `/events/{id}`, `/posts/{id}`, `/people/{id}/events`, `/events/similar`, `/public/events`,
+  `/public/events/similar`, `/items/notices`).
+- **Private events** (met, close friends, invited): the address stays inside the end-to-end
+  encrypted payload, readable by exactly the audience the host chose; the choice is not offered
+  (`address_choice_public_only`). Hiding it from part of a private audience would need the host's
+  device to seal the place to each accepted person later; not done (the audience is already
+  people the host knows or picked).
+- Maps: OpenStreetMap (web, a dashed Leaflet circle) and MapKit (Apple, `MapCircle`) draw the same
+  circle; a hidden place has no "open in Maps" link.
+
+### Sign-ups: approval and questions
+
+- `signup: {approval?: bool, questions?: [{id, text, required}]}` in the event payload (at most 10
+  questions, 200 characters each, ids letters/digits). Public: validated by the server and checked
+  by Jev with the rest. Private: inside the ciphertext; the request declares
+  `signup: {approval, answers_required}` so the server can enforce them (it learns those two
+  flags, never the questions).
+- **Approval**: "going" on such an event is a sign-up waiting for the host (`approval: pending`,
+  host notice `signup`). It does not count as going and does not reveal the address. The host
+  accepts or declines (`PUT /events/{id}/attendees/{account} {decision}`; notices `accepted` /
+  `declined`). A declined person cannot sign up again; leaving keeps the decline (as "not going",
+  without answers). An accepted person stays accepted while they keep their answer.
+- **Questions**: required ones must be answered (the core refuses `answers_required` before
+  sending; the server refuses a "going" without answers when the event requires them). Answers
+  at most 1,000 characters.
+- **Answers are sealed to the host** (preferred option, chosen): the attendee's core seals
+  `{question id: text}` with a fresh content key and wraps the key (HPKE, `grant_wrap`, the post-
+  quantum hybrid when the host has it) to the host's receiving key, context
+  `event-answers {post_id, account_id, host_id}`. The server stores `{envelope, packet}` and cannot
+  read them; the host's core opens them in `attendees`. For a stranger's public event the host's
+  keys come from the event record (the same public identity `/people/{id}` serves).
+- **Retention**: answers are deleted when the person leaves or changes their answer, with the
+  event, and **30 days after the event ends** (`answers_expire_at`, maintenance `expire_answers`).
+  Public events: from the event's end (moved with edits). Private events: the attendee's device
+  sends the time (end + 30 days), since the server cannot read the end. See
+  `docs/legal/data-inventory.md` (`event_rsvps`, `event_settings`) and the privacy policy.
+
+### Community-guideline check on edits
+
+Verified 7 Dec 2026: public events and projects go through the same pre-publication check as
+posts on creation and on every edit (title, description, address including a hidden one,
+sign-up questions, links); until it passes, others see nothing, a blocked edit restores the
+previous version (with its place and circle). Private items are end-to-end encrypted and handled
+like private posts (reports only). Tests: `jev_checks_events_and_projects_on_creation_and_every_title_or_description_edit`.
+
 ## Notices (in-app banners)
 
 `item_notices`: `invited` (new invitee), `changed` (an edit of an event you answered going or
 interested, after a public edit passes its check), `cancelled` (deleted; the title only for a
-public event). `GET /items/notices`, `POST /items/notices/seen {ids}`; kept 30 days.
+public event), `signup` (to the host: someone asked to join), `accepted` / `declined` (to the
+person who signed up). `GET /items/notices`, `POST /items/notices/seen {ids}`; kept 30 days.
 
 ## Calendar export
 
@@ -167,18 +244,20 @@ changes 30/min, 300/h, 1,000/day. Guests cannot create or edit events or project
 | `GET /events/similar?q&starts_at&lat_e6&lon_e6` | duplicate check while creating (at most 5) |
 | `GET /public/events/similar?…` | the same signed out, `/public/events` shape |
 | `GET /events/{id}` | one event with `rsvp` |
-| `GET /events/{id}/attendees` | host only |
-| `PUT`/`DELETE /events/{id}/rsvp` | answer / leave |
+| `GET /events/{id}/attendees` | host only, with approval states and sealed answers |
+| `PUT /events/{id}/attendees/{account}` | host: accept or decline a sign-up |
+| `PUT`/`DELETE /events/{id}/rsvp` | answer (`answers`, `answers_expire_at` for a sign-up form) / leave |
 | `GET /people/{id}/events`, `GET /people/{id}/projects` | profile tabs |
 | `GET /items/notices`, `POST /items/notices/seen` | banners |
 
 Core ops (web worker and Apple, `socialhub-web-core`): `events`, `events_similar`, `event_get`, `item_get`,
-`author_items`, `item_create`, `item_update`, `item_delete`, `event_rsvp`, `event_leave`,
-`event_attendees`, `item_notices`, `item_notices_seen`, `event_ics`, `link_host`; media through
+`author_items`, `item_create`, `item_update`, `item_delete`, `event_rsvp`, `event_signup`,
+`event_leave`, `event_attendees`, `event_decide`, `item_notices`, `item_notices_seen`, `event_ics`, `link_host`; media through
 `post_media(id, index, part)` and reports through `report {kind: "post"}`.
 
-CLI: `events`, `event-create`, `event-show`, `event-update`, `event-delete`, `event-rsvp`,
-`event-join`, `event-leave`, `event-attendees`, `event-ics`, `item-notices`, `project-create`,
+CLI: `events`, `event-create` (`--address-for attendees`, `--approval`, `--question`,
+`--optional-question`), `event-show`, `event-update`, `event-delete`, `event-rsvp`,
+`event-join` (`--answer q1=…`), `event-decide`, `event-leave`, `event-attendees`, `event-ics`, `item-notices`, `project-create`,
 `projects`, `project-delete`.
 
 ## Not in this increment

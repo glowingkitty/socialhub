@@ -1616,9 +1616,26 @@ impl<T: Transport + Clone> Session<T> {
                 let (id, status) = (arg(args, "id")?, arg(args, "status")?);
                 self.authed(|c| c.rsvp(id, status))?
             }
+            // `{id, answers?: {question id: text}}`: sign up ("going") with the event's form;
+            // the answers are sealed to the host here. Returns the `rsvp` state.
+            "event_signup" => {
+                let id = arg(args, "id")?.to_owned();
+                let answers = args["answers"].clone();
+                self.authed(|c| c.event_signup(&id, &answers))?
+            }
             "event_leave" => self.authed(|c| c.leave_event(arg(args, "id")?))?,
+            // The host's list, with each sign-up's answers opened on this device.
             "event_attendees" => {
                 json!({"attendees":self.authed(|c| c.attendees(arg(args, "id")?))?})
+            }
+            // `{id, account, decision: accepted | declined}`: the host decides a sign-up.
+            "event_decide" => {
+                let (id, account, decision) = (
+                    arg(args, "id")?.to_owned(),
+                    arg(args, "account")?.to_owned(),
+                    arg(args, "decision")?.to_owned(),
+                );
+                self.authed(|c| c.decide_signup(&id, &account, &decision))?
             }
             "item_notices" => json!({"notices":self.authed(|c| c.item_notices())?}),
             "item_notices_seen" => {

@@ -126,6 +126,9 @@ impl<T: Transport> Client<T> {
                     if header["visibility"] == "private" && header["epoch_id"].is_null() {
                         view["audience_kind"] = json!("invited");
                     }
+                    // A place only attendees see: the exact one for the host and accepted
+                    // attendees (checked against the signed digest), else the area circle.
+                    crate::items::merge_place(&mut view, record);
                 }
                 view["location"] = view["body"]
                     .get("location")

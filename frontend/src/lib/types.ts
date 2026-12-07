@@ -49,15 +49,30 @@ export type PostStatus = 'published' | 'pending_moderation' | 'held' | 'blocked'
 export type ItemAudience = 'public' | 'met' | 'close' | 'invited';
 export type RsvpStatus = 'going' | 'interested' | 'not_going';
 /** RSVP state from the server: plain counts, your answer, and only your own connections who are going. */
-export interface EventRsvp { going: number; interested: number; mine: RsvpStatus | null; connectionsGoing: { id: string; name: string }[]; }
-/** The body of an event as the core stores it (encrypted for private audiences). */
-export interface EventBody { title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number }; online?: { url: string }; external?: { url: string }; interests?: string[]; }
+export interface EventRsvp { going: number; interested: number; mine: RsvpStatus | null; connectionsGoing: { id: string; name: string }[];
+  /** Sign-ups that need the host's approval: your sign-up's state; `pending` counts waiting sign-ups (host only). */
+  approval?: SignupApproval | null; pending?: number; }
+/** A sign-up the host approves: waiting, accepted or declined. */
+export type SignupApproval = 'pending' | 'accepted' | 'declined';
+/** Who sees a public event's address: everyone, or only people who signed up (others see an area). */
+export type AddressVisibility = 'everyone' | 'attendees';
+/** The circle shown instead of a hidden address: a randomly offset centre and its radius. */
+export interface EventArea { lat_e6: number; lon_e6: number; radius_m: number }
+/** One custom text question of an event's sign-up form. */
+export interface SignupQuestion { id: string; text: string; required: boolean }
+/** An event's sign-up rules: approval by the host and the sign-up form (docs/specs/events-projects.md "Address and sign-ups"). */
+export interface EventSignup { approval?: boolean; questions?: SignupQuestion[] }
+/** The body of an event as the core stores it (encrypted for private audiences). A place only
+ * attendees see comes back as `{visibility: "attendees", hidden: true, area}` for everyone else. */
+export interface EventBody { title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number; visibility?: AddressVisibility; hidden?: boolean; area?: EventArea }; online?: { url: string }; external?: { url: string }; interests?: string[]; signup?: EventSignup; }
 /** A community listing's source; open-directory listings also name the licence and every
  * contributing source (docs/reports/community-spaces-europe.md). */
 export interface ListingSource { name: string; url: string; licence?: string; sources?: { name: string; url: string; licence: string }[]; }
 export interface EventItem { /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; listingSource?: ListingSource; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
   /** Real or composed events (not the sample fixtures): the stored body, for detail and editing. */
   body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number;
+  /** The address is shown only to people who signed up and this reader doesn't see it: the map shows `area` instead. */
+  addressHidden?: boolean; area?: { latitude: number; longitude: number; radiusM: number };
   /** Cover media kind (the cover itself is in the post media store under the event id). */
   cover?: 'image' | 'video'; ai?: boolean; status?: PostStatus; moderationReason?: string; interests?: string[]; }
 export interface SpaceItem {

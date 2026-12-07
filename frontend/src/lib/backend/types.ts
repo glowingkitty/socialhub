@@ -657,7 +657,9 @@ export interface ItemSave<B> {
   id?: string;
 }
 /** In-app notice about an event: you were invited, it changed, or it was cancelled. */
-export interface ItemNotice { id: string; postId: string; kind: "invited" | "changed" | "cancelled"; title: string | null; createdAt: string; seen: boolean }
+export interface ItemNotice { id: string; postId: string; kind: "invited" | "changed" | "cancelled" | "signup" | "accepted" | "declined"; title: string | null; createdAt: string; seen: boolean }
+/** One person on the host's list: going or interested, a sign-up's approval and its answers (opened on the host's device). */
+export interface EventAttendee { id: string; name: string; status: "going" | "interested"; approval?: "none" | import("../types").SignupApproval; answers?: Record<string, string>; answersUnreadable?: boolean }
 export interface EventsBackend {
   /** Upcoming events into `demo.events`; `interests` narrows public events to these interest ids. */
   refresh(interests?: string[]): Promise<void>;
@@ -665,8 +667,12 @@ export interface EventsBackend {
   remove(id: string): Promise<void>;
   /** `null`: leave (remove the answer). */
   rsvp(id: string, status: import("../types").RsvpStatus | null): Promise<void>;
-  /** The host's attendee list (going and interested). */
-  attendees(id: string): Promise<{ id: string; name: string; status: "going" | "interested" }[]>;
+  /** Sign up ("going") with the event's sign-up form; the answers are sealed to the host. */
+  signup(id: string, answers: Record<string, string>): Promise<void>;
+  /** The host's attendee list (going, sign-ups waiting for approval or declined, and interested). */
+  attendees(id: string): Promise<EventAttendee[]>;
+  /** The host accepts or declines a sign-up. */
+  decide(id: string, person: string, decision: "accepted" | "declined"): Promise<void>;
   /** The calendar file of one event. */
   ics(id: string): Promise<{ ics: string; filename: string }>;
   notices(): Promise<ItemNotice[]>;

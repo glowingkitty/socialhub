@@ -70,6 +70,13 @@ struct PostCreate {
     /// Private events for specifically invited connections: the content key sealed to each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     invites: Vec<crate::gatherings::Invite>,
+    /// A public event whose address only people who sign up see: the exact place, whose digest
+    /// the signed payload carries (docs/specs/events-projects.md "Address and sign-ups").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hidden_place: Option<Value>,
+    /// Private events: whether sign-ups need approval and answers (the payload is encrypted).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    signup: Option<crate::gatherings::SignupPolicy>,
     /// What the post counts against the quotas, as the client declares it for what the server
     /// cannot see: the number of media items of a private post and the video minutes (rounded
     /// up per video). Clamped to what the post can hold; see `post_usage`.
@@ -463,6 +470,9 @@ pub(crate) async fn projection(
             view["kind"] = json!(p.kind);
             view["revision"] = json!(p.revision);
             view["updated_at"] = json!(p.updated_at.map(timestamp));
+            // Events: the area circle, the sign-up policy, and the exact place only for the
+            // host and accepted attendees.
+            crate::gatherings::extend_view(c, p, reader, &mut view).await?;
         } else if p.revision > 0 {
             view["revision"] = json!(p.revision);
         }
@@ -1622,6 +1632,16 @@ async fn post_create(
             "pending_moderation"
         }
     };
+    if kind == "post" && (d.hidden_place.is_some() || d.signup.is_some()) {
+        return Err(ApiError::invalid("invalid_request"));
+    }
+    let settings = crate::gatherings::settings_of(
+        kind,
+        h["visibility"] == "public",
+        &d.payload,
+        d.hidden_place.as_ref(),
+        d.signup.as_ref(),
+    )?;
     if d.paid_partnership.is_some() && (h["visibility"] != "public" || kind != "post") {
         // A met or close-friends post keeps the label inside its encrypted body.
         return Err(ApiError::invalid("paid_partnership_in_body"));
@@ -1662,6 +1682,7 @@ async fn post_create(
     let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash,kind)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)RETURNING *").bind(id).bind(&a.id).bind(h["parent_id"].as_str()).bind(string(h,"root_id")?).bind(h["epoch_id"].as_str()).bind(string(h,"visibility")?).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).bind(kind).fetch_one(&mut *tx).await?;
     if kind != "post" {
         crate::gatherings::after_write(&mut tx, &p, &d.invites, false).await?;
+        crate::gatherings::store_settings(&mut tx, &p, &settings).await?;
     }
     if d.paid_partnership.is_some() {
         sqlx::query("UPDATE posts SET paid_partnership=$2 WHERE id=$1")

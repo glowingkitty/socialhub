@@ -7,10 +7,12 @@ import type { ItemMedia, PublishProgress } from "#lib/backend/types";
 import { demo, notify } from "#lib/demo";
 import { searchPlaces } from "#lib/places";
 import { useStore } from "#lib/store";
-import type { EventBody, EventItem, ItemAudience, MeetingPlace } from "#lib/types";
+import type { AddressVisibility, EventBody, EventItem, EventSignup, ItemAudience, MeetingPlace, SignupQuestion } from "#lib/types";
 import type { OwnInterest } from "#lib/interests";
 import {
-  EVENT_AUDIENCES, EXTERNAL_HINT, ONLINE_NUDGE, ONLINE_NUDGE_TITLE, fromRfc3339, itemError, localTimeZone, toRfc3339, validHttps,
+  ADDRESS_CHOICES, ADDRESS_CHOICE_LEGEND, ADDRESS_PRIVATE_HINT, ADD_QUESTION, APPROVAL_HINT, APPROVAL_LABEL, EVENT_AUDIENCES,
+  EXTERNAL_HINT, MAX_QUESTION, MAX_QUESTIONS, ONLINE_NUDGE, ONLINE_NUDGE_TITLE, QUESTIONS_HINT, QUESTIONS_LABEL, REQUIRED_LABEL,
+  SIGNUP_LEGEND, fromRfc3339, itemError, localTimeZone, questionId, toRfc3339, validHttps,
 } from "#lib/gatherings";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { pictureSrc } from "#lib/media";
@@ -29,7 +31,7 @@ interface Props {
   /** "Is it one of these?": open an existing event instead (defaults to `onSaved`). */
   onOpenExisting?: (id: string) => void;
   /** Component previews: no saving, no address search. `similar`: suggestions to show. */
-  preview?: { online?: boolean; external?: boolean; audience?: ItemAudience; error?: string; similar?: EventItem[]; title?: string };
+  preview?: { online?: boolean; external?: boolean; audience?: ItemAudience; error?: string; similar?: EventItem[]; title?: string; signup?: EventSignup; addressFor?: AddressVisibility };
 }
 
 const tomorrow = () => {
@@ -49,7 +51,10 @@ function progressText(progress: PublishProgress | null) {
  * cover photo or video, and a physical address (required unless the event is online, which
  * first gently suggests meeting in person). An external event keeps the link the person pasted
  * (never opened). Who sees it: everyone (default), people you've met, close friends or
- * invited connections; private events are end-to-end encrypted.
+ * invited connections; private events are end-to-end encrypted. A public event's address goes
+ * to people who sign up only (default for new events; everyone else sees an area circle) or to
+ * everyone. Sign-ups can need the host's approval and answer a form of custom text questions.
+ * Apple: EventComposer.swift.
  */
 /** One suggestion's cover: the stored cover of a real event, or a sample event's picture. */
 function similarCover(item: EventItem) {
@@ -81,6 +86,11 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
   const [external, setExternal] = useState(preview?.external ?? !!(body?.external ?? event?.externalUrl));
   const [externalUrl, setExternalUrl] = useState(body?.external?.url ?? event?.externalUrl ?? "");
   const [audience, setAudience] = useState<ItemAudience>(preview?.audience ?? event?.audience ?? "public");
+  // New events keep the address for people who sign up; existing ones keep their choice.
+  const [addressFor, setAddressFor] = useState<AddressVisibility>(preview?.addressFor ?? (event ? body?.place?.visibility ?? "everyone" : "attendees"));
+  const signup = preview?.signup ?? body?.signup;
+  const [approval, setApproval] = useState(!!signup?.approval);
+  const [questions, setQuestions] = useState<SignupQuestion[]>(signup?.questions ?? []);
   const [invitees, setInvitees] = useState<string[]>(event?.invitees ?? []);
   const [media, setMedia] = useState<ItemMedia[]>(event?.cover ? [{ keep: 0 }] : []);
   const [busy, setBusy] = useState(false);
@@ -146,9 +156,12 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
     if (online && !validHttps(onlineUrl)) return setError(itemError("online_link_required"));
     if (external && !validHttps(externalUrl)) return setError(itemError("invalid_external_link"));
     if (audience === "invited" && !invitees.length) return setError(itemError("invites_required"));
+    if (questions.some((q) => !q.text.trim())) return setError(itemError("question_required"));
+    const form = questions.map((q) => ({ id: q.id, text: q.text.trim(), required: q.required }));
     const draft: EventBody = {
       title: title.trim(), text: text.trim(), starts_at, ends_at, timezone: zone,
-      ...(online ? { online: { url: onlineUrl.trim() } } : { place: { address: address.trim(), ...(point ?? {}) } }),
+      ...(online ? { online: { url: onlineUrl.trim() } } : { place: { address: address.trim(), ...(point ?? {}), ...(audience === "public" ? { visibility: addressFor } : {}) } }),
+      ...(approval || form.length ? { signup: { approval, questions: form } } : {}),
       ...(external ? { external: { url: externalUrl.trim() } } : {}),
       ...(interests.length ? { interests: interests.map((item) => item.key) } : {}),
     };
@@ -273,6 +286,17 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
                   </ul>
                 ) : <p className="item-hint">Nothing found. You can keep the address as typed.</p>
               ) : null}
+              {audience === "public" ? (
+                <div className="item-address-choice" role="radiogroup" aria-label={ADDRESS_CHOICE_LEGEND} data-testid="address-choice">
+                  <strong>{ADDRESS_CHOICE_LEGEND}</strong>
+                  {ADDRESS_CHOICES.map(([value, label, hint]) => (
+                    <label key={value} className="item-audience-option">
+                      <input type="radio" name={`${id}-address`} value={value} checked={addressFor === value} onChange={() => setAddressFor(value)} />
+                      <span><strong>{label}</strong><small>{hint}</small></span>
+                    </label>
+                  ))}
+                </div>
+              ) : <small className="item-hint">{ADDRESS_PRIVATE_HINT}</small>}
             </>
           )}
         </fieldset>
@@ -291,6 +315,33 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
         <fieldset className="item-interests">
           <legend>Interests (optional)</legend>
           <InterestPicker mode="gathering" value={interests} onChange={setInterests} />
+        </fieldset>
+        <fieldset className="item-signup" data-testid="signup-settings">
+          <legend>{SIGNUP_LEGEND}</legend>
+          <label className="item-check">
+            <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.currentTarget.checked)} />
+            {APPROVAL_LABEL}
+          </label>
+          <small className="item-hint">{APPROVAL_HINT}</small>
+          <strong className="item-subhead">{QUESTIONS_LABEL}</strong>
+          {questions.map((q, index) => (
+            <div key={q.id} className="item-question" role="group" aria-label={`Question ${index + 1}`}>
+              <input aria-label={`Question ${index + 1}`} maxLength={MAX_QUESTION} value={q.text} placeholder="What should people tell you?"
+                onChange={(e) => { const value = e.currentTarget.value; setQuestions((list) => list.map((x) => (x.id === q.id ? { ...x, text: value } : x))); }} />
+              <label className="item-check">
+                <input type="checkbox" checked={q.required}
+                  onChange={(e) => { const value = e.currentTarget.checked; setQuestions((list) => list.map((x) => (x.id === q.id ? { ...x, required: value } : x))); }} />
+                {REQUIRED_LABEL}
+              </label>
+              <button type="button" className="button outline" aria-label={`Remove question ${index + 1}`}
+                onClick={() => setQuestions((list) => list.filter((x) => x.id !== q.id))}>Remove</button>
+            </div>
+          ))}
+          {questions.length < MAX_QUESTIONS ? (
+            <button type="button" className="button outline item-add-question"
+              onClick={() => setQuestions((list) => [...list, { id: questionId(list), text: "", required: true }])}>{ADD_QUESTION}</button>
+          ) : null}
+          {questions.length ? <small className="item-hint">{QUESTIONS_HINT}</small> : null}
         </fieldset>
         <fieldset className="item-audience">
           <legend>Who can see it</legend>

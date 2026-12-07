@@ -15,7 +15,8 @@ import { Fragment, useEffect, useId, useState } from "react";
 import { useStore } from "#lib/store";
 import { useMutableState } from "./page-state";
 import "./EventsPage.css";
-import { AudienceBadge, EventActions, EventLinks, EventRsvp, rsvpSummary } from "#lib/components/EventDetailParts";
+import { AudienceBadge, EventActions, EventLinks, EventRsvp, hiddenAddressText, rsvpSummary } from "#lib/components/EventDetailParts";
+import { ADDRESS_AREA } from "#lib/gatherings";
 import ItemNotices from "#lib/components/ItemNotices";
 import MediaBadges from "#lib/components/MediaBadges";
 import { postMedia } from "#lib/demo-post-store";
@@ -350,10 +351,15 @@ export default function EventsPage({
                     selected.body.online ? (
                       <div className="sc-eventspage venue"><span className="sc-eventspage eyebrow">{"Online event"}</span></div>
                     ) : (<>
-                      <div className="sc-eventspage venue">
+                      <div className="sc-eventspage venue" data-address-hidden={selected.addressHidden || undefined}>
                         <span className="sc-eventspage eyebrow">{"Where we’re meeting"}</span>
-                        {selected.venue ? <strong>{selected.venue}</strong> : null}
-                        <p className="sc-eventspage"><Highlight text={selected.address} query={query} /></p>
+                        {selected.addressHidden ? (<>
+                          <strong>{ADDRESS_AREA}</strong>
+                          <p className="sc-eventspage event-muted" data-testid="address-hidden">{hiddenAddressText(selected)}</p>
+                        </>) : (<>
+                          {selected.venue ? <strong>{selected.venue}</strong> : null}
+                          <p className="sc-eventspage"><Highlight text={selected.address} query={query} /></p>
+                        </>)}
                       </div>
                       {selected.latitude !== undefined ? (
                         <CommunityMap kind={"event"} items={[selected]} selectedId={selected.id} onSelect={select}></CommunityMap>

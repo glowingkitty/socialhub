@@ -55,6 +55,8 @@ async function createEvent(page: Page, who: Account, e: { title: string; address
     await composer.getByLabel('Link to the event page').fill(e.external);
   }
   await composer.getByRole('radio', { name: e.audience }).check();
+  // Public events: these tests show the address to everyone (the sign-up test below hides it).
+  if (String(e.audience) === String(/^Everyone/)) await composer.getByRole('radio', { name: /^Show it to everyone/ }).check();
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
   await composer.getByRole('button', { name: 'Create event', exact: true }).click();
   const body = (await request).postDataJSON();
@@ -243,6 +245,114 @@ test('creating an event suggests the same public event of someone else: open it 
     await own.getByLabel('Event name').fill(`${tag.toLowerCase()} walk`);
     await ownSearch;
     await expect(own.getByRole('region', { name: 'Is it one of these?' })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a house party: the address only for people who sign up, a sign-up form, the host accepts', async ({ page, browser }, info) => {
+  test.setTimeout(300_000);
+  const captions = proofCaptions(info);
+  const alice = account('partyhost');
+  const bob = account('partyguest');
+  const context = await browser.newContext();
+  // Synthetic place search (never the real geocoder in tests).
+  const place = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [13.4102, 52.5381] },
+    properties: { name: 'Kastanienallee 12', street: 'Kastanienallee', housenumber: '12', city: 'Berlin', country: 'Germany' } }] };
+  try {
+    const b = await context.newPage();
+    for (const p of [page, b]) await p.route('https://photon.komoot.io/api/**', (route) => route.fulfill({ json: place }));
+    await signUp(page, alice);
+    await signUp(b, bob);
+    const tag = `Courtyard${Date.now().toString(36)}`;
+    const title = `${tag} party`;
+
+    // Alice: public, the address only for people who sign up (the default), approval and two questions.
+    await go(page, '/#events', alice);
+    await page.getByRole('button', { name: 'Add event', exact: true }).click();
+    const composer = page.getByRole('form', { name: 'Create event' });
+    await composer.getByLabel('Event name').fill(title);
+    await composer.getByLabel('Description').fill('Music in the courtyard, bring a snack.');
+    const day = new Date(Date.now() + 5 * 86400_000);
+    const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    await composer.getByLabel('Start date').fill(date);
+    await composer.getByLabel('Start time').fill('19:00');
+    await composer.getByLabel('End date').fill(date);
+    await composer.getByLabel('End time').fill('23:00');
+    await composer.getByLabel('Address', { exact: true }).fill('Kastanienallee 12');
+    await composer.getByRole('button', { name: 'Find on the map' }).click();
+    await composer.getByRole('button', { name: 'Kastanienallee 12, Berlin' }).click();
+    await expect(composer.getByRole('radio', { name: /^Only people who sign up/ })).toBeChecked();
+    await composer.getByLabel('Approve each sign-up').check();
+    await composer.getByRole('button', { name: 'Add a question' }).click();
+    await composer.getByRole('textbox', { name: 'Question 1' }).fill('What will you bring?');
+    await composer.getByRole('button', { name: 'Add a question' }).click();
+    await composer.getByRole('textbox', { name: 'Question 2' }).fill('Anything we should know?');
+    await composer.getByRole('group', { name: 'Question 2' }).getByLabel('Required').uncheck();
+    await settled(page);
+    await composer.screenshot({ path: info.outputPath('composer-signup.png') });
+    const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
+    await composer.getByRole('button', { name: 'Create event', exact: true }).click();
+    const sent = (await request).postDataJSON();
+    // The signed payload carries only a digest of the place; the exact place travels apart.
+    expect(sent.payload.place.visibility).toBe('attendees');
+    expect(JSON.stringify(sent.payload)).not.toContain('Kastanienallee');
+    expect(sent.hidden_place.address).toBe('Kastanienallee 12, Berlin');
+    expect(sent.payload.signup.questions).toHaveLength(2);
+    await expect(composer).toHaveCount(0);
+    await expect(pane(page).getByText('Kastanienallee 12, Berlin')).toBeVisible();
+    captions.endStep('Alice creates a house party: the address only for people who sign up, her approval, two questions.');
+
+    // Bob: an area circle on the map, no address; asking to join opens the form.
+    const listed = b.waitForResponse((res) => res.url().startsWith(API_URL + '/events') && res.request().method() === 'GET');
+    let event = await openEvent(b, bob, title);
+    expect(await (await listed).text()).not.toContain('Kastanienallee');
+    await expect(event.getByTestId('address-hidden')).toHaveText('The exact address is shown to people who sign up.');
+    await expect(event.getByText('Kastanienallee')).toHaveCount(0);
+    await expect(event.locator('.event-area-circle')).toHaveCount(1);
+    await settled(b);
+    await b.screenshot({ path: info.outputPath('area-circle.png'), scale: 'css' });
+    captions.endStep('Bob sees an area of about 500 m around a randomly offset centre, not the address.');
+
+    await event.getByRole('button', { name: 'Ask to join', exact: true }).click();
+    const form = b.getByRole('form', { name: `Sign up for ${title}` });
+    await form.getByRole('button', { name: 'Ask to join', exact: true }).click();
+    await expect(form.getByRole('alert')).toHaveText('Answer the required questions.');
+    await form.getByLabel(/What will you bring\?/).fill('Lemonade and a guitar');
+    await expect(form.getByText('Only the host sees your answers.', { exact: false })).toBeVisible();
+    await settled(b);
+    await form.screenshot({ path: info.outputPath('signup-form.png') });
+    const signup = b.waitForRequest((req) => req.url() === API_URL + `/events/${sent.header.post_id}/rsvp` && req.method() === 'PUT');
+    await form.getByRole('button', { name: 'Ask to join', exact: true }).click();
+    const answers = (await signup).postDataJSON();
+    // Sealed to Alice on Bob's device: the server never sees the answer.
+    expect(JSON.stringify(answers)).not.toContain('Lemonade');
+    expect(answers.answers.envelope).toBeTruthy();
+    await expect(event.getByRole('button', { name: 'Waiting for the host · Withdraw', exact: true })).toBeVisible();
+    await expect(event.getByTestId('address-hidden')).toHaveText('You’ll see the exact address once the host accepts your sign-up.');
+    captions.endStep('Bob answers the required question and asks to join: waiting for Alice, still no address.');
+
+    // Alice: the waiting sign-up with Bob's answer (opened on her device); she accepts.
+    event = await openEvent(page, alice, title);
+    await event.getByRole('button', { name: 'See who’s coming (1 waiting)', exact: true }).click();
+    const list = event.getByRole('region', { name: 'Who’s coming' });
+    await expect(list).toContainText('Waiting for you');
+    await expect(list).toContainText('Lemonade and a guitar');
+    await settled(page);
+    await list.screenshot({ path: info.outputPath('host-approval.png') });
+    await list.getByRole('button', { name: `Accept ${bob.username}` }).click();
+    await expect(list).toContainText('Accepted');
+    captions.endStep('Alice sees Bob’s answer and accepts him.');
+
+    // Bob: a notice, he is going and now sees the address.
+    await go(b, '/#events', bob);
+    await expect(b.getByRole('list', { name: 'Event updates' })).toContainText(`You’re in! The host accepted your sign-up for ${title}.`);
+    event = await openEvent(b, bob, title);
+    await expect(event.getByText('Kastanienallee 12, Berlin')).toBeVisible();
+    await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toBeVisible();
+    await settled(b);
+    await b.screenshot({ path: info.outputPath('accepted-address.png'), scale: 'css' });
+    captions.endStep('Bob is in: he gets a notice and sees the exact address.');
   } finally {
     await context.close();
   }

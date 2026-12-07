@@ -129,6 +129,12 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
         .map(({ item, point }) => ({ type: "Feature", geometry: { type: "Point", coordinates: [point.longitude, point.latitude] }, properties: { item } })),
     );
     index.current = clusters;
+    // An event whose address only attendees see: a circle around its randomly offset centre
+    // (docs/specs/events-projects.md "Address and sign-ups"), drawn under its pin.
+    const circle = (item: Item) => {
+      const area = "area" in item ? item.area : undefined;
+      return area ? L.circle([area.latitude, area.longitude], { radius: area.radiusM, className: "event-area-circle", interactive: false }) : null;
+    };
     const marker = (item: Item, latitude: number, longitude: number) => {
       const selected = item.id === handlers.current.selectedId;
       const pin = L.marker([latitude, longitude], {
@@ -159,6 +165,10 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
       const zoom = Math.round(instance.getZoom());
       group.clearLayers();
       const selected = points.find(({ item }) => item.id === selectedId);
+      for (const { item } of points) {
+        const area = circle(item);
+        if (area) group.addLayer(area);
+      }
       if (selected) group.addLayer(marker(selected.item, selected.point.latitude, selected.point.longitude));
       for (const feature of clusters.getClusters([bounds.getWest() - 1, bounds.getSouth() - 1, bounds.getEast() + 1, bounds.getNorth() + 1], zoom)) {
         const [longitude, latitude] = feature.geometry.coordinates;
@@ -208,7 +218,11 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
           maxZoom: 16,
           animate,
         });
-      else if (focus.length === 1) instance.setView([focus[0].point.latitude, focus[0].point.longitude], 15, { animate });
+      else if (focus.length === 1 && "area" in focus[0].item && focus[0].item.area) {
+        // The whole circle in view.
+        const { latitude, longitude, radiusM } = focus[0].item.area;
+        instance.fitBounds(L.latLng(latitude, longitude).toBounds(radiusM * 2.4), { animate, maxZoom: 16 });
+      } else if (focus.length === 1) instance.setView([focus[0].point.latitude, focus[0].point.longitude], 15, { animate });
       else instance.setView([52.505, 13.44], 13, { animate });
     };
     reveal.current = (animate) => {

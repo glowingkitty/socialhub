@@ -33,7 +33,7 @@ import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureVerification } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
-import type { ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer, ReportCategory } from "./types";
+import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer, ReportCategory } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project } from "../types";
@@ -616,6 +616,22 @@ function rememberProject(view: CoreItemView): Project | null {
   const project = toProject(view, session.status?.account?.id, personId(view.author_id));
   if (project) itemProjects.set(project.id, project);
   return project;
+}
+/** A new RSVP state from the server onto the shown event; an answer that changes who sees the
+ * address (a sign-up, leaving) reloads the event so the place matches. */
+async function applyRsvp(id: string, rsvp: CoreItemView["rsvp"]) {
+  const event = demo.events.find((entry) => entry.id === id);
+  if (!event || !rsvp) return;
+  event.rsvp = {
+    going: rsvp.going, interested: rsvp.interested, mine: rsvp.mine, approval: rsvp.approval ?? null, pending: rsvp.pending ?? 0,
+    connectionsGoing: rsvp.connections_going.map((p) => ({ id: rememberPerson({ id: p.id, username: p.username }), name: displayName(p.id, p.username) })),
+  };
+  event.going = rsvp.mine === "going" && rsvp.approval !== "pending" && rsvp.approval !== "declined";
+  demo.events = [...demo.events];
+  if (event.body?.place?.visibility === "attendees" && !event.own) {
+    const fresh = toEvent(await core<CoreItemView>("event_get", { id }));
+    if (fresh) demo.events = demo.events.map((entry) => (entry.id === id ? fresh : entry));
+  }
 }
 /** Create or edit an event or project: media upload first (usually done already), then the core. */
 async function saveItem(kind: "event" | "project", { body, audience, invitees, media, id }: ItemSave<object>, progress?: (progress: PublishProgress) => void): Promise<PublishResult> {
@@ -1917,16 +1933,24 @@ const realBackend: Backend = {
     },
     async rsvp(id, status) {
       const rsvp = await core<CoreItemView["rsvp"]>(status ? "event_rsvp" : "event_leave", status ? { id, status } : { id });
-      const event = demo.events.find((entry) => entry.id === id);
-      if (event && rsvp) {
-        event.rsvp = { going: rsvp.going, interested: rsvp.interested, mine: rsvp.mine, connectionsGoing: rsvp.connections_going.map((p) => ({ id: rememberPerson({ id: p.id, username: p.username }), name: displayName(p.id, p.username) })) };
-        event.going = rsvp.mine === "going";
-        demo.events = [...demo.events];
-      }
+      await applyRsvp(id, rsvp);
+    },
+    // The answers are sealed to the host inside the core; the server stores ciphertext.
+    async signup(id, answers) {
+      const rsvp = await core<CoreItemView["rsvp"]>("event_signup", { id, answers });
+      await applyRsvp(id, rsvp);
     },
     async attendees(id) {
-      const { attendees } = await core<{ attendees: { id: string; username: string; status: "going" | "interested" }[] }>("event_attendees", { id });
-      return attendees.map((a) => ({ id: personId(a.id), name: displayName(a.id, a.username), status: a.status }));
+      const { attendees } = await core<{ attendees: { id: string; username: string; status: "going" | "interested"; approval?: EventAttendee["approval"]; answers?: Record<string, string> | null; answers_unreadable?: boolean }[] }>("event_attendees", { id });
+      return attendees.map((a) => ({
+        id: personId(a.id), name: displayName(a.id, a.username), status: a.status, approval: a.approval ?? "none",
+        ...(a.answers ? { answers: a.answers } : {}), ...(a.answers_unreadable ? { answersUnreadable: true } : {}),
+      }));
+    },
+    async decide(id, person, decision) {
+      const account = person.startsWith(AUTHOR_PREFIX) ? person.slice(AUTHOR_PREFIX.length) : person;
+      await core("event_decide", { id, account, decision });
+      await realBackend.events!.refresh().catch(() => {});
     },
     ics: (id) => core<{ ics: string; filename: string }>("event_ics", { id }),
     async notices() {
