@@ -155,6 +155,7 @@ test("pinching inward fits twice as many People cards in each row", async ({ pag
   await pinch(card, true);
   await expect(page.locator(".people-overview")).toHaveAttribute("data-people-density", "regular");
   await expect(page.getByRole("region", { name: "Profile details" })).toHaveCount(0);
+});
 
 test("pinching the profile circle or the background opens them full screen like a tap", async ({ page }) => {
   // Marco, 7 Dec 2026: a pinch on the profile picture circle opens it exactly like a tap, and
