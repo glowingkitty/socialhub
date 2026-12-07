@@ -8,12 +8,14 @@ export default async function postAudienceLocation(page, { width, caption, check
   caption("The audience selector shows Buffer destinations. The fifth photo turns Mastodon off.");
   await checkpoint("audience");
   await page.waitForTimeout(1400);
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByLabel("Your post").fill("Market day!");
   await page.getByRole("button", { name: "Post", exact: true }).waitFor();
   caption("Shortening the draft clears the Bluesky text limit.");
   await page.waitForTimeout(1200);
+  await page.getByRole("button", { name: "Audience: Everyone" }).click();
   await page.getByRole("button", { name: "Close friends" }).click();
-  await page.getByRole("group", { name: "Also post to" }).waitFor({ state: "hidden" });
+  await page.getByRole("group", { name: "Also post to your connected accounts" }).waitFor({ state: "hidden" });
   caption("Choosing Close friends hides the Buffer destinations.");
   await page.waitForTimeout(1300);
 

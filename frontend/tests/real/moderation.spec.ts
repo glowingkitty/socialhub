@@ -33,7 +33,7 @@ async function write(page: Page, text: string, audience: 'public' | 'met') {
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
   await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: audience === 'public' ? 'Everyone' : 'Met', exact: true }).click();
+  await composer.getByRole('button', { name: audience === 'public' ? 'Everyone' : 'People I’ve met', exact: true }).click();
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   return composer;
 }

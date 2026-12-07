@@ -49,7 +49,7 @@ test('a public draft’s photo is checked for AI right after upload and posting 
 
   // Back to Met: the label is gone; public again: shown again (the server reuses its verdict).
   await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: 'Met', exact: true }).click();
+  await composer.getByRole('button', { name: 'People I’ve met', exact: true }).click();
   await expect(tile.locator('[data-ai-check]')).toHaveCount(0);
   await composer.getByRole('button', { name: /^Audience:/ }).click();
   await composer.getByRole('button', { name: 'Everyone', exact: true }).click();

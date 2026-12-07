@@ -1,8 +1,8 @@
 import { previewChannels } from "./crosspost-preview";
 
 const base = {
-  id: "crosspost-preview", channels: previewChannels, selected: ["ch_mastodon", "ch_bluesky"], mode: "now",
-  problems: {}, onToggle: () => {}, onMode: () => {}, onDone: () => {},
+  id: "crosspost-preview", channels: previewChannels, selected: ["ch_mastodon", "ch_bluesky"], kinds: ["image"],
+  problems: {}, onToggle: () => {},
 };
 export default base;
 export const variants = {
@@ -13,6 +13,5 @@ export const variants = {
       ch_instagram: [{ level: "block", text: "Instagram needs a photo or video." }],
     },
   },
-  queue: { ...base, mode: "queue" },
   empty: { ...base, channels: [], selected: [] },
 };

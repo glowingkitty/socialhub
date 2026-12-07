@@ -26,9 +26,7 @@ export default async function crosspost(page, { width }) {
   await pause(1200);
   await open("/dev/preview/PostComposer?variant=crosspostPicker");
   await pause(1200);
-  await page.getByRole("group", { name: "Also post to" }).getByRole("checkbox", { name: /Ada Example/ }).check();
-  await pause(800);
-  await page.getByRole("radio", { name: "Add to queue" }).click();
+  await page.getByRole("group", { name: "Also post to your connected accounts" }).getByRole("checkbox", { name: /Ada Example/ }).check();
   await pause(800);
   await page.getByRole("button", { name: "Done" }).click();
   await pause(1400);

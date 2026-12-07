@@ -65,7 +65,7 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     const composer = a.getByRole('form', { name: 'Create a post' });
     await composer.getByRole('textbox', { name: 'Your post' }).fill(metPost);
     await composer.getByRole('button', { name: /^Audience:/ }).click();
-    await composer.getByRole('button', { name: 'Met', exact: true }).click();
+    await composer.getByRole('button', { name: 'People I’ve met', exact: true }).click();
     await composer.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(a.locator('[data-pinned-post]')).toContainText(metPost, { timeout: 30_000 });
     await a.goto('/#people');

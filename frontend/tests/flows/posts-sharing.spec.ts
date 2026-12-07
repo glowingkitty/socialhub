@@ -53,18 +53,18 @@ test('other people never see a post’s audience; the author’s icons match the
   // One icon language: the composer picker and the post icons use the same icon per audience.
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('button', { name: /^Audience:/ }).click();
-  const picker = composer.getByRole('group', { name: 'Choose audience' });
+  const picker = composer.getByRole('dialog', { name: 'Choose audience' });
   for (const [label, icon] of [['Met', 'people'], ['Close friends', 'star']]) {
     await expect(picker.getByRole('button', { name: label, exact: true }).locator(`[data-audience-icon="${icon}"]`)).toHaveCount(1);
   }
   await expect(picker.locator('.heart, [data-icon="heart"]')).toHaveCount(0);
   const svg = async (loc: import('@playwright/test').Locator) => (await loc.innerHTML()).replace(/\s+/g, ' ');
-  const metIcon = await svg(picker.getByRole('button', { name: 'Met', exact: true }).locator('[data-audience-icon]'));
+  const metIcon = await svg(picker.getByRole('button', { name: 'People I’ve met', exact: true }).locator('[data-audience-icon]'));
   const pinIcon = (await openLatestOwnPost(page)).locator('[data-post-action="audience"] [data-audience-icon]');
   expect(await svg(pinIcon)).toBe(metIcon);
   // Everyone (offered where public posting exists): the globe.
   await page.goto('/dev/preview/PostComposer?chrome=0&variant=publicPaused');
-  await expect(page.getByRole('group', { name: 'Choose audience' }).getByRole('button', { name: 'Everyone', exact: true }).locator('[data-audience-icon="globe"]')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'Choose audience' }).getByRole('button', { name: 'Everyone', exact: true }).locator('[data-audience-icon="globe"]')).toHaveCount(1);
 });
 
 test('only the author shares an encrypted post by link; the viewer sees it plainly and stopping ends the link', async ({ page, context, baseURL }) => {

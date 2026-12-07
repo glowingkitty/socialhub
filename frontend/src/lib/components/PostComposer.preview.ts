@@ -62,6 +62,11 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     text: 'Market day! ' + 'Fresh bread, cheese and the first oranges of the season. '.repeat(6), audience: 'public', publicAudience: true,
     crosspost: { api: previewApi({ ...previewConnected, defaults: ['ch_mastodon', 'ch_bluesky', 'ch_instagram'] }, 0), view: { ...previewConnected, defaults: ['ch_mastodon', 'ch_bluesky', 'ch_instagram'] }, picker: true },
   } },
+  composerCompact: { preview: {
+    text: 'Market day!', audience: 'public', publicAudience: true,
+    media: Array.from({ length: 5 }, (_, i) => ({ ...photos[i % photos.length], id: 'market-' + i })),
+    crosspost: { api: previewApi(previewConnected, 0), view: previewConnected },
+  } },
   // A public draft with default channels: the summary line, Post sends to Buffer in the background.
   crosspostPublic: { preview: {
     text: 'Lovely morning at the market.', audience: 'public', publicAudience: true,

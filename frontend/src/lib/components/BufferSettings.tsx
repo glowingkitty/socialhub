@@ -201,8 +201,8 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
         </ul> : null}
       </fieldset>
       <fieldset className="buffer-mode" disabled={busy === "refresh" || busy === "disconnect"}>
-        <legend>When Buffer publishes</legend>
-        {([["now", "Post now"], ["queue", "Add to my Buffer queue"]] as const).map(([value, label]) => (
+        <legend>Send to Buffer</legend>
+        {([["now", "Post immediately"], ["queue", "Add to Buffer queue"]] as const).map(([value, label]) => (
           <label key={value} className="buffer-radio">
             <input type="radio" name={id + "-mode"} value={value} checked={mode === value}
               onChange={() => save({ mode: value })} />

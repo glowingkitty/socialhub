@@ -833,12 +833,12 @@ STATES.push(
   { id: "notification-ask-banner", path: "/dev/preview/NotificationAskBanner", query: { chrome: "0" }, devices: guestSocialDevices,
     explicit: true, measure: [".notification-ask-banner"] },
   // "Also post to…" through Buffer (CrosspostUITests; synthetic channels, crosspost-preview.ts).
-  ...["crosspostPicker", "crosspostPublic", "crosspostPrivate", "photoLocation"].map((variant) => ({
+  ...["crosspostPicker", "crosspostPublic", "crosspostPrivate", "photoLocation", "composerCompact"].map((variant) => ({
     id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true,
-    steps: variant === "crosspostPicker" ? [] : variant === "photoLocation" ? [{ click: "[aria-label=\"Add location\"]" }] : [{ click: ".post-composer textarea" }],
+    steps: (variant === "crosspostPicker" || variant === "composerCompact") ? [] : variant === "photoLocation" ? [{ click: "[aria-label=\"Add location\"]" }] : [{ click: ".post-composer textarea" }],
     measure: [".post-composer", ".crosspost-picker", ".crosspost-channel",
-      ".crosspost-problems", ".crosspost-mode button", ".composer-crosspost-summary", ".composer-place", ".composer-submit"],
+      ".crosspost-problems", ".composer-audience-sheet", ".composer-tools", ".composer-media-list", ".composer-crosspost-summary", ".composer-place", ".composer-submit"],
   })),
   // Post answers like the server and flags the attached image or the text (PostComposerUITests
   // `flagImageOnPost`, `flagTextOnPost`).

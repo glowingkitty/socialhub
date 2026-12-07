@@ -58,7 +58,7 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
   }
   await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: { public: 'Everyone', met: 'Met', close: 'Close friends' }[audience], exact: true }).click();
+  await composer.getByRole('button', { name: { public: 'Everyone', met: 'People I’ve met', close: 'Close friends' }[audience], exact: true }).click();
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
   // Hold the post request briefly so the progress bar can be seen while posting.
   await page.route(API_URL + '/posts', async (route) => {

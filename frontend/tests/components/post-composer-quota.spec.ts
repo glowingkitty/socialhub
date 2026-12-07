@@ -37,7 +37,7 @@ test('a used-up quota is a clear note with the reset, Post waits, and another au
   await expect(form.locator('[data-quota]')).toHaveCount(0);
 
   await form.getByRole('button', { name: 'Audience: Everyone' }).click();
-  await form.getByRole('button', { name: 'Met', exact: true }).click();
+  await form.getByRole('button', { name: 'People I’ve met', exact: true }).click();
   await expect(note).toHaveCount(0);
   await expect(post).toBeEnabled();
   await expect(form.locator('[data-quota]')).toHaveCount(0);

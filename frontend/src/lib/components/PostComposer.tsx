@@ -1,6 +1,8 @@
 import { flushSync } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
+import Modal from "#lib/Modal";
+import "./ReportDialog.css";
 import { backend } from "#lib/backend";
 import { askAt } from "#lib/notification-ask-flow";
 import { REAL_BACKEND } from "#lib/backend/mode";
@@ -149,7 +151,7 @@ function AttachmentPreview({ media, upload, ai, onRemove, onOpen, applying, disa
     {applying && <span className="composer-tile-progress composer-tile-applying" role="status">
       <span className="composer-tile-label">Applying edits…</span>
     </span>}
-    {media.duration !== undefined && !sending && <span className="composer-tile-badge">{mediaDuration(media.duration)}</span>}
+    {media.duration !== undefined && <span className="composer-tile-badge composer-tile-duration">{mediaDuration(media.duration)}</span>}
     {sending && <TileProgress label={upload.phase === "waiting" ? "Waiting…" : "Uploading…"} value={upload.total ? upload.done / upload.total : 0} />}
     {upload?.phase === "uploaded" && <span className="composer-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
     {upload?.phase === "failed" && <span className="composer-tile-badge composer-tile-paused">Upload paused</span>}
@@ -173,7 +175,7 @@ function PreparingPreview({ tile, onRemove, disabled }: { tile: PreparingTile; o
   </li>;
 }
 
-const ALL_AUDIENCES = [["met", "Met"], ["close", "Close friends"], ["public", "Everyone"]] as const;
+const ALL_AUDIENCES = [["met", "People I’ve met"], ["close", "Close friends"], ["public", "Everyone"]] as const;
 
 function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -358,7 +360,6 @@ export default function PostComposer({ onPublished, preview }: Props) {
     quota: (preview?.quota ?? null) as PostQuota | null,
     /** Buffer channels for this public post (null: the account's defaults) and the mode. */
     cross: null as string[] | null,
-    crossMode: null as CrosspostMode | null,
     crossProblems: {} as Record<string, CrosspostProblem[]>,
   }));
   useStore();
@@ -368,7 +369,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const crossChannels = crossApi && buffer?.connected ? (buffer.channels ?? []).filter(usable) : [];
   const crossOn = crossChannels.length > 0;
   const crossSelected = (state.cross ?? buffer?.defaults ?? []).filter((channel) => crossChannels.some((c) => c.id === channel));
-  const crossMode: CrosspostMode = state.crossMode ?? buffer?.mode ?? "now";
+  const crossMode: CrosspostMode = buffer?.mode ?? "now";
   const crossPublic = state.audience === "public";
   /** Chosen channels the platforms would accept (a blocking problem skips one). */
   const targetsOf = (problems: Record<string, CrosspostProblem[]>) => crossSelected.filter((id) =>
@@ -395,11 +396,10 @@ export default function PostComposer({ onPublished, preview }: Props) {
     return () => { active = false; clearTimeout(timer); };
   }, [crossApi, crossPublic, crossSelected.join(","), state.text, crossMediaKey]);
   /** Remember the choice as the account's defaults (encrypted settings, every device). */
-  function chooseCross(change: { defaults?: string[]; mode?: CrosspostMode }) {
-    if (change.defaults) state.cross = change.defaults;
-    if (change.mode) state.crossMode = change.mode;
+  function chooseCross(defaults: string[]) {
+    state.cross = defaults;
     if (!crossApi) return;
-    void crossApi.choose(change).then((view) => { if (!preview?.crosspost) bufferState.view = view; }, () => {});
+    void crossApi.choose({ defaults }).then((view) => { if (!preview?.crosspost) bufferState.view = view; }, () => {});
   }
   /** After publishing: send to Buffer in the background (or wait until the post is published). */
   function startCross(postId: string, targets: string[]) {
@@ -552,7 +552,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const working = state.publishing || !!state.preparing.length;
   const locked = state.publishing || suspended;
   const audiences = ALL_AUDIENCES.filter(([value]) => value !== "public" || REAL_BACKEND || preview?.publicAudience);
-  const audienceLabel = audiences.find(([value]) => value === state.audience)?.[1] ?? "Met";
+  const audienceLabel = state.audience === "met" ? "Met" : audiences.find(([value]) => value === state.audience)?.[1] ?? "Met";
   const hasDraft = !!(state.text.trim() || state.media.length || state.preparing.length);
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   // AI check only while the draft is public: the server sees public media anyway. Met and
@@ -1057,7 +1057,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
         if (!event.clipboardData.getData("text/plain")) event.preventDefault();
       }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || !state.picker) return;
+        if (event.key !== "Escape" || !state.picker || state.picker === "audience") return;
         event.stopPropagation();
         const button = event.currentTarget.querySelector<HTMLButtonElement>("[aria-expanded=true]");
         state.picker = "";
@@ -1115,15 +1115,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
         <button type="button" aria-label="Add location" title="Add location" aria-controls={state.picker === "location" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><Icon name="spaces" width={18} height={20} /></button>
-        <button type="button" className="composer-audience" aria-label={`Audience: ${audienceLabel}`}
+        <button type="button" className="composer-audience" aria-haspopup="dialog" aria-label={`Audience: ${audienceLabel}`}
           aria-controls={state.picker === "audience" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "audience"} data-active={state.audience === "close" || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
-          <AudienceIcon kind={state.audience} /><span>{audienceLabel}</span>
+          <AudienceIcon kind={state.audience} /><span className="composer-audience-label">{audienceLabel}</span>
         </button>
-        <button type="submit" className="button primary composer-submit"
+        <button type="submit" className="button primary composer-submit" data-posting={state.publishing || undefined}
+          aria-label={state.publishing ? "Posting…" : undefined}
           disabled={!hasDraft || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
-          {state.publishing ? "Posting…" : "Post"}
+          <span className="composer-post-label">Post</span>{state.publishing && <span className="composer-posting-label">Posting…</span>}
         </button>
       </div>
       {bar && <div className="composer-posting">
@@ -1137,22 +1138,38 @@ export default function PostComposer({ onPublished, preview }: Props) {
         state.picker = "";
         attach([photo]);
       }} />}
-      {state.picker === "audience" && <div id={id + "-picker"} role="group" aria-label="Choose audience">
-        <div className="composer-picker">
+      {state.picker === "audience" && <Modal id={id + "-picker"} className="report-dialog composer-audience-sheet"
+        aria-label="Choose audience" data-component="ReportDialog" onClose={() => { state.picker = ""; }}
+        onClick={(event) => {
+          if (event.target !== event.currentTarget) return;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+            state.picker = "";
+            state.textEngaged = false;
+          }
+        }}>
+        <h2>Choose audience</h2>
+        <div className="composer-audience-options">
           {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
-            disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-paused" : undefined}
-            onClick={() => { state.audience = value; if (value !== "public" || !crossOn) state.picker = ""; }}><AudienceIcon kind={value} />{label}</button>)}
+            disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-audience-paused" : undefined}
+            onClick={() => { state.audience = value; if (value !== "public" || !crossOn) state.picker = ""; }}>
+            <AudienceIcon kind={value} />{label}
+          </button>)}
         </div>
+        {paused && <p id={id + "-audience-paused"} className="composer-status">Public posting is paused for your account.</p>}
         {crossOn && crossPublic && <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} selected={crossSelected}
-          mode={crossMode} problems={state.crossProblems}
-          onToggle={(channel, on) => chooseCross({ defaults: on ? [...crossSelected, channel].slice(0, 10) : crossSelected.filter((c) => c !== channel) })}
-          onMode={(mode) => chooseCross({ mode })} onDone={() => { state.picker = ""; }} />}
-      </div>}
+          kinds={state.media.map((item) => item.kind)} problems={state.crossProblems}
+          onToggle={(channel, on) => chooseCross(on ? [...crossSelected, channel].slice(0, 10) : crossSelected.filter((c) => c !== channel))} />}
+        {crossTextIssue && <p className="composer-status" role="status">{crossTextIssue.text}</p>}
+        <div className="report-actions">
+          <button type="button" className="button primary" onClick={() => { state.picker = ""; }}>Done</button>
+        </div>
+      </Modal>}
       {crossPublic && state.picker !== "audience" && crossTargets.length > 0 && <p className="composer-crosspost-summary" data-crosspost-summary>
         Also posting to {crossChannels.filter((channel) => crossTargets.includes(channel.id)).map((channel) => serviceName(channel.service)).join(", ")} via Buffer{crossMode === "queue" ? " (queue)" : ""}.
       </p>}
-      {crossPublic && crossNotes.map((note) => <p key={note} className="composer-crosspost-summary" role="status">{note}</p>)}
-      {crossTextIssue && <p className="composer-crosspost-summary" role="status">{crossTextIssue.text}</p>}
+      {crossPublic && state.picker !== "audience" && crossNotes.map((note) => <p key={note} className="composer-crosspost-summary" role="status">{note}</p>)}
+      {crossTextIssue && state.picker !== "audience" && <p className="composer-crosspost-summary" role="status">{crossTextIssue.text}</p>}
       {pausedNote && <div id={id + "-paused"} className="composer-notice" role="status" data-paused-notice>
         <p><strong>Public posting is paused for your account. You can post publicly again on {formatDate(state.standing?.public_posts_until)}.</strong></p>
         <p>Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.</p>

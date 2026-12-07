@@ -22,7 +22,7 @@ test('bare composer has keyboard-operable icon controls and expands smoothly', a
   }
 
   await audience.press('Enter');
-  await expect(audience).toHaveAttribute('aria-expanded', 'true');
+  await expect(form.locator('.composer-audience')).toHaveAttribute('aria-expanded', 'true');
   await form.getByRole('button', { name: 'Close friends', exact: true }).press('Enter');
   await expect(form.getByRole('button', { name: 'Audience: Close friends' })).toBeVisible();
   await location.press('Enter');
@@ -41,4 +41,35 @@ test('a photo position opens the map and search without selecting a place', asyn
   await expect(page.getByRole('textbox', { name: 'Where is this post from?' })).toBeVisible();
   await expect(page.getByLabel('Selected place')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Remove location/ })).toHaveCount(0);
+});
+
+test('narrow composer scrolls attachments in one row and fits all toolbar actions', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 750 });
+  await preview(page, 'PostComposer', 'composerCompact');
+  const media = page.getByRole('list', { name: 'Attachments' });
+  await expect(media.getByRole('listitem')).toHaveCount(5);
+  expect(await media.evaluate((row) =>
+    row.scrollWidth > row.clientWidth && new Set([...row.children].map((tile) => tile.getBoundingClientRect().top)).size === 1,
+  )).toBe(true);
+  await expect(media.getByRole('button', { name: 'Remove photo' })).toHaveCount(5);
+  const toolbar = page.getByRole('group', { name: 'Post attachments and audience' });
+  const audience = toolbar.getByRole('button', { name: 'Audience: Everyone' });
+  const post = toolbar.getByRole('button', { name: 'Post', exact: true });
+  await expect(audience.locator('.composer-audience-label')).toBeHidden();
+  await expect(post).toBeEnabled();
+  expect(await toolbar.evaluate((row) => row.scrollWidth)).toBe(await toolbar.evaluate((row) => row.clientWidth));
+  const [audienceRect, postRect] = await Promise.all([audience.boundingBox(), post.boundingBox()]);
+  expect(Math.abs(audienceRect!.y + audienceRect!.height / 2 - postRect!.y - postRect!.height / 2)).toBeLessThan(2);
+  expect(await post.evaluate((button) => getComputedStyle(button).backgroundColor))
+    .not.toBe(await audience.evaluate((button) => getComputedStyle(button).backgroundColor));
+
+  await audience.click();
+  const sheet = page.getByRole('dialog', { name: 'Choose audience' });
+  await expect(sheet.getByRole('button', { name: 'People I’ve met' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Also post to your connected accounts' })).toBeVisible();
+  await expect(sheet.getByText('Mastodon turned off', { exact: false })).toBeVisible();
+  await expect(sheet.getByText('Add to Buffer queue')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(audience).toBeFocused();
 });

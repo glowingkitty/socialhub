@@ -111,7 +111,7 @@ test('signed in: real people, posts, events and spaces first, then the samples; 
     const composer = b.getByRole('form', { name: 'Create a post' });
     await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
     await composer.getByRole('button', { name: /^Audience:/ }).click();
-    await composer.getByRole('button', { name: 'Met', exact: true }).click();
+    await composer.getByRole('button', { name: 'People I’ve met', exact: true }).click();
     await composer.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(b.locator('[data-pinned-post]')).toContainText(text);
     await go(page, '/#posts', alice);

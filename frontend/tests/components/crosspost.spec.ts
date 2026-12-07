@@ -32,8 +32,10 @@ test('Settings: a wrong key is explained, a right one shows the channels, defaul
   await expect(section.getByRole('status')).toHaveText('Saved.');
   // Channels SocialHub can't post to are listed, not choosable.
   await expect(section.getByRole('list', { name: 'Channels SocialHub can’t post to' })).toContainText('Pinterest · not supported yet');
-  await section.getByRole('radio', { name: 'Add to my Buffer queue' }).check();
-  await expect(section.getByRole('radio', { name: 'Add to my Buffer queue' })).toBeChecked();
+  const delivery = section.getByRole('group', { name: 'Send to Buffer' });
+  await expect(delivery.getByRole('radio', { name: 'Post immediately' })).toBeChecked();
+  await delivery.getByRole('radio', { name: 'Add to Buffer queue' }).check();
+  await expect(section.getByRole('radio', { name: 'Add to Buffer queue' })).toBeChecked();
   // Disconnect asks first.
   await section.getByRole('button', { name: 'Disconnect…' }).click();
   await expect(section.getByRole('note')).toContainText('removes the key from all your devices');
@@ -89,7 +91,7 @@ test('Settings: guests and the demo are told Buffer needs an account', async ({ 
 test('Composer: Buffer toggles are part of Everyone and hidden for private audiences', async ({ page }) => {
   await preview(page, 'PostComposer', 'crosspostPrivate');
   await page.getByRole('button', { name: /^Audience:/ }).click();
-  const audience = page.getByRole('group', { name: 'Choose audience' });
+  const audience = page.getByRole('dialog', { name: 'Choose audience' });
   await expect(audience.getByRole('checkbox')).toHaveCount(0);
   await audience.getByRole('button', { name: 'Everyone' }).click();
   await expect(audience.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeChecked();
@@ -104,19 +106,19 @@ test('Composer: Buffer toggles are part of Everyone and hidden for private audie
 
 test('Composer: selected platforms constrain text and incompatible attachments turn off a platform', async ({ page }) => {
   await preview(page, 'PostComposer', 'crosspostPicker');
-  const picker = page.getByRole('group', { name: 'Also post to' });
+  const picker = page.getByRole('group', { name: 'Also post to your connected accounts' });
   await expect(picker).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Bluesky allows 300 characters' })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'Mastodon turned off: allows up to 4 photos. Remove photo 5' })).toBeVisible();
+  await expect(picker.getByText('Mastodon turned off: allows up to 4 photos. Remove photo 5', { exact: false })).toBeVisible();
   await expect(picker.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeDisabled();
   await expect(picker.getByRole('checkbox', { name: /Ada on Mastodon/ })).not.toBeChecked();
-  const post = page.getByRole('button', { name: 'Post', exact: true });
+  const post = page.locator('.composer-submit');
   await expect(post).toBeDisabled();
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByLabel('Your post').fill('Market day!');
   await expect(post).toBeEnabled();
-  await picker.getByRole('radio', { name: 'Add to queue' }).click();
-  await picker.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('[data-crosspost-summary]')).toContainText('Bluesky, Instagram via Buffer (queue)');
+  await expect(page.locator('[data-crosspost-summary]')).toContainText('Bluesky, Instagram via Buffer');
 });
 
 test('Composer: posting publicly sends to the chosen Buffer channels', async ({ page }) => {

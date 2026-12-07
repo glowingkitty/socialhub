@@ -55,7 +55,7 @@ for (const safari of [false, true]) {
     if (safari) await emulateSafariFocus(page);
     const audience = composer.getByRole('button', { name: /^Audience:/ });
     await audience.click();
-    await expect(audience).toHaveAttribute('aria-expanded', 'true');
+    await expect(composer.locator('.composer-audience')).toHaveAttribute('aria-expanded', 'true');
     await expect(composer).toHaveAttribute('data-expanded', 'true');
     await composer.getByRole('button', { name: 'Close friends', exact: true }).click();
     await expect(composer.getByRole('button', { name: 'Audience: Close friends' })).toBeVisible();
@@ -72,9 +72,10 @@ for (const safari of [false, true]) {
     // Back to writing, then out: the open picker closes with it.
     await field.click();
     await audience.click();
-    await expect(composer.getByRole('group', { name: 'Choose audience' })).toBeVisible();
-    await page.locator('#main-content article.post-card').first().locator('p').first().click();
-    await expect(composer.getByRole('group', { name: 'Choose audience' })).toHaveCount(0);
+    await expect(composer.getByRole('dialog', { name: 'Choose audience' })).toBeVisible();
+    const sheet = composer.getByRole('dialog', { name: 'Choose audience' });
+    await page.mouse.click(2, 2);
+    await expect(sheet).toHaveCount(0);
     await expect(composer).not.toHaveAttribute('data-expanded', 'true');
   });
 }

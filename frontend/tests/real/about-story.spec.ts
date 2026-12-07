@@ -60,7 +60,7 @@ async function publishPhoto(page: Page, text: string, audience: 'public' | 'met'
   await (await chooser).setFiles({ name: 'story.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
   await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: audience === 'public' ? 'Everyone' : 'Met', exact: true }).click();
+  await composer.getByRole('button', { name: audience === 'public' ? 'Everyone' : 'People I’ve met', exact: true }).click();
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.locator('[data-pinned-post]')).toContainText(text, { timeout: 60_000 });
 }

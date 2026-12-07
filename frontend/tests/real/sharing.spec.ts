@@ -55,7 +55,7 @@ async function publishMet(page: Page, text: string, photo: Buffer) {
   await (await chooser).setFiles({ name: 'blocks.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
   await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: 'Met', exact: true }).click();
+  await composer.getByRole('button', { name: 'People I’ve met', exact: true }).click();
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.locator('[data-pinned-post]')).toContainText(text);
 }

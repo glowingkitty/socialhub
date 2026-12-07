@@ -34,7 +34,7 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
   await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: { public: 'Everyone', met: 'Met', close: 'Close friends' }[audience], exact: true }).click();
+  await composer.getByRole('button', { name: { public: 'Everyone', met: 'People I’ve met', close: 'Close friends' }[audience], exact: true }).click();
   if (locate) {
     // The shared place picker: position and nearby places mocked, nothing leaves the test machine.
     await mockPlaces(page);

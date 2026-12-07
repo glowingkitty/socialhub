@@ -30,7 +30,11 @@
 /* Collapsing while scrolled out of view happens at once (PostComposer collapseOutOfView). */
 .post-composer[data-instant] textarea { transition: none; }
 .post-composer textarea[data-overflow] { overflow-y: auto; }
-.composer-tools, .composer-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.composer-tools, .composer-picker { display: flex; align-items: center; gap: 6px; }
+.composer-picker { flex-wrap: wrap; }
+.composer-tools { container: composer-tools / inline-size; gap: 4px; }
+.composer-tools > button { flex-shrink: 0; white-space: nowrap; }
+.composer-audience-label, .composer-posting-label { display: none; }
 .composer-tools > button, .composer-picker > button, .composer-location, .composer-media-preview button {
   min-width: 44px;
   min-height: 44px;
@@ -56,8 +60,8 @@
 .composer-tools > .composer-submit {
   margin-inline-start: auto;
   min-height: 48px;
-  min-width: 96px;
-  padding: 0 24px;
+  min-width: 62px;
+  padding: 0 12px;
   font-size: 1rem;
   font-weight: 650;
   background: var(--accent);
@@ -66,15 +70,53 @@
 }
 .composer-tools > .composer-submit:disabled {
   opacity: 1;
-  background: var(--surface-soft);
-  color: var(--muted);
-  box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 44%, var(--surface));
+  color: var(--ink);
+  box-shadow: var(--shadow);
 }
 .composer-tools > .composer-camera { display: none; }
 .composer-tools > .composer-camera[data-available] { display: inline-flex; }
 @media (pointer: coarse) { .composer-tools > .composer-camera { display: inline-flex; } }
 .composer-camera-preview video { max-width: 100%; max-height: 240px; border-radius: 12px; margin-bottom: 8px; }
-.composer-media-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.composer-media-list {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  list-style: none;
+  margin: 0 -4px;
+  padding: 5px 4px;
+}
+.composer-media-list > li { flex: 0 0 auto; }
+.composer-audience-options { display: grid; gap: 4px; margin-bottom: 12px; }
+.composer-audience-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  text-align: start;
+  box-shadow: var(--shadow);
+}
+.composer-audience-options button[aria-pressed=true] {
+  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--accent), var(--shadow);
+}
+.composer-audience-sheet .composer-status { margin-top: 8px; }
+@container composer-tools (min-width: 368px) {
+  .composer-audience-label { display: inline; }
+  .composer-tools > .composer-submit { min-width: 96px; padding-inline: 20px; }
+  .composer-submit[data-posting] .composer-post-label { display: none; }
+  .composer-submit[data-posting] .composer-posting-label { display: inline; }
+}
+@container composer-tools (max-width: 258px) {
+  .composer-tools > .composer-submit { min-width: 54px; padding-inline: 8px; }
+}
 .composer-media-preview { position: relative; width: 104px; height: 104px; }
 .composer-media-preview img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
 .composer-media-preview > button, .composer-media-preview > span {
@@ -84,6 +126,7 @@
 }
 .composer-media-preview button { top: 0; right: 0; z-index: 1; }
 .composer-media-preview .composer-tile-badge { bottom: 4px; left: 4px; padding: 2px 5px; border-radius: 5px; font-size: 0.75rem; }
+.composer-media-preview .composer-tile-duration { top: 4px; bottom: auto; }
 .composer-media-preview .composer-tile-paused { right: 4px; text-align: center; font-size: 0.6875rem; }
 .composer-media-preview .composer-tile-done {
   bottom: 4px; right: 4px; display: grid; place-items: center;
