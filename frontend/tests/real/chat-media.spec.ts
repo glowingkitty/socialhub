@@ -319,8 +319,9 @@ test('encrypted message actions and media lifetimes across three browser context
   }
 });
 
-test('deleting a failed send drops its retry across reload and reconnect', async ({ page, browser }) => {
+test('deleting queued or failed sends prevents later delivery', async ({ page, browser }, info) => {
   test.setTimeout(150_000);
+  const captions = proofCaptions(info);
   const alice = account('cancelalice');
   const bob = account('cancelbob');
   const other = await browser.newContext();
@@ -328,6 +329,11 @@ test('deleting a failed send drops its retry across reload and reconnect', async
     const bobPage = await other.newPage();
     await signUp(page, alice);
     await signUp(bobPage, bob);
+    for (const person of [alice, bob]) {
+      const cli = cliDevice();
+      await cli.login(person.email);
+      cli.run(['development-entitlement']);
+    }
     await connect(page, bobPage, alice, bob);
     const open = async (target: Page, name: string) => {
       await target.getByRole('button', { name: new RegExp(`^Open conversation with ${name}`) }).first().click();
@@ -342,7 +348,34 @@ test('deleting a failed send drops its retry across reload and reconnect', async
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(bob.username) }).click();
     await messages(page).waitFor();
 
-    const sendRequest = /\/chats\/[^/]+\/messages$/;
+    const sendRequest = /\/chats\/[^/]+\/messages(?:\?.*)?$/;
+    const queued = 'Cancel before the worker starts this send';
+    const blocked = Promise.withResolvers<void>();
+    const unblock = Promise.withResolvers<void>();
+    let held = false;
+    await page.context().route(sendRequest, async (route) => {
+      if (!held && route.request().method() === 'GET') {
+        held = true;
+        blocked.resolve();
+        await unblock.promise;
+      }
+      await route.continue();
+    });
+    try {
+      await blocked.promise;
+      await send(queued);
+      const sending = messages(page).locator('.chat-message-row').filter({ hasText: queued });
+      await expect(sending.getByText('Sending…', { exact: true })).toBeVisible();
+      await sending.locator('.bubble').click({ button: 'right' });
+      await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      await page.getByRole('button', { name: 'Delete unsent message' }).click();
+      unblock.resolve();
+      await expect(sending).toHaveCount(0);
+      captions.endStep('Deleting a message while its send is queued prevents the core from submitting it.');
+    } finally {
+      unblock.resolve();
+      await page.context().unroute(sendRequest);
+    }
     let attempted = 0;
     await page.context().route(sendRequest, async (route) => {
       if (route.request().method() === 'POST') {
@@ -368,7 +401,10 @@ test('deleting a failed send drops its retry across reload and reconnect', async
     await open(bobPage, alice.username);
     await expect(messages(bobPage).getByText('This subsequent message should arrive')).toBeVisible();
     await expect(messages(bobPage).getByText(text)).toHaveCount(0);
+    await expect(messages(bobPage).getByText(queued)).toHaveCount(0);
+    captions.endStep('After reconnect and reload, only the subsequent message reaches the recipient.');
   } finally {
+    await captions.save();
     await other.close();
   }
 });
