@@ -212,7 +212,7 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
               <li key={device.id} data-security-device={device.id}>
                 <div>
                   <span className="name">{device.label}</span>
-                  {device.current ? <span className="this-device">{COPY.thisDevice}</span> : null}
+                  {device.current && device.label !== COPY.thisDevice ? <span className="this-device">{COPY.thisDevice}</span> : null}
                   <span className="meta">{deviceLine(device)}</span>
                 </div>
                 {device.current ? null : (

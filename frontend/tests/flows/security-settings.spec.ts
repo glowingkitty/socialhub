@@ -9,7 +9,7 @@ test('devices, sign-out, re-authentication and a new recovery key', async ({ pag
   const menu = await openSettings(page, 'Security');
   const devices = menu.getByRole('list', { name: 'Signed-in devices' });
   await expect(devices.getByRole('listitem')).toHaveCount(2);
-  await expect(devices.getByText('This device', { exact: true }).first()).toBeVisible();
+  await expect(devices.getByText('This device', { exact: true })).toHaveCount(1);
   await expect(devices.getByText(/Signed in .* · Active today/).first()).toBeVisible();
   await expect(menu.getByText('These alerts can’t be turned off.', { exact: false })).toBeVisible();
 
