@@ -13,7 +13,7 @@ async function code(email) {
     const hit = existsSync(mailbox) && readdirSync(mailbox)
       .map((f) => path.join(mailbox, f))
       .map((f) => ({ t: statSync(f).mtimeMs, m: JSON.parse(readFileSync(f, "utf8")) }))
-      .filter((x) => x.m.email === email)
+      .filter((x) => x.m.email === email && typeof x.m.code === "string")
       .sort((a, b) => b.t - a.t)[0];
     if (hit) return hit.m.code;
     await new Promise((r) => setTimeout(r, 200));

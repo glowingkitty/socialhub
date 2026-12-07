@@ -632,6 +632,10 @@ export interface Backend {
   interests?: InterestsBackend;
   /** GDPR export and deletion through the core (real build; the demo has device data only). */
   privacy?: PrivacyBackend;
+  /** Settings → Security: devices, re-authentication, password and recovery key (docs/specs/account-security.md). */
+  security?: SecurityBackend;
+  /** The app-lock PIN check value (real build: the core's Argon2id; demo: WebCrypto). */
+  appLockPin?: AppLockPinBackend;
   /** Optional profile verification: the check runs on this device; only the signed result is sent. */
   verification?: VerificationBackend;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
@@ -756,6 +760,45 @@ export interface PrivacyBackend {
   sendDeleteCode(): Promise<{ verification_id: string }>;
   /** Delete on the server (when there is a server identity), then stop the core; the caller wipes the device. */
   deleteAccount(reauth: DeleteReauth | null): Promise<void>;
+}
+
+/** A device signed in to the account (`security_devices`). Times are ISO 8601. */
+export interface SecurityDevice {
+  id: string;
+  label: string;
+  platform: string;
+  created_at: string;
+  last_seen_at: string;
+  current: boolean;
+}
+export interface ReauthOptions {
+  methods: ("passkey" | "authenticator" | "email")[];
+  email?: string | null;
+}
+export type ReauthProof = DeleteReauth;
+/** Settings → Security (docs/specs/account-security.md). Every change may fail with `reauthentication_required`. */
+export interface SecurityBackend {
+  /** `account`: the server lists devices; `demo`: two sample devices in this page; `guest`: none. */
+  mode(): "account" | "demo" | "guest";
+  devices(): Promise<SecurityDevice[]>;
+  signOut(id: string): Promise<void>;
+  signOutOthers(): Promise<number>;
+  reauthOptions(): Promise<ReauthOptions>;
+  sendReauthCode(): Promise<{ verification_id: string }>;
+  reauth(proof: ReauthProof): Promise<void>;
+  changePassword(password: string): Promise<void>;
+  recoveryKey(): Promise<boolean>;
+  createRecoveryKey(): Promise<string>;
+  removeRecoveryKey(): Promise<void>;
+  addPasskey(): Promise<void>;
+}
+export interface AppLockPinBackend {
+  hash(pin: string): Promise<{ salt: string; hash: string }>;
+  verify(pin: string, stored: { salt: string; hash: string }): Promise<boolean>;
+  /** Seconds to wait after `failures` wrong PINs. */
+  delay(failures: number): Promise<number>;
+  /** "Log out" on the lock screen (real build: sign out and clear this browser). */
+  logOut?(): Promise<void>;
 }
 
 export type PictureVerification = "kept" | "moved" | "removed" | "none";

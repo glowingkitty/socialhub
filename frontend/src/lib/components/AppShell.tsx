@@ -80,6 +80,7 @@ import { notificationSwitches, setNotificationSwitch } from "#lib/notification-s
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
+import SecuritySettings from "./SecuritySettings";
 import ProfileLinkSettings from "./ProfileLinkSettings";
 import InviteSheet from "./InviteSheet";
 import ProfileLinkSheet from "./ProfileLinkSheet";
@@ -260,6 +261,16 @@ export default function AppShell({
     state.moderationStatus = true;
     state.menuOpen = true;
   }, [moderationLink]);
+  // `/?settings=security` (a security alert, docs/specs/account-security.md): Settings → Security.
+  const settingsLink = page.url.searchParams.get("settings");
+  useEffect(() => {
+    if (settingsLink !== "security") return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("settings");
+    window.history.replaceState(window.history.state, "", url);
+    state.settingsGroup = "security";
+    state.menuOpen = true;
+  }, [settingsLink]);
 
   useEffect(() => {
     ui.search = demo.sectionQueries[section] || "";
@@ -865,6 +876,10 @@ export default function AppShell({
                     <MessageRequestSettings />
                     <ReadReceiptSettings />
                   </>,
+                },
+                {
+                  id: "security", label: "Security", icon: "security",
+                  content: <SecuritySettings security={backend().security} />,
                 },
                 {
                   id: "notifications", label: "Notifications and reminders", icon: "notifications",

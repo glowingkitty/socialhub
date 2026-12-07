@@ -727,6 +727,15 @@ STATES.push(
   { id: "privacy-delete", hash: "people", devices: guestSocialDevices, explicit: true,
     steps: [openSettings, settingsGroup("delete", ".privacy-dialog h2")],
     measure: [".privacy-dialog", ".privacy-list li", ".privacy-field input", ".privacy-actions .button"] },
+  // Settings → Security (7 Dec 2026, docs/specs/account-security.md). Native: SecuritySettingsUITests.
+  { id: "security-settings", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("security")],
+    measure: [".security-settings h3", ".security-devices li", ".security-devices .this-device", ".security-settings .button"] },
+  { id: "security-signout-confirm", hash: "people", devices: guestSocialDevices, explicit: true,
+    steps: [openSettings, settingsGroup("security"), { click: 'role=button[name="Sign out iPhone"]', waitFor: ".privacy-dialog h2" }],
+    measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },
+  { id: "app-lock-settings", hash: "people", devices: guestSocialDevices, explicit: true,
+    steps: [openSettings, settingsGroup("security"), { click: 'role=switch[name="Lock SocialHub"]', waitFor: ".security-pin" }],
+    measure: [".security-select select", ".security-pin input", ".security-settings .toggle-row"] },
 );
 
 // Profile verification (28 Nov 2026): the recommendation card on the own profile and the flow's

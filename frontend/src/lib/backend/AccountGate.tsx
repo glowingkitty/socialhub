@@ -21,6 +21,7 @@ import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
 import { nextSignupStep, signupProgress, type ProfileStepId } from "../signup-steps";
 import { accountSheet } from "./account-sheet";
+import { ReauthDialog } from "../components/SecuritySettings";
 import "./AccountGate.css";
 
 /** The steps right after "Create account", in the order of lib/signup-steps.ts. */
@@ -529,6 +530,17 @@ function AuthenticatorSetup() {
 function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: (link: PairLink) => void }) {
   const { busy, error, run } = useBusy();
   const status = session.status;
+  // A new passkey needs a recent re-authentication (docs/specs/account-security.md).
+  const [confirming, setConfirming] = useState(false);
+  async function addPasskey() {
+    try {
+      await enrollPasskey();
+    } catch (failure) {
+      if (String((failure as Error)?.message).includes("reauthentication_required")) return setConfirming(true);
+      throw failure;
+    }
+    notify("Passkey added. You can log in with it now.");
+  }
   return (
     <div className="ag-dialog" role="dialog" aria-modal="true" aria-labelledby="ag-account-title" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ag-card">
@@ -546,10 +558,9 @@ function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: 
           ) : null}
         </dl>
         <button className="button outline" disabled={busy} onClick={() => void run(async () => { await syncNow(); await refreshConnections(); await refreshFeed(); })}>Sync now</button>
-        <button className="button outline" disabled={busy} onClick={() => void run(async () => {
-          await enrollPasskey();
-          notify("Passkey added. You can log in with it now.");
-        })}>Add a passkey</button>
+        <button className="button outline" disabled={busy} onClick={() => void run(addPasskey)}>Add a passkey</button>
+        {confirming && backend().security ? <ReauthDialog security={backend().security!} onClose={() => setConfirming(false)}
+          onDone={() => { setConfirming(false); void run(addPasskey); }} /> : null}
         <AuthenticatorSetup />
         <ConnectionsSettings />
         <PairCodeEntry onApprove={onApprove} />

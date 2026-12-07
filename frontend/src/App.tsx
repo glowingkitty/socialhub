@@ -1,3 +1,5 @@
+import AppLockScreen from "#lib/components/AppLockScreen";
+import { startAppLock } from "#lib/app-lock";
 import { shortPostId } from "#lib/post-share-route";
 import {
   lazy,
@@ -26,7 +28,7 @@ import { easeInOut, fadeDuration, pageDuration, peekMotionHint, sectionDirection
 import { animateMatchingCards } from "#lib/layout-motion";
 import { initAppearance, syncAppearanceUrl } from "#lib/appearance";
 import { paletteFrom } from "#lib/palettes";
-import { recoverLocalContacts, ui } from "#lib/demo";
+import { notify, recoverLocalContacts, ui } from "#lib/demo";
 import { useStore } from "#lib/store";
 import { goto, installNavigation, usePage } from "#lib/router";
 import type { Section } from "#lib/types";
@@ -195,6 +197,16 @@ export default function App() {
   const legacy = sectionFromPath(page.url.pathname),
     section = legacy ?? currentSection(page.url.hash || ((ownPostTarget(page.url) || shortPostId(page.url.pathname)) ? "#posts" : ""));
   useEffect(installNavigation, []);
+  useEffect(() => {
+    startAppLock();
+    // Signed out from another device (docs/specs/account-security.md): say why this browser is empty.
+    const url = new URL(location.href);
+    if (url.searchParams.get("signed-out") === "elsewhere") {
+      url.searchParams.delete("signed-out");
+      history.replaceState(history.state, "", url);
+      notify("This device was signed out from another device. It has been cleared.");
+    }
+  }, []);
   useEffect(
     () => initAppearance(new URL(location.href).searchParams.get("theme")),
     [],
@@ -245,9 +257,11 @@ export default function App() {
       </AppShell>
     );
   if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc && !removal) content = <AccountGate>{content}</AccountGate>;
+  const lockable = !page.url.pathname.startsWith("/dev/") && !legalDoc;
   return (
     <Suspense fallback={<span className="loading">Loading preview…</span>}>
       {content}
+      {lockable ? <AppLockScreen /> : null}
     </Suspense>
   );
 }

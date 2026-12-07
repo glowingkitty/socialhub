@@ -35,6 +35,7 @@ Most of SocialHub lives on your device:
 - a copy of your chat list (each chat's name, small picture, last message, unread count and order), encrypted with a key that stays on that device, so Chats opens at once; nothing in it is sent to us, and signing out deletes it;
 - your username and the date you accepted these terms;
 - your display settings, such as light or dark mode.
+- if you turn on the app lock (it is off unless you do): when to lock, and on the web a check value of your PIN, never the PIN itself. On iPhone, iPad and Mac the lock uses Face ID, Touch ID or your device passcode, which stay with your device's system; we never see them.
 - reminders: on Apple devices, the reminder notifications the app schedules, which show only the chat's or person's name ("Chat with Christopher is waiting for your reply"), never the message. On the web, if you allow notifications, a small reminder helper (a "service worker") and an encrypted list of your chat names, so a reminder can say who is waiting while SocialHub is closed. Signing out deletes them.
 
 On iPhone, iPad and Mac, this data stays inside the app, encrypted, and is not included in device or iCloud backups. On the web it stays in your browser. Signing out removes all of it from that device.
@@ -73,6 +74,8 @@ As a guest, your device holds the only copy of your contacts. If you clear your 
 - **Your encrypted contact book**, so it syncs between your devices.
 - **Your encrypted sticker packs**, the ones you made or imported, so they sync between your devices. We see how many packs and stickers you have and how much space they take, not their names, pictures or where they came from. Stickers you send in a chat are encrypted for that chat like photos and deleted from our server after 7 days.
 - **A list of when your keys were sent to a new device**, with the kind of device (for example "iPhone"), so you can check your sign-ins. It is kept for 90 days.
+- **Your signed-in devices**, so you can see them in Settings > Security and sign any of them out: for each, the kind of device (for example "iPhone" or "Browser on Mac"), when it signed in and when it was last used. We do not keep IP addresses, locations or browser details for this. A device's entry is deleted 30 days after it was signed out, or 90 days after it was last used.
+- **Security events**, so we can send you alerts and not too many of them: what happened (a new device signed in, your password, passkeys or recovery key changed, your recovery key was used), the kind of device and the time. They are kept for 90 days. We email you each alert and send it to your devices as a notification; these alerts can't be turned off.
 - **How much you posted and uploaded this month and today** (counts only), so your plan's limits can be applied. Older counts are deleted after two months.
 - **If you received the launch offer** (a free month of Plus for the first sign-ups): only your account, when it started and when it ends. It is deleted with your account.
 - **The open beta's limit on accounts** is checked by counting the accounts that exist; we keep nothing extra about you for it.
@@ -149,6 +152,7 @@ You can show the people you have met that your private profile photo really show
 - **Removal requests:** 6 months after the decision (or after you sent it, if it is still open), then deleted with your email address.
 - **Strikes and suspensions:** 90 days after they end.
 - **Our record of moderation decisions** (who decided, what, why, when): at least one year, and as long as the account it is about is suspended.
+- **Signed-in devices:** 30 days after a device was signed out, or 90 days after it was last used. **Security events:** 90 days.
 - **Profile picture checks:** one day, unless the picture is in use.
 - **Profile verification:** the signed result until you change or remove the verified photo, remove the verification or delete your account; it is not shown after 12 months. No video, images or face data are ever kept.
 - **Connection requests:** a declined request is deleted at once; an unanswered one after 30 days.

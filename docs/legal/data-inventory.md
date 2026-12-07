@@ -89,6 +89,8 @@ There are two builds. The public demo (`VITE_BACKEND_MODE` unset) uses browser-l
 | Reminder snapshot for the service worker (chat names, reminder id → chat) | IndexedDB `socialhub-reminders` (AES-GCM, non-extractable key) | yes (wrapped by a non-extractable key) | sign-out, account deletion |
 | Reminder service worker, push subscription id, reply reminder delay | service worker `/reminder-sw.js`; localStorage `socialhub-push-subscription-v1`, `socialhub-reply-reminders-v1` | no (no personal data) | sign-out (subscription); nothing (delay) |
 | Voice message drafts: the recording so far (every second, and when the page is hidden or closed) and a stopped recording not yet sent, with the chat id and name | IndexedDB `socialhub-voice-drafts` (`lib/voice-session.ts`) | no (device only, like the composer's preview) | sending or deleting it, sign-out, account deletion |
+| App lock (off by default): on/off, "Lock after" time, and when on a **check value of the PIN** (salt + Argon2id hash from the core; PBKDF2 in the fixture demo), never the PIN itself | localStorage `socialhub-app-lock` (`lib/app-lock.ts`) | hash only | turning the lock off, "Log out" on the lock screen, sign-out, account deletion |
+| Device secret for the device list (random; tells this browser apart, hashed on the server) | inside the device journal (`session_device`) | yes (sealed journal) | sign-out, remote sign-out |
 | Session-only: people order seed, media mode | sessionStorage `socialhub-circle-order-v1`, `socialhub-media` | no | tab close |
 
 Legal basis for all of it: § 25(2) TDDDG (strictly necessary) and Contract. Nothing is used for
@@ -105,6 +107,7 @@ tracking.
 | Own post media and **decrypted live feed media** | `…/post-media/` | iOS `completeFileProtection` | sign-out; **orphans after relaunch (F5)** |
 | Contact photos | `SocialHubDemo/ContactPhotos/` | iOS `completeFileProtection` | per-contact delete only |
 | Chat list cache (same content as web) | Application Support `SocialHub/chat-list.sealed`; key: Keychain service `dev.socialhub.chatlist` (`Core/ChatListVault.swift`; Watch the same in its own container) | AES-GCM (CryptoKit), key `AfterFirstUnlockThisDeviceOnly`; iOS/watchOS `completeFileProtectionUntilFirstUserAuthentication`; excluded from backup | sign-out, account deletion, another account opening |
+| App lock (off by default): on/off and "Lock after" time; unlocking uses Face ID, Touch ID or the device passcode (LocalAuthentication), so the app stores no PIN or biometric data | UserDefaults `socialhub-app-lock` (`AppLockPolicy.swift`) | app container | turning it off, sign-out, remote sign-out, account deletion |
 | Local username, consent record, recent emoji, video muted | UserDefaults `socialhub-local-profile`, `socialhub-consent`, `socialhub-recent-emoji`, `socialhub-video-muted` | app container | nothing |
 | Chat reminder notifications (manual and reply reminders) | UNUserNotificationCenter; title/body name the chat or person only, never message text (`ChatReminders.swift`) | lock screen | when delivered, withdrawn on sync, sign-out and account deletion |
 | Voice message drafts: the recording as it is made (CAF) and a stopped one not yet sent, with a JSON note of the chat | Application Support `VoiceDrafts/` (`VoiceSession.swift`) | iOS file protection | sending or deleting it, sign-out, account deletion |
@@ -126,7 +129,10 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 | `email_verifications` | email, hashed code, attempts | email plaintext | 10 min, then deleted | Contract |
 | `signup_allowed` | keyed hash (HMAC) of an approved email, added_at | keyed hash only, no address | until removed by an operator | LI (closed preview) |
 | `challenges` | sign-in/registration challenges incl. proof-of-work | metadata | 2 min | LI |
-| `login_sessions` | SHA-256 of the bearer token, account id, expiry | hash only | 1 day | Contract |
+| `login_sessions` | SHA-256 of the bearer token, account id, expiry, the device it belongs to, until when it counts as recently confirmed (10 min) | hash only | 1 day; deleted when its device is signed out | Contract |
+| `account_devices` | per signed-in device (docs/specs/account-security.md): SHA-256 of a random device secret, the MLS device id, a **platform label** (`iphone`, `ipad`, `mac`, `watch`, `cli`, `tui` or `web/<os>`), created and last-seen time (updated at most hourly), signed-out time, recently-confirmed-until time. **No IP address, location or user agent** | plaintext (no content) | 30 days after sign-out; 90 days after last use; account deletion | Contract (account security) |
+| `account_device_gate` | account id and the time it first signed out another device (after that, only an email code, passkey or device link brings in a new device) | plaintext | while the account exists | Contract (account security) |
+| `security_events` | account id, kind (`new_device`, `key_release`, `password_changed`, `passkey_added`, `recovery_key_changed`, `recovery_key_removed`, `recovery_key_used`), platform label, method (`email_code`, `passkey`, `authenticator`, `pairing`), whether an alert was sent, time | plaintext | 90 days; account deletion | LI (account security, alert rate limit) |
 | `passkeys` | credential id, public key, sign count, PRF salt, encrypted key wrapper | public key/metadata; wrapper E2EE | while the account exists | Contract |
 | `account_authenticators` | TOTP secret (encrypted at rest with a server key), pending secret, last step | server-side decryptable | while enabled; pending part 10 min (row not deleted) | Contract |
 | `auth_throttle` | key (account/email hash), failures, lock | metadata | **never deleted (F8)** | LI |
@@ -273,6 +279,8 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 | Post or comment hidden after a confirmed report | the author | the category, a link to the hidden post, what the strike means next; no post content, never who reported it | same |
 | Account deletion confirmation | the user | that the account was deleted, what stays with recipients | same |
 | Account deletion code | the user | 6-digit code, 10-minute validity | same |
+| Security alert (also as a push to the account's devices) | the user | one short line: what happened (new device signed in, access with an email code/passkey/authenticator/device link, password, passkey or recovery key changed, recovery key used), the platform label and the time in UTC, "Not you? Open Settings > Security." No IP address or location. At most one per kind per 10 minutes and 20 per day | same |
+| Confirm-it's-you code (before a password, passkey or recovery-key change) | the user | 6-digit code, 10-minute validity | same |
 
 ## 7. Third parties
 

@@ -1,0 +1,28 @@
+/* Settings → Security (SecuritySettings.tsx). */
+.security-settings[data-component="SecuritySettings"] { display: grid; gap: 18px; }
+.security-settings section { display: grid; gap: 8px; }
+.security-settings h3 { font-size: .95rem; margin: 0; }
+.security-settings .note { color: var(--muted); font-size: .8rem; line-height: 1.45; margin: 0; }
+.security-settings .status { font-size: .8rem; color: var(--muted); margin: 0; }
+.security-settings .status:empty { display: none; }
+.security-devices { list-style: none; margin: 0; padding: 0; display: grid; }
+.security-devices li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--line);
+}
+.security-devices li > div { display: grid; gap: 2px; min-width: 0; }
+.security-devices .name { font-weight: 600; font-size: .9rem; }
+.security-devices .this-device {
+  justify-self: start; font-size: .7rem; font-weight: 600; color: var(--accent);
+  border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px;
+}
+.security-devices .meta { color: var(--muted); font-size: .78rem; }
+.security-settings .button { min-height: 40px; padding: 8px 14px; }
+.security-settings .button.wide { justify-self: start; }
+.security-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.security-settings .toggle-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .9rem; }
+.security-settings .toggle-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+.security-select { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-size: .9rem; }
+.security-select select { min-height: 36px; border-radius: 10px; padding: 4px 8px; }
+.security-pin { display: grid; gap: 10px; }
+.security-key code { display: block; font-size: .95rem; line-height: 1.6; word-break: break-all; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft, var(--line)); }

@@ -47,7 +47,7 @@ export async function mailCode(email: string, after = 0) {
       const mails = readdirSync(MAILBOX)
         .map((f) => path.join(MAILBOX, f))
         .map((f) => ({ f, t: statSync(f).mtimeMs, m: JSON.parse(readFileSync(f, 'utf8')) as { email: string; code: string } }))
-        .filter((x) => x.m.email === email && x.t >= after - 1000)
+        .filter((x) => x.m.email === email && typeof x.m.code === 'string' && x.t >= after - 1000)
         .sort((a, b) => b.t - a.t);
       return (code = mails[0]?.m.code ?? '');
     }, { message: `email code for ${email} in ${MAILBOX}` })

@@ -82,6 +82,7 @@ async function onPush(event) {
   if (data && data.request === true) return onRequestPush();
   if (data && data.group_join_request === true) return onGroupJoinPush(data.chat);
   if (data && data.test === true) return onTestPush();
+  if (data && data.security && typeof data.security === "object") return onSecurityPush(data.security);
   if (data && data.moderation && typeof data.moderation === "object") return onModerationPush(data.moderation);
   const reply = ids(data.reply);
   const remind = ids(data.remind);
@@ -265,6 +266,19 @@ async function onGroupJoinPush(chat) {
     body: "Open the group to accept or decline.",
     tag: id ? `group-join-${id}` : "group-join",
     data: { chat: id },
+  });
+}
+/**
+ * A security alert (docs/specs/account-security.md): a new device, a key release, a changed
+ * password, passkey or recovery key. The text is short and plain (no IP or location); always
+ * shown, also while SocialHub is open, and it opens Settings → Security.
+ */
+async function onSecurityPush(security) {
+  const text = typeof security.text === "string" ? security.text.slice(0, 300) : "";
+  await self.registration.showNotification("Security alert", {
+    body: text || "Something changed on your account. Open Settings > Security.",
+    tag: "socialhub-security",
+    data: { href: "/?settings=security" },
   });
 }
 /** Settings → "Send test notification": always shown, also while SocialHub is open. */

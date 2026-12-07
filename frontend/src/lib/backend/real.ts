@@ -1663,6 +1663,8 @@ const realBackend: Backend = {
   get savedWhere() { return session.phase === "signed_in" ? "to your account" : "in this browser"; },
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   get privacy() { return privacy; },
+  get security() { return security; },
+  get appLockPin() { return appLockPin; },
   contacts: {
     async setBackground(id, file) {
       await core("contact_background_set", { id }, await file?.arrayBuffer());
@@ -2437,6 +2439,71 @@ const privacy: NonNullable<Backend["privacy"]> = {
   },
 };
 
+/** Signed out from another device (docs/specs/account-security.md): clear this one like a deletion. */
+let signingOut = false;
+async function signedOutElsewhere() {
+  if (wiping || signingOut) return;
+  signingOut = true;
+  saverStop?.();
+  stopCore();
+  const { wipeDevice } = await import("../privacy/device-data");
+  await wipeDevice();
+  location.assign("/?signed-out=elsewhere");
+}
+let securityPasskey: Options | null = null;
+/** Settings → Security through the core (docs/specs/account-security.md). */
+const security: NonNullable<Backend["security"]> = {
+  mode: () => (session.phase === "signed_in" && !session.status?.anonymous ? "account" : "guest"),
+  async devices() {
+    return (await core<{ devices: import("./types").SecurityDevice[] }>("security_devices")).devices;
+  },
+  async signOut(id) {
+    await core("security_device_sign_out", { id });
+  },
+  async signOutOthers() {
+    return (await core<{ signed_out: number }>("security_sign_out_others")).signed_out;
+  },
+  async reauthOptions() {
+    const options = await core<{ methods: ("passkey" | "authenticator" | "email")[]; passkey?: Options | null; email?: string | null }>("security_reauth_options");
+    securityPasskey = options.passkey ?? null;
+    return { methods: options.methods, email: options.email };
+  },
+  sendReauthCode: () => core("security_reauth_email_code"),
+  async reauth(proof) {
+    let args: object = proof;
+    if (proof.method === "passkey") {
+      if (!securityPasskey) throw new Error("passkey_unavailable");
+      const assertion = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(securityPasskey.options) })) as PublicKeyCredential | null;
+      if (!assertion) throw new Error("passkey_cancelled");
+      args = { method: "passkey", passkey: { challenge_id: securityPasskey.challenge_id, credential: credentialJson(assertion) } };
+    }
+    await core("security_reauth", args);
+  },
+  async changePassword(password) {
+    await core("change_password", { password });
+  },
+  async recoveryKey() {
+    return (await core<{ recovery_key: boolean }>("recovery_status")).recovery_key;
+  },
+  async createRecoveryKey() {
+    return (await core<{ recovery_key: string }>("recovery_key_create")).recovery_key;
+  },
+  async removeRecoveryKey() {
+    await core("recovery_key_remove");
+  },
+  addPasskey: () => enrollPasskey(),
+};
+const appLockPin: NonNullable<Backend["appLockPin"]> = {
+  hash: (pin) => core("app_lock_pin_hash", { pin }),
+  async verify(pin, stored) {
+    return (await core<{ ok: boolean }>("app_lock_pin_verify", { pin, ...stored })).ok;
+  },
+  async delay(failures) {
+    return (await core<{ seconds: number }>("app_lock_retry_delay", { failures })).seconds;
+  },
+  logOut: () => signOut(),
+};
+
 /** Start the worker, reopen this device if it has a journal, and install the real backend. */
 let startup: Promise<void> | undefined;
 export function startRealBackend() {
@@ -2478,6 +2545,8 @@ async function initializeRealBackend() {
     else {
       // Deleted on another device: wipe this one too (docs/specs/privacy.md).
       if (event.data.error?.includes("account_deleted")) void deletedElsewhere();
+      // Signed out from another device: the core already forgot it; clear this one too.
+      else if (/device_signed_out|device_verification_required/.test(event.data.error ?? "")) void signedOutElsewhere();
       w.reject(new Error(event.data.error));
     }
   };
