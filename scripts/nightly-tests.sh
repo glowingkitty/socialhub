@@ -73,6 +73,14 @@ infra() {
   grep -qE 'E2B repository run timed out|RemoteUnavailable|SandboxException|no E2B capacity|sandbox (was )?not found|e2b: (standalone|runner)' "$log" && return 0
   # The sandbox started, but the suite printed nothing of its own (killed before the first step).
   grep -q '^=== ' "$log" || return 0
+  # A download that failed while the sandbox was being set up (toolchain, services, browsers):
+  # the network, not the code under test.
+  local last
+  last="$(grep '^=== ' "$log" | tail -n 1)"
+  if [[ "$last" =~ ^===\ (Rust\ toolchain|wasm-bindgen|Postgres,\ Dragonfly,\ Garage\ S3|pnpm\ install|Playwright\ browsers|Caddy) ]] \
+    && grep -qE '^curl: \([0-9]+\)|Could not resolve host|Temporary failure (in name resolution|resolving)|E: Failed to fetch|ERR_PNPM_META_FETCH_FAIL|ECONNRESET|ETIMEDOUT|error: could not download' "$log"; then
+    return 0
+  fi
   return 1
 }
 

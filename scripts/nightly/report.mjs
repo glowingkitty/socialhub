@@ -146,7 +146,7 @@ function parseJob(name) {
   const lines = clean(readFileSafe(join(run, `${name}.log`))).split('\n');
   const job = { name, suite: suiteOf(name), kind, rc, attempts: Number(read('attempts') || 1) };
   if (kind === 'infra') {
-    const reason = lines.find((l) => /timed out|RemoteUnavailable|SandboxException|capacity|Traceback|e2b: /.test(l)) ?? `exit ${rc}`;
+    const reason = lines.find((l) => /timed out|RemoteUnavailable|SandboxException|capacity|Traceback|e2b: |^curl: \(\d+\)|Could not resolve|Failed to fetch|ECONNRESET|ETIMEDOUT|could not download/.test(l)) ?? `exit ${rc}`;
     return { ...job, counts: null, tests: [], flakies: [], infraReason: oneLine(rc === 124 ? 'E2B run timed out' : reason, 160) };
   }
   const usesCargo = ['rust-test', 'cli'].includes(job.suite);
