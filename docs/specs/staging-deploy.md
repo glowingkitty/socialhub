@@ -135,6 +135,44 @@ The earlier token was a plain 24-hour token without renew rights, so it expired 
 Issuing a token needs Vault admin rights once (a temporary root token from the saved unseal
 share, revoked right after); the host keeps a private one-time script for that.
 
+### Enter Arachnid credentials
+
+From a SocialHub checkout on the dev server, enter the Shield API username and password at the
+two hidden prompts and check that both fields are set.
+
+```sh
+scripts/secrets.sh set staging arachnid_user
+scripts/secrets.sh set staging arachnid_token
+scripts/secrets.sh check staging
+```
+
+`scripts/secrets.sh list staging` prints field names. `check staging FIELD ...` checks the named
+fields and exits unsuccessfully if any are missing or empty. Both use the read token.
+
+The writer uses `SOCIALHUB_VAULT_WRITE_TOKEN_FILE` (default
+`~/.config/socialhub-staging/vault-write-token`). Its separate policy allows PATCH on the
+existing staging entry and reads its version for Vault's check-and-set. If another writer updates
+the entry during the prompt, run the command again with the current version. The writer renews its
+32-day lease each time `set` runs. The deploy token remains read-only.
+
+An administrator on the dev server can issue the writer with
+`scripts/issue-staging-secrets-token.sh`. It reads the saved Vault share from the existing
+`openmates-vault-setup-data` Docker volume at `unseal.key`, generates a temporary root token,
+revokes it, and installs the scoped writer in the default token file with mode 600. To reissue
+the writer, confirm that the old token has expired or revoke it before removing its token file
+and rerunning the command.
+
+For OpenMates later, use its existing hidden prompts and Vault importer on the dev server.
+These proposed OpenMates field names store the username and password as `api_user` and
+`api_token` at `kv/data/providers/arachnid`. The importer replaces the temporary entries in
+OpenMates' owner-only `.env` with `IMPORTED_TO_VAULT` after a successful import.
+
+```sh
+openmates server env set SECRET__ARACHNID__API_USER --path ~/projects/OpenMates
+openmates server env set SECRET__ARACHNID__API_TOKEN --path ~/projects/OpenMates
+openmates server start --services vault-setup --path ~/projects/OpenMates
+```
+
 ## Calls relay (coturn)
 
 Voice calls (docs/specs/calls.md) need a TURN relay. `compose.staging.yaml` has a `turn` service
