@@ -127,7 +127,7 @@ checked, stored and (private) encrypted with its own key:
 - Medium was ≈640 px until 7 Dec 2026 (owner report: People grid pictures blocky on the iPad's
   three columns). Those pictures get the 1024 medium silently, like the two-size backfill below:
   public ones on the server, which records the medium's edge (`profile_images.medium_edge`,
-  migration 0058; NULL = to backfill), the private one on the owner's device, which records
+  migration 0061; NULL = to backfill), the private one on the owner's device, which records
   `medium_edge` in the own record (missing = to backfill). A medium is current when its short
   edge is ≥ min(1024, the large one's short edge); a picture whose large one is no bigger only
   gets the edge recorded (the private one: a device-state note, no new check).
