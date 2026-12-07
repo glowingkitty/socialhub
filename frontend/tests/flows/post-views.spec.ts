@@ -81,10 +81,11 @@ test('profiles have independent posts and events views, maps and filters', async
   const nextText = fixtures.posts.find((post) => post.id === nextId)!.text;
   const media = viewer.locator('.stage[data-component="PostMediaViewer"]');
   const bounds = (await media.boundingBox())!;
-  const y = bounds.y + bounds.height * 0.44;
-  await page.mouse.move(bounds.x + bounds.width * 0.72, y);
+  // The viewer moves between posts by swiping up and down only (b0f50f1c): swipe up for the next.
+  const x = bounds.x + bounds.width / 2;
+  await page.mouse.move(x, bounds.y + bounds.height * 0.7);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + bounds.width * 0.25, y, { steps: 6 });
+  await page.mouse.move(x, bounds.y + bounds.height * 0.35, { steps: 10 });
   await page.mouse.up();
   await expect(viewer.getByText(nextText, { exact: true }).first()).toBeVisible();
   await viewer.getByRole('button', { name: 'View post' }).click();

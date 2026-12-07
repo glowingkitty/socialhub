@@ -105,7 +105,9 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
     const exif = bytes.some((byte, index) => byte === 0xff && bytes[index + 1] === 0xe1);
     return { width: img.naturalWidth, height: img.naturalHeight, exif };
   });
-  expect(asset).toEqual({ width: 819, height: 2048, exif: false });
+  // Cards show the feed size, long edge PHOTO_FEED_EDGE = 1280 (thumb, feed and full sizes since
+  // 29acd7ac): the 2250×900 photo, rotated upright by its EXIF orientation, becomes 512×1280.
+  expect(asset).toEqual({ width: 512, height: 1280, exif: false });
 
   await page.reload();
   await expect((await ownPostOnProfile(page, id)).locator('.post-media').first()).toHaveAttribute('src', /^blob:/);
