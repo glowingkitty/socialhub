@@ -4,9 +4,16 @@ import { reducedMotion } from "./motion";
 /** Open modal dialogs: while any is open the page behind does not scroll (overlays.css). */
 let openModals = 0;
 function lockPage(open: boolean) {
+  const root = document.documentElement;
+  // Keep the scrollbar's space only if the page had a scrollbar: a gutter added to a page without
+  // one would narrow it and push centred sheets off centre (overlays.css).
+  if (open && !openModals && innerWidth > root.clientWidth) root.dataset.modalGutter = "";
   openModals = Math.max(0, openModals + (open ? 1 : -1));
-  if (openModals) document.documentElement.dataset.modalOpen = "";
-  else delete document.documentElement.dataset.modalOpen;
+  if (openModals) root.dataset.modalOpen = "";
+  else {
+    delete root.dataset.modalOpen;
+    delete root.dataset.modalGutter;
+  }
 }
 export default function Modal({
   children,
