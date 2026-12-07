@@ -9,7 +9,7 @@ struct LanguageSettingView: View {
     @State private var selection: String = L10n.preference ?? "system"
 
     var body: some View {
-        let system = L10n.languages.first { $0.code == L10n.systemLanguage() }?.name ?? "English"
+        let system = L10n.languages.first { $0.code == L10n.systemLanguage() }?.name ?? L10n.languages[0].name
         VStack(alignment: .leading, spacing: 8) {
             ChoiceRow(title: L10n.Language.label,
                       options: [("system", L10n.Language.systemWithCurrent(language: system))] + L10n.languages.map { ($0.code, $0.name) },

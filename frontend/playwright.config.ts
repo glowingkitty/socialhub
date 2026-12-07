@@ -29,6 +29,8 @@ export default defineConfig({
   use: {
     baseURL: deployed || 'http://127.0.0.1:5187',
     reducedMotion: 'reduce',
+    // Specs read English UI text; locale specs set their own (tests/flows/i18n.spec.ts).
+    locale: 'en-US',
     trace: ci ? 'on-first-retry' : 'retain-on-failure',
     video: ci ? 'off' : 'retain-on-failure',
     screenshot: 'only-on-failure',

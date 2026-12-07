@@ -1,1 +1,5 @@
-{}
+{
+  "frontend/src/Artboards.tsx": "Development design canvas (/dev/artboards), not shipped UI",
+  "frontend/src/Preview.tsx": "Development component preview chrome (/dev/preview)",
+  "frontend/src/PreviewLibrary.tsx": "Development component preview library (/dev/preview)"
+}

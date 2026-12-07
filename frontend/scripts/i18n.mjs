@@ -500,6 +500,50 @@ async function lint(paths, report) {
   return findings;
 }
 
+// ---------------------------------------------------------------- Swift references
+/**
+ * The app target only compiles on the Mac, so check here that every `L10n.Ns.key` used in Swift
+ * exists and is used the right way: a property without arguments, a function with its labels.
+ */
+function checkSwiftReferences(swiftSource) {
+  const defs = new Map(); // "Ns.key" → null (property) | "label1,label2"
+  let ns = null;
+  for (const line of swiftSource.split("\n")) {
+    const e = line.match(/^    public enum (\w+) \{/);
+    if (e) ns = e[1];
+    const v = line.match(/public static var `?(\w+)`?: String/);
+    if (v && ns) defs.set(`${ns}.${v[1]}`, null);
+    const f = line.match(/public static func `?(\w+)`?\(([^)]*)\) -> String/);
+    if (f && ns) defs.set(`${ns}.${f[1]}`, f[2].split(",").map((p) => p.trim().split(":")[0]).join(","));
+  }
+  const files = ["apple/SocialHub", "apple/SocialHubWatch", "apple/SocialHubNotifications", "apple/SocialHubKit", "apple/SocialHubUITests", "apple/SocialHubMacUITests", "apple/SocialHubWatchUITests"]
+    .flatMap((d) => walk(join(root, d), (p) => p.endsWith(".swift") && !p.endsWith(".generated.swift")));
+  const builtin = new Set(["string", "format", "plural", "segments", "plain", "languages", "rightToLeft", "language", "locale", "preference", "setPreference", "override", "systemLanguage", "isRightToLeft", "use", "didChange", "Arg", "Forms", "bundle", "lookup"]);
+  for (const file of files) {
+    const text = readFileSync(file, "utf8").replace(/\/\/.*$/gm, "");
+    for (const m of text.matchAll(/\bL10n\.([A-Z]\w*)\.(\w+)(\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\))?/g)) {
+      const [, space, name, call, args] = m;
+      if (space === "Arg" || space === "Forms") continue;
+      const id = `${space}.${name}`;
+      const line = text.slice(0, m.index).split("\n").length;
+      const where = `${relative(root, file)}:${line}`;
+      if (!defs.has(id)) { fail(`${where}: L10n.${id} does not exist (see Strings.generated.swift)`); continue; }
+      const want = defs.get(id);
+      if (want === null && call) fail(`${where}: L10n.${id} is a property, not a function`);
+      if (want !== null) {
+        if (!call) { fail(`${where}: L10n.${id} needs arguments (${want})`); continue; }
+        const labels = [];
+        let depth = 0, current = "";
+        for (const ch of args) { if ("([{".includes(ch)) depth++; if (")]}".includes(ch)) depth--; if (ch === "," && depth === 0) { labels.push(current); current = ""; } else current += ch; }
+        if (current.trim()) labels.push(current);
+        const got = labels.map((a) => (a.match(/^\s*(\w+)\s*:/) ?? [])[1] ?? "_").join(",");
+        if (got !== want) fail(`${where}: L10n.${id}(${got.replace(/,/g, ":, ")}:) does not match (${want.replace(/,/g, ":, ")}:)`);
+      }
+    }
+    for (const m of text.matchAll(/\bL10n\.([a-z]\w*)/g)) if (!builtin.has(m[1])) fail(`${relative(root, file)}: L10n.${m[1]} is not part of L10n`);
+  }
+}
+
 // ---------------------------------------------------------------- main
 function writeIfChanged(path, content, checkOnly) {
   const old = existsSync(path) ? readFileSync(path, "utf8") : null;
@@ -530,6 +574,7 @@ if (!errors.length) {
   const apple = generateApple(catalog, parsed);
   writeIfChanged(OUT_XCSTRINGS, apple.xcstrings, checkOnly);
   writeIfChanged(OUT_SWIFT, apple.swift, checkOnly);
+  checkSwiftReferences(apple.swift);
 }
 if (command === "check" && !process.argv.includes("--no-lint")) {
   const findings = await lint([], false);

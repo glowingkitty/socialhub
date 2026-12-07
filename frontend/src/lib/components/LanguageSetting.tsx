@@ -7,7 +7,7 @@ import { LANGUAGES, browserLanguage, languagePreference, setLanguagePreference, 
 export default function LanguageSetting() {
   useLanguage();
   const preference = languagePreference();
-  const system = LANGUAGES.find((l) => l.code === browserLanguage())?.name ?? "English";
+  const system = LANGUAGES.find((l) => l.code === browserLanguage())?.name ?? LANGUAGES[0].name;
   return (
     <>
     <label className="sc-appshell" data-component="LanguageSetting">
