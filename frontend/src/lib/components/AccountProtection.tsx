@@ -394,7 +394,7 @@ export function ProtectAccountHost() {
 /** Previews and proof (`/dev/preview/AccountProtection`): the card, the dialog, the sign-out ask, a new key. */
 export default function AccountProtectionPreview({ view, security }: { view: "card" | "dialog" | "sign-out" | "recovery-key"; security: SecurityBackend }) {
   const [shown, setShown] = useState<typeof view | null>(view);
-  if (!shown) return null;
+  if (!shown) return <p role="status">{PROTECTION_COPY.protected}</p>;
   if (shown === "card") return <ProtectAccountCard inline onPrimary={() => setShown("dialog")} onDismiss={() => {}} />;
   if (shown === "recovery-key") return (
     <div className="privacy-dialog" style={{ maxWidth: 440, margin: "16px auto", padding: 16 }}>
