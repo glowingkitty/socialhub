@@ -424,14 +424,21 @@ fn instagram_video_uses_a_reel_and_tracks_delivery_after_upload() {
             &[json!({"kind":"video","mime":"video/mp4","size":104857600,"duration":2.5})],
         )
         .unwrap();
-    assert!(checks["c_ig"][0]["text"]
-        .as_str()
-        .unwrap()
-        .contains("at least 3 seconds"));
-    assert!(checks["c_masto"][0]["text"]
-        .as_str()
-        .unwrap()
-        .contains("99 MB"));
+
+    for (channel, expected) in [("c_ig", "at least 3 seconds"), ("c_masto", "99 MB")] {
+        assert!(
+            checks[channel]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|issue| issue["attachment"] == 0
+                    && issue["text"]
+                        .as_str()
+                        .is_some_and(|text| text.contains(expected))),
+            "unexpected constraints for {channel}: {}",
+            checks[channel]
+        );
+    }
 
     // Synthetic MP4 header and stills exercise the SocialHub transport and Buffer protocol mock.
     let bytes = [b"\0\0\0\x18ftypmp42".as_slice(), &[0u8; 4096]].concat();
