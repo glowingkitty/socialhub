@@ -108,7 +108,8 @@ test('profiles have independent posts and events views, maps and filters', async
   await expect(profile.locator('.post-entry')).toContainText('printing table');
   await postControls.getByRole('button', { name: 'Show map' }).click();
   const postsMap = profile.getByRole('region', { name: 'Map of posts' });
-  await expect(postsMap.getByRole('button', { name: /^Lena:/ })).toBeVisible();
+  // A pin's name may start with the post time when zoomed in (83e36419); it names the match.
+  await expect(postsMap.getByRole('button', { name: /Lena: I filmed a few seconds at the printing table/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(profile.locator('.post-entry')).toHaveCount(1);
   await expect(profile.locator('.post-entry')).toBeVisible();
