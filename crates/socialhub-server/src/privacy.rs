@@ -30,7 +30,8 @@ pub const EXPORT_VERSION: u32 = 1;
 pub const EXPORT_WINDOW: Window = Window::new(Some(2), Some(5), Some(10));
 /// Deletion attempts per identity (re-authentication failures also count in `auth_throttle`).
 pub const DELETE_WINDOW: Window = Window::new(Some(5), Some(20), None);
-/// How long tombstones, peer removals and moderation holds are kept.
+/// How long tombstones and peer removals are kept (moderation holds last as long as the
+/// restriction they carry).
 pub const TOMBSTONE_DAYS: i64 = 90;
 /// Deletion log entries (no personal data) are kept for one year.
 pub const DELETION_LOG_DAYS: i64 = 365;
@@ -904,18 +905,20 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     }
 
     // 10. Moderation (posting branch). An active restriction outlives the account as a hold
-    //     keyed by a hash of the email, so deleting and signing up again does not lift it.
+    //     keyed by a hash of the email, so deleting and signing up again does not lift it. The
+    //     hold lasts exactly as long as the restriction (owner, 6 Dec 2026): a 10-year CSAM
+    //     suspension is not lifted after 90 days.
     if exists(c, "account_restrictions").await? {
         if let Some(email) = &a.email {
-            sqlx::query(&format!(
+            sqlx::query(
                 "INSERT INTO moderation_holds(email_hash,suspended_until,public_posts_until,retain_until)
                  SELECT $2, suspended_until, public_posts_until,
-                        least(greatest(coalesce(suspended_until, now()), coalesce(public_posts_until, now())), now() + interval '{TOMBSTONE_DAYS} days')
+                        greatest(coalesce(suspended_until, now()), coalesce(public_posts_until, now()))
                    FROM account_restrictions
                   WHERE account_id=$1 AND (suspended_until > now() OR public_posts_until > now())
                  ON CONFLICT (email_hash) DO UPDATE SET suspended_until=excluded.suspended_until,
-                   public_posts_until=excluded.public_posts_until, retain_until=excluded.retain_until"
-            ))
+                   public_posts_until=excluded.public_posts_until, retain_until=excluded.retain_until",
+            )
             .bind(id)
             .bind(email_hash(email))
             .execute(&mut *c)

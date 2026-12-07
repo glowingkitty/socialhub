@@ -7,15 +7,37 @@ accounts. Test runs clean up after themselves.
 
 An account is a test account (`accounts.synthetic`) when it is created with:
 
-- the header `X-SocialHub-Test-Account: 1` (guest registration and signup). Clients send it when:
-  - web: `localStorage["socialhub-test-account"] = "1"` before the app starts
-    (`markTestAccounts(context)` in `frontend/scripts/staging-test-accounts.mjs`);
-  - Apple app and CLI (shared Rust transport): `SOCIALHUB_TEST_ACCOUNT=1` in the environment
-    (`LiveGuestUITests` sets it);
+- the header `X-SocialHub-Test-Account: <secret>` (guest registration and signup), where
+  `<secret>` is the server's `SOCIALHUB_TEST_ACCOUNT_SECRET` (compared in constant time).
+  Development and E2B servers also accept `1`. Anything else is ignored (owner, 6 Dec 2026):
+  the header used to work for anyone, so any client could mint hidden accounts that erased
+  themselves, with their strikes and reports, a day later. Clients send it when:
+  - web: `localStorage["socialhub-test-account"]` holds the value before the app starts
+    (`markTestAccounts(context)` in `frontend/scripts/staging-test-accounts.mjs`, which uses
+    `SOCIALHUB_TEST_ACCOUNT_SECRET` from the environment, else `1`);
+  - Apple app and CLI (shared Rust transport): `SOCIALHUB_TEST_ACCOUNT=<value>` in the
+    environment (`LiveGuestUITests` passes the runner's `SOCIALHUB_TEST_ACCOUNT_SECRET`, set with
+    `TEST_RUNNER_SOCIALHUB_TEST_ACCOUNT_SECRET` for xcodebuild, else `1`);
   - direct API calls: `TEST_ACCOUNT_HEADERS` from the same module;
-- a test address outside development: `socialhub-check-…`, `…socialhub-smoke-…`, or an
-  example.test/.org/.com domain;
+- outside development, an example.test/.org/.com address (reserved domains that receive no
+  code, so nobody can sign up with one by accident). `socialhub-check-…` and `…socialhub-smoke-…`
+  addresses at real domains need the header: an address alone no longer makes a self-erasing
+  account;
 - an address in `crates/socialhub-server/permanent-test-accounts.txt`.
+
+Requests with the honoured secret are also not counted in the per-address signup limit
+([rate limits](rate-limits.md)).
+
+### The secret
+
+- Staging: Vault KV `kv/data/socialhub/staging`, key `test_account_secret` (at least 32 visible
+  ASCII characters, for example `openssl rand -hex 32`, written into Vault without echoing it).
+  `scripts/staging.sh` passes it to the server as `SOCIALHUB_TEST_ACCOUNT_SECRET`; the server
+  refuses to start with a shorter one, and without one it honours no header.
+- Test runs on the dev server read it without printing it:
+  `export SOCIALHUB_TEST_ACCOUNT_SECRET="$(scripts/staging-test-accounts.sh secret)"` (the script
+  refuses to write to a terminal). Never log, commit or paste it.
+- E2B and development servers need none (`1` works there).
 
 Test accounts never show to real people: People directory, directory profiles, user search,
 guest preview, public posts, replies, media and events. Other test accounts still see them.

@@ -227,6 +227,12 @@ Rate-limit counters, keyed by account/device id, an **unsalted SHA-256 of the em
 window + 5 s. No persistence volume. Pub/sub notifications (`socialhub:events`). IPv4 hashes can be
 reversed by brute force **(F19)**.
 
+Since 6 Dec 2026 signups are also counted per client address (`signup-ip`, keyed hash, windows up
+to a day, nothing in PostgreSQL). When Dragonfly is unreachable, the counters for signup, guest
+registration, reports and message requests are kept in the server process's memory instead
+(same keys, at most 50,000, dropped when their window ends or the process restarts). The guest
+proof-of-work level keeps only a per-minute count, no identifiers.
+
 ## 5. Logs and IP addresses
 
 - The server has **no request logging**: no tracing, no access log. The only lines are
@@ -307,7 +313,7 @@ reversed by brute force **(F19)**.
 | `account_tombstones` | the deleted identity's random id | 90 days |
 | `revoked_sessions` | token hashes of a deleted identity | until they would have expired (≤1 day) |
 | `peer_removals` | for a surviving person: which connection deleted their account | 90 days |
-| `moderation_holds` | hash of the email of an account deleted while suspended, restriction end | until the restriction ends, ≤90 days |
+| `moderation_holds` | hash of the email of an account deleted while suspended, restriction end | until the restriction ends (as long as the suspension or posting ban; since 6 Dec 2026 no 90-day cap, so a long suspension can't be escaped by signing up again) |
 | `connection_requests.created_at/decided_at` | timestamps for request retention | with the row |
 
 ## 10. Owner decisions of 28 November 2026 (implemented)

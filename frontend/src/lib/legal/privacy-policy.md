@@ -163,7 +163,7 @@ You have these rights, and this is how you use them:
 - **Take back permissions:** turn off location, camera, photos or NFC in your device or browser settings at any time.
 - **Complain:** to a data protection authority, for example where you live. Ours is the Berlin Commissioner for Data Protection and Freedom of Information. [Confirm.]
 
-What we keep after a deletion, and why: records about reports concerning you and moderation decisions, for the periods above (to handle complaints and prevent abuse); if your account was suspended, a scrambled form of your email address until the suspension ends (at most 90 days), so a suspension can't be avoided by signing up again; and anything the law requires us to keep or report.
+What we keep after a deletion, and why: records about reports concerning you and moderation decisions, for the periods above (to handle complaints and prevent abuse); if your account was suspended, a scrambled form of your email address until the suspension ends, so a suspension can't be avoided by signing up again; and anything the law requires us to keep or report.
 
 ## Cross-posting through Buffer (optional)
 
