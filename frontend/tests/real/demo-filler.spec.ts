@@ -39,9 +39,9 @@ async function realThenDummies(cards: Locator, real?: string) {
 }
 
 /** Events and Spaces in the live build: the real catalog only, no card marked "Dummy". */
-async function noSamples(cards: Locator, real?: string) {
+async function noSamples(cards: Locator, section: string, real?: string) {
   if (real) await expect(cards.filter({ hasText: real }).first()).toBeVisible();
-  else await expect(cards.first().or(cards.page().getByText(/^There are no (events|spaces) yet\.$/))).toBeVisible();
+  else await expect(cards.first().or(cards.page().getByText(`There are no ${section} yet.`, { exact: true }))).toBeVisible();
   await settled(cards.page());
   await expect(cards.locator('.dummy-label')).toHaveCount(0);
 }
@@ -87,7 +87,7 @@ test('guests see the samples after the real public data', async ({ page }) => {
   await realThenDummies(postCards(page));
   for (const section of ['events', 'spaces']) {
     await page.goto(`/#${section}`);
-    await noSamples(gatheringCards(page));
+    await noSamples(gatheringCards(page), section);
   }
 });
 
@@ -148,7 +148,7 @@ test('signed in: real people and posts first, then the samples; real events and 
     await form.getByRole('button', { name: 'Create event', exact: true }).click();
     await expect(form).toHaveCount(0);
     await go(page, '/#events', alice);
-    await noSamples(gatheringCards(page), title);
+    await noSamples(gatheringCards(page), 'events', title);
 
     // Spaces: Alice's own space, no samples.
     const spaceName = `Filler check workshop ${Date.now().toString(36)}`;
@@ -164,7 +164,7 @@ test('signed in: real people and posts first, then the samples; real events and 
     await space.getByRole('button', { name: 'Add community' }).click();
     await expect(space).toHaveCount(0);
     await go(page, '/#spaces', alice);
-    await noSamples(gatheringCards(page), spaceName);
+    await noSamples(gatheringCards(page), 'spaces', spaceName);
 
     // Acting on samples: likes stay on this device, everything else is off with a hint, and no
     // request ever names a sample.
