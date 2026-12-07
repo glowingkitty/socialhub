@@ -24,6 +24,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
+pub const REVIEW_ORIGIN: &str = "https://socialhub.glowingkitty.com";
 pub const REVIEW_EMAIL: &str = "appreview@socialhub.glowingkitty.com";
 
 #[derive(Clone, Deserialize)]

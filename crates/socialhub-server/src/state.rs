@@ -198,6 +198,13 @@ impl Settings {
         s.moderation.openrouter_api_key = std::env::var("SOCIALHUB_OPENROUTER_API_KEY")
             .ok()
             .filter(|k| !k.is_empty());
+        anyhow::ensure!(
+            !s.app_review_login
+                || (s.origin.trim_end_matches('/') == crate::authenticator::REVIEW_ORIGIN
+                    && !s.development
+                    && !s.allow_development_fixtures),
+            "SOCIALHUB_APP_REVIEW_LOGIN is reserved for the staging origin"
+        );
         s.validate()?;
         Ok(s)
     }

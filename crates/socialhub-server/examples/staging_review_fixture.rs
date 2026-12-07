@@ -9,7 +9,7 @@ use socialhub_client_core::{
     recovery, text, Client,
 };
 use socialhub_server::{
-    authenticator::REVIEW_EMAIL,
+    authenticator::{REVIEW_EMAIL, REVIEW_ORIGIN},
     security::{hash, uid},
     AppState, Settings,
 };
@@ -20,7 +20,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-const ORIGIN: &str = "https://socialhub.glowingkitty.com";
 const API: &str = "https://socialhub-api.glowingkitty.com/api";
 const CONTACT: &str = "appreview-contact@socialhub.glowingkitty.com";
 const STATE_DIR: &str = "/var/lib/socialhub-review/state";
@@ -30,7 +29,7 @@ type Device = Client<NativeTransport>;
 fn main() -> Result<()> {
     let settings = Settings::from_env()?;
     ensure!(
-        settings.origin.trim_end_matches('/') == ORIGIN && !settings.development,
+        settings.origin.trim_end_matches('/') == REVIEW_ORIGIN && !settings.development,
         "review fixtures are restricted to SocialHub staging"
     );
     let password =
