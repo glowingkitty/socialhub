@@ -350,30 +350,32 @@ test('deleting queued or failed sends prevents later delivery', async ({ page, b
 
     const sendRequest = /\/chats\/[^/]+\/messages(?:\?.*)?$/;
     const queued = 'Cancel before the worker starts this send';
-    const blocked = Promise.withResolvers<void>();
-    const unblock = Promise.withResolvers<void>();
+    let markBlocked!: () => void;
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => { markBlocked = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
     let held = false;
     await page.context().route(sendRequest, async (route) => {
       if (!held && route.request().method() === 'GET') {
         held = true;
-        blocked.resolve();
-        await unblock.promise;
+        markBlocked();
+        await gate;
       }
       await route.continue();
     });
     try {
-      await blocked.promise;
+      await blocked;
       await send(queued);
       const sending = messages(page).locator('.chat-message-row').filter({ hasText: queued });
       await expect(sending.getByText('Sending…', { exact: true })).toBeVisible();
       await sending.locator('.bubble').click({ button: 'right' });
       await page.getByRole('button', { name: 'Delete', exact: true }).click();
       await page.getByRole('button', { name: 'Delete unsent message' }).click();
-      unblock.resolve();
+      release();
       await expect(sending).toHaveCount(0);
       captions.endStep('Deleting a message while its send is queued prevents the core from submitting it.');
     } finally {
-      unblock.resolve();
+      release();
       await page.context().unroute(sendRequest);
     }
     let attempted = 0;
