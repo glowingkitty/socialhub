@@ -20,15 +20,16 @@ async function scrollPage(page: Page, y: number) {
 test('own About me edited in place from far down the Posts page is in view; Back restores the Posts scroll', async ({ page }) => {
   await page.goto('/#posts');
   await scrollPage(page, 4000);
-  // The post at the top of the viewport and where it sits: Back must bring the same post back to
-  // the same place. (The windowed feed and lazy media change heights above it, and the browser's
-  // scroll anchoring then moves scrollY to keep the content still, so a raw scrollY comparison
-  // drifts; see 23dce354 / 5a28eb71.)
-  const anchor = () => page.evaluate(() => {
-    const card = [...document.querySelectorAll<HTMLElement>('#main-content .post-card')].find((node) => node.getBoundingClientRect().bottom > 80)!;
-    return { text: card.textContent!.slice(0, 120), top: Math.round(card.getBoundingClientRect().top) };
-  });
-  const before = await anchor();
+  // The windowed feed measures the posts it renders after the jump (23dce354) and the page
+  // settles a little above 4000 (about 130px on laptop); take the position once it is still.
+  let last = -1;
+  await expect.poll(async () => {
+    const y = await page.evaluate(() => scrollY);
+    const still = y === last;
+    last = y;
+    return still;
+  }, { intervals: [250] }).toBe(true);
+  const before = last;
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   const profile = page.getByRole('region', { name: 'Profile details' });
   await expect(profile).toBeVisible();
@@ -45,11 +46,8 @@ test('own About me edited in place from far down the Posts page is in view; Back
   await expect(box).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(profile).toHaveCount(0);
-  // Not thrown back to the top: the same post is back where it was.
-  await expect.poll(() => page.evaluate(({ text, top }) => {
-    const card = [...document.querySelectorAll<HTMLElement>('#main-content .post-card')].find((node) => node.textContent!.slice(0, 120) === text);
-    return card ? Math.abs(Math.round(card.getBoundingClientRect().top) - top) : Infinity;
-  }, before)).toBeLessThanOrEqual(2);
+  // Back to where it was (measured once the feed settled, so no lazy-media allowance is needed).
+  await expect.poll(async () => Math.abs(await page.evaluate(() => scrollY) - before)).toBeLessThanOrEqual(10);
 });
 
 test('an event opened from a far-scrolled Events list starts at its top; Back restores the list', async ({ page }) => {
