@@ -73,6 +73,8 @@ final class LoginFormUITests: SocialHubUITestCase {
         XCTAssertTrue(submit.waitForNonExistence(timeout: 60), "Staging reviewer sign-in did not finish.")
         XCTAssertFalse(app.textFields["login-code"].exists, "The review account must use password-only login.")
         app.buttons["tab-chats"].tap()
+        let dismissProtection = app.buttons["protect-card-not-now"]
+        if dismissProtection.waitForExistence(timeout: 3) { dismissProtection.tap() }
         let contact = app.descendants(matching: .any).matching(
             NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "review_contact", "Jamie Demo")
         ).firstMatch
