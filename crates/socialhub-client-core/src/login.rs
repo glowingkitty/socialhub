@@ -116,16 +116,16 @@ impl<T: Transport> Client<T> {
     pub fn account_protection(&mut self) -> Result<Value> {
         let factor = self.second_factor_status()?;
         let recovery = self.recovery_status();
+        let passkeys = factor["passkeys"].as_u64().unwrap_or(0);
         Ok(json!({
             "second_factor":factor["method"],
             "authenticator_enrolled":factor["authenticator_enrolled"],
-            "passkeys":recovery["passkeys"],
+            "passkeys":passkeys,
             "recovery_key":recovery["recovery_key"],
             "created_at":factor["created_at"],
             "has_connections":factor["has_connections"],
             "email":self.email,
-            "protected": recovery["recovery_key"] == true
-                || recovery["passkeys"].as_u64().unwrap_or(0) > 0,
+            "protected": recovery["recovery_key"] == true || passkeys > 0,
         }))
     }
 }

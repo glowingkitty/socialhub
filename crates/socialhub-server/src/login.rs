@@ -374,8 +374,10 @@ async fn resend(State(s): State<AppState>, ApiJson(d): ApiJson<Ticket>) -> Resul
 }
 
 async fn state_of(s: &AppState, a: &Account) -> Result<Value> {
-    let (method, verifier): (String, bool) = sqlx::query_as(
-        "SELECT second_factor,password_verifier IS NOT NULL FROM accounts WHERE id=$1",
+    let (method, verifier, passkeys): (String, bool, i64) = sqlx::query_as(
+        "SELECT second_factor, password_verifier IS NOT NULL,
+                (SELECT count(*) FROM passkeys WHERE account_id=$1 AND verified AND wrapper IS NOT NULL)
+         FROM accounts WHERE id=$1",
     )
     .bind(&a.id)
     .fetch_one(&s.pool)
@@ -390,7 +392,7 @@ async fn state_of(s: &AppState, a: &Account) -> Result<Value> {
             .await?;
     Ok(
         json!({"method":method,"authenticator_enrolled":enrolled,"password_verifier":verifier,
-        "created_at":a.created_at,"has_connections":connected}),
+        "created_at":a.created_at,"has_connections":connected,"passkeys":passkeys}),
     )
 }
 
