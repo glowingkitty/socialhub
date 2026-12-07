@@ -15,6 +15,15 @@ async function connections(page: Page) {
   return sheet;
 }
 
+/** The development entitlement (paid, validated profile) from a CLI device of each account. */
+async function entitle(...accounts: Account[]) {
+  for (const a of accounts) {
+    const cli = cliDevice();
+    await cli.login(a.email);
+    cli.run(['development-entitlement']);
+  }
+}
+
 async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   const sending = await connections(sender);
   await sending.getByLabel('Find by username').fill(b.username);
@@ -59,6 +68,9 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     const recipient = await other.newPage();
     await signUp(page, a);
     await signUp(recipient, b);
+    // Finding someone by username needs a paid, validated profile on both sides (`/people`);
+    // test accounts get it from the CLI.
+    await entitle(a, b);
     await connect(page, recipient, a, b);
     captions.endStep('Sign in to two test accounts and accept the connection.');
 
@@ -117,12 +129,8 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     const recipient = await other.newPage();
     await signUp(page, author);
     await signUp(recipient, reader);
+    await entitle(author, reader);
     await connect(page, recipient, author, reader);
-    for (const a of [author, reader]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
-    }
     const settings = await connections(page);
     await settings.getByRole('button', { name: `Add ${reader.username} to close friends` }).click();
     await expect(settings.getByRole('button', { name: `Remove ${reader.username} from close friends` })).toBeVisible();
@@ -194,16 +202,26 @@ test('public feed filters, likes and replies work, and close-friend removal rota
   }
 });
 
-test('a cold page opens a seeded feed with 240 encrypted posts and loads older entries', async ({ page }, info) => {
+// Your own posts show only as "Your latest post" above the feed (fe012a23, owner decision 5 Dec
+// 2026), so the 240 seeded posts come from a connection: the reader's feed pages through them.
+test('a cold page opens a seeded feed with 240 encrypted posts and loads older entries', async ({ page, browser }, info) => {
   const a = account('scalefeed');
+  const author = account('scaleauthor');
   const started = performance.now();
   await page.goto('/#people');
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   const firstScreenMs = Math.round(performance.now() - started);
   await signUp(page, a);
+  const other = await browser.newContext();
+  try {
+    await signUp(await other.newPage(), author);
+    await entitle(a, author);
+    await connect(page, other.pages()[0], a, author);
+  } finally {
+    await other.close();
+  }
   const cli = cliDevice();
-  await cli.login(a.email);
-  cli.run(['development-entitlement']);
+  await cli.login(author.email);
   cli.seedFeed();
 
   const feed = performance.now();

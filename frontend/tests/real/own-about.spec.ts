@@ -137,7 +137,15 @@ test('own About me is edited in place; met people see the private text, stranger
   const cPage = await third.newPage();
   await signUp(cPage, c);
   await cPage.goto('/#people');
-  await cPage.getByRole('button', { name: new RegExp(`^View ${a.username}`) }).first().click({ timeout: 60_000 });
+  // A stranger finds A in the public People directory, which loads 24 profiles per page as you
+  // scroll (693e8328): in a full run A is on a later page, so scroll until the card is there.
+  const aCard = cPage.getByRole('button', { name: new RegExp(`^View ${a.username}`) }).first();
+  await expect.poll(async () => {
+    if (await aCard.isVisible()) return true;
+    await cPage.getByTestId('directory-more').scrollIntoViewIfNeeded({ timeout: 5_000 }).catch(() => {});
+    return false;
+  }, { timeout: 60_000, intervals: [500, 1_000] }).toBe(true);
+  await aCard.click();
   const cPane = cPage.getByRole('region', { name: 'Profile details' });
   await cPane.getByRole('tab', { name: 'About me', exact: true }).click();
   await expect(cPane.locator('.about-text')).toHaveText(PUBLIC_ABOUT, { timeout: 30_000 });
