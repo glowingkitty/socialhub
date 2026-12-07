@@ -103,10 +103,6 @@ struct CrosspostPickerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(Crosspost.pickerTitle)
-                .font(.lexend(13.6, .semibold))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
             if channels.isEmpty {
                 Text(Crosspost.pickerEmpty).font(.lexend(12.5)).foregroundStyle(theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -129,8 +125,6 @@ struct CrosspostPickerView: View {
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("crosspost-done")
             }
-            Text(Crosspost.pickerNote).font(.lexend(12.5)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 10).padding(.horizontal, 12)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
@@ -141,11 +135,13 @@ struct CrosspostPickerView: View {
 
     private func row(_ channel: BufferChannel) -> some View {
         let on = selected.contains(channel.id)
-        let list = on ? problems[channel.id] ?? [] : []
+        let all = problems[channel.id] ?? []
+        let blocked = all.contains { $0.blocks && $0.constraint != "text" }
+        let list = on ? all.filter { $0.attachment == nil && $0.constraint != "text" } : []
         return VStack(alignment: .leading, spacing: 2) {
-            ChannelCheckRow(channel: channel, on: on, identifier: "crosspost-channel-\(channel.id)") { toggle(channel.id, $0) }
+            ChannelCheckRow(channel: channel, on: on && !blocked, disabled: blocked, identifier: "crosspost-channel-\(channel.id)") { toggle(channel.id, $0) }
             ForEach(Array(list.enumerated()), id: \.offset) { _, problem in
-                (problem.blocks ? Text("Won’t be sent: ").bold() + Text(problem.text) : Text(problem.text))
+                Text(problem.text)
                     .font(.lexend(12.5))
                     .foregroundStyle(problem.blocks ? Color.hex(theme.isDark ? 0xFF9C8F : 0xA52A2A)
                                                     : Color.hex(theme.isDark ? 0xF2C46B : 0x8A5A00))

@@ -33,66 +33,52 @@ final class CrosspostUITests: SocialHubUITestCase {
         return app
     }
 
+
     func testPickerShowsWhatEachPlatformWouldRefuse() {
-        for appearance in ["light", "dark"] {
-            let app = preview("crosspostPicker", appearance: appearance)
-            expect(app, "post-crosspost")
-            var trace: [String] = ["preview: picker \(element(app, "crosspost-picker").waitForExistence(timeout: 3))"]
-            if !element(app, "crosspost-picker").exists {
-                let button = element(app, "post-crosspost")
-                trace.append("button enabled \(button.isEnabled) hittable \(button.isHittable) frame \(button.frame)")
-                button.tap()
-                for step in 0..<12 {
-                    trace.append("\(step * 250)ms picker \(element(app, "crosspost-picker").exists) summary \(element(app, "post-crosspost-summary").exists)")
-                    Thread.sleep(forTimeInterval: 0.25)
-                }
-            }
-            if !element(app, "crosspost-picker").exists {
-                XCTFail("picker trace: " + trace.joined(separator: "; ") + "; composer: \(element(app, "post-composer").value ?? "-")")
-            }
-            expect(app, "crosspost-picker")
-            waitFor(element(app, "crosspost-problem-ch_bluesky"))
-            XCTAssertTrue(element(app, "crosspost-problem-ch_bluesky").label.contains("Bluesky allows 300 characters"))
-            XCTAssertTrue(element(app, "crosspost-problem-ch_instagram").label.contains("Instagram needs a photo or video."))
-            XCTAssertFalse(element(app, "crosspost-problem-ch_mastodon").exists)
-            // Only the channels that would accept it are counted.
-            XCTAssertEqual(element(app, "post-crosspost").label, "Also post to: 1 Buffer channel")
-            snapshot(app, "\(device)-\(appearance)-post-composer-crosspostPicker")
-            if appearance == "light" {
-                element(app, "crosspost-channel-ch_linkedin").tap()
-                XCTAssertEqual(element(app, "post-crosspost").label, "Also post to: 2 Buffer channels")
-                element(app, "crosspost-mode-queue").tap()
-                element(app, "crosspost-done").tap()
-                waitFor(element(app, "post-crosspost-summary"))
-                XCTAssertEqual(element(app, "post-crosspost-summary").label,
-                               "Also posting to Mastodon, LinkedIn via Buffer (queue). 2 channels will be skipped: see Also post to.")
-            }
-            app.terminate()
-        }
+        let app = preview("crosspostPicker")
+        expect(app, "crosspost-picker")
+        expect(app, "post-crosspost-text-limit")
+        XCTAssertTrue(element(app, "post-crosspost-text-limit").label.contains("Bluesky allows 300 characters"))
+        let mastodon = element(app, "crosspost-channel-ch_mastodon")
+        XCTAssertFalse(mastodon.isEnabled)
+        XCTAssertEqual(mastodon.value as? String, "Off")
+        expect(app, "post-crosspost-attachment")
+        XCTAssertTrue(element(app, "post-crosspost-attachment").label.contains("Remove photo 5"))
+        XCTAssertFalse(element(app, "share-post").isEnabled)
+        snapshot(app, "\(device)-light-post-composer-crosspostPicker")
     }
 
     func testPublicDraftShowsWhereItAlsoGoes() {
         let app = preview("crosspostPublic")
         expect(app, "post-crosspost-summary")
         XCTAssertEqual(element(app, "post-crosspost-summary").label, "Also posting to Mastodon, Bluesky via Buffer.")
-        XCTAssertEqual(element(app, "post-crosspost").label, "Also post to: 2 Buffer channels")
         snapshot(app, "\(device)-light-post-composer-crosspostPublic")
     }
 
-    func testMetPostsCantBeCrossPosted() {
+    func testPrivateAudiencesHideBufferDestinations() {
         let app = preview("crosspostPrivate")
-        expect(app, "post-crosspost")
-        let button = element(app, "post-crosspost")
-        XCTAssertFalse(button.isEnabled)
-        expect(app, "post-crosspost-reason")
-        XCTAssertEqual(element(app, "post-crosspost-reason").label,
-                       "Also post to… is for public posts only: it would make this post public.")
+        XCTAssertFalse(element(app, "crosspost-picker").exists)
         snapshot(app, "\(device)-light-post-composer-crosspostPrivate")
-        // Switching to Everyone enables it with the account's default channels.
+        element(app, "post-audience").tap()
+        XCTAssertFalse(element(app, "crosspost-picker").exists)
+        element(app, "audience-public").tap()
+        expect(app, "crosspost-picker")
+        let bluesky = element(app, "crosspost-channel-ch_bluesky")
+        bluesky.tap()
+        XCTAssertEqual(bluesky.value as? String, "Off")
+        element(app, "audience-close").tap()
+        XCTAssertFalse(bluesky.exists)
         element(app, "post-audience").tap()
         element(app, "audience-public").tap()
-        XCTAssertTrue(button.isEnabled)
-        XCTAssertEqual(button.label, "Also post to: 2 Buffer channels")
+        XCTAssertEqual(bluesky.value as? String, "Off")
+    }
+
+    func testPhotoLocationStartsSearchWithoutSelectingAPlace() {
+        let app = preview("photoLocation")
+        element(app, "post-location").tap()
+        expect(app, "place-search")
+        XCTAssertFalse(element(app, "post-location-remove").exists)
+        snapshot(app, "\(device)-light-post-composer-photoLocation")
     }
 
     func testSettingsSaysBufferNeedsAnAccountInTheDemo() {

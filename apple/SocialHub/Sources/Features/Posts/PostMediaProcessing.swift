@@ -52,6 +52,22 @@ enum PostMediaProcessing {
 
     // MARK: Photos
 
+    /// Reads the original photo locally before JPEG generation removes its metadata.
+    static func photoGPS(_ data: Data) -> GeoPoint? {
+        guard data.count <= PostMediaLimits.maxFileBytes,
+              let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let gps = properties[kCGImagePropertyGPSDictionary] as? [CFString: Any],
+              let latitude = gps[kCGImagePropertyGPSLatitude] as? Double,
+              let longitude = gps[kCGImagePropertyGPSLongitude] as? Double,
+              let ns = gps[kCGImagePropertyGPSLatitudeRef] as? String,
+              let ew = gps[kCGImagePropertyGPSLongitudeRef] as? String,
+              ["N", "S"].contains(ns), ["E", "W"].contains(ew),
+              latitude.isFinite, longitude.isFinite,
+              (0...90).contains(latitude), (0...180).contains(longitude) else { return nil }
+        return GeoPoint(latitude: ns == "S" ? -latitude : latitude, longitude: ew == "W" ? -longitude : longitude)
+    }
+
     /// The three JPEG variants of a photo, written to `files`.
     static func photo(_ data: Data, id: String = UUID().uuidString, files: PostDraftFiles) throws -> PreparedPostMedia {
         guard data.count <= PostMediaLimits.maxFileBytes else { throw PostMediaError.tooLarge }

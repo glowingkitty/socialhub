@@ -205,6 +205,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Post audience and photo location (7 Dec 2026). `CrosspostTests` checks attachment-specific
+  restrictions and shared text validation. `CrosspostUITests` covers the Everyone toggles, private
+  audiences, and the photo-centered search. Named captures match the web composer references.
+  Allowed parity exceptions are MapKit map tiles, the system photo picker, and native safe areas.
+
 - Chat message states (7 Dec 2026). `ChatListCacheTests.testEncryptedListSnapshotKeepsMediaKindAndDeletedFlag`
   checks previews after a cache reload. `LiveSessionTests.testCancelledEnrollmentSendIsNeverRetried` checks that
   cancelling also removes a device-enrollment retry. `ChatMessageStatesUITests` covers the named reference

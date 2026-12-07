@@ -97,9 +97,14 @@ public struct BufferConnection: Equatable, Sendable {
 public struct CrosspostProblem: Hashable, Sendable {
     public var blocks: Bool
     public var text: String
-    public init(blocks: Bool, text: String) {
+    public var constraint: String?
+    public var attachment: Int?
+
+    public init(blocks: Bool, text: String, constraint: String? = nil, attachment: Int? = nil) {
         self.blocks = blocks
         self.text = text
+        self.constraint = constraint
+        self.attachment = attachment
     }
 
     /// The core's `crosspost_check` answer: `{channel id: [{level, text}]}`.
@@ -107,7 +112,8 @@ public struct CrosspostProblem: Hashable, Sendable {
         var out: [String: [CrosspostProblem]] = [:]
         for (id, list) in json.object ?? [:] {
             out[id] = (list.array ?? []).compactMap { item in
-                item["text"].text.map { CrosspostProblem(blocks: item["level"].string == "block", text: $0) }
+                item["text"].text.map { CrosspostProblem(blocks: item["level"].string == "block", text: $0,
+                                                         constraint: item["constraint"].text, attachment: item["attachment"].int) }
             }
         }
         return out
@@ -234,7 +240,22 @@ public enum Crosspost {
 
     /// The channels that would be sent (a blocking problem skips one).
     public static func targets(_ selected: [String], problems: [String: [CrosspostProblem]]) -> [String] {
-        selected.filter { !(problems[$0] ?? []).contains(where: \.blocks) }
+        selected.filter { !(problems[$0] ?? []).contains { $0.blocks && $0.constraint != "text" } }
+    }
+
+    public static func textIssue(_ selected: [String], problems: [String: [CrosspostProblem]]) -> CrosspostProblem? {
+        targets(selected, problems: problems).flatMap { problems[$0] ?? [] }
+            .first { $0.blocks && $0.constraint == "text" }
+    }
+
+    public static func attachmentNotes(channels: [BufferChannel], selected: [String],
+                                       problems: [String: [CrosspostProblem]], media: [PreparedPostMedia]) -> [String] {
+        channels.filter { selected.contains($0.id) }.compactMap { channel in
+            guard let issue = problems[channel.id]?.first(where: { $0.attachment != nil }),
+                  let index = issue.attachment, media.indices.contains(index) else { return nil }
+            let file = media[index].isVideo ? "the video" : "photo \(index + 1)"
+            return "\(serviceName(channel.service)) turned off: \(issue.text). Remove \(file) to post there too."
+        }
     }
 
     /// The line under the composer's tools (web `crosspostSummary`).
@@ -265,7 +286,8 @@ public enum Crosspost {
         switch row.status {
         case .sent: return row.mode == .now ? "Sent to Buffer to post now" : "Sent"
         case .queued:
-            guard let due = row.dueAt else { return "In your Buffer queue" }
+            if let message = row.message { return message }
+            guard let due = row.dueAt else { return row.mode == .now ? "Buffer is publishing this post…" : "In your Buffer queue" }
             return "In your Buffer queue for \(dueText(due, timeZone: timeZone))"
         case .failed: return row.message.map { "Failed: \($0)" } ?? "Failed"
         case .sending: return "Sending…"
@@ -285,6 +307,9 @@ public enum Crosspost {
         let count = result.rows.count
         let channels = "\(count) \(count == 1 ? "channel" : "channels")"
         if failed > 0 { return "Buffer: \(failed) of \(channels) failed. See your post to retry." }
+        if result.rows.contains(where: { $0.status == .queued && $0.mode == .now }) {
+            return "Buffer is publishing your post. See your post for the result."
+        }
         return mode == .queue ? "Added to your Buffer queue for \(channels)." : "Sent to Buffer for \(channels)."
     }
 

@@ -33,14 +33,20 @@ extension AppModel {
         guard let live = bufferSession, buffer?.connected == true,
               now.timeIntervalSince(lastCrosspostResume) >= Crosspost.resumeInterval else { return }
         lastCrosspostResume = now
-        Task { _ = try? await live.resumeCrossposts() }
+        Task { await updateCrosspostResults(live) }
     }
 
     /// After the paid-partnership answer published a post: send what waited for it at once.
     func resumeCrosspostsNow() {
         guard let live = bufferSession, buffer?.connected == true else { return }
         lastCrosspostResume = Date()
-        Task { _ = try? await live.resumeCrossposts() }
+        Task { await updateCrosspostResults(live) }
+    }
+
+    private func updateCrosspostResults(_ live: LiveSession) async {
+        if let updated = try? await live.resumeCrosspostResults() {
+            crosspostResults.merge(updated) { _, latest in latest }
+        }
     }
 
     /// Remembers the composer's choice as the account's defaults (encrypted settings, every device).

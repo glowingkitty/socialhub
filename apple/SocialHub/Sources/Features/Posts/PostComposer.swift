@@ -131,7 +131,7 @@ struct PostComposer: View {
     private var picker: Picker? { composer.picker }
     private var canPost: Bool {
         composer.hasDraft && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
-            && composer.paidQuestion == nil && !composer.hasFlags
+            && composer.paidQuestion == nil && !composer.hasFlags && composer.crossTextIssue == nil
             && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
     }
     /// The quota note while a post is being written, only near the limit (2 or fewer posts left;
@@ -187,7 +187,7 @@ struct PostComposer: View {
                 }, onClose: { composer.picker = nil })
             }
             if picker == .audience {
-                HStack(spacing: 6) {
+                FlowLayout(spacing: 6) {
                     pickAudience("met", label: "Met")
                     pickAudience("close", label: "Close friends")
                     // Public posts exist on the live core only (web `REAL_BACKEND`).
@@ -196,7 +196,7 @@ struct PostComposer: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Choose audience")
             }
-            if !composer.crossChannels.isEmpty { crosspostSection }
+            if composer.crossPublic && !composer.crossChannels.isEmpty { crosspostSection }
             if composer.pausedNote {
                 notice {
                     VStack(alignment: .leading, spacing: 8) {
@@ -632,7 +632,6 @@ struct PostComposer: View {
             .accessibilityLabel("Audience: \(audienceLabel)")
             .audienceGlyphHook(AudienceKind(audience: composer.audience))
             .accessibilityIdentifier("post-audience")
-            if !composer.crossChannels.isEmpty { crosspostButton }
             Spacer(minLength: 0)
             // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
             // accent shadow; disabled it is plainly different (soft surface, muted text, no shadow).
@@ -653,57 +652,30 @@ struct PostComposer: View {
         }
     }
 
-    /// "Also post to…" through Buffer (web `.composer-crosspost`): public posts only, with the count
-    /// of channels that would be sent as a small corner badge.
-    private var crosspostButton: some View {
-        let count = composer.crossPublic ? composer.crossTargets.count : 0
-        return Button { toggle(.crosspost) } label: {
-            CrosspostGlyph()
-                .foregroundStyle(composer.crossPublic ? (picker == .crosspost || count > 0 ? theme.accent : theme.ink) : theme.disabledInk)
-                .frame(width: 44, height: 44)
-                .background(Capsule().fill(theme.surfaceSoft))
-                .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
-                .overlay(alignment: .topTrailing) {
-                    if count > 0 {
-                        Text("\(count)")
-                            .font(.lexend(11, .bold))
-                            .foregroundStyle(theme.inverse)
-                            .frame(minWidth: 18, minHeight: 18)
-                            .padding(.horizontal, count > 9 ? 4 : 0)
-                            .background(Capsule().fill(theme.accent))
-                            .offset(x: 3, y: -3)
-                    }
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.pressable)
-        .disabled(composer.locked || !composer.crossPublic)
-        .accessibilityLabel(Crosspost.buttonAccessibility(count))
-        .accessibilityHint(composer.crossPublic ? "" : Crosspost.privateReason)
-        .accessibilityIdentifier("post-crosspost")
-    }
-
-    /// The reason for met and close-friends posts, the picker, or the summary line (web PostComposer).
     @ViewBuilder private var crosspostSection: some View {
-        if !composer.crossPublic {
-            if textFocused || composer.hasDraft {
-                Text(Crosspost.privateReason)
-                    .font(.lexend(12.8)).foregroundStyle(theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("post-crosspost-reason")
-            }
-        } else if picker == .crosspost {
+        if picker == .audience {
             CrosspostPickerView(channels: composer.crossChannels, selected: composer.crossSelected, mode: composer.crossModeValue,
                                 problems: composer.crossProblems,
                                 toggle: { id, on in composer.chooseCross(defaults: Crosspost.toggled(composer.crossSelected, id, on: on)) },
                                 choose: { composer.chooseCross(mode: $0) },
                                 done: { composer.picker = nil })
-        } else if !composer.crossSelected.isEmpty && (textFocused || composer.hasDraft) {
-            Text(Crosspost.summary(channels: composer.crossChannels, selected: composer.crossSelected,
-                                   problems: composer.crossProblems, mode: composer.crossModeValue))
+        } else if !composer.crossTargets.isEmpty {
+            let names = composer.crossChannels.filter { composer.crossTargets.contains($0.id) }
+                .map { Crosspost.serviceName($0.service) }.joined(separator: ", ")
+            Text("Also posting to \(names) via Buffer\(composer.crossModeValue == .queue ? " (queue)" : "").")
                 .font(.lexend(12.8)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("post-crosspost-summary")
+        }
+        ForEach(composer.crossNotes, id: \.self) { note in
+            Text(note).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("post-crosspost-attachment")
+        }
+        if let issue = composer.crossTextIssue {
+            Text(issue.text).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("post-crosspost-text-limit")
         }
     }
 
@@ -927,7 +899,7 @@ struct PostComposer: View {
     private func pickAudience(_ value: String, label: String, disabled: Bool = false) -> some View {
         Button {
             composer.audience = value
-            composer.picker = nil
+            if value != "public" || composer.crossChannels.isEmpty { composer.picker = nil }
         } label: { chip(audience: AudienceKind(audience: value), title: label, active: composer.audience == value) }
         .buttonStyle(.pressable)
         .disabled(disabled)
@@ -988,6 +960,7 @@ struct PostComposer: View {
             }
             PlacePicker(value: Binding(get: { composer.place }, set: { _ in }),
                         fallback: composer.placeFallback,
+                        photoPosition: composer.photoPosition,
                         gatherings: PrivateProfile.gatheringPlaces(events: model.state.events, spaces: model.state.spaces, fixtures: model.fixtures),
                         purpose: .post,
                         startLocating: composer.location == nil && !composer.isPreview,

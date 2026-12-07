@@ -22,6 +22,8 @@ struct PlacePicker: View {
     @Binding var value: MeetingPlace?
     /// Where the map opens without your position.
     var fallback: GeoPoint?
+    /// A photo biases the map and search without selecting a place.
+    var photoPosition: GeoPoint?
     /// After a scan: locate right away when location is already granted (never prompts by itself).
     var autoLocate = false
     /// Events and spaces: the closest one within 300 m is preferred over map places.
@@ -75,7 +77,7 @@ struct PlacePicker: View {
         }
         .onAppear {
             open.value = true
-            if value != nil && stage == .idle { stage = .search }
+            if (value != nil || photoPosition != nil) && stage == .idle { stage = .search }
             if startLocating, value == nil, stage == .idle {
                 locate(automatic: true)
             } else if autoLocate, value == nil, stage == .idle, LocationFetcher.isGranted {
@@ -119,7 +121,7 @@ struct PlacePicker: View {
         return stage == .here ? position : nil
     }
 
-    private var center: GeoPoint { pin ?? position ?? fallback ?? Self.defaultCenter }
+    private var center: GeoPoint { pin ?? position ?? photoPosition ?? fallback ?? Self.defaultCenter }
 
     private var statusMessage: String {
         guard stage == .here else { return "" }
@@ -340,7 +342,7 @@ struct PlacePicker: View {
         searching = true
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }
-        let near = position ?? value?.point ?? fallback
+        let near = position ?? value?.point ?? photoPosition ?? fallback
         let found = (try? await PlaceLookup.search(text, near: near)) ?? []
         guard !Task.isCancelled else { return }
         results = found

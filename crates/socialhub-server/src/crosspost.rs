@@ -135,8 +135,11 @@ impl Buffer {
         }
         if let Some(error) = body["errors"].as_array().and_then(|e| e.first()) {
             return Err(match error["extensions"]["code"].as_str() {
-                Some("UNAUTHENTICATED") => ApiError::invalid("buffer_key_invalid"),
+                Some("UNAUTHENTICATED" | "UNAUTHORIZED") => ApiError::invalid("buffer_key_invalid"),
                 Some("FORBIDDEN") => ApiError::invalid("buffer_key_scope"),
+                Some("RATE_LIMIT_EXCEEDED") => {
+                    ApiError::new(429, "buffer_rate_limited").retry_after(retry)
+                }
                 _ => ApiError::new(502, "buffer_error"),
             });
         }

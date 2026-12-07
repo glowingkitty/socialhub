@@ -43,6 +43,28 @@ extension LiveSession {
         ]))
     }
 
+    /// Uses the size, format and duration of the prepared bytes.
+    public func checkCrosspost(channels: [String], text: String, prepared: [PreparedPostMedia]) async throws -> [String: [CrosspostProblem]] {
+        let media = prepared.map { item -> JSONValue in
+            let mime = switch item.fileExtension.lowercased() {
+            case "mp4", "m4v": "video/mp4"
+            case "mov": "video/quicktime"
+            case "webm": "video/webm"
+            case "gif": "image/gif"
+            case "png": "image/png"
+            case "webp": "image/webp"
+            default: "image/jpeg"
+            }
+            return .object([
+                "kind": .string(item.kind.rawValue), "mime": .string(mime),
+                "size": .number(Double(item.fileBytes)), "duration": item.duration.map(JSONValue.number) ?? .null,
+            ])
+        }
+        return CrosspostProblem.parse(try await call("crosspost_check", [
+            "channels": .array(channels.map(JSONValue.string)), "text": .string(text), "media": .array(media),
+        ]))
+    }
+
     /// After a public post is published (or while it waits for review: then `waiting`).
     public func crosspost(postId: String, channels: [String], mode: CrosspostMode) async throws -> CrosspostResult {
         CrosspostResult(try await call("crosspost", [
@@ -60,6 +82,11 @@ extension LiveSession {
     @discardableResult
     public func resumeCrossposts() async throws -> [String] {
         (try await call("crosspost_resume")["sent"].array ?? []).compactMap(\.text)
+    }
+
+    /// Updated delivery and moderation releases returned by the same device-owned resume request.
+    public func resumeCrosspostResults() async throws -> [String: [CrosspostRow]] {
+        (try await call("crosspost_resume"))["results"].object?.mapValues(CrosspostRow.list) ?? [:]
     }
 
     /// A post's results (author only).

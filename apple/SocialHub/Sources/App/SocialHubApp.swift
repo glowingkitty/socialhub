@@ -228,6 +228,13 @@ struct RootView: View {
             .onChange(of: model.livePostsActive) { _, active in
                 if active { Task { await model.checkModerationNotices() } }
             }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(Crosspost.resumeInterval)) } catch { break }
+                    model.resumeCrosspostsSoon()
+                }
+            }
             .onChange(of: scenePhase) { _, phase in
                 model.appLock.scenePhase(phase)
                 model.guest.live?.setAppActive(phase == .active)

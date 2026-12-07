@@ -67,6 +67,20 @@ final class CrosspostTests: XCTestCase {
         XCTAssertEqual(Crosspost.toggled((0..<10).map(String.init), "x", on: true).count, Crosspost.maxTargets)
     }
 
+    func testAttachmentTurnsOffOneChannelWhileTextConstrainsTheOthers() {
+        let channels = BufferConnection(view).channels
+        let selected = ["ch_mastodon", "ch_bluesky"]
+        let problems = CrosspostProblem.parse([
+            "ch_mastodon": [["level": "block", "text": "allows up to 99 MB per video", "attachment": 0]],
+            "ch_bluesky": [["level": "block", "text": "Bluesky allows 300 characters.", "constraint": "text"]],
+        ])
+        XCTAssertEqual(Crosspost.targets(selected, problems: problems), ["ch_bluesky"])
+        XCTAssertEqual(Crosspost.textIssue(selected, problems: problems)?.text, "Bluesky allows 300 characters.")
+        let video = PreparedPostMedia(kind: .video, fileExtension: "mp4", width: 720, height: 1280)
+        XCTAssertEqual(Crosspost.attachmentNotes(channels: channels, selected: selected, problems: problems, media: [video]),
+                       ["Mastodon turned off: allows up to 99 MB per video. Remove the video to post there too."])
+    }
+
     func testResultsAndTheirWords() {
         let result = CrosspostResult([
             "crossposts": [

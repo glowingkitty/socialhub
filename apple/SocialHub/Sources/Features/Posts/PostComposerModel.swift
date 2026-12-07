@@ -73,7 +73,7 @@ private final class ProgressThrottle: @unchecked Sendable {
 @MainActor
 @Observable
 final class PostComposerModel {
-    enum Picker { case audience, location, camera, crosspost }
+    enum Picker { case audience, location, camera }
 
     /// A tile still being prepared (a video being transcoded).
     struct PreparingTile: Identifiable, Equatable {
@@ -151,12 +151,14 @@ final class PostComposerModel {
     var crossProblems: [String: [CrosspostProblem]] = [:]
 
     @ObservationIgnored private weak var app: AppModel?
-    @ObservationIgnored private var preparations: [String: Task<(PreparedPostMedia, Data?, [String]), Error>] = [:]
+    @ObservationIgnored private var preparations: [String: Task<(PreparedPostMedia, Data?, [String], GeoPoint?), Error>] = [:]
     @ObservationIgnored private var processing: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var draftReady = false
     /// Each attachment's original photo and saved edit, kept in memory until the post is sent.
     @ObservationIgnored private var originals: [String: PhotoEditOrigin] = [:]
+    private var photoPositions: [String: GeoPoint] = [:]
+    var photoPosition: GeoPoint? { media.lazy.compactMap { self.photoPositions[$0.id] }.first }
     @ObservationIgnored private var edits: [String: Task<Void, Never>] = [:]
     /// Bumped by every location change, so a slower lookup never overwrites a newer choice.
     @ObservationIgnored private var locationRequest = 0
@@ -190,10 +192,16 @@ final class PostComposerModel {
     var crossModeValue: CrosspostMode { crossMode ?? crossConnection?.mode ?? .now }
     /// Chosen channels the platforms would accept (a blocking problem skips one).
     var crossTargets: [String] { Crosspost.targets(crossSelected, problems: crossProblems) }
+    var crossTextIssue: CrosspostProblem? {
+        crossPublic ? Crosspost.textIssue(crossSelected, problems: crossProblems) : nil
+    }
+    var crossNotes: [String] {
+        Crosspost.attachmentNotes(channels: crossChannels, selected: crossSelected, problems: crossProblems, media: media)
+    }
     /// Changes when the check has to run again (debounced in the view).
     var crossCheckKey: String {
         guard crossPublic, !crossSelected.isEmpty else { return "" }
-        return crossSelected.joined(separator: ",") + "|" + trimmed + "|" + media.map { $0.isVideo ? "video" : "image" }.joined(separator: ",")
+        return crossSelected.joined(separator: ",") + "|" + trimmed + "|" + media.map(\.id).joined(separator: ",")
     }
     var pausedNote: Bool { paused && blocked == nil && (picker == .audience || audience == "public") }
     /// The first quota this draft would go over (checked before sending, web `overQuota`).
@@ -372,6 +380,7 @@ final class PostComposerModel {
         text = ""
         media = []
         originals = [:]
+        photoPositions = [:]
         applying = []
         viewing = nil
         editing = nil
@@ -436,13 +445,14 @@ final class PostComposerModel {
             let work = Task.detached { try await Self.processKeepingOriginal(source, id: id, files: files) { throttle($0) } }
             preparations[id] = work
             do {
-                let (item, original, found) = try await work.value
+                let (item, original, found, gps) = try await work.value
                 if work.isCancelled {
                     files.remove(item.id)
                 } else {
                     // Known content hashes first: an item the check flagged in this draft is
                     // marked at once and never uploaded.
                     hashes[item.id] = found
+                    photoPositions[item.id] = gps
                     media.append(item)
                     if let original { originals[item.id] = PhotoEditOrigin(source: original) }
                     if live && sendable(item.id) { app?.guest.live?.uploads.add(item) }
@@ -469,17 +479,20 @@ final class PostComposerModel {
     /// hashes of the prepared file and of the chosen original (web `hashItem`): how an item the
     /// check flagged is recognised when it is attached again.
     nonisolated static func processKeepingOriginal(_ source: PostAttachSource, id: String, files: PostDraftFiles,
-                                                   progress: @escaping PostMediaProcessing.Progress) async throws -> (PreparedPostMedia, Data?, [String]) {
+                                                   progress: @escaping PostMediaProcessing.Progress) async throws -> (PreparedPostMedia, Data?, [String], GeoPoint?) {
         let prepared: PreparedPostMedia
         var original: Data?
         var sourceHash: String?
+        var gps: GeoPoint?
         switch source {
         case .photo(let data):
+            gps = PostMediaProcessing.photoGPS(data)
             prepared = try PostMediaProcessing.photo(data, id: id, files: files)
             original = data
         case .picker(let item) where !source.isVideo:
             guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else { throw PostMediaError.unreadableImage }
             try Task.checkCancellation()
+            gps = PostMediaProcessing.photoGPS(photo.data)
             prepared = try PostMediaProcessing.photo(photo.data, id: id, files: files)
             original = photo.data
         case .picker(let item):
@@ -495,7 +508,7 @@ final class PostComposerModel {
         }
         var found = hashPrepared(prepared, files: files)
         if let hash = original.map({ ContentHash.hex($0) }) ?? sourceHash, !found.contains(hash) { found.append(hash) }
-        return (prepared, original, found)
+        return (prepared, original, found, gps)
     }
 
     nonisolated static func process(_ source: PostAttachSource, id: String, files: PostDraftFiles,
@@ -532,6 +545,7 @@ final class PostComposerModel {
         edits[id]?.cancel()
         edits[id] = nil
         originals[id] = nil
+        photoPositions[id] = nil
         hashes[id] = nil
         media.removeAll { $0.id == id }
         if !isPreview { app?.postDraft.remove([id]) }
@@ -677,6 +691,8 @@ final class PostComposerModel {
                 self.hashes[id] = nil
                 self.hashes[prepared.id] = found
                 self.originals[id] = nil
+                let gps = self.photoPositions.removeValue(forKey: id)
+                self.photoPositions[prepared.id] = gps
                 self.originals[prepared.id] = PhotoEditOrigin(source: original.source, edit: next, kept: original.kept)
                 if self.live { app.guest.live?.uploads.discard(id) }
                 self.media[index] = prepared
@@ -737,6 +753,15 @@ final class PostComposerModel {
         }
         if live || previewPublish != nil {
             do {
+                if live && crossPublic && !crossSelected.isEmpty, let session = app.bufferSession {
+                    crossProblems = try await session.checkCrosspost(channels: crossSelected, text: text, prepared: media)
+                    if crossTextIssue != nil {
+                        picker = .audience
+                        background.finish(shared: false, notify: false)
+                        return
+                    }
+                }
+                let targets = crossTargets
                 let outcome: PublishOutcome
                 if let preset = previewPublish {
                     // Bare preview: answers like the server (web PostComposer.preview.ts `publishResult`).
@@ -753,7 +778,7 @@ final class PostComposerModel {
                     // Looks like paid promotion: one quick question, then it is published as checked.
                     paidQuestion = outcome.id
                     // Buffer waits for the answer (the cross-posts stay pending until it is published).
-                    startCross(outcome.id)
+                    startCross(outcome.id, targets: targets)
                     if live { background.finish(shared: false, notify: false) }
                     return
                 }
@@ -767,7 +792,7 @@ final class PostComposerModel {
                     return
                 }
                 held = outcome.held
-                startCross(outcome.id)
+                startCross(outcome.id, targets: targets)
             } catch {
                 if ComposerCopy.reloadsStanding(error) { Task { await loadStanding() } }
                 if let name = QuotaCopy.quotaError(error) {
@@ -853,9 +878,8 @@ final class PostComposerModel {
 
     /// After publishing a public post: send it to the chosen Buffer channels in the background (or
     /// leave it pending until it is published; web `startCross`).
-    private func startCross(_ postId: String) {
+    private func startCross(_ postId: String, targets: [String]) {
         guard let app, crossPublic, !postId.isEmpty, crossConnection != nil, previewBuffer == nil else { return }
-        let targets = crossTargets
         guard !targets.isEmpty else { return }
         app.sendCrossposts(postId: postId, channels: targets, mode: crossModeValue)
     }
@@ -879,18 +903,23 @@ final class PostComposerModel {
                 let count = trimmed.count
                 var list: [CrosspostProblem] = []
                 if count > limit {
-                    list.append(CrosspostProblem(blocks: true, text: "\(Crosspost.serviceName(channel.service)) allows \(limit) characters; this post has \(count)."))
+                    list.append(CrosspostProblem(blocks: true, text: "\(Crosspost.serviceName(channel.service)) allows \(limit) characters; this post has \(count).", constraint: "text"))
                 }
                 if channel.service == "instagram" && kinds.isEmpty {
-                    list.append(CrosspostProblem(blocks: true, text: "Instagram needs a photo or video."))
+                    list.append(CrosspostProblem(blocks: true, text: "Instagram needs a photo or video.", constraint: "needs_media"))
+                }
+                if channel.service == "mastodon" && media.count > 4 {
+                    list.append(CrosspostProblem(blocks: true, text: "allows up to 4 photos", attachment: 4))
                 }
                 out[channel.id] = list
             }
             crossProblems = out
             return
         }
+        let key = crossCheckKey
         guard let live = app?.bufferSession,
-              let problems = try? await live.checkCrosspost(channels: crossSelected, text: trimmed, media: kinds) else { return }
+              let problems = try? await live.checkCrosspost(channels: crossSelected, text: trimmed, prepared: media),
+              !Task.isCancelled, crossCheckKey == key else { return }
         crossProblems = problems
     }
 
@@ -1028,7 +1057,11 @@ final class PostComposerModel {
             audience = "public"
             previewPublic = true
             previewBuffer = Self.previewBuffer(defaults: ["ch_mastodon", "ch_bluesky", "ch_instagram"])
-            picker = .crosspost
+            media = (0..<5).compactMap { i in
+                try? PostMediaPreparation.stripes(id: "market-\(i)", colours: i.isMultiple(of: 2)
+                    ? [0x2f6f8f, 0xe0a23a, 0x5a8f52, 0xc45a3c] : [0x7b5ea7, 0xf2c14e, 0x3d9970, 0xe4572e], files: files)
+            }
+            picker = .audience
         case "crosspostPublic":
             text = "Lovely morning at the market."
             audience = "public"
@@ -1038,6 +1071,10 @@ final class PostComposerModel {
             text = "Dinner with the climbing group."
             previewPublic = true
             previewBuffer = Self.previewBuffer(defaults: ["ch_mastodon", "ch_bluesky"])
+        case "photoLocation":
+            text = "A coastal walk."
+            media = Array(photos.prefix(1))
+            if let photo = media.first { photoPositions[photo.id] = GeoPoint(latitude: 38.711, longitude: -9.141) }
         case "publicPaused":
             text = "Back at the market."
             previewPublic = true

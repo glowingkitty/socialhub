@@ -113,7 +113,7 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
         let n = log.iter().filter(|s| s.path == "/uploads").count();
         return (
             "201 Created",
-            json!({"id": format!("asset{n}"), "type":"image", "status":"ready"}).to_string(),
+            json!({"id": format!("asset{n}"), "type": if request.body.get(4..8) == Some(b"ftyp") { "video" } else { "image" }, "status":"ready"}).to_string(),
         );
     }
     let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
@@ -404,4 +404,57 @@ fn the_crosspost_module_has_no_logging() {
     for needle in ["eprintln!", "println!", "tracing::", "log::", "dbg!"] {
         assert!(!source.contains(needle), "crosspost.rs uses {needle}");
     }
+}
+
+#[test]
+fn instagram_video_uses_a_reel_and_tracks_delivery_after_upload() {
+    let api = BufferApi::start();
+    let s = system(&api);
+    let mut alice = s.user("alice", true);
+    let view = alice.buffer_connect(KEY).unwrap();
+    assert_eq!(view["defaults"], json!(["c_masto", "c_sky", "c_ig"]));
+    assert_eq!(
+        alice.buffer_choose(Some(&[]), None).unwrap()["defaults"],
+        json!([])
+    );
+    let checks = alice
+        .crosspost_check_prepared(
+            &["c_ig".into(), "c_masto".into()],
+            "A short video",
+            &[json!({"kind":"video","mime":"video/mp4","size":104857600,"duration":2.5})],
+        )
+        .unwrap();
+    assert!(checks["c_ig"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("at least 3 seconds"));
+    assert!(checks["c_masto"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("99 MB"));
+
+    // Synthetic MP4 header and stills exercise the SocialHub transport and Buffer protocol mock.
+    let bytes = [b"\0\0\0\x18ftypmp42".as_slice(), &[0u8; 4096]].concat();
+    let (_, still) = photo(&mut alice);
+    let mut media = alice
+        .prepare_media(&mut MemorySource(&bytes), "post", None, None)
+        .unwrap();
+    alice
+        .upload_media(&media, &mut MemorySource(&bytes))
+        .unwrap();
+    alice.add_preview(&mut media, &still).unwrap();
+    alice.add_keyframes(&mut media, &[still]).unwrap();
+    let post = alice
+        .post_with_media("A video", "public", None, &[media])
+        .unwrap();
+    assert_eq!(post["status"], "published");
+    let result = alice
+        .crosspost(&id(&post), &["c_ig".into()], "now")
+        .unwrap();
+    assert_eq!(row(&result, "c_ig")["status"], "queued");
+    assert_eq!(api.seen("/uploads")[0].body, bytes);
+    let sent = api.posts();
+    assert_eq!(sent[0]["assets"], json!([{"video":{"id":"asset1"}}]));
+    assert_eq!(sent[0]["metadata"]["instagram"]["type"], "reel");
+    assert_eq!(sent[0]["schedulingType"], "notification");
 }

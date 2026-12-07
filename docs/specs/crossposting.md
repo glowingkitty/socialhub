@@ -39,24 +39,25 @@ Buffer request with the key the client sends for that request, and never stores 
 ## What is sent and when
 
 - Only public, top-level posts (`visibility = public`, `kind = post`); met and close-friends posts
-  are refused by the server (`409 crosspost_public_only`) and the composer button is disabled with
-  the reason.
+  are refused by the server (`409 crosspost_public_only`). The composer shows destinations under
+  Everyone. Usable channels start on until the author saves a selection.
 - The post's text, and its media in full quality as stored for the public post (already stripped
   of metadata on the device by `socialhub-media-meta`), read by the server from its own storage.
 - Sending happens only once the SocialHub post is **published** (passed moderation). The composer
   stores the choice first (`PUT /posts/{id}/crossposts`, no key); `POST …/send` sends only a
   published post and otherwise answers `waiting`. Held posts and posts waiting for the paid
   partnership answer are sent later: the client calls `crosspost_resume` after sign-in, when the
-  app comes back to the foreground, and after the paid answer. Rows are claimed atomically, so two
+  app comes back to the foreground, periodically while it stays visible, and after the paid answer. Rows are claimed atomically, so two
   devices never send the same post twice.
 - "Post now" (`shareNow`) or "Add to queue" (`addToQueue`), from the person's setting or the choice
   in the composer picker. Instagram personal profiles and Facebook groups get Buffer's reminder
   ("notification") scheduling.
 
-## Platform limits (warned before posting)
+## Platform limits in the composer
 
-`crosspost_check` in the core lists, per chosen channel, what the platform would refuse
-(`block`: the channel is skipped) or might change (`warn`):
+`crosspost_check` checks each selected channel. A media incompatibility switches that channel off
+for the draft and explains how to restore it. Text must fit all channels that can take the attached
+media. The author can turn off a platform to use another platform’s larger allowance.
 
 | Network | Text | Images | Videos | Notes |
 |---|---|---|---|---|
@@ -66,16 +67,20 @@ Buffer request with the key the client sends for that request, and never stores 
 | LinkedIn | 3,000, links count 24 | 9 | 1 | |
 | Mastodon | 500 or the server's limit, links count 23 | 4 | 1 | |
 | Threads | 500 | 10 | 1 | |
-| X | 280, links count 23 | 4 | 1 | longer text only warns (Premium) |
+| X | 280, links count 23 | 4 | 1 | standard account limit |
 
 Images and videos are never mixed except on Instagram and Threads. Disconnected or locked channels
-are blocked; a paused queue warns.
+are blocked; a paused queue warns. The prepared files are also checked for size and format. The
+composer enforces platform duration limits, including a three-second minimum for Instagram Reels
+and LinkedIn and a conservative 140-second maximum for X. Buffer recommends H.264 video and AAC
+audio in MP4 and creates single-video Instagram posts as Reels.
 
 ## Results
 
 `crossposts` rows (migration `0044_crossposts.sql`): per post and channel the status (`pending`,
 `sending`, `sent`, `queued`, `failed`), Buffer's message for failures, the Buffer post id and link,
-the due time and attempts. They are shown only on the author's own post view ("Also posted through
+the due time and attempts. When Buffer accepts a job, the device refreshes its status after the
+due time so later destination errors appear on the post. They are shown only on the author's own post view ("Also posted through
 Buffer · only you see this") with Retry for failures, and deleted with the post or the account.
 
 ## Ops (shared core, web and Apple)
@@ -98,7 +103,7 @@ tests (`SOCIALHUB_BUFFER_API_URL`, `SOCIALHUB_BUFFER_UPLOAD_URL`).
    core's rule (8–512 visible characters, no spaces), so a wrong paste is explained before anything
    is sent.
 3. Choose default channels and "Post now" or "Add to my Buffer queue".
-4. In the composer, with Everyone as the audience, the "Also post to…" button shows the channels.
+4. In the composer, choose Everyone and use the channel toggles in the audience selector.
 
 ## Tests
 
