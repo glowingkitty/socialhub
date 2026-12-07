@@ -2,7 +2,7 @@
 // docs/specs/removal-requests.md): the report dialog lists intimate-image abuse, fake images,
 // impersonation (accounts only) and child safety; anyone can send a removal request at the
 // public address /removal-request without an account, and from Settings → Request removal of
-// content. Native: RemovalRequestUITests, ReportSheetUITests.
+// content. Native: RemovalRequestUITests, PostActionsUITests, StickerPacksUITests.
 import { expect, test, type Locator } from '@playwright/test';
 import { events, listen, preview } from '../helpers';
 import { openSettings } from '../settings';
