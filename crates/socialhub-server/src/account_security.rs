@@ -203,7 +203,9 @@ pub async fn issue(
             }
         }
         // Clients from before devices: allowed until the account's first remote sign-out.
-        None if gated && !verified_login => return Err(ApiError::new(403, "device_verification_required")),
+        None if gated && !verified_login => {
+            return Err(ApiError::new(403, "device_verification_required"))
+        }
         None => None,
     };
     if recent_factor {
