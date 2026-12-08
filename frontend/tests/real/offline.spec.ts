@@ -90,7 +90,8 @@ test('offline after a restart: the whole chat history and the newest posts show,
 
     await page.goto('/#posts');
     await expect(page.locator('[data-pinned-post]')).toContainText('Soup night on Friday', { timeout: 20_000 });
-    await expect(banner(page)).toHaveText('You’re offline · this may be out of date');
+      // Wide screens keep the chat beside Posts (with its own line): Posts' line is in the main area.
+    await expect(page.locator('#main-content').getByTestId('offline-banner')).toHaveText('You’re offline · this may be out of date');
     captions.endStep('Posts offline: the newest posts from the sealed feed, and the offline line.');
 
     // Back online: the banner goes and the feed refreshes by itself.
