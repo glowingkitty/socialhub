@@ -85,7 +85,7 @@ test('offline after a restart: the whole chat history and the newest posts show,
     await page.context().setOffline(true);
     await page.getByRole('button', { name: new RegExp(`^Open conversation with ${friendName}`) }).click({ timeout: 45_000 });
     for (const text of ['Table at eight', 'Bring the bread', 'See you there']) await expect(log).toContainText(text, { timeout: 20_000 });
-    await expect(banner(page)).toContainText(/You’re offline · showing (messages as of \d{1,2} ?\w*,? ?\d{2}:\d{2}|saved messages)/);
+    await expect(page.getByRole('region', { name: /^Conversation with/ }).getByTestId('offline-banner')).toContainText(/You’re offline · showing (messages as of \d{1,2} ?\w*,? ?\d{2}:\d{2}|saved messages)/);
     captions.endStep('Offline after a restart: every message shows from the encrypted journal, with the offline line.');
 
     await page.evaluate(() => { location.hash = '#posts'; }); // in-app: no page load while offline
