@@ -88,7 +88,7 @@ test('offline after a restart: the whole chat history and the newest posts show,
     await expect(banner(page)).toContainText(/You’re offline · showing (messages as of \d{1,2} ?\w*,? ?\d{2}:\d{2}|saved messages)/);
     captions.endStep('Offline after a restart: every message shows from the encrypted journal, with the offline line.');
 
-    await page.goto('/#posts');
+    await page.evaluate(() => { location.hash = '#posts'; }); // in-app: no page load while offline
     await expect(page.locator('[data-pinned-post]')).toContainText('Soup night on Friday', { timeout: 20_000 });
       // Wide screens keep the chat beside Posts (with its own line): Posts' line is in the main area.
     await expect(page.locator('#main-content').getByTestId('offline-banner')).toHaveText('You’re offline · this may be out of date');
