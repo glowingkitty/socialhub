@@ -1,0 +1,103 @@
+// Offline (docs/specs/offline.md): a chat's history renders from this device's encrypted journal
+// without the network, and the newest feed is kept for offline viewing
+// (web frontend/tests/flows/offline.spec.ts).
+import Foundation
+@testable import SocialHubKit
+import XCTest
+
+@MainActor
+final class OfflineCacheTests: XCTestCase {
+    let bridge = FakeBridge()
+
+    func signedIn() async throws -> LiveSession {
+        let defaults = UserDefaults(suiteName: "OfflineCacheTests-\(UUID().uuidString)")!
+        let store = LocalProfileStore(defaults: defaults)
+        store.accept(name: "ari")
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
+        let session = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        bridge.chatList = [["id": "g1", "sequence": 3]]
+        bridge.chatInfo["g1"] = ["kind": "group", "name": "Dinner club", "members": [["id": "me1"], ["id": "p2", "username": "mika_42"]],
+                                 "admins": ["me1"], "owner_id": "me1", "photo": false, "version": 1, "live_state": "ready"]
+        try await session.refreshChats()
+        return session
+    }
+
+    static let local: [JSONValue] = [
+        ["id": "m1", "sender": "mika_42", "sender_id": "p2", "text": "Table at eight", "created_at": "2026-12-08T01:00:00Z"],
+        ["id": "m2", "sender": "mika_42", "sender_id": "p2", "text": "", "created_at": "2026-12-08T01:01:00Z",
+         "media": [["kind": "audio", "duration": 3, "waveform": [1, 2], "transcript": ["text": "bring the bread"]]]],
+        ["id": "m3", "sender": "mika_42", "sender_id": "p2", "text": "This message was deleted", "deleted": true,
+         "created_at": "2026-12-08T01:02:00Z"],
+    ]
+
+    func testOfflineTheWholeSavedHistoryShowsNotOnlyDeletedMessages() async throws {
+        let session = try await signedIn()
+        bridge.localMessages["g1"] = Self.local
+        bridge.failing["chat_messages"] = "network_unreachable"
+        bridge.failing["group_maintain"] = "network_unreachable"
+        do { try await session.readChat("g1"); XCTFail("the network read fails offline") } catch {}
+        let messages = session.chat("g1")?.messages ?? []
+        XCTAssertEqual(messages.map(\.id), ["m1", "m2", "m3"])
+        XCTAssertEqual(messages[0].text, "Table at eight")
+        XCTAssertEqual(messages[1].media?.first?.transcript?.text, "bring the bread")
+        XCTAssertEqual(messages.filter { $0.details?.deleted == true }.count, 1)
+        XCTAssertNil(session.chatReadAt["g1"], "nothing came from the server")
+        XCTAssertEqual(bridge.args(of: "chat_messages")?["archive"], true, "the server read still fetches the archive once")
+    }
+
+    func testBackOnlineTheServerHistoryReplacesTheSavedOneOnce() async throws {
+        let session = try await signedIn()
+        bridge.localMessages["g1"] = Self.local
+        bridge.messages["g1"] = Self.local + [["id": "m4", "sender": "mika_42", "sender_id": "p2", "text": "On my way", "created_at": "2026-12-08T03:00:00Z"]]
+        try await session.readChat("g1")
+        XCTAssertEqual(session.chat("g1")?.messages.map(\.id), ["m1", "m2", "m3", "m4"])
+        XCTAssertNotNil(session.chatReadAt["g1"])
+        let localReads = bridge.calls.filter { $0.op == "chat_messages" && $0.args["local"] == true }.count
+        try await session.readChat("g1")
+        XCTAssertEqual(bridge.calls.filter { $0.op == "chat_messages" && $0.args["local"] == true }.count, localReads,
+                       "the journal is read once per chat and launch")
+    }
+
+    func testOfflineWording() {
+        let zone = TimeZone(identifier: "Europe/Berlin")!
+        let now = ISO8601DateFormatter().date(from: "2026-12-08T03:00:00Z")!
+        let asOf = ISO8601DateFormatter().date(from: "2026-12-08T01:31:00Z")!
+        XCTAssertEqual(OfflineNotice.chat(asOf: asOf, now: now, timeZone: zone), "You\u{2019}re offline \u{00B7} showing messages as of 02:31")
+        XCTAssertEqual(OfflineNotice.chat(asOf: asOf.addingTimeInterval(-86_400), now: now, timeZone: zone),
+                       "You\u{2019}re offline \u{00B7} showing messages as of 7 Dec, 02:31")
+        XCTAssertEqual(OfflineNotice.chat(asOf: nil), "You\u{2019}re offline \u{00B7} showing saved messages")
+        XCTAssertEqual(OfflineNotice.feed, "You\u{2019}re offline \u{00B7} this may be out of date")
+    }
+
+    func post(_ index: Int) -> Post {
+        var post = Post(id: "p\(index)", authorId: "acct:p2", text: "Post \(index)", time: "", audience: "met", liked: false, likes: 0, comments: [])
+        post.live = true
+        return post
+    }
+
+    func testTheFeedKeepsOnlyTheNewestTenPostsWithTheirCardMedia() throws {
+        let posts = (0..<14).map(post)
+        let photo = LivePostMedia(index: 0, mime: "image/jpeg", size: 1, preview: true, feed: true)
+        let items = Dictionary(uniqueKeysWithValues: posts.map { ($0.id, [photo]) })
+        let snapshot = FeedSnapshot.make(account: "me1", posts: posts, events: [], spaces: [], mediaItems: items, people: [],
+                                         media: { id, _, part in Data("\(id)-\(part.rawValue)".utf8) })
+        XCTAssertEqual(snapshot.posts.map(\.id), (0..<10).map { "p\($0)" })
+        XCTAssertNil(snapshot.mediaItems["p12"], "older posts leave the device")
+        XCTAssertEqual(snapshot.media[FeedSnapshot.mediaKey("p0", 0, .thumb)], Data("p0-thumb".utf8))
+        XCTAssertEqual(FeedSnapshot.decoded(try snapshot.encoded()), snapshot)
+    }
+
+    func testARestoredFeedIsOnlyThisAccountsAndOnlyBeforeTheNetworkAnswers() async throws {
+        let session = try await signedIn()
+        let other = FeedSnapshot.make(account: "someone-else", posts: [post(1)], events: [], spaces: [], mediaItems: [:], people: [],
+                                      media: { _, _, _ in nil })
+        XCTAssertFalse(session.restoreFeed(other))
+        XCTAssertNil(session.posts)
+        let mine = FeedSnapshot.make(account: "me1", posts: [post(1)], events: [], spaces: [], mediaItems: [:], people: [],
+                                     media: { _, _, _ in nil })
+        XCTAssertTrue(session.restoreFeed(mine))
+        XCTAssertEqual(session.posts?.map(\.id), ["p1"])
+        XCTAssertFalse(session.restoreFeed(mine), "a loaded feed is never replaced by the cache")
+    }
+}

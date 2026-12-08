@@ -18,11 +18,13 @@ extension AppModel {
 
     func refreshSpaces() {
         guard guest.isLive else { return }
+        restoreFeedCache()
         Task {
             // The 500 nearest to the current city (web real.ts spaces.refresh).
             let near = hereCenter
             if let live = guest.live, live.isSignedIn, let spaces = try? await live.catalogSpaces(near: near), live.isSignedIn {
                 liveSpaces = spaces
+                scheduleFeedCacheSave()
             } else if guest.active, let value = try? await publicCatalog(SpaceViews.publicPath(near: near)) {
                 liveSpaces = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
             }

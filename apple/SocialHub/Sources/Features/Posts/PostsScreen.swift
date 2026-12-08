@@ -63,6 +63,7 @@ struct PostsScreen: View {
         ZStack(alignment: .topLeading) {
             ScrollViewReader { reader in
                 list(discovery, pinned: pinned, aiHidden: ai.hidden, reader: reader)
+                    .offlineBanner(model.offlineFeedNotice)
                     .environment(\.centerPostPanel, { id in
                         withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
                     })

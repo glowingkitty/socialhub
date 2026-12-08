@@ -72,6 +72,7 @@ struct EventsScreen: View {
                           interestOptions: list.interestOptions,
                           interests: model.interestsBinding(for: .events), interested: $interestedOnly,
                           banner: model.itemNotices.isEmpty ? nil : AnyView(ItemNoticesView()))
+            .offlineBanner(model.offlineFeedNotice)
             .onAppear {
                 takePendingAdd()
                 model.refreshEvents()

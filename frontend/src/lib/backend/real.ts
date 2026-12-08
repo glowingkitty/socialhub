@@ -36,10 +36,12 @@ import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, C
 import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer, ReportCategory } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
-import type { EventItem, ListingSource, Project } from "../types";
+import type { EventItem, ListingSource, Project, SpaceItem } from "../types";
 import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
 import { createMediaUploads } from "./post-uploads";
 import { clearChatList, loadChatList, saveChatList, type CachedChat, type CachedPerson } from "./chat-list-cache";
+import { chatReadAt, onReconnect } from "../offline";
+import { cachedMediaLoader, clearFeed, forgetFeedMedia, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
 import { subscribeStore } from "../store";
 import { discardPostDraft } from "../post-draft-store";
@@ -551,11 +553,49 @@ async function publicCatalog<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed", "awaiting_paid_answer"]);
+// ---- offline (docs/specs/offline.md): the newest feed, events and spaces sealed on this device ----
+/** The core's rows behind what Posts, Events and Spaces show (the sealed feed keeps the newest). */
+let feedRows: CorePost[] = [];
+let eventRows: CoreItemView[] = [];
+let spaceRows: SpaceRow[] = [];
+/** Post and event media: from this device first (offline), and what the core decrypts is kept for the next save. */
+const feedMediaLoader = (id: string) => cachedMediaLoader(id, async (index, part) => {
+  const bytes = await core<ArrayBuffer>("post_media", { post: id, index, part });
+  saveFeedSoon();
+  return bytes;
+});
+function saveFeedSoon() {
+  scheduleFeedSave(() => {
+    const account = session.status?.account?.id;
+    if (session.phase !== "signed_in" || !account || !navigator.onLine || !feedRows.length) return null;
+    return makeFeedSnapshot(account, feedRows, eventRows, spaceRows);
+  });
+}
+/** The core opened this account: the feed of the last visit, while the network answers (or offline). */
+async function restoreFeedCache(account: string) {
+  const snapshot = await loadFeed() as FeedSnapshot<CorePost, CoreItemView, SpaceRow> | null;
+  if (!snapshot) return;
+  if (snapshot.account !== account) return void clearFeed();
+  restoreFeedMedia(snapshot);
+  if (!feedRows.length) {
+    feedRows = snapshot.posts;
+    demo.posts = snapshot.posts.map(toPost).filter((p): p is Post => !!p);
+  }
+  if (!eventRows.length) {
+    eventRows = snapshot.events;
+    demo.events = snapshot.events.map(toEvent).filter((e): e is EventItem => !!e);
+  }
+  if (!spaceRows.length) {
+    spaceRows = snapshot.spaces;
+    demo.spaces = snapshot.spaces.map(toSpace);
+  }
+}
+
 function toPost(p: CorePost): Post | null {
   if (p.body_access !== "available" || typeof p.text !== "string") return null;
   // People you blocked (lib/blocks.ts) are left out everywhere.
   if (isBlocked(personId(p.author_id))) return null;
-  if (p.media?.length) registerRemoteMedia(p.id, p.media, (index, part) => core<ArrayBuffer>("post_media", { post: p.id, index, part }));
+  if (p.media?.length) registerRemoteMedia(p.id, p.media, feedMediaLoader(p.id));
   const status = p.status && STATUSES.has(p.status) && p.status !== "published" ? p.status as PostStatus : undefined;
   const authorId = rememberPerson({ id: p.author_id, username: p.author, signing_public_key: p.author_key });
   const location: PostLocation | undefined = p.location
@@ -601,8 +641,25 @@ function dropReported(id: string, parent?: string) {
 /** The category each reported item was reported with (to hide it later with the same answer). */
 const reportedAs = new Map<string, ReportCategory>();
 function registerItemMedia(view: CoreItemView) {
-  if (view.media?.length) registerRemoteMedia(view.id, view.media, (index, part) => core<ArrayBuffer>("post_media", { post: view.id, index, part }));
+  if (view.media?.length) registerRemoteMedia(view.id, view.media, feedMediaLoader(view.id));
 }
+type SpaceRow = {
+  id: string; title: string; category: string; description: string; address: string | null;
+  hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
+  listing_source?: ListingSource | null; website?: string | null;
+};
+function toSpace(space: SpaceRow): SpaceItem {
+  return {
+    id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true,
+    address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
+    latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
+    distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
+    interests: fromWire({ ids: space.interests }),
+    listingSource: space.listing_source ?? undefined,
+    website: space.website ?? undefined,
+  };
+}
+
 function toEvent(view: CoreItemView): EventItem | null {
   registerItemMedia(view);
   const host = !view.listing_source && view.author_id
@@ -660,6 +717,8 @@ export async function refreshFeed() {
   const revision = ++feedRevision;
   const page = await core<FeedPage>("feed_page", { limit: 30 });
   if (revision !== feedRevision) return;
+  feedRows = page.posts;
+  saveFeedSoon();
   const existing = new Map(demo.posts.map((post) => [post.id, post]));
   demo.posts = page.posts.map(toPost).filter((p): p is Post => !!p);
   for (const post of demo.posts) post.comments = existing.get(post.id)?.comments ?? [];
@@ -938,35 +997,10 @@ async function enrolPending(ids: string[]) {
   }
 }
 
-async function readChat(id: string) {
-  const chat = demo.conversations.find((entry) => entry.id === id);
-  if (!chat) return;
-  // Periodically enroll new devices and reconcile group membership while the chat is open.
-  const now = Date.now();
-  if (now - (lastChatMaintenance.get(id) ?? 0) >= 30_000) {
-    lastChatMaintenance.set(id, now);
-    await core("group_maintain", { id }).catch(() => {});
-    // A newly signed-in device can read a direct chat but only send once it has been added
-    // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
-    if (!chat.group) {
-      const state = await core<{ live_state?: string }>("chat_live_state", { id }).catch(() => null);
-      const enrolling = state?.live_state === "device_enrollment_pending";
-      if (state && !!chat.enrolling !== enrolling) chat.enrolling = enrolling || undefined;
-    }
-  }
-  let list: ChatMessage[];
-  try {
-    list = await core<ChatMessage[]>("chat_messages", { id, archive: !loadedChats.has(id) });
-  } catch (error) {
-    // Removed from the group (or it closed): the list refresh drops it and says so once.
-    if (chat.group && /^404\b/.test((error as Error).message)) {
-      await refreshChats();
-      return;
-    }
-    throw error;
-  }
+/** Core `chat_messages` rows → the chat's messages. */
+function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation["messages"] {
   const people = new Map(demo.people.map(({ name, id }) => [name, id]));
-  const messages: Conversation["messages"] = list.map((message) => ({
+  return list.map((message) => ({
     id: message.id,
     sequence: message.sequence,
     replyTo: message.reply_to ?? undefined,
@@ -1014,6 +1048,51 @@ async function readChat(id: string) {
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
   }));
+}
+
+/** Chats whose history this tab already showed from the encrypted journal (docs/specs/offline.md). */
+const locallyReadChats = new Set<string>();
+
+/** The history this device already decrypted, without the network: at once and offline. */
+async function readLocalChat(chat: Conversation) {
+  if (loadedChats.has(chat.id) || locallyReadChats.has(chat.id)) return;
+  locallyReadChats.add(chat.id);
+  const list = await core<ChatMessage[]>("chat_messages", { id: chat.id, local: true }).catch(() => [] as ChatMessage[]);
+  if (!list.length || loadedChats.has(chat.id)) return;
+  const sending = chat.messages.filter((message) => message.upload);
+  chat.messages = [...chatMessagesFrom(list, chat), ...sending];
+}
+
+async function readChat(id: string) {
+  const chat = demo.conversations.find((entry) => entry.id === id);
+  if (!chat) return;
+  await readLocalChat(chat);
+  // Periodically enroll new devices and reconcile group membership while the chat is open.
+  const now = Date.now();
+  if (now - (lastChatMaintenance.get(id) ?? 0) >= 30_000) {
+    lastChatMaintenance.set(id, now);
+    await core("group_maintain", { id }).catch(() => {});
+    // A newly signed-in device can read a direct chat but only send once it has been added
+    // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
+    if (!chat.group) {
+      const state = await core<{ live_state?: string }>("chat_live_state", { id }).catch(() => null);
+      const enrolling = state?.live_state === "device_enrollment_pending";
+      if (state && !!chat.enrolling !== enrolling) chat.enrolling = enrolling || undefined;
+    }
+  }
+  let list: ChatMessage[];
+  try {
+    list = await core<ChatMessage[]>("chat_messages", { id, archive: !loadedChats.has(id) });
+  } catch (error) {
+    // Removed from the group (or it closed): the list refresh drops it and says so once.
+    if (chat.group && /^404\b/.test((error as Error).message)) {
+      await refreshChats();
+      return;
+    }
+    throw error;
+  }
+  chatReadAt.set(id, Date.now());
+  const messages = chatMessagesFrom(list, chat);
   // Own messages still sending stay at the end until the server has them; then the server's copy
   // (same id) takes the bubble's place: no second bubble, no new element (docs/specs/chat-sending.md).
   const arrived = new Set(messages.map((message) => message.id));
@@ -1919,6 +1998,10 @@ const realBackend: Backend = {
         items = [...catalog.events, ...(catalog.community_events ?? [])];
       }
       demo.events = items.map(toEvent).filter((e): e is EventItem => !!e);
+      if (session.phase === "signed_in" && !tags) {
+        eventRows = items;
+        saveFeedSoon();
+      }
     },
     async similar({ title, startsAt, point }) {
       let items: CoreItemView[];
@@ -2003,26 +2086,18 @@ const realBackend: Backend = {
   },
   spaces: {
     async refresh() {
-      type Spaces = { spaces: {
-        id: string; title: string; category: string; description: string; address: string | null;
-        hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
-        listing_source?: ListingSource | null; website?: string | null;
-      }[] };
+      type Spaces = { spaces: SpaceRow[] };
       // Open directories list thousands of places: the 500 nearest to the reader's city.
       const point = await cityPoint(circleContext(demo.me).city).catch(() => undefined);
       const near = point ? { lat: point.latitude, lon: point.longitude } : undefined;
       const { spaces } = session.phase === "signed_in"
         ? await core<Spaces>("spaces", { ...near, limit: 500 })
         : await publicCatalog<Spaces>(`spaces?limit=500${near ? `&lat=${near.lat.toFixed(5)}&lon=${near.lon.toFixed(5)}` : ""}`);
-      demo.spaces = spaces.map((space) => ({
-        id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true,
-        address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
-        latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
-        distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
-        interests: fromWire({ ids: space.interests }),
-        listingSource: space.listing_source ?? undefined,
-        website: space.website ?? undefined,
-      }));
+      demo.spaces = spaces.map(toSpace);
+      if (session.phase === "signed_in") {
+        spaceRows = spaces;
+        saveFeedSoon();
+      }
     },
     async create(space) {
       await core("space_create", space);
@@ -2561,6 +2636,14 @@ async function initializeRealBackend() {
   chatListStatus.synced = false;
   void restoreChatList();
   startChatListSaver();
+  // Back online (docs/specs/offline.md): chats, the feed, events and spaces refresh by themselves;
+  // the newest set then replaces the sealed one.
+  onReconnect(() => {
+    if (session.phase !== "signed_in") return;
+    void pollSocial().catch(() => {});
+    void refreshFeed().catch(() => {});
+    void realBackend.spaces?.refresh().catch(() => {});
+  });
   setPhotoLoader(async (photoId) => {
     const [kind, id] = photoId.split(":");
     const contactId = kind === "core-background" ? `background:${id}` : id;
@@ -2695,13 +2778,18 @@ function checkCachedAccount(started: Started) {
   const opened = started.signed_in ? started.account?.id ?? null : null;
   if (!started.signed_in || started.locked_elsewhere) {
     settleChatList();
-    if (!started.signed_in && !started.locked_elsewhere) void clearChatList();
+    if (!started.signed_in && !started.locked_elsewhere) {
+      void clearChatList();
+      void clearFeed();
+      forgetFeedMedia();
+    }
     return;
   }
   if (cachedAccount && opened !== cachedAccount) {
     dropCachedRows();
     void clearChatList();
   }
+  if (opened) void restoreFeedCache(opened);
 }
 
 /** Small JPEGs of pictures already decrypted on this device (object URLs), by URL. */

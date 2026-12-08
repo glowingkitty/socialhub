@@ -10,21 +10,32 @@ import Security
 import SocialHubKit
 
 struct SealedChatListVault: ChatListVault {
-    static let service = "dev.socialhub.chatlist"
     static let account = "key"
-    /// Bound to every sealed list (a file from anything else never opens).
-    private static let context = Data("socialhub-chat-list:1".utf8)
 
     let file: URL
+    /// The Keychain item of this record's key (one key per record).
+    var service = "dev.socialhub.chatlist"
+    /// Bound to every sealed record (a file from anything else never opens).
+    var context = Data("socialhub-chat-list:1".utf8)
 
-    static func standard() -> SealedChatListVault {
+    private static var folder: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return SealedChatListVault(file: base.appendingPathComponent("SocialHub", isDirectory: true)
-            .appendingPathComponent("chat-list.sealed"))
+        return base.appendingPathComponent("SocialHub", isDirectory: true)
     }
 
-    private static func query(dataProtection: Bool) -> [String: Any] {
+    static func standard() -> SealedChatListVault {
+        SealedChatListVault(file: folder.appendingPathComponent("chat-list.sealed"))
+    }
+
+    /// The offline feed (newest posts, events and spaces; kit FeedCache.swift, docs/specs/offline.md):
+    /// the same sealing under its own key.
+    static func feed() -> SealedChatListVault {
+        SealedChatListVault(file: folder.appendingPathComponent("feed.sealed"), service: "dev.socialhub.feed",
+                            context: Data("socialhub-feed:1".utf8))
+    }
+
+    private func query(dataProtection: Bool) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -45,7 +56,7 @@ struct SealedChatListVault: ChatListVault {
 
     private func key(create: Bool) -> SymmetricKey? {
         for dataProtection in Self.variants {
-            var request = Self.query(dataProtection: dataProtection)
+            var request = query(dataProtection: dataProtection)
             request[kSecReturnData as String] = true
             request[kSecMatchLimit as String] = kSecMatchLimitOne
             var item: CFTypeRef?
@@ -56,7 +67,7 @@ struct SealedChatListVault: ChatListVault {
         guard create else { return nil }
         let key = SymmetricKey(size: .bits256)
         for dataProtection in Self.variants {
-            var item = Self.query(dataProtection: dataProtection)
+            var item = query(dataProtection: dataProtection)
             SecItemDelete(item as CFDictionary)
             item[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
             item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -70,7 +81,7 @@ struct SealedChatListVault: ChatListVault {
     func load() -> Data? {
         guard let sealed = try? Data(contentsOf: file) else { return nil }
         guard let key = key(create: false), let box = try? AES.GCM.SealedBox(combined: sealed),
-              let plain = try? AES.GCM.open(box, using: key, authenticating: Self.context) else {
+              let plain = try? AES.GCM.open(box, using: key, authenticating: context) else {
             // Tampered, or the key is gone (a restored backup): never shown, and removed.
             try? FileManager.default.removeItem(at: file)
             return nil
@@ -80,7 +91,7 @@ struct SealedChatListVault: ChatListVault {
 
     func save(_ plain: Data) throws {
         guard let key = key(create: true) else { throw CoreError("keychain_write_failed") }
-        let sealed = try AES.GCM.seal(plain, using: key, authenticating: Self.context)
+        let sealed = try AES.GCM.seal(plain, using: key, authenticating: context)
         guard let combined = sealed.combined else { throw CoreError("chat_list_seal_failed") }
         let directory = file.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -94,6 +105,6 @@ struct SealedChatListVault: ChatListVault {
 
     func clear() {
         try? FileManager.default.removeItem(at: file)
-        for dataProtection in Self.variants { SecItemDelete(Self.query(dataProtection: dataProtection) as CFDictionary) }
+        for dataProtection in Self.variants { SecItemDelete(query(dataProtection: dataProtection) as CFDictionary) }
     }
 }

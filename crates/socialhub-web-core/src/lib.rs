@@ -1035,17 +1035,27 @@ impl<T: Transport + Clone> Session<T> {
             }
             "chat_messages" => {
                 let id = arg(args, "id")?;
-                let synced = self.authed(|c| c.sync_chat(id))?;
-                let mut messages = if args["archive"] == true || synced["live_state"] == "device_enrollment_pending" {
-                    self.authed(|c| c.history(id))?
-                } else {
+                // `local`: only what this device already decrypted and keeps in its encrypted
+                // journal, without the network (the chat opens at once and offline; the
+                // network read follows; docs/specs/offline.md).
+                let local = args["local"] == true;
+                let mut messages = if local {
+                    self.signed_in()?;
                     self.client.local_chat_history(id)
+                } else {
+                    let synced = self.authed(|c| c.sync_chat(id))?;
+                    if args["archive"] == true || synced["live_state"] == "device_enrollment_pending" {
+                        self.authed(|c| c.history(id))?
+                    } else {
+                        self.client.local_chat_history(id)
+                    }
                 };
                 // A chat opened by an accepted message request starts with the request text
-                // (docs/specs/message-requests.md). Look the requests up once per chat.
-                if !self.client.request_chat_known(id) && !self.client.is_anonymous() {
-                    let _ = self.authed(|c| c.message_requests(false));
-                    if !self.client.request_chat_known(id) {
+                // (docs/specs/message-requests.md). Look the requests up once per chat; only a
+                // lookup that reached the server may record "none".
+                if !local && !self.client.request_chat_known(id) && !self.client.is_anonymous() {
+                    let looked = self.authed(|c| c.message_requests(false)).is_ok();
+                    if looked && !self.client.request_chat_known(id) {
                         self.client.state["request_chats"][id] = json!({"none": true});
                         let _ = self.client.persist();
                     }
@@ -2448,4 +2458,64 @@ fn sticker_part(
             height: *height,
         },
     )
+}
+
+#[cfg(test)]
+mod offline_tests {
+    use super::*;
+    use socialhub_client_core::{Request, Response};
+
+    /// Airplane mode: every request fails before it reaches a server.
+    #[derive(Clone)]
+    struct Offline;
+    impl Transport for Offline {
+        fn request(&mut self, _: Request) -> Result<Response> {
+            bail!("network_unreachable")
+        }
+    }
+
+    fn signed_in_offline() -> Session<Offline> {
+        let mut session =
+            Session::new("http://localhost:8017", Offline, || 1_700_000_000_000).unwrap();
+        session.signed_in = true;
+        session.client.account = json!({"id": "me"});
+        session.client.state["history"]["chat"] = json!([
+            {"id":"m1","sequence":1,"sender":"ana","sender_id":"ana","created_at":"2026-12-08T01:00:00Z","body":{"text":"Hello"}},
+            {"id":"m2","sequence":2,"sender":"ana","sender_id":"ana","created_at":"2026-12-08T01:01:00Z",
+             "body":{"text":"","media":[{"kind":"audio","duration_ms":3000,"waveform":[1,2],"transcript":{"text":"see you at eight"}}]}},
+            {"id":"m3","sequence":3,"sender":"ana","sender_id":"ana","created_at":"2026-12-08T01:02:00Z","body":{"text":"oops"}},
+            {"id":"m4","sequence":4,"sender":"ana","sender_id":"ana","created_at":"2026-12-08T01:02:30Z","body":{"control":{"kind":"delete","message":"m3"}}},
+        ]);
+        session
+    }
+
+    #[test]
+    fn local_chat_history_renders_everything_without_network() {
+        let mut session = signed_in_offline();
+        let list = session
+            .call("chat_messages", &json!({"id":"chat","local":true}), None)
+            .unwrap();
+        let list = list.as_array().unwrap();
+        assert_eq!(
+            list.len(),
+            3,
+            "texts, voice messages and the tombstone, not only the tombstone"
+        );
+        assert_eq!(list[0]["text"], "Hello");
+        assert_eq!(
+            list[1]["media"][0]["transcript"]["text"],
+            "see you at eight"
+        );
+        assert_eq!(list[2]["deleted"], true);
+        // The request lookup never ran offline, so it did not record "no request" for good.
+        assert!(session.client.state["request_chats"]["chat"].is_null());
+    }
+
+    #[test]
+    fn network_read_still_fails_offline_so_the_app_keeps_the_local_one() {
+        let mut session = signed_in_offline();
+        assert!(session
+            .call("chat_messages", &json!({"id":"chat","archive":true}), None)
+            .is_err());
+    }
 }

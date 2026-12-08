@@ -67,6 +67,7 @@ struct SpacesScreen: View {
                               onlyMine: model.onlyMineBinding(for: .spaces), sort: $sort,
                               interestOptions: list.interestOptions,
                               interests: model.interestsBinding(for: .spaces))
+                .offlineBanner(model.offlineFeedNotice)
             if adding {
                 AddGatheringModal(kind: .space, close: closeAdd)
                     .transition(.opacity)

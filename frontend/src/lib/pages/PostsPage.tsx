@@ -37,6 +37,8 @@ import { aiFilter, hasAiMedia, setHideAiMedia, withoutAiMedia } from "#lib/ai-fi
 import { isBlocked } from "#lib/blocks";
 import AiMediaToggle from "#lib/components/AiMediaToggle";
 import SharedVisitPost from "#lib/components/SharedVisitPost";
+import { OfflineBanner } from "../components/OfflineBanner";
+import { connectivity, OFFLINE_FEED } from "../offline";
 
 export default function PostsPage({ guestPreview }: { guestPreview?: { posts: PublicPost[]; unavailable: boolean } } = {}) {
   useStore();
@@ -215,6 +217,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
     `${username} ${text}`.toLocaleLowerCase().includes(ui.search.trim().toLocaleLowerCase()));
   return (
     <>
+      {connectivity.offline && <OfflineBanner text={OFFLINE_FEED} />}
       <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + ownMedia.length : countable.length} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>
       {openPosts.length ? (
         <PostSheet

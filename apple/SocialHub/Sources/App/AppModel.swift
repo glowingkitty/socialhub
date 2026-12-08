@@ -282,6 +282,11 @@ final class AppModel: DemoStateHolder {
     /// The encrypted chat list cache (Features/Chats/AppModel+ChatListCache.swift).
     @ObservationIgnored var chatListSaveTask: Task<Void, Never>?
     @ObservationIgnored var chatListSaved: ChatListSnapshot?
+    /// Offline (App/AppModel+Offline.swift): the network state and the sealed feed.
+    let connectivity = Connectivity()
+    @ObservationIgnored var feedCacheSaveTask: Task<Void, Never>?
+    @ObservationIgnored var feedCacheSaved: FeedSnapshot?
+    @ObservationIgnored var feedCacheRestored = false
     @ObservationIgnored var cachedChatAccount: String?
     @ObservationIgnored let launchedAt = Date()
     @ObservationIgnored var loggedFirstChatSync = false
@@ -327,6 +332,8 @@ final class AppModel: DemoStateHolder {
         live?.onDeviceSignedOut = { [weak self] in self?.wipeSignedOutElsewhere() }
         // Chats shows the list of the last visit at once, before the core opens (docs/specs/chat-list.md).
         restoreChatListCache()
+        // Offline banner and the refresh when the network comes back (docs/specs/offline.md).
+        startConnectivity()
         voice.notify = { [weak self] message in self?.notify(message) }
         if Self.stickerFixtureRequested { Task { await self.seedStickerFixture() } }
         // On-device voice transcripts: the model (downloaded automatically) and the sender's

@@ -205,6 +205,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Offline chat history, feed cache and banner (8 Dec 2026). Kit: `OfflineCacheTests` (offline the
+  whole saved history shows, not only deleted lines; back online the server history replaces it,
+  the journal is read once per chat; the banner wording; the feed keeps only the newest 10 posts
+  with their card media; a cached feed is only this account's and never replaces a loaded one).
+  Simulator check (airplane mode / Network Link Conditioner, offline launch, offline chat open,
+  back online) not run yet: no Apple test runs on the Mac. Launch argument `-SHOffline` starts
+  with the offline banner for screenshots.
+
 - Login with a passkey or a password, account protection (7 Dec 2026). Kit:
   `AccountProtectionTests` (card policy incl. the 7-day reminder and UserDefaults per account,
   recovery-key PDF lines/xref and last 4, copy and error sentences, `password_login` with and
@@ -3830,3 +3838,21 @@ UI cases are listed under "Written but unrun".
   never who (the server's moderator audit log keeps that).
 - Parity: same copy and states as the web; no allowed exception used. Kit and kit tests compiled on
   Linux (`swift build --build-tests`); app, Watch and UI test files syntax-checked only.
+
+## Offline (8 Dec 2026, docs/specs/offline.md)
+
+- Root cause: the kit's `readChat` only ever showed the core's network read (`chat_messages`,
+  which began with a server sync and re-fetched the archive once per launch). Offline it failed, so
+  after a restart a chat kept only the chat list cache's one-message preview (in the reported chats a
+  deleted message). Now `readChat` first shows the history from the encrypted core journal
+  (`chat_messages` `local: true`), then syncs; offline the saved history stays.
+- Posts, Events and Spaces: the newest 10 posts with card media, 20 events and 50 spaces are sealed
+  in `feed.sealed` (AES-GCM, own Keychain key, this device only; `SealedChatListVault.feed()`),
+  restored before the network answers, replaced by each newer feed, cleared on sign-out.
+- Offline banner (`Shell/OfflineBanner.swift`, `Connectivity` in `App/AppModel+Offline.swift`):
+  chat "You're offline · showing messages as of 02:31", Posts/Events/Spaces "You're offline · this
+  may be out of date"; back online the open chat, feed, events and spaces refresh.
+- Parity: same behaviour and copy as the web. Allowed differences: the network signal is
+  `NWPathMonitor` here and `navigator.onLine` on the web (platform API); the sealed record lives in
+  the Keychain-keyed file here and IndexedDB on the web (browser storage). Kit and kit tests compiled
+  on Linux (`swift build`); app files compile only on the Mac (TestFlight batch).

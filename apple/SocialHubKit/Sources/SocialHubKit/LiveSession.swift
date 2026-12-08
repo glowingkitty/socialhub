@@ -344,6 +344,10 @@ public final class LiveSession {
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var polling = false
     @ObservationIgnored var loadedChats: Set<String> = []
+    /// Chats whose history this launch already showed from the encrypted journal (offline.md).
+    @ObservationIgnored var locallyReadChats: Set<String> = []
+    /// When each chat's history last came from the server (the offline banner's "as of").
+    public internal(set) var chatReadAt: [String: Date] = [:]
     @ObservationIgnored var chatMaintenance: [String: Date] = [:]
     /// Texts sent while this device was still being added to the chat: sent by themselves once
     /// it was added (LiveEnrolment.swift).
@@ -514,6 +518,8 @@ public final class LiveSession {
         lastPeerImagePoll = .distantPast
         stopPolling()
         loadedChats = []
+        locallyReadChats = []
+        chatReadAt = [:]
         chatMaintenance = [:]
         queuedSends = [:]
         pendingSends = []
@@ -1230,30 +1236,9 @@ public final class LiveSession {
         return data
     }
 
-    /// Loads a chat's messages (the full archive the first time).
-    public func readChat(_ id: String) async throws {
-        guard let opened = chat(id) else { return }
-        if Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 30 {
-            chatMaintenance[id] = Date()
-            _ = try? await call("group_maintain", ["id": .string(id)])
-            // A newly signed-in device reads a direct chat but sends only once it was added.
-            if opened.group == nil, let state = try? await call("chat_live_state", ["id": .string(id)]),
-               let index = chats.firstIndex(where: { $0.id == id }) {
-                let enrolling: Bool? = state["live_state"].string == "device_enrollment_pending" ? true : nil
-                if chats[index].enrolling != enrolling { chats[index].enrolling = enrolling }
-            }
-        }
-        let list: [JSONValue]
-        do {
-            list = try await call("chat_messages", ["id": .string(id), "archive": .bool(!loadedChats.contains(id))]).array ?? []
-        } catch let error as CoreError where opened.group != nil && error.raw.hasPrefix("404") {
-            // Removed from the group (or it closed): the list refresh drops it and says so once.
-            try await refreshChats()
-            return
-        }
-        guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
-        let fallback = chats[index].personIds.first ?? ""
-        let messages = list.map { message -> LiveMessage in
+    /// Core `chat_messages` rows → the session's messages. `fallback`: the author when a row names none.
+    func liveMessages(_ list: [JSONValue], fallback: String) -> [LiveMessage] {
+        list.map { message -> LiveMessage in
             let sender = message["sender"].string ?? ""
             let authorId = message["sender_id"].text.map(personId)
                 ?? (sender == username ? "me" : people.first { $0.name == sender }?.id ?? fallback)
@@ -1286,6 +1271,47 @@ public final class LiveSession {
                                details: ChatMessageDetails(wire: message, personId: personId),
                                expiresAt: message["expires_at"].string)
         }
+    }
+
+    /// Loads a chat's messages (the full archive the first time).
+    public func readChat(_ id: String) async throws {
+        guard let opened = chat(id) else { return }
+        // The history this device already decrypted (the encrypted core journal), at once and
+        // offline; the server's read below brings what is new (docs/specs/offline.md).
+        if !loadedChats.contains(id), !locallyReadChats.contains(id) {
+            locallyReadChats.insert(id)
+            if let local = try? await call("chat_messages", ["id": .string(id), "local": .bool(true)]).array, !local.isEmpty,
+               !loadedChats.contains(id), let index = chats.firstIndex(where: { $0.id == id }) {
+                let shown = liveMessages(local, fallback: chats[index].personIds.first ?? "") + queuedMessages(id) + pendingMessages(id)
+                chats[index].previewOnly = nil
+                chats[index].previewPending = nil
+                if shown != chats[index].messages {
+                    chats[index].messages = shown
+                    onChange?()
+                }
+            }
+        }
+        if Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 30 {
+            chatMaintenance[id] = Date()
+            _ = try? await call("group_maintain", ["id": .string(id)])
+            // A newly signed-in device reads a direct chat but sends only once it was added.
+            if opened.group == nil, let state = try? await call("chat_live_state", ["id": .string(id)]),
+               let index = chats.firstIndex(where: { $0.id == id }) {
+                let enrolling: Bool? = state["live_state"].string == "device_enrollment_pending" ? true : nil
+                if chats[index].enrolling != enrolling { chats[index].enrolling = enrolling }
+            }
+        }
+        let list: [JSONValue]
+        do {
+            list = try await call("chat_messages", ["id": .string(id), "archive": .bool(!loadedChats.contains(id))]).array ?? []
+        } catch let error as CoreError where opened.group != nil && error.raw.hasPrefix("404") {
+            // Removed from the group (or it closed): the list refresh drops it and says so once.
+            try await refreshChats()
+            return
+        }
+        guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
+        chatReadAt[id] = Date()
+        let messages = liveMessages(list, fallback: chats[index].personIds.first ?? "")
         // Disappearing messages: the chat's setting (first load, or after a new change line).
         let known = Set(chats[index].messages.map(\.id))
         let timerChanged = !loadedChats.contains(id)

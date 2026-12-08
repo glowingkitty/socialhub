@@ -98,6 +98,8 @@ import MessageStatus from "#lib/components/MessageStatus";
 import { receiptLabel } from "#lib/chat-receipts";
 import NotificationAskBanner from "#lib/components/NotificationAskBanner";
 import { askAt, bannerTurnOn, closeAskBanner, showsAskBanner } from "#lib/notification-ask-flow";
+import { OfflineBanner } from "../components/OfflineBanner";
+import { chatReadAt, connectivity, offlineChatNotice } from "../offline";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; media: ChatMedia[]; submitted: boolean; controller: AbortController; expiry?: ChatMediaPolicy; replyTo?: string }>();
@@ -1190,6 +1192,7 @@ export default function ChatsPage({
                 <span><strong>Pinned message</strong><small id={pinDescriptionId}>{pin.text || "Media"}</small></span>
                 {pins.length > 1 && <span className="chat-pin-position">{state.pinnedIndex % pins.length + 1}/{pins.length}</span>}
               </button>}
+              {connectivity.offline && <OfflineBanner text={offlineChatNotice(chatReadAt.get(selected.id))} />}
               <div className="chat-log">
               <div
                 id={"chat-messages"}

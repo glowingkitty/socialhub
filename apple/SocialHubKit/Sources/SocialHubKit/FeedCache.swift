@@ -1,0 +1,140 @@
+// Offline: the newest posts, events and spaces as this device last showed them, and the offline
+// banner's wording (docs/specs/offline.md; web frontend/src/lib/backend/feed-cache.ts and
+// frontend/src/lib/offline.ts).
+//
+// What: the 10 newest feed posts with their media descriptors and the card-sized media bytes
+// already decrypted here, the first 20 upcoming events, the 50 first spaces of the list (saved ones
+// first), and the authors' names. Only what is already decrypted on this device; nothing is sent.
+// How it is kept is the app's part: one sealed file (AES-GCM, key in the Keychain, this device
+// only), like the chat list (ChatListCache.swift). Each save replaces the whole record, so older
+// items leave the device as soon as a newer feed arrives. Cleared on sign-out, account deletion and
+// account change.
+import Foundation
+
+/// The offline banner's wording (one place, ready for translation).
+public enum OfflineNotice {
+    public static let feed = "You\u{2019}re offline \u{00B7} this may be out of date"
+    public static let chatSaved = "You\u{2019}re offline \u{00B7} showing saved messages"
+
+    /// "You're offline · showing messages as of 02:31" (another day: "as of 7 Dec, 02:31").
+    public static func chat(asOf date: Date?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
+        guard let date else { return chatSaved }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = calendar.isDate(date, inSameDayAs: now) ? "HH:mm" : "d MMM, HH:mm"
+        return "You\u{2019}re offline \u{00B7} showing messages as of \(formatter.string(from: date))"
+    }
+}
+
+public struct FeedSnapshot: Codable, Equatable, Sendable {
+    public static let version = 1
+    public static let postLimit = 10
+    public static let eventLimit = 20
+    public static let spaceLimit = 50
+    /// The sealed record stays small: media beyond this many bytes is left out (cards then show
+    /// their blurred placeholder offline).
+    public static let mediaBudget = 12 * 1024 * 1024
+
+    public var v: Int
+    public var account: String
+    public var savedAt: Date
+    public var posts: [Post]
+    public var events: [EventItem]
+    public var spaces: [SpaceItem]
+    /// Media descriptors per post or event id (as the core described them).
+    public var mediaItems: [String: [LivePostMedia]]
+    /// Decrypted card media: key `FeedSnapshot.mediaKey(id, index, part)`.
+    public var media: [String: Data]
+    public var people: [ChatListSnapshot.CachedPerson]
+
+    public init(account: String, savedAt: Date, posts: [Post], events: [EventItem], spaces: [SpaceItem],
+                mediaItems: [String: [LivePostMedia]], media: [String: Data], people: [ChatListSnapshot.CachedPerson]) {
+        v = Self.version
+        self.account = account
+        self.savedAt = savedAt
+        self.posts = posts
+        self.events = events
+        self.spaces = spaces
+        self.mediaItems = mediaItems
+        self.media = media
+        self.people = people
+    }
+
+    public static func mediaKey(_ id: String, _ index: Int, _ part: PostMediaPart) -> String { "\(id)/\(index)/\(part.rawValue)" }
+
+    /// The newest set only: posts newest first (as the feed lists them), events and spaces in list
+    /// order with saved spaces first. `media(id, index, part)` reads bytes already on this device.
+    public static func make(account: String, now: Date = Date(), posts: [Post], events: [EventItem], spaces: [SpaceItem],
+                            mediaItems: [String: [LivePostMedia]], people: [LivePerson],
+                            media: (_ id: String, _ index: Int, _ part: PostMediaPart) -> Data?) -> FeedSnapshot {
+        let posts = Array(posts.filter { $0.live == true }.prefix(postLimit))
+        let events = Array(events.prefix(eventLimit))
+        let spaces = Array((spaces.filter(\.saved) + spaces.filter { !$0.saved }).prefix(spaceLimit))
+        let ids = posts.map(\.id) + events.map(\.id)
+        var items: [String: [LivePostMedia]] = [:]
+        var bytes: [String: Data] = [:]
+        var used = 0
+        for id in ids {
+            guard let list = mediaItems[id], !list.isEmpty else { continue }
+            items[id] = list
+            for item in list.sorted(by: { $0.index < $1.index }) {
+                for part in LivePostMediaPlan.card(item) {
+                    guard let data = media(id, item.index, part), used + data.count <= mediaBudget else { continue }
+                    used += data.count
+                    bytes[mediaKey(id, item.index, part)] = data
+                }
+            }
+        }
+        let authors = Set(posts.map(\.authorId))
+        let cached = people.filter { authors.contains($0.id) }.map {
+            ChatListSnapshot.CachedPerson(id: $0.id, coreId: $0.coreId, username: $0.username, cardName: $0.cardName, name: $0.name,
+                                          connected: $0.connected, closeFriend: $0.closeFriend, picture: nil, pictureAi: false)
+        }
+        return FeedSnapshot(account: account, savedAt: now, posts: posts, events: events, spaces: spaces,
+                            mediaItems: items, media: bytes, people: cached)
+    }
+
+    public func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(self)
+    }
+
+    public static func decoded(_ data: Data) -> FeedSnapshot? {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let snapshot = try? decoder.decode(FeedSnapshot.self, from: data), snapshot.v == version,
+              !snapshot.account.isEmpty else { return nil }
+        return snapshot
+    }
+}
+
+extension LiveSession {
+    /// Shows a cached feed while the network has not answered yet (offline: until it does). Only
+    /// when nothing is loaded, and only this account's. Returns whether it was applied.
+    @discardableResult
+    public func restoreFeed(_ snapshot: FeedSnapshot) -> Bool {
+        guard isSignedIn, let account = status?.accountId, account == snapshot.account else { return false }
+        for person in snapshot.people where !people.contains(where: { $0.id == person.id }) {
+            people.append(LivePerson(id: person.id, coreId: person.coreId, username: person.username, cardName: person.cardName,
+                                     name: person.name, connected: person.connected, closeFriend: person.closeFriend,
+                                     picture: nil, pictureAi: false))
+        }
+        var applied = false
+        if posts == nil {
+            posts = snapshot.posts
+            applied = true
+        }
+        if events == nil {
+            events = snapshot.events
+            applied = true
+        }
+        guard applied else { return false }
+        for (id, items) in snapshot.mediaItems where postMediaItems[id] == nil { postMediaItems[id] = items }
+        onChange?()
+        return true
+    }
+}

@@ -50,6 +50,7 @@ struct ChatScreen: View {
     var body: some View {
         ZStack {
             chatBody
+                .offlineBanner(model.offlineChatNotice(conversationId))
                 .overlayPreferenceValue(MessageBubbleBounds.self) { anchors in
                     GeometryReader { proxy in
                         #if os(macOS)

@@ -138,8 +138,11 @@ extension AppModel {
     /// Reloads the account's feed (Posts screen appears; web `posts.refresh`).
     func refreshLivePosts() async {
         guard let live = guest.live, live.isSignedIn else { return }
+        // The newest posts of the last visit first (offline: until the network is back).
+        restoreFeedCache()
         do { try await live.refreshFeed() } catch { return }
         mirrorLive()
+        scheduleFeedCacheSave()
         // "Around you" shows upcoming events: keep them fresh with the feed (web real.ts).
         refreshEvents()
     }
@@ -271,6 +274,7 @@ extension AppModel {
                 liveMediaLoading.remove(postId)
                 guard liveMedia[postId] != nil else { return }
                 mirrorLive()
+                scheduleFeedCacheSave()
                 // Feed sizes replace the thumbs in the cards (the thumb stays underneath).
                 for (position, item) in sorted.enumerated() where LivePostMediaPlan.card(item).count > 1 {
                     guard let attachments = liveMedia[postId], attachments.indices.contains(position),
@@ -321,6 +325,7 @@ extension AppModel {
 
     /// Signed out: forget the feed's decrypted media and the posts pages.
     func forgetLivePosts() {
+        clearFeedCache()
         postMedia.remove(liveMedia.values.flatMap { $0 })
         postMedia.wipeLive()
         liveMedia = [:]

@@ -61,10 +61,12 @@ extension AppModel {
             return
         }
         guard let live = liveItems else { return }
+        restoreFeedCache()
         Task {
             try? await live.refreshEvents()
             mirrorLive()
             loadLiveMedia()
+            scheduleFeedCacheSave()
         }
     }
 
