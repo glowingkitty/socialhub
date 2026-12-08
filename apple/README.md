@@ -3340,6 +3340,12 @@ Reference states in `frontend/scripts/apple-reference.mjs`: `account-login`,
 `account-recover`, `security-recovery-save`, `security-authenticator-setup`,
 `security-second-factor-off`, `protect-card` and `protect-dialog`.
 
+The staging reviewer check passed on an iPhone 17 Simulator on 8 Dec 2026. A fresh device
+signed in with the password and reached the demo contact and Sunday Walk without a code.
+The web and iPhone recordings show the same two seeded conversations. TestFlight build
+`202612072339` compiled and processed for iOS and macOS. The remaining login and protection
+UI cases are listed under "Written but unrun".
+
 ## Pending web changes
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them

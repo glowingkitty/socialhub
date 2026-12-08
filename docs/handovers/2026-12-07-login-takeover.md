@@ -19,10 +19,16 @@ Continue in `/home/superdev/projects/socialhub-auth2fa`, on `auth-2fa`. The main
 - `E2B web-core failed(1) 45e3724aff43 16m16s`. Four tab cases fail on base on the same missing Sign up button. Two tab cases pass.
 - Local Swift kit and kit tests compiled, and Rust formatting and web checks passed.
 
-## Remaining
+## Completion
 
-The iPhone Simulator smoke test is the outstanding condition before credential delivery. `scripts/job.sh status login-apple-simulator-build-1918140b` and `scripts/job.sh status login-apple-simulator-check-1918140b` show the persistent jobs. They are queued behind the shared TestFlight job and use the same Xcode lock. The first Simulator build needed a watchOS Simulator slice because the iOS app embeds the Watch app. The queued job can reuse the completed TestFlight XCFramework when its Rust inputs match and otherwise builds both slices. The check builds the latest published test in the isolated Mac checkout, signs in to staging, and starts recording only after the password field is gone.
+The iPhone 17 Simulator passed the targeted staging review sign-in test with zero failures.
+It entered the account without an email or authenticator code and showed the seeded contact
+and group. The iOS Simulator app and test bundle compiled from the matching TestFlight core.
+The named screenshot and the recording of the signed-in state are under
+`.local/login-takeover/iphone-review/`. The staging web and native screenshots show the same
+two seeded conversations. The native recording begins after the password field closes.
 
-The job prints `REVIEW_EVIDENCE_DIR`. Copy the named reviewer screenshot and the post-login MP4 from that directory using the existing Mac SSH config. Review them before sharing. Leave the staging fixtures in place. The staging browser and fixture checks have already passed.
-
-The encrypted reviewer PDF and its separate password file are prepared under `.local/login-takeover/` with mode 600. Never print the credentials. After the Simulator check passes, attach the verified PDF, screenshots and short recordings to the completion notification using `scripts/discord-notify.sh done`. Send the PDF password in a separate message via `scripts/discord-notify.sh pdf-password` on stdin. The credentials have not been sent. App Store Connect instructions are in `docs/release/testflight-external.md`.
+TestFlight processed SocialHub 0.2.0 build `202612072339` for iOS and macOS. Its revision
+`ac33cbee807a` includes the staged login runtime. The encrypted reviewer PDF and proof were
+sent to Discord, and the PDF password was confirmed in a separate message. The staging
+reviewer and demo contact expire on 28 December 2026 UTC.
