@@ -200,7 +200,7 @@ struct DiagnosticSettingsView: View {
                     Task {
                         defer { busy = false }
                         do { try await log.delete(); entries = []; deleted = true; error = false }
-                        catch { error = true }
+                        catch { self.error = true }
                     }
                 }
             }
@@ -224,7 +224,7 @@ struct DiagnosticSettingsView: View {
                 Task {
                     defer { busy = false }
                     do { try await log.setRetention(option); retention = option; entries = nil; deleted = false; error = false }
-                    catch { error = true }
+                    catch { self.error = true }
                 }
             }
             .accessibilityIdentifier("diagnostics-retention-\(option.rawValue)")
