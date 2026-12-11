@@ -81,7 +81,7 @@ pub const EXPLICIT_AT: f64 = 0.5;
 /// mostly hot pink = explicit, a skin-tone block covering ≥ 10 % of the picture = one face,
 /// a blue band on beige = swimwear (allowed).
 pub(crate) fn mock_analysis(image: &Image) -> Option<Analysis> {
-    let rgb = image::load_from_memory(&image.bytes).ok()?.to_rgb8();
+    let rgb = crate::image_limits::decode(&image.bytes)?.to_rgb8();
     let (w, h) = rgb.dimensions();
     let total = rgb.pixels().len().max(1);
     let share = |f: &dyn Fn(&image::Rgb<u8>) -> bool| {

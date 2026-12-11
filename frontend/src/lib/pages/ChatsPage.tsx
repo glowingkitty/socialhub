@@ -99,6 +99,9 @@ import ChatListSkeleton from "#lib/components/ChatListSkeleton";
 import MessageStatus from "#lib/components/MessageStatus";
 import { receiptLabel } from "#lib/chat-receipts";
 import NotificationAskBanner from "#lib/components/NotificationAskBanner";
+import HistoryBanner from "#lib/components/HistoryBanner";
+import HistorySetup from "#lib/components/HistorySetup";
+import { historyPrompt, historySetupDone } from "#lib/history-prompt";
 import { askAt, bannerTurnOn, closeAskBanner, showsAskBanner } from "#lib/notification-ask-flow";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { chatReadAt, connectivity, offlineChatNotice } from "../offline";
@@ -155,6 +158,8 @@ export default function ChatsPage({
     peopleSearch: "",
     // Chat list actions: the archived view, an open dialog, the ⋯ / right-click menu.
     showArchived: false,
+    /** "Bring your chat history" opened from the new-device banner. */
+    historySetup: false,
     dialog: null as null | { kind: "delete" | "mute" | "remind"; id: string },
     customReminder: "",
     menu: null as null | { id: string; anchor: { x: number; y: number }; opener: HTMLElement | null },
@@ -894,6 +899,10 @@ export default function ChatsPage({
             </button>
           ) : null}
           {askBanner && !state.showArchived ? <NotificationAskBanner onTurnOn={bannerTurnOn} onClose={closeAskBanner} /> : null}
+          {historyPrompt.due && backend().history && !state.showArchived ? (
+            <HistoryBanner onChoose={() => { state.historySetup = true; historySetupDone(); }} onClose={historySetupDone} />
+          ) : null}
+          {state.historySetup && backend().history ? <HistorySetup history={backend().history!} onClose={() => { state.historySetup = false; }} /> : null}
           {listLoading ? <ChatListSkeleton /> : null}
           <div
             className={["sc-chatspage", "chat-items"].filter(Boolean).join(" ")}

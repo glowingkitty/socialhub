@@ -339,7 +339,7 @@ const MOCK_TAG_RULES: &[(&str, &[&str])] = &[
 /// The mock flags an image whose pixels are mostly pure magenta (#FF00FF): generated test
 /// images carry that marker for "violating". Everything else passes.
 fn mock_image(image: &Image) -> bool {
-    let Ok(decoded) = image::load_from_memory(&image.bytes) else {
+    let Some(decoded) = crate::image_limits::decode(&image.bytes) else {
         return false;
     };
     let rgb = decoded.to_rgb8();
@@ -716,7 +716,7 @@ fn jev_image_bytes(image: &Image) -> Option<Cow<'_, [u8]>> {
         return Some(Cow::Borrowed(&image.bytes));
     }
 
-    let decoded = image::load_from_memory(&image.bytes).ok()?.to_rgb8();
+    let decoded = crate::image_limits::decode(&image.bytes)?.to_rgb8();
     let (padded_width, padded_height) = (width.max(MIN_EDGE), height.max(MIN_EDGE));
     let mut padded = image::RgbImage::from_pixel(padded_width, padded_height, image::Rgb([127; 3]));
     image::imageops::overlay(
@@ -857,7 +857,7 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
 /// Turn decrypted image bytes into what the model accepts: a JPEG at most 1568 px on the long
 /// side (and at least the original if smaller), re-encoded so metadata is dropped.
 pub fn rendition(bytes: &[u8]) -> Option<Image> {
-    let decoded = image::load_from_memory(bytes).ok()?;
+    let decoded = crate::image_limits::decode(bytes)?;
     let (w, h) = (decoded.width(), decoded.height());
     let longest = w.max(h);
     let scaled = if longest > 1568 {

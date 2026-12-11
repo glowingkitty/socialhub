@@ -312,6 +312,12 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     await commit();
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  if (m.op === "chat_backup_file") {
+    // An encrypted backup file of this device's history (docs/specs/chat-history.md).
+    const bytes = core.chatBackupFile();
+    await commit();
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "post_media") {
     const { post, index, part } = m.args as { post: string; index: number; part: string };
     const bytes = core.postMedia(post, index, part);
@@ -379,8 +385,35 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     // A fresh sign-in replaces older device state: its first commit stores the new master key.
     if (SIGN_IN.has(m.op)) masterStored = false;
     await commit();
+    result = await afterCommit(m.op, result);
   }
   return { result };
+}
+
+/**
+ * Device-owned history (docs/specs/chat-history.md): only now, with the journal committed in the
+ * fenced IndexedDB transaction above, may the server learn that packets are stored here, or that
+ * an imported transfer can be deleted. Each step commits what it changed.
+ */
+async function afterCommit(op: string, result: unknown): Promise<unknown> {
+  if (!core) return result;
+  if (op === "history_transfer_import" && (result as { status?: string } | null)?.status === "imported") {
+    try {
+      result = JSON.parse(core.call("history_transfer_complete", "{}"));
+    } catch {
+      // The import is safe in the journal; the next look completes it.
+    }
+    await commit();
+  }
+  if (JSON.parse(core.call("relay_ack_pending", "{}")) === true) {
+    try {
+      core.call("relay_ack", "{}");
+    } catch {
+      // Kept for the next call; the server keeps the packet until then.
+    }
+    await commit();
+  }
+  return result;
 }
 const SIGN_IN = new Set(["signup", "login", "passkey_login_finish", "pairing_finish", "password_login", "password_login_code", "recover", "authenticator_login"]);
 

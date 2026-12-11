@@ -41,6 +41,11 @@ Art. 6(1)(f) (legitimate interest: security, abuse prevention). **Legal** = Art.
 
 ## Marco's question: are chat messages only relayed, or stored?
 
+> Update 11 Dec 2026: Marco decided that history belongs to the devices
+> ([chat-history.md](../specs/chat-history.md)). Each packet now records which devices should store
+> it; with phase 2 switched on, the server's copy ends once they all confirmed durable storage and
+> each recipient has a native copy or a backup. Until then (phase 1) the description below holds.
+
 **Stored.** Every chat message (the MLS-encrypted packet) is written to the `chat_messages` table and
 kept for **30 days after sending** (`crates/socialhub-server/src/chat.rs:616-617`). It is **not**
 deleted when it has been delivered: the server has no delivery receipt. Each device of each member
@@ -160,6 +165,10 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 |---|---|---|---|
 | `conversations`, `conversation_members` | owner, adapter, sequence, current epoch; members, active | metadata | while the conversation exists (**no cleanup, F11**) |
 | `chat_messages` | see the top section | E2EE + metadata | **30 days** |
+| `chat_send_log` (0069/0070) | per sent packet: id, conversation, sender, kind, sequence, destination, request digest, created and ordinary expiry; no packet or key material (docs/specs/chat-history.md) | metadata | 30 days after sending (kept while the packet is) |
+| `chat_deliveries` (0070) | per packet and eligible device: account, MLS device id, acknowledged at, native or browser | metadata | with the packet |
+| `chat_blobs`, `chat_blob_chunks`, `chat_backups`, `chat_backup_coverage` (0070, media 0071) | cloud backups (messages, and opt-in photos and files as one blob each, purpose `backup-media`, listed in `chat_backups.media_blob_ids`) and transfer ciphertext as chunk objects (size, SHA-256 digests); current-backup pointer and coverage time; a confirmed local backup's time | sizes, digests and times only (content sealed with the user's backup key or a transfer key) | current backup until replaced or turned off; unfinished uploads 24 hours; deleted with the account |
+| `history_transfers` (0070) | new-device request (signed, ephemeral public key, platform), signed offer with a sealed key, status | metadata | 24 hours; ciphertext deleted after import |
 | `chat_epochs`, `archive_grants` | MLS epoch manifests, archive keys per recipient | E2EE packets | while referenced |
 | `chat_receipts` (migration 0054) | per chat, account and device: epoch, sealed receipt (delivered/read positions, one-to-one read-receipt choice; signed, AES-GCM with the epoch key), `updated_at` (docs/specs/chat-receipts.md) | update time only (content E2EE) | overwritten in place; deleted with the conversation or account; only current members' are returned; in the account export as chat, device and update time |
 | `attachments` (legacy chat/contact files) | owner, conversation, purpose, size, digest, status | metadata | object: chat 7 days, other 1 hour, contact photos while referenced; **rows kept after expiry (F12)** |

@@ -58,10 +58,10 @@ final class PostsPagingUITests: SocialHubUITestCase {
             XCTAssertTrue(around.exists)
             XCTAssertEqual(around.label, "Around you")
             XCTAssertLessThanOrEqual(around.frame.maxY, more.frame.minY + 1, "the break comes before the button")
-            for heading in ["Around you", "People nearby", "Events nearby", "Spaces nearby"] {
+            for heading in ["Around you", "People nearby", "Events nearby", "Communities nearby"] {
                 XCTAssertTrue(around.staticTexts[heading].exists, heading)
             }
-            for (key, label) in [("people", "See people"), ("events", "See events"), ("spaces", "See spaces")] {
+            for (key, label) in [("people", "See people"), ("events", "See events"), ("spaces", "See communities")] {
                 XCTAssertEqual(around.buttons["around-see-\(key)"].label, label)
             }
             let people = around.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "person-"))

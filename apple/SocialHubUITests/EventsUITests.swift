@@ -46,7 +46,7 @@ final class EventsUITests: SocialHubUITestCase {
 
     func testSpaceSavedToggle() {
         let app = launch(section: "spaces")
-        waitFor(app.staticTexts["Spaces nearby"])
+        waitFor(app.staticTexts["Communities nearby"])
         app.buttons["space-xhain"].tap()
         let save = app.buttons["space-save"]
         waitFor(save)

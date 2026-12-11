@@ -97,7 +97,7 @@ fn valid_crop(crop: &Value) -> bool {
 struct CheckRequest {
     kind: String,
     /// The processed variants, smallest first, base64: profile pictures `[small ≈160,
-    /// medium ≈640, large ≈2048]` (older clients: `[thumb ≈480, large ≈1280]`), backgrounds
+    /// medium ≈1024, large ≈2048]` (older clients: `[thumb ≈480, large ≈1280]`), backgrounds
     /// `[card, header]`, group photos `[thumb, large]`.
     variants: Vec<String>,
 }
@@ -215,7 +215,15 @@ async fn check(
     let mut images = vec![];
     let mut reference = None;
     for bytes in &raw {
-        let img = image::load_from_memory(bytes).map_err(|_| ApiError::invalid("invalid_image"))?;
+        // No variant larger than the devices make (docs/specs/profile-images.md "Upload
+        // limits"), read from the header before anything is decoded.
+        let (w, h) = crate::image_limits::dimensions(bytes)
+            .ok_or_else(|| ApiError::invalid("invalid_image"))?;
+        if w.max(h) > crate::image_limits::MAX_CHECK_EDGE {
+            return Err(reject("image_too_large"));
+        }
+        let img =
+            crate::image_limits::decode(bytes).ok_or_else(|| ApiError::invalid("invalid_image"))?;
         let h = crate::moderation_flow::dhash(&img);
         if (h ^ *reference.get_or_insert(h)).count_ones() > crate::moderation_flow::VARIANT_DISTANCE
         {
@@ -451,8 +459,14 @@ async fn set_public(
     for i in raw.len()..MAX_VARIANTS {
         let _ = s.objects.delete(&object_key(&a.id, i)).await;
     }
-    let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,ai_generated,ai,updated_at)VALUES($1,'public',$2,$3,$4,$5,$6) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,ai_generated=excluded.ai_generated,ai=excluded.ai,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
-        .bind(&a.id).bind(&d.check_id).bind(&objects).bind(result["ai_generated"].as_f64()).bind(result["ai"] == true).bind(s.now())
+    // The medium's short edge when it is at the current size; none (two sizes, or a medium
+    // from an app that still made ≈640 px) is backfilled (profile_image_backfill.rs).
+    let medium_edge = (raw.len() == 3)
+        .then(|| crate::profile_image_backfill::current_medium_edge(&raw[1], &raw[2]))
+        .flatten()
+        .map(|e| e as i32);
+    let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,ai_generated,ai,updated_at,medium_edge)VALUES($1,'public',$2,$3,$4,$5,$6,$7) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,ai_generated=excluded.ai_generated,ai=excluded.ai,version=profile_images.version+1,updated_at=excluded.updated_at,medium_edge=excluded.medium_edge RETURNING version")
+        .bind(&a.id).bind(&d.check_id).bind(&objects).bind(result["ai_generated"].as_f64()).bind(result["ai"] == true).bind(s.now()).bind(medium_edge)
         .fetch_one(&s.pool).await?;
     Ok(Json(
         json!({"kind":"public","version":v.0,"ai":result["ai"] == true}),

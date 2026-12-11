@@ -502,10 +502,16 @@ public final class LiveSession {
     /// How this device appears in the account's device list; sent to the core once per start.
     @ObservationIgnored public var devicePlatform: DevicePlatform?
 
+    /// Signed in to an existing account on this device (`HistoryLogic.newDeviceOps`): the chat
+    /// list offers "Bring your chat history" (docs/specs/chat-history.md "New device").
+    @ObservationIgnored public var onHistorySetupDue: (@MainActor () -> Void)?
+
     @discardableResult
     func call(_ op: String, _ args: JSONValue = [:], bytes: Data? = nil) async throws -> JSONValue {
         do {
-            return try await client.call(op, args, bytes: bytes)
+            let result = try await client.call(op, args, bytes: bytes)
+            if HistoryLogic.newDeviceOps.contains(op), result["signed_in"].bool == true { onHistorySetupDue?() }
+            return result
         } catch {
             if op != "delete_account", CoreError.wipesDevice(error) {
                 forgetIdentity()

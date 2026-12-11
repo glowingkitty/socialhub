@@ -1,5 +1,6 @@
-//! Silent backfill of profile pictures saved before the three sizes (docs/specs/profile-images.md
-//! "Sizes"): public ones on the server (worker), private ones on the owner's device (core).
+//! Silent backfill of profile pictures saved before the current sizes (docs/specs/profile-images.md
+//! "Sizes"): two-size pictures and three-size ones whose medium is ≈640 px (medium is ≈1024 px
+//! since 7 Dec 2026). Public ones on the server (worker), private ones on the owner's device (core).
 //! Every image is generated here (solid colours and the mocks' markers).
 mod common;
 use common::*;
@@ -73,7 +74,7 @@ fn legacy_public_pictures_get_three_sizes_on_the_server() {
     assert_eq!(status["sizes"]["public"], 3);
     assert_eq!(status["public"]["version"], version + 1);
     assert_eq!(dimensions(&get("small")), (213, 160));
-    assert_eq!(dimensions(&get("medium")), (853, 640));
+    assert_eq!(dimensions(&get("medium")), (1280, 960));
     assert_eq!(get("large"), l, "the large picture is kept as it was");
     // The same check, now with the hashes of the three stored sizes.
     let row = s.json(&format!(
@@ -110,11 +111,99 @@ fn legacy_public_pictures_get_three_sizes_on_the_server() {
     ));
     assert_eq!(get("large"), l);
     backfill(&s);
-    assert_eq!(dimensions(&get("medium")), (853, 640));
+    assert_eq!(dimensions(&get("medium")), (1280, 960));
     assert_eq!(get("large"), l);
 }
 
 fn sha2_digest(bytes: &[u8]) -> impl std::fmt::LowerHex {
     use sha2::Digest;
     sha2::Sha256::digest(bytes)
+}
+
+fn old_three(fg: [u8; 3]) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    (
+        picture(213, 160, fg),
+        picture(853, 640, fg),
+        picture(2048, 1536, fg),
+    )
+}
+
+#[test]
+fn public_pictures_with_a_640_medium_get_the_1024_medium() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut carol = s.user("carol", true);
+    let me = id(&alice.account);
+    let get = |who: &str, size: &str| {
+        let r = s.request(
+            "GET",
+            &format!("/people/{who}/profile-image?size={size}"),
+            None,
+            json!(null),
+        );
+        assert_eq!(r.status(), 200, "size={size}");
+        r.bytes().unwrap().to_vec()
+    };
+    let (sm, m, l) = old_three(GREEN);
+    let version = alice
+        .set_profile_image_sizes("public", &sm, &m, &l)
+        .unwrap()["version"]
+        .as_i64()
+        .unwrap();
+    let edge = |who: &str| {
+        s.json(&format!(
+            "SELECT COALESCE(to_jsonb(medium_edge),'null'::jsonb) FROM profile_images WHERE account_id='{who}' AND kind='public'"
+        ))
+    };
+    assert_eq!(edge(&me), json!(null), "a 640 medium is not current");
+    // A current upload records its medium and is left alone.
+    let carol_id = id(&carol.account);
+    let current = picture(1365, 1024, GREEN);
+    carol
+        .set_profile_image_sizes("public", &sm, &current, &l)
+        .unwrap();
+    assert_eq!(edge(&carol_id), json!(1024));
+
+    backfill(&s);
+    assert_eq!(dimensions(&get(&me, "medium")), (1365, 1024));
+    assert_eq!(get(&me, "small"), sm, "small is kept");
+    assert_eq!(get(&me, "large"), l, "large is kept");
+    assert_eq!(edge(&me), json!(1024));
+    assert_eq!(
+        alice.profile_image_status("me").unwrap()["public"]["version"],
+        version + 1
+    );
+    let hashes = s.json(&format!(
+        "SELECT to_jsonb(c.sha256s) FROM profile_images p JOIN image_checks c ON c.id=p.check_id WHERE p.account_id='{me}' AND p.kind='public'"
+    ));
+    assert_eq!(
+        hashes[1].as_str().unwrap(),
+        format!("{:x}", sha2_digest(&get(&me, "medium")))
+    );
+    assert_eq!(get(&carol_id, "medium"), current);
+
+    // A medium below its large one's short edge (≤ 1024) is made as large as that allows.
+    alice
+        .set_profile_image_sizes(
+            "public",
+            &sm,
+            &picture(640, 480, GREEN),
+            &picture(800, 600, GREEN),
+        )
+        .unwrap();
+    assert_eq!(edge(&me), json!(null));
+    backfill(&s);
+    assert_eq!(
+        dimensions(&get(&me, "medium")),
+        (800, 600),
+        "never upscaled"
+    );
+    assert_eq!(edge(&me), json!(600));
+    // Nothing is picked up again.
+    let version = alice.profile_image_status("me").unwrap()["public"]["version"].clone();
+    backfill(&s);
+    assert_eq!(
+        alice.profile_image_status("me").unwrap()["public"]["version"],
+        version
+    );
 }

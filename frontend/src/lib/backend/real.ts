@@ -26,6 +26,7 @@ import { savedVoiceTranscript } from "../voice-transcripts";
 import { isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
+import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
 import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { GroupBackend, GroupPhoto } from "./types";
@@ -98,7 +99,12 @@ export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBu
   if (!worker) return Promise.reject(new Error("core_not_started"));
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
-    waiting.set(id, { resolve: resolve as (v: unknown) => void, reject, dispatch });
+    // Signed in on a new device: offer to bring the chat history (docs/specs/chat-history.md).
+    const done = (value: unknown) => {
+      if (NEW_DEVICE_OPS.has(op) && (value as { signed_in?: boolean } | null)?.signed_in) historySetupDue();
+      resolve(value as T);
+    };
+    waiting.set(id, { resolve: done, reject, dispatch });
     worker!.postMessage({ id, op, args, bytes, cancellable: !!(dispatch?.signal || dispatch?.onStart), apiUrl: API_URL, testAccount: TEST_ACCOUNT }, bytes ? [bytes] : []);
   });
 }
@@ -1880,6 +1886,7 @@ const realBackend: Backend = {
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   get privacy() { return privacy; },
   get security() { return security; },
+  get history() { return session.phase === "signed_in" && !session.status?.anonymous ? history : undefined; },
   get appLockPin() { return appLockPin; },
   contacts: {
     async setBackground(id, file) {
@@ -2698,6 +2705,62 @@ async function signedOutElsewhere() {
   await wipeDevice();
   location.assign("/?signed-out=elsewhere");
 }
+/** Device-owned chat history through the core (docs/specs/chat-history.md). */
+interface CoreBackupStatus {
+  backup: { size: number; published_at: string; with_media?: boolean; total_bytes?: number; media?: { count: number; bytes: number } } | null;
+  local_at: number | null; has_key: boolean; cloud_on: boolean; limits: { messages: number; media: number };
+}
+const backupStatus = (s: CoreBackupStatus): import("./types").HistoryBackupStatus => ({
+  cloud: s.backup ? { at: Date.parse(s.backup.published_at), bytes: s.backup.total_bytes ?? s.backup.size, media: s.backup.media } : null,
+  cloudOn: s.cloud_on || !!s.backup, localAt: s.local_at ?? null, hasKey: s.has_key, limit: s.limits.messages,
+  withMedia: !!s.backup?.with_media, mediaLimit: s.limits.media,
+});
+type CoreTransfer = { status: string; code?: string; messages?: number };
+function ownTransfer(t: CoreTransfer): import("./types").OwnHistoryTransfer {
+  if (t.status === "requested" || t.status === "approved") return { status: "requested", code: t.code ?? "" };
+  if (t.status === "declined") return { status: "declined", code: t.code ?? "" };
+  if (t.status === "complete" || t.status === "imported") return { status: "complete", messages: t.messages ?? 0 };
+  return { status: t.status === "expired" ? "expired" : "none" };
+}
+const history: import("./types").HistoryBackend = {
+  status: async () => backupStatus(await core<CoreBackupStatus>("chat_backup_status")),
+  recoveryKey: (create) => core<{ key: string; created: boolean }>("chat_backup_key", { create }),
+  async backupFile() {
+    const bytes = await core<ArrayBuffer>("chat_backup_file");
+    return new Blob([bytes], { type: "application/octet-stream" });
+  },
+  async backupSaved() {
+    await core("chat_backup_saved");
+    return history.status();
+  },
+  async cloudUpload(withMedia) {
+    // A browser adds no files of its own (it keeps photo previews only); the backup keeps the
+    // photos and files the apps added.
+    await core("chat_backup_upload", withMedia === undefined ? {} : { with_media: withMedia });
+    return history.status();
+  },
+  async cloudOff() {
+    await core("chat_backup_cloud_off");
+    return history.status();
+  },
+  async restoreFile(file, key) {
+    return (await core<{ restored: number }>("chat_backup_restore", { key: key.trim() }, await file.arrayBuffer())).restored;
+  },
+  async restoreCloud(key) {
+    return (await core<{ restored: number }>("chat_backup_restore_cloud", { key: key.trim() })).restored;
+  },
+  async transferRequests() {
+    const list = await core<{ id: string; platform: string; code: string; created_at: string }[]>("history_transfer_requests");
+    return list.map((r) => ({ id: r.id, platform: r.platform, code: r.code, createdAt: Date.parse(r.created_at) }));
+  },
+  approveTransfer: async (id) => { await core("history_transfer_approve", { id }); },
+  declineTransfer: async (id) => { await core("history_transfer_decline", { id }); },
+  requestTransfer: async () => ownTransfer(await core<CoreTransfer>("history_transfer_request")),
+  // The worker commits the import, then tells the server it may delete the transfer.
+  transferStatus: async () => ownTransfer(await core<CoreTransfer>("history_transfer_import")),
+  cancelTransfer: async () => { await core("history_transfer_cancel"); },
+};
+
 let securityPasskey: Options | null = null;
 /** Settings → Security through the core (docs/specs/account-security.md). */
 const security: NonNullable<Backend["security"]> = {

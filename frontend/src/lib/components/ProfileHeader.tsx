@@ -362,7 +362,9 @@ export default function ProfileHeader(props: Props) {
   const ownHandle = own && person ? usernameOf(person) : "";
   // People without a photo show the generated avatar of their identity; an own profile before
   // this device has an identity the generic person glyph (never a fixture picture).
-  // The profile circle loads the medium size (≈640 px; docs/specs/profile-images.md "Sizes").
+  // The profile circle loads the medium size (≈1024 px; docs/specs/profile-images.md "Sizes").
+  // A pinch-out on the circle or the background opens them like a tap (lib/pinch-navigation.ts
+  // `data-pinch-open`), and the viewer carries the pinch on as zoom (ProfileZoomImage).
   const medium = useAvatarSrc(person, "medium");
   const photo = contact ? photoUrl(contact.photoId) : person ? medium || undefined : undefined;
   const first = name.split(" ")[0];
@@ -394,7 +396,7 @@ export default function ProfileHeader(props: Props) {
       ) : null}
       {background?.ai ? <AiLabel compact className="header-ai" /> : null}
       {onEditBackground ? (
-        <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label={props.mediaEditable === false ? "View profile background" : "Change background"} title={props.mediaEditable === false ? "View profile background" : "Change background"} data-component="ProfileHeader" />
+        <button type="button" className="header-bg-edit" data-pinch-open onClick={onEditBackground} aria-label={props.mediaEditable === false ? "View profile background" : "Change background"} title={props.mediaEditable === false ? "View profile background" : "Change background"} data-component="ProfileHeader" />
       ) : null}
       {onEditBackground && badges ? <span className="edit-badge bg-badge" aria-hidden="true" data-edit-badge="background" data-component="ProfileHeader"><UploadIcon /></span> : null}
       <div className="portrait-wrap" data-component="ProfileHeader">
@@ -415,7 +417,7 @@ export default function ProfileHeader(props: Props) {
         )}
         {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
         {onEditPicture ? (
-          <button type="button" className="portrait-edit" onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} title={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} data-component="ProfileHeader" />
+          <button type="button" className="portrait-edit" data-pinch-open onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} title={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} data-component="ProfileHeader" />
         ) : null}
         {onEditPicture && badges ? <span className="edit-badge portrait-badge" aria-hidden="true" data-edit-badge="picture" data-component="ProfileHeader"><UploadIcon /></span> : null}
         {props.dummy ? <DummyLabel overlay /> : null}

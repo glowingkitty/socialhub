@@ -171,7 +171,7 @@ impl<T: Transport> Client<T> {
         }
     }
 
-    /// Check and save a profile picture in the three sizes (small ≈160, medium ≈640, large
+    /// Check and save a profile picture in the three sizes (small ≈160, medium ≈1024, large
     /// ≈2048 px), all already processed on the device. A rejected picture fails with the
     /// server's reason (`422: image_no_face`, `image_ai_generated`, `image_explicit`, …).
     pub fn set_profile_image_sizes(
@@ -286,8 +286,11 @@ impl<T: Transport> Client<T> {
         if r["previous"] == true && valid_private_image(&replaced) {
             self.store_private_field("previous_image", replaced)?;
         }
-        let image = json!({"check_id":check_id,
+        let mut image = json!({"check_id":check_id,
             "thumb":manifests[0], "medium":manifests[1], "large":manifests[2]});
+        if let Some(edge) = crate::profile_image_backfill::current_medium_edge(medium, large) {
+            image["medium_edge"] = json!(edge);
+        }
         self.store_private_image(image)?;
         // The QR photo is cut from the medium size (larger than the QR photo; a legacy
         // picture's ≈480 px thumb is too).

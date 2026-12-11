@@ -327,15 +327,16 @@ fn a_new_device_receives_history_and_media_from_an_existing_one() {
         started["id"]
     );
 
-    // The old phone serves the history and the file in the background.
-    let history = ok(&mut ari, "history_requests", json!({}));
-    let request = history.as_array().unwrap()[0].clone();
-    let exported = ok(
+    // History moves only after the user approves it on the old phone (docs/specs/chat-history.md).
+    let asked = ok(&mut phone, "history_transfer_request", json!({}));
+    let waiting = ok(&mut ari, "history_transfer_requests", json!({}));
+    assert_eq!(waiting[0]["code"], asked["code"], "{waiting}");
+    ok(
         &mut ari,
-        "history_export",
-        json!({"request":request["request"],"to_device":request["from_device"]}),
+        "history_transfer_approve",
+        json!({"id":asked["id"]}),
     );
-    assert!(exported["chats"].as_u64().unwrap() >= 1, "{exported}");
+    // The file comes from the old phone's storage in the background.
     for ask in ok(&mut ari, "media_requests", json!({}))
         .as_array()
         .unwrap()
@@ -347,12 +348,13 @@ fn a_new_device_receives_history_and_media_from_an_existing_one() {
         )
         .unwrap();
     }
-    let imported = ok(&mut phone, "history_import", json!({}));
-    assert_eq!(imported["done"], true, "{imported}");
+    let imported = ok(&mut phone, "history_transfer_import", json!({}));
+    assert_eq!(imported["status"], "imported", "{imported}");
+    ok(&mut phone, "history_transfer_complete", json!({}));
     ok(&mut phone, "media_refills_apply", json!({}));
     let status = ok(&mut phone, "media_transfer_status", json!({"have":[]}));
     assert_eq!(status["received"], 1, "{status}");
-    assert_eq!(status["history"], "received", "{status}");
+    assert_eq!(status["history"], "transfer", "{status}");
     assert_eq!(status["active"], false, "{status}");
     assert_eq!(phone.chat_media(&chat, &message, 0, "full").unwrap(), bytes);
     let items = ok(&mut phone, "media_items", json!({"chat":chat}));

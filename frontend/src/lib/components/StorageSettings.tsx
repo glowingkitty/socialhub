@@ -30,7 +30,7 @@ export default function StorageSettings({ usage, unavailable, onDeleteFile, onDe
     <section className="storage-settings storage" aria-labelledby="storage-title" data-component="StorageSettings">
       <h3 id="storage-title" data-component="StorageSettings">Storage in this browser</h3>
       <p className="note" data-component="StorageSettings">
-        Photos are kept here, encrypted, so they open at once. Videos, voice messages and files aren’t kept: they load when you open them.
+        Photo previews are kept here, encrypted, so chats open at once. Full-size photos, videos, voice messages and files aren’t kept: they load when you open them.
       </p>
       {unavailable ? (
         <p className="note" role="status" data-component="StorageSettings">This browser doesn’t allow keeping media. Photos load from the server each time.</p>

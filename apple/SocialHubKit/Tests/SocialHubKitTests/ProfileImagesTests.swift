@@ -431,9 +431,9 @@ final class ProfileImagesTests: XCTestCase {
     // MARK: Sizes (docs/specs/profile-images.md "Sizes"; web tests/unit/profile-picture-sizes.spec.ts)
 
     func testThreeSizesByShortEdgeAndLargeByLongEdgeNeverUpscaled() {
-        XCTAssertEqual(ProfileImageSize.allCases.map(\.edge), [160, 640, 2048])
+        XCTAssertEqual(ProfileImageSize.allCases.map(\.edge), [160, 1024, 2048])
         XCTAssertEqual(ProfileImageLimits.pictureSize(width: 3024, height: 4032, size: .small), PixelSize(width: 160, height: 213))
-        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 3024, height: 4032, size: .medium), PixelSize(width: 640, height: 853))
+        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 3024, height: 4032, size: .medium), PixelSize(width: 1024, height: 1365))
         XCTAssertEqual(ProfileImageLimits.pictureSize(width: 3024, height: 4032, size: .large), PixelSize(width: 1536, height: 2048))
         XCTAssertEqual(ProfileImageLimits.pictureSize(width: 4000, height: 2250, size: .small), PixelSize(width: 284, height: 160))
         XCTAssertEqual(ProfileImageLimits.pictureSize(width: 4000, height: 2250, size: .large), PixelSize(width: 2048, height: 1152))
@@ -448,6 +448,7 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(ProfileImageSize.forAvatar(points: 53, scale: 3), .small)
         XCTAssertEqual(ProfileImageSize.forAvatar(points: 96, scale: 2), .medium)
         XCTAssertEqual(ProfileImageSize.forAvatar(points: 170, scale: 3), .medium, "the profile circle")
+        XCTAssertEqual(ProfileImageSize.forAvatar(points: 420, scale: 2), .medium, "an iPad or Mac People grid tile")
         XCTAssertEqual(ProfileImageSize.forAvatar(points: 390, scale: 3), .large, "full screen")
     }
 
