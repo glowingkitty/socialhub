@@ -1,4 +1,5 @@
 import { landscapePicture, portraitPicture } from "./profile-image-preview";
+import { signupProgress } from "#lib/signup-steps";
 
 const fire = (detail: string) => () => document.dispatchEvent(new CustomEvent("preview-action", { detail }));
 const callbacks = {
@@ -15,7 +16,7 @@ export default { kind: "private", state: { step: "empty" }, ...callbacks, ...nam
 export const variants = {
   privateNamed: { name: "Christopher" },
   /** After signing up as a guest: the name entered then is kept and editable. */
-  privateFromGuest: { name: "Marco", step: { index: 1, total: 4 } },
+  privateFromGuest: { name: "Marco", step: signupProgress("private") },
   privateNameMissing: { nameError: "Add the name you introduce yourself with." },
   privateSaving: { name: "Christopher", saving: true },
   privateCropping: { name: "Christopher", state: { step: "cropping", preview: portraitPicture, point: { x: 0.5, y: 0.5, zoom: 1 }, fresh: true } },
