@@ -32,6 +32,48 @@ interface Props {
 
 const SHOWN = 4;
 
+/** Play only permitted, non-expiring videos while their chat bubble is in view. */
+function InlineVideo({ chat, message, index }: { chat: Conversation; message: Message; index: number }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const source = visible ? chatMediaUrl(chat, message, index, "full").url : undefined;
+
+  useEffect(() => {
+    const node = box.current;
+    const reducedData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (!node || reducedData) return;
+    let inView = false;
+    const update = () => setVisible(inView && document.visibilityState === "visible");
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = (entry?.intersectionRatio ?? 0) >= 0.5;
+      update();
+    }, { threshold: 0.5 });
+    observer.observe(node);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const player = video.current;
+    if (!source || !player) return;
+    void player.play().catch(() => undefined);
+    return () => { player.pause(); };
+  }, [source]);
+
+  return (
+    <span ref={box} className="cm-inline-video" aria-hidden="true">
+      {source ? <video ref={video} src={source} muted loop playsInline
+        onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        className={playing ? "playing" : undefined} /> : null}
+    </span>
+  );
+}
+
 function Tile({ chat, message, index, position, total, onOpen, more }: { chat: Conversation; message: Message; index: number; position: number; total: number; onOpen: () => void; more: number }) {
   const item = message.media![index];
   const image = useRef<HTMLImageElement>(null);
@@ -97,6 +139,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
       ) : null}
       {item.kind === "video" ? (
         <>
+          {!message.expiry && !message.upload && thumb.state !== "failed" ? <InlineVideo chat={chat} message={message} index={index} /> : null}
           <span className="cm-play" aria-hidden="true" data-component="ChatMediaGrid">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
           </span>

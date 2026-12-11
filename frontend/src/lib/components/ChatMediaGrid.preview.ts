@@ -15,6 +15,7 @@ const onOpen = (index: number) => document.dispatchEvent(new CustomEvent("previe
 const landscape = item("image", 1600, 1200, "#ae5136", "#f2dfd2");
 const portrait = item("image", 900, 1600, "#167b80", "#d0ece8");
 const video = item("video", 1920, 1080, "#6b5ca5", "#eddbf4", 42);
+const inline = { ...video, local: { ...video.local, full: new URL("../../../tests/fixtures/video/h264.mp4", import.meta.url).href } };
 const six = [landscape, portrait, video, item("image", 1200, 1200, "#3f7d4e", "#d8ecd9"), item("image", 1400, 900, "#2f5d8a", "#d6e4f2"), item("image", 800, 1000, "#b4476e", "#f4d6e1")];
 const loading: ChatMedia = { kind: "image", width: 1600, height: 1200, blur: picture(20, 15, "#ae5136", "#f2dfd2"), stored: { thumb: "missing-thumb", feed: "missing-feed", full: "missing-full" } };
 
@@ -30,6 +31,7 @@ export default { chat, message: message([landscape]), onOpen };
 export const variants = {
   portrait: { chat, message: message([portrait]), onOpen },
   video: { chat, message: message([video]), onOpen },
+  inlineVideo: { chat, message: message([inline]), onOpen },
   three: { chat, message: message(six.slice(0, 3)), onOpen },
   six: { chat, message: message(six), onOpen },
   loading: { chat, message: message([loading]), onOpen },

@@ -10,6 +10,9 @@ export default async function steps(page, { caption, checkpoint }) {
   await composer.getByRole("textbox", { name: "Caption" }).fill("A short video from the walk.");
   await composer.getByRole("button", { name: "Send", exact: true }).click();
   const tile = messages.getByRole("button", { name: /^Open video/ }).and(messages.locator(".cm-tile[data-state=ready]"));
+  await tile.last().locator(".cm-inline-video video.playing").waitFor();
+  caption("The video starts playing silently inside the chat bubble.");
+  await checkpoint("inline-playing");
   await tile.last().click();
 
   const viewer = page.getByRole("dialog", { name: "Fullscreen chat media" });
