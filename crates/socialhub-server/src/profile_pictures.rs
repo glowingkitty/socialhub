@@ -658,7 +658,7 @@ async fn set_visibility(
         let rendition = crate::moderation::rendition(&bytes)
             .ok_or_else(|| ApiError::invalid("invalid_image"))?;
         let images = vec![rendition];
-        let csam = crate::csam::check(&s.settings.csam, &images).await;
+        let csam = crate::csam::check_recorded(&s, &images).await;
         if csam.matched {
             crate::csam::handle_match(
                 &s,
@@ -667,7 +667,6 @@ async fn set_visibility(
                     context: "private_profile_image",
                     reference: &id,
                 },
-                &images,
                 &csam,
             )
             .await?;
@@ -679,13 +678,7 @@ async fn set_visibility(
             return Err(ApiError::new(422, "image_not_allowed"));
         }
         if csam.unavailable {
-            crate::provider_health::failed(
-                &s,
-                "csam",
-                "unavailable",
-                "a hash provider gave no answer",
-            )
-            .await;
+            // check_recorded already marked the provider as failing for the admin.
             return Err(ApiError::new(503, "image_check_unavailable"));
         }
         s.objects.put(&past_key(&id), &bytes).await?;

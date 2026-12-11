@@ -294,7 +294,7 @@ fn past_private_pictures_stay_encrypted_until_revealed() {
     // A reveal must be the checked bytes.
     let r = set(&mut alice, "private", &sizes([30, 200, 120], SKIN));
     let second = r["retired"].as_str().unwrap().to_owned();
-    let wrong = socialhub_client_core::encoded(&picture(1600, 1600, [1, 2, 3], SKIN, 0.2));
+    let wrong = socialhub_client_core::encoded(picture(1600, 1600, [1, 2, 3], SKIN, 0.2));
     fail(
         put(
             &mut alice,
