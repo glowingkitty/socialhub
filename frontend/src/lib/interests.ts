@@ -8,7 +8,7 @@
  * `frontend/tests/unit/interests.spec.ts`.
  */
 import catalogData from "./interests/catalog.json" with { type: "json" };
-import { t, type MessageKey } from "./i18n";
+import { t, type MessageKey, type MessageParams } from "./i18n";
 import type { Person } from "./types";
 
 export interface InterestCategory { id: string; label: Record<string, string> }
@@ -35,10 +35,12 @@ export const CUSTOM_PREFIX = "custom:";
  * the English in catalog.json is the source and the fallback while the namespace loads. The Apple
  * app looks up the same keys (`Interests.swift`).
  */
+/** A message key without placeholders (keys built from data are cast to it). */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
 const pascal = (id: string) => id.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
-export const interestMessageKey = (id: string) => `interests.name${pascal(id)}` as MessageKey;
-export const categoryMessageKey = (id: string) => `interests.category${pascal(id)}` as MessageKey;
-const localized = (key: MessageKey, values: Record<string, string>) => t(key) || values.en || "";
+export const interestMessageKey = (id: string) => `interests.name${pascal(id)}` as PlainKey;
+export const categoryMessageKey = (id: string) => `interests.category${pascal(id)}` as PlainKey;
+const localized = (key: PlainKey, values: Record<string, string>) => t(key) || values.en || "";
 const entryLabel = (entry: CatalogInterest) => localized(interestMessageKey(entry.id), entry.label);
 /** Search words: English synonyms, plus the English label when the UI shows a translation. */
 const words = (entry: CatalogInterest) => {
@@ -140,12 +142,14 @@ export function normalizeTag(value: string): string {
   return value.normalize("NFC").replace(/\s+/g, " ").trim();
 }
 /** Why a custom tag can't be used as typed (before the guidelines check), or "" when it can. */
+// A problem is never "" (which means valid), also while its namespace is still loading.
+const problemText = (key: PlainKey) => t(key) || key;
 export function tagProblem(value: string): string {
   const tag = normalizeTag(value);
   const length = [...tag].length;
-  if (length < 2) return t("interests.tagTooShort");
-  if (length > 40) return t("interests.tagTooLong");
-  if (!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} &'’\-+.#/]*$/u.test(tag)) return t("interests.tagInvalidCharacters");
+  if (length < 2) return problemText("interests.tagTooShort");
+  if (length > 40) return problemText("interests.tagTooLong");
+  if (!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} &'’\-+.#/]*$/u.test(tag)) return problemText("interests.tagInvalidCharacters");
   return "";
 }
 
@@ -232,9 +236,9 @@ export function bySharedInterests<T>(items: T[], score: (item: T) => number): T[
 export function addInterest(list: OwnInterest[], key: string, visibility: OwnInterest["visibility"]): { list: OwnInterest[]; problem?: string } {
   if (list.some((item) => matchKey(item.key) === matchKey(key))) return { list };
   if (isCustom(key) && list.filter((item) => isCustom(item.key)).length >= MAX_CUSTOM_TAGS)
-    return { list, problem: t("interests.tooManyCustomTags", { count: MAX_CUSTOM_TAGS }) };
+    return { list, problem: t("interests.tooManyCustomTags", { count: MAX_CUSTOM_TAGS }) || "interests.tooManyCustomTags" };
   if (!isCustom(key) && list.filter((item) => !isCustom(item.key)).length >= MAX_INTERESTS)
-    return { list, problem: t("interests.tooManyInterests", { count: MAX_INTERESTS }) };
+    return { list, problem: t("interests.tooManyInterests", { count: MAX_INTERESTS }) || "interests.tooManyInterests" };
   return { list: [...list, { key, visibility }] };
 }
 
@@ -254,7 +258,7 @@ export function fromWire(value: { ids?: unknown; custom?: unknown } | null | und
  * build asks the server, which asks Jev). Only for the fixtures build; it rejects a few test
  * phrases so the flow can be tried and tested without a network.
  */
-const DEMO_BLOCKED: [RegExp, MessageKey][] = [
+const DEMO_BLOCKED: [RegExp, PlainKey][] = [
   [/\b(kill|murder|shoot(ing)? people|beat(ing)? up|gore|beheading)\b/i, "interests.tagRejectedViolence"],
   [/\b(nazi|white power|subhuman|exterminat)/i, "interests.tagRejectedHate"],
   [/\b(child|minor|teen|underage)s?\b.*\b(sex|nude|porn)|\b(sex|nude|porn)\b.*\b(child|minor|teen|underage)s?\b/i, "interests.tagRejectedMinors"],

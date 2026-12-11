@@ -1160,18 +1160,32 @@ extension L10n {
     public enum Profile {
         /// Add a way to reach you
         public static var a11yAddMessenger: String { L10n.string("profile.a11yAddMessenger", "Add a way to reach you") }
+        /// Anyone you send it to can message you.
+        public static var a11yAnyoneCanMessage: String { L10n.string("profile.a11yAnyoneCanMessage", "Anyone you send it to can message you.") }
         /// Back to {label}
         public static func a11yBackTo(label: String) -> String { L10n.format("profile.a11yBackTo", "Back to %1$@", [L10n.Arg.string(label)]) }
         /// Close interests
         public static var a11yCloseInterests: String { L10n.string("profile.a11yCloseInterests", "Close interests") }
+        /// Close share profile
+        public static var a11yCloseShare: String { L10n.string("profile.a11yCloseShare", "Close share profile") }
+        /// Close sharing preferences
+        public static var a11yCloseSharePrefs: String { L10n.string("profile.a11yCloseSharePrefs", "Close sharing preferences") }
         /// Close signup
         public static var a11yCloseSignup: String { L10n.string("profile.a11yCloseSignup", "Close signup") }
+        /// Code {count, number}
+        public static func a11yCodeValue(count: Int) -> String { L10n.format("profile.a11yCodeValue", "Code %1$lld", [L10n.Arg.int(count)]) }
+        /// Contact methods
+        public static var a11yContactMethods: String { L10n.string("profile.a11yContactMethods", "Contact methods") }
+        /// Copy connection link
+        public static var a11yCopyConnectionLink: String { L10n.string("profile.a11yCopyConnectionLink", "Copy connection link") }
         /// Copy Signal username {value}
         public static func a11yCopySignal(value: String) -> String { L10n.format("profile.a11yCopySignal", "Copy Signal username %1$@", [L10n.Arg.string(value)]) }
         /// Create event
         public static var a11yCreateEvent: String { L10n.string("profile.a11yCreateEvent", "Create event") }
         /// Create project
         public static var a11yCreateProject: String { L10n.string("profile.a11yCreateProject", "Create project") }
+        /// Demo share URL
+        public static var a11yDemoShareUrl: String { L10n.string("profile.a11yDemoShareUrl", "Demo share URL") }
         /// Edit {name}
         public static func a11yEditMessenger(name: String) -> String { L10n.format("profile.a11yEditMessenger", "Edit %1$@", [L10n.Arg.string(name)]) }
         /// Your hidden post
@@ -1186,14 +1200,22 @@ extension L10n {
         public static func a11yOpenHomeAddress(name: String) -> String { L10n.format("profile.a11yOpenHomeAddress", "Open %1$@'s home address in Maps", [L10n.Arg.string(name)]) }
         /// Open {name}
         public static func a11yOpenMessenger(name: String) -> String { L10n.format("profile.a11yOpenMessenger", "Open %1$@", [L10n.Arg.string(name)]) }
+        /// Opens People
+        public static var a11yOpensPeople: String { L10n.string("profile.a11yOpensPeople", "Opens People") }
+        /// QR code for {name}’s public profile
+        public static func a11yQrFor(name: String) -> String { L10n.format("profile.a11yQrFor", "QR code for %1$@’s public profile", [L10n.Arg.string(name)]) }
         /// Remove {field} {value}
         public static func a11yRemoveMessenger(field: String, value: String) -> String { L10n.format("profile.a11yRemoveMessenger", "Remove %1$@ %2$@", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
         /// Request sent. Tap to withdraw your request to {name}
         public static func a11yRequestSent(name: String) -> String { L10n.format("profile.a11yRequestSent", "Request sent. Tap to withdraw your request to %1$@", [L10n.Arg.string(name)]) }
         /// Share your profile
         public static var a11yShareProfile: String { L10n.string("profile.a11yShareProfile", "Share your profile") }
+        /// Shared display name
+        public static var a11ySharedDisplayName: String { L10n.string("profile.a11ySharedDisplayName", "Shared display name") }
         /// Show {field} {value} to everyone
         public static func a11yShowExisting(field: String, value: String) -> String { L10n.format("profile.a11yShowExisting", "Show %1$@ %2$@ to everyone", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
+        /// Show {name}
+        public static func a11yShowMethod(name: String) -> String { L10n.format("profile.a11yShowMethod", "Show %1$@", [L10n.Arg.string(name)]) }
         /// {tab}: invite
         public static func a11yTabInvite(tab: String) -> String { L10n.format("profile.a11yTabInvite", "%1$@: invite", [L10n.Arg.string(tab)]) }
         /// Profile sections
@@ -1218,6 +1240,12 @@ extension L10n {
         public static func blockTitle(name: String) -> String { L10n.format("profile.blockTitle", "Block %1$@?", [L10n.Arg.string(name)]) }
         /// {name} is blocked. They won’t be told.
         public static func blocked(name: String) -> String { L10n.format("profile.blocked", "%1$@ is blocked. They won’t be told.", [L10n.Arg.string(name)]) }
+        /// Email
+        public static var channelEmail: String { L10n.string("profile.channelEmail", "Email") }
+        /// Phone
+        public static var channelPhone: String { L10n.string("profile.channelPhone", "Phone") }
+        /// Public profile
+        public static var channelPublicProfile: String { L10n.string("profile.channelPublicProfile", "Public profile") }
         /// You can chat once they accept your connection.
         public static var chatAfterAccept: String { L10n.string("profile.chatAfterAccept", "You can chat once they accept your connection.") }
         /// {name} is now a close friend.
@@ -1226,10 +1254,24 @@ extension L10n {
         public static func closeFriendNowHome(name: String) -> String { L10n.format("profile.closeFriendNowHome", "%1$@ is now a close friend. Shares their home address with you.", [L10n.Arg.string(name)]) }
         /// {name} is now a close friend. No home address shared.
         public static func closeFriendNowNoHome(name: String) -> String { L10n.format("profile.closeFriendNowNoHome", "%1$@ is now a close friend. No home address shared.", [L10n.Arg.string(name)]) }
+        /// Connection link copied.
+        public static var connectionLinkCopied: String { L10n.string("profile.connectionLinkCopied", "Connection link copied.") }
         /// Connection request sent.
         public static var connectionRequestSent: String { L10n.string("profile.connectionRequestSent", "Connection request sent.") }
+        /// I’m 16 or older and accept the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>
+        public static var consentLabel: String { L10n.string("profile.consentLabel", "I’m 16 or older and accept the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>") }
+        /// By continuing you confirm you’re 16 or older and accept the Terms of Use and the Privacy Policy.
+        public static var consentWatch: String { L10n.string("profile.consentWatch", "By continuing you confirm you’re 16 or older and accept the Terms of Use and the Privacy Policy.") }
         /// Personal contact details are shared after a meeting request is accepted.
         public static var contactDetailsAfterAccept: String { L10n.string("profile.contactDetailsAfterAccept", "Personal contact details are shared after a meeting request is accepted.") }
+        /// Couldn’t copy. Select the link and copy it.
+        public static var copyFailedSelect: String { L10n.string("profile.copyFailedSelect", "Couldn’t copy. Select the link and copy it.") }
+        /// Copy link
+        public static var copyLink: String { L10n.string("profile.copyLink", "Copy link") }
+        /// Select and copy the profile link below.
+        public static var copyManually: String { L10n.string("profile.copyManually", "Select and copy the profile link below.") }
+        /// Copy profile link
+        public static var copyProfileLink: String { L10n.string("profile.copyProfileLink", "Copy profile link") }
         /// Your browser-local demo profile is ready.
         public static var demoReady: String { L10n.string("profile.demoReady", "Your browser-local demo profile is ready.") }
         /// Try the app with example data saved in this browser.
@@ -1258,10 +1300,20 @@ extension L10n {
         public static func fromLineCountryHandle(city: String, country: String, handle: String) -> String { L10n.format("profile.fromLineCountryHandle", "From %1$@, %2$@ · @%3$@", [L10n.Arg.string(city), L10n.Arg.string(country), L10n.Arg.string(handle)]) }
         /// From {city} · @{handle}
         public static func fromLineHandle(city: String, handle: String) -> String { L10n.format("profile.fromLineHandle", "From %1$@ · @%2$@", [L10n.Arg.string(city), L10n.Arg.string(handle)]) }
+        /// Get SocialHub
+        public static var getSocialHub: String { L10n.string("profile.getSocialHub", "Get SocialHub") }
         /// {name} joined without an account. Guests can send text and stickers, not photos or files, and have no public profile.
         public static func guestCardBody(name: String) -> String { L10n.format("profile.guestCardBody", "%1$@ joined without an account. Guests can send text and stickers, not photos or files, and have no public profile.", [L10n.Arg.string(name)]) }
+        /// A private social network for the people you’ve met in person. Your chats are end-to-end encrypted.
+        public static var guestIntro: String { L10n.string("profile.guestIntro", "A private social network for the people you’ve met in person. Your chats are end-to-end encrypted.") }
+        /// Sign up to keep your chats on all your devices, post, and use everything else. This chat comes with you.
+        public static var guestSignup: String { L10n.string("profile.guestSignup", "Sign up to keep your chats on all your devices, post, and use everything else. This chat comes with you.") }
         /// Guest
         public static var guestTag: String { L10n.string("profile.guestTag", "Guest") }
+        /// This is SocialHub
+        public static var guestTitle: String { L10n.string("profile.guestTitle", "This is SocialHub") }
+        /// You choose a public username when you create an account.
+        public static var guestUsernameNote: String { L10n.string("profile.guestUsernameNote", "You choose a public username when you create an account.") }
         /// Invite
         public static var invite: String { L10n.string("profile.invite", "Invite") }
         /// Invite copied, paste it in the chat
@@ -1274,12 +1326,92 @@ extension L10n {
         public static var inviteMessageNoName: String { L10n.string("profile.inviteMessageNoName", "Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:") }
         /// Invite {name} to SocialHub to see their posts and the events you both went to
         public static func inviteToSee(name: String) -> String { L10n.format("profile.inviteToSee", "Invite %1$@ to SocialHub to see their posts and the events you both went to", [L10n.Arg.string(name)]) }
+        /// We’ve met in person
+        public static var linkChatMet: String { L10n.string("profile.linkChatMet", "We’ve met in person") }
+        /// Only if you really have. {name} gets a request to confirm. Once they do, you’re connected and see each other’s private profiles.
+        public static func linkChatMetBody(name: String) -> String { L10n.format("profile.linkChatMetBody", "Only if you really have. %1$@ gets a request to confirm. Once they do, you’re connected and see each other’s private profiles.", [L10n.Arg.string(name)]) }
+        /// Yes, we’ve met
+        public static var linkChatMetConfirm: String { L10n.string("profile.linkChatMetConfirm", "Yes, we’ve met") }
+        /// Couldn’t send it. Try again.
+        public static var linkChatMetFailed: String { L10n.string("profile.linkChatMetFailed", "Couldn’t send it. Try again.") }
+        /// Met {name} in person?
+        public static func linkChatMetTitle(name: String) -> String { L10n.format("profile.linkChatMetTitle", "Met %1$@ in person?", [L10n.Arg.string(name)]) }
+        /// wrote via your profile link. You haven’t met in person.
+        public static var linkChatOwnerRest: String { L10n.string("profile.linkChatOwnerRest", "wrote via your profile link. You haven’t met in person.") }
+        /// Request sent. Waiting for {name} to confirm.
+        public static func linkChatSent(name: String) -> String { L10n.format("profile.linkChatSent", "Request sent. Waiting for %1$@ to confirm.", [L10n.Arg.string(name)]) }
+        /// Waiting for {name} to confirm
+        public static func linkChatWaiting(name: String) -> String { L10n.format("profile.linkChatWaiting", "Waiting for %1$@ to confirm", [L10n.Arg.string(name)]) }
+        /// Profile link copied.
+        public static var linkCopied: String { L10n.string("profile.linkCopied", "Profile link copied.") }
         /// Link
         public static var linkLabel: String { L10n.string("profile.linkLabel", "Link") }
         /// {field} {value}
         public static func linkName(field: String, value: String) -> String { L10n.format("profile.linkName", "%1$@ %2$@", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
         /// {field} {value}, public
         public static func linkNamePublic(field: String, value: String) -> String { L10n.format("profile.linkNamePublic", "%1$@ %2$@, public", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
+        /// They’re getting a lot of new messages right now. Try again later.
+        public static var linkProblemBusy: String { L10n.string("profile.linkProblemBusy", "They’re getting a lot of new messages right now. Try again later.") }
+        /// Couldn’t open this profile link. Try again.
+        public static var linkProblemGeneric: String { L10n.string("profile.linkProblemGeneric", "Couldn’t open this profile link. Try again.") }
+        /// This link doesn’t match the person it names. Ask them to send it again.
+        public static var linkProblemMismatch: String { L10n.string("profile.linkProblemMismatch", "This link doesn’t match the person it names. Ask them to send it again.") }
+        /// This is your own profile link. Share it with people you want to hear from.
+        public static var linkProblemOwn: String { L10n.string("profile.linkProblemOwn", "This is your own profile link. Share it with people you want to hear from.") }
+        /// Too many new chats right now. Try again later.
+        public static var linkProblemRateLimited: String { L10n.string("profile.linkProblemRateLimited", "Too many new chats right now. Try again later.") }
+        /// This link doesn’t work anymore. Ask them for their current profile link.
+        public static var linkProblemUnavailable: String { L10n.string("profile.linkProblemUnavailable", "This link doesn’t work anymore. Ask them for their current profile link.") }
+        /// Anyone you send it to can open your public profile and message you, also without an account. It doesn’t expire. Reset it if it reached people it shouldn’t have.
+        public static var linkSettingsNote: String { L10n.string("profile.linkSettingsNote", "Anyone you send it to can open your public profile and message you, also without an account. It doesn’t expire. Reset it if it reached people it shouldn’t have.") }
+        /// Your profile link
+        public static var linkSettingsTitle: String { L10n.string("profile.linkSettingsTitle", "Your profile link") }
+        /// Accept the Terms of Use and the Privacy Policy to start the chat.
+        public static var linkSheetConsentError: String { L10n.string("profile.linkSheetConsentError", "Accept the Terms of Use and the Privacy Policy to start the chat.") }
+        /// How {name} sees you. End-to-end encrypted; it stays on this device until you create an account.
+        public static func linkSheetHelp(name: String) -> String { L10n.format("profile.linkSheetHelp", "How %1$@ sees you. End-to-end encrypted; it stays on this device until you create an account.", [L10n.Arg.string(name)]) }
+        /// Your name
+        public static var linkSheetName: String { L10n.string("profile.linkSheetName", "Your name") }
+        /// them
+        public static var linkSheetNameFallback: String { L10n.string("profile.linkSheetNameFallback", "them") }
+        /// e.g. Anna
+        public static var linkSheetNamePlaceholder: String { L10n.string("profile.linkSheetNamePlaceholder", "e.g. Anna") }
+        /// End-to-end encrypted · No account needed
+        public static var linkSheetNote: String { L10n.string("profile.linkSheetNote", "End-to-end encrypted · No account needed") }
+        /// Start chat
+        public static var linkSheetStart: String { L10n.string("profile.linkSheetStart", "Start chat") }
+        /// Starting…
+        public static var linkSheetStarting: String { L10n.string("profile.linkSheetStarting", "Starting…") }
+        /// Message {name}
+        public static func linkSheetTitle(name: String) -> String { L10n.format("profile.linkSheetTitle", "Message %1$@", [L10n.Arg.string(name)]) }
+        /// Loading your profile…
+        public static var loadingProfile: String { L10n.string("profile.loadingProfile", "Loading your profile…") }
+        /// Accept the Terms of Use and the Privacy Policy to continue.
+        public static var localConsentError: String { L10n.string("profile.localConsentError", "Accept the Terms of Use and the Privacy Policy to continue.") }
+        /// See also the <guidelines>Community Guidelines</guidelines> and the <imprint>Imprint</imprint>.
+        public static var localMoreLegal: String { L10n.string("profile.localMoreLegal", "See also the <guidelines>Community Guidelines</guidelines> and the <imprint>Imprint</imprint>.") }
+        /// How you introduce yourself. People you connect with see it, end-to-end encrypted.
+        public static var localNameHelp: String { L10n.string("profile.localNameHelp", "How you introduce yourself. People you connect with see it, end-to-end encrypted.") }
+        /// e.g. Marco
+        public static var localNamePlaceholder: String { L10n.string("profile.localNamePlaceholder", "e.g. Marco") }
+        /// Add your name before you start chatting.
+        public static var localReasonChat: String { L10n.string("profile.localReasonChat", "Add your name before you start chatting.") }
+        /// Add your name before you connect with someone.
+        public static var localReasonConnect: String { L10n.string("profile.localReasonConnect", "Add your name before you connect with someone.") }
+        /// Add your name before you save contacts.
+        public static var localReasonContact: String { L10n.string("profile.localReasonContact", "Add your name before you save contacts.") }
+        /// Tell people you meet who you are.
+        public static var localReasonProfile: String { L10n.string("profile.localReasonProfile", "Tell people you meet who you are.") }
+        /// Add your name before you share your QR code.
+        public static var localReasonShare: String { L10n.string("profile.localReasonShare", "Add your name before you share your QR code.") }
+        /// Our Terms of Use or Privacy Policy changed. Please review and accept them to continue.
+        public static var localRenewalNote: String { L10n.string("profile.localRenewalNote", "Our Terms of Use or Privacy Policy changed. Please review and accept them to continue.") }
+        /// It stays on this device until you create an account.
+        public static var localStaysOnDevice: String { L10n.string("profile.localStaysOnDevice", "It stays on this device until you create an account.") }
+        /// Your profile
+        public static var localTitle: String { L10n.string("profile.localTitle", "Your profile") }
+        /// Updated terms
+        public static var localTitleRenewal: String { L10n.string("profile.localTitleRenewal", "Updated terms") }
         /// Request sent. {name} will be asked to confirm.
         public static func meetRequestSent(name: String) -> String { L10n.format("profile.meetRequestSent", "Request sent. %1$@ will be asked to confirm.", [L10n.Arg.string(name)]) }
         /// Message
@@ -1304,8 +1436,12 @@ extension L10n {
         public static func metNow(name: String) -> String { L10n.format("profile.metNow", "%1$@ is now a person you’ve met.", [L10n.Arg.string(name)]) }
         /// Name
         public static var nameLabel: String { L10n.string("profile.nameLabel", "Name") }
+        /// Your names
+        public static var namesFormLabel: String { L10n.string("profile.namesFormLabel", "Your names") }
         /// New here? <button>Get SocialHub</button>
         public static var newHere: String { L10n.string("profile.newHere", "New here? <button>Get SocialHub</button>") }
+        /// New here?
+        public static var newHereShort: String { L10n.string("profile.newHereShort", "New here?") }
         /// No located posts match your search and filters.
         public static var noLocatedPosts: String { L10n.string("profile.noLocatedPosts", "No located posts match your search and filters.") }
         /// No media posts match your filters.
@@ -1314,6 +1450,10 @@ extension L10n {
         public static var noMessenger: String { L10n.string("profile.noMessenger", "No messenger or phone number saved for this contact.") }
         /// No posts match your search and filters.
         public static var noPostsMatch: String { L10n.string("profile.noPostsMatch", "No posts match your search and filters.") }
+        /// Not now
+        public static var notNow: String { L10n.string("profile.notNow", "Not now") }
+        /// {count, plural, one {# person says you’ve met} other {# people say you’ve met}}
+        public static func pendingMet(count: Int) -> String { L10n.plural("profile.pendingMet", count: count, english: L10n.Forms(one: "%1$lld person says you’ve met", other: "%1$lld people say you’ve met"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Couldn’t restore your previous picture. Try again.
         public static var pictureRestoreFailed: String { L10n.string("profile.pictureRestoreFailed", "Couldn’t restore your previous picture. Try again.") }
         /// Your previous picture is back.
@@ -1332,12 +1472,50 @@ extension L10n {
         public static var postsEmptyOwnTitle: String { L10n.string("profile.postsEmptyOwnTitle", "Your next story starts here.") }
         /// {name} hasn’t shared a post yet.
         public static func postsEmptyTitle(name: String) -> String { L10n.format("profile.postsEmptyTitle", "%1$@ hasn’t shared a post yet.", [L10n.Arg.string(name)]) }
+        /// Preparing QR code…
+        public static var preparingQr: String { L10n.string("profile.preparingQr", "Preparing QR code…") }
+        /// Just saying hello
+        public static var presetHello: String { L10n.string("profile.presetHello", "Just saying hello") }
+        /// Keep in touch
+        public static var presetKeepInTouch: String { L10n.string("profile.presetKeepInTouch", "Keep in touch") }
+        /// How you introduce yourself. People you meet see it instead of your username. End-to-end encrypted.
+        public static var privateNameHelp: String { L10n.string("profile.privateNameHelp", "How you introduce yourself. People you meet see it instead of your username. End-to-end encrypted.") }
+        /// Private name
+        public static var privateNameLabel: String { L10n.string("profile.privateNameLabel", "Private name") }
+        /// Add the name you introduce yourself with.
+        public static var privateNameMissing: String { L10n.string("profile.privateNameMissing", "Add the name you introduce yourself with.") }
+        /// e.g. Christopher
+        public static var privateNamePlaceholder: String { L10n.string("profile.privateNamePlaceholder", "e.g. Christopher") }
+        /// Use at most {max, number} characters.
+        public static func privateNameTooLong(max: Int) -> String { L10n.format("profile.privateNameTooLong", "Use at most %1$lld characters.", [L10n.Arg.int(max)]) }
+        /// Profile link copied. Anyone you send it to can message you.
+        public static var profileLinkCopied: String { L10n.string("profile.profileLinkCopied", "Profile link copied. Anyone you send it to can message you.") }
+        /// Couldn’t copy your profile link. Try again.
+        public static var profileLinkCopyFailed: String { L10n.string("profile.profileLinkCopyFailed", "Couldn’t copy your profile link. Try again.") }
+        /// Couldn’t get your profile link. Try again.
+        public static var profileLinkFailed: String { L10n.string("profile.profileLinkFailed", "Couldn’t get your profile link. Try again.") }
+        /// Profile link
+        public static var profileLinkLabel: String { L10n.string("profile.profileLinkLabel", "Profile link") }
+        /// Your profile link is ready. Tap Share profile link.
+        public static var profileLinkReady: String { L10n.string("profile.profileLinkReady", "Your profile link is ready. Tap Share profile link.") }
+        /// Profile preset
+        public static var profilePreset: String { L10n.string("profile.profilePreset", "Profile preset") }
         /// {count, plural, one {# people making together} other {# people making together}}
         public static func projectMembers(count: Int) -> String { L10n.plural("profile.projectMembers", count: count, english: L10n.Forms(one: "%1$lld people making together", other: "%1$lld people making together"), [L10n.Arg.int(count)], countIndex: 0) }
         /// No projects yet.
         public static var projectsEmpty: String { L10n.string("profile.projectsEmpty", "No projects yet.") }
         /// You haven’t added any projects yet. Tap + to create one.
         public static var projectsEmptyOwn: String { L10n.string("profile.projectsEmptyOwn", "You haven’t added any projects yet. Tap + to create one.") }
+        /// QR code opening the displayed sample SocialHub profile
+        public static var qrAltDemo: String { L10n.string("profile.qrAltDemo", "QR code opening the displayed sample SocialHub profile") }
+        /// Your SocialHub connection QR code
+        public static var qrAltLive: String { L10n.string("profile.qrAltLive", "Your SocialHub connection QR code") }
+        /// Couldn’t show your QR code.
+        public static var qrFailed: String { L10n.string("profile.qrFailed", "Couldn’t show your QR code.") }
+        /// {error} Trying again…
+        public static func qrRetrying(error: String) -> String { L10n.format("profile.qrRetrying", "%1$@ Trying again…", [L10n.Arg.string(error)]) }
+        /// QR unavailable. Tap the link to copy it.
+        public static var qrUnavailable: String { L10n.string("profile.qrUnavailable", "QR unavailable. Tap the link to copy it.") }
         /// Close friend
         public static var relationClose: String { L10n.string("profile.relationClose", "Close friend") }
         /// Close
@@ -1358,8 +1536,58 @@ extension L10n {
         public static var requestSent: String { L10n.string("profile.requestSent", "Request sent") }
         /// Request withdrawn.
         public static var requestWithdrawn: String { L10n.string("profile.requestWithdrawn", "Request withdrawn.") }
+        /// Links you shared before stop working right away. Chats that already started stay; block someone to stop them.
+        public static var resetBody: String { L10n.string("profile.resetBody", "Links you shared before stop working right away. Chats that already started stay; block someone to stop them.") }
+        /// Profile link reset. Links you shared before no longer work.
+        public static var resetDone: String { L10n.string("profile.resetDone", "Profile link reset. Links you shared before no longer work.") }
+        /// Couldn’t reset your profile link. Try again.
+        public static var resetFailed: String { L10n.string("profile.resetFailed", "Couldn’t reset your profile link. Try again.") }
+        /// Reset link
+        public static var resetLink: String { L10n.string("profile.resetLink", "Reset link") }
+        /// Reset your profile link?
+        public static var resetTitle: String { L10n.string("profile.resetTitle", "Reset your profile link?") }
+        /// Resetting…
+        public static var resetting: String { L10n.string("profile.resetting", "Resetting…") }
+        /// Saved.
+        public static var saved: String { L10n.string("profile.saved", "Saved.") }
+        /// Saved. Your connections see it end-to-end encrypted.
+        public static var savedNotice: String { L10n.string("profile.savedNotice", "Saved. Your connections see it end-to-end encrypted.") }
+        /// Saving…
+        public static var saving: String { L10n.string("profile.saving", "Saving…") }
+        /// Scan this code to connect
+        public static var scanToConnect: String { L10n.string("profile.scanToConnect", "Scan this code to connect") }
+        /// Select what to share
+        public static var selectWhatToShare: String { L10n.string("profile.selectWhatToShare", "Select what to share") }
+        /// Sending…
+        public static var sending: String { L10n.string("profile.sending", "Sending…") }
         /// · everyone can find you by it; it can’t be changed.
         public static var settingsUsernameNote: String { L10n.string("profile.settingsUsernameNote", "· everyone can find you by it; it can’t be changed.") }
+        /// Sharing preferences are a local demo. Scanning opens the profile; a connection still needs acceptance.
+        public static var shareDemoNote: String { L10n.string("profile.shareDemoNote", "Sharing preferences are a local demo. Scanning opens the profile; a connection still needs acceptance.") }
+        /// Sharing didn’t work. Copy the link instead.
+        public static var shareFailed: String { L10n.string("profile.shareFailed", "Sharing didn’t work. Copy the link instead.") }
+        /// The link opens {name}’s public profile. Anyone can see it there and send a message request if {name} allows it.
+        public static func shareNote(name: String) -> String { L10n.format("profile.shareNote", "The link opens %1$@’s public profile. Anyone can see it there and send a message request if %1$@ allows it.", [L10n.Arg.string(name)]) }
+        /// Share profile
+        public static var shareProfile: String { L10n.string("profile.shareProfile", "Share profile") }
+        /// Share profile link
+        public static var shareProfileLink: String { L10n.string("profile.shareProfileLink", "Share profile link") }
+        /// Share {name}’s profile
+        public static func shareProfileOf(name: String) -> String { L10n.format("profile.shareProfileOf", "Share %1$@’s profile", [L10n.Arg.string(name)]) }
+        /// Message me on SocialHub:
+        public static var shareText: String { L10n.string("profile.shareText", "Message me on SocialHub:") }
+        /// Share this name
+        public static var shareThisName: String { L10n.string("profile.shareThisName", "Share this name") }
+        /// {name} on SocialHub
+        public static func shareTitleOn(name: String) -> String { L10n.format("profile.shareTitleOn", "%1$@ on SocialHub", [L10n.Arg.string(name)]) }
+        /// Share via…
+        public static var shareVia: String { L10n.string("profile.shareVia", "Share via…") }
+        /// Sharing as {name}
+        public static func sharingAs(name: String) -> String { L10n.format("profile.sharingAs", "Sharing as %1$@", [L10n.Arg.string(name)]) }
+        /// sharing profile
+        public static var sharingProfile: String { L10n.string("profile.sharingProfile", "sharing profile") }
+        /// {name} sharing profile
+        public static func sharingProfileNamed(name: String) -> String { L10n.format("profile.sharingProfileNamed", "%1$@ sharing profile", [L10n.Arg.string(name)]) }
         /// Or show one you already have
         public static var showExisting: String { L10n.string("profile.showExisting", "Or show one you already have") }
         /// Signal username copied.
@@ -1368,12 +1596,34 @@ extension L10n {
         public static var signalCopyFailed: String { L10n.string("profile.signalCopyFailed", "Couldn’t copy the Signal username.") }
         /// Sign up to send message requests.
         public static var signupForRequests: String { L10n.string("profile.signupForRequests", "Sign up to send message requests.") }
+        /// Skip for now
+        public static var skipForNow: String { L10n.string("profile.skipForNow", "Skip for now") }
+        /// You can change both any time in Edit profile.
+        public static var stepLaterPrivate: String { L10n.string("profile.stepLaterPrivate", "You can change both any time in Edit profile.") }
+        /// You can change or remove it any time in Edit profile.
+        public static var stepLaterPublic: String { L10n.string("profile.stepLaterPublic", "You can change or remove it any time in Edit profile.") }
+        /// Your private name and photo are for people you meet, so they know it’s really you.
+        public static var stepLeadPrivate: String { L10n.string("profile.stepLeadPrivate", "Your private name and photo are for people you meet, so they know it’s really you.") }
+        /// Your public photo is what everyone sees. It can be anything that feels like you.
+        public static var stepLeadPublic: String { L10n.string("profile.stepLeadPublic", "Your public photo is what everyone sees. It can be anything that feels like you.") }
+        /// Step {index, number} of {total, number} · optional
+        public static func stepProgressOptional(index: Int, total: Int) -> String { L10n.format("profile.stepProgressOptional", "Step %1$lld of %2$lld · optional", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
+        /// Step {index, number} of {total, number} · photo optional
+        public static func stepProgressPrivate(index: Int, total: Int) -> String { L10n.format("profile.stepProgressPrivate", "Step %1$lld of %2$lld · photo optional", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
+        /// Introduce yourself
+        public static var stepTitlePrivate: String { L10n.string("profile.stepTitlePrivate", "Introduce yourself") }
+        /// Add a public photo
+        public static var stepTitlePublic: String { L10n.string("profile.stepTitlePublic", "Add a public photo") }
+        /// Swipe left or right to switch saved profiles
+        public static var swipePresetsHint: String { L10n.string("profile.swipePresetsHint", "Swipe left or right to switch saved profiles") }
         /// About me
         public static var tabAbout: String { L10n.string("profile.tabAbout", "About me") }
         /// We both have met
         public static var tabMutual: String { L10n.string("profile.tabMutual", "We both have met") }
         /// Projects
         public static var tabProjects: String { L10n.string("profile.tabProjects", "Projects") }
+        /// Tap via NFC or scan QR code
+        public static var tapNfcOrScan: String { L10n.string("profile.tapNfcOrScan", "Tap via NFC or scan QR code") }
         /// They’ll be asked to confirm.
         public static var tellMetBody: String { L10n.string("profile.tellMetBody", "They’ll be asked to confirm.") }
         /// Tell {name} you’ve met?
@@ -1388,6 +1638,18 @@ extension L10n {
         public static func unblocked(name: String) -> String { L10n.format("profile.unblocked", "%1$@ is unblocked.", [L10n.Arg.string(name)]) }
         /// Unnamed contact
         public static var unnamedContact: String { L10n.string("profile.unnamedContact", "Unnamed contact") }
+        /// Use lowercase letters, numbers and _ only.
+        public static var usernameCharacters: String { L10n.string("profile.usernameCharacters", "Use lowercase letters, numbers and _ only.") }
+        /// Public: everyone can find you by it.
+        public static var usernameHelpAccount: String { L10n.string("profile.usernameHelpAccount", "Public: everyone can find you by it.") }
+        /// Username
+        public static var usernameLabel: String { L10n.string("profile.usernameLabel", "Username") }
+        /// Start with a letter.
+        public static var usernameStartLetter: String { L10n.string("profile.usernameStartLetter", "Start with a letter.") }
+        /// Use at most 40 characters.
+        public static var usernameTooLong: String { L10n.string("profile.usernameTooLong", "Use at most 40 characters.") }
+        /// Use at least 3 characters.
+        public static var usernameTooShort: String { L10n.string("profile.usernameTooShort", "Use at least 3 characters.") }
         /// You can verify your profile any time from the settings menu.
         public static var verifyLater: String { L10n.string("profile.verifyLater", "You can verify your profile any time from the settings menu.") }
         /// We’ve met

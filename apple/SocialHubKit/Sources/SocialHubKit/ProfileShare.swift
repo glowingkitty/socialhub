@@ -31,7 +31,7 @@ public enum PublicProfileShare {
             id = "~" + personId
         }
         let base = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
-        return "\(base)/u/\(ShareLinks.encodeComponent(id))"
+        return "\(base)/u/\(ShareLinks.encodeComponent(id))" // i18n-ignore: URL
     }
 
     /// The person id a `/u/…` path names (`acct:<id>`, or a demo person's id), or nil.
@@ -50,9 +50,9 @@ public enum PublicProfileShare {
         return personId(path: url.path)
     }
 
-    public static func title(_ first: String) -> String { "Share \(first)’s profile" }
+    public static func title(_ first: String) -> String { L10n.Profile.shareProfileOf(name: first) }
     public static func note(_ first: String) -> String {
-        "The link opens \(first)’s public profile. Anyone can see it there and send a message request if \(first) allows it."
+        L10n.Profile.shareNote(name: first)
     }
-    public static let missing = "This profile isn’t available."
+    public static var missing: String { L10n.Profile.unavailable }
 }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import PrivateNameField, { privateNameProblem } from "./PrivateNameField";
+import { t, useLanguage } from "#lib/i18n";
 import "./LocalProfileSheet.css";
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
  * they choose one when they create an account.
  */
 export default function ProfileNamesForm({ username, privateName, nameRequired = false, onSave, onCancel }: Props) {
+  useLanguage();
   const [personal, setPersonal] = useState(privateName);
   const [error, setError] = useState("");
   const [nameError, setNameError] = useState("");
@@ -44,25 +46,25 @@ export default function ProfileNamesForm({ username, privateName, nameRequired =
     }
   }
   return (
-    <form className="local-profile-form profile-names-form" onSubmit={(event) => void submit(event)} noValidate aria-label="Your names" data-component="ProfileNamesForm">
+    <form className="local-profile-form profile-names-form" onSubmit={(event) => void submit(event)} noValidate aria-label={t("profile.namesFormLabel")} data-component="ProfileNamesForm">
       {username ? (
         <>
           <label className="local-profile-field">
-            <span>Username</span>
+            <span>{t("profile.usernameLabel")}</span>
             <input name="username" autoCapitalize="none" spellCheck={false} maxLength={40} value={username} readOnly
               aria-describedby="profile-names-username-help" />
           </label>
-          <p id="profile-names-username-help" className="local-profile-help">Public: everyone can find you by it.</p>
+          <p id="profile-names-username-help" className="local-profile-help">{t("profile.usernameHelpAccount")}</p>
         </>
       ) : null}
       <PrivateNameField value={personal} error={nameError} disabled={saving}
         onChange={(value) => { setPersonal(value); setNameError(""); setSaved(false); }} />
-      {username ? null : <p className="local-profile-help">You choose a public username when you create an account.</p>}
+      {username ? null : <p className="local-profile-help">{t("profile.guestUsernameNote")}</p>}
       {error ? <p className="local-profile-error" role="alert">{error}</p> : null}
-      {saved ? <p className="local-profile-help" role="status">Saved.</p> : null}
+      {saved ? <p className="local-profile-help" role="status">{t("profile.saved")}</p> : null}
       <div className="local-profile-actions">
-        {onCancel ? <button type="button" className="button outline" onClick={onCancel}>Cancel</button> : null}
-        <button type="submit" className="button primary" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
+        {onCancel ? <button type="button" className="button outline" onClick={onCancel}>{t("common.cancel")}</button> : null}
+        <button type="submit" className="button primary" disabled={saving}>{saving ? t("profile.saving") : t("common.save")}</button>
       </div>
     </form>
   );

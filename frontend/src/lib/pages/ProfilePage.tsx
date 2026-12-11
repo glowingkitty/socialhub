@@ -1,6 +1,6 @@
 import AvatarViewer, { ViewerAiLabel } from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
-import { language, t, tRich, useLanguage, type MessageKey } from "#lib/i18n";
+import { language, t, tRich, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
 import { backgroundOf } from "#lib/profile-backgrounds";
 import { CENTER, HEADER_ASPECT, PICTURE_ASPECT } from "#lib/profile-crop";
 import { useCroppedImage } from "#lib/use-cropped-image";
@@ -122,7 +122,9 @@ function sharedEntries(person: { handle: string; contacts?: Parameters<typeof fi
 const MUTUAL_TAB = "We both have met"; // i18n-ignore: tab id
 const PERSON_TABS = ["Posts", "About me", MUTUAL_TAB, "Events", "Projects"]; // i18n-ignore: tab ids
 const CONTACT_TABS = ["About me", "Posts", MUTUAL_TAB, "Events", "Projects"]; // i18n-ignore: tab ids
-const TAB_LABELS: Record<string, MessageKey> = {
+/** A message key without placeholders (keys built from data are cast to it). */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+const TAB_LABELS: Record<string, PlainKey> = {
   Posts: "common.posts", "About me": "profile.tabAbout", [MUTUAL_TAB]: "profile.tabMutual", Events: "common.events", Projects: "profile.tabProjects",
 };
 const tabLabel = (tab: string) => (TAB_LABELS[tab] ? t(TAB_LABELS[tab]) : tab);

@@ -236,13 +236,13 @@ struct ShareProfileScreen: View {
         }
         .buttonStyle(.pressableFlat)
         .fixedSize()
-        .accessibilityLabel("Close share profile")
+        .accessibilityLabel(L10n.Profile.a11yCloseShare)
         .accessibilityIdentifier("share-back")
     }
 
     private func qrBlock(side: CGFloat) -> some View {
         VStack(spacing: 0) {
-            Text(live ? "Scan this code to connect" : "Tap via NFC or scan QR code")
+            Text(live ? L10n.Profile.scanToConnect : L10n.Profile.tapNfcOrScan)
                 .font(.lexend(14, .bold))
                 .foregroundStyle(theme.muted)
                 .lineLimit(1)
@@ -257,7 +257,7 @@ struct ShareProfileScreen: View {
                         .interpolation(.none)
                         .frame(width: max(0, side - 6), height: max(0, side - 6))
                 } else {
-                    Text(model.guest.live?.connectionCodeError ?? "Preparing QR code…")
+                    Text(model.guest.live?.connectionCodeError ?? L10n.Profile.preparingQr)
                         .font(.lexend(12)).foregroundStyle(Color.hex(0x222222))
                         .multilineTextAlignment(.center)
                         .padding(12)
@@ -265,11 +265,11 @@ struct ShareProfileScreen: View {
             }
             .frame(width: side, height: side)
             .onTapGesture { if live, qr != nil { copy() } }
-            .accessibilityAction(named: Text("Copy connection link")) { if live, qr != nil { copy() } }
+            .accessibilityAction(named: Text(L10n.Profile.a11yCopyConnectionLink)) { if live, qr != nil { copy() } }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(qr == nil ? "Preparing QR code…"
-                                : live ? "Your SocialHub connection QR code" : "QR code opening the displayed sample SocialHub profile")
-            .accessibilityValue(live && model.guest.isLive && qr != nil ? "Code \(codeCount)" : "")
+            .accessibilityLabel(qr == nil ? L10n.Profile.preparingQr
+                                : live ? L10n.Profile.qrAltLive : L10n.Profile.qrAltDemo)
+            .accessibilityValue(live && model.guest.isLive && qr != nil ? L10n.Profile.a11yCodeValue(count: codeCount) : "")
             .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier(qr == nil ? "share-qr-loading" : "share-qr")
         }
@@ -292,11 +292,11 @@ struct ShareProfileScreen: View {
             }
             .buttonStyle(.pressable)
             .accessibilityLabel(ProfileLinks.shareButton)
-            .accessibilityHint("Anyone you send it to can message you.")
+            .accessibilityHint(L10n.Profile.a11yAnyoneCanMessage)
             .accessibilityIdentifier("share-profile-link")
 
             Button { Task { await copyInvite() } } label: {
-                StrokeGlyph(path: "M9 9h10v10H9zM5 15V5h10", size: 18, lineWidth: 2)
+                StrokeGlyph(path: "M9 9h10v10H9zM5 15V5h10", size: 18, lineWidth: 2) // i18n-ignore: SVG path
                     .foregroundStyle(theme.muted)
                     .frame(width: 40, height: 40)
                     .contentShape(Circle())
@@ -311,7 +311,7 @@ struct ShareProfileScreen: View {
 
     private var invitePillLabel: some View {
         HStack(spacing: 8) {
-            StrokeGlyph(path: "M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7", size: 18, lineWidth: 2)
+            StrokeGlyph(path: "M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7", size: 18, lineWidth: 2) // i18n-ignore: SVG path
             Text(ProfileLinks.shareButton).font(.lexend(13.6, .semibold))
         }
         .foregroundStyle(theme.ink)
@@ -329,9 +329,9 @@ struct ShareProfileScreen: View {
         defer { inviteBusy = false }
         do {
             invite = try await model.ownProfileLink()
-            status = "Your profile link is ready. Tap Share profile link."
+            status = L10n.Profile.profileLinkReady
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t get your profile link. Try again.")
+            status = CoreErrors.message(error, fallback: L10n.Profile.profileLinkFailed)
         }
     }
 
@@ -346,7 +346,7 @@ struct ShareProfileScreen: View {
             Haptics.success()
             status = ProfileLinks.copied
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t copy your profile link. Try again.")
+            status = CoreErrors.message(error, fallback: L10n.Profile.profileLinkCopyFailed)
         }
         AccessibilityNotification.Announcement(status).post()
     }
@@ -392,7 +392,7 @@ struct ShareProfileScreen: View {
                         .frame(width: 46, height: 46)
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Show \(method.name)")
+                .accessibilityLabel(L10n.Profile.a11yShowMethod(name: ProfileShare.channelLabel(method.name)))
                 .accessibilityAddTraits(channel == method.name ? .isSelected : [])
                 .accessibilityIdentifier("share-channel-\(method.name)")
             }
@@ -410,14 +410,14 @@ struct ShareProfileScreen: View {
             }
         }
         Button { settingsOpen = true } label: {
-            Text("Select what to share")
+            Text(L10n.Profile.selectWhatToShare)
                 .font(.lexend(12, .bold))
                 .foregroundStyle(theme.ink)
                 .frame(minHeight: 28)
         }
         .buttonStyle(.pressable)
         .padding(.top, 12)
-        .accessibilityHint(own ? "Swipe left or right to switch saved profiles" : "")
+        .accessibilityHint(own ? L10n.Profile.swipePresetsHint : "")
         .accessibilityIdentifier("share-select")
     }
 
@@ -436,7 +436,7 @@ struct ShareProfileScreen: View {
         }
         .buttonStyle(.pressable)
         .fixedSize()
-        .accessibilityHint("Opens People")
+        .accessibilityHint(L10n.Profile.a11yOpensPeople)
         .accessibilityIdentifier("share-pending-requests")
     }
 
@@ -463,17 +463,18 @@ struct ShareProfileScreen: View {
         Haptics.tap()
         animate(reduced, Motion.small(reduced:)) { presetId = id }
         let name = model.state.sharePresets.first { $0.id == id }?.displayName ?? person.name
-        status = "Sharing as \(name)"
-        AccessibilityNotification.Announcement("\(model.state.sharePresets.first { $0.id == id }?.name ?? "") sharing profile").post()
+        status = L10n.Profile.sharingAs(name: name)
+        let presetName = model.state.sharePresets.first { $0.id == id }?.name ?? ""
+        AccessibilityNotification.Announcement(presetName.isEmpty ? L10n.Profile.sharingProfile : L10n.Profile.sharingProfileNamed(name: presetName)).post()
     }
 
     private func copy() {
         if Pasteboard.copy(shareURL) {
             Haptics.success()
-            status = live ? "Connection link copied." : "Profile link copied."
+            status = live ? L10n.Profile.connectionLinkCopied : L10n.Profile.linkCopied
         } else {
             settingsOpen = true
-            status = "Select and copy the profile link below."
+            status = L10n.Profile.copyManually
         }
     }
 
@@ -499,21 +500,21 @@ struct ShareSettingsDialog: View {
     let copy: () -> Void
     let close: () -> Void
 
-    @State private var quick = "Just saying hello"
-    @State private var selected: [String] = ["Public profile"]
+    @State private var quick = "Just saying hello" // i18n-ignore: preset id
+    @State private var selected: [String] = ["Public profile"] // i18n-ignore: channel id
 
     private var own: Bool { personId == "me" }
     private var preset: SharePreset? { model.state.sharePresets.first { $0.id == presetId } }
 
     var body: some View {
-        ProfileDialog(label: "Select what to share", closeLabel: "Close sharing preferences", onClose: close) {
-            Text("Select what to share").font(.lexend(20, .bold)).foregroundStyle(theme.ink).padding(.trailing, 25)
+        ProfileDialog(label: L10n.Profile.selectWhatToShare, closeLabel: L10n.Profile.a11yCloseSharePrefs, onClose: close) {
+            Text(L10n.Profile.selectWhatToShare).font(.lexend(20, .bold)).foregroundStyle(theme.ink).padding(.trailing, 25)
                 .accessibilityAddTraits(.isHeader)
             if own { ownFields }
             HStack(spacing: 8) {
                 ForEach(ProfileShare.quickPresets, id: \.self) { value in
                     Button { applyQuick(value) } label: {
-                        Text(value)
+                        Text(ProfileShare.quickPresetLabel(value))
                             .font(.lexend(12, .medium))
                             .foregroundStyle(quick == value ? theme.inverse : theme.ink)
                             .padding(.vertical, 11).padding(.horizontal, 19)
@@ -530,7 +531,7 @@ struct ShareSettingsDialog: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Profile link").font(.lexend(14.4))
+                Text(L10n.Profile.profileLinkLabel).font(.lexend(14.4))
                 Text(shareURL)
                     .font(.lexend(14))
                     .foregroundStyle(theme.ink)
@@ -540,17 +541,17 @@ struct ShareSettingsDialog: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 12).fill(theme.page))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
-                    .accessibilityLabel("Demo share URL")
+                    .accessibilityLabel(L10n.Profile.a11yDemoShareUrl)
                     .accessibilityValue(shareURL)
                     .accessibilityIdentifier("share-url")
             }
-            ProfileButton(title: "Copy profile link", kind: .primary, identifier: "share-copy", action: copy)
-            Text("Sharing preferences are a local demo. Scanning opens the profile; a connection still needs acceptance.")
+            ProfileButton(title: L10n.Profile.copyProfileLink, kind: .primary, identifier: "share-copy", action: copy)
+            Text(L10n.Profile.shareDemoNote)
                 .font(.lexend(14.4)).foregroundStyle(theme.muted).lineSpacing(7)
             if !status.isEmpty {
                 Text(status).font(.lexend(14.4)).foregroundStyle(theme.ink)
             }
-            ProfileButton(title: "Done", identifier: "share-done", action: close)
+            ProfileButton(title: L10n.Common.done, identifier: "share-done", action: close)
         }
         .onAppear { if own, let preset { selected = preset.channels } }
         .onChange(of: presetId) { _, _ in if own, let preset { selected = preset.channels } }
@@ -558,7 +559,7 @@ struct ShareSettingsDialog: View {
 
     @ViewBuilder private var ownFields: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Profile preset").font(.lexend(14.4))
+            Text(L10n.Profile.profilePreset).font(.lexend(14.4))
             ProfileFlowLayout(spacing: 8) {
                 ForEach(model.state.sharePresets) { item in
                     Button { switchPreset(item.id) } label: {
@@ -574,17 +575,17 @@ struct ShareSettingsDialog: View {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Profile preset")
+            .accessibilityLabel(L10n.Profile.profilePreset)
         }
         VStack(alignment: .leading, spacing: 8) {
-            Text("Share this name").font(.lexend(14.4))
+            Text(L10n.Profile.shareThisName).font(.lexend(14.4))
             TextField("", text: displayName)
                 .font(.lexend(16))
                 .textFieldStyle(.plain)
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 12).fill(theme.page))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
-                .accessibilityLabel("Shared display name")
+                .accessibilityLabel(L10n.Profile.a11ySharedDisplayName)
                 .accessibilityIdentifier("share-display-name")
         }
     }
@@ -601,7 +602,7 @@ struct ShareSettingsDialog: View {
 
     private func checkbox(_ value: String) -> some View {
         let on = selected.contains(value)
-        let locked = value == "Public profile"
+        let locked = value == "Public profile" // i18n-ignore: channel id
         return Button { toggle(value) } label: {
             HStack(spacing: 8) {
                 RoundedRectangle(cornerRadius: 4)
@@ -611,7 +612,7 @@ struct ShareSettingsDialog: View {
                         if on { ProfileGlyph(kind: .check, size: 14).foregroundStyle(theme.inverse) }
                     }
                     .frame(width: 18, height: 18)
-                Text(value).font(.lexend(13.6)).foregroundStyle(theme.ink)
+                Text(ProfileShare.channelLabel(value)).font(.lexend(13.6)).foregroundStyle(theme.ink)
                 Spacer(minLength: 0)
             }
             .opacity(locked ? 0.6 : 1)
@@ -620,8 +621,8 @@ struct ShareSettingsDialog: View {
         }
         .buttonStyle(.pressableFlat)
         .disabled(locked)
-        .accessibilityLabel(value)
-        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityLabel(ProfileShare.channelLabel(value))
+        .accessibilityValue(on ? L10n.Common.on : L10n.Common.off)
         .accessibilityIdentifier("share-check-\(value)")
     }
 

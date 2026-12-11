@@ -35,7 +35,7 @@ struct ProfileLinkPanel: View {
             if stage == .error {
                 title
                 alert(error).accessibilityIdentifier("profile-link-problem")
-                HStack { Spacer(); ProfileButton(title: "Close", kind: .primary, identifier: "profile-link-close", action: onClose) }
+                HStack { Spacer(); ProfileButton(title: L10n.Common.close, kind: .primary, identifier: "profile-link-close", action: onClose) }
             } else {
                 VStack(spacing: 6) {
                     Avatar(path: avatar.isEmpty ? nil : avatar, size: 84, id: personId, name: name).accessibilityHidden(true)
@@ -55,7 +55,7 @@ struct ProfileLinkPanel: View {
                 if !error.isEmpty { alert(error).accessibilityIdentifier("profile-link-error") }
                 HStack(spacing: 10) {
                     Spacer(minLength: 0)
-                    ProfileButton(title: busy ? "Cancel" : "Not now", kind: .outline, identifier: "profile-link-cancel", action: onClose)
+                    ProfileButton(title: busy ? L10n.Common.cancel : L10n.Profile.notNow, kind: .outline, identifier: "profile-link-cancel", action: onClose)
                     ProfileButton(title: busy ? ProfileLinks.Sheet.starting : ProfileLinks.Sheet.start, kind: .primary,
                                   identifier: "profile-link-start", action: submit)
                         .disabled(busy)
@@ -91,7 +91,7 @@ struct ProfileLinkPanel: View {
             .buttonStyle(.pressableFlat)
             .disabled(busy)
             .accessibilityLabel(ConsentCopy.label)
-            .accessibilityValue(agreed ? "On" : "Off")
+            .accessibilityValue(agreed ? L10n.Common.on : L10n.Common.off)
             .accessibilityAddTraits(agreed ? .isSelected : [])
             .accessibilityIdentifier("profile-link-consent")
             LegalLinksText().font(.lexend(14.4)).foregroundStyle(theme.ink).lineSpacing(3)
@@ -121,7 +121,7 @@ struct ProfileLinkSheet: View {
     private var name: String {
         let full = model.person(personId)?.name ?? ""
         let first = ProfileInfo.firstName(full)
-        return first.isEmpty ? "them" : first
+        return first.isEmpty ? L10n.Profile.linkSheetNameFallback : first
     }
 
     var body: some View {

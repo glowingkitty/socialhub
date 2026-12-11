@@ -167,6 +167,23 @@ public enum ProfileShare {
     public static let demoOrigin = "https://socialhub-ui-demo.vercel.app"
     public static let channels = ["Public profile", "Phone", "Email", "Signal", "Instagram", "WhatsApp"] // i18n-ignore: channel ids (ShareProfileScreen shows labels)
     public static let quickPresets = ["Just saying hello", "Keep in touch"] // i18n-ignore: preset ids (ShareProfileScreen shows labels)
+    /// A channel id's UI text (web `channelLabel`); app names stay as they are.
+    public static func channelLabel(_ id: String) -> String {
+        switch id {
+        case "Public profile": L10n.Profile.channelPublicProfile // i18n-ignore: channel id
+        case "Phone": L10n.Profile.channelPhone // i18n-ignore: channel id
+        case "Email": L10n.Profile.channelEmail // i18n-ignore: channel id
+        default: id
+        }
+    }
+    /// A quick preset id's UI text (web `PRESET_LABELS`).
+    public static func quickPresetLabel(_ id: String) -> String {
+        switch id {
+        case "Just saying hello": L10n.Profile.presetHello // i18n-ignore: preset id
+        case "Keep in touch": L10n.Profile.presetKeepInTouch // i18n-ignore: preset id
+        default: id
+        }
+    }
 
     /// The link the web encodes: own profile with preset and shared name, someone else's
     /// profile in People. Same query order as `sectionHref` + `searchParams.set`.
