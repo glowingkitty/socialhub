@@ -34,12 +34,15 @@ async function chooseBackground(page: Page, scope: Locator, kind: 'private' | 'p
   await slot.getByRole('button', { name: 'Use this picture' }).click();
   return slot;
 }
-/** The own backgrounds sheet with its pickers (a saved background opens full screen first). */
+/**
+ * The own backgrounds sheet with its pickers. This account has its own private background from
+ * the signup step, so the sheet first shows it full screen with "Edit background" (0abee53e) once
+ * it has loaded (the editor until then): wait for that button instead of checking it at once.
+ */
 async function backgroundsSheet(page: Page) {
   await header(page).getByRole('button', { name: 'Change background' }).click();
   const sheet = page.getByRole('dialog', { name: 'Backgrounds' });
-  const edit = sheet.getByRole('button', { name: 'Edit background' });
-  if (await edit.isVisible().catch(() => false)) await edit.click();
+  await sheet.getByRole('button', { name: 'Edit background' }).click({ timeout: 30_000 });
   await expect(sheet.locator('.profile-background-picker').first()).toBeVisible();
   return sheet;
 }
