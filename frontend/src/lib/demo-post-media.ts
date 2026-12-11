@@ -457,7 +457,8 @@ export function mediaDuration(seconds: number) {
 }
 
 /** A saved contact uses a single image, bounded to the contact image size. */
-export function prepareContactImageCrop(picture: CropSource, shape: CropShape, point: CropPoint) {
+export function prepareContactImageCrop(picture: CropSource, shape: CropShape, point: CropPoint, strokes?: InkStroke[]) {
   const rect = cropRect(picture.width, picture.height, shape === "picture" ? PICTURE_ASPECT : HEADER_ASPECT, point);
-  return renderSized(picture.source, croppedSize(rect, 1024), "image/jpeg", Infinity, rect);
+  return renderSized(picture.source, croppedSize(rect, 1024), "image/jpeg", Infinity, rect,
+    strokes && cropInk(strokes, picture.width, picture.height, rect));
 }

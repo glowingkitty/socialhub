@@ -96,6 +96,11 @@ export const STATES = [
       { upload: 'input[aria-label="Take or choose a photo of you two"]', waitFor: "dialog.contact-image-crop" }],
     measure: ["dialog.contact-image-crop", ".contact-image-crop-actions"] },
 
+  { id: "contact-crop-drawing", hash: "add_contact", fresh: true, devices: composerDevices,
+    steps: [{ click: ".manual-entry button" },
+      { upload: 'input[aria-label="Take or choose a photo of you two"]', waitFor: "dialog.contact-image-crop" },
+      { click: 'role=button[name="Draw"]', waitFor: ".drawing-surface" }],
+    measure: ["dialog.contact-image-crop", ".drawing-surface", ".drawing-tools"] },
   { id: "community-listing-source", path: "/dev/preview/CommunityListingSource", query: { chrome: "0" },
     devices: composerDevices, measure: ["[data-component=CommunityListingSource]", "[data-component=CommunityListingSource] a"] },
   { id: "post-author-profile", hash: "posts", fresh: true, devices: composerDevices,
