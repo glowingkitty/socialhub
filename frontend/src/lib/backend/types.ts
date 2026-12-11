@@ -270,6 +270,8 @@ export interface ChatBackend {
    * without one (end-to-end encrypted owner records), keyed `messageId/index`. Accounts only.
    */
   voiceTranscripts?(chatId: string): Promise<Record<string, import("../types").VoiceTranscript>>;
+  /** Saves this account's rough browser transcript, end-to-end encrypted (docs/specs/voice-transcription.md "Web"). */
+  saveVoiceTranscript?(chatId: string, messageId: string, index: number, transcript: import("../types").VoiceTranscript): Promise<void>;
 }
 /** Auto-download per type and network (`true`: downloads by itself); the core's `default_settings`. */
 export type AutoDownloadType = "voice" | "photo" | "video" | "file";

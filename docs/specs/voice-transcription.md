@@ -1,7 +1,8 @@
 # On-device transcription (Phase 2: voice messages implemented on Apple, 5 Dec 2026)
 
 Owner decision: Marco, 5 Dec 2026 (verified owner message). Starts **after** the Apple voice-message
-fix and hold-to-record are shipped. Native Apple apps only; the web never transcribes. This replaces
+fix and hold-to-record are shipped. Native Apple apps transcribe; the web makes only rough transcripts
+on request (Whistle, "Web" below; Marco, 7 Dec 2026). This replaces
 the "Transcripts" section of [chat-files.md](chat-files.md) once built (receiver on demand → sender
 automatically, receiver as fallback).
 
@@ -46,8 +47,24 @@ Background Assets: no prompt, no user action, also on mobile data. Only while do
 - Bubble: waveform, duration, transcript below: the first **two lines** (Marco, 7 Dec 2026), and
   "Show more" (then "Show less") only when it is longer. Web, iPhone, iPad, Mac and Watch alike.
 - The receiver's native device transcribes only as a fallback when a transcript is missing.
-- Web: no transcription; under a voice message without a transcript, small text such as
-  "Open the app to transcribe".
+- Web: under a received voice message without a transcript, "Transcribe here" with the note
+  "Rough, made in this browser · 17 MB once. The app's is better." See "Web" below.
+
+### Web: rough transcripts in the browser (Marco, 7 Dec 2026)
+Decided after measuring Whistle (Cactus Compute, Apache-2.0) against the app's model on FLEURS:
+about twice the word errors (en 12.8 % vs 6.3 %, de 20.4 % vs 9.3 %), fast enough in a browser
+([speech-to-text-models.md "Whistle"](../reports/speech-to-text-models.md#whistle-for-the-web-app-measured-11-dec-2026)).
+- Only on request: "Transcribe here" under a received voice message without a transcript. Nothing
+  loads before that: then the worker, its WASM (`crates/socialhub-whistle`, 0.5 MB) and once the
+  model (16.9 MB, SHA-256 pinned, from SocialHub's own origin, kept in the Cache API and checked on
+  every load). Progress while the model downloads, then "Transcribing in this browser…".
+- Audio is decoded and resampled to 16 kHz by the browser; samples and text never leave the device.
+  The reader's browser language is a hint when Whistle knows it (en, de, fr, es, it, nl, pl).
+- The result is saved like the app's fallback (end-to-end encrypted owner record) with `rough`:
+  every client shows a small "Rough transcript" under it, and a native app replaces it with its own
+  when it next shows that voice message (Apple: `TranscriptLookup.needsFallback`).
+- A beep or silence: "No speech found". A build without the transcriber (no WASM or model):
+  "Open the app to transcribe", as before.
 
 ### Previews (Marco, 7 Dec 2026)
 - When the last message in a chat is a voice message (sent or received), the **chat list** shows
@@ -93,7 +110,7 @@ Marco's correction of 5 Dec 2026 (verified owner message) replaces the first ver
 Implemented in the Apple app (iOS, iPadOS, macOS; written, built only on the Mac for TestFlight,
 tests written but unrun per the owner rule). The bubble (web `351dc0c`, Apple `d63fb50`): the first
 line of the transcript with "Show more", on web and Apple alike; the web shows the sender's or a
-saved transcript and otherwise "Open the app to transcribe" (chat-files.md "Playback"). D. Calls
+saved transcript and otherwise "Transcribe here" for a rough one ("Web" above; chat-files.md "Playback"). D. Calls
 is implemented on web and Apple (status in D below). How Voz is wired and why:
 [voz-evaluation-2026-12.md "How integrated"](../reports/voz-evaluation-2026-12.md#how-integrated).
 

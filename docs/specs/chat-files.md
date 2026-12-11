@@ -53,7 +53,7 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
     lines (joins, renames) and call history lines don't. Pausing by hand stops the chain.
   - Under each voice message the first line of its transcript, cut with "…", and "Show more"
     (expands the whole transcript; "Show less") when there is more than one line. Without a
-    transcript the web says "Open the app to transcribe" under received voice messages.
+    transcript the web offers "Transcribe here" (a rough one made in the browser, voice-transcription.md "Web") under received voice messages.
 - **Guests**: voice messages count as files; guests receive and play them but can't send any
   (the microphone shows "Create an account to send files", like the attach button; the core and
   the server refuse a guest's upload).
@@ -191,8 +191,9 @@ unencrypted.
   there next time and on the account's other devices and the web; guests keep theirs on the
   device. Core: `save_transcript`/`transcripts`, web-core ops `chat_transcript_save`/`chat_transcripts`.
 - **Your own** voice messages show the transcript you sent.
-- The web never transcribes: browsers' speech recognition sends audio to Google or Apple. It shows
-  the sender's or a saved transcript; without one, "Open the app to transcribe".
+- The web never uses browsers' speech recognition (it sends audio to Google or Apple). It shows the
+  sender's or a saved transcript; without one, "Transcribe here" makes a rough one with Whistle inside
+  the browser, marked "Rough transcript" (voice-transcription.md "Web"; Marco, 7 Dec 2026).
 
 ## Tests
 - Metadata: `crates/socialhub-media-meta/src/files_tests.rs` builds one file per format in code

@@ -205,5 +205,11 @@ public struct VoiceTranscript: Codable, Hashable, Sendable {
     public var text: String
     /// BCP 47 language tag when known.
     public var lang: String?
-    public init(text: String, lang: String? = nil) { self.text = text; self.lang = lang }
+    /// Made by the web's smaller in-browser model (docs/specs/voice-transcription.md "Web"):
+    /// shown with "Rough transcript", and this device replaces it with its own.
+    public var rough: Bool?
+    public init(text: String, lang: String? = nil, rough: Bool? = nil) { self.text = text; self.lang = lang; self.rough = rough }
+    public var isRough: Bool { rough == true }
+    /// The small mark under a rough transcript (web `.cf-rough`).
+    public static let roughLabel = "Rough transcript"
 }

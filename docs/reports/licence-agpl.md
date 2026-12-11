@@ -151,6 +151,17 @@ None is incompatible with AGPL-3.0. These need attention:
   WebFace carry non-commercial or withdrawn terms. Rejected for licence reasons: InsightFace weights
   (non-commercial only), EdgeFace weights (CC-BY-NC-SA-4.0). See docs/specs/profile-verification.md.
 
+## Added 11 Dec 2026 (rough browser transcripts)
+- `whistle-rust` (crate `socialhub-whistle`, web WASM only; git dependency pinned to commit
+  `8ade7ab`): **Apache-2.0**, a Rust translation of Cactus Compute's Apache-2.0 Whistle model code.
+- Whistle weights `whistle.cact` (Hugging Face `Cactus-Compute/whistle`, revision `7411187`,
+  16.9 MB): **Apache-2.0**, Copyright Cactus Compute, Inc.; fetched at build time and served from
+  our origin (`frontend/scripts/fetch-whistle-model.mjs`, SHA-256 pinned), not committed. Shipping
+  it requires the Apache-2.0 text and the notice "Whistle: Speech Recognition for Tiny Devices
+  (2026), Cactus Compute, Inc." in the web app's acknowledgements (open point below).
+- Open point: the web acknowledgements page must list Whistle (code and weights) before the web
+  build with the transcriber goes public.
+
 ## Added 29 Nov 2026 (stickers)
 
 - `lottie-ios` 4.5.2 through `lottie-spm` (Apple app, animated TGS stickers; a prebuilt

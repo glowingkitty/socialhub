@@ -1,11 +1,13 @@
 /**
  * A voice message's transcript (docs/specs/voice-transcription.md): the one the sender's app made
  * and sent encrypted with the audio, else the one this account's app made on a device as the
- * fallback (an encrypted owner record, `backend().chats.voiceTranscripts`). The web never
- * transcribes; without either it says "Open the app to transcribe".
+ * fallback (an encrypted owner record, `backend().chats.voiceTranscripts`). Without either, a
+ * reader can ask for a rough one made in this browser (Whistle, lazily loaded; "Web" in the spec),
+ * saved the same way and marked `rough` until a native app replaces it.
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { backend } from "./backend";
+import { chatMediaBlob } from "./chat-media";
 import type { ChatMedia, Conversation, Message, VoiceTranscript } from "./types";
 
 const REFRESH_MS = 30_000;
@@ -23,13 +25,59 @@ async function load(chatId: string) {
   if (known && Date.now() - known.at < REFRESH_MS) return;
   loading.add(chatId);
   try {
-    saved.set(chatId, { at: Date.now(), map: await fetcher(chatId) });
-    version++;
-    for (const l of listeners) l();
+    // Rough ones made here but not saved stay (the account may have none of its own).
+    saved.set(chatId, { at: Date.now(), map: { ...saved.get(chatId)?.map, ...await fetcher(chatId) } });
+    changed();
   } catch {
     // Offline or signed out: try again next time a voice message without one is shown.
   } finally {
     loading.delete(chatId);
+  }
+}
+
+/** A rough transcript being made here: model download share (until 1), then "working"; or failed. */
+export type RoughState = { phase: "loading"; share: number } | { phase: "working" } | { phase: "failed"; error: string };
+const rough = new Map<string, RoughState>();
+const roughKey = (chatId: string, messageId: string, index: number) => `${chatId}/${messageId}/${index}`;
+function changed() { version++; for (const l of listeners) l(); }
+/** Made here but not saved (demo, guests, offline): kept for this page. */
+function keep(chatId: string, key: string, transcript: VoiceTranscript) {
+  const entry = saved.get(chatId) ?? { at: 0, map: {} };
+  entry.map[key] = transcript;
+  saved.set(chatId, entry);
+}
+
+export function useRoughState(chatId: string, messageId: string, index: number): RoughState | null {
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  return rough.get(roughKey(chatId, messageId, index)) ?? null;
+}
+
+/**
+ * Makes a rough transcript of voice message `index` in this browser and saves it for the account
+ * (end-to-end encrypted, `rough`). One at a time per message; the text replaces the button.
+ */
+export async function transcribeHere(chat: Conversation, message: Message, index: number) {
+  const id = roughKey(chat.id, message.id, index);
+  const state = rough.get(id);
+  if (state && state.phase !== "failed") return;
+  rough.set(id, { phase: "loading", share: 0 });
+  changed();
+  try {
+    const [{ roughTranscript }, audio] = await Promise.all([import("./whistle/engine"), chatMediaBlob(chat, message, index)]);
+    const result = await roughTranscript(audio, navigator.language, (share) => {
+      rough.set(id, share >= 1 ? { phase: "working" } : { phase: "loading", share });
+      changed();
+    });
+    if (!result.text.trim()) throw new Error("transcriber_empty");
+    const transcript: VoiceTranscript = { text: result.text.trim(), ...(result.language ? { lang: result.language } : {}), rough: true };
+    const key = `${message.id}/${index}`;
+    keep(chat.id, key, transcript);
+    rough.delete(id);
+    changed();
+    await backend().chats?.saveVoiceTranscript?.(chat.id, message.id, index, transcript).catch(() => {});
+  } catch (error) {
+    rough.set(id, { phase: "failed", error: (error as Error)?.message ?? "transcriber_failed" });
+    changed();
   }
 }
 
