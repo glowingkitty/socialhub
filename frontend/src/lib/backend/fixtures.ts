@@ -41,12 +41,14 @@ function demoStatus(): VerificationStatus {
 }
 import { fixtureEvents, fixtureProjects } from "../gatherings";
 import { demoAppLockPin, demoSecurity } from "../demo-security";
+import { demoHistory } from "../demo-history";
 
 /** The demo's invite link version and email setting (this page only). */
 const demoInvite = { version: 1, email: true };
 export const fixtureBackend: Backend = {
   mode: "fixtures",
   security: demoSecurity,
+  history: demoHistory,
   appLockPin: demoAppLockPin,
   // Test builds only: specs may stand in for the real profile picture and background uploads.
   get profileImages() { return testProfileMediaEnabled() ? testProfileImages : undefined; },

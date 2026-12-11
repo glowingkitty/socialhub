@@ -298,7 +298,12 @@ impl<T: Transport> Client<T> {
     pub fn history_transfer_request(&mut self) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         if self.state["history_transfer"]["id"].is_string() {
-            return self.history_transfer_status();
+            let status = self.history_transfer_status()?;
+            // A declined request can be asked again; an open or finished one is returned.
+            if status["status"] != "declined" {
+                return Ok(status);
+            }
+            self.state["history_transfer"] = Value::Null;
         }
         let (private, public) = socialhub_crypto::pq::xwing_keypair()?;
         let id = uid();

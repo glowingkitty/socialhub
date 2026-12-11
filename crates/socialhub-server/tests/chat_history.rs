@@ -24,8 +24,16 @@ fn err(core: &mut AppleCore, op: &str, args: Value) -> String {
     format!("{:#}", core.call(op, &args, None).unwrap_err())
 }
 
-fn account(s: &System, name: &str) -> AppleCore {
+/// A core that reports itself as the iPhone app, like the app does at launch (without it a
+/// device counts as unknown, which is treated like a browser).
+fn iphone(s: &System) -> AppleCore {
     let mut core = AppleCore::new(&s.base).unwrap();
+    ok(&mut core, "device_platform", json!({"platform":"iphone"}));
+    core
+}
+
+fn account(s: &System, name: &str) -> AppleCore {
+    let mut core = iphone(s);
     let address = email(s, name);
     let sent = ok(&mut core, "email_code", json!({"email":address}));
     let id = sent["verification_id"].as_str().unwrap().to_owned();
@@ -64,7 +72,7 @@ fn connect(owner: &mut AppleCore, peer: &mut AppleCore) -> String {
 
 /// A new device of `phone`'s account, paired by QR.
 fn pair(s: &System, phone: &mut AppleCore) -> AppleCore {
-    let mut device = AppleCore::new(&s.base).unwrap();
+    let mut device = iphone(s);
     let started = ok(&mut device, "pairing_start", json!({}));
     let url = started["url"].as_str().unwrap();
     let fragment = url.split_once('#').unwrap().1;

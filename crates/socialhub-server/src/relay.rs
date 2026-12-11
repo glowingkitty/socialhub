@@ -653,10 +653,12 @@ async fn backup_publish(
             .bind(&a.id)
             .fetch_optional(&mut *tx)
             .await?;
-    sqlx::query("UPDATE chat_blobs SET status='current', expires_at='infinity' WHERE id=$1")
-        .bind(&d.blob_id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "UPDATE chat_blobs SET status='current', expires_at=now()+interval '100 years' WHERE id=$1",
+    )
+    .bind(&d.blob_id)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query(
         "INSERT INTO chat_backups(account_id,blob_id,covered_through,published_at) VALUES($1,$2,$3,now())
          ON CONFLICT(account_id) DO UPDATE SET blob_id=EXCLUDED.blob_id, covered_through=EXCLUDED.covered_through, published_at=now()",
