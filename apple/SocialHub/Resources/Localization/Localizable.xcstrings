@@ -11233,6 +11233,23 @@
         }
       }
     },
+    "chats.a11yPausePlayback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause playback"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiedergabe pausieren"
+          }
+        }
+      }
+    },
     "chats.a11yPauseRecording": {
       "extractionState": "manual",
       "localizations": {
@@ -14862,13 +14879,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold to record"
+            "value": "Tap to record, hold to talk"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zum Aufnehmen gedrückt halten"
+            "value": "Tippen zum Aufnehmen, halten zum Sprechen"
           }
         }
       }

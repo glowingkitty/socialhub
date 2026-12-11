@@ -48,7 +48,7 @@ async function record(page: Page, seconds: number) {
   await handsFree(page);
   await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(seconds * 1000);
-  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await page.getByRole('button', { name: 'Pause recording' }).click();
   await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(messages(page).locator('.cf-upload')).toHaveCount(0, { timeout: 60_000 });

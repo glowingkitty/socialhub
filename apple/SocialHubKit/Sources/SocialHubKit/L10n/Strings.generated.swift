@@ -1290,6 +1290,8 @@ extension L10n {
         public static func a11yOpenProject(name: String) -> String { L10n.format("chats.a11yOpenProject", "Open project %1$@", [L10n.Arg.string(name)]) }
         /// Open community {name}
         public static func a11yOpenSpace(name: String) -> String { L10n.format("chats.a11yOpenSpace", "Open community %1$@", [L10n.Arg.string(name)]) }
+        /// Pause playback
+        public static var a11yPausePlayback: String { L10n.string("chats.a11yPausePlayback", "Pause playback") }
         /// Pause recording
         public static var a11yPauseRecording: String { L10n.string("chats.a11yPauseRecording", "Pause recording") }
         /// Pause video
@@ -1690,8 +1692,8 @@ extension L10n {
         public static var guestBody2: String { L10n.string("chats.guestBody2", "Sign up to keep your chats on all your devices, post, and use everything else. This chat comes with you.") }
         /// This is SocialHub
         public static var guestTitle: String { L10n.string("chats.guestTitle", "This is SocialHub") }
-        /// Hold to record
-        public static var holdToRecord: String { L10n.string("chats.holdToRecord", "Hold to record") }
+        /// Tap to record, hold to talk
+        public static var holdToRecord: String { L10n.string("chats.holdToRecord", "Tap to record, hold to talk") }
         /// Documents and other files from this chat show up here.
         public static var infoEmptyFilesBody: String { L10n.string("chats.infoEmptyFilesBody", "Documents and other files from this chat show up here.") }
         /// No files yet

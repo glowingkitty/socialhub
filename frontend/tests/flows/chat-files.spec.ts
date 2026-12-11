@@ -41,7 +41,7 @@ async function recordAndSend(page: Page, seconds = 2) {
   await handsFree(page);
   await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible();
   await page.waitForTimeout(seconds * 1000);
-  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await page.getByRole('button', { name: 'Pause recording' }).click();
   await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   return log(page).locator('.cf-voice').last();

@@ -23,7 +23,7 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("Recording: live level and time; Stop or the bin");
   await pause(page, 2600);
   await checkpoint?.("recording");
-  await page.getByRole("button", { name: "Stop recording" }).click();
+  await page.getByRole("button", { name: "Pause recording" }).click();
   await page.getByRole("button", { name: "Play recording" }).waitFor({ timeout: 10_000 });
   caption("A preview with the waveform from this device, then Send");
   await pause(page, 1500);

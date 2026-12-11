@@ -159,6 +159,7 @@ export interface VoiceRecording {
   pause(): void;
   resume(): void;
   chunks(): Blob[];
+  snapshot(): Promise<Blob | null>;
   stop(): Promise<PreparedChatFile>;
   cancel(): void;
 }
@@ -205,7 +206,6 @@ export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecor
   const pause = () => {
     if (recorder.state !== "recording") return;
     recorder.pause();
-    recorder.requestData();
     pausedAt = performance.now();
   };
   for (const track of stream.getAudioTracks()) {
@@ -232,6 +232,14 @@ export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecor
       pausedAt = null;
     },
     chunks: () => chunks.slice(),
+    snapshot: () => new Promise<Blob | null>((resolve) => {
+      if (recorder.state === "inactive") { resolve(null); return; }
+      // Flush the encoder while retaining the same stream and container for resume.
+      recorder.addEventListener("dataavailable", () => {
+        resolve(new Blob(chunks, { type: (recorder.mimeType || mime).split(";")[0] }));
+      }, { once: true });
+      recorder.requestData();
+    }),
     cancel() { recorder.onstop = null; if (recorder.state !== "inactive") recorder.stop(); release(); },
     stop: () => new Promise<PreparedChatFile>((resolve, reject) => {
       const seconds = elapsed();

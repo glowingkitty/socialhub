@@ -639,6 +639,7 @@ export interface MessageParams {
   "chats.a11yOpenProfileOf": { "name": string | number };
   "chats.a11yOpenProject": { "name": string | number };
   "chats.a11yOpenSpace": { "name": string | number };
+  "chats.a11yPausePlayback": undefined;
   "chats.a11yPauseRecording": undefined;
   "chats.a11yPauseVideo": undefined;
   "chats.a11yPauseVoice": undefined;
