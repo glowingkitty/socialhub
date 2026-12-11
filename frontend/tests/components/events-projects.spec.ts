@@ -2,10 +2,14 @@ import { expect, test } from '@playwright/test';
 import { events, listen, preview } from '../helpers';
 
 test('a community listing has a map card and an accessible source link', async ({ page }) => {
+  await page.route('**/public/map-images/event/crafting', route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="white"/></svg>',
+  }));
   await preview(page, 'GatheringCard', 'community');
   const card = page.getByRole('button', { name: /^View / });
   await expect(card).toContainText('Community listing');
-  await expect(card.locator('.map-preview')).toBeVisible();
+  await expect(card.getByRole('img', { name: 'Map of the location' })).toBeVisible();
   await expect(card).not.toContainText('Be the first to go');
 
   await preview(page, 'CommunityListingSource');

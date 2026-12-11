@@ -10,13 +10,13 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   const messages = page.getByRole("log", { name: "Messages" });
   await messages.waitFor();
   const composer = page.getByRole("textbox", { name: "Message", exact: true });
-  const picker = page.getByRole("listbox", { name: "Mention a space or event" });
+  const picker = page.getByRole("listbox", { name: "Mention a community, event or project" });
 
   caption("Type @ in a chat: spaces and events appear, yours first");
   await composer.click();
   await composer.pressSequentially("Want to come to @", { delay: 40 });
   await expect(picker).toBeVisible();
-  await expect(picker.getByRole("group", { name: "Spaces" }).getByRole("option").first()).toContainText("The Open Studio");
+  await expect(picker.getByRole("group", { name: "Communities" }).getByRole("option").first()).toContainText("The Open Studio");
   await expect(picker.getByRole("group", { name: "Events" }).getByRole("option").first()).toContainText("Sunday Drawing Circle");
   await page.waitForTimeout(900);
   await checkpoint("picker");
@@ -39,7 +39,7 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const own = messages.locator(".message-row.own").last();
   await expect(own.getByRole("button", { name: "Open event Sunday Drawing Circle" }).last()).toBeVisible();
-  await expect(own.getByRole("button", { name: "Open space The Open Studio" }).last()).toBeVisible();
+  await expect(own.getByRole("button", { name: "Open community The Open Studio" }).last()).toBeVisible();
   await page.waitForTimeout(1200);
   await checkpoint("sent");
 
@@ -61,11 +61,11 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   });
   await page.reload();
   const received = page.getByRole("log", { name: "Messages" }).locator(".message-row:not(.own)").last();
-  await expect(received.getByRole("button", { name: "Open space xHain Hack & Makespace" }).last()).toBeVisible();
+  await expect(received.getByRole("button", { name: "Open community xHain Hack & Makespace" }).last()).toBeVisible();
   await received.scrollIntoViewIfNeeded();
   await page.waitForTimeout(900);
   await checkpoint("received");
-  await received.getByRole("button", { name: "Open space xHain Hack & Makespace" }).last().click();
+  await received.getByRole("button", { name: "Open community xHain Hack & Makespace" }).last().click();
   await expect(page.getByRole("heading", { name: "xHain Hack & Makespace" }).first()).toBeVisible();
   await page.waitForTimeout(1200);
   await checkpoint("space-page");
