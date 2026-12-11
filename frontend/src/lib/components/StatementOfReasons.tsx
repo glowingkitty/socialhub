@@ -7,12 +7,12 @@
 import { useState } from "react";
 import type { ModerationStatement } from "#lib/types";
 import { LegalDialog } from "#lib/legal/LegalDocument";
-import { t, type MessageKey } from "#lib/i18n";
-import { longDate } from "#lib/moderation-copy";
+import { t } from "#lib/i18n";
+import { longDate, type PlainKey } from "#lib/moderation-copy";
 import "./StatementOfReasons.css";
 
 /** Guideline categories in plain words. */
-export const CATEGORY_LABELS: Record<string, MessageKey> = {
+export const CATEGORY_LABELS: Record<string, PlainKey> = {
   harassment: "moderation.labelHarassment",
   hate: "moderation.labelHate",
   violence: "moderation.labelViolence",

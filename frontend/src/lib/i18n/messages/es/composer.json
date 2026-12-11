@@ -118,5 +118,7 @@
   "svgError": "No se pudo abrir este SVG.",
   "a11yFlagged": "Marcado",
   "a11yOpen": "Abierto",
-  "a11yShowsChoices": "Muestra las opciones"
+  "a11yShowsChoices": "Muestra las opciones",
+  "toastBlocked": "Tu publicación no se publicó. {reason}",
+  "toastBlockedGeneric": "Tu publicación no se publicó. Puede que infrinja las normas de la comunidad."
 }

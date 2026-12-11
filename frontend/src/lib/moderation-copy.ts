@@ -4,8 +4,11 @@
  * are private: nothing here is shown in the composer, on posts or on the profile.
  */
 import type { ModerationStanding } from "./backend/types";
-import { language, t, type MessageKey } from "./i18n";
+import { language, t, type MessageKey, type MessageParams } from "./i18n";
 import { locale } from "./i18n/format";
+
+/** A message key without placeholders (usable as `t(key)` when kept in data). */
+export type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
 
 /**
  * A date (and time) in the UI language, with `Intl` options. English keeps British day-month
@@ -26,7 +29,7 @@ export function longDate(value: string | number | Date | null | undefined, { wit
 }
 
 /** Community Guidelines categories, as the composer and the notices name them (lowercase). */
-const CATEGORY_KEYS: Record<string, MessageKey> = {
+const CATEGORY_KEYS: Record<string, PlainKey> = {
   threat: "moderation.categoryThreat",
   hate: "moderation.categoryHate",
   harassment: "moderation.categoryHarassment",
@@ -55,7 +58,7 @@ export function nextStepText(standing: ModerationStanding | null | undefined) {
 }
 
 /** The rules in a few lines, for Settings → Moderation status. */
-export const MODERATION_RULES: MessageKey[] = [
+export const MODERATION_RULES: PlainKey[] = [
   "moderation.ruleWarning",
   "moderation.ruleSecond",
   "moderation.ruleThird",

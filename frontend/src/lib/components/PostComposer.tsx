@@ -38,9 +38,9 @@ import StatementOfReasons from "./StatementOfReasons";
 import CrosspostPicker, { attachmentNotes } from "./CrosspostPicker";
 import { bufferState, sendCrossposts, serviceName, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
 import { useStore } from "#lib/store";
-import { t, type MessageKey } from "#lib/i18n";
+import { t } from "#lib/i18n";
 import { formatNumber } from "#lib/i18n/format";
-import { categoryLabel, longDate } from "#lib/moderation-copy";
+import { categoryLabel, longDate, type PlainKey } from "#lib/moderation-copy";
 import "./PostComposer.css";
 
 /** An attachment still being prepared on this device (a video being transcoded). */
@@ -168,7 +168,7 @@ function PreparingPreview({ tile, onRemove, disabled }: { tile: PreparingTile; o
   </li>;
 }
 
-const ALL_AUDIENCES = [["met", "composer.audiencePeopleMet"], ["close", "composer.audienceCloseFriends"], ["public", "composer.audienceEveryone"]] as const satisfies readonly (readonly [PublishAudience, MessageKey])[];
+const ALL_AUDIENCES = [["met", "composer.audiencePeopleMet"], ["close", "composer.audienceCloseFriends"], ["public", "composer.audienceEveryone"]] as const satisfies readonly (readonly [PublishAudience, PlainKey])[];
 
 function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);

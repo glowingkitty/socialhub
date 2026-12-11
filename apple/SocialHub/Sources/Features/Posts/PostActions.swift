@@ -32,13 +32,13 @@ enum PostDialog: Identifiable, Equatable {
 
     var id: String {
         switch self {
-        case .report(let post): "report-\(post)"
-        case .delete(let post): "delete-\(post)"
-        case .audience(let post): "audience-\(post)"
-        case .stopSharing(let post): "stop-sharing-\(post)"
-        case .edit(let post): "edit-\(post)"
-        case .reportComment(_, let comment): "report-comment-\(comment.id)"
-        case .deleteComment(_, let comment): "delete-comment-\(comment.id)"
+        case .report(let post): "report-\(post)" // i18n-ignore: id
+        case .delete(let post): "delete-\(post)" // i18n-ignore: id
+        case .audience(let post): "audience-\(post)" // i18n-ignore: id
+        case .stopSharing(let post): "stop-sharing-\(post)" // i18n-ignore: id
+        case .edit(let post): "edit-\(post)" // i18n-ignore: id
+        case .reportComment(_, let comment): "report-comment-\(comment.id)" // i18n-ignore: id
+        case .deleteComment(_, let comment): "delete-comment-\(comment.id)" // i18n-ignore: id
         }
     }
 
@@ -70,7 +70,7 @@ struct PostMenuItem: Identifiable, Equatable {
     @MainActor
     static func items(for post: Post, model: AppModel) -> [PostMenuItem] {
         guard model.isOwnPost(post) else {
-            return [PostMenuItem(id: "report", title: "Report post", danger: true, dialog: .report(post.id))]
+            return [PostMenuItem(id: "report", title: L10n.Posts.reportPost, danger: true, dialog: .report(post.id))]
         }
         var items = [
             PostMenuItem(id: "edit", title: EditCopy.menuItem, dialog: .edit(post.id)),
@@ -83,7 +83,7 @@ struct PostMenuItem: Identifiable, Equatable {
         if let title = model.postDownloadTitle(post) {
             items.append(PostMenuItem(id: "download", title: title, action: .download(post.id)))
         }
-        items.append(PostMenuItem(id: "delete", title: "Delete post", danger: true, dialog: .delete(post.id)))
+        items.append(PostMenuItem(id: "delete", title: L10n.Posts.deletePost, danger: true, dialog: .delete(post.id)))
         return items
     }
 
@@ -375,8 +375,8 @@ struct PostOptionsButton: View {
         }
         .buttonStyle(.pressable)
         .anchorPreference(key: PostMenuAnchorKey.self, value: .bounds) { open ? $0 : nil }
-        .accessibilityLabel("Post options")
-        .accessibilityValue(open ? "Expanded" : "Collapsed")
+        .accessibilityLabel(L10n.Posts.a11yPostOptions)
+        .accessibilityValue(open ? L10n.Posts.a11yExpanded : L10n.Posts.a11yCollapsed)
         .accessibilityIdentifier("post-options-\(post.id)")
     }
 }
@@ -385,7 +385,7 @@ struct PostOptionsButton: View {
 struct PostActionsMenu: View {
     @Environment(\.theme) private var theme
     let items: [PostMenuItem]
-    var label = "Post options"
+    var label = L10n.Posts.a11yPostOptions
     let choose: (PostMenuItem) -> Void
 
     static let width: CGFloat = 220
@@ -448,7 +448,7 @@ struct PostMenuLayer: View {
                     Color.black.opacity(0.32).contentShape(Rectangle())
                         .onTapGesture { model.postMenu = nil; model.commentMenu = nil }
                         .accessibilityHidden(true)
-                    PostActionsMenu(items: items, label: model.commentMenu == nil ? "Post options" : "Comment options") { item in
+                    PostActionsMenu(items: items, label: model.commentMenu == nil ? L10n.Posts.a11yPostOptions : L10n.Posts.a11yCommentOptionsMenu) { item in
                         item.run(model)
                     }
                     .offset(x: x, y: y)
@@ -696,7 +696,7 @@ struct DeletePostDialog: View {
     @State private var deleting = false
 
     var body: some View {
-        PostDialogCard(label: "Delete post", identifier: "post-delete-dialog", close: { if !deleting { close() } }) {
+        PostDialogCard(label: L10n.Posts.deletePost, identifier: "post-delete-dialog", close: { if !deleting { close() } }) {
             PostDialogTitle(text: DeletePostCopy.title)
             Text(DeletePostCopy.body)
                 .font(.lexend(13.6)).foregroundStyle(theme.muted).lineSpacing(4)

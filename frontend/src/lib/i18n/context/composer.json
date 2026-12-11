@@ -38,5 +38,7 @@
   "svgFromFiles": "Apple: attachment source choice; \"Files\" is the iOS Files app",
   "a11yFlagged": "Apple accessibility value: the text was flagged by the check",
   "a11yOpen": "Accessibility value (state, not action): the picker is open",
-  "a11yShowsChoices": "Accessibility hint of a select button"
+  "a11yShowsChoices": "Accessibility hint of a select button",
+  "toastBlocked": "moderation/legal wording. {reason} is the check's reason text",
+  "toastBlockedGeneric": "moderation/legal wording"
 }

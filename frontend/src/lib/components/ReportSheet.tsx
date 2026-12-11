@@ -11,10 +11,11 @@ import type { ReportAnswer, ReportCategory } from "#lib/backend/types";
 import { categoryLabel } from "./StatementOfReasons";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { PRIORITY_REASONS } from "#lib/report-reasons";
-import { language, t, type MessageKey } from "#lib/i18n";
+import type { PlainKey } from "#lib/moderation-copy";
+import { language, t } from "#lib/i18n";
 import "./ReportSheet.css";
 
-export const REPORT_CATEGORIES: [ReportCategory, MessageKey][] = [
+export const REPORT_CATEGORIES: [ReportCategory, PlainKey][] = [
   ["harassment", "moderation.categoryHarassmentShort"],
   ["hate", "moderation.categoryHateShort"],
   ["violence", "moderation.categoryViolenceShort"],

@@ -3,14 +3,15 @@ import Modal from "#lib/Modal";
 import type { ReportReason, ReportTarget } from "#lib/backend/types";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { PRIORITY_REASONS } from "#lib/report-reasons";
-import { t, type MessageKey } from "#lib/i18n";
+import type { PlainKey } from "#lib/moderation-copy";
+import { t } from "#lib/i18n";
 import "./ReportDialog.css";
 
 /** Impersonation is about an account: profiles, messages and message requests, not posts. */
 export const reportReasons = (kind: ReportTarget["kind"]) =>
   REPORT_REASONS.filter(([value]) => value !== "impersonation" || kind !== "post");
 
-export const REPORT_REASONS: [ReportReason, MessageKey][] = [
+export const REPORT_REASONS: [ReportReason, PlainKey][] = [
   ["harassment", "moderation.reasonHarassment"],
   ["hate", "moderation.reasonHate"],
   ["threat", "moderation.reasonThreat"],
@@ -38,7 +39,7 @@ interface Props {
 type Noun = "post" | "profile" | "message" | "message request" | "sticker" | "event" | "project";
 const NOUN: Record<ReportTarget["kind"], Noun> = { post: "post", profile: "profile", message: "message", message_request: "message request" };
 /** "Report post" and what leaves the device, per thing reported. */
-const COPY: Record<Noun, { title: MessageKey; encrypted: MessageKey }> = {
+const COPY: Record<Noun, { title: PlainKey; encrypted: PlainKey }> = {
   post: { title: "moderation.reportPost", encrypted: "moderation.encryptedPost" },
   profile: { title: "moderation.reportProfile", encrypted: "moderation.encryptedProfile" },
   message: { title: "moderation.reportMessage", encrypted: "moderation.encryptedMessage" },

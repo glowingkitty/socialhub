@@ -118,5 +118,7 @@
   "svgError": "Diese SVG-Datei konnte nicht geöffnet werden.",
   "a11yFlagged": "Markiert",
   "a11yOpen": "Geöffnet",
-  "a11yShowsChoices": "Zeigt die Auswahl"
+  "a11yShowsChoices": "Zeigt die Auswahl",
+  "toastBlocked": "Dein Beitrag wurde nicht veröffentlicht. {reason}",
+  "toastBlockedGeneric": "Dein Beitrag wurde nicht veröffentlicht. Er verstößt möglicherweise gegen die Community-Richtlinien."
 }
