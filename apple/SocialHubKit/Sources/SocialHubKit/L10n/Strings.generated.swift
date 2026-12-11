@@ -433,10 +433,16 @@ extension L10n {
         public static func a11yMoveDown(pack: String) -> String { L10n.format("stickers.a11yMoveDown", "Move %1$@ down", [L10n.Arg.string(pack)]) }
         /// Move {pack} up
         public static func a11yMoveUp(pack: String) -> String { L10n.format("stickers.a11yMoveUp", "Move %1$@ up", [L10n.Arg.string(pack)]) }
+        /// off
+        public static var a11yOff: String { L10n.string("stickers.a11yOff", "off") }
+        /// on
+        public static var a11yOn: String { L10n.string("stickers.a11yOn", "on") }
         /// added progress
         public static var a11yProgressAdded: String { L10n.string("stickers.a11yProgressAdded", "added progress") }
         /// imported progress
         public static var a11yProgressImported: String { L10n.string("stickers.a11yProgressImported", "imported progress") }
+        /// {done, number} of {total, number}
+        public static func a11yProgressValue(done: Int, total: Int) -> String { L10n.format("stickers.a11yProgressValue", "%1$lld of %2$lld", [L10n.Arg.int(done), L10n.Arg.int(total)]) }
         /// Remove sticker {number, number}
         public static func a11yRemove(number: Int) -> String { L10n.format("stickers.a11yRemove", "Remove sticker %1$lld", [L10n.Arg.int(number)]) }
         /// Sticker: {alt}
@@ -555,6 +561,8 @@ extension L10n {
         public static func failedCount(count: Int) -> String { L10n.plural("stickers.failedCount", count: count, english: L10n.Forms(one: "%1$lld couldn’t be added", other: "%1$lld couldn’t be added"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Image
         public static var failedImage: String { L10n.string("stickers.failedImage", "Image") }
+        /// Image {number, number}
+        public static func failedImageNumber(number: Int) -> String { L10n.format("stickers.failedImageNumber", "Image %1$lld", [L10n.Arg.int(number)]) }
         /// {label}: {reason}
         public static func failedLine(label: String, reason: String) -> String { L10n.format("stickers.failedLine", "%1$@: %2$@", [L10n.Arg.string(label), L10n.Arg.string(reason)]) }
         /// Sticker {number, number}
@@ -565,6 +573,8 @@ extension L10n {
         public static func foundCount(count: Int) -> String { L10n.plural("stickers.foundCount", count: count, english: L10n.Forms(one: "%1$lld sticker", other: "%1$lld stickers"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, one {# sticker (the first # of {total, number})} other {# stickers (the first # of {total, number})}}
         public static func foundCountTruncated(count: Int, total: Int) -> String { L10n.plural("stickers.foundCountTruncated", count: count, english: L10n.Forms(one: "%1$lld sticker (the first %1$lld of %2$lld)", other: "%1$lld stickers (the first %1$lld of %2$lld)"), [L10n.Arg.int(count), L10n.Arg.int(total)], countIndex: 0) }
+        /// From Files
+        public static var fromFiles: String { L10n.string("stickers.fromFiles", "From Files") }
         /// Create an account to make your own sticker packs or import them from Telegram. As a guest you can send the built-in stickers.
         public static var guestNotice: String { L10n.string("stickers.guestNotice", "Create an account to make your own sticker packs or import them from Telegram. As a guest you can send the built-in stickers.") }
         /// Photos, cut-outs, PNG, WebP or GIF. Each becomes a 512 px square sticker; transparency is kept.
@@ -646,6 +656,8 @@ extension L10n {
         public static func a11yRecordingFor(name: String) -> String { L10n.format("voice.a11yRecordingFor", "Recording a voice message for %1$@", [L10n.Arg.string(name)]) }
         /// Recording time
         public static var a11yRecordingTime: String { L10n.string("voice.a11yRecordingTime", "Recording time") }
+        /// Acknowledgements
+        public static var acknowledgements: String { L10n.string("voice.acknowledgements", "Acknowledgements") }
         /// You’re recording a voice message for {name}. Send or cancel it before starting a call.
         public static func blockBodyCall(name: String) -> String { L10n.format("voice.blockBodyCall", "You’re recording a voice message for %1$@. Send or cancel it before starting a call.", [L10n.Arg.string(name)]) }
         /// You’re recording a voice message for {name}. Send or cancel it before recording another one.
@@ -654,16 +666,36 @@ extension L10n {
         public static var blockTitle: String { L10n.string("voice.blockTitle", "Finish your voice message first") }
         /// Cancel recording
         public static var cancelRecording: String { L10n.string("voice.cancelRecording", "Cancel recording") }
+        /// Recording didn’t continue.
+        public static var continueFailed: String { L10n.string("voice.continueFailed", "Recording didn’t continue.") }
         /// Go to recording
         public static var goToRecording: String { L10n.string("voice.goToRecording", "Go to recording") }
         /// Hold to record
         public static var holdToRecord: String { L10n.string("voice.holdToRecord", "Hold to record") }
         /// {minutes, plural, one {Voice messages can be up to # minute. Yours is ready to send.} other {Voice messages can be up to # minutes. Yours is ready to send.}}
         public static func limitNote(minutes: Int) -> String { L10n.plural("voice.limitNote", count: minutes, english: L10n.Forms(one: "Voice messages can be up to %1$lld minute. Yours is ready to send.", other: "Voice messages can be up to %1$lld minutes. Yours is ready to send."), [L10n.Arg.int(minutes)], countIndex: 0) }
+        /// The microphone was turned off. Send what was recorded, or start again.
+        public static var micGone: String { L10n.string("voice.micGone", "The microphone was turned off. Send what was recorded, or start again.") }
         /// Allow the microphone for this site to record a voice message.
         public static var micNeeded: String { L10n.string("voice.micNeeded", "Allow the microphone for this site to record a voice message.") }
+        /// Allow the microphone for SocialHub in Settings to record a voice message.
+        public static var micNeededApp: String { L10n.string("voice.micNeededApp", "Allow the microphone for SocialHub in Settings to record a voice message.") }
+        /// Download again
+        public static var modelDownloadAgain: String { L10n.string("voice.modelDownloadAgain", "Download again") }
+        /// The transcription model couldn’t be downloaded yet. It is tried again automatically.
+        public static var modelDownloadFailed: String { L10n.string("voice.modelDownloadFailed", "The transcription model couldn’t be downloaded yet. It is tried again automatically.") }
+        /// The transcription model ({size}) is downloading: {percent, number}%.
+        public static func modelDownloading(size: String, percent: Int) -> String { L10n.format("voice.modelDownloading", "The transcription model (%1$@) is downloading: %2$lld%%.", [L10n.Arg.string(size), L10n.Arg.int(percent)]) }
         /// The transcription model isn’t on this device yet.
         public static var modelNotOnDevice: String { L10n.string("voice.modelNotOnDevice", "The transcription model isn’t on this device yet.") }
+        /// Voice messages are transcribed on this device (model {size}). Your voice messages and their transcripts never leave it unencrypted.
+        public static func modelReadyNote(size: String) -> String { L10n.format("voice.modelReadyNote", "Voice messages are transcribed on this device (model %1$@). Your voice messages and their transcripts never leave it unencrypted.", [L10n.Arg.string(size)]) }
+        /// Remove the transcription model
+        public static var modelRemove: String { L10n.string("voice.modelRemove", "Remove the transcription model") }
+        /// The transcription model was removed in Settings.
+        public static var modelRemovedNote: String { L10n.string("voice.modelRemovedNote", "The transcription model was removed in Settings.") }
+        /// Voice message transcripts
+        public static var modelSettingsTitle: String { L10n.string("voice.modelSettingsTitle", "Voice message transcripts") }
         /// {megabytes, number} MB
         public static func modelSize(megabytes: Int) -> String { L10n.format("voice.modelSize", "%1$lld MB", [L10n.Arg.int(megabytes)]) }
         /// Not now

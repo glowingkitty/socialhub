@@ -3,5 +3,6 @@
   "preview": "A voice message in the chat list and notifications; {time} is its length, e.g. 0:07.",
   "modelSize": "Download size of the on-device speech model",
   "timeLeft": "Recording timer near the length limit; {time} is e.g. 0:30. Web composer can reuse this key.",
-  "holdToRecord": "Shown after a quick tap on the microphone. Web composer can reuse this key."
+  "holdToRecord": "Shown after a quick tap on the microphone. Web composer can reuse this key.",
+  "modelReadyNote": "{size} is the model's download size, e.g. 337 MB"
 }

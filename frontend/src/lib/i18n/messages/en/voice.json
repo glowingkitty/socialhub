@@ -22,5 +22,16 @@
   "modelSize": "{megabytes, number} MB",
   "modelNotOnDevice": "The transcription model isn’t on this device yet.",
   "timeLeft": "{time} left",
-  "holdToRecord": "Hold to record"
+  "holdToRecord": "Hold to record",
+  "micNeededApp": "Allow the microphone for SocialHub in Settings to record a voice message.",
+  "micGone": "The microphone was turned off. Send what was recorded, or start again.",
+  "continueFailed": "Recording didn’t continue.",
+  "modelRemovedNote": "The transcription model was removed in Settings.",
+  "modelDownloadFailed": "The transcription model couldn’t be downloaded yet. It is tried again automatically.",
+  "modelReadyNote": "Voice messages are transcribed on this device (model {size}). Your voice messages and their transcripts never leave it unencrypted.",
+  "modelDownloading": "The transcription model ({size}) is downloading: {percent, number}%.",
+  "modelSettingsTitle": "Voice message transcripts",
+  "modelDownloadAgain": "Download again",
+  "modelRemove": "Remove the transcription model",
+  "acknowledgements": "Acknowledgements"
 }

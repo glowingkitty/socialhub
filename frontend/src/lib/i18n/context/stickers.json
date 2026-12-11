@@ -9,5 +9,7 @@
   "progressImported": "Importing a sticker pack finished; counts are stickers.",
   "progressImporting": "While importing: the sticker being worked on",
   "failedLine": "A file that couldn't be added, and why",
-  "name": "Label of the pack's name field"
+  "name": "Label of the pack's name field",
+  "fromFiles": "Button: add sticker images from the Files app",
+  "a11yOn": "Accessibility value of the share-link checkbox"
 }

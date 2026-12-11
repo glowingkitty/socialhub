@@ -106,5 +106,10 @@
   "errorInvalidPackTitle": "Donne un nom au pack.",
   "errorVideoUnsupported": "Ce navigateur ne peut pas convertir les stickers vidéo.",
   "errorDemoUnavailable": "L’import Telegram fonctionne dans l’app réelle.",
-  "errorGeneric": "Un problème est survenu. Réessaie."
+  "errorGeneric": "Un problème est survenu. Réessaie.",
+  "a11yProgressValue": "{done, number} sur {total, number}",
+  "fromFiles": "Depuis Fichiers",
+  "a11yOn": "activé",
+  "a11yOff": "désactivé",
+  "failedImageNumber": "Image {number, number}"
 }

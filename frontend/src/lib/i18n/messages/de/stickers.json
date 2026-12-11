@@ -106,5 +106,10 @@
   "errorInvalidPackTitle": "Gib dem Paket einen Namen.",
   "errorVideoUnsupported": "Dieser Browser kann keine Video-Sticker umwandeln.",
   "errorDemoUnavailable": "Der Telegram-Import funktioniert in der Live-App.",
-  "errorGeneric": "Etwas ist schiefgelaufen. Versuch es noch mal."
+  "errorGeneric": "Etwas ist schiefgelaufen. Versuch es noch mal.",
+  "a11yProgressValue": "{done, number} von {total, number}",
+  "fromFiles": "Aus Dateien",
+  "a11yOn": "an",
+  "a11yOff": "aus",
+  "failedImageNumber": "Bild {number, number}"
 }

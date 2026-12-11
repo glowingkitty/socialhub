@@ -22,5 +22,16 @@
   "modelSize": "{megabytes, number} Mo",
   "modelNotOnDevice": "Le modèle de transcription n’est pas encore sur cet appareil.",
   "timeLeft": "encore {time}",
-  "holdToRecord": "Maintiens pour enregistrer"
+  "holdToRecord": "Maintiens pour enregistrer",
+  "micNeededApp": "Autorise le micro pour SocialHub dans Réglages pour enregistrer un message vocal.",
+  "micGone": "Le micro a été coupé. Envoie ce qui a été enregistré ou recommence.",
+  "continueFailed": "L’enregistrement n’a pas repris.",
+  "modelRemovedNote": "Le modèle de transcription a été supprimé dans Réglages.",
+  "modelDownloadFailed": "Le modèle de transcription n’a pas encore pu être téléchargé. Une nouvelle tentative aura lieu automatiquement.",
+  "modelReadyNote": "Les messages vocaux sont transcrits sur cet appareil (modèle de {size}). Tes messages vocaux et leurs transcriptions ne le quittent jamais sans être chiffrés.",
+  "modelDownloading": "Le modèle de transcription ({size}) est en cours de téléchargement : {percent, number} %.",
+  "modelSettingsTitle": "Transcriptions des messages vocaux",
+  "modelDownloadAgain": "Retélécharger",
+  "modelRemove": "Supprimer le modèle de transcription",
+  "acknowledgements": "Remerciements"
 }

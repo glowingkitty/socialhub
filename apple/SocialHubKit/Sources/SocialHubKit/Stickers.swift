@@ -118,9 +118,10 @@ public enum PickedSticker: Equatable, Hashable, Sendable, Identifiable {
     case own(OwnSticker, OwnPack)
 
     public var id: String { RecentStickers.key(self) }
+    /// The description as shown (built-in stickers in the UI language).
     public var alt: String {
         switch self {
-        case .builtin(let sticker): sticker.alt
+        case .builtin(let sticker): StickerCatalog.alt(sticker)
         case .own(let sticker, let pack): Stickers.alt(sticker, pack)
         }
     }

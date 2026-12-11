@@ -22,5 +22,16 @@
   "modelSize": "{megabytes, number} MB",
   "modelNotOnDevice": "El modelo de transcripción aún no está en este dispositivo.",
   "timeLeft": "quedan {time}",
-  "holdToRecord": "Mantén pulsado para grabar"
+  "holdToRecord": "Mantén pulsado para grabar",
+  "micNeededApp": "Permite el micrófono para SocialHub en Ajustes para grabar un mensaje de voz.",
+  "micGone": "Se apagó el micrófono. Envía lo que se grabó o empieza de nuevo.",
+  "continueFailed": "La grabación no continuó.",
+  "modelRemovedNote": "El modelo de transcripción se eliminó en Ajustes.",
+  "modelDownloadFailed": "Aún no se pudo descargar el modelo de transcripción. Se volverá a intentar automáticamente.",
+  "modelReadyNote": "Los mensajes de voz se transcriben en este dispositivo (modelo de {size}). Tus mensajes de voz y sus transcripciones nunca salen de él sin cifrar.",
+  "modelDownloading": "Se está descargando el modelo de transcripción ({size}): {percent, number} %.",
+  "modelSettingsTitle": "Transcripciones de mensajes de voz",
+  "modelDownloadAgain": "Descargar de nuevo",
+  "modelRemove": "Eliminar el modelo de transcripción",
+  "acknowledgements": "Agradecimientos"
 }

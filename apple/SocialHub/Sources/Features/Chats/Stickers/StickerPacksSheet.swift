@@ -28,10 +28,10 @@ struct StickerPacksSheet: View {
 
     private var title: String {
         switch page {
-        case .list: "Sticker packs"
-        case .pack(let id): library.pack(id)?.title ?? "Pack"
-        case .create: "New sticker pack"
-        case .importing: "Import from Telegram"
+        case .list: L10n.Stickers.packsTitle
+        case .pack(let id): library.pack(id)?.title ?? L10n.Stickers.packFallback
+        case .create: L10n.Stickers.newPackTitle
+        case .importing: L10n.Stickers.importFromTelegram
         }
     }
 
@@ -70,7 +70,7 @@ struct StickerPacksSheet: View {
             if page != .list {
                 Button { page = .list } label: { circle("‹") }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Back to sticker packs")
+                    .accessibilityLabel(L10n.Stickers.a11yBackToPacks)
                     .accessibilityIdentifier("sticker-packs-back")
             }
             Text(title).font(.lexend(19.2, .bold)).foregroundStyle(theme.ink).lineLimit(1)
@@ -79,7 +79,7 @@ struct StickerPacksSheet: View {
             Spacer(minLength: 0)
             Button(action: close) { circle("×") }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close")
+                .accessibilityLabel(L10n.Common.close)
                 .accessibilityIdentifier("sticker-packs-close")
         }
     }
@@ -106,7 +106,7 @@ struct StickerPacksSheet: View {
                 if let pack = library.pack(id) {
                     StickerPackDetail(pack: pack, deleted: { page = .list }, use: onOpenPack.map { open in { open(pack.id) } })
                 } else {
-                    StickerNote(text: "This pack was deleted.")
+                    StickerNote(text: L10n.Stickers.packDeleted)
                 }
             }
         }
@@ -126,10 +126,10 @@ struct StickerGuestNotice: View {
                 .fixedSize(horizontal: false, vertical: true)
             Button {
                 before()
-                model.guest.signupTab = "Sign up"
+                model.guest.signupTab = "Sign up" // i18n-ignore: tab id
                 model.guest.signupOpen = true
             } label: {
-                StickerButtonLabel(title: "Create an account", primary: true)
+                StickerButtonLabel(title: L10n.Stickers.createAccount, primary: true)
             }
             .buttonStyle(.pressable)
             .accessibilityIdentifier("sticker-guest-signup")
@@ -227,11 +227,11 @@ struct StickerProgressView: View {
             }
             .frame(height: 6)
             .accessibilityElement()
-            .accessibilityLabel("\(verb) progress")
-            .accessibilityValue("\(progress.done) of \(progress.total)")
+            .accessibilityLabel(verb == "imported" ? L10n.Stickers.a11yProgressImported : L10n.Stickers.a11yProgressAdded)
+            .accessibilityValue(L10n.Stickers.a11yProgressValue(done: progress.done, total: progress.total))
             if !progress.failed.isEmpty {
                 Button { showFailed.toggle() } label: {
-                    Text("\(showFailed || progress.finished ? "▾" : "▸") \(progress.failed.count) couldn’t be added")
+                    Text((showFailed || progress.finished ? "▾ " : "▸ ") + L10n.Stickers.failedCount(count: progress.failed.count))
                         .font(.lexend(13.6, .medium)).foregroundStyle(theme.ink)
                 }
                 .buttonStyle(.pressableFlat)
@@ -239,7 +239,7 @@ struct StickerProgressView: View {
                 if showFailed || progress.finished {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(progress.failed.enumerated()), id: \.offset) { _, item in
-                            Text("\(item.label): \(item.reason)").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                            Text(L10n.Stickers.failedLine(label: item.label, reason: item.reason)).font(.lexend(12.8)).foregroundStyle(theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -268,9 +268,9 @@ private struct StickerPackList: View {
     var body: some View {
         if library.canEdit {
             HStack(spacing: 8) {
-                Button(action: create) { StickerButtonLabel(title: "New pack", primary: true) }
+                Button(action: create) { StickerButtonLabel(title: L10n.Stickers.newPack, primary: true) }
                     .buttonStyle(.pressable).accessibilityIdentifier("sticker-new-pack")
-                Button(action: importPack) { StickerButtonLabel(title: "Import from Telegram") }
+                Button(action: importPack) { StickerButtonLabel(title: L10n.Stickers.importFromTelegram) }
                     .buttonStyle(.pressable).accessibilityIdentifier("sticker-import-telegram")
             }
         } else {
@@ -278,7 +278,7 @@ private struct StickerPackList: View {
         }
         if let text = failure ?? library.error { StickerErrorText(text: text) }
         if library.canEdit {
-            StickerSectionHeading(text: "Your packs")
+            StickerSectionHeading(text: L10n.Stickers.yourPacks)
             if library.packs.isEmpty {
                 StickerNote(text: Stickers.emptyList).accessibilityIdentifier("sticker-packs-empty")
             } else {
@@ -287,14 +287,14 @@ private struct StickerPackList: View {
                 }
             }
         }
-        StickerSectionHeading(text: "Built-in")
+        StickerSectionHeading(text: L10n.Stickers.builtin)
         VStack(spacing: 8) {
             ForEach(model.fixtures.stickerPacks) { pack in
                 HStack(spacing: 12) {
                     WebPhoto(path: pack.stickers.first?.src, contentMode: .fit).frame(width: 40, height: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(pack.title).font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)
-                        Text("\(pack.stickers.count) stickers · comes with the app").font(.lexend(11.2)).foregroundStyle(theme.muted)
+                        Text(StickerCatalog.title(pack)).font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)
+                        Text(L10n.Stickers.builtinCount(count: pack.stickers.count)).font(.lexend(11.2)).foregroundStyle(theme.muted)
                     }
                     Spacer(minLength: 0)
                 }
@@ -329,8 +329,8 @@ private struct StickerPackList: View {
             .buttonStyle(.pressableFlat)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("sticker-own-pack-\(index)")
-            moveButton("↑", label: "Move \(pack.title) up", disabled: busy || index == 0, id: "sticker-pack-up-\(index)") { move(index, by: -1) }
-            moveButton("↓", label: "Move \(pack.title) down", disabled: busy || index == library.packs.count - 1, id: "sticker-pack-down-\(index)") { move(index, by: 1) }
+            moveButton("↑", label: L10n.Stickers.a11yMoveUp(pack: pack.title), disabled: busy || index == 0, id: "sticker-pack-up-\(index)") { move(index, by: -1) }
+            moveButton("↓", label: L10n.Stickers.a11yMoveDown(pack: pack.title), disabled: busy || index == library.packs.count - 1, id: "sticker-pack-down-\(index)") { move(index, by: 1) }
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
@@ -373,11 +373,11 @@ private struct StickerCreatePack: View {
     @State private var busy = false
 
     var body: some View {
-        StickerField(label: "Pack name", text: $name, identifier: "sticker-pack-name")
+        StickerField(label: L10n.Stickers.packName, text: $name, identifier: "sticker-pack-name")
             .onSubmit(submit)
         StickerNote(text: Stickers.rights)
         if let error { StickerErrorText(text: error) }
-        Button(action: submit) { StickerButtonLabel(title: "Create pack", primary: true) }
+        Button(action: submit) { StickerButtonLabel(title: L10n.Stickers.createPack, primary: true) }
             .buttonStyle(.pressable)
             .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
             .accessibilityIdentifier("sticker-create-pack")
@@ -414,10 +414,10 @@ private struct StickerImportPack: View {
     var body: some View {
         Group {
             if progress == nil {
-                StickerField(label: "Telegram pack link", text: $link, prompt: "t.me/addstickers/name",
+                StickerField(label: L10n.Stickers.telegramLink, text: $link, prompt: "t.me/addstickers/name", // i18n-ignore: link format
                              identifier: "sticker-import-link", url: true)
                     .onSubmit(look)
-                Button(action: look) { StickerButtonLabel(title: "Find pack") }
+                Button(action: look) { StickerButtonLabel(title: L10n.Stickers.findPack) }
                     .buttonStyle(.pressable)
                     .disabled(busy || link.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("sticker-find-pack")
@@ -426,17 +426,17 @@ private struct StickerImportPack: View {
             if let error { StickerErrorText(text: error) }
             if let found, progress == nil {
                 VStack(alignment: .leading, spacing: 10) {
-                    (Text(found.title).bold() + Text(" · \(Stickers.foundSummary(found))"))
+                    (Text(found.title).bold() + Text(" · " + Stickers.foundSummary(found)))
                         .font(.lexend(13.6)).foregroundStyle(theme.ink)
                         .accessibilityIdentifier("sticker-import-found")
-                    Button(action: start) { StickerButtonLabel(title: "Add to my stickers", primary: true) }
+                    Button(action: start) { StickerButtonLabel(title: L10n.Stickers.addToMyStickers, primary: true) }
                         .buttonStyle(.pressable).disabled(busy)
                         .accessibilityIdentifier("sticker-import-start")
                 }
             }
-            if let progress { StickerProgressView(progress: progress, verb: "imported") }
+            if let progress { StickerProgressView(progress: progress, verb: "imported") // i18n-ignore: kind }
             if let packId, !busy {
-                Button { done(packId) } label: { StickerButtonLabel(title: "Open pack", primary: true) }
+                Button { done(packId) } label: { StickerButtonLabel(title: L10n.Stickers.openPack, primary: true) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("sticker-import-open")
             }
@@ -497,8 +497,8 @@ private struct StickerPackDetail: View {
     var body: some View {
         Group {
             HStack(alignment: .bottom, spacing: 8) {
-                StickerField(label: "Name", text: $name, identifier: "sticker-pack-rename-field").onSubmit(rename)
-                Button(action: rename) { StickerButtonLabel(title: "Rename") }
+                StickerField(label: L10n.Stickers.name, text: $name, identifier: "sticker-pack-rename-field").onSubmit(rename)
+                Button(action: rename) { StickerButtonLabel(title: L10n.Stickers.rename) }
                     .buttonStyle(.pressable)
                     .disabled(busy || trimmed.isEmpty || trimmed == pack.title)
                     .accessibilityIdentifier("sticker-pack-rename")
@@ -507,25 +507,25 @@ private struct StickerPackDetail: View {
             if let error { StickerErrorText(text: error) }
             HStack(spacing: 8) {
                 PhotosPicker(selection: $photos, maxSelectionCount: 120, matching: .images) {
-                    StickerButtonLabel(title: "Add stickers", primary: true)
+                    StickerButtonLabel(title: L10n.Stickers.addStickers, primary: true)
                 }
                 .buttonStyle(.pressable)
                 .disabled(busy)
-                .accessibilityLabel("Add stickers")
+                .accessibilityLabel(L10n.Stickers.addStickers)
                 .accessibilityIdentifier("sticker-add-photos")
-                Button { importing = true } label: { StickerButtonLabel(title: "From Files") }
+                Button { importing = true } label: { StickerButtonLabel(title: L10n.Stickers.fromFiles) }
                     .buttonStyle(.pressable)
                     .disabled(busy)
-                    .accessibilityLabel("Choose images for stickers")
+                    .accessibilityLabel(L10n.Stickers.a11yChooseImages)
                     .accessibilityIdentifier("sticker-add-files")
                 if let use {
-                    Button(action: use) { StickerButtonLabel(title: "Show in picker") }
+                    Button(action: use) { StickerButtonLabel(title: L10n.Stickers.showInPicker) }
                         .buttonStyle(.pressable)
                         .accessibilityIdentifier("sticker-show-in-picker")
                 }
             }
             StickerNote(text: Stickers.addNote)
-            if let progress { StickerProgressView(progress: progress, verb: "added") }
+            if let progress { StickerProgressView(progress: progress, verb: "added") // i18n-ignore: kind }
             if !pack.stickers.isEmpty { grid }
             danger
         }
@@ -541,8 +541,7 @@ private struct StickerPackDetail: View {
 
     private var attribution: some View {
         VStack(alignment: .leading, spacing: 8) {
-            (Text("Imported from Telegram: ") + Text(pack.source.title ?? pack.title).bold()
-                + Text(" by its original artist. Stickers are the work of their artists; this copy is for your own chats."))
+            RichText(L10n.Stickers.importedFrom(title: pack.source.title ?? pack.title))
                 .font(.lexend(13.6)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sticker-attribution")
             if let link = pack.source.link, let url = URL(string: link) {
@@ -568,7 +567,7 @@ private struct StickerPackDetail: View {
             .buttonStyle(.pressableFlat)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Stickers.shareLabel)
-            .accessibilityValue(share ? "on" : "off")
+            .accessibilityValue(share ? L10n.Stickers.a11yOn : L10n.Stickers.a11yOff)
             .accessibilityAddTraits(share ? [.isSelected] : [])
             .accessibilityIdentifier("sticker-share-link")
         }
@@ -580,7 +579,7 @@ private struct StickerPackDetail: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
             ForEach(Array(pack.stickers.enumerated()), id: \.element.id) { index, sticker in
                 VStack(spacing: 6) {
-                    StickerView(source: library.source(sticker), alt: "Sticker \(index + 1)\(sticker.emoji.isEmpty ? "" : " \(sticker.emoji)")", size: 72)
+                    StickerView(source: library.source(sticker), alt: sticker.emoji.isEmpty ? L10n.Stickers.a11yStickerNumber(number: index + 1) : L10n.Stickers.a11yStickerNumberEmoji(number: index + 1, emoji: sticker.emoji), size: 72)
                     StickerEmojiField(sticker: sticker, index: index) { value in
                         run { try await library.setEmoji(sticker.id, value) }
                     }
@@ -597,7 +596,7 @@ private struct StickerPackDetail: View {
                     .buttonStyle(.pressable)
                     .disabled(busy)
                     .padding(4)
-                    .accessibilityLabel("Remove sticker \(index + 1)")
+                    .accessibilityLabel(L10n.Stickers.a11yRemove(number: index + 1))
                     .accessibilityIdentifier("sticker-remove-\(index)")
                 }
                 .accessibilityElement(children: .contain)
@@ -605,7 +604,7 @@ private struct StickerPackDetail: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Stickers in this pack")
+        .accessibilityLabel(L10n.Stickers.a11yStickersInPack)
     }
 
     @ViewBuilder
@@ -618,15 +617,15 @@ private struct StickerPackDetail: View {
                 HStack(spacing: 8) {
                     Button {
                         run { try await library.deletePack(pack.id); deleted() }
-                    } label: { StickerButtonLabel(title: "Delete pack", danger: true) }
+                    } label: { StickerButtonLabel(title: L10n.Stickers.deletePack, danger: true) }
                         .buttonStyle(.pressable).disabled(busy)
                         .accessibilityIdentifier("sticker-delete-confirm")
-                    Button { confirm = false } label: { StickerButtonLabel(title: "Keep it") }
+                    Button { confirm = false } label: { StickerButtonLabel(title: L10n.Stickers.keepIt) }
                         .buttonStyle(.pressable)
                         .accessibilityIdentifier("sticker-delete-keep")
                 }
             } else {
-                Button { confirm = true } label: { StickerButtonLabel(title: "Delete pack…") }
+                Button { confirm = true } label: { StickerButtonLabel(title: L10n.Stickers.deletePackEllipsis) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("sticker-delete-pack")
             }
@@ -664,7 +663,7 @@ private struct StickerPackDetail: View {
         guard !items.isEmpty else { return }
         photos = []
         let list = items.enumerated().map { index, item in
-            (label: "Image \(index + 1)", data: { @MainActor () async throws -> Data in
+            (label: L10n.Stickers.failedImageNumber(number: index + 1), data: { @MainActor () async throws -> Data in
                 guard let data = try await item.loadTransferable(type: Data.self) else { throw StickerError("unsupported_image") }
                 return data
             })
@@ -712,7 +711,7 @@ private struct StickerEmojiField: View {
             .onChange(of: text) { _, value in if value.count > 8 { text = String(value.prefix(8)) } }
             .onChange(of: focused) { _, now in if !now { commit() } }
             .onSubmit(commit)
-            .accessibilityLabel("Emoji for sticker \(index + 1)")
+            .accessibilityLabel(L10n.Stickers.a11yEmojiFor(number: index + 1))
             .accessibilityIdentifier("sticker-emoji-\(index)")
     }
 

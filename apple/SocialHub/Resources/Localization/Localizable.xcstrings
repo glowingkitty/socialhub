@@ -6075,6 +6075,65 @@
         }
       }
     },
+    "stickers.a11yOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "off"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "desactivado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "désactivé"
+          }
+        }
+      }
+    },
+    "stickers.a11yOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "an"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "activado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "activé"
+          }
+        }
+      },
+      "comment": "Accessibility value of the share-link checkbox"
+    },
     "stickers.a11yProgressAdded": {
       "extractionState": "manual",
       "localizations": {
@@ -6129,6 +6188,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "progression de l’import"
+          }
+        }
+      }
+    },
+    "stickers.a11yProgressValue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld von %2$lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld de %2$lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld sur %2$lld"
           }
         }
       }
@@ -8067,6 +8155,35 @@
         }
       }
     },
+    "stickers.failedImageNumber": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image %1$lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild %1$lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagen %1$lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image %1$lld"
+          }
+        }
+      }
+    },
     "stickers.failedLine": {
       "extractionState": "manual",
       "localizations": {
@@ -8372,6 +8489,36 @@
           }
         }
       }
+    },
+    "stickers.fromFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From Files"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Dateien"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde Archivos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depuis Fichiers"
+          }
+        }
+      },
+      "comment": "Button: add sticker images from the Files app"
     },
     "stickers.guestNotice": {
       "extractionState": "manual",
@@ -9632,6 +9779,35 @@
         }
       }
     },
+    "voice.acknowledgements": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acknowledgements"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Danksagungen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agradecimientos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remerciements"
+          }
+        }
+      }
+    },
     "voice.blockBodyCall": {
       "extractionState": "manual",
       "localizations": {
@@ -9744,6 +9920,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annuler l’enregistrement"
+          }
+        }
+      }
+    },
+    "voice.continueFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording didn’t continue."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme ging nicht weiter."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación no continuó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement n’a pas repris."
           }
         }
       }
@@ -9896,6 +10101,35 @@
         }
       }
     },
+    "voice.micGone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The microphone was turned off. Send what was recorded, or start again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Mikrofon wurde ausgeschaltet. Sende, was aufgenommen wurde, oder fang neu an."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se apagó el micrófono. Envía lo que se grabó o empieza de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le micro a été coupé. Envoie ce qui a été enregistré ou recommence."
+          }
+        }
+      }
+    },
     "voice.micNeeded": {
       "extractionState": "manual",
       "localizations": {
@@ -9925,6 +10159,122 @@
         }
       }
     },
+    "voice.micNeededApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow the microphone for SocialHub in Settings to record a voice message."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erlaube SocialHub in den Einstellungen das Mikrofon, um eine Sprachnachricht aufzunehmen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permite el micrófono para SocialHub en Ajustes para grabar un mensaje de voz."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorise le micro pour SocialHub dans Réglages pour enregistrer un message vocal."
+          }
+        }
+      }
+    },
+    "voice.modelDownloadAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download again"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut laden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargar de nuevo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retélécharger"
+          }
+        }
+      }
+    },
+    "voice.modelDownloadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcription model couldn’t be downloaded yet. It is tried again automatically."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Transkriptionsmodell konnte noch nicht geladen werden. Es wird automatisch erneut versucht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no se pudo descargar el modelo de transcripción. Se volverá a intentar automáticamente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle de transcription n’a pas encore pu être téléchargé. Une nouvelle tentative aura lieu automatiquement."
+          }
+        }
+      }
+    },
+    "voice.modelDownloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcription model (%1$@) is downloading: %2$lld%%."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Transkriptionsmodell (%1$@) wird geladen: %2$lld %%."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se está descargando el modelo de transcripción (%1$@): %2$lld %%."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle de transcription (%1$@) est en cours de téléchargement : %2$lld %%."
+          }
+        }
+      }
+    },
     "voice.modelNotOnDevice": {
       "extractionState": "manual",
       "localizations": {
@@ -9950,6 +10300,123 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le modèle de transcription n’est pas encore sur cet appareil."
+          }
+        }
+      }
+    },
+    "voice.modelReadyNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice messages are transcribed on this device (model %1$@). Your voice messages and their transcripts never leave it unencrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachnachrichten werden auf diesem Gerät transkribiert (Modell %1$@). Deine Sprachnachrichten und ihre Transkripte verlassen es nie unverschlüsselt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los mensajes de voz se transcriben en este dispositivo (modelo de %1$@). Tus mensajes de voz y sus transcripciones nunca salen de él sin cifrar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les messages vocaux sont transcrits sur cet appareil (modèle de %1$@). Tes messages vocaux et leurs transcriptions ne le quittent jamais sans être chiffrés."
+          }
+        }
+      },
+      "comment": "{size} is the model's download size, e.g. 337 MB"
+    },
+    "voice.modelRemove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the transcription model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkriptionsmodell entfernen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar el modelo de transcripción"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le modèle de transcription"
+          }
+        }
+      }
+    },
+    "voice.modelRemovedNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcription model was removed in Settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Transkriptionsmodell wurde in den Einstellungen entfernt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modelo de transcripción se eliminó en Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle de transcription a été supprimé dans Réglages."
+          }
+        }
+      }
+    },
+    "voice.modelSettingsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice message transcripts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkripte von Sprachnachrichten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcripciones de mensajes de voz"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriptions des messages vocaux"
           }
         }
       }

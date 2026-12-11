@@ -106,5 +106,10 @@
   "errorInvalidPackTitle": "Give the pack a name.",
   "errorVideoUnsupported": "This browser can’t convert video stickers.",
   "errorDemoUnavailable": "Telegram import works in the live app.",
-  "errorGeneric": "Something went wrong. Try again."
+  "errorGeneric": "Something went wrong. Try again.",
+  "a11yProgressValue": "{done, number} of {total, number}",
+  "fromFiles": "From Files",
+  "a11yOn": "on",
+  "a11yOff": "off",
+  "failedImageNumber": "Image {number, number}"
 }

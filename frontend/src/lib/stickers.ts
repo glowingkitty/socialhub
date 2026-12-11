@@ -16,18 +16,18 @@ export type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ?
 export interface StickerPack {
   id: string;
   title: string;
-  /** The built-in pack's name in the catalog. */
-  titleKey: PlainKey;
   stickers: MessageSticker[];
 }
 
 /** Built-in sticker id → its description in the catalog. */
 const ALT_KEYS = new Map<string, PlainKey>();
 
-const pack = (id: string, title: string, titleKey: PlainKey, items: [string, string, PlainKey][]): StickerPack => ({
+/** Built-in pack id → its name in the catalog. */
+const TITLE_KEYS = new Map<string, PlainKey>();
+
+const pack = (id: string, title: string, titleKey: PlainKey, items: [string, string, PlainKey][]): StickerPack => (TITLE_KEYS.set(id, titleKey), {
   id,
   title,
-  titleKey,
   stickers: items.map(([sticker, alt, altKey]) => {
     ALT_KEYS.set(`${id}/${sticker}`, altKey);
     return { id: `${id}/${sticker}`, pack: id, src: demoSticker(`${id}/${sticker}`), alt };
@@ -62,8 +62,9 @@ export const STICKER_PACKS: StickerPack[] = [
 ];
 
 /** A pack's name as shown: built-in packs in the UI language, people's own packs as written. */
-export function stickerPackTitle(pack: { title: string; titleKey?: PlainKey }) {
-  return pack.titleKey ? t(pack.titleKey) : pack.title;
+export function stickerPackTitle(pack: Pick<StickerPack, "id" | "title">) {
+  const key = TITLE_KEYS.get(pack.id);
+  return key ? t(key) : pack.title;
 }
 /** A sticker's description as shown: built-in stickers in the UI language, others as sent. */
 export function stickerAltText(sticker: Pick<MessageSticker, "id" | "alt">) {

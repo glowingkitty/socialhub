@@ -22,5 +22,16 @@
   "modelSize": "{megabytes, number} MB",
   "modelNotOnDevice": "Das Transkriptionsmodell ist noch nicht auf diesem Gerät.",
   "timeLeft": "noch {time}",
-  "holdToRecord": "Zum Aufnehmen halten"
+  "holdToRecord": "Zum Aufnehmen halten",
+  "micNeededApp": "Erlaube SocialHub in den Einstellungen das Mikrofon, um eine Sprachnachricht aufzunehmen.",
+  "micGone": "Das Mikrofon wurde ausgeschaltet. Sende, was aufgenommen wurde, oder fang neu an.",
+  "continueFailed": "Die Aufnahme ging nicht weiter.",
+  "modelRemovedNote": "Das Transkriptionsmodell wurde in den Einstellungen entfernt.",
+  "modelDownloadFailed": "Das Transkriptionsmodell konnte noch nicht geladen werden. Es wird automatisch erneut versucht.",
+  "modelReadyNote": "Sprachnachrichten werden auf diesem Gerät transkribiert (Modell {size}). Deine Sprachnachrichten und ihre Transkripte verlassen es nie unverschlüsselt.",
+  "modelDownloading": "Das Transkriptionsmodell ({size}) wird geladen: {percent, number} %.",
+  "modelSettingsTitle": "Transkripte von Sprachnachrichten",
+  "modelDownloadAgain": "Erneut laden",
+  "modelRemove": "Transkriptionsmodell entfernen",
+  "acknowledgements": "Danksagungen"
 }

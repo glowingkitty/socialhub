@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import "./EmojiPanel.css";
-import { EMOJI_CATEGORIES, recentEmoji, rememberEmoji, searchEmoji, type EmojiItem } from "#lib/emoji";
+import { EMOJI_CATEGORIES, emojiCategoryLabel, recentEmoji, rememberEmoji, searchEmoji, type EmojiItem } from "#lib/emoji";
 import { STICKER_PACKS, stickerAltText, stickerPackTitle } from "#lib/stickers";
 import { t } from "#lib/i18n";
 import { reducedMotion } from "#lib/motion";
@@ -60,7 +60,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
 
   const sections = [
     ...(recent.length ? [{ id: "recent", label: t("emoji.recentlyUsed"), icon: "🕘", items: recent }] : []),
-    ...EMOJI_CATEGORIES.map((category) => ({ ...category, label: t(category.labelKey) })),
+    ...EMOJI_CATEGORIES.map((category) => ({ ...category, label: emojiCategoryLabel(category) })),
   ];
   const results = query.trim() ? searchEmoji(query) : null;
   const builtinPack = STICKER_PACKS.find((item) => item.id === packId);
