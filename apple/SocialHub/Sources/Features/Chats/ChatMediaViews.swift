@@ -189,7 +189,7 @@ struct ChatMediaTile: View {
     private var content: some View {
         ZStack {
             theme.surfaceStrong
-            if let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
+            if !blocksNudity, let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
                 blur.resizable().aspectRatio(contentMode: .fill).blur(radius: 10)
             }
             if let thumb {

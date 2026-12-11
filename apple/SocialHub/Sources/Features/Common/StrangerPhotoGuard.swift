@@ -59,13 +59,13 @@ private struct StrangerPhotoGuard: ViewModifier {
 
     @State private var completed: Scan?
     @State private var result: StrangerPhotoResult = .checking
-    @State private var shown = false
+    @State private var revealedKey: String?
 
     func body(content: Content) -> some View {
         let input = data.map(Input.bytes) ?? image.map { Input.image(ObjectIdentifier($0)) }
         let scan = Scan(key: key, enabled: enabled, input: input)
         let status: StrangerPhotoResult = completed == scan ? result : .checking
-        let hidden = enabled && !shown && input != nil && status != .clear
+        let hidden = enabled && revealedKey != key && input != nil && status != .clear
         return content
             .blur(radius: hidden ? 36 : 0, opaque: true)
             .allowsHitTesting(!hidden)
@@ -75,7 +75,7 @@ private struct StrangerPhotoGuard: ViewModifier {
             .onChange(of: hidden, initial: true) { _, value in coveredChanged(value) }
             .task(id: scan) {
                 guard enabled, input != nil, !SensitiveContent.shared.revealed.contains(key) else {
-                    if SensitiveContent.shared.revealed.contains(key) { shown = true }
+                    if SensitiveContent.shared.revealed.contains(key) { revealedKey = key }
                     return
                 }
                 let bytes = data ?? image.flatMap(Self.encode)
@@ -101,7 +101,7 @@ private struct StrangerPhotoGuard: ViewModifier {
             if status != .checking {
                 Button {
                     SensitiveContent.shared.reveal(key)
-                    shown = true
+                    revealedKey = key
                 } label: {
                     Text("Tap to reveal").font(.lexend(12, .semibold)).foregroundStyle(.black)
                         .padding(.horizontal, 12).frame(minHeight: 34)
