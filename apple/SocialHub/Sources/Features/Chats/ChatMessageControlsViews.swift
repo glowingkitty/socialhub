@@ -42,8 +42,8 @@ struct ChatMessageQuote: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     if let original {
-                        let name = original.authorId == "me" ? "You" : model.person(original.authorId)?.name ?? "Someone"
-                        Text((replyDraft ? "Reply to " : "") + name).font(.lexend(12, .bold)).lineLimit(1)
+                        let name = original.authorId == "me" ? L10n.Calls.groupSelf : model.person(original.authorId)?.name ?? L10n.Chats.someone
+                        Text(replyDraft ? (original.authorId == "me" ? L10n.Chats.replyToYou : L10n.Chats.replyTo(name: name)) : name).font(.lexend(12, .bold)).lineLimit(1)
                         Text(original.text.isEmpty ? "Media" : String(original.text.split(separator: "\n").first ?? ""))
                             .font(.lexend(12)).lineLimit(1)
                     } else { Text(L10n.Chats.quoteUnavailable).font(.lexend(12)) }
@@ -69,7 +69,7 @@ struct ChatExpiryIndicator: View {
             TimelineView(.periodic(from: .now, by: 0.25)) { context in
                 let once = expiry.policy.kind == .once
                 if expiry.expired(at: context.date) {
-                    Label(once ? "Viewed" : "Media expired", systemImage: once ? "flame.fill" : "timer")
+                    Label(once ? L10n.Chats.mediaViewed : L10n.Chats.mediaExpired, systemImage: once ? "flame.fill" : "timer")
                         .font(.lexend(12)).accessibilityIdentifier("chat-media-expired")
                         .task { expire?() }
                 } else if expiry.status == .opened {
@@ -84,7 +84,7 @@ struct ChatExpiryIndicator: View {
                             if let image = PlatformImage.image(ChatMediaImaging.data(message.media?.first?.blur)) {
                                 image.resizable().scaledToFill().blur(radius: 12).brightness(-0.2)
                             }
-                            Label(once ? "View once" : "Timed media", systemImage: once ? "flame.fill" : "timer")
+                            Label(once ? L10n.Chats.viewOnce : L10n.Chats.timedMedia, systemImage: once ? "flame.fill" : "timer")
                                 .font(.lexend(14, .bold)).foregroundStyle(.white)
                         }
                         .frame(width: 164, height: 82).clipShape(RoundedRectangle(cornerRadius: 10))
@@ -203,14 +203,14 @@ struct ChatMessageControlSheet: View {
         case let .actions(id):
             if let message = message(id) { actions(message) }
         case let .edit(id):
-            title("Edit message")
+            title(L10n.Chats.editMessage)
             TextField(L10n.Chats.editMessage, text: $edited, axis: .vertical)
                 .font(.lexend(16)).padding(8).background(theme.surfaceSoft).accessibilityIdentifier("chat-message-edit")
             ChatControlButton(title: L10n.Chats.saveEdit, emphasized: true) {
                 perform { try await submit(.edit(id, edited.trimmingCharacters(in: .whitespacesAndNewlines))) }
             }.disabled(edited.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
         case let .forward(ids):
-            title("Forward messages")
+            title(L10n.Chats.forwardMessages)
             TextField(L10n.Chats.searchChats, text: $query).font(.lexend(16)).padding(8).background(theme.surfaceSoft)
             ForEach(model.state.conversations.filter { chat in
                 chat.group?.pending != true && chat.request == nil && (query.isEmpty || chat.title.localizedCaseInsensitiveContains(query))
@@ -227,16 +227,16 @@ struct ChatMessageControlSheet: View {
                 perform { try await forward(messages(ids), destinations) }
             }.disabled(destinations.isEmpty || busy || !messages(ids).allSatisfy(\.mayForward))
         case let .delete(ids):
-            title("Delete messages")
+            title(L10n.Chats.deleteMessages)
             let unsent = !ids.isEmpty && messages(ids).allSatisfy(\.isUnsent)
-            ChatControlButton(title: unsent ? "Delete unsent message" : "Delete for me") { perform { try await submit(.hide(ids)) } }.disabled(busy)
+            ChatControlButton(title: unsent ? L10n.Chats.deleteUnsent : L10n.Chats.deleteForMe) { perform { try await submit(.hide(ids)) } }.disabled(busy)
             if !ids.isEmpty && messages(ids).allSatisfy(\.mayDelete) {
                 ChatControlButton(title: L10n.Chats.deleteForEveryone) {
                     perform { for id in ids { try await submit(.delete(id)) } }
                 }.disabled(busy)
             }
         case .clear:
-            title("Clear chat")
+            title(L10n.Chats.clearChat)
             Text(L10n.Chats.clearConfirm).font(.lexend(14))
             ChatControlButton(title: L10n.Chats.clearForEveryone) {
                 perform { try await submit(.clear(chat.messages.compactMap { $0.details?.sequence }.max() ?? 0)) }

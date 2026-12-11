@@ -59,7 +59,7 @@ struct ChatActionsMenu: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.ink.opacity(0.22), radius: 20, x: 0, y: 12)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Actions for \(chat.title)")
+        .accessibilityLabel(L10n.Chats.a11yActionsFor(name: chat.title))
         .accessibilityIdentifier("chat-actions-menu")
     }
 
@@ -178,11 +178,11 @@ struct DeleteChatDialog: View {
     let confirm: () -> Void
 
     var body: some View {
-        ChatDialogCard(label: "Delete chat with \(chat.title)?", close: close) {
-            ChatDialogTitle(text: "Delete chat with \(chat.title)?")
+        ChatDialogCard(label: L10n.Chats.deleteTitle(name: chat.title), close: close) {
+            ChatDialogTitle(text: L10n.Chats.deleteTitle(name: chat.title))
             Text(everywhere
-                 ? "The conversation is removed from all your devices. It comes back only if someone writes to you again."
-                 : "The conversation is removed from this device. This can’t be undone.")
+                 ? L10n.Chats.deleteBodyAccount
+                 : L10n.Chats.deleteBodyDevice)
                 .font(.lexend(14)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
@@ -200,8 +200,8 @@ struct MuteChatDialog: View {
     let choose: (MuteChoice) -> Void
 
     var body: some View {
-        ChatDialogCard(label: "Mute \(chat.title)", close: close) {
-            ChatDialogTitle(text: "Mute \(chat.title)")
+        ChatDialogCard(label: L10n.Chats.muteTitle(name: chat.title), close: close) {
+            ChatDialogTitle(text: L10n.Chats.muteTitle(name: chat.title))
             VStack(spacing: 8) {
                 ForEach(MuteChoice.allCases, id: \.self) { choice in
                     ChatDialogButton(title: choice.label, kind: .choice, identifier: "mute-\(choice.rawValue)") { choose(choice) }
@@ -230,10 +230,10 @@ struct RemindChatDialog: View {
     }
 
     var body: some View {
-        ChatDialogCard(label: "Remind me about \(chat.title)", close: close) {
-            ChatDialogTitle(text: "Remind me about \(chat.title)")
+        ChatDialogCard(label: L10n.Chats.remindTitle(name: chat.title), close: close) {
+            ChatDialogTitle(text: L10n.Chats.remindTitle(name: chat.title))
             if let reminder = chat.reminder {
-                Text("Set for \(ChatActions.reminderLabel(reminder, now: now)).")
+                Text(L10n.Chats.reminderSetFor(when: ChatActions.reminderLabel(reminder, now: now)))
                     .font(.lexend(14)).foregroundStyle(theme.muted)
             }
             VStack(spacing: 8) {
@@ -247,7 +247,7 @@ struct RemindChatDialog: View {
                 Text(L10n.Chats.reminderCustom).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
                 // OS date/time picker inside the custom card (an OS-owned input, like the web's
                 // datetime-local field).
-                DatePicker("Custom date and time", selection: $custom, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                DatePicker(L10n.Chats.reminderCustom, selection: $custom, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                     .labelsHidden()
                     .font(.lexend(14))
                     .accessibilityIdentifier("remind-custom-date")
@@ -282,7 +282,7 @@ struct ReminderChip: View {
             .background(Capsule().fill(Color.hex(0x7a4fd1)))
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel("Reminder \(label). Edit or cancel")
+        .accessibilityLabel(L10n.Chats.a11yReminderChip(when: label))
         .accessibilityIdentifier("chat-reminder")
     }
 }
