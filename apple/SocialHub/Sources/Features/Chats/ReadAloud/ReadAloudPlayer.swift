@@ -153,7 +153,7 @@ final class ReadAloudPlayer {
                             }
                         }
                     }
-                    request.finished(messageID)
+                    if request.message(messageID).flatMap({ ReadAloud.text($0) }) == text { request.finished(messageID) }
                 }
             } catch {
                 if !Task.isCancelled { request.failed() }

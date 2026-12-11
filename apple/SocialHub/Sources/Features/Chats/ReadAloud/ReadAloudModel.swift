@@ -2,7 +2,10 @@
 import CryptoKit
 import Foundation
 
-private final class SpeechAssetRedirects: NSObject, URLSessionTaskDelegate {
+private final class SpeechAssetTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let report: @Sendable (Int64) -> Void
+    init(_ report: @escaping @Sendable (Int64) -> Void = { _ in }) { self.report = report }
+
     private static let hosts: Set<String> = [
         "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co",
         "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co",
@@ -17,11 +20,6 @@ private final class SpeechAssetRedirects: NSObject, URLSessionTaskDelegate {
         }
         completionHandler(URLRequest(url: url))
     }
-}
-
-private final class SpeechAssetProgress: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    let report: @Sendable (Int64) -> Void
-    init(_ report: @escaping @Sendable (Int64) -> Void) { self.report = report }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
@@ -54,7 +52,7 @@ struct ReadAloudModel: Sendable {
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.urlCache = nil
-        return URLSession(configuration: config, delegate: SpeechAssetRedirects(), delegateQueue: nil)
+        return URLSession(configuration: config, delegate: SpeechAssetTransfer(), delegateQueue: nil)
     }()
 
     private static var root: URL {
@@ -94,7 +92,7 @@ struct ReadAloudModel: Sendable {
             try Task.checkCancellation()
             let previous = completed
             let total = catalog.estimatedSizeBytes
-            let transfer = SpeechAssetProgress { received in
+            let transfer = SpeechAssetTransfer { received in
                 Task { await progress(Double(previous + min(file.sizeBytes, received)) / Double(total)) }
             }
             let (temporary, response) = try await Self.session.download(for: URLRequest(url: file.url), delegate: transfer)
