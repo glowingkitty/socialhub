@@ -44,6 +44,18 @@ fn report_receipt_survives_retry_and_storage_expires() {
         .unwrap();
         let body: Value = serde_json::from_slice(&plain).unwrap();
         assert_eq!(body["description"], "Synthetic call had no audio.");
+        let operator = socialhub_server::audit::Operator::new("diagnostics-test").unwrap();
+        socialhub_server::diagnostic_reports::read(
+            &system.state, &operator, None, Some("had no audio"), 1, false,
+        ).await.unwrap();
+        socialhub_server::diagnostic_reports::read(
+            &system.state, &operator, Some(&id), None, 1, false,
+        ).await.unwrap();
+        let audited: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM moderator_audit WHERE action='diagnostic_report_read' AND target_id=$1",
+        ).bind(&id).fetch_one(&system.state.pool).await.unwrap();
+        assert_eq!(audited, 2);
+
         sqlx::query("UPDATE diagnostic_reports SET received_at=now()-interval '91 days'")
             .execute(&system.state.pool)
             .await

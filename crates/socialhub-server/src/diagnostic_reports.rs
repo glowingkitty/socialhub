@@ -252,7 +252,7 @@ pub async fn read(
                 operator,
                 audit::Entry {
                     action: "diagnostic_report_read",
-                    target_kind: "diagnostic_report",
+                    target_kind: "diagnostics",
                     target_id: raw_id,
                     account_id: None,
                     reason: "Diagnostics review",
