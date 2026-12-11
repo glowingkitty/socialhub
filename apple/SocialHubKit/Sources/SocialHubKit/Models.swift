@@ -200,6 +200,31 @@ public struct PostAttachment: Codable, Hashable, Identifiable, Sendable {
     public var isVideo: Bool { duration != nil }
 }
 
+public struct PostEditVersion: Codable, Hashable, Identifiable, Sendable {
+    public let revision: Int
+    public let createdAt: Date
+    public let text: String
+    public let place: String?
+    public var id: Int { revision }
+
+    public init(revision: Int, createdAt: Date, text: String, place: String? = nil) {
+        self.revision = revision
+        self.createdAt = createdAt
+        self.text = text
+        self.place = place
+    }
+
+    public init?(_ json: JSONValue) {
+        guard let revision = json["revision"].int, let date = json["created_at"].text,
+              let createdAt = SharedFormatters.parseISO(date), let text = json["text"].text else { return nil }
+        self.init(revision: revision, createdAt: createdAt, text: text, place: json["place"].text)
+    }
+
+    public func displayDate(timeZone: TimeZone = .current) -> String {
+        SharedFormatters.string(createdAt, .format("d MMM yyyy, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+    }
+}
+
 public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var authorId: String
@@ -237,6 +262,7 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     /// Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited.
     public var revision: Int? = nil
     public var editedAt: Date? = nil
+    public var previousVersions: [PostEditVersion]? = nil
     public var profilePinnedAt: Date? = nil
     /// The "Paid partnership" label under the author row (web `paidPartnership`).
     public var paidPartnership: Bool? = nil

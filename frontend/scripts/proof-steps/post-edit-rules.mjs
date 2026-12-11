@@ -19,6 +19,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("menuitem", { name: "Edit history" }).click();
   const history = page.getByRole("dialog", { name: "Edit history" });
   await expect(history.getByRole("listitem")).toHaveCount(2);
+  await expect(page.locator(".focus-menu-list")).toHaveCount(0);
   caption("A reader opens the two previous versions from the post menu.");
   await checkpoint("history");
 }

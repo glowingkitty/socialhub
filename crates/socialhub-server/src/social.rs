@@ -1762,7 +1762,11 @@ async fn post_edit_history(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current_device(&s, &h).await?;
+    let viewer = if h.contains_key(axum::http::header::AUTHORIZATION) {
+        Some(current_device(&s, &h).await?)
+    } else {
+        None
+    };
     opaque_id(&id)?;
     let mut tx = s.pool.begin().await?;
     let p: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR SHARE")
@@ -1770,13 +1774,18 @@ async fn post_edit_history(
         .fetch_optional(&mut *tx)
         .await?
         .ok_or_else(ApiError::unavailable)?;
+    let reader = viewer.as_ref().map(|viewer| viewer.id.as_str());
     if p.kind != "post"
         || p.parent_id.is_some()
         || !published(&p)
-        || !body(&mut tx, &p, &a.id).await?
-        || hidden(&mut tx, &a.id, &id).await?
+        || (reader.is_none() && (p.visibility != "public" || p.status != "published"))
     {
         return Err(ApiError::unavailable());
+    }
+    if let Some(reader) = reader {
+        if !body(&mut tx, &p, reader).await? || hidden(&mut tx, reader, &id).await? {
+            return Err(ApiError::unavailable());
+        }
     }
     let author = account(&mut tx, &p.author_id, false).await?;
     let rows: Vec<(i32, chrono::DateTime<chrono::Utc>, Value)> = sqlx::query_as(
@@ -1789,7 +1798,10 @@ async fn post_edit_history(
     let mut versions = Vec::new();
     for (revision, at, mut record) in rows {
         let header = &record["header"];
-        if p.author_id != a.id && header["visibility"] != "public" {
+        if reader != Some(p.author_id.as_str()) && header["visibility"] != "public" {
+            let Some(reader) = reader else {
+                continue;
+            };
             let Some(epoch_id) = header["epoch_id"].as_str() else {
                 continue;
             };
@@ -1797,7 +1809,7 @@ async fn post_edit_history(
                 Some(allowed) => *allowed,
                 None => {
                     let allowed = match epoch(&mut tx, epoch_id).await? {
-                        Some(epoch) => eligible(&mut tx, &epoch, &a.id).await?,
+                        Some(epoch) => eligible(&mut tx, &epoch, reader).await?,
                         None => false,
                     };
                     permissions.insert(epoch_id.to_owned(), allowed);

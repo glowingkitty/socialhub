@@ -416,7 +416,7 @@ Authors can change the text or location of their posts. Comments are editable te
 A published edit keeps the post id, likes and comments. The core signs a new body and
 increments the revision. The card shows the edit time.
 
-- Met-only and public root posts can be edited for 12 hours from publication. Editing closes
+- Met-only and public root posts can be edited for 12 hours from the post’s creation time. Editing closes
   permanently once a post has five likes or three published comments, including nested replies.
   The migration initializes the cutoff for existing posts from the engagement it can still count.
 - Public edits keep the original intent and meaning. Jev compares the current and proposed

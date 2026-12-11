@@ -26,6 +26,7 @@ enum PostDialog: Identifiable, Equatable {
     case stopSharing(String)
     /// Edit post (PostEditSheet.swift).
     case edit(String)
+    case editHistory(String)
     /// A comment under a post: the report sheet, or "Delete this comment?".
     case reportComment(String, Comment)
     case deleteComment(String, Comment)
@@ -37,6 +38,7 @@ enum PostDialog: Identifiable, Equatable {
         case .audience(let post): "audience-\(post)"
         case .stopSharing(let post): "stop-sharing-\(post)"
         case .edit(let post): "edit-\(post)"
+        case .editHistory(let post): "edit-history-\(post)"
         case .reportComment(_, let comment): "report-comment-\(comment.id)"
         case .deleteComment(_, let comment): "delete-comment-\(comment.id)"
         }
@@ -44,7 +46,7 @@ enum PostDialog: Identifiable, Equatable {
 
     var postId: String {
         switch self {
-        case .report(let post), .delete(let post), .audience(let post), .stopSharing(let post), .edit(let post),
+        case .report(let post), .delete(let post), .audience(let post), .stopSharing(let post), .edit(let post), .editHistory(let post),
              .reportComment(let post, _), .deleteComment(let post, _): post
         }
     }
@@ -70,10 +72,15 @@ struct PostMenuItem: Identifiable, Equatable {
     /// met or close-friends posts) and delete; someone else's: report (web PostCard `actions`).
     @MainActor
     static func items(for post: Post, model: AppModel) -> [PostMenuItem] {
-        guard model.isOwnPost(post) else {
-            return [PostMenuItem(id: "report", title: "Report post", danger: true, dialog: .report(post.id))]
+        var items: [PostMenuItem] = []
+        if post.editedAt != nil && (post.status == nil || post.status == "published") {
+            items.append(PostMenuItem(id: "history", title: "Edit history", dialog: .editHistory(post.id)))
         }
-        var items = [
+        guard model.isOwnPost(post) else {
+            return items + [PostMenuItem(id: "report", title: "Report post", danger: true, dialog: .report(post.id))]
+        }
+        let count = items.count
+        items += [
             PostMenuItem(id: "edit", title: EditCopy.menuItem, dialog: .edit(post.id)),
             PostMenuItem(id: "paid", title: PaidPartnershipCopy.menuItem(paid: post.paidPartnership == true), action: .togglePaid(post.id)),
             PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id)),
@@ -81,7 +88,7 @@ struct PostMenuItem: Identifiable, Equatable {
         if post.status == nil || post.status == "published" {
             items.insert(PostMenuItem(id: "profile-pin",
                                       title: post.profilePinnedAt == nil ? "Pin to profile" : "Unpin from profile",
-                                      action: .toggleProfilePin(post.id)), at: 1)
+                                      action: .toggleProfilePin(post.id)), at: count + 1)
         }
         if post.sharedByLink == true && post.audience != "public" {
             items.append(PostMenuItem(id: "stop-sharing", title: ShareLinkCopy.menuItem, dialog: .stopSharing(post.id)))
@@ -608,6 +615,10 @@ struct PostDialogLayer: View {
         case .edit(let id):
             if let post = model.postById(id) {
                 PostEditSheet(post: post, close: close)
+            }
+        case .editHistory(let id):
+            if let post = model.postById(id) {
+                PostEditHistorySheet(post: post, close: close)
             }
         case .delete(let id):
             DeletePostDialog(close: close) { try await model.deletePost(id) }

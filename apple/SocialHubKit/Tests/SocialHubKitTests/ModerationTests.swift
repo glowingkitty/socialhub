@@ -18,6 +18,17 @@ final class ModerationTests: XCTestCase {
         XCTAssertEqual(EditCopy.failure(CoreError("post_edit_changes_meaning")), "Public edits must keep the original meaning.")
     }
 
+    func testPostEditVersionReadsCoreData() throws {
+        let version = try XCTUnwrap(PostEditVersion([
+            "revision": 0, "created_at": "2026-11-30T08:51:00Z",
+            "text": "Meet for tea on Saturday.", "place": "Kiez Café",
+        ]))
+        XCTAssertEqual(version.id, 0)
+        XCTAssertEqual(version.text, "Meet for tea on Saturday.")
+        XCTAssertEqual(version.place, "Kiez Café")
+        XCTAssertEqual(version.displayDate(timeZone: utc), "30 Nov 2026, 08:51")
+    }
+
     // MARK: Demo check
 
     func testDemoCheckFindsTheFixedPhrasesPerCategory() {

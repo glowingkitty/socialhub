@@ -711,6 +711,7 @@ fn post_edit_history_opens_signed_revisions_for_their_original_audience() {
     assert_eq!(stranger.post_edit_history(&post).unwrap()["versions"], json!([]));
     alice.edit_post(&post, &json!({"text":"Meet for coffee!"})).unwrap();
     let history = stranger.post_edit_history(&post).unwrap();
+    assert_eq!(s.client().post_edit_history(&post).unwrap(), history);
     assert_eq!(history["versions"].as_array().unwrap().len(), 1);
     assert_eq!(history["versions"][0]["text"], "Meet for coffee.");
     assert_eq!(bob.post_edit_history(&post).unwrap()["versions"].as_array().unwrap().len(), 3);

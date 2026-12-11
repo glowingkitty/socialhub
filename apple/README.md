@@ -205,6 +205,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Post edit cutoffs and history. Kit `ModerationTests` checks the three rejection messages and
+  dates and fields in the history response. `ModerationUITests` drives all three rejection states
+  and opens two versions as a reader, with names matching the web reference screenshots.
+
 - Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md). Kit `HistoryLogicTests.swift`:
   `HistoryCopyTests` (web wording, platform names, errors, key confirmation, lines, the core's
   JSON, the `socialhub-history-setup` prompt and `newDeviceOps`), `DemoHistoryTests` (backup key
@@ -3512,6 +3516,11 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Post edit rules and history. Phone and laptop web captures show the three rejection messages and
+  the reader’s list of prior versions. The SwiftUI source uses the same menu order, text, dated
+  rows and Done action. History spacing, typography, and focus still need a native simulator
+  comparison. Guest links still show the latest revision only on both platforms.
 
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.

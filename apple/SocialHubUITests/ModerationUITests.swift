@@ -339,6 +339,22 @@ final class ModerationUITests: SocialHubUITestCase {
         }
     }
 
+    func testReaderCanOpenEditHistory() {
+        let app = seeded("previousVersions")
+        openMenu(app, post: "seed-edit-history", item: "history")
+        waitFor(element(app, "post-edit-history"))
+        let newest = element(app, "post-edit-version-1")
+        let first = element(app, "post-edit-version-0")
+        waitFor(newest)
+        XCTAssertTrue(newest.label.contains("Meet for tea on Saturday around noon."))
+        XCTAssertTrue(newest.label.contains("Kiez Café"))
+        XCTAssertTrue(first.label.contains("Meet for tea on Saturday."))
+        XCTAssertLessThan(newest.frame.minY, first.frame.minY)
+        snapshot(app, "\(device)-light-post-edit-history")
+        app.buttons["post-edit-history-done"].tap()
+        XCTAssertTrue(element(app, "post-edit-history").waitForNonExistence(timeout: 3))
+    }
+
     // MARK: Comments
 
     func testCommentsDeleteLinksAndTheCheck() {
