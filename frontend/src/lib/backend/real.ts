@@ -575,7 +575,7 @@ const verification: NonNullable<Backend["verification"]> = {
     return fromCoreVerification(await core<CoreVerification>("verification_status"));
   },
 };
-type FeedPage = { posts: CorePost[]; next_cursor: number | null };
+type FeedPage = { posts: CorePost[]; pinned_posts?: CorePost[]; next_cursor: number | null };
 
 async function publicCatalog<T>(path: string): Promise<T> {
   const response = await fetch(`${API_URL}/public/${path}`);
@@ -684,6 +684,7 @@ function toPost(p: CorePost): Post | null {
     ...(p.crosspost_links?.length ? { crosspostLinks: p.crosspost_links } : {}),
     ...(p.revision ? { revision: p.revision } : {}),
     ...(p.edited_at ? { editedAt: p.edited_at } : {}),
+    ...(p.profile_pinned_at ? { profilePinnedAt: p.profile_pinned_at } : {}),
     ...(p.paid_partnership ? { paidPartnership: true } : {}),
   };
 }
@@ -2041,6 +2042,13 @@ const realBackend: Backend = {
       if (authorId && authorId !== "me") rememberIdentityKey(authorId, view.author_key);
       return { post, author: sharedAuthor(view.author, authorId), authorId, sourceId: view.id };
     },
+    async setProfilePin(id, pinned) {
+      const result = await core<{ profile_pinned_at: string | null }>("post_profile_pin", { id, pinned });
+      for (const post of demo.posts) {
+        if (post.id === id) post.profilePinnedAt = result.profile_pinned_at ?? undefined;
+      }
+      return result.profile_pinned_at;
+    },
     async authorPosts(personId) {
       const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
       if (!author) return [];
@@ -2058,7 +2066,8 @@ const realBackend: Backend = {
         });
       }
       const page = await core<FeedPage>("author_page", { id: author, limit: 50 });
-      return page.posts.map(toPost).filter((post): post is Post => !!post);
+      const posts = new Map([...page.posts, ...(page.pinned_posts ?? [])].map((post) => [post.id, post]));
+      return [...posts.values()].map(toPost).filter((post): post is Post => !!post);
     },
   },
   events: {

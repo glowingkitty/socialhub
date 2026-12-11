@@ -110,6 +110,7 @@ impl<T: Transport> Client<T> {
                 // Edited posts: the revision (0 = original) and when the edit was made.
                 view["revision"] = json!(header["revision"].as_u64().unwrap_or(0));
                 view["edited_at"] = record["edited_at"].clone();
+                view["profile_pinned_at"] = record["profile_pinned_at"].clone();
                 // Paid partnership: shown by the server for public posts, from the encrypted
                 // body for met and close friends.
                 view["paid_partnership"] = json!(

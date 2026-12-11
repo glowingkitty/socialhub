@@ -98,6 +98,16 @@ export default function PostCard(props: Props) {
   const dummy = !!props.dummy || !!post.dummy;
   const canManage = !shared && !props.guestPublic && !dummy && !!(own ? posts.remove : posts.report);
   const shareable = !dummy && (!post.status || post.status === "published");
+  async function setProfilePin() {
+    try {
+      const at = await posts.setProfilePin!(post.id, !post.profilePinnedAt);
+      post.profilePinnedAt = at ?? undefined;
+      saveDemo();
+      notify(at ? "Pinned to your profile." : "Unpinned from your profile.");
+    } catch {
+      notify("Couldn’t update your profile pin. Try again.");
+    }
+  }
   async function togglePaid() {
     const next = !post.paidPartnership;
     try {
@@ -402,6 +412,8 @@ export default function PostCard(props: Props) {
           actions={own
             ? [
               ...(posts.edit ? [{ id: "edit", label: "Edit post", run: () => setDialog("edit") }] : []),
+              ...(posts.setProfilePin && shareable ? [{ id: "profile-pin",
+                label: post.profilePinnedAt ? "Unpin from profile" : "Pin to profile", run: () => void setProfilePin() }] : []),
               // The stored photos and videos (no metadata but the AI marker); only the author.
               ...(attachments.length ? [{ id: "download", label: downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify("Couldn’t download. Try again.")) }] : []),
               ...(posts.setPaidPartnership ? [{ id: "paid", label: post.paidPartnership ? "Remove paid partnership label" : "Mark as paid partnership", run: () => void togglePaid() }] : []),

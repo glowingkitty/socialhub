@@ -80,7 +80,22 @@ impl<T: Transport> Client<T> {
         let page = self.call("GET", &format!("/people/{author_id}/posts"), None, q)?;
         let mut posts = self.open_posts(&page["posts"])?;
         self.attach_likes(&mut posts)?;
-        Ok(json!({"posts":posts,"next_cursor":page["next_cursor"]}))
+        let mut pins = if page["pinned_posts"].is_array() {
+            self.open_posts(&page["pinned_posts"])?
+        } else {
+            Vec::new()
+        };
+        self.attach_likes(&mut pins)?;
+        Ok(json!({"posts":posts,"pinned_posts":pins,"next_cursor":page["next_cursor"]}))
+    }
+
+    pub fn set_profile_pin(&mut self, post_id: &str, pinned: bool) -> Result<Value> {
+        self.call(
+            "PUT",
+            &format!("/posts/{post_id}/profile-pin"),
+            Some(json!({"pinned":pinned})),
+            BTreeMap::new(),
+        )
     }
 
     /// Delete one's own post (body, key wrapper and media references at once).

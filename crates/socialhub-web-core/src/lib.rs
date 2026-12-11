@@ -89,24 +89,26 @@ pub struct Session<T: Transport + Clone> {
 /// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
 /// the manifests in `store`.
 fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
-    for post in page["posts"].as_array_mut().into_iter().flatten() {
-        let Some(media) = post["media"].as_array().cloned() else {
-            continue;
-        };
-        let id = post["id"].as_str().unwrap_or("").to_owned();
-        post["media"] = json!(media
-            .iter()
-            .enumerate()
-            .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null()}))
-            .collect::<Vec<_>>());
-        if let Some(body) = post.get_mut("body") {
-            body["media"] = Value::Null;
+    for group in ["posts", "pinned_posts"] {
+        for post in page.get_mut(group).and_then(Value::as_array_mut).into_iter().flatten() {
+            let Some(media) = post["media"].as_array().cloned() else {
+                continue;
+            };
+            let id = post["id"].as_str().unwrap_or("").to_owned();
+            post["media"] = json!(media
+                .iter()
+                .enumerate()
+                .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null()}))
+                .collect::<Vec<_>>());
+            if let Some(body) = post.get_mut("body") {
+                body["media"] = Value::Null;
+            }
+            // Events and projects: the manifests (with keys) stay in the core here as well.
+            if let Some(item) = post.get_mut("item").filter(|i| i.is_object()) {
+                item.as_object_mut().map(|o| o.remove("media"));
+            }
+            store.insert(id, media);
         }
-        // Events and projects: the manifests (with keys) stay in the core here as well.
-        if let Some(item) = post.get_mut("item").filter(|i| i.is_object()) {
-            item.as_object_mut().map(|o| o.remove("media"));
-        }
-        store.insert(id, media);
     }
 }
 
@@ -1870,6 +1872,10 @@ impl<T: Transport + Clone> Session<T> {
                 self.client.persist()?;
                 strip_media(&mut self.post_media, &mut r);
                 r
+            }
+            "post_profile_pin" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| c.set_profile_pin(id, args["pinned"] == true))?
             }
             // Media for a post: encrypt and upload a file, then its preview/keyframes.
             "media_prepare" => {

@@ -6,4 +6,10 @@ export default {
   posts: posts.filter((post) => post.authorId === "lena"),
 };
 
-export const variants = { empty: { posts: [] } };
+export const variants = {
+  empty: { posts: [] },
+  pinned: {
+    posts: posts.filter((post) => post.authorId === "lena").map((post, index) =>
+      index === 1 ? { ...post, profilePinnedAt: "2026-12-10T12:15:00Z" } : post),
+  },
+};

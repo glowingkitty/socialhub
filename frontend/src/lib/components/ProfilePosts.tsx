@@ -74,9 +74,13 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
   // "Hide AI-generated media" (lib/ai-filter.ts); an own-post link always shows its post.
   const ai = withoutAiMedia(matching, aiFilter.hide && !target);
   const filtered = ai.kept;
+  const pinnedPosts = (map || target ? [] : filtered.filter((post) => post.profilePinnedAt))
+    .sort((a, b) => Date.parse(b.profilePinnedAt!) - Date.parse(a.profilePinnedAt!));
+  const pinnedIds = new Set(pinnedPosts.map(({ id }) => id));
+  const chronological = filtered.filter(({ id }) => !pinnedIds.has(id));
   const groups = sort === "newest"
-    ? groupByNewest(filtered, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
-    : flatList(filtered);
+    ? groupByNewest(chronological, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
+    : flatList(chronological);
   const open = (postId: string) => openPanel({ kind: "post", id: postId }, { preserveParent: true });
 
   return (
@@ -129,10 +133,15 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         query={query}
         profile
         scope={`profile:${personId}`}
-        top={hiddenPost ? <section className="hidden-post-pin" aria-label="Your hidden post" data-hidden-post={hiddenPost.id}>
+        top={<>{hiddenPost ? <section className="hidden-post-pin" aria-label="Your hidden post" data-hidden-post={hiddenPost.id}>
           {nextStepText(standing) ? <p className="hidden-post-next" data-next-step>{nextStepText(standing)}</p> : null}
           <PostCard post={hiddenPost} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />
-        </section> : visit ? <SharedVisitPost where="profile" /> : undefined}
+        </section> : visit ? <SharedVisitPost where="profile" /> : null}
+          {pinnedPosts.length > 0 && <section className="profile-pinned-posts" aria-label="Pinned posts">
+            <h2>Pinned posts</h2>
+            {pinnedPosts.map((post) => <PostCard key={post.id} post={post} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />)}
+          </section>}
+        </>}
         aiHidden={ai.hidden}
         groups={groups}
         grid={grid}

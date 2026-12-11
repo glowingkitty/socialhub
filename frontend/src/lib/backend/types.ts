@@ -128,6 +128,7 @@ export interface CorePost {
   /** Edits: 0 for the original; `edited_at` once an edit applied. */
   revision?: number;
   edited_at?: string | null;
+  profile_pinned_at?: string | null;
   paid_partnership?: boolean;
   /** Own removed posts: the appeal against the removal. */
   appeal?: { id: string; status: string } | null;
@@ -479,6 +480,7 @@ export interface PostsBackend {
   /** Report a post, profile or chat message; a reported post is hidden for the reporter. */
   report?: (target: ReportTarget) => Promise<{ restricted: boolean }>;
   /** One person's posts as this account may see them (profile Posts tab). */
+  setProfilePin?: (id: string, pinned: boolean) => Promise<string | null>;
   authorPosts?: (personId: string) => Promise<Post[]>;
   hasOlder?: () => boolean;
   loadOlder?: () => Promise<void>;
