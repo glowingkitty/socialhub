@@ -5,7 +5,7 @@ import * as fixtures from '../../src/lib/fixtures';
 async function shortcut(page: Page, section: string, query: string) {
   await expect(page.locator('#main-content')).toBeAttached();
   await page.keyboard.press('Control+f');
-  const field = page.getByRole('textbox', { name: `Search ${section}`, exact: true });
+  const field = page.getByRole('textbox', { name: `Search ${section === 'spaces' ? 'communities' : section}`, exact: true });
   await expect(field).toBeFocused();
   await field.fill(query);
   return field;
