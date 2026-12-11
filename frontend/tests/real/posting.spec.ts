@@ -225,7 +225,11 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     expect(reportBody.evidence.post_key).toBeTruthy(); // only this post's key is disclosed
     expect(reportBody.category).toBe('spam');
     expect((await request.response())?.ok()).toBe(true);
-    await expect(report.getByRole('heading', { name: /This post doesn’t break the community guidelines|We’ll have a person look at it/ })).toBeVisible();
+    // A post for people you've met with a photo: its private media is never sent to the automated
+    // check, so the report goes to a person (f555dac1, server reports.rs "manual").
+    expect((await (await request.response())!.json()).result).toBe('review');
+    await expect(report.getByRole('heading', { name: 'We’ll have a person look at it' })).toBeVisible();
+    await expect(report.locator('[data-component="ReportSheet"]')).toHaveAttribute('data-result', 'review');
     await b.screenshot({ path: info.outputPath('fullscreen-report-accepted.png'), scale: 'css' });
     await report.getByRole('button', { name: 'Hide this post' }).click();
     await expect(report.getByRole('button', { name: 'Post hidden', exact: true })).toBeDisabled();

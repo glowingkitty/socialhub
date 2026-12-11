@@ -94,7 +94,7 @@ async function attach(page: Page, file: { name: string; mimeType: string; buffer
   return composer;
 }
 
-async function audience(composer: Locator, name: 'Everyone' | 'Met') {
+async function audience(composer: Locator, name: 'Everyone' | 'People I’ve met') {
   await composer.getByRole('button', { name: /^Audience:/ }).click();
   await composer.getByRole('button', { name, exact: true }).click();
 }
@@ -135,7 +135,7 @@ test('a photo is stored without its EXIF, GPS, camera, XMP or comment; Download 
   const original = withPhoneMetadata(await drawn(page, '#1e78c8'));
   expect(has(original, 'TestCam') && has(original, 'Berlin')).toBe(true);
   const composer = await attach(page, { name: 'phone.jpg', mimeType: 'image/jpeg', buffer: original }, 'photo');
-  await audience(composer, 'Met');
+  await audience(composer, 'People I’ve met');
   const { pin } = await post(page, composer, 'Blue door, no metadata.');
 
   // Thumb and feed size as every viewer decrypts them.
@@ -214,7 +214,7 @@ test('a video is stored without its capture date, location or camera', async ({ 
   const original = phoneVideo();
   for (const there of ['+52.5200', 'TestCam', '2026-05-04']) expect(has(original, there)).toBe(true);
   const composer = await attach(page, { name: 'clip.mp4', mimeType: 'video/mp4', buffer: original }, 'video');
-  await audience(composer, 'Met');
+  await audience(composer, 'People I’ve met');
   const { pin } = await post(page, composer, 'A clip without a place.');
   const saved = await download(page, pin, 'Download video');
   expect(saved.name).toMatch(/^SocialHub video .*\.mp4$/);
