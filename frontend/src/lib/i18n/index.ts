@@ -39,7 +39,13 @@ const CACHE = "socialhub-i18n-v1";
 /** `<lang>/<ns>` → hashed URL of the JSON file (only URLs are bundled, never messages). The server's
  * (`server`, `email`) and the Watch's (`watch`) namespaces are never fetched by the web app. */
 const URLS: Record<string, string> = {};
-for (const [path, url] of Object.entries(import.meta.glob<string>(["./messages/*/*.json", "!./messages/*/server.json", "!./messages/*/email.json", "!./messages/*/watch.json"], { eager: true, query: "?url", import: "default" }))) {
+let globbed: Record<string, string> = {};
+try {
+  globbed = import.meta.glob<string>(["./messages/*/*.json", "!./messages/*/server.json", "!./messages/*/email.json", "!./messages/*/watch.json"], { eager: true, query: "?url", import: "default" });
+} catch {
+  // Outside Vite (Node unit specs): playwright.config.ts preloads English instead (below).
+}
+for (const [path, url] of Object.entries(globbed)) {
   const [, lang, file] = path.match(/messages\/([^/]+)\/([^/]+)\.json$/)!;
   URLS[`${lang}/${file}`] = url;
 }
@@ -49,6 +55,9 @@ type Messages = Record<string, string>;
 /** loaded[lang][ns] */
 const loaded: Record<Language, Record<string, Messages>> = {};
 const pending = new Map<string, Promise<void>>();
+/** Node unit specs: English messages preloaded by playwright.config.ts (`<ns>` → messages). */
+const preloaded = (globalThis as { __SOCIALHUB_I18N_EN__?: Record<string, Messages> }).__SOCIALHUB_I18N_EN__;
+if (preloaded) loaded[DEFAULT_LANGUAGE] = { ...preloaded };
 const formats = new Map<string, IntlMessageFormat>();
 let current: Language = DEFAULT_LANGUAGE;
 let pseudo: string | null = null;

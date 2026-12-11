@@ -1,4 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // Full suites run only in E2B (scripts/e2b.sh playwright|motion|frontend); GitHub Actions is disabled.
 // On the dev server run at most one narrowly targeted spec while debugging.
@@ -12,6 +14,13 @@ const deployed = process.env.PW_BASE_URL;
 // VITE_SOCIALHUB_TEST flag, which finishes CSS transitions/animations immediately under reduced
 // motion (src/lib/test-motion.css). Tests tagged @motion get full motion back (tests/motion.ts);
 // others may still switch with page.emulateMedia(...).
+// Node-run unit specs import UI modules that call t(): give them the English messages (Vite's
+// import.meta.glob, which loads them in the app, doesn't exist here).
+const englishDir = join(import.meta.dirname ?? __dirname, 'src/lib/i18n/messages/en');
+(globalThis as { __SOCIALHUB_I18N_EN__?: unknown }).__SOCIALHUB_I18N_EN__ = Object.fromEntries(
+  readdirSync(englishDir).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), JSON.parse(readFileSync(join(englishDir, f), 'utf8'))]),
+);
+
 export default defineConfig({
   testDir: './tests',
   // tests/real runs against a server with the real-backend build (playwright.real.config.ts).
