@@ -7,18 +7,19 @@
  * only that a chat waits and since when (message metadata it already has); the wording is
  * built on the device. The Apple app mirrors this in `ReplyReminders.swift` (SocialHubKit).
  */
+import { t } from "#lib/i18n";
 import { observable } from "./store";
 import type { Conversation } from "./types";
 import type { PushSupport } from "./web-push";
 
 export const DEFAULT_DELAY_MINUTES = 2 * 24 * 60;
-export const DELAY_CHOICES: { minutes: number | null; label: string }[] = [
-  { minutes: null, label: "Off" },
-  { minutes: 60, label: "After 1 hour" },
-  { minutes: 24 * 60, label: "After 1 day" },
-  { minutes: 2 * 24 * 60, label: "After 2 days" },
-  { minutes: 3 * 24 * 60, label: "After 3 days" },
-  { minutes: 7 * 24 * 60, label: "After 1 week" },
+export const DELAY_CHOICES: { minutes: number | null }[] = [
+  { minutes: null },
+  { minutes: 60 },
+  { minutes: 24 * 60 },
+  { minutes: 2 * 24 * 60 },
+  { minutes: 3 * 24 * 60 },
+  { minutes: 7 * 24 * 60 },
 ];
 
 /** The chosen delay; `null` is off. Accounts keep it on the server (all their devices). */
@@ -42,8 +43,13 @@ export function saveReplySettings() {
     /* Keep the in-memory choice. */
   }
 }
+/** "Off", "After 1 hour", "After 2 days", "After 1 week" (Apple `ReplyReminders.label`). */
 export function delayLabel(minutes: number | null) {
-  return DELAY_CHOICES.find((choice) => choice.minutes === minutes)?.label ?? `After ${minutes} minutes`;
+  if (minutes === null) return t("common.off");
+  if (minutes > 0 && minutes % (7 * 24 * 60) === 0) return t("notifications.delayWeeks", { count: minutes / (7 * 24 * 60) });
+  if (minutes > 0 && minutes % (24 * 60) === 0) return t("notifications.delayDays", { count: minutes / (24 * 60) });
+  if (minutes > 0 && minutes % 60 === 0) return t("notifications.delayHours", { count: minutes / 60 });
+  return t("notifications.delayMinutes", { count: minutes });
 }
 
 /** Someone else wrote last (account chats: the server says so). */
@@ -83,39 +89,39 @@ export function dueReplyReminders<T extends Conversation>(chats: T[], now: Date,
  */
 export function replyReminderText(titles: string[]) {
   const known = titles.filter(Boolean);
-  if (!known.length) return titles.length > 1 ? `${titles.length} chats are waiting for your reply` : "A chat is waiting for your reply";
-  if (titles.length === 1) return `Chat with ${known[0]} is waiting for your reply`;
+  if (!known.length) return titles.length > 1 ? t("notifications.replyUnknownMany", { count: titles.length }) : t("notifications.replyUnknownOne");
+  if (titles.length === 1) return t("notifications.replyOne", { name: known[0] });
   const [first, second] = known;
   const more = titles.length - Math.min(known.length, 2);
-  if (!more) return `${first} and ${second} are waiting for your reply`;
-  return second ? `${first}, ${second} and ${more} more are waiting for your reply` : `${first} and ${more} more are waiting for your reply`;
+  if (!more) return t("notifications.replyTwo", { first, second });
+  return second ? t("notifications.replyTwoMore", { first, second, count: more }) : t("notifications.replyOneMore", { first, count: more });
 }
-export const REPLY_TITLE = "Waiting for your reply";
+export const replyTitle = () => t("notifications.replyTitle");
 /** Manual reminders: the chat's name in the title, a fixed body (no message text). */
-export const manualReminderTitle = (title: string) => (title ? `Reminder: ${title}` : "Chat reminder");
-export const MANUAL_BODY = "Time to follow up.";
+export const manualReminderTitle = (title: string) => (title ? t("notifications.manualTitle", { name: title }) : t("notifications.manualTitleUnnamed"));
+export const manualBody = () => t("notifications.manualBody");
 
 export type ReminderMode = "demo" | "guest" | "account";
 /** Settings: the note under the reply reminder setting, and whether "Allow notifications" is offered. */
 export function reminderStatus(p: { delayMinutes: number | null; support: PushSupport; permission: NotificationPermission | "unsupported"; mode: ReminderMode; subscribed: boolean }): { note: string; allow: boolean } {
-  if (p.delayMinutes === null) return { note: "No reminders for chats waiting for your reply. Reminders you set yourself still arrive.", allow: false };
+  if (p.delayMinutes === null) return { note: t("notifications.statusOff"), allow: false };
   if (p.support === "ios")
     return {
-      note: "On iPhone and iPad, Safari shows reminders only while SocialHub is open. The SocialHub app reminds you even when it’s closed.",
+      note: t("notifications.statusIos"),
       allow: false,
     };
-  if (p.support === "none") return { note: "This browser shows reminders only while SocialHub is open.", allow: false };
+  if (p.support === "none") return { note: t("notifications.statusNoPush"), allow: false };
   if (p.permission === "denied")
-    return { note: "Notifications are blocked for this site in your browser settings, so reminders show only while SocialHub is open.", allow: false };
+    return { note: t("notifications.statusBlocked"), allow: false };
   if (p.permission === "default")
     return {
-      note: p.mode === "account" ? "Allow notifications to get reminders while SocialHub is closed." : "Allow notifications to get reminders in other tabs.",
+      note: p.mode === "account" ? t("notifications.statusAllowAccount") : t("notifications.statusAllowGuest"),
       allow: true,
     };
-  if (p.mode === "demo") return { note: "In this demo, reminders show while SocialHub is open.", allow: false };
-  if (p.mode === "guest") return { note: "Reminders show while SocialHub is open. With an account they also arrive when it’s closed.", allow: false };
+  if (p.mode === "demo") return { note: t("notifications.statusDemo"), allow: false };
+  if (p.mode === "guest") return { note: t("notifications.statusGuest"), allow: false };
   return p.subscribed
-    ? { note: "Reminders arrive even when SocialHub is closed. They name the chat, never the message.", allow: false }
-    : { note: "Reminders show while SocialHub is open.", allow: false };
+    ? { note: t("notifications.statusSubscribed"), allow: false }
+    : { note: t("notifications.statusOpenOnly"), allow: false };
 }
 

@@ -93,4 +93,283 @@ extension L10n {
         /// System default ({language})
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
     }
+
+    public enum Notifications {
+        /// {kind}: {title}. Open
+        public static func a11yBannerOpen(kind: String, title: String) -> String { L10n.format("notifications.a11yBannerOpen", "%1$@: %2$@. Open", [L10n.Arg.string(kind), L10n.Arg.string(title)]) }
+        /// {kind}: {title}. {body}. Open
+        public static func a11yBannerOpenBody(kind: String, title: String, body: String) -> String { L10n.format("notifications.a11yBannerOpenBody", "%1$@: %2$@. %3$@. Open", [L10n.Arg.string(kind), L10n.Arg.string(title), L10n.Arg.string(body)]) }
+        /// Close notification banner
+        public static var a11yCloseAskBanner: String { L10n.string("notifications.a11yCloseAskBanner", "Close notification banner") }
+        /// Dismiss notification
+        public static var a11yDismiss: String { L10n.string("notifications.a11yDismiss", "Dismiss notification") }
+        /// Notifications
+        public static var a11yRegion: String { L10n.string("notifications.a11yRegion", "Notifications") }
+        /// {count, plural, one {# connection request} other {# connection requests}}
+        public static func a11yRequestsBadge(count: Int) -> String { L10n.plural("notifications.a11yRequestsBadge", count: count, english: L10n.Forms(one: "%1$lld connection request", other: "%1$lld connection requests"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Allow notifications
+        public static var allowNotifications: String { L10n.string("notifications.allowNotifications", "Allow notifications") }
+        /// Notifications are off
+        public static var askBannerLabel: String { L10n.string("notifications.askBannerLabel", "Notifications are off") }
+        /// Notifications are off. You won’t hear about new messages.
+        public static var askBannerText: String { L10n.string("notifications.askBannerText", "Notifications are off. You won’t hear about new messages.") }
+        /// Turn on
+        public static var askBannerTurnOn: String { L10n.string("notifications.askBannerTurnOn", "Turn on") }
+        /// Hear when people join your event or reply, even when the app is closed.
+        public static var askBodyEvent: String { L10n.string("notifications.askBodyEvent", "Hear when people join your event or reply, even when the app is closed.") }
+        /// SocialHub tells you about new messages and calls, even when the app is closed. Previews stay end-to-end encrypted.
+        public static var askBodyMessage: String { L10n.string("notifications.askBodyMessage", "SocialHub tells you about new messages and calls, even when the app is closed. Previews stay end-to-end encrypted.") }
+        /// Hear about comments and likes on your posts, even when the app is closed.
+        public static var askBodyPost: String { L10n.string("notifications.askBodyPost", "Hear about comments and likes on your posts, even when the app is closed.") }
+        /// Notifications are off for SocialHub.
+        public static var askBodyRemind: String { L10n.string("notifications.askBodyRemind", "Notifications are off for SocialHub.") }
+        /// Not now
+        public static var askNotNow: String { L10n.string("notifications.askNotNow", "Not now") }
+        /// Turn on notifications
+        public static var askPrimaryPrompt: String { L10n.string("notifications.askPrimaryPrompt", "Turn on notifications") }
+        /// Turn on in Settings
+        public static var askPrimarySettings: String { L10n.string("notifications.askPrimarySettings", "Turn on in Settings") }
+        /// Get notified when someone joins
+        public static var askTitleEvent: String { L10n.string("notifications.askTitleEvent", "Get notified when someone joins") }
+        /// Get notified when {name} replies
+        public static func askTitleMessage(name: String) -> String { L10n.format("notifications.askTitleMessage", "Get notified when %1$@ replies", [L10n.Arg.string(name)]) }
+        /// Get notified when someone replies
+        public static var askTitleMessageSomeone: String { L10n.string("notifications.askTitleMessageSomeone", "Get notified when someone replies") }
+        /// Get notified when someone comments
+        public static var askTitlePost: String { L10n.string("notifications.askTitlePost", "Get notified when someone comments") }
+        /// Get notified about replies
+        public static var askTitleReplies: String { L10n.string("notifications.askTitleReplies", "Get notified about replies") }
+        /// You can chat now
+        public static var bannerAcceptedBody: String { L10n.string("notifications.bannerAcceptedBody", "You can chat now") }
+        /// {name} accepted your request
+        public static func bannerAcceptedTitle(name: String) -> String { L10n.format("notifications.bannerAcceptedTitle", "%1$@ accepted your request", [L10n.Arg.string(name)]) }
+        /// Sent a message
+        public static var bannerMessageFallback: String { L10n.string("notifications.bannerMessageFallback", "Sent a message") }
+        /// Tap to see the request in People
+        public static var bannerRequestBody: String { L10n.string("notifications.bannerRequestBody", "Tap to see the request in People") }
+        /// {name} says you’ve met
+        public static func bannerRequestTitle(name: String) -> String { L10n.format("notifications.bannerRequestTitle", "%1$@ says you’ve met", [L10n.Arg.string(name)]) }
+        /// {kind}: {title}
+        public static func bannerSpoken(kind: String, title: String) -> String { L10n.format("notifications.bannerSpoken", "%1$@: %2$@", [L10n.Arg.string(kind), L10n.Arg.string(title)]) }
+        /// {kind}: {title}. {body}
+        public static func bannerSpokenBody(kind: String, title: String, body: String) -> String { L10n.format("notifications.bannerSpokenBody", "%1$@: %2$@. %3$@", [L10n.Arg.string(kind), L10n.Arg.string(title), L10n.Arg.string(body)]) }
+        /// Answer
+        public static var callAnswer: String { L10n.string("notifications.callAnswer", "Answer") }
+        /// End-to-end encrypted video call. Open SocialHub to answer.
+        public static var callBodyVideo: String { L10n.string("notifications.callBodyVideo", "End-to-end encrypted video call. Open SocialHub to answer.") }
+        /// End-to-end encrypted voice call. Open SocialHub to answer.
+        public static var callBodyVoice: String { L10n.string("notifications.callBodyVoice", "End-to-end encrypted voice call. Open SocialHub to answer.") }
+        /// Decline
+        public static var callDecline: String { L10n.string("notifications.callDecline", "Decline") }
+        /// Incoming call
+        public static var callIncoming: String { L10n.string("notifications.callIncoming", "Incoming call") }
+        /// Missed call
+        public static var callMissed: String { L10n.string("notifications.callMissed", "Missed call") }
+        /// {name} is calling
+        public static func callingFrom(name: String) -> String { L10n.format("notifications.callingFrom", "%1$@ is calling", [L10n.Arg.string(name)]) }
+        /// {name} commented on your post
+        public static func commentFrom(name: String) -> String { L10n.format("notifications.commentFrom", "%1$@ commented on your post", [L10n.Arg.string(name)]) }
+        /// New comment on your post
+        public static var commentGeneric: String { L10n.string("notifications.commentGeneric", "New comment on your post") }
+        /// On “{post}”
+        public static func commentOn(post: String) -> String { L10n.format("notifications.commentOn", "On “%1$@”", [L10n.Arg.string(post)]) }
+        /// {count, plural, one {After # day} other {After # days}}
+        public static func delayDays(count: Int) -> String { L10n.plural("notifications.delayDays", count: count, english: L10n.Forms(one: "After %1$lld day", other: "After %1$lld days"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {After # hour} other {After # hours}}
+        public static func delayHours(count: Int) -> String { L10n.plural("notifications.delayHours", count: count, english: L10n.Forms(one: "After %1$lld hour", other: "After %1$lld hours"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {After # minute} other {After # minutes}}
+        public static func delayMinutes(count: Int) -> String { L10n.plural("notifications.delayMinutes", count: count, english: L10n.Forms(one: "After %1$lld minute", other: "After %1$lld minutes"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {After # week} other {After # weeks}}
+        public static func delayWeeks(count: Int) -> String { L10n.plural("notifications.delayWeeks", count: count, english: L10n.Forms(one: "After %1$lld week", other: "After %1$lld weeks"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// iPhone or iPad
+        public static var deviceIos: String { L10n.string("notifications.deviceIos", "iPhone or iPad") }
+        /// Mac
+        public static var deviceMac: String { L10n.string("notifications.deviceMac", "Mac") }
+        /// Browser
+        public static var deviceWeb: String { L10n.string("notifications.deviceWeb", "Browser") }
+        /// Group
+        public static var groupFallback: String { L10n.string("notifications.groupFallback", "Group") }
+        /// Open the group to accept or decline.
+        public static var groupJoinBody: String { L10n.string("notifications.groupJoinBody", "Open the group to accept or decline.") }
+        /// Someone asked to join {name}
+        public static func groupJoinToast(name: String) -> String { L10n.format("notifications.groupJoinToast", "Someone asked to join %1$@", [L10n.Arg.string(name)]) }
+        /// Someone asked to join your group
+        public static var groupJoinToastUnnamed: String { L10n.string("notifications.groupJoinToastUnnamed", "Someone asked to join your group") }
+        /// {name}: {text}
+        public static func groupMessageBody(name: String, text: String) -> String { L10n.format("notifications.groupMessageBody", "%1$@: %2$@", [L10n.Arg.string(name), L10n.Arg.string(text)]) }
+        /// Connection accepted
+        public static var kindAccepted: String { L10n.string("notifications.kindAccepted", "Connection accepted") }
+        /// Message request
+        public static var kindMessageRequest: String { L10n.string("notifications.kindMessageRequest", "Message request") }
+        /// Moderation
+        public static var kindModeration: String { L10n.string("notifications.kindModeration", "Moderation") }
+        /// Connection request
+        public static var kindRequest: String { L10n.string("notifications.kindRequest", "Connection request") }
+        /// {name} liked your post
+        public static func likeFrom(name: String) -> String { L10n.format("notifications.likeFrom", "%1$@ liked your post", [L10n.Arg.string(name)]) }
+        /// {count, plural, one {{name} and # other liked your post} other {{name} and # others liked your post}}
+        public static func likeFromOthers(count: Int, name: String) -> String { L10n.plural("notifications.likeFromOthers", count: count, english: L10n.Forms(one: "%2$@ and %1$lld other liked your post", other: "%2$@ and %1$lld others liked your post"), [L10n.Arg.int(count), L10n.Arg.string(name)], countIndex: 0) }
+        /// Someone liked your post
+        public static var likeGeneric: String { L10n.string("notifications.likeGeneric", "Someone liked your post") }
+        /// Time to follow up.
+        public static var manualBody: String { L10n.string("notifications.manualBody", "Time to follow up.") }
+        /// You asked to be reminded about a chat.
+        public static var manualBodyUnnamed: String { L10n.string("notifications.manualBodyUnnamed", "You asked to be reminded about a chat.") }
+        /// Reminder: {name}
+        public static func manualTitle(name: String) -> String { L10n.format("notifications.manualTitle", "Reminder: %1$@", [L10n.Arg.string(name)]) }
+        /// Chat reminder
+        public static var manualTitleUnnamed: String { L10n.string("notifications.manualTitleUnnamed", "Chat reminder") }
+        /// Tap to open the chat.
+        public static var missedBody: String { L10n.string("notifications.missedBody", "Tap to open the chat.") }
+        /// Missed video call from {name}
+        public static func missedVideoFrom(name: String) -> String { L10n.format("notifications.missedVideoFrom", "Missed video call from %1$@", [L10n.Arg.string(name)]) }
+        /// Missed voice call from {name}
+        public static func missedVoiceFrom(name: String) -> String { L10n.format("notifications.missedVoiceFrom", "Missed voice call from %1$@", [L10n.Arg.string(name)]) }
+        /// It breaks the community guidelines. See why and appeal.
+        public static var moderationBody: String { L10n.string("notifications.moderationBody", "It breaks the community guidelines. See why and appeal.") }
+        /// It breaks the community guidelines. Tap to see why and to appeal.
+        public static var moderationBodyPush: String { L10n.string("notifications.moderationBodyPush", "It breaks the community guidelines. Tap to see why and to appeal.") }
+        /// Your comment was hidden
+        public static var moderationCommentHidden: String { L10n.string("notifications.moderationCommentHidden", "Your comment was hidden") }
+        /// Your post was hidden
+        public static var moderationPostHidden: String { L10n.string("notifications.moderationPostHidden", "Your post was hidden") }
+        /// New message
+        public static var newMessage: String { L10n.string("notifications.newMessage", "New message") }
+        /// New message in a group
+        public static var newMessageGroup: String { L10n.string("notifications.newMessageGroup", "New message in a group") }
+        /// Open
+        public static var `open`: String { L10n.string("notifications.open", "Open") }
+        /// “{post}”
+        public static func quotedPost(post: String) -> String { L10n.format("notifications.quotedPost", "“%1$@”", [L10n.Arg.string(post)]) }
+        /// Chat with {name} is waiting for your reply
+        public static func replyOne(name: String) -> String { L10n.format("notifications.replyOne", "Chat with %1$@ is waiting for your reply", [L10n.Arg.string(name)]) }
+        /// {count, plural, one {{first} and # more are waiting for your reply} other {{first} and # more are waiting for your reply}}
+        public static func replyOneMore(count: Int, first: String) -> String { L10n.plural("notifications.replyOneMore", count: count, english: L10n.Forms(one: "%2$@ and %1$lld more are waiting for your reply", other: "%2$@ and %1$lld more are waiting for your reply"), [L10n.Arg.int(count), L10n.Arg.string(first)], countIndex: 0) }
+        /// When someone is waiting for your reply and you haven’t set a reminder for that chat.
+        public static var replyRemindersIntro: String { L10n.string("notifications.replyRemindersIntro", "When someone is waiting for your reply and you haven’t set a reminder for that chat.") }
+        /// Reply reminders
+        public static var replyRemindersLabel: String { L10n.string("notifications.replyRemindersLabel", "Reply reminders") }
+        /// Waiting for your reply
+        public static var replyTitle: String { L10n.string("notifications.replyTitle", "Waiting for your reply") }
+        /// {first} and {second} are waiting for your reply
+        public static func replyTwo(first: String, second: String) -> String { L10n.format("notifications.replyTwo", "%1$@ and %2$@ are waiting for your reply", [L10n.Arg.string(first), L10n.Arg.string(second)]) }
+        /// {count, plural, one {{first}, {second} and # more are waiting for your reply} other {{first}, {second} and # more are waiting for your reply}}
+        public static func replyTwoMore(count: Int, first: String, second: String) -> String { L10n.plural("notifications.replyTwoMore", count: count, english: L10n.Forms(one: "%2$@, %3$@ and %1$lld more are waiting for your reply", other: "%2$@, %3$@ and %1$lld more are waiting for your reply"), [L10n.Arg.int(count), L10n.Arg.string(first), L10n.Arg.string(second)], countIndex: 0) }
+        /// {count, plural, one {# chat is waiting for your reply} other {# chats are waiting for your reply}}
+        public static func replyUnknownMany(count: Int) -> String { L10n.plural("notifications.replyUnknownMany", count: count, english: L10n.Forms(one: "%1$lld chat is waiting for your reply", other: "%1$lld chats are waiting for your reply"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// A chat is waiting for your reply
+        public static var replyUnknownOne: String { L10n.string("notifications.replyUnknownOne", "A chat is waiting for your reply") }
+        /// Someone says you’ve met. Open People to see who it is.
+        public static var requestBody: String { L10n.string("notifications.requestBody", "Someone says you’ve met. Open People to see who it is.") }
+        /// New connection request
+        public static var requestTitle: String { L10n.string("notifications.requestTitle", "New connection request") }
+        /// Something changed on your account. Open Settings > Security.
+        public static var securityFallback: String { L10n.string("notifications.securityFallback", "Something changed on your account. Open Settings > Security.") }
+        /// Security alert
+        public static var securityTitle: String { L10n.string("notifications.securityTitle", "Security alert") }
+        /// Allow notifications to get reminders while SocialHub is closed.
+        public static var statusAllowAccount: String { L10n.string("notifications.statusAllowAccount", "Allow notifications to get reminders while SocialHub is closed.") }
+        /// Allow notifications to get reminders in other tabs.
+        public static var statusAllowGuest: String { L10n.string("notifications.statusAllowGuest", "Allow notifications to get reminders in other tabs.") }
+        /// Notifications are blocked for this site in your browser settings, so reminders show only while SocialHub is open.
+        public static var statusBlocked: String { L10n.string("notifications.statusBlocked", "Notifications are blocked for this site in your browser settings, so reminders show only while SocialHub is open.") }
+        /// In this demo, reminders show while SocialHub is open.
+        public static var statusDemo: String { L10n.string("notifications.statusDemo", "In this demo, reminders show while SocialHub is open.") }
+        /// Notifications are off for SocialHub in Settings, so reminders show only while the app is open.
+        public static var statusDeniedDevice: String { L10n.string("notifications.statusDeniedDevice", "Notifications are off for SocialHub in Settings, so reminders show only while the app is open.") }
+        /// Reminders show while SocialHub is open. With an account they also arrive when it’s closed.
+        public static var statusGuest: String { L10n.string("notifications.statusGuest", "Reminders show while SocialHub is open. With an account they also arrive when it’s closed.") }
+        /// On iPhone and iPad, Safari shows reminders only while SocialHub is open. The SocialHub app reminds you even when it’s closed.
+        public static var statusIos: String { L10n.string("notifications.statusIos", "On iPhone and iPad, Safari shows reminders only while SocialHub is open. The SocialHub app reminds you even when it’s closed.") }
+        /// This browser shows reminders only while SocialHub is open.
+        public static var statusNoPush: String { L10n.string("notifications.statusNoPush", "This browser shows reminders only while SocialHub is open.") }
+        /// No reminders for chats waiting for your reply. Reminders you set yourself still arrive.
+        public static var statusOff: String { L10n.string("notifications.statusOff", "No reminders for chats waiting for your reply. Reminders you set yourself still arrive.") }
+        /// Reminders show while SocialHub is open.
+        public static var statusOpenOnly: String { L10n.string("notifications.statusOpenOnly", "Reminders show while SocialHub is open.") }
+        /// Reminders arrive even when SocialHub is closed. They name the chat, never the message.
+        public static var statusSubscribed: String { L10n.string("notifications.statusSubscribed", "Reminders arrive even when SocialHub is closed. They name the chat, never the message.") }
+        /// Apple devices are registered, but the server can’t reach them yet.
+        public static var testApnsUnreachable: String { L10n.string("notifications.testApnsUnreachable", "Apple devices are registered, but the server can’t reach them yet.") }
+        /// Notifications are blocked for SocialHub in this browser. Allow them in the browser’s site settings.
+        public static var testBlockedBrowser: String { L10n.string("notifications.testBlockedBrowser", "Notifications are blocked for SocialHub in this browser. Allow them in the browser’s site settings.") }
+        /// Notifications are off for SocialHub on this device, so it gets none.
+        public static var testBlockedDevice: String { L10n.string("notifications.testBlockedDevice", "Notifications are off for SocialHub on this device, so it gets none.") }
+        /// Notifications are blocked in this browser, so it gets none.
+        public static var testBlockedNote: String { L10n.string("notifications.testBlockedNote", "Notifications are blocked in this browser, so it gets none.") }
+        /// Notifications work in this browser.
+        public static var testBodyBrowser: String { L10n.string("notifications.testBodyBrowser", "Notifications work in this browser.") }
+        /// Notifications work on this device.
+        public static var testBodyDevice: String { L10n.string("notifications.testBodyDevice", "Notifications work on this device.") }
+        /// Notifications reach this browser.
+        public static var testBodyPush: String { L10n.string("notifications.testBodyPush", "Notifications reach this browser.") }
+        /// This browser can’t show notifications here.
+        public static var testCantShow: String { L10n.string("notifications.testCantShow", "This browser can’t show notifications here.") }
+        /// error {status}
+        public static func testErrorStatus(status: String) -> String { L10n.format("notifications.testErrorStatus", "error %1$@", [L10n.Arg.string(status)]) }
+        /// Checks that notifications reach each of your devices.
+        public static var testIdle: String { L10n.string("notifications.testIdle", "Checks that notifications reach each of your devices.") }
+        /// no answer
+        public static var testNoAnswer: String { L10n.string("notifications.testNoAnswer", "no answer") }
+        /// No device gets notifications for this account yet. Allow notifications on a device first.
+        public static var testNoDevices: String { L10n.string("notifications.testNoDevices", "No device gets notifications for this account yet. Allow notifications on a device first.") }
+        /// Not sent: Apple notifications aren’t set up on the server yet.
+        public static var testNotConfigured: String { L10n.string("notifications.testNotConfigured", "Not sent: Apple notifications aren’t set up on the server yet.") }
+        /// This device isn’t registered for notifications yet.
+        public static var testNotRegistered: String { L10n.string("notifications.testNotRegistered", "This device isn’t registered for notifications yet.") }
+        /// This device isn’t registered for notifications: {reason}.
+        public static func testNotRegisteredReason(reason: String) -> String { L10n.format("notifications.testNotRegisteredReason", "This device isn’t registered for notifications: %1$@.", [L10n.Arg.string(reason)]) }
+        /// Not sent: {reason}.
+        public static func testNotSent(reason: String) -> String { L10n.format("notifications.testNotSent", "Not sent: %1$@.", [L10n.Arg.string(reason)]) }
+        /// {count, plural, one {Not sent: {reason} (failed # time in a row).} other {Not sent: {reason} (failed # times in a row).}}
+        public static func testNotSentStreak(count: Int, reason: String) -> String { L10n.plural("notifications.testNotSentStreak", count: count, english: L10n.Forms(one: "Not sent: %2$@ (failed %1$lld time in a row).", other: "Not sent: %2$@ (failed %1$lld times in a row)."), [L10n.Arg.int(count), L10n.Arg.string(reason)], countIndex: 0) }
+        /// Notifications are off for SocialHub on this device. Turn them on in the system settings.
+        public static var testOffDevice: String { L10n.string("notifications.testOffDevice", "Notifications are off for SocialHub on this device. Turn them on in the system settings.") }
+        /// Not sent: this device’s registration was out of date and was removed. Open SocialHub on it to register again.
+        public static var testRemoved: String { L10n.string("notifications.testRemoved", "Not sent: this device’s registration was out of date and was removed. Open SocialHub on it to register again.") }
+        /// Send test notification
+        public static var testSend: String { L10n.string("notifications.testSend", "Send test notification") }
+        /// Couldn’t send the test notification.
+        public static var testSendFailed: String { L10n.string("notifications.testSendFailed", "Couldn’t send the test notification.") }
+        /// Sending…
+        public static var testSending: String { L10n.string("notifications.testSending", "Sending…") }
+        /// Sent. It should appear in a few seconds.
+        public static var testSent: String { L10n.string("notifications.testSent", "Sent. It should appear in a few seconds.") }
+        /// Shown here (without an account nothing is sent from the server).
+        public static var testShownLocal: String { L10n.string("notifications.testShownLocal", "Shown here (without an account nothing is sent from the server).") }
+        /// Test notification
+        public static var testTitle: String { L10n.string("notifications.testTitle", "Test notification") }
+        /// Too many tests. Try again in a minute.
+        public static var testTooMany: String { L10n.string("notifications.testTooMany", "Too many tests. Try again in a minute.") }
+        /// This device couldn’t register with the server: {reason}.
+        public static func testUploadFailed(reason: String) -> String { L10n.format("notifications.testUploadFailed", "This device couldn’t register with the server: %1$@.", [L10n.Arg.string(reason)]) }
+        /// This browser
+        public static var thisBrowser: String { L10n.string("notifications.thisBrowser", "This browser") }
+        /// This iPad
+        public static var thisIpad: String { L10n.string("notifications.thisIpad", "This iPad") }
+        /// This iPhone
+        public static var thisIphone: String { L10n.string("notifications.thisIphone", "This iPhone") }
+        /// This Mac
+        public static var thisMac: String { L10n.string("notifications.thisMac", "This Mac") }
+        /// Calls
+        public static var typeCalls: String { L10n.string("notifications.typeCalls", "Calls") }
+        /// Comments
+        public static var typeComments: String { L10n.string("notifications.typeComments", "Comments") }
+        /// Group messages
+        public static var typeGroups: String { L10n.string("notifications.typeGroups", "Group messages") }
+        /// Likes
+        public static var typeLikes: String { L10n.string("notifications.typeLikes", "Likes") }
+        /// New messages
+        public static var typeMessages: String { L10n.string("notifications.typeMessages", "New messages") }
+        /// Notify me about
+        public static var typesHeading: String { L10n.string("notifications.typesHeading", "Notify me about") }
+        /// On all your devices. Previews are end-to-end encrypted: only your devices can read who wrote and what. Muted chats never notify.
+        public static var typesNoteAccount: String { L10n.string("notifications.typesNoteAccount", "On all your devices. Previews are end-to-end encrypted: only your devices can read who wrote and what. Muted chats never notify.") }
+        /// In this browser. Muted chats never notify.
+        public static var typesNoteBrowser: String { L10n.string("notifications.typesNoteBrowser", "In this browser. Muted chats never notify.") }
+        /// On this device. Muted chats never notify.
+        public static var typesNoteDevice: String { L10n.string("notifications.typesNoteDevice", "On this device. Muted chats never notify.") }
+        /// Couldn’t save the notification setting. Try again.
+        public static var typesSaveFailed: String { L10n.string("notifications.typesSaveFailed", "Couldn’t save the notification setting. Try again.") }
+    }
 }
