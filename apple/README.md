@@ -385,18 +385,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   Allowed parity exceptions are MapKit map tiles, the system photo picker, and native safe areas.
 
 - Chat message states (7 Dec 2026). `ChatListCacheTests.testEncryptedListSnapshotKeepsMediaKindAndDeletedFlag`
-  checks previews after a cache reload. `LiveSessionTests.testCancelledEnrollmentSendIsNeverRetried` checks that
-  cancelling also removes a device-enrollment retry. `ChatMessageStatesUITests` covers the named reference
-  states `chat-preview-photo`, `chat-preview-video`, `chat-preview-file`, `chat-preview-deleted`,
-  `chat-bubble-deleted`, `chat-unsent-failed`, and `chat-unsent-sending` on iPhone and iPad.
-  `TranscriptionUITests.testLocalNoticePersistsInTheFirstChat` records `chat-voice-transcription-notice`
-  and checks that it survives relaunch and stays out of other chats.
-- Chat message state parity. iPhone, iPad and Mac share the chat views, including the attachment
-  prefixes, muted italic deleted messages and the delete menu for queued sends. Watch uses the same
-  cached previews and offers delete for the pending bubbles it displays. The Watch confirmation is
-  a system dialog (allowed, platform convention). The private transcription notice appears only on
-  a device that runs the speech model. Web and Watch currently display available transcripts and
-  have no voice transcription engine to trigger the notice.
+  checks previews after a cache reload. `LiveSessionTests.testCancelledEnrollmentSendIsNeverRetried`
+  checks that cancelling also removes a device-enrollment retry. The simulator results are recorded below.
 
 - Account security and app lock (7 Dec 2026, docs/specs/account-security.md, mirrors web
   `security-settings.spec.ts`). New Settings group **Security** after "Privacy and security":
@@ -3621,6 +3611,25 @@ Translation (11 Dec 2026): all of it is in the `pictures` namespace (web `t("pic
 `L10n.Pictures` through `ProfilePictureCopy`), English and German; month/year and counts use the
 locale formatters. Apple's Reply button now shows its word next to the icon, like the web.
 
+
+## Chat message state verification (11 Dec 2026)
+
+The iPhone 17 and iPad Air simulators on iOS 26.5 each passed three cases at `64a3ebf389f6`.
+`ChatMessageStatesUITests` verified attachment previews, the muted italic deletion placeholder,
+and long-press deletion for both failed and sending messages. The named screenshots match the
+web reference states `chat-preview-photo`, `chat-preview-video`, `chat-preview-file`,
+`chat-preview-deleted`, `chat-bubble-deleted`, `chat-unsent-failed`, and `chat-unsent-sending`.
+`TranscriptionUITests.testLocalNoticePersistsInTheFirstChat` uses a fixture transcriber and
+records `chat-voice-transcription-notice`. It verifies one notice in the first chat, persistence
+through relaunch, and absence from another chat. The staging web check covered reconnect and
+reload after cancellation. `E2B shell passed f2d1bd3dc926 5m17s`.
+
+The iPhone, iPad and Mac share the chat views. The Watch uses the same cached preview fields and
+offers deletion in the pending bubbles it displays. Platform conventions account for the emoji
+rendering, safe areas, right-click on desktop, and the Watch system confirmation dialog. The
+private notice is triggered only on a device running a voice transcription engine. Web and Watch
+display available transcripts and currently have no voice transcription engine.
+
 ## Pending web changes
 
 - Scheduling parity (11 Dec 2026). The web date, message list and post date references were
@@ -3718,10 +3727,9 @@ locale formatters. Apple's Reply button now shows its word next to the icon, lik
   and system photo pickers are native input differences. The Apple views and Pencil input still
   need runtime confirmation from the batched build and simulator proof. Persisted vectors support
   future editing; this change adds no editor for already published attachments.
-- Chat message states (7 Dec 2026). TestFlight build `202612071310` contains the initial
-  implementation. On iPhone and iPad simulators the media and deleted-preview checks passed.
-  The unsent long-press and first-transcription notice cases failed. Retest both on the
-  simulator after applying the message-gesture and transcription-fixture fixes.
+- Chat message states (11 Dec 2026). TestFlight build `202612071310` contains the initial
+  implementation. The updated behavior passed iPhone and iPad simulator checks at `64a3ebf389f6`.
+  Runtime screenshots for the Mac context menu and Watch chat states are still outstanding.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.
