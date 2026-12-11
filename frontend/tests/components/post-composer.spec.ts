@@ -26,7 +26,8 @@ test('bare composer has keyboard-operable icon controls and expands smoothly', a
   await form.getByRole('button', { name: 'Close friends', exact: true }).press('Enter');
   await expect(form.getByRole('button', { name: 'Audience: Close friends' })).toBeVisible();
   await location.press('Enter');
-  await form.getByRole('button', { name: 'City · Berlin' }).press('Enter');
+  await expect(form.getByRole('textbox', { name: 'Where is this post from?' })).toBeFocused();
+  await form.getByRole('button', { name: 'Just the city · Berlin', exact: true }).press('Enter');
   await form.getByRole('button', { name: 'Remove location Berlin' }).press('Enter');
   await expect(form.getByRole('button', { name: 'Remove location Berlin' })).toHaveCount(0);
   await text.fill('   ');
