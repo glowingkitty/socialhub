@@ -57,9 +57,9 @@ test("pulling down past the first feed item closes the viewer", async ({ page })
   const previous = viewer.getByRole("button", { name: "Previous media", exact: true });
   const item = viewer.locator(".viewer-item");
   while (await previous.isVisible()) {
-    const current = await item.getAttribute("data-post-id");
+    const current = (await item.elementHandle())!;
     await previous.click();
-    await expect(item).not.toHaveAttribute("data-post-id", current!);
+    await expect.poll(() => current.evaluate(element => element.isConnected)).toBe(false);
   }
   const box = (await stage.boundingBox())!;
   const x = box.x + box.width * 0.45;
