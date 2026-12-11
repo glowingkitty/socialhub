@@ -19,6 +19,7 @@ export default async function (page, { checkpoint, caption }) {
   caption("Local text recognition fills the name and username. SocialHub suggests the existing contact.");
   await source.getByRole("radio", { name: "Juniper Vale" }).check();
   await checkpoint("review");
+  await page.waitForTimeout(1000);
   await source.getByText("Profile photo", { exact: true }).click();
   const preview = source.getByRole("button", { name: "Select photo crop" });
   const box = await preview.boundingBox();
@@ -26,6 +27,7 @@ export default async function (page, { checkpoint, caption }) {
   await expect(source.getByRole("checkbox", { name: "Keep the cropped photo" })).toBeChecked();
   caption("Position the square crop over the avatar.");
   await checkpoint("crop");
+  await page.waitForTimeout(1000);
   await source.getByRole("button", { name: "Update contact" }).click();
   await expect(source.getByRole("status")).toHaveText("Contact updated.");
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")).contacts);
@@ -33,4 +35,5 @@ export default async function (page, { checkpoint, caption }) {
   expect(stored[0].photoId).toBeTruthy();
   expect(stored[0].accounts).toEqual(expect.arrayContaining([expect.objectContaining({ handle: "juniper.vale" })]));
   caption("Add the Instagram link and cropped avatar to the existing contact.");
+  await page.waitForTimeout(900);
 }
