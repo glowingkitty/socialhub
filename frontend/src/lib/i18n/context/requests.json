@@ -1,0 +1,4 @@
+{
+  "someone": "Fallback name when a person's name is unknown; {id} is a 4-character code",
+  "bannerCanChat": "Notification banner body: you and the other person can chat now"
+}

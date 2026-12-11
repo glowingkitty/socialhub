@@ -1,0 +1,8 @@
+{
+  "someone": "Quelqu’un {id}",
+  "bannerSaysMet": "{name} dit que vous vous êtes rencontrés",
+  "bannerSaysMetBody": "Touche pour voir la demande dans Personnes",
+  "bannerConnected": "{name} s’est connecté avec toi",
+  "bannerCanChat": "Vous pouvez maintenant discuter",
+  "bannerAccepted": "{name} a accepté ta demande"
+}

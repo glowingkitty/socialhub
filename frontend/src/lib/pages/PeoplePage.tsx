@@ -71,6 +71,8 @@ import { bySharedInterests, interestKeysOf, interestLabel, interestOptions, matc
 
 // Leaflet loads only when the map view is first shown.
 import PeopleMap from "#lib/components/PeopleMap";
+import { translateCircleGroup } from "#lib/components/PeopleGroup";
+import { t } from "#lib/i18n";
 interface Props {
   view?: "nearby" | "travel";
   inShell?: boolean;
@@ -212,16 +214,16 @@ export default function PeoplePage({
   const sort = sortOf("people");
   const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
   const listGroups: ListGroup<Person>[] = searching
-    ? shown.length + filler.length ? [{ key: "discover", heading: { title: query ? `People matching “${query}”` : "People to discover" }, items: [...shown, ...filler] }] : []
+    ? shown.length + filler.length ? [{ key: "discover", heading: { title: query ? t("people.matching", { query }) : t("people.toDiscover") }, items: [...shown, ...filler] }] : []
     : sort === "name"
       ? [...flatList(shown, byName), ...fillerGroups(flatList(filler, byName))]
       // Inside each circle, more interests in common first (a secondary signal, on this device only).
       // Your saved contacts keep their place at the front (newest first); they carry no interests.
-      : [...groupByCircles("people", shown, (person) => person, context.city).map((group) => ({
+      : [...groupByCircles("people", shown, (person) => person, context.city).map(translateCircleGroup).map((group) => ({
           ...group,
           items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
             ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, relationOf(person) !== "other")),
-        })), ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city))];
+        })), ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city).map(translateCircleGroup))];
   const entries = [...shown, ...filler];
   // The full map (map button): real home addresses (house) and where you met (handshake), as
   // round photo pins; the legend toggles each kind (docs/specs/people-map.md).
@@ -231,11 +233,11 @@ export default function PeoplePage({
   const interests = interestOptions([...availablePeople, ...fillerPool].map((person) => interestKeysOf(person, relationOf(person) !== "other")), mine);
 
   const filters: [CircleFilter, string][] = [
-    ["all", "Nearby"],
-    ["close", "Close friends"],
-    ["met", "Connected people"],
-    ["following", "Following"],
-    ["discover", "Discover"],
+    ["all", t("people.filterNearby")],
+    ["close", t("people.filterClose")],
+    ["met", t("people.filterMet")],
+    ["following", t("people.filterFollowing")],
+    ["discover", t("people.filterDiscover")],
   ];
 
   function open(id: string) {
@@ -274,15 +276,15 @@ export default function PeoplePage({
   const sampleList = <SectionList
     section="people"
     groups={listGroups}
-    empty={<p className="sc-peoplepage empty">No people match. Try another name or explore Discover.</p>}
+    empty={<p className="sc-peoplepage empty">{t("people.noMatch")}</p>}
   >
     {({ items }) => cards(items)}
   </SectionList>;
 
   const viewTabs = () => (
-    <div role="tablist" aria-label="People view" className={["sc-peoplepage", "tabs"].join(" ")}>
-      <button role="tab" aria-selected={!mapOn} onClick={() => setMapView("people", false)} className="sc-peoplepage">Grid</button>
-      <button role="tab" aria-selected={mapOn} onClick={() => setMapView("people", true)} className="sc-peoplepage">Map</button>
+    <div role="tablist" aria-label={t("people.a11yView")} className={["sc-peoplepage", "tabs"].join(" ")}>
+      <button role="tab" aria-selected={!mapOn} onClick={() => setMapView("people", false)} className="sc-peoplepage">{t("people.viewGrid")}</button>
+      <button role="tab" aria-selected={mapOn} onClick={() => setMapView("people", true)} className="sc-peoplepage">{t("people.viewMap")}</button>
     </div>
   );
 
@@ -290,7 +292,7 @@ export default function PeoplePage({
     <>
       <div
         role={"tablist"}
-        aria-label={"People filters"}
+        aria-label={t("people.a11yFilters")}
         className={["sc-peoplepage", "tabs"].filter(Boolean).join(" ")}
       >
         {filters.map(([value, label], __index) => (
@@ -324,11 +326,11 @@ export default function PeoplePage({
       >
         <FilterPanel section="people" count={(mapOn ? located : entries).length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
           <div>
-            <p className="filter-hint">View</p>
+            <p className="filter-hint">{t("people.view")}</p>
             {viewTabs()}
           </div>
           <div>
-            <p className="filter-hint">Connections</p>
+            <p className="filter-hint">{t("people.connections")}</p>
             {controls()}
           </div>
           <InterestFilter options={interests} selected={state.interests} mine={mine} onChange={(selected) => (state.interests = selected)} />
@@ -339,7 +341,7 @@ export default function PeoplePage({
             mini={false}
             expanded={mapOn}
             onCollapse={() => setMapView("people", false)}
-            listLabel={view === "travel" ? "People for your upcoming visit" : "People by city"}
+            listLabel={view === "travel" ? t("people.listTravel") : t("people.listByCity")}
             listClassName="sc-peoplepage page-content people-list section-card-width"
             map={
               <div className="map osm" data-component="SectionMap">
@@ -351,7 +353,7 @@ export default function PeoplePage({
               </div>
             }
           >
-            <h1 className="sc-peoplepage sr-only">People</h1>
+            <h1 className="sc-peoplepage sr-only">{t("people.title")}</h1>
             {/* "These people say you've met" (docs/specs/invite-links.md): one card at a time. */}
             {/* "Wants to message you" (docs/specs/message-requests.md): its own stack, first. */}
             {!guestPreview ? <MessageRequestCards /> : null}
