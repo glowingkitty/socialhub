@@ -364,7 +364,6 @@ struct ContactFormView: View {
     }
 
     private func submit() {
-        guard photoItem == nil else { return }
         guard draft.canSave else {
             error = L10n.AddContact.nameRequired
             return

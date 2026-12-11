@@ -400,6 +400,7 @@ extension SettingsGroup {
         case .appearance: L10n.Settings.groupAppearance
         case .data: L10n.Settings.groupData
         case .storage: L10n.Settings.groupStorage
+        case .backups: L10n.Settings.backups
         case .legal: L10n.Settings.groupLegal
         case .removal: L10n.Settings.groupRemoval
         case .about: L10n.Settings.groupAbout

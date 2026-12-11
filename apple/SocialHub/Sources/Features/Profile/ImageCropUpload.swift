@@ -44,6 +44,7 @@ struct ImageCropUpload: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .disabled(picked != nil)
             .overlay {
                 if picked != nil {
                     ProgressView(L10n.Profile.preparingPhotoShort)
