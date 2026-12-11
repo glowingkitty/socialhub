@@ -94,7 +94,7 @@ test('another own device shows the replaced private picture, never the public on
     // The full-screen sheet covers the avatar button: close it first.
     await edit.getByRole('button', { name: 'Close', exact: true }).first().click();
     // The wide layout keeps the own profile open beside the list, so read its portrait.
-    await expect.poll(() => ownAvatar(laptop, laptop.locator('img.portrait:visible')), { timeout: 60_000 }).toBe('face2');
+    await expect.poll(() => ownAvatar(laptop, laptop.locator('img.portrait[data-component="ProfileHeader"]:visible')), { timeout: 60_000 }).toBe('face2');
 
     // The tablet picks it up on focus (no reload) and never shows the public picture meanwhile.
     const seen = new Set<string>();
