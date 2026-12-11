@@ -11,6 +11,7 @@
  * secret never stays in the address bar, history, a bookmark or a screenshot.
  */
 import { observable } from "./store";
+import { t, type MessageKey } from "./i18n";
 
 const PATH = /^\/g\/([A-Za-z0-9_-]{43})\/?$/;
 const KEY = /^[A-Za-z0-9_-]{43}$/;
@@ -62,11 +63,11 @@ export interface GroupInvitePreview {
 export const DEFAULT_EXPIRY_DAYS = 30;
 /** Expiry choices (days; 0 = never). */
 export const EXPIRY_CHOICES = [
-  { days: 1, label: "1 day" },
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 0, label: "Never" },
-] as const;
+  { days: 1, labelKey: "groups.expiry1d" },
+  { days: 7, labelKey: "groups.expiry7d" },
+  { days: 30, labelKey: "groups.expiry30d" },
+  { days: 0, labelKey: "groups.expiryNever" },
+] as const satisfies readonly { days: number; labelKey: MessageKey }[];
 /** Most-joins choices (0 = no limit). */
 export const MAX_JOIN_CHOICES = [0, 10, 25, 50, 100] as const;
 
@@ -120,24 +121,24 @@ export function clearGroupInvite() {
 
 /** "Expires in 6 days", "Expires today", "Never expires", "Expired". */
 export function expiryText(expiresAt: string | null, now = new Date()): string {
-  if (!expiresAt) return "Never expires";
+  if (!expiresAt) return t("groups.neverExpires");
   const ms = new Date(expiresAt).getTime() - now.getTime();
-  if (ms <= 0) return "Expired";
+  if (ms <= 0) return t("groups.expired");
   const days = Math.floor(ms / 86_400_000);
-  if (days < 1) return "Expires today";
-  return days === 1 ? "Expires tomorrow" : `Expires in ${days} days`;
+  if (days < 1) return t("groups.expiresToday");
+  return days === 1 ? t("groups.expiresTomorrow") : t("groups.expiresInDays", { count: days });
 }
 
 /** The message for a link that doesn't work (server error codes). */
 export function inviteProblem(error: unknown): string | null {
   const message = String((error as Error)?.message ?? error);
-  if (/group_link_expired/.test(message)) return "This invite link has expired. Ask an admin of the group for a new one.";
-  if (/group_link_unavailable|invalid_group_link|\bgone\b/.test(message)) return "This invite link doesn’t work anymore. It was reset or turned off by an admin. Ask them for a new one.";
-  if (/group_link_full/.test(message)) return "This invite link has reached its limit of people who can join. Ask an admin for a new one.";
-  if (/group_full/.test(message)) return "Group is full (20/20). Ask an admin to make room.";
-  if (/removed_from_group/.test(message)) return "An admin removed you from this group, so the link can’t add you again.";
-  if (/declined/.test(message)) return "An admin of the group declined your request to join.";
-  if (/refused/.test(message)) return "This invite link couldn’t be checked. Ask an admin of the group for a new one.";
-  if (/group_join_rate_limited|group_link_rate_limited|group_link_busy/.test(message)) return "Too many people are joining right now. Try again in a few minutes.";
+  if (/group_link_expired/.test(message)) return t("groups.problemExpired");
+  if (/group_link_unavailable|invalid_group_link|\bgone\b/.test(message)) return t("groups.problemUnavailable");
+  if (/group_link_full/.test(message)) return t("groups.problemLinkFull");
+  if (/group_full/.test(message)) return t("groups.problemGroupFull");
+  if (/removed_from_group/.test(message)) return t("groups.problemRemoved");
+  if (/declined/.test(message)) return t("groups.problemDeclined");
+  if (/refused/.test(message)) return t("groups.problemRefused");
+  if (/group_join_rate_limited|group_link_rate_limited|group_link_busy/.test(message)) return t("groups.problemRateLimited");
   return null;
 }

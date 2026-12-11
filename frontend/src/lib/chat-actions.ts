@@ -5,6 +5,8 @@
  * (Unread on the right, Archive on the left).
  */
 import type { Conversation } from "./types";
+import { t, type MessageKey, type MessageParams } from "./i18n";
+import { formatDate, formatTime } from "./i18n/format";
 
 export type SwipeSide = "start" | "end";
 export type ChatAction = "unread" | "pin" | "remind" | "archive" | "delete" | "mute";
@@ -60,12 +62,16 @@ export function toggleUnread(chat: Conversation) {
   chat.unread = chat.unread > 0 ? 0 : 1;
 }
 
+/** A message key without placeholders: `t(key)` for labels kept as keys in data. */
+export type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
 export type MuteChoice = "1h" | "8h" | "1w" | "always";
-export const MUTE_CHOICES: { id: MuteChoice; label: string }[] = [
-  { id: "1h", label: "1 hour" },
-  { id: "8h", label: "8 hours" },
-  { id: "1w", label: "1 week" },
-  { id: "always", label: "Always" },
+/** Labels are message keys (translated at render time). */
+export const MUTE_CHOICES: { id: MuteChoice; labelKey: PlainKey; doneKey: PlainKey }[] = [
+  { id: "1h", labelKey: "chats.mute1h", doneKey: "chats.mutedFor1h" },
+  { id: "8h", labelKey: "chats.mute8h", doneKey: "chats.mutedFor8h" },
+  { id: "1w", labelKey: "chats.mute1w", doneKey: "chats.mutedFor1w" },
+  { id: "always", labelKey: "chats.muteAlways", doneKey: "chats.muted" },
 ];
 export function muteUntil(choice: MuteChoice, now: Date): string {
   if (choice === "always") return "always";
@@ -78,11 +84,11 @@ export function isMuted(chat: Conversation, now: Date) {
 }
 
 export type RemindChoice = "1h" | "evening" | "morning" | "week";
-export const REMIND_CHOICES: { id: RemindChoice; label: string }[] = [
-  { id: "1h", label: "In 1 hour" },
-  { id: "evening", label: "This evening" },
-  { id: "morning", label: "Tomorrow morning" },
-  { id: "week", label: "Next week" },
+export const REMIND_CHOICES: { id: RemindChoice; labelKey: PlainKey }[] = [
+  { id: "1h", labelKey: "chats.remindIn1h" },
+  { id: "evening", labelKey: "chats.remindEvening" },
+  { id: "morning", labelKey: "chats.remindMorning" },
+  { id: "week", labelKey: "chats.remindNextWeek" },
 ];
 /** In 1 hour; this evening 18:00 (tomorrow's if past); tomorrow 09:00; next Monday 09:00. */
 export function remindAt(choice: RemindChoice, now: Date): Date {
@@ -112,18 +118,18 @@ export function reminderLabel(iso: string, now: Date) {
   const at = new Date(iso);
   const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const days = Math.round((day(at) - day(now)) / 86400_000);
-  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  if (days === 0) return `Today ${time}`;
-  if (days === 1) return `Tomorrow ${time}`;
-  return `${at.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} ${time}`;
+  const time = formatTime(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  if (days === 0) return t("chats.reminderToday", { time });
+  if (days === 1) return t("chats.reminderTomorrow", { time });
+  return t("chats.reminderOnDate", { date: formatDate(at, { weekday: "short", day: "numeric", month: "short" }), time });
 }
 
 export const ACTION_LABEL = (action: ChatAction, chat: Conversation, now: Date) =>
   ({
-    unread: isUnread(chat) ? "Read" : "Unread",
-    pin: chat.pinned ? "Unpin" : "Pin",
-    remind: "Remind",
-    archive: chat.archived ? "Unarchive" : "Archive",
-    delete: "Delete",
-    mute: isMuted(chat, now) ? "Unmute" : "Mute",
+    unread: isUnread(chat) ? t("chats.actionRead") : t("chats.actionUnread"),
+    pin: chat.pinned ? t("chats.actionUnpin") : t("chats.actionPin"),
+    remind: t("chats.actionRemind"),
+    archive: chat.archived ? t("chats.actionUnarchive") : t("chats.actionArchive"),
+    delete: t("common.delete"),
+    mute: isMuted(chat, now) ? t("chats.actionUnmute") : t("chats.actionMute"),
   })[action];

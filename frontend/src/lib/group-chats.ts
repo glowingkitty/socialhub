@@ -20,13 +20,15 @@ import { avatarPlaceholder, avatarSrc } from "./media";
 import { photoUrl, putPhoto } from "./photo-store";
 import { isDemoFiller } from "./demo-filler";
 import type { Conversation, GroupEvent, Message, Person } from "./types";
+import { t, type MessageKey } from "./i18n";
+import { formatTime } from "./i18n/format";
 import { DEFAULT_EXPIRY_DAYS, type GroupInvite, type GroupInviteLink } from "./group-invite";
 
 export const GROUP_NAME_MAX = 60;
 /** Members of one group, you included (server: `limits.group_members`). */
 export const GROUP_MEMBER_MAX = 20;
 /** "Group is full (20/20)". */
-export const groupFullText = (members = GROUP_MEMBER_MAX) => `Group is full (${members}/${GROUP_MEMBER_MAX})`;
+export const groupFullText = (members = GROUP_MEMBER_MAX) => t("groups.full", { count: members, max: GROUP_MEMBER_MAX });
 
 export const isGroup = (chat: Conversation) => !!chat.group || chat.personIds.length > 1;
 export const isGroupAdmin = (chat: Conversation, who = "me") => !!chat.group?.admins.includes(who);
@@ -88,29 +90,40 @@ export function groupCandidates(search: string, exclude: readonly string[] = [])
 }
 
 function names(ids: readonly string[] = []) {
-  const list = ids.map((id) => (id === "me" ? "you" : personById(id).name));
-  return list.length > 2 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list.join(" and ");
+  const list = ids.map((id) => (id === "me" ? t("groups.youObject") : personById(id).name));
+  if (list.length < 2) return list.join("");
+  return t("groups.namesAnd", { rest: list.slice(0, -1).join(", "), last: list.at(-1)! });
+}
+/** One system line: the "You …" message for your own action, else the one with the name. */
+function line(me: boolean, name: string, own: MessageKey, other: MessageKey, values: Record<string, string> = {}): string {
+  const say = t as unknown as (key: MessageKey, values?: Record<string, string>) => string;
+  return me ? say(own, values) : say(other, { ...values, name });
 }
 /** The line shown for a group event, e.g. "Lena added Noah and you". */
 export function systemText(event: GroupEvent, authorId: string): string {
-  const who = authorId === "me" ? "You" : personById(authorId).name;
+  const me = authorId === "me";
+  const who = me ? "" : personById(authorId).name;
   switch (event.type) {
-    case "created": return `${who} created the group${event.name ? ` “${event.name}”` : ""}`;
-    case "added": return `${who} added ${names(event.ids)}`;
-    case "removed": return `${who} removed ${names(event.ids)}`;
-    case "left": return `${who} left`;
-    case "renamed": return `${who} renamed the group to “${event.name ?? ""}”`;
-    case "photo": return `${who} changed the group photo`;
-    case "photo_removed": return `${who} removed the group photo`;
-    case "cleared": return `${who} cleared the chat`;
-    case "admin": return event.admin ? `${who} made ${names(event.ids)} an admin` : `${who} made ${names(event.ids)} a member`;
+    case "created": return event.name
+      ? line(me, who, "groups.sysCreatedNamedYou", "groups.sysCreatedNamed", { group: event.name })
+      : line(me, who, "groups.sysCreatedYou", "groups.sysCreated");
+    case "added": return line(me, who, "groups.sysAddedYou", "groups.sysAdded", { people: names(event.ids) });
+    case "removed": return line(me, who, "groups.sysRemovedYou", "groups.sysRemoved", { people: names(event.ids) });
+    case "left": return line(me, who, "groups.sysLeftYou", "groups.sysLeft");
+    case "renamed": return line(me, who, "groups.sysRenamedYou", "groups.sysRenamed", { group: event.name ?? "" });
+    case "photo": return line(me, who, "groups.sysPhotoYou", "groups.sysPhoto");
+    case "photo_removed": return line(me, who, "groups.sysPhotoRemovedYou", "groups.sysPhotoRemoved");
+    case "cleared": return line(me, who, "groups.sysClearedYou", "groups.sysCleared");
+    case "admin": return event.admin
+      ? line(me, who, "groups.sysMadeAdminYou", "groups.sysMadeAdmin", { people: names(event.ids) })
+      : line(me, who, "groups.sysMadeMemberYou", "groups.sysMadeMember", { people: names(event.ids) });
     // The joiner's own line: members who don't know them see the name they gave.
     case "joined": {
-      const known = authorId === "me" ? "You" : personById(authorId).connected ? personById(authorId).name : event.name?.trim() || personById(authorId).name;
-      return `${known} joined via invite link`;
+      const known = me ? "" : personById(authorId).connected ? personById(authorId).name : event.name?.trim() || personById(authorId).name;
+      return line(me, known, "groups.sysJoinedYou", "groups.sysJoined");
     }
     // Disappearing messages (docs/specs/disappearing-messages.md), in one-to-one chats too.
-    case "timer": return disappearingSystemText(who, event.seconds);
+    case "timer": return disappearingSystemText(me ? null : who, event.seconds);
   }
 }
 /** Chat list excerpt and banner text of a message. */
@@ -121,7 +134,7 @@ export function systemText(event: GroupEvent, authorId: string): string {
  */
 export function messagePreview(message: Message, transcript?: string | null): string {
   if (message.system) return systemText(message.system, message.authorId);
-  if (message.deleted) return "🗑 Message deleted";
+  if (message.deleted) return `🗑 ${t("chats.messageDeleted")}`;
   const media = message.media ?? [];
   const icons = [
     media.some((item) => item.kind === "image") && "📷",
@@ -144,14 +157,16 @@ export function mediaSummary(
   const voice = media.find((m) => m.kind === "audio");
   if (voice) return voicePreview(voice.duration, voice.transcript?.text || transcript);
   const files = media.filter((m) => m.kind === "file");
-  if (files.length === media.length) return files.length === 1 ? `📎 ${files[0].filename ?? "File"}` : `${files.length} files`;
+  if (files.length === media.length) return files.length === 1 ? `📎 ${files[0].filename ?? t("chats.fileFallback")}` : t("chats.fileCount", { count: files.length });
   const visual = media.filter((m) => m.kind === "image" || m.kind === "video");
   const photos = visual.filter((m) => m.kind === "image").length;
   const videos = visual.length - photos;
-  const part = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
-  if (!videos) return part(photos, "Photo", "photos");
-  if (!photos) return part(videos, "Video", "videos");
-  return `${part(photos, "Photo", "photos")} and ${part(videos, "a video", "videos")}`.replace(/^Photo and/, "A photo and");
+  if (!videos) return t("chats.photoCount", { count: photos });
+  if (!photos) return t("chats.videoCount", { count: videos });
+  if (photos === 1 && videos === 1) return t("chats.photoAndVideo");
+  if (videos === 1) return t("chats.photosAndVideo", { count: photos });
+  if (photos === 1) return t("chats.photoAndVideos", { count: videos });
+  return t("chats.photosAndVideos", { photos, videos });
 }
 
 /** The backend for groups: the core for accounts, this browser for the demo. */
@@ -167,7 +182,7 @@ function stamp(chat: Conversation, event: GroupEvent, authorId = "me") {
   const now = new Date();
   chat.messages.push({
     id: crypto.randomUUID(), authorId, text: "", system: event,
-    sentAt: now.toISOString(), time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    sentAt: now.toISOString(), time: formatTime(now, { hour: "2-digit", minute: "2-digit" }),
   });
 }
 function demoChat(id: string) {
@@ -343,7 +358,7 @@ export const demoGroups: GroupBackend = {
   },
 };
 
-const SAMPLE_GROUP = "Climbing crew";
+const SAMPLE_GROUP = "Climbing crew"; // i18n-ignore: demo content (a group name people chose)
 const DEMO_APPROVAL_MS = 1800;
 /** Demo: someone asks to join a group whose link you just made (the demo has no other people
  * with links), so admins see the request with Accept and Decline. */
@@ -381,7 +396,8 @@ function addJoiner(chat: Conversation, personId: string, name: string) {
   // The demo's guest says hello, so there's a message whose name and photo open their profile.
   if (personId === DEMO_GUEST_ID) {
     const now = new Date();
-    chat.messages.push({ id: crypto.randomUUID(), authorId: personId, text: "Hi all, thanks for having me!", sentAt: now.toISOString(), time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+    // i18n-ignore: demo content (a message someone wrote)
+    chat.messages.push({ id: crypto.randomUUID(), authorId: personId, text: "Hi all, thanks for having me!", sentAt: now.toISOString(), time: formatTime(now, { hour: "2-digit", minute: "2-digit" }) });
   }
 }
 const sampleId = (invite: GroupInvite) => `group-link-${invite.token.slice(0, 12)}`;

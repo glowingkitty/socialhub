@@ -80,7 +80,7 @@ import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
 import ChatInfo from "#lib/components/ChatInfo";
 import DisappearingPicker from "#lib/components/DisappearingPicker";
-import { canChangeDisappearing, disappearingTopLine, DISAPPEARING_ADMINS_ONLY, pruneExpired, setDemoDisappearing, stampDemoChat } from "#lib/disappearing";
+import { canChangeDisappearing, disappearingTopLine, disappearingAdminsOnly, pruneExpired, setDemoDisappearing, stampDemoChat } from "#lib/disappearing";
 import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
 import type { ChatMedia, ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
@@ -90,6 +90,8 @@ import { applyMediaRefills, forgetChatMedia, pruneChatMedia, waitingForRefills }
 import { dismissKeepNote, keepNote, mediaSync, showsAvailability } from "#lib/media-sync";
 import MediaKeepNote from "#lib/components/MediaKeepNote";
 import { reducedMotion } from "#lib/motion";
+import { t, useLanguage } from "#lib/i18n";
+import { formatTime } from "#lib/i18n/format";
 import { senderColorSlots } from "#lib/message-presentation";
 import { chatCandidates } from "#lib/chat-candidates";
 import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
@@ -113,6 +115,11 @@ interface Props {
   onClose?: () => void;
 }
 
+/** A message with "\n" line breaks as text and <br> elements (the list headings). */
+function withBreaks(text: string) {
+  return text.split("\n").flatMap((line, i) => (i ? [<br key={i} className="sc-chatspage" />, line] : [line]));
+}
+
 /** A Date as the value of a datetime-local input (local time, minutes). */
 function toLocalInput(date: Date) {
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -126,6 +133,7 @@ export default function ChatsPage({
   onClose,
 }: Props) {
   useStore();
+  useLanguage();
   const guestAccount = useGuestAccount();
   const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
@@ -186,7 +194,8 @@ export default function ChatsPage({
 
   // Back goes where the chat was opened from (real history, lib/panels.ts): a profile's
   // "Message" returns to that profile; from the list, "Chats".
-  const chatBackLabel = (panels.selected?.kind === "chat" && historyBackLabel()) || "Chats";
+  const historyLabel = panels.selected?.kind === "chat" ? historyBackLabel() : undefined;
+  const chatBackLabel = historyLabel || t("common.chats");
 
   // One list of all chats; the filter narrows it (lib/chat-filter.ts, evaluated on this device).
   const filtering = activeChatFilters(chatFilter);
@@ -231,14 +240,14 @@ export default function ChatsPage({
   function saveMute(chat: Conversation, until: string | null, done?: string) {
     void setChatMute(chat, until).then(
       () => { if (done) notify(done); },
-      (error: Error) => notify(friendlyError(error, "Couldn’t save the mute. Try again.")),
+      (error: Error) => notify(friendlyError(error, t("chats.muteSaveError"))),
     );
   }
 
   /** One chat action, from a swipe, a revealed button or the menu. */
   function act(chat: Conversation, action: ChatAction) {
     if (remoteChats && !remoteChats.remove && action === "delete") {
-      notify("Chat deletion isn’t available for this conversation.");
+      notify(t("chats.deleteUnavailable"));
       return;
     }
     if (action === "unread") {
@@ -249,14 +258,14 @@ export default function ChatsPage({
       const archiving = !chat.archived;
       chat.archived = archiving;
       if (archiving)
-        notify("Chat archived", {
-          label: "Undo",
+        notify(t("chats.archived"), {
+          label: t("chats.undo"),
           run: () => {
             chat.archived = false;
             saveDemo();
           },
         });
-      else notify("Chat moved back to your chats");
+      else notify(t("chats.unarchived"));
     } else if (action === "mute" && isMuted(chat, now)) {
       saveMute(chat, null);
       return;
@@ -273,9 +282,9 @@ export default function ChatsPage({
     // Asked here, in context (the first reminder), never on page load.
     if (at) void askNotificationPermission();
     state.dialog = null;
-    notify(at ? `Reminder set for ${reminderLabel(at.toISOString(), new Date())}` : "Reminder cancelled");
+    notify(at ? t("chats.reminderSet", { when: reminderLabel(at.toISOString(), new Date()) }) : t("chats.reminderCancelled"));
     // Accounts: saved end-to-end encrypted for your other devices too.
-    void setChatReminder(chat, at).catch((error: Error) => notify(friendlyError(error, "The reminder couldn’t be saved to your other devices.")));
+    void setChatReminder(chat, at).catch((error: Error) => notify(friendlyError(error, t("chats.reminderSyncError"))));
   }
   function row(conversation: Conversation) {
     return (
@@ -303,7 +312,7 @@ export default function ChatsPage({
           <button
             type="button"
             className="sc-chatspage row-reminder"
-            aria-label={`Reminder ${reminderLabel(conversation.reminder, now)}. Edit or cancel`}
+            aria-label={t("chats.a11yReminderChip", { when: reminderLabel(conversation.reminder, now) })}
             onClick={() => act(conversation, "remind")}
           >
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -475,7 +484,7 @@ export default function ChatsPage({
       if (!chat.messages.some(({ id }) => id === pending.id)) return;
       removePending(chat, pending);
 
-      notify((error as Error).message || "These photos or videos couldn’t be prepared.");
+      notify((error as Error).message || t("chats.mediaPrepareError"));
       throw error;
     }
     if (!chat.messages.some(({ id }) => id === pending.id)) return;
@@ -486,7 +495,7 @@ export default function ChatsPage({
         stored = await storeDemoChatMedia(items);
       } catch {
         removePending(chat, pending);
-        notify("The attachments couldn’t be saved in this browser. Free some space and try again.");
+        notify(t("chats.attachmentsStorageError"));
         throw new Error("storage_failed");
       }
       if (!chat.messages.some(({ id }) => id === pending.id)) {
@@ -530,7 +539,7 @@ export default function ChatsPage({
     } catch (error) {
       if (job.controller.signal.aborted) return;
       patch({ phase: "failed", done: 0, total: 0, error: (error as Error).message });
-      notify(friendlyError(error, "The message couldn’t be sent. Try again."));
+      notify(friendlyError(error, t("chats.sendError")));
     }
   }
 
@@ -636,7 +645,7 @@ export default function ChatsPage({
     else { applyFixtureMessageAction(chat, action); saveDemo(); }
   }
   function messageAction(action: MessageAction) {
-    if (selected) void runMessageAction(selected, action).catch((error) => notify(friendlyError(error, "Couldn’t update the message.")));
+    if (selected) void runMessageAction(selected, action).catch((error) => notify(friendlyError(error, t("chats.messageUpdateError"))));
   }
   function toggleSelected(message: Message) {
     const list = state.checked ?? [];
@@ -647,9 +656,9 @@ export default function ChatsPage({
     if (!copyable.length) return;
     try {
       await navigator.clipboard.writeText(copyable.map(({ text }) => text).join("\n"));
-      notify("Copied");
+      notify(t("common.copied"));
       state.checked = null;
-    } catch { notify("Couldn’t copy the message."); }
+    } catch { notify(t("chats.copyError")); }
   }
   /** Someone's profile (the regular profile page): from a group message's name or photo, or group info. */
   /** A space or event named in a message (docs/specs/chat-mentions.md). */
@@ -668,7 +677,7 @@ export default function ChatsPage({
       if (lastChatId.current === chat.id) state.viewer = { messageId: message.id, index, once: message.expiry?.policy.kind === "once" };
     };
     if (message.expiry?.status === "unopened") {
-      void runMessageAction(chat, { kind: "open_media", message: message.id }).then(show, (error) => notify(friendlyError(error, "Media is no longer available.")));
+      void runMessageAction(chat, { kind: "open_media", message: message.id }).then(show, (error) => notify(friendlyError(error, t("chats.mediaUnavailable"))));
     } else if (!message.expiry || message.expiry.status === "opened") show();
   }
   function closeMedia() {
@@ -817,7 +826,7 @@ export default function ChatsPage({
           .join(" ")}
       >
         <aside
-          aria-label={"Conversations"}
+          aria-label={t("chats.a11yConversations")}
           className={["sc-chatspage", "conversation-list"]
             .filter(Boolean)
             .join(" ")}
@@ -828,23 +837,20 @@ export default function ChatsPage({
               .join(" ")}
           >
             <h1 className={["sc-chatspage"].filter(Boolean).join(" ")}>
-              {"Recent chats from"}
-              <br className={["sc-chatspage"].filter(Boolean).join(" ")} />
-              {"the past week"}
+              {withBreaks(t("chats.listHeading"))}
             </h1>
           </div>
           <FilterPanel section="chats" count={conversations.length} active={filtering > 0} activeCount={filtering} onReset={clearFilters}>
-            <div role="tablist" aria-label="Show chats with" className="sc-chatspage tabs chat-who">
-              {CHAT_WHO.map(({ id, label }) => (
+            <div role="tablist" aria-label={t("chats.a11yShowChatsWith")} className="sc-chatspage tabs chat-who">
+              {CHAT_WHO.map(({ id, labelKey }) => (
                 <button key={id} role="tab" aria-selected={chatFilter.who === id} onClick={() => (chatFilter.who = id)} className="sc-chatspage">
-                  {label}
+                  {t(labelKey)}
                 </button>
               ))}
             </div>
             <div className={["sc-chatspage", "filter-row"].join(" ")}>
               <span className="sc-chatspage">
-                {conversations.length}
-                {" conversations"}
+                {t("chats.conversationCount", { count: conversations.length })}
               </span>
               <span className="sc-chatspage filter-toggles">
               <button
@@ -853,7 +859,7 @@ export default function ChatsPage({
                 className={["sc-chatspage", chatFilter.unread ? "active" : ""].filter(Boolean).join(" ")}
               >
                 <Icon name={"chatFilter"}></Icon>
-                {"Unread only"}
+                {t("chats.filterUnreadOnly")}
               </button>
               <button
                 aria-pressed={chatFilter.unanswered}
@@ -864,31 +870,31 @@ export default function ChatsPage({
                   <path d="M9 14 4 9l5-5" />
                   <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
                 </svg>
-                {"Unanswered"}
+                {t("chats.filterUnanswered")}
               </button>
               </span>
             </div>
           </FilterPanel>
           {filtering ? (
             <p role="status" className="sc-chatspage filtered-hint">
-              <span>Filtered: {chatFilterLabel(chatFilter)}</span>
+              <span>{t("chats.filteredHint", { filters: chatFilterLabel(chatFilter) })}</span>
               <span aria-hidden="true"> · </span>
-              <button type="button" className="sc-chatspage" onClick={clearFilters}>Clear</button>
+              <button type="button" className="sc-chatspage" onClick={clearFilters}>{t("chats.clearFilter")}</button>
             </p>
           ) : null}
           {state.showArchived ? (
             <div className="sc-chatspage archived-header">
               <button type="button" className="sc-chatspage archived-back" onClick={() => (state.showArchived = false)}>
-                ‹ Chats
+                ‹ {t("common.chats")}
               </button>
-              <h2 className="sc-chatspage">Archived chats</h2>
+              <h2 className="sc-chatspage">{t("chats.archivedChats")}</h2>
             </div>
           ) : archivedCount ? (
             <button type="button" className="sc-chatspage archived-entry" onClick={() => (state.showArchived = true)}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
                 <path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" />
               </svg>
-              <span>Archived chats</span>
+              <span>{t("chats.archivedChats")}</span>
               <span className="sc-chatspage archived-count">{archivedCount}</span>
             </button>
           ) : null}
@@ -906,9 +912,7 @@ export default function ChatsPage({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Chats from the last month."}
-                <br className={["sc-chatspage"].filter(Boolean).join(" ")} />
-                {"Maybe a good idea to follow up?"}
+                {withBreaks(t("chats.olderHeading"))}
               </h2>
               <div
                 className={["sc-chatspage", "chat-items"]
@@ -926,15 +930,15 @@ export default function ChatsPage({
               >
                 <h3 className={["sc-chatspage"].filter(Boolean).join(" ")}>
                   {(chatFilter.unread || chatFilter.unanswered) && chatFilter.who === "all"
-                    ? "You’re all caught up."
-                    : "No matching conversations."}
+                    ? t("chats.emptyCaughtUp")
+                    : t("chats.emptyNoMatch")}
                 </h3>
                 <p className={["sc-chatspage"].filter(Boolean).join(" ")}>
                   {chatFilter.unanswered && chatFilter.who === "all"
-                    ? "Chats waiting for your reply will appear here."
+                    ? t("chats.emptyUnansweredBody")
                     : chatFilter.unread && chatFilter.who === "all"
-                    ? "Your unread chats will appear here."
-                    : filtering ? "Clear the filter to see all your chats." : "Try another name, or start a new chat."}
+                    ? t("chats.emptyUnreadBody")
+                    : filtering ? t("chats.emptyFilteredBody") : t("chats.emptySearchBody")}
                 </p>
               </div>
             </>
@@ -950,14 +954,14 @@ export default function ChatsPage({
             />
           ) : null}
           {dialogChat && state.dialog?.kind === "delete" ? (
-            <Modal aria-label={`Delete chat with ${dialogChat.title}?`} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
-              <h2 className="sc-chatspage">Delete chat with {dialogChat.title}?</h2>
+            <Modal aria-label={t("chats.deleteTitle", { name: dialogChat.title })} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
+              <h2 className="sc-chatspage">{t("chats.deleteTitle", { name: dialogChat.title })}</h2>
               <p className="sc-chatspage">{remoteChats
-                ? "The conversation is removed from all your devices. It comes back only if someone writes to you again."
-                : "The conversation is removed from this device. This can’t be undone."}</p>
+                ? t("chats.deleteBodyAccount")
+                : t("chats.deleteBodyDevice")}</p>
               <div className="sc-chatspage dialog-actions">
                 <button type="button" className="sc-chatspage button outline" onClick={() => (state.dialog = null)}>
-                  Cancel
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="button"
@@ -966,22 +970,22 @@ export default function ChatsPage({
                     const id = dialogChat.id;
                     state.dialog = null;
                     if (remoteChats?.remove) {
-                      void remoteChats.remove(id).then(() => notify("Chat deleted"), () => notify("The chat couldn’t be deleted. Try again."));
+                      void remoteChats.remove(id).then(() => notify(t("chats.deleted")), () => notify(t("chats.deleteError")));
                       return;
                     }
                     demo.conversations = demo.conversations.filter((chat) => chat.id !== id);
                     saveDemo();
-                    notify("Chat deleted");
+                    notify(t("chats.deleted"));
                   }}
                 >
-                  Delete
+                  {t("common.delete")}
                 </button>
               </div>
             </Modal>
           ) : null}
           {dialogChat && state.dialog?.kind === "mute" ? (
-            <Modal aria-label={`Mute ${dialogChat.title}`} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
-              <h2 className="sc-chatspage">Mute {dialogChat.title}</h2>
+            <Modal aria-label={t("chats.muteTitle", { name: dialogChat.title })} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
+              <h2 className="sc-chatspage">{t("chats.muteTitle", { name: dialogChat.title })}</h2>
               <div className="sc-chatspage choice-list">
                 {MUTE_CHOICES.map((choice) => (
                   <button
@@ -990,26 +994,26 @@ export default function ChatsPage({
                     className="sc-chatspage choice"
                     onClick={() => {
                       state.dialog = null;
-                      saveMute(dialogChat, muteUntil(choice.id, new Date()), choice.id === "always" ? "Chat muted" : `Chat muted for ${choice.label}`);
+                      saveMute(dialogChat, muteUntil(choice.id, new Date()), t(choice.doneKey));
                     }}
                   >
-                    {choice.label}
+                    {t(choice.labelKey)}
                   </button>
                 ))}
               </div>
               <button type="button" className="sc-chatspage button outline" onClick={() => (state.dialog = null)}>
-                Cancel
+                {t("common.cancel")}
               </button>
             </Modal>
           ) : null}
           {dialogChat && state.dialog?.kind === "remind" ? (
-            <Modal aria-label={`Remind me about ${dialogChat.title}`} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
-              <h2 className="sc-chatspage">Remind me about {dialogChat.title}</h2>
-              {dialogChat.reminder ? <p className="sc-chatspage">Set for {reminderLabel(dialogChat.reminder, now)}.</p> : null}
+            <Modal aria-label={t("chats.remindTitle", { name: dialogChat.title })} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
+              <h2 className="sc-chatspage">{t("chats.remindTitle", { name: dialogChat.title })}</h2>
+              {dialogChat.reminder ? <p className="sc-chatspage">{t("chats.reminderSetFor", { when: reminderLabel(dialogChat.reminder, now) })}</p> : null}
               <div className="sc-chatspage choice-list">
                 {REMIND_CHOICES.map((choice) => (
                   <button key={choice.id} type="button" className="sc-chatspage choice" onClick={() => setReminder(dialogChat, remindAt(choice.id, new Date()))}>
-                    {choice.label}
+                    {t(choice.labelKey)}
                   </button>
                 ))}
               </div>
@@ -1019,28 +1023,28 @@ export default function ChatsPage({
                   event.preventDefault();
                   const at = new Date(state.customReminder);
                   if (!state.customReminder || Number.isNaN(at.getTime()) || at <= new Date()) {
-                    notify("Choose a time in the future.");
+                    notify(t("chats.reminderPast"));
                     return;
                   }
                   setReminder(dialogChat, at);
                 }}
               >
                 <label className="sc-chatspage">
-                  Custom date and time
+                  {t("chats.reminderCustom")}
                   <input type="datetime-local" value={state.customReminder} min={toLocalInput(new Date())} onChange={(event) => (state.customReminder = event.currentTarget.value)} />
                 </label>
                 <button type="submit" className="sc-chatspage button primary">
-                  Set reminder
+                  {t("chats.reminderSetButton")}
                 </button>
               </form>
               <div className="sc-chatspage dialog-actions">
                 {dialogChat.reminder ? (
                   <button type="button" className="sc-chatspage button outline" onClick={() => setReminder(dialogChat, null)}>
-                    Cancel reminder
+                    {t("chats.reminderCancel")}
                   </button>
                 ) : null}
                 <button type="button" className="sc-chatspage button outline" onClick={() => (state.dialog = null)}>
-                  Close
+                  {t("common.close")}
                 </button>
               </div>
             </Modal>
@@ -1049,8 +1053,8 @@ export default function ChatsPage({
         <section
           aria-label={
             selected
-              ? `Conversation with ${selected.title}`
-              : "Choose a conversation"
+              ? t("chats.a11yConversationWith", { name: selected.title })
+              : t("chats.chooseConversation")
           }
           className={["sc-chatspage", "conversation"].filter(Boolean).join(" ")}
         >
@@ -1078,7 +1082,7 @@ export default function ChatsPage({
                 try {
                   await remoteChats.setReadReceipts!(scope, selected!.id, on);
                 } catch (error) {
-                  notify(friendlyError(error, "Couldn’t change read receipts. Try again."));
+                  notify(friendlyError(error, t("chats.readReceiptsError")));
                 }
               } : undefined}
               onBlock={async () => {
@@ -1086,18 +1090,18 @@ export default function ChatsPage({
                 try {
                   await blockFromChat(person);
                   saveDemo();
-                  notify(`${person.name.split(" ")[0]} is blocked. They won’t be told.`);
+                  notify(t("chats.blocked", { name: person.name.split(" ")[0] }));
                 } catch (error) {
-                  notify(friendlyError(error, "Couldn’t block them. Try again."));
+                  notify(friendlyError(error, t("chats.blockError")));
                 }
               }}
               onUnblock={async () => {
                 const person = personById(selected!.personIds[0]);
                 try {
                   await unblockPerson(person.id);
-                  notify(`${person.name.split(" ")[0]} is unblocked.`);
+                  notify(t("chats.unblocked", { name: person.name.split(" ")[0] }));
                 } catch (error) {
-                  notify(friendlyError(error, "Couldn’t unblock them. Try again."));
+                  notify(friendlyError(error, t("chats.unblockError")));
                 }
               }}
               onDisappearing={() => (state.disappearingPicker = true)}
@@ -1110,7 +1114,7 @@ export default function ChatsPage({
                   .join(" ")}
               >
                 <button
-                  aria-label={chatBackLabel === "Chats" ? "Back to chats" : `Back to ${chatBackLabel}`}
+                  aria-label={!historyLabel || historyLabel === t("common.chats") ? t("chats.a11yBackToChats") : t("chats.a11yBackTo", { name: historyLabel })}
                   onClick={() => select("")}
                   className={["sc-chatspage", "back-chat"]
                     .filter(Boolean)
@@ -1128,7 +1132,7 @@ export default function ChatsPage({
                       panel: `profile:${selected.personIds[0]}`,
                     },
                   })}
-                  aria-label={isGroup(selected) ? `Group info for ${selected.title}` : undefined}
+                  aria-label={isGroup(selected) ? t("groups.a11yInfoFor", { name: selected.title }) : undefined}
                   onClick={(e) => {
                     if (isGroup(selected!)) {
                       e.preventDefault();
@@ -1162,22 +1166,22 @@ export default function ChatsPage({
                       className={["sc-chatspage"].filter(Boolean).join(" ")}
                     >
                       {isGroup(selected) ? (
-                        `${selected.personIds.length + 1} ${selected.personIds.length ? "members" : "member"} · Group info`
+                        t("groups.headerMembers", { count: selected.personIds.length + 1 })
                       ) : selected.request?.state === "pending" ? (
-                        <span className="sc-chatspage request-status" data-testid="request-chat-status">Request sent · waiting for {selected.title.trim().split(/\s+/)[0]}</span>
+                        <span className="sc-chatspage request-status" data-testid="request-chat-status">{t("chats.requestPending", { name: selected.title.trim().split(/\s+/)[0] })}</span>
                       ) : chatMetAt(selected) ? (
                         <>
-                          <span className="sc-chatspage met">Met at {chatMetAt(selected)}</span>
-                          <span className="sc-chatspage view-profile"> · View profile</span>
+                          <span className="sc-chatspage met">{t("chats.metAt", { place: chatMetAt(selected)! })}</span>
+                          <span className="sc-chatspage view-profile"> · {t("chats.viewProfile")}</span>
                         </>
-                      ) : "View profile"}
+                      ) : t("chats.viewProfile")}
                     </small>
                   </span>
                 </a>
                 {/* Top right (owner, 5 Dec 2026, like Telegram): "…" opens the chat info page,
                     then the one call button, rightmost (tap: voice, hold: video). */}
                 {isRequestChat(selected) ? null : (
-                  <button type="button" className="sc-chatspage chat-call chat-more" aria-label="Chat info" title="Chat info"
+                  <button type="button" className="sc-chatspage chat-call chat-more" aria-label={t("chats.a11yChatInfo")} title={t("chats.a11yChatInfo")}
                     data-testid="chat-info-open" onClick={() => (state.chatInfo = true)}>
                     <CallIcon name="more" size={22} />
                   </button>
@@ -1193,14 +1197,14 @@ export default function ChatsPage({
                   )
                 ) : null}
               </header>
-              {state.checked && <div className="chat-message-toolbar" aria-label="Message selection">
-                <button type="button" className="button outline" onClick={() => (state.checked = null)}>Cancel</button>
-                <strong>{checked.length} selected</strong>
-                <button type="button" className="button outline" disabled={!checked.length || checked.some((message) => isUnsent(message) || message.expiry || message.deleted)} onClick={() => (state.messageDialog = { kind: "forward", messages: checked })}>Forward</button>
-                <button type="button" className="button outline" disabled={!checked.some((message) => message.text && !message.expiry && !message.deleted)} onClick={() => void copyMessages(checked)}>Copy</button>
-                <button type="button" className="button outline" disabled={!checked.length} onClick={() => (state.messageDialog = { kind: "delete", messages: checked })}>Delete</button>
+              {state.checked && <div className="chat-message-toolbar" aria-label={t("chats.a11yMessageSelection")}>
+                <button type="button" className="button outline" onClick={() => (state.checked = null)}>{t("common.cancel")}</button>
+                <strong>{t("chats.selectedCount", { count: checked.length })}</strong>
+                <button type="button" className="button outline" disabled={!checked.length || checked.some((message) => isUnsent(message) || message.expiry || message.deleted)} onClick={() => (state.messageDialog = { kind: "forward", messages: checked })}>{t("chats.forward")}</button>
+                <button type="button" className="button outline" disabled={!checked.some((message) => message.text && !message.expiry && !message.deleted)} onClick={() => void copyMessages(checked)}>{t("common.copy")}</button>
+                <button type="button" className="button outline" disabled={!checked.length} onClick={() => (state.messageDialog = { kind: "delete", messages: checked })}>{t("common.delete")}</button>
               </div>}
-              {pin && <button type="button" className="chat-pinned-message" aria-label="Jump to pinned message"
+              {pin && <button type="button" className="chat-pinned-message" aria-label={t("chats.a11yJumpToPinned")}
                 aria-describedby={pinDescriptionId} onClick={() => {
                 state.pinnedIndex = (state.pinnedIndex + 1) % pins.length;
                 jump(pins[state.pinnedIndex].id);
@@ -1208,7 +1212,7 @@ export default function ChatsPage({
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M9 4h6l-1 6 4 3v2H6v-2l4-3-1-6Z M12 15v5" />
                 </svg>
-                <span><strong>Pinned message</strong><small id={pinDescriptionId}>{pin.text || "Media"}</small></span>
+                <span><strong>{t("chats.pinnedMessage")}</strong><small id={pinDescriptionId}>{pin.text || t("chats.media")}</small></span>
                 {pins.length > 1 && <span className="chat-pin-position">{state.pinnedIndex % pins.length + 1}/{pins.length}</span>}
               </button>}
               {connectivity.offline && <OfflineBanner text={offlineChatNotice(chatReadAt.get(selected.id))} />}
@@ -1218,7 +1222,7 @@ export default function ChatsPage({
                 aria-live={"polite"}
                 aria-relevant={"additions"}
                 role={"log"}
-                aria-label={"Messages"}
+                aria-label={t("chats.a11yMessages")}
                 className={["sc-chatspage", "messages"]
                   .filter(Boolean)
                   .join(" ")}
@@ -1237,7 +1241,7 @@ export default function ChatsPage({
                       {encryptionSentence("chat", selected.postQuantum)}
                       {!selected.postQuantum && !selected.request ? <small className="encryption-hint">{UPGRADE_HINT}</small> : null}
                     </span>
-                  ) : "Demo conversation · saved on this device"}
+                  ) : t("chats.demoNote")}
                 </p>
                 {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
                 {/* A chat that started through a profile link (docs/specs/profile-links.md). */}
@@ -1248,7 +1252,7 @@ export default function ChatsPage({
                       const id = selected!.personIds[0];
                       await backend().profileLinks?.met(id);
                       markMetAsked(id);
-                      notify(`Request sent. Waiting for ${selected!.title.split(" ")[0]} to confirm.`);
+                      notify(t("chats.metRequestSent", { name: selected!.title.split(" ")[0] }));
                     }} />
                 ) : !isGroup(selected) && selected.link === "sent" && guestAccount ? (
                   <LinkChatTop side="guest" onSignup={() => guestAccount("signup")} />
@@ -1256,27 +1260,27 @@ export default function ChatsPage({
                 {isGroup(selected) && isGroupAdmin(selected) ? (
                   <GroupChatTop members={selected.personIds.length + 1} requests={selected.group?.joinRequests ?? []}
                     onInvite={() => { state.groupInvite = true; }}
-                    onAccept={async (request) => { await groups().approveJoin(selected!.id, request); notify("Added to the group"); }}
-                    onDecline={async (request) => { await groups().declineJoin(selected!.id, request); notify("Request declined"); }} />
+                    onAccept={async (request) => { await groups().approveJoin(selected!.id, request); notify(t("groups.joinAccepted")); }}
+                    onDecline={async (request) => { await groups().declineJoin(selected!.id, request); notify(t("groups.joinDeclined")); }} />
                 ) : null}
                 {selected.group?.pending ? (
                   <p role="status" className="sc-chatspage device-note group-pending">
-                    This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.
+                    {t("groups.devicePending")}
                   </p>
                 ) : selected.enrolling ? (
                   <p role="status" className="sc-chatspage device-note group-pending">
-                    This device is being added to this chat. It happens by itself when {selected.title} or another of your devices opens SocialHub. Until then you can read but not send.
+                    {t("chats.enrolling", { name: selected.title })}
                   </p>
                 ) : null}
                 {!selected.request ? (
                   canChangeDisappearing(selected) ? (
                     <button type="button" className="sc-chatspage disappearing-top" data-testid="disappearing-top"
                       data-on={selected.disappearing ? "" : undefined} onClick={() => (state.disappearingPicker = true)}>
-                      {disappearingTopLine(selected.disappearing)} <span className="sc-chatspage">Tap to change.</span>
+                      {disappearingTopLine(selected.disappearing)} <span className="sc-chatspage">{t("chats.disappearingTapToChange")}</span>
                     </button>
                   ) : (
                     <p className="sc-chatspage disappearing-top" data-testid="disappearing-top" data-on={selected.disappearing ? "" : undefined}>
-                      {disappearingTopLine(selected.disappearing)} {DISAPPEARING_ADMINS_ONLY}
+                      {disappearingTopLine(selected.disappearing)} {disappearingAdminsOnly()}
                     </p>
                   )
                 ) : null}
@@ -1295,7 +1299,7 @@ export default function ChatsPage({
                   ) : (
                     <ChatMessageActions key={message.id} message={message} checked={state.checked ? state.checked.includes(message.id) : undefined}
                       onSelect={() => toggleSelected(message)}
-                      onReply={() => { state.reply = message; refs.messagesElement?.parentElement?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus(); }}
+                      onReply={() => { state.reply = message; refs.messagesElement?.parentElement?.querySelector<HTMLTextAreaElement>("textarea[data-composer-input]")?.focus(); }}
                       onCopy={() => void copyMessages([message])}
                       onPin={() => messageAction({ kind: "pin", message: message.id, pinned: !message.pinnedAt })}
                       onReact={(emoji) => messageAction({ kind: "react", message: message.id, emoji, active: !message.reactions?.some((reaction) => reaction.emoji === emoji && reaction.mine) })}
@@ -1320,7 +1324,7 @@ export default function ChatsPage({
                               onRetry={message.upload?.phase === "failed" ? () => void upload(message.id) : undefined} />
                           </>
                         ) : undefined}
-                        authorName={hasAuthor ? author?.handle || author?.name || "Someone" : undefined}
+                        authorName={hasAuthor ? author?.handle || author?.name || t("chats.someone") : undefined}
                         authorAvatar={author?.avatar}
                         authorColor={authorColors?.get(message.authorId)}
                         onAuthor={author ? () => openPersonProfile(message.authorId) : undefined}
@@ -1334,7 +1338,7 @@ export default function ChatsPage({
                         }
                         if (phase === "sending" && !message.media?.length) return <MessageStatus state="sending" />;
                         if ((!phase || phase === "sent") && message.id === lastOwnSent) {
-                          return <MessageStatus state="sent" label={phase ? "Sent" : receiptLabel(selected, message)} />;
+                          return <MessageStatus state="sent" label={phase ? t("chats.statusSent") : receiptLabel(selected, message)} />;
                         }
                         return null;
                       })() : null}
@@ -1342,7 +1346,7 @@ export default function ChatsPage({
                         <button className="button outline" onClick={() => {
                           void remoteChats.download(selected.id, message.id, message.attachment!)
                             .catch((error: Error) => notify(error.message));
-                        }}>Download {message.attachment}</button>
+                        }}>{t("chats.download", { file: message.attachment })}</button>
                       ) : null}
                       {message.expiry?.status === "opened" && message.expiry.policy.kind === "timed" &&
                         <MediaExpiryTile message={message} onExpire={() => {
@@ -1363,18 +1367,16 @@ export default function ChatsPage({
                       <h2
                         className={["sc-chatspage"].filter(Boolean).join(" ")}
                       >
-                        {"Start with a hello."}
+                        {t("chats.welcomeTitle")}
                       </h2>
                       <p className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                        {isGroup(selected) ? "This is the beginning of the group “" : "This is the beginning of your conversation with "}
-                        {selected.title}
-                        {isGroup(selected) ? "”." : "."}
+                        {isGroup(selected) ? t("chats.welcomeGroup", { name: selected.title }) : t("chats.welcomeChat", { name: selected.title })}
                       </p>
                     </div>
                   </>
                 )}
               </div>
-              {showLatest && <button type="button" className="chat-jump-latest" aria-label="Jump to latest message"
+              {showLatest && <button type="button" className="chat-jump-latest" aria-label={t("chats.a11yJumpToLatest")}
                 aria-controls="chat-messages" onClick={() => {
                   const list = refs.messagesElement;
                   if (list) list.scrollTo({ top: list.scrollHeight, behavior: reducedMotion() ? "instant" : "smooth" });
@@ -1385,26 +1387,28 @@ export default function ChatsPage({
               </button>}
               </div>
               <Fragment key={selected.id}>
-                {quoted && <div className="chat-reply-draft"><Quote message={quoted} prefix="Reply to " onClick={() => jump(quoted.id)} />
-                  <button type="button" className="button outline" aria-label="Dismiss reply" onClick={() => (state.reply = null)}>×</button></div>}
+                {quoted && <div className="chat-reply-draft"><Quote message={quoted} reply onClick={() => jump(quoted.id)} />
+                  <button type="button" className="button outline" aria-label={t("chats.a11yDismissReply")} onClick={() => (state.reply = null)}>×</button></div>}
                 {keepNoteShown && !state.checked ? <MediaKeepNote onDismiss={dismissKeepNote} /> : null}
                 {state.checked ? null : selected.request ? (
                   <RequestComposer chat={selected} />
                 ) : !isGroup(selected) && isBlocked(selected.personIds[0]) ? (
                   <div className="sc-chatspage chat-blocked" role="status" data-testid="chat-blocked">
-                    <span>You blocked {selected.title.trim().split(/\s+/)[0]}. You can’t message or call each other.</span>
+                    <span>{t("chats.blockedBanner", { name: selected.title.trim().split(/\s+/)[0] })}</span>
                     <button type="button" className="button outline" onClick={() => {
                       const person = personById(selected!.personIds[0]);
-                      void unblockPerson(person.id).then(() => notify(`${person.name.split(" ")[0]} is unblocked.`),
-                        (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")));
-                    }}>Unblock</button>
+                      void unblockPerson(person.id).then(() => notify(t("chats.unblocked", { name: person.name.split(" ")[0] })),
+                        (error) => notify(friendlyError(error, t("chats.unblockError"))));
+                    }}>{t("chats.unblock")}</button>
                   </div>
                 ) : <MessageComposer mentions onSend={(text, preview, mentions) =>
                   remoteChats ? sendRemote(text, undefined, preview, mentions) : send(text, undefined, preview, mentions)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
                   prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}
-                  attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? "Create a free account to send photos and files" : undefined} onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer>}
+                  attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? t("chats.attachLockedGuest") : undefined}
+                  // i18n-ignore: the message text of a demo sticker is content (what previews show), like a sent message
+                  onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer>}
               </Fragment>
             </>
           ) : (
@@ -1415,7 +1419,7 @@ export default function ChatsPage({
                   .join(" ")}
               >
                 <h2 className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                  {"Choose a conversation"}
+                  {t("chats.chooseConversation")}
                 </h2>
                 <button
                   onClick={() => (state.chooserOpen = true)}
@@ -1423,10 +1427,10 @@ export default function ChatsPage({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {"Start a conversation"}
+                  {t("chats.startConversation")}
                 </button>
                 <small className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                  {remoteChats ? "Choose a connection to start an encrypted conversation." : "Demo conversations are saved on this device."}
+                  {remoteChats ? t("chats.chooseConnection") : t("chats.demoSaved")}
                 </small>
               </div>
             </>
@@ -1448,10 +1452,10 @@ export default function ChatsPage({
               id={"new-chat-title"}
               className={["sc-chatspage"].filter(Boolean).join(" ")}
             >
-              {"Say hello to someone"}
+              {t("chats.chooserTitle")}
             </h2>
             <button
-              aria-label={"Close people chooser"}
+              aria-label={t("chats.a11yCloseChooser")}
               onClick={() => (state.chooserOpen = false)}
               className={["sc-chatspage", "close"].filter(Boolean).join(" ")}
             >
@@ -1471,21 +1475,21 @@ export default function ChatsPage({
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M18 8v6M15 11h6" /></svg>
               </span>
               <span className="sc-chatspage">
-                <strong className="sc-chatspage">New group</strong>
-                <small className="sc-chatspage">Chat with several people you’ve met</small>
+                <strong className="sc-chatspage">{t("groups.newGroup")}</strong>
+                <small className="sc-chatspage">{t("groups.newGroupHint")}</small>
               </span>
             </button>
           ) : (
-            <p className="sc-chatspage new-group-locked">Create an account to start group chats. You can still join groups you’re added to.</p>
+            <p className="sc-chatspage new-group-locked">{t("groups.newGroupLocked")}</p>
           )}
           <label
             className={["sc-chatspage", "people-search"]
               .filter(Boolean)
               .join(" ")}
           >
-            {"Search your people"}
+            {t("chats.searchPeople")}
             <input
-              placeholder={"Name or username"}
+              placeholder={t("chats.searchPlaceholder")}
               value={state.peopleSearch}
               onChange={(event) => {
                 state.peopleSearch = event.currentTarget.value;
@@ -1543,7 +1547,7 @@ export default function ChatsPage({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {"No people match that search."}
+                  {t("chats.noPeopleMatch")}
                 </p>
               </>
             )}
@@ -1602,7 +1606,7 @@ export default function ChatsPage({
                 const now = new Date();
                 chat.messages = [{
                   id: crypto.randomUUID(), authorId: "me", sequence: now.getTime(), text: "", sentAt: now.toISOString(),
-                  time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  time: formatTime(now, { hour: "2-digit", minute: "2-digit" }),
                   system: { type: "cleared", through: Math.max(0, ...chat.messages.map(({ sequence }) => sequence ?? 0)) },
                 }];
                 saveDemo();
@@ -1642,7 +1646,7 @@ export default function ChatsPage({
             try {
               await backend().setDisappearing!(chat.id, seconds);
             } catch (error) {
-              notify(friendlyError(error, "Couldn’t change disappearing messages. Try again."));
+              notify(friendlyError(error, t("chats.disappearingError")));
               throw error;
             }
           }} />
@@ -1665,7 +1669,7 @@ export default function ChatsPage({
           muted={isMuted(selected, now)}
           onMute={(choice) => {
             saveMute(selected!, choice ? muteUntil(choice, new Date()) : null,
-              !choice ? "Notifications on" : choice === "always" ? "Chat muted" : `Chat muted for ${MUTE_CHOICES.find((c) => c.id === choice)!.label}`);
+              !choice ? t("chats.notificationsOn") : t(MUTE_CHOICES.find((c) => c.id === choice)!.doneKey));
           }}
           onAdd={(ids) => groups().add(selected!.id, ids)}
           onRemove={(id) => groups().remove(selected!.id, id)}
@@ -1684,7 +1688,7 @@ export default function ChatsPage({
             await groups().leave(selected!.id);
             state.groupInfo = false;
             select("");
-            notify(`You left “${title}”`);
+            notify(t("groups.left", { name: title }));
           }}
           onOpenProfile={(id) => {
             state.groupInfo = false;
