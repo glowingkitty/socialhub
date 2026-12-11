@@ -358,7 +358,7 @@ export default function PostCard(props: Props) {
               const generated = mediaIsAi(post, index);
               return <MediaThumbnail
                 key={index}
-                aria-label={t(video ? "chats.tileOpenVideo" : "chats.tileOpenPhoto", { position: String(index + 1), total: String(attachments.length) })}
+                aria-label={t(video ? (generated ? "chats.tileOpenVideoAi" : "chats.tileOpenVideo") : (generated ? "chats.tileOpenPhotoAi" : "chats.tileOpenPhoto"), { position: String(index + 1), total: String(attachments.length) })}
                 onOpen={() => openMedia(index)}
                 className="post-attachment-tile"
               >

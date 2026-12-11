@@ -372,6 +372,8 @@
   "tileOpenVideoDuration": "Video ({duration}) {position} von {total} öffnen",
   "tileOpenVideo": "Video {position} von {total} öffnen",
   "tileOpenPhoto": "Foto {position} von {total} öffnen",
+  "tileOpenPhotoAi": "Foto {position} von {total} öffnen, KI-generiert",
+  "tileOpenVideoAi": "Video {position} von {total} öffnen, KI-generiert",
   "tapDownloadPhoto": "Zum Laden tippen: Foto {position} von {total}",
   "tapDownloadPhotoSize": "Zum Laden tippen: Foto {position} von {total}, {size}",
   "tapDownloadVideo": "Zum Laden tippen: Video {position} von {total}",

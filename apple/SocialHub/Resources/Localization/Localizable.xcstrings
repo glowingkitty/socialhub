@@ -18839,6 +18839,23 @@
         }
       }
     },
+    "chats.tileOpenPhotoAi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open photo %1$@ of %2$@, AI generated"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto %1$@ von %2$@ öffnen, KI-generiert"
+          }
+        }
+      }
+    },
     "chats.tileOpenVideo": {
       "extractionState": "manual",
       "localizations": {
@@ -18852,6 +18869,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Video %1$@ von %2$@ öffnen"
+          }
+        }
+      }
+    },
+    "chats.tileOpenVideoAi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open video %1$@ of %2$@, AI generated"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video %1$@ von %2$@ öffnen, KI-generiert"
           }
         }
       }

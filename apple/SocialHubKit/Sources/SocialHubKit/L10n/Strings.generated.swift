@@ -2134,8 +2134,12 @@ extension L10n {
         public static func tileExpired(label: String) -> String { L10n.format("chats.tileExpired", "%1$@, expired", [L10n.Arg.string(label)]) }
         /// Open photo {position} of {total}
         public static func tileOpenPhoto(position: String, total: String) -> String { L10n.format("chats.tileOpenPhoto", "Open photo %1$@ of %2$@", [L10n.Arg.string(position), L10n.Arg.string(total)]) }
+        /// Open photo {position} of {total}, AI generated
+        public static func tileOpenPhotoAi(position: String, total: String) -> String { L10n.format("chats.tileOpenPhotoAi", "Open photo %1$@ of %2$@, AI generated", [L10n.Arg.string(position), L10n.Arg.string(total)]) }
         /// Open video {position} of {total}
         public static func tileOpenVideo(position: String, total: String) -> String { L10n.format("chats.tileOpenVideo", "Open video %1$@ of %2$@", [L10n.Arg.string(position), L10n.Arg.string(total)]) }
+        /// Open video {position} of {total}, AI generated
+        public static func tileOpenVideoAi(position: String, total: String) -> String { L10n.format("chats.tileOpenVideoAi", "Open video %1$@ of %2$@, AI generated", [L10n.Arg.string(position), L10n.Arg.string(total)]) }
         /// Open video ({duration}) {position} of {total}
         public static func tileOpenVideoDuration(duration: String, position: String, total: String) -> String { L10n.format("chats.tileOpenVideoDuration", "Open video (%1$@) %2$@ of %3$@", [L10n.Arg.string(duration), L10n.Arg.string(position), L10n.Arg.string(total)]) }
         /// Photo {position} of {total}

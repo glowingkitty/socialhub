@@ -372,6 +372,8 @@
   "tileOpenVideoDuration": "Open video ({duration}) {position} of {total}",
   "tileOpenVideo": "Open video {position} of {total}",
   "tileOpenPhoto": "Open photo {position} of {total}",
+  "tileOpenPhotoAi": "Open photo {position} of {total}, AI generated",
+  "tileOpenVideoAi": "Open video {position} of {total}, AI generated",
   "tapDownloadPhoto": "Tap to download photo {position} of {total}",
   "tapDownloadPhotoSize": "Tap to download photo {position} of {total}, {size}",
   "tapDownloadVideo": "Tap to download video {position} of {total}",

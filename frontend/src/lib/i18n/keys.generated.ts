@@ -1061,7 +1061,9 @@ export interface MessageParams {
   "chats.thisMessageDeleted": undefined;
   "chats.tileExpired": { "label": string | number };
   "chats.tileOpenPhoto": { "position": string | number; "total": string | number };
+  "chats.tileOpenPhotoAi": { "position": string | number; "total": string | number };
   "chats.tileOpenVideo": { "position": string | number; "total": string | number };
+  "chats.tileOpenVideoAi": { "position": string | number; "total": string | number };
   "chats.tileOpenVideoDuration": { "duration": string | number; "position": string | number; "total": string | number };
   "chats.tilePhoto": { "position": string | number; "total": string | number };
   "chats.tileVideo": { "position": string | number; "total": string | number };

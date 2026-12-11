@@ -99,8 +99,9 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await page.locator(`#main-content [data-latest-own="grid"] .post-grid-tile[data-post-id="${id}"]`).click();
   await page.getByRole('dialog', { name: 'Fullscreen post media' }).getByRole('button', { name: 'View post' }).click();
   const card = page.getByRole('region', { name: 'Post details' });
-  await expect(card.getByText('2 photos')).toBeVisible();
-  const feedImage = card.locator('.post-media').first();
+  // Several photos show as a grid of tiles in feed size (9d41556c; no "2 photos" badge).
+  await expect(card.locator('.post-attachments-grid .post-attachment-tile')).toHaveCount(2);
+  const feedImage = card.locator('.post-attachment-tile img').first();
   const asset = await feedImage.evaluate(async (img: HTMLImageElement) => {
     await img.decode();
     const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
@@ -112,7 +113,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   expect(asset).toEqual({ width: 512, height: 1280, exif: false });
 
   await page.reload();
-  await expect((await ownPostOnProfile(page, id)).locator('.post-media').first()).toHaveAttribute('src', /^blob:/);
+  await expect((await ownPostOnProfile(page, id)).locator('.post-attachment-tile img').first()).toHaveAttribute('src', /^blob:/);
   await page.goto('/?panel=profile:me#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
   await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: /grid/i }).click();
@@ -188,7 +189,8 @@ test('unsupported and oversized files, drag and drop, paste, removal and quota r
   });
   await page.goto('/#posts');
   const composer = composerOn(page);
-  await inputOn(page).setInputFiles({ name: 'wrong.txt', mimeType: 'text/plain', buffer: Buffer.from('invalid') });
+  // Plain text is a post document since a5bc8d71; an unknown binary is still refused.
+  await inputOn(page).setInputFiles({ name: 'wrong.bin', mimeType: 'application/octet-stream', buffer: Buffer.from('invalid') });
   await expect(composer.getByRole('alert')).toContainText('Choose a JPEG');
   await composer.evaluate((element) => {
     const transfer = new DataTransfer();
