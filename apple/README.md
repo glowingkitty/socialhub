@@ -3489,10 +3489,10 @@ UI cases are listed under "Written but unrun".
 ## Pending web changes
 
 - Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
-  playback muted, repeat the clip and reset sound on navigation. Apple uses AVKit’s playback
-  controls with a separate sound button. Matching the browser’s custom playback bar is a
-  parity defect. Verify the loop, preloading and the named screenshots in a simulator when
-  the batched build is available. The system share sheet is an allowed platform difference.
+  playback muted, repeat the clip and reset sound on navigation. Both expose play and pause,
+  elapsed time, seeking, duration and a sound toggle above the caption. The native slider
+  appearance and side navigation on phone still need comparison in the simulator. The system
+  share sheet is an allowed platform difference.
 
 - Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
   and system file and permission pickers are allowed platform differences. Verify the native

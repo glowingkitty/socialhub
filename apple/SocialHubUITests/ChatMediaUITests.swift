@@ -82,7 +82,12 @@ final class ChatMediaUITests: SocialHubUITestCase {
             let sound = app.buttons["chat-media-mute"]
             waitFor(sound)
             XCTAssertEqual(sound.label, "Unmute video")
+            let playback = app.buttons["chat-media-play"]
+            XCTAssertEqual(playback.label, "Pause video")
             snapshot(app, "\(device)-\(appearance)-chat-video-loop")
+            playback.tap()
+            waitFor(app.buttons["Play video"])
+            playback.tap()
             sound.tap()
             XCTAssertEqual(sound.label, "Mute video")
             app.swipeDown()
