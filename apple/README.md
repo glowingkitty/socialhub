@@ -236,10 +236,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ReadAloudUITests.testSpeakMessagePromptsForTheOptionalModel` covers the consent screen.
   The native-only speaker and model storage controls have no web counterpart by owner decision.
 
-- Native voice summaries (11 Dec 2026). `VoiceSummaryTests` covers eligibility, Unicode chunking
-  and bullet limits. `TranscriptionUITests/testLongVoiceSummarySitsAboveTheTranscript` uses a
-  synthetic transcript and deterministic bullets for the layout and captures
-  `*-light-chat-voice-summary`.
+- Native voice summaries (11 Dec 2026). The kit's `VoiceSummaryTests` covers eligibility, Unicode
+  chunking and bullet limits. For the targeted simulator result, see the native-only parity
+  entry under "Pending web changes".
 
 - Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md). Kit `HistoryLogicTests.swift`:
   `HistoryCopyTests` (web wording, platform names, errors, key confirmation, lines, the core's
@@ -3640,7 +3639,11 @@ locale formatters. Apple's Reply button now shows its word next to the icon, lik
 
 - Voice summaries are an owner-approved native-only feature on iPhone, iPad and Mac. They appear
   before the existing transcript on eligible Apple Intelligence devices. Web keeps its transcript
-  without the summary. The optional model for devices without Apple Intelligence requires the
+  without the summary. At `64a3ebf389f6`, the targeted iPhone 17 and iPad simulator test passed
+  with a synthetic transcript and deterministic bullets. The `*-light-chat-voice-summary`
+  screenshots and recordings confirm the bullets sit above the collapsed transcript. Actual
+  Foundation Models output, Mac appearance and TestFlight remain unverified. The optional model
+  for devices without Apple Intelligence requires the
   [offline evaluation](../docs/reports/voice-summary-models.md).
 
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
