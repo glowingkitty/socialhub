@@ -234,9 +234,14 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
 test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG', async ({ page, browser }, info) => {
   test.setTimeout(240_000);
   const caption = proofCaptions(info);
+  const proof = process.env.SOCIALHUB_EXPORT_PROOF === '1';
+  const size = { width: 390, height: 844 };
   const alice = account('docsender');
   const bob = account('docrecipient');
-  const other = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const other = await browser.newContext({
+    viewport: size, isMobile: true, hasTouch: true,
+    ...(proof ? { recordVideo: { dir: info.outputPath('recipient-video'), size } } : {}),
+  });
   const recipient = await other.newPage();
   const requests: string[] = [];
   for (const tab of [page, recipient]) tab.on('request', (request) => {
@@ -268,10 +273,14 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     for (const { name } of documentFiles) {
       const file = log.getByRole('button', { name: new RegExp(`^Open ${name}`) });
       await expect(file.locator('.cf-document-thumb')).toBeVisible({ timeout: 60_000 });
+      if (name.endsWith('.pdf')) {
+        await expect(file).toContainText('2 pages');
+        if (proof) await recipient.screenshot({ path: info.outputPath('recipient-file-card.png') });
+      }
       await file.click();
       await expect(viewer.getByRole('img', { name: name.endsWith('.pdf') ? `${name}, page 1` : `Preview of ${name}` })).toBeVisible();
       if (name.endsWith('.pdf')) {
-        await expect(file).toContainText('2 pages');
+        if (proof) await recipient.screenshot({ path: info.outputPath('recipient-pdf.png') });
         await viewer.getByRole('button', { name: 'Next page' }).click();
         await expect(viewer.getByRole('img', { name: `${name}, page 2` })).toBeVisible();
       }
@@ -287,6 +296,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     const download = recipient.waitForEvent('download');
     await viewer.getByRole('button', { name: 'Download', exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(/Workshop sign\.(webp|png)$/);
+    if (proof) await recipient.screenshot({ path: info.outputPath('recipient-svg.png') });
     expect(requests.some((value) => /svg-preview-marker|synthetic test marker|Workshop agenda\.docx|Workshop supplies\.xlsx|%PDF-1\.4/.test(value))).toBe(false);
   } finally {
     await caption.save();
