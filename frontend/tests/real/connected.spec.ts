@@ -174,10 +174,17 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     const headers = { authorization: (await (await readerFeed).allHeaders()).authorization };
     const grants = await recipient.request.get(API_URL + '/audiences/grants', { headers, params: { epoch_ids: rotated.header.epoch_id } });
     expect(grants.ok()).toBeTruthy();
-    expect(await grants.json()).toEqual({ grants: [] });
-    const hidden = await recipient.request.get(API_URL + '/posts/' + rotated.header.post_id, { headers });
-    expect(hidden.status()).toBe(404);
-    captions.endStep('Remove the close friend and publish with a fresh key. The removed account receives no grant.');
+    // Close friends are private (0400144f, docs/specs/posting.md "Close friends are private"):
+    // every met connection gets exactly one packet for each close-friends version, the real key
+    // for members and a same-size decoy for everyone else, so the server can't tell who is a
+    // close friend. The removed friend holds only the decoy for the new version: the post is
+    // delivered as ciphertext, never in plaintext, and their app can't open it (hidden above).
+    const received = (await grants.json()).grants as { epoch_id: string; kind: string }[];
+    expect(received.map(({ epoch_id, kind }) => ({ epoch_id, kind }))).toEqual([{ epoch_id: rotated.header.epoch_id, kind: 'close' }]);
+    const delivered = await recipient.request.get(API_URL + '/posts/' + rotated.header.post_id, { headers });
+    expect(delivered.ok()).toBeTruthy();
+    expect(await delivered.text()).not.toContain(after);
+    captions.endStep('Remove the close friend and publish with a fresh key. The removed account only holds a decoy and can’t read it.');
 
     await card.getByRole('button', { name: 'Like post' }).click();
     await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
