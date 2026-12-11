@@ -26,17 +26,26 @@ This handover records source findings, implementation in progress, and the remai
 
 ## Changes in this worktree
 
-- Migration 0065 adds a short-lived log for send idempotency and daily quotas. The migration
-  backfills retained rows; a database trigger tracks writes from old and new binaries during
-  a rolling upgrade. The log stores request digests and send metadata, with no packet or key
-  material. Deleting ciphertext leaves the original send receipt and daily charge intact.
-  Account/conversation deletion cascades the associated rows.
-- A draft backup module uses the existing authenticated envelope and a locally generated
-  256-bit recovery key for a bounded, messages-only export. It contains neither device
-  ratchets nor session credentials. Device state, edits, removal floors, file keys, and
-  expiring-media behavior need security review before the module is wired to any UI.
-- No relay acknowledgement endpoint, legacy deletion, new-device flow, cloud storage, storage
-  Settings, or Apple changes have landed. There is no TestFlight candidate yet.
+- `49093d32` migration 0065: a short-lived send log for idempotency and daily quotas (no packet or
+  key material), filled by a trigger so old binaries are covered during a rolling upgrade.
+- `b4a4bb43` draft backup module, reviewed and finished later (see below).
+- Relay, backups, transfers and the web flow (`fad4cf01` and the commits after it), described
+  in [chat-history.md](../specs/chat-history.md):
+  - migration 0066: per-device delivery snapshots, acknowledgements bound to the session's pinned
+    MLS device, the send log as the source of chat visibility, clear cutoffs and reply reminders;
+    chunked digest-checked blobs, the cloud-backup pointer and coverage, history transfers.
+  - Phase 1 is live by default (snapshots and acks only). Phase 2 early deletion is behind
+    `SOCIALHUB_CHAT_RELAY_EARLY_DELETE` and needs Marco's go after reviewing coverage.
+  - Core: `sync_chat` notes stored packets; platforms acknowledge only after their own journal
+    commit (web worker `afterCommit`, Apple `LiveSession.call`, CLI synchronous journal).
+  - Backup review: no device state; edit history projected away; deletion floors kept and the
+    account's current deletions/clears applied before any merge (`GET /me/history-floors`); every
+    attachment manifest scrubbed (stickers, link previews, group photos included); disappearing
+    and view-limited messages excluded; account-bound envelope.
+  - New devices no longer receive history from the old unapproved `history_requests` path.
+  - Web: Settings → Storage & data → Chat history, the new-device setup and banner; browsers keep
+    messages and photo previews only, full files open transiently.
+  - Export, account deletion (backup objects) and the data inventory cover the new tables.
 
 ## Relay and migration
 

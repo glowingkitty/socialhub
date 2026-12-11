@@ -169,7 +169,9 @@ fn backup_event(event: &Value, visible: &BTreeMap<&str, &Value>) -> Option<Value
         for field in ["media", "attachment", "media_retirement"] {
             body.remove(field);
         }
-        Value::Object(body)
+        let mut body = Value::Object(body);
+        scrub_file_keys(&mut body);
+        body
     } else {
         let action: MessageAction = serde_json::from_value(source["control"].clone()).ok()?;
         match action {
@@ -190,6 +192,34 @@ fn backup_event(event: &Value, visible: &BTreeMap<&str, &Value>) -> Option<Value
     }))
 }
 
+/// Messages only: drop every attachment manifest (an object with an `object_id` and a `key`),
+/// wherever it sits (sticker artwork, link preview images, group photos), so a backup never
+/// holds a file key.
+fn scrub_file_keys(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            let manifests: Vec<String> = map
+                .iter()
+                .filter(|(_, v)| is_manifest(v))
+                .map(|(k, _)| k.clone())
+                .collect();
+            for key in manifests {
+                map.remove(&key);
+            }
+            map.values_mut().for_each(scrub_file_keys);
+        }
+        Value::Array(items) => {
+            items.retain(|v| !is_manifest(v));
+            items.iter_mut().for_each(scrub_file_keys);
+        }
+        _ => {}
+    }
+}
+
+fn is_manifest(value: &Value) -> bool {
+    value.get("object_id").is_some() && value.get("key").is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +236,17 @@ mod tests {
         let mut client = Client::new("http://testserver", Offline).unwrap();
         client.account = json!({"id": account});
         client
+    }
+
+    #[test]
+    fn file_keys_never_reach_a_backup() {
+        let mut body = json!({"text":"hi","sticker":{"emoji":"🙂","still":{"object_id":"o1","key":"k1"}},
+            "link_preview":{"title":"t","image":{"object_id":"o2","key":"k2"}},"list":[{"object_id":"o3","key":"k3"},1]});
+        scrub_file_keys(&mut body);
+        assert_eq!(
+            body,
+            json!({"text":"hi","sticker":{"emoji":"🙂"},"link_preview":{"title":"t"},"list":[1]})
+        );
     }
 
     #[test]
