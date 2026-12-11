@@ -856,7 +856,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   reason and code (also logged under `dev.socialhub.app`/`chat-send`). Kit: `VoiceHoldTests`
   (thresholds, timer text, limit note, `fit`). UI: `VoiceHoldUITests` (hold and release sends,
   slide left cancels, slide up locks then Send, a tap shows the hint; screenshot
-  `<device>-light-voice-locked`); `VoiceBackgroundUITests` and `ChatFilesUITests` start
+  `<device>-light-voice-locked`; `testQuickTapHintIsWholeInDarkMode`: Marco's 7 Dec 2026 light
+  strip after a mic tap was the hint clipped by the composer, now a whole hint in its own row on
+  the right with the web's shadow, screenshot `<device>-dark-voice-hold-hint`). The recorder
+  itself (permission read, create, prepare, record, pause, stop, delete) runs on the
+  `AudioSessionGate` queue too, and a chat with the mic button prewarms the recording category
+  (Marco's 588 ms hang on a mic tap; the synthetic UI-test recorder can't measure it); `VoiceBackgroundUITests` and `ChatFilesUITests` start
   recordings with `recordHandsFree` (press, slide up) instead of a tap. Bridge: the exact Apple
   op sequence for a 7 s voice message is tested end to end in
   `crates/socialhub-server/tests/apple_core.rs` (E2B). Kit compiled on Linux

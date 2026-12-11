@@ -12,35 +12,58 @@
 // - `.recording`: voice message recording (play and record, speaker, Bluetooth).
 // - `.video`: the full-screen viewer, with sound (like Instagram: plays through the silent switch).
 // - `.feed`: muted autoplay in the feed; ambient, mixes with other apps' audio, honours the switch.
+// - The voice recorder itself (VoiceRecorder) is created, started, paused and stopped on the same
+//   queue: a mic tap hung for 588 ms with AVAudioRecorder.prepareToRecord()/record() on the main
+//   thread (Marco, 7 Dec 2026). A chat with the mic button prewarms the category (never activates).
 // Calls are not here: CallKit owns their session (CallKitController's didActivate/didDeactivate).
 import AVFoundation
 import Foundation
 
+/// An AVAudioRecorder that is only touched on the gate's queue (start, pause, record, stop) or
+/// read for its meter and clock.
+final class RecorderHandle: @unchecked Sendable {
+    let recorder: AVAudioRecorder
+    init(_ recorder: AVAudioRecorder) { self.recorder = recorder }
+}
+
 enum AudioSessionGate {
     enum Use: Sendable { case voice, recording, video, feed }
+    enum RecordAccess: Sendable { case granted, denied, undetermined }
 
     private static let queue = DispatchQueue(label: "dev.socialhub.audio-session", qos: .userInitiated)
+    /// Only read and written on `queue`: the session was activated by the gate and not released.
+    nonisolated(unsafe) private static var active = false
+
+    /// Run `work` on the gate's queue, after every session change asked for before it.
+    static func run<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
+            queue.async { continuation.resume(with: Result { try work() }) }
+        }
+    }
+
+    #if os(iOS)
+    /// Set the category for `use`, skipping the call to the audio server when it is already set.
+    private static func configure(_ use: Use) throws {
+        let session = AVAudioSession.sharedInstance()
+        let category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions
+        switch use {
+        case .voice: (category, mode, options) = (.playback, .spokenAudio, [])
+        case .recording: (category, mode, options) = (.playAndRecord, .spokenAudio, [.defaultToSpeaker, .allowBluetooth])
+        case .video: (category, mode, options) = (.playback, .moviePlayback, [])
+        case .feed: (category, mode, options) = (.ambient, .moviePlayback, [.mixWithOthers])
+        }
+        guard session.category != category || session.mode != mode || session.categoryOptions != options else { return }
+        try session.setCategory(category, mode: mode, options: options)
+    }
+    #endif
 
     /// Set the category for `use` and activate the session, off the main thread.
     static func activate(_ use: Use) async throws {
         #if os(iOS)
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            queue.async {
-                continuation.resume(with: Result {
-                    let session = AVAudioSession.sharedInstance()
-                    switch use {
-                    case .voice:
-                        try session.setCategory(.playback, mode: .spokenAudio)
-                    case .recording:
-                        try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker, .allowBluetooth])
-                    case .video:
-                        try session.setCategory(.playback, mode: .moviePlayback)
-                    case .feed:
-                        try session.setCategory(.ambient, mode: .moviePlayback, options: [.mixWithOthers])
-                    }
-                    try session.setActive(true)
-                })
-            }
+        try await run {
+            try configure(use)
+            try AVAudioSession.sharedInstance().setActive(true)
+            active = true
         }
         #endif
     }
@@ -53,7 +76,81 @@ enum AudioSessionGate {
         #if os(iOS)
         queue.async {
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+            active = false
         }
         #endif
+    }
+
+    // MARK: Voice recording
+
+    /// The microphone permission, read off the main thread (it is a call to the audio server).
+    static func recordAccess() async -> RecordAccess {
+        #if os(iOS)
+        let value = (try? await run { () -> RecordAccess in
+            switch AVAudioApplication.shared.recordPermission {
+            case .granted: return .granted
+            case .denied: return .denied
+            default: return .undetermined
+            }
+        }) ?? .undetermined
+        return value
+        #else
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: return .granted
+        case .denied, .restricted: return .denied
+        default: return .undetermined
+        }
+        #endif
+    }
+
+    /// A chat with the microphone opened: warm up the permission and, while the session is idle,
+    /// the recording category, so the first hold doesn't wait for them. Never activates.
+    /// A chat with the microphone button opened: read the permission and set the recording
+    /// category ahead of the tap, without activating anything (other audio keeps playing).
+    static func prewarmRecording() {
+        #if os(iOS)
+        queue.async {
+            _ = AVAudioApplication.shared.recordPermission
+            // Only when idle: changing the category of an active session would cut other audio.
+            guard !active else { return }
+            try? configure(.recording)
+        }
+        #endif
+    }
+
+    /// Activate the session for recording, then create the recorder and start it, all on the
+    /// gate's queue: none of it may block the main thread.
+    static func startRecorder(url: URL, settings: [String: Any]) async throws -> RecorderHandle {
+        nonisolated(unsafe) let settings = settings
+        return try await run {
+            #if os(iOS)
+            try configure(.recording)
+            try AVAudioSession.sharedInstance().setActive(true)
+            active = true
+            #endif
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let recorder = try AVAudioRecorder(url: url, settings: settings)
+            recorder.isMeteringEnabled = true
+            recorder.prepareToRecord()
+            guard recorder.record() else { throw VoiceRecorder.RecorderError.failed }
+            return RecorderHandle(recorder)
+        }
+    }
+
+    /// Pause, resume or stop a recorder on the gate's queue. Fire and forget, in order.
+    /// Resumes a paused recording (the session may have been released by an interruption).
+    static func resumeRecorder(_ handle: RecorderHandle) async throws -> Bool {
+        try await run {
+            #if os(iOS)
+            try configure(.recording)
+            try AVAudioSession.sharedInstance().setActive(true)
+            active = true
+            #endif
+            return handle.recorder.record()
+        }
+    }
+
+    static func recorder(_ handle: RecorderHandle, _ work: @escaping @Sendable (AVAudioRecorder) -> Void) {
+        queue.async { work(handle.recorder) }
     }
 }

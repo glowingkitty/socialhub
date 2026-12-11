@@ -40,69 +40,70 @@ final class VoiceRecorder: VoiceSource {
         }
     }
 
-    private var recorder: AVAudioRecorder?
+    /// The recorder lives on the audio queue (AudioSessionGate): creating, preparing, starting,
+    /// pausing and stopping it there keeps the hardware start off the main thread (a mic tap
+    /// showed a 588 ms hang, Marco 7 Dec 2026). Meters and time are read here, as before.
+    private var handle: RecorderHandle?
+    private var paused = false
     let url: URL
 
     init(url: URL) { self.url = url }
 
+    private static let settings: [String: Any] = [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44_100.0,
+                                                  AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 48_000]
+
     func start() async throws {
         #if os(iOS)
-        let granted = await AVAudioApplication.requestRecordPermission()
-        guard granted else { throw RecorderError.denied }
-        // Off the main thread: activating the session is a synchronous call to the audio server
-        // (Marco, 5 Dec 2026: a 971 ms hang when that happened on the main thread).
-        try await AudioSessionGate.activate(.recording)
+        switch await AudioSessionGate.recordAccess() {
+        case .granted: break
+        case .denied: throw RecorderError.denied
+        case .undetermined: guard await AVAudioApplication.requestRecordPermission() else { throw RecorderError.denied }
+        }
         #else
-        let granted = await AVCaptureDevice.requestAccess(for: .audio)
-        guard granted else { throw RecorderError.denied }
+        guard await AVCaptureDevice.requestAccess(for: .audio) else { throw RecorderError.denied }
         #endif
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let settings: [String: Any] = [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44_100.0,
-                                       AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 48_000]
-        let recorder = try AVAudioRecorder(url: url, settings: settings)
-        recorder.isMeteringEnabled = true
-        recorder.prepareToRecord()
-        guard recorder.record() else { throw RecorderError.failed }
-        self.recorder = recorder
+        handle = try await AudioSessionGate.startRecorder(url: url, settings: Self.settings)
+        paused = false
     }
 
     func level() -> Double {
-        guard let recorder, recorder.isRecording else { return 0 }
+        guard let recorder = handle?.recorder, !paused, recorder.isRecording else { return 0 }
         recorder.updateMeters()
         return max(0, min(1, (Double(recorder.averagePower(forChannel: 0)) + 50) / 50))
     }
-    /// The recorder's clock leaves pauses out.
-    var elapsed: TimeInterval { recorder?.currentTime ?? 0 }
-    var isPaused: Bool { recorder.map { !$0.isRecording } ?? false }
-    func pause() { recorder?.pause() }
+    var elapsed: TimeInterval { handle?.recorder.currentTime ?? 0 }
+    var isPaused: Bool { handle != nil && paused }
+    func pause() {
+        guard let handle else { return }
+        paused = true
+        AudioSessionGate.recorder(handle) { $0.pause() }
+    }
     func resume() async throws {
-        guard let recorder else { throw RecorderError.microphoneGone }
-        // After an interruption the session may be inactive: reactivate it off the main thread.
-        await AudioSessionGate.prepare(.recording)
-        guard recorder.record() else { throw RecorderError.microphoneGone }
+        guard let handle else { throw RecorderError.microphoneGone }
+        guard try await AudioSessionGate.resumeRecorder(handle) else { throw RecorderError.microphoneGone }
+        paused = false
     }
 
     func stop() async throws -> ChatFileUpload {
-        guard let recorder else { throw RecorderError.failed }
-        let duration = recorder.currentTime
-        recorder.stop()
-        self.recorder = nil
-        deactivate()
+        guard let handle else { throw RecorderError.failed }
+        self.handle = nil
+        let duration = try await AudioSessionGate.run { () -> TimeInterval in
+            let time = handle.recorder.currentTime
+            handle.recorder.stop()
+            return time
+        }
+        AudioSessionGate.release()
         let url = self.url
         return try await Task.detached { try VoiceRecorder.prepare(url, fallback: duration) }.value
     }
 
     func cancel() {
-        recorder?.stop()
-        recorder?.deleteRecording()
-        recorder = nil
-        deactivate()
+        guard let handle else { return }
+        self.handle = nil
+        AudioSessionGate.recorder(handle) { $0.stop(); $0.deleteRecording() }
+        AudioSessionGate.release()
     }
 
-    private func deactivate() { AudioSessionGate.release() }
-
-    /// A recording (finished, or cut off when the app closed) as a message: AAC in `.m4a`, the
-    /// length and the waveform decoded on this device.
     nonisolated static func prepare(_ recording: URL, fallback: TimeInterval) throws -> ChatFileUpload {
         let file = try AVAudioFile(forReading: recording)
         let format = file.processingFormat

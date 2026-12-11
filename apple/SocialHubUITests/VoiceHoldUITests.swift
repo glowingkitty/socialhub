@@ -79,6 +79,27 @@ final class VoiceHoldUITests: SocialHubUITestCase {
         XCTAssertTrue(hint.waitForNonExistence(timeout: 4))
     }
 
+    /// Marco, 7 Dec 2026 (iPhone, dark): a quick tap flashed a thin light strip above the mic and
+    /// stickers, the hint cut off by the composer's clip. Now the whole hint shows, above the
+    /// field on the right like the web's `.mic-hint`, at once.
+    func testQuickTapHintIsWholeInDarkMode() {
+        let app = launch(appearance: "dark", section: "chats", extra: ["-SHTestVoice"])
+        app.buttons["chat-christopher"].tap()
+        let mic = app.buttons["voice-record"]
+        waitFor(mic)
+        let tapped = Date()
+        mic.tap()
+        let hint = app.descendants(matching: .any)["voice-hold-hint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 1))
+        XCTAssertLessThan(Date().timeIntervalSince(tapped), 1.0)
+        let frame = hint.frame, field = app.descendants(matching: .any)["message-field"].frame
+        XCTAssertGreaterThanOrEqual(frame.height, 20, "the whole hint, not a clipped strip")
+        XCTAssertLessThanOrEqual(frame.maxY, field.minY + 1, "above the field")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(frame))
+        XCTAssertGreaterThan(frame.midX, app.windows.firstMatch.frame.midX, "on the right, over the mic")
+        snapshot(app, "\(device)-dark-voice-hold-hint")
+    }
+
     /// Marco's hang (TestFlight 202612041029, 971 ms on a play tap): the play buttons answer at
     /// once now (the audio session is activated off the main thread). The time from the tap to
     /// the pause state is attached to the result.

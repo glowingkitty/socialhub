@@ -183,11 +183,28 @@ struct MessageComposer: View {
                     .font(.lexend(12.8))
                     .foregroundStyle(theme.inverse)
                     .padding(.vertical, 7).padding(.horizontal, 11)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.ink))
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.ink)
+                        .shadow(color: theme.shadow, radius: 9, y: 5))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 4).padding(.bottom, 6)
                     .transition(.opacity)
                     .accessibilityIdentifier("attach-hint")
+            }
+            if micHint {
+                // "Hold to record" after a quick tap (web `.mic-hint`: right, 6 px above the field).
+                // In its own row like the attach hint: as an overlay of the button the composer's
+                // clip cut it to a thin light strip above the mic (Marco, 7 Dec 2026).
+                Text(VoiceHold.hint)
+                    .font(.lexend(12.8))
+                    .foregroundStyle(theme.inverse)
+                    .padding(.vertical, 7).padding(.horizontal, 11)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.ink)
+                        .shadow(color: theme.shadow, radius: 9, y: 5))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 4).padding(.bottom, 6)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("voice-hold-hint")
             }
             HStack(alignment: .bottom, spacing: 7.2) {
                 attachButton
@@ -228,6 +245,8 @@ struct MessageComposer: View {
         }
         // The recording runs on when the chat closes; the pill shows it elsewhere.
         .onAppear {
+            // Ready for a mic tap: permission read and recording category set off the main thread.
+            if onSendVoice != nil { AudioSessionGate.prewarmRecording() }
             guard let id = voiceChat?.id else { return }
             voiceSession?.showing(id)
             voiceSession?.restoreDraft(id)
@@ -461,18 +480,6 @@ struct MessageComposer: View {
             .contentShape(Rectangle())
             .opacity(attachLockedReason == nil ? (holding ? 0 : 1) : 0.45)
             .overlay { if holding, let hold { holdFloat(hold).allowsHitTesting(false) } }
-            .overlay(alignment: .bottomTrailing) {
-                if micHint {
-                    Text(VoiceHold.hint).font(.lexend(12.5, .semibold)).foregroundStyle(theme.inverse)
-                        .padding(.horizontal, 11).padding(.vertical, 7)
-                        .background(Capsule().fill(theme.ink))
-                        .fixedSize()
-                        .offset(y: -46)
-                        .transition(.opacity)
-                        .allowsHitTesting(false)
-                        .accessibilityIdentifier("voice-hold-hint")
-                }
-            }
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .global)
                     .updating($pressing) { _, state, _ in state = true }
