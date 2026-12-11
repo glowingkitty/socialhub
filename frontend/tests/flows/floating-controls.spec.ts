@@ -23,7 +23,7 @@ test('tab switching keeps the floating buttons mounted and steady', { tag: '@mot
     };
     requestAnimationFrame(frame);
   });
-  for (const name of ['Posts', 'Events', 'Spaces', 'People']) {
+  for (const name of ['Posts', 'Events', 'Communities', 'People']) {
     await tab(page, name).click();
     await expect(page.locator('.filter-fab')).toHaveAttribute('aria-controls', `filter-panel-${name.toLowerCase()}`);
     await page.waitForTimeout(450);
@@ -75,7 +75,7 @@ for (const [section, kind] of [['events', 'events'], ['spaces', 'spaces']] as co
   test(`${section}: the map button expands the overview map to full screen and a second press restores the cards`, { tag: '@motion' }, async ({ page }) => {
     await mockPlaces(page);
     await page.goto(`/#${section}`);
-    const map = page.getByRole('region', { name: section === 'events' ? 'Map of events' : 'Map of community spaces' }).first();
+    const map = page.getByRole('region', { name: section === 'events' ? 'Map of events' : 'Map of communities' }).first();
     await expect(map).toBeVisible();
     // No extra expand button on the map: the map button is the only toggle.
     await expect(map.getByRole('button', { name: /larger map|expand/i })).toHaveCount(0);

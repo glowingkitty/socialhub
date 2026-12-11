@@ -151,7 +151,7 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
     let large = picture(2048, 1536);
     let set = ari.call(
         "profile_image_set",
-        &json!({"kind":"private","small":b64(&picture(160, 120)),"medium":b64(&picture(640, 480))}),
+        &json!({"kind":"private","small":b64(&picture(160, 120)),"medium":b64(&picture(1365, 1024))}),
         Some(&large),
     );
     set.unwrap_or_else(|e| panic!("profile_image_set: {e:#}"));

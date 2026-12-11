@@ -332,7 +332,7 @@ struct EventDetailScreen: View {
                             .multilineTextAlignment(.leading)
                     }
                     .buttonStyle(.pressableFlat)
-                    .accessibilityHint("Opens the space")
+                    .accessibilityHint("Opens the community")
                     .accessibilityIdentifier("venue-link")
                     } else {
                         Text(event.venue).font(.lexend(16, .bold)).foregroundStyle(theme.ink)

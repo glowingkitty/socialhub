@@ -4,7 +4,7 @@ import { test, expect, type Page } from '../motion';
 // above the screen and clickable, a plain "Close" text button, and the camera only on
 // request on desktop (phones and tablets open it right away).
 
-const TABS = ['People', 'Posts', 'Events', 'Spaces', 'Chats'];
+const TABS = ['People', 'Posts', 'Events', 'Communities', 'Chats'];
 const laptop = (page: Page) => page.viewportSize()!.width >= 900;
 
 /** Count camera requests (no real camera in tests). */

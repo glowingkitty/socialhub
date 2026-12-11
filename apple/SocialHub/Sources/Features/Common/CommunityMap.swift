@@ -81,7 +81,7 @@ struct CommunityMap: View {
         .onChange(of: places) { _, _ in fit() }
         .onChange(of: center) { _, _ in fit() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(kind == .event ? "Map of events" : "Map of community spaces")
+        .accessibilityLabel(kind == .event ? "Map of events" : "Map of communities")
         .accessibilityIdentifier(mode == .full ? "community-map-full" : (mode == .mini ? "community-map" : "place-map"))
     }
 
@@ -105,7 +105,7 @@ struct CommunityMap: View {
                 .annotationTitles(.hidden)
             }
             ForEach(bubbles) { marker in
-                Annotation("\(marker.count) \(kind == .event ? "events" : "spaces")", coordinate: marker.center.mapCoordinate, anchor: .center) {
+                Annotation("\(marker.count) \(kind == .event ? "events" : "communities")", coordinate: marker.center.mapCoordinate, anchor: .center) {
                     bubbleButton(marker)
                 }
                 .annotationTitles(.hidden)
@@ -155,7 +155,7 @@ struct CommunityMap: View {
             PlacePinMarker(title: name, selected: id == selectedId)
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(mode == .still ? "Open \(name) in Maps" : "View \(name) on \(kind == .event ? "events" : "spaces") map")
+        .accessibilityLabel(mode == .still ? "Open \(name) in Maps" : "View \(name) on \(kind == .event ? "events" : "communities") map")
         .accessibilityAddTraits(id == selectedId ? .isSelected : [])
         .accessibilityIdentifier("map-pin-\(id)")
     }
@@ -163,7 +163,7 @@ struct CommunityMap: View {
     private func bubbleButton(_ marker: PointCluster) -> some View {
         Button { zoomInto(marker) } label: { ClusterBubble(count: marker.count) }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("\(marker.count) \(kind == .event ? "events" : "spaces") here. Zoom in")
+            .accessibilityLabel("\(marker.count) \(kind == .event ? "events" : "communities") here. Zoom in")
             .accessibilityIdentifier("map-cluster")
     }
 

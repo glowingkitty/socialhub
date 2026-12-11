@@ -20,7 +20,7 @@ test('event RSVP, section selection and venue saving persist',async({page})=>{
  await expect(eventPane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();
  await expect(eventPane.getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
  await eventPane.getByRole('button',{name:'xHain Hack & Makespace ↗',exact:true}).click();
- const spacePane=page.getByRole('region',{name:'Space details',exact:true});
+ const spacePane=page.getByRole('region',{name:'Community details',exact:true});
  await expect(spacePane.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();
  await spacePane.getByRole('button',{name:'Save',exact:true}).click();
  await expect(page).toHaveURL(/panel=space/);await page.reload();

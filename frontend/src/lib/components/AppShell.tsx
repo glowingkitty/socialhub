@@ -1336,7 +1336,7 @@ export default function AppShell({
                         ? "Post details"
                         : panel.kind === "project"
                           ? "Project details"
-                          : "Space details"
+                          : "Community details"
             }
             className={[
               "sc-appshell",

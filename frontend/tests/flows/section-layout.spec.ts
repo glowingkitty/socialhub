@@ -19,7 +19,7 @@ async function sortBy(page: Page, label: string) {
   await page.getByRole('button', { name: 'Show results' }).click();
 }
 
-const MAPS = { people: 'Map of people', posts: 'Map of posts', events: 'Map of events', spaces: 'Map of community spaces' } as const;
+const MAPS = { people: 'Map of people', posts: 'Map of posts', events: 'Map of events', spaces: 'Map of communities' } as const;
 
 for (const section of ['events', 'spaces'] as const) {
   test(`${section}: mini map on top, list grouped by place nearest first`, async ({ page }) => {
@@ -148,7 +148,7 @@ test('desktop: the mini map keeps to the left column with rounded right corners 
   test.skip(phone(page), 'Large viewports only.');
   await mockPlaces(page);
   await page.goto('/?panel=space:xhain#spaces');
-  const map = page.getByRole('region', { name: 'Map of community spaces' }).first();
+  const map = page.getByRole('region', { name: 'Map of communities' }).first();
   // (It narrows with a 360 ms transition when the panel opens.)
   await expect.poll(async () => { const box = (await map.boundingBox())!; return box.x + box.width; }).toBeLessThanOrEqual(430 - 12);
   await expect.poll(() => map.evaluate((element) => getComputedStyle(element).borderRadius)).toBe('0px 24px 24px 0px');
@@ -157,7 +157,7 @@ test('desktop: the mini map keeps to the left column with rounded right corners 
 test('desktop panel header: the photo is the cover (no empty band); without one it is compact', async ({ page }) => {
   test.skip(phone(page), 'The side panel is desktop only.');
   await mockPlaces(page);
-  for (const [url, name] of [['/?panel=event:crafting#events', 'Event details'], ['/?panel=space:xhain#spaces', 'Space details']] as const) {
+  for (const [url, name] of [['/?panel=event:crafting#events', 'Event details'], ['/?panel=space:xhain#spaces', 'Community details']] as const) {
     await page.goto(url);
     const pane = page.getByRole('region', { name });
     const paneBox = (await pane.boundingBox())!;

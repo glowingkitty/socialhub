@@ -85,7 +85,7 @@ pub fn test_pattern() -> Vec<u8> {
     out.into_inner()
 }
 fn is_test_pattern(image: &Image) -> bool {
-    let Ok(img) = image::load_from_memory(&image.bytes) else {
+    let Some(img) = crate::image_limits::decode(&image.bytes) else {
         return false;
     };
     let rgb = img

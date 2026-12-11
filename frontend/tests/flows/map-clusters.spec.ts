@@ -7,7 +7,7 @@ import { mockPlaces } from '../contact-helpers';
 
 const SECTIONS = [
   ['events', 'Map of events', 'events'],
-  ['spaces', 'Map of community spaces', 'spaces'],
+  ['spaces', 'Map of communities', 'spaces'],
 ] as const;
 
 /** Tiles answer after a delay, like the real tile server, so an empty frame would show. */
