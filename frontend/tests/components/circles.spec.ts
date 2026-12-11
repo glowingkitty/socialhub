@@ -108,9 +108,13 @@ test('profile origins and post audiences stay explicit in bare profiles',async({
  };
  const expectPublic = async (own=false) => {
   await showList(own);
-  // Someone else's posts never show their audience (owner, 29 Nov 2026).
+  // Others see each post's audience, read-only (c31b912f; it was hidden from 29 Nov 2026): the
+  // public view shows public posts only, and never the author's change-audience controls.
   await expect(page.locator('.post-card').first()).toBeVisible();
-  await expect(page.locator('.post-card .post-own-icons, .post-card [data-audience-icon]')).toHaveCount(0);
+  await expect(page.locator('.post-card .post-own-icons, .post-card [data-post-action=audience]')).toHaveCount(0);
+  const cards = page.locator('.post-card');
+  await expect(cards.locator('.post-audience-icon')).toHaveCount(await cards.count());
+  await expect(cards.locator('.post-audience-icon:not([data-audience=public])')).toHaveCount(0);
  };
  await preview(page,'pages/ProfilePage','public');await expectPublic();
  await preview(page,'pages/ProfilePage','own');

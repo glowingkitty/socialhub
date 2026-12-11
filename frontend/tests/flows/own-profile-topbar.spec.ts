@@ -69,7 +69,7 @@ test("someone else's profile keeps the normal top bar", async ({ page }) => {
   await expect(page.locator('.pane-share')).toHaveCount(0);
 });
 
-test('event and space card titles match the People grid names; details at 16px', async ({ page }) => {
+test('event and space card titles use the regular name size and the People name weight; details at 16px', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#people');
   const name = await page.locator('.profile-card .identity strong').first().evaluate((element) => {
@@ -84,10 +84,9 @@ test('event and space card titles match the People grid names; details at 16px',
       const style = getComputedStyle(element);
       return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
     });
-    // Phone grid cards are small (their names shrink to 12px with the card); a list row's
-    // title keeps the grid's regular name size there.
-    if (phone(page)) expect(title.size).toBeCloseTo(16.8, 0);
-    else expect(Math.abs(title.size - name.size), `${section} title ${title.size}px vs name ${name.size}px`).toBeLessThanOrEqual(1);
+    // Titles keep the regular name size (16.8px). People grid cards show a large first name
+    // that scales with the card since 0abee53e (up to 32px), so only the weight is shared.
+    expect(title.size, `${section} title`).toBeCloseTo(16.8, 0);
     expect(title.weight).toBe(name.weight);
     expect(await card.locator('.metadata').evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBe(16);
   }

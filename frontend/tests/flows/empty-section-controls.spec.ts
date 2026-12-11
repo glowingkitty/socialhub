@@ -19,7 +19,13 @@ test('empty sections have no filter, view toggles or expandable overview map', a
     for (const control of ['filter-fab', 'map-fab', 'grid-fab', 'options-fab']) {
       await expect(page.locator(`.app-shell > .${control}`)).toBeHidden();
     }
-    await expect(page.locator('#main-content .section-map-wrap .map')).toHaveCount(0);
+    // Events and Spaces keep their overview map of the area when nothing is listed (1cfcb0d7,
+    // `map={!inProfile || …}`), but without a map button to expand it; Posts and Chats have none.
+    const map = page.locator('#main-content .section-map-wrap .map');
+    if (section === 'events' || section === 'spaces') {
+      await expect(map).toHaveCount(1);
+      await expect(page.locator('#main-content .section-map-wrap.expanded')).toHaveCount(0);
+    } else await expect(map).toHaveCount(0);
     await expect(page.locator('.app-shell > .add-fab')).toBeVisible();
   }
 });
