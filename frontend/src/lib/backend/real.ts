@@ -769,7 +769,9 @@ export async function refreshFeed() {
   feedRows = page.posts;
   saveFeedSoon();
   const existing = new Map(demo.posts.map((post) => [post.id, post]));
+  const knownPeople = demo.people.length;
   demo.posts = page.posts.map(toPost).filter((p): p is Post => !!p);
+  if (demo.people.length > knownPeople) void refreshPeerImages();
   for (const post of demo.posts) post.comments = existing.get(post.id)?.comments ?? [];
   session.feedCursor = page.next_cursor;
   // "Around you" in Posts shows upcoming events: keep them fresh with the feed.
