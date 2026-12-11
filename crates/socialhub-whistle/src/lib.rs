@@ -64,12 +64,24 @@ mod web {
                 .map_err(|e| JsError::new(&e.to_string()))?;
             let text = super::tidy(&t.text, 60_000);
             let language = t.language.unwrap_or_default();
-            let words = t.words.iter().map(|word| {
-                format!(r#"{{"word":{},"start":{},"end":{}}}"#, json_string(&word.word), word.start, word.end)
-            }).collect::<Vec<_>>().join(",");
+            let words = t
+                .words
+                .iter()
+                .map(|word| {
+                    format!(
+                        r#"{{"word":{},"start":{},"end":{}}}"#,
+                        json_string(&word.word),
+                        word.start,
+                        word.end
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
             Ok(format!(
                 r#"{{"text":{},"language":{},"words":[{}]}}"#,
-                json_string(&text), json_string(&language), words,
+                json_string(&text),
+                json_string(&language),
+                words,
             ))
         }
     }
