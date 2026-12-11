@@ -98,7 +98,7 @@ fn past_public_pictures_keep_their_large_size_and_follow_their_visibility() {
     fail(carol.like_profile_picture(&first_id, true), "unavailable");
     fail(
         carol.profile_picture_image(&me, &first_id, "large"),
-        "profile_picture_unavailable",
+        "unavailable",
     );
 
     // People I've met: Bob (a connection) sees it, Carol doesn't, signed out neither.
@@ -350,6 +350,8 @@ fn replies_refer_to_the_picture_inside_the_encrypted_message() {
     let mut bob = s.user("bob", true);
     let mut dave = s.user("dave", true);
     connect(&mut alice, &mut bob);
+    // Chats need the peer's published device (key package).
+    alice.publish_device().unwrap();
     let me = id(&alice.account);
     let r = set(&mut alice, "public", &sizes([90, 150, 210], [60, 140, 60]));
     let picture = r["picture"].as_str().unwrap().to_owned();
