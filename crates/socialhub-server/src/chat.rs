@@ -942,7 +942,7 @@ async fn chat_send(
     }
     let request_hash = digest(&serde_json::to_value(&d).expect("message JSON"));
     let old: Option<(String, i32, String, DateTime<Utc>)> =
-        sqlx::query_as("SELECT id,sequence,request_hash,created_at FROM chat_messages WHERE id=$1")
+        sqlx::query_as("SELECT id,sequence,request_hash,created_at FROM chat_send_log WHERE id=$1")
             .bind(message_id)
             .fetch_optional(&mut *tx)
             .await?;
@@ -1140,7 +1140,7 @@ async fn chat_send(
             .bind(&a.id)
             .fetch_one(&mut *tx)
             .await?;
-        let used:i64=sqlx::query_scalar("SELECT count(*) FROM chat_messages WHERE sender_id=$1 AND kind='application' AND created_at >= $2").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
+        let used:i64=sqlx::query_scalar("SELECT count(*) FROM chat_send_log WHERE sender_id=$1 AND kind='application' AND created_at >= $2").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
         let allowance = match crate::limits::Plan::from_column(&a.plan) {
             crate::limits::Plan::Free => 50,
             crate::limits::Plan::Plus => 500,

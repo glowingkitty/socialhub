@@ -110,6 +110,13 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     ))
     .execute(&mut *tx)
     .await?;
+    // A client that lost the send response can retry even after ciphertext is gone.
+    sqlx::query(
+        "DELETE FROM chat_send_log l WHERE l.created_at <= now() - interval '30 days'
+         AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.id=l.id)",
+    )
+    .execute(&mut *tx)
+    .await?;
     // Keep the current live epoch and any epoch still referenced by retained messages.
     let unused: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM chat_epochs WHERE id NOT IN (SELECT epoch_id FROM chat_messages WHERE epoch_id IS NOT NULL) AND id NOT IN (SELECT epoch_id FROM conversations WHERE epoch_id IS NOT NULL)",
