@@ -104,5 +104,13 @@
   "openElsewhereBody": "Dein Konto kann immer nur in einem Tab oder Fenster offen sein, damit seine verschlüsselten Daten stimmig bleiben.",
   "opening": "Wird geöffnet …",
   "guestProfileName": "Dein Profil",
-  "guestExpiryNotice": "Deine Gast-Identität liegt jetzt auf unserem Server. Sie wird gelöscht, wenn sich dieses Gerät 3 Monate lang nicht verbindet."
+  "guestExpiryNotice": "Deine Gast-Identität liegt jetzt auf unserem Server. Sie wird gelöscht, wenn sich dieses Gerät 3 Monate lang nicht verbindet.",
+  "guestTagline": "Triff Freunde persönlich &\nbleib in Kontakt.\nKeine Werbung, keine Bots, Privatsphäre zuerst.",
+  "signUpToSync": "Registrieren und synchronisieren",
+  "a11yGuestData": "Gastdaten",
+  "guestDataNote": "Nur in diesem Browser gespeichert: Wenn du die Websitedaten löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren.",
+  "guestDataNoteDevice": "Nur auf diesem Gerät gespeichert: Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren.",
+  "a11yGuestDataNoteDevice": "Gastdaten: nur auf diesem Gerät gespeichert. Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren.",
+  "learnMore": "Oder mehr erfahren",
+  "guestLearnMoreBody": "Stöbere als Gast in öffentlichen Profilen und Beiträgen. Erstell ein kostenloses Konto, um deine Kontakte und Chats geräteübergreifend zu synchronisieren."
 }

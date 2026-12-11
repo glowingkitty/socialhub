@@ -53,5 +53,11 @@
   "progressArchive": "Packing the archive",
   "progressReady": "Ready",
   "accountDeletedNotice": "This account was deleted. This device has been cleared.",
-  "signedOutRemotelyNotice": "This device was signed out from another device. It has been cleared."
+  "signedOutRemotelyNotice": "This device was signed out from another device. It has been cleared.",
+  "loadSettingFailed": "Couldn’t load this setting.",
+  "saveSettingFailed": "Couldn’t save the setting.",
+  "saved": "Saved.",
+  "readReceiptsTitle": "Read receipts",
+  "readReceiptsToggle": "Show when I’ve read messages",
+  "readReceiptsHelp": "Off by default. In a one-to-one chat they show only when you both have them on: turn them off and you won’t see others’ either. Each chat can have its own choice in its info; groups have one setting for everyone. “Delivered” always shows. Receipts are end-to-end encrypted."
 }

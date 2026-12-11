@@ -291,11 +291,40 @@ extension L10n {
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
     }
 
+    public enum Legal {
+        /// Close {title}
+        public static func a11yCloseDoc(title: String) -> String { L10n.format("legal.a11yCloseDoc", "Close %1$@", [L10n.Arg.string(title)]) }
+        /// Highlighted
+        public static var a11yHighlighted: String { L10n.string("legal.a11yHighlighted", "Highlighted") }
+        /// Legal
+        public static var a11yLegalNav: String { L10n.string("legal.a11yLegalNav", "Legal") }
+        /// ‹ Back to SocialHub
+        public static var backToApp: String { L10n.string("legal.backToApp", "‹ Back to SocialHub") }
+        /// This document is available in English only. The English version is binding.
+        public static var englishOnlyNote: String { L10n.string("legal.englishOnlyNote", "This document is available in English only. The English version is binding.") }
+        /// Community Guidelines
+        public static var guidelines: String { L10n.string("legal.guidelines", "Community Guidelines") }
+        /// Imprint
+        public static var imprint: String { L10n.string("legal.imprint", "Imprint") }
+        /// Open as page
+        public static var openAsPage: String { L10n.string("legal.openAsPage", "Open as page") }
+        /// Privacy Policy
+        public static var privacy: String { L10n.string("legal.privacy", "Privacy Policy") }
+        /// Terms of Use
+        public static var terms: String { L10n.string("legal.terms", "Terms of Use") }
+        /// This document isn’t available in this build.
+        public static var unavailable: String { L10n.string("legal.unavailable", "This document isn’t available in this build.") }
+    }
+
     public enum Onboarding {
         /// SocialHub account
         public static var a11yAccountDialog: String { L10n.string("onboarding.a11yAccountDialog", "SocialHub account") }
         /// Account options
         public static var a11yAccountTabs: String { L10n.string("onboarding.a11yAccountTabs", "Account options") }
+        /// Guest data
+        public static var a11yGuestData: String { L10n.string("onboarding.a11yGuestData", "Guest data") }
+        /// Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.
+        public static var a11yGuestDataNoteDevice: String { L10n.string("onboarding.a11yGuestDataNoteDevice", "Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.") }
         /// QR code to link this device
         public static var a11yLinkQr: String { L10n.string("onboarding.a11yLinkQr", "QR code to link this device") }
         /// Link for the other device
@@ -370,10 +399,20 @@ extension L10n {
         public static var finishLinking: String { L10n.string("onboarding.finishLinking", "Finish linking") }
         /// Forgot your password?
         public static var forgotPassword: String { L10n.string("onboarding.forgotPassword", "Forgot your password?") }
+        /// Saved only in this browser: clearing site data removes your guest contacts and chats. Sign up to sync across devices.
+        public static var guestDataNote: String { L10n.string("onboarding.guestDataNote", "Saved only in this browser: clearing site data removes your guest contacts and chats. Sign up to sync across devices.") }
+        /// Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.
+        public static var guestDataNoteDevice: String { L10n.string("onboarding.guestDataNoteDevice", "Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.") }
         /// Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.
         public static var guestExpiryNotice: String { L10n.string("onboarding.guestExpiryNotice", "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.") }
+        /// Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.
+        public static var guestLearnMoreBody: String { L10n.string("onboarding.guestLearnMoreBody", "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.") }
         /// Your profile
         public static var guestProfileName: String { L10n.string("onboarding.guestProfileName", "Your profile") }
+        /// Meet friends in person & stay connected. No ads, no bots, privacy first.
+        public static var guestTagline: String { L10n.string("onboarding.guestTagline", "Meet friends in person &\nstay connected.\nNo ads, no bots, privacy first.") }
+        /// Or learn more
+        public static var learnMore: String { L10n.string("onboarding.learnMore", "Or learn more") }
         /// Link a device
         public static var linkADevice: String { L10n.string("onboarding.linkADevice", "Link a device") }
         /// Approved. Choose a password for this device.
@@ -466,6 +505,8 @@ extension L10n {
         public static var signOut: String { L10n.string("onboarding.signOut", "Sign out") }
         /// Sign up
         public static var signUp: String { L10n.string("onboarding.signUp", "Sign up") }
+        /// Sign up to sync
+        public static var signUpToSync: String { L10n.string("onboarding.signUpToSync", "Sign up to sync") }
         /// Signed in as
         public static var signedInAs: String { L10n.string("onboarding.signedInAs", "Signed in as") }
         /// Choose a public username and password to finish creating your account.
@@ -583,6 +624,8 @@ extension L10n {
         public static var exportTitle: String { L10n.string("privacy.exportTitle", "Export my data") }
         /// Exporting…
         public static var exporting: String { L10n.string("privacy.exporting", "Exporting…") }
+        /// Couldn’t load this setting.
+        public static var loadSettingFailed: String { L10n.string("privacy.loadSettingFailed", "Couldn’t load this setting.") }
         /// Authenticator app
         public static var methodAuthenticator: String { L10n.string("privacy.methodAuthenticator", "Authenticator app") }
         /// Code by email
@@ -603,8 +646,18 @@ extension L10n {
         public static var progressReady: String { L10n.string("privacy.progressReady", "Ready") }
         /// Fetching what our server holds
         public static var progressServer: String { L10n.string("privacy.progressServer", "Fetching what our server holds") }
+        /// Off by default. In a one-to-one chat they show only when you both have them on: turn them off and you won’t see others’ either. Each chat can have its own choice in its info; groups have one setting for everyone. “Delivered” always shows. Receipts are end-to-end encrypted.
+        public static var readReceiptsHelp: String { L10n.string("privacy.readReceiptsHelp", "Off by default. In a one-to-one chat they show only when you both have them on: turn them off and you won’t see others’ either. Each chat can have its own choice in its info; groups have one setting for everyone. “Delivered” always shows. Receipts are end-to-end encrypted.") }
+        /// Read receipts
+        public static var readReceiptsTitle: String { L10n.string("privacy.readReceiptsTitle", "Read receipts") }
+        /// Show when I’ve read messages
+        public static var readReceiptsToggle: String { L10n.string("privacy.readReceiptsToggle", "Show when I’ve read messages") }
         /// Thanks. We received your request. Reference: {id}. A person will review it and answer you by email.
         public static func removalReceived(id: String) -> String { L10n.format("privacy.removalReceived", "Thanks. We received your request. Reference: %1$@. A person will review it and answer you by email.", [L10n.Arg.string(id)]) }
+        /// Couldn’t save the setting.
+        public static var saveSettingFailed: String { L10n.string("privacy.saveSettingFailed", "Couldn’t save the setting.") }
+        /// Saved.
+        public static var saved: String { L10n.string("privacy.saved", "Saved.") }
         /// Send the code first.
         public static var sendCodeFirst: String { L10n.string("privacy.sendCodeFirst", "Send the code first.") }
         /// Send a code to {email}

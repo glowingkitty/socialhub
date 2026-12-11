@@ -104,5 +104,13 @@
   "openElsewhereBody": "Your account can be open in one tab or window at a time, so its encrypted data stays consistent.",
   "opening": "Opening…",
   "guestProfileName": "Your profile",
-  "guestExpiryNotice": "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months."
+  "guestExpiryNotice": "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.",
+  "guestTagline": "Meet friends in person &\nstay connected.\nNo ads, no bots, privacy first.",
+  "signUpToSync": "Sign up to sync",
+  "a11yGuestData": "Guest data",
+  "guestDataNote": "Saved only in this browser: clearing site data removes your guest contacts and chats. Sign up to sync across devices.",
+  "guestDataNoteDevice": "Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.",
+  "a11yGuestDataNoteDevice": "Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.",
+  "learnMore": "Or learn more",
+  "guestLearnMoreBody": "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices."
 }

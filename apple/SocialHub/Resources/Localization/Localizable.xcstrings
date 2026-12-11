@@ -3987,6 +3987,328 @@
         }
       }
     },
+    "legal.a11yCloseDoc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ schließen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer %1$@"
+          }
+        }
+      },
+      "comment": "{title} is a legal document's title, e.g. Terms of Use."
+    },
+    "legal.a11yHighlighted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlighted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hervorgehoben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resaltado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mis en évidence"
+          }
+        }
+      },
+      "comment": "Accessibility value of the guideline section a statement of reasons points to."
+    },
+    "legal.a11yLegalNav": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechtliches"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mentions juridiques"
+          }
+        }
+      },
+      "comment": "Accessible name of the navigation with the four legal documents."
+    },
+    "legal.backToApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‹ Back to SocialHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‹ Zurück zu SocialHub"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‹ Volver a SocialHub"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‹ Retour à SocialHub"
+          }
+        }
+      }
+    },
+    "legal.englishOnlyNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This document is available in English only. The English version is binding."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Dokument gibt es nur auf Englisch. Die englische Fassung ist verbindlich."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este documento solo está disponible en inglés. La versión en inglés es la vinculante."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce document n’est disponible qu’en anglais. La version anglaise fait foi."
+          }
+        }
+      }
+    },
+    "legal.guidelines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community Guidelines"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community-Richtlinien"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normas de la comunidad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Règles de la communauté"
+          }
+        }
+      }
+    },
+    "legal.imprint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imprint"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impressum"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso legal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mentions légales"
+          }
+        }
+      }
+    },
+    "legal.openAsPage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open as page"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Seite öffnen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir como página"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir en tant que page"
+          }
+        }
+      }
+    },
+    "legal.privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutzerklärung"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Política de privacidad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Politique de confidentialité"
+          }
+        }
+      }
+    },
+    "legal.terms": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of Use"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzungsbedingungen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condiciones de uso"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditions d’utilisation"
+          }
+        }
+      }
+    },
+    "legal.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This document isn’t available in this build."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Dokument ist in diesem Build nicht verfügbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este documento no está disponible en esta versión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce document n’est pas disponible dans cette version."
+          }
+        }
+      }
+    },
     "onboarding.a11yAccountDialog": {
       "extractionState": "manual",
       "localizations": {
@@ -4044,6 +4366,65 @@
           }
         }
       }
+    },
+    "onboarding.a11yGuestData": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guest data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastdaten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos de invitado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données d’invité"
+          }
+        }
+      }
+    },
+    "onboarding.a11yGuestDataNoteDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastdaten: nur auf diesem Gerät gespeichert. Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos de invitado: guardados solo en este dispositivo. Si eliminas la app, perderás tus contactos y chats de invitado. Regístrate para sincronizarlos entre dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données d’invité : enregistrées uniquement sur cet appareil. Supprimer l’app supprime tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils."
+          }
+        }
+      },
+      "comment": "Apple app accessibility label (People/GuestIntro.swift)."
     },
     "onboarding.a11yLinkQr": {
       "extractionState": "manual",
@@ -5120,6 +5501,65 @@
         }
       }
     },
+    "onboarding.guestDataNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved only in this browser: clearing site data removes your guest contacts and chats. Sign up to sync across devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur in diesem Browser gespeichert: Wenn du die Websitedaten löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado solo en este navegador: si borras los datos del sitio, perderás tus contactos y chats de invitado. Regístrate para sincronizarlos entre dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré uniquement dans ce navigateur : effacer les données du site supprime tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils."
+          }
+        }
+      }
+    },
+    "onboarding.guestDataNoteDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur auf diesem Gerät gespeichert: Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado solo en este dispositivo: si eliminas la app, perderás tus contactos y chats de invitado. Regístrate para sincronizarlos entre dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré uniquement sur cet appareil : supprimer l’app supprime tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils."
+          }
+        }
+      },
+      "comment": "Apple app (People/GuestIntro.swift) version of guestDataNote."
+    },
     "onboarding.guestExpiryNotice": {
       "extractionState": "manual",
       "localizations": {
@@ -5145,6 +5585,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ton identité d’invité est maintenant sur notre serveur. Elle est supprimée si cet appareil ne se connecte pas pendant 3 mois."
+          }
+        }
+      }
+    },
+    "onboarding.guestLearnMoreBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stöbere als Gast in öffentlichen Profilen und Beiträgen. Erstell ein kostenloses Konto, um deine Kontakte und Chats geräteübergreifend zu synchronisieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explora perfiles y publicaciones públicas como invitado. Crea una cuenta gratis para sincronizar tus contactos y chats entre dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parcours les profils et publications publics en tant qu’invité. Crée un compte gratuit pour synchroniser tes contacts et discussions entre tes appareils."
           }
         }
       }
@@ -5178,6 +5647,65 @@
         }
       },
       "comment": "Name shown for your own profile while you're a guest without a name."
+    },
+    "onboarding.guestTagline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meet friends in person &\nstay connected.\nNo ads, no bots, privacy first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triff Freunde persönlich &\nbleib in Kontakt.\nKeine Werbung, keine Bots, Privatsphäre zuerst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queda con tus amigos en persona\ny sigue en contacto.\nSin anuncios, sin bots, privacidad ante todo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrouve tes amis en personne &\nreste en contact.\nPas de pub, pas de bots, la vie privée d’abord."
+          }
+        }
+      },
+      "comment": "Guest start screen tagline; each line break is shown as a new line (web and Apple People/GuestIntro)."
+    },
+    "onboarding.learnMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or learn more"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oder mehr erfahren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O descubre más"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou en savoir plus"
+          }
+        }
+      }
     },
     "onboarding.linkADevice": {
       "extractionState": "manual",
@@ -6516,6 +7044,35 @@
         }
       },
       "comment": "Tab and form name: create a new account."
+    },
+    "onboarding.signUpToSync": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign up to sync"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrieren und synchronisieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regístrate para sincronizar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S’inscrire pour synchroniser"
+          }
+        }
+      }
     },
     "onboarding.signedInAs": {
       "extractionState": "manual",
@@ -8334,6 +8891,35 @@
         }
       }
     },
+    "privacy.loadSettingFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load this setting."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Einstellung konnte nicht geladen werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cargar este ajuste."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger ce réglage."
+          }
+        }
+      }
+    },
     "privacy.methodAuthenticator": {
       "extractionState": "manual",
       "localizations": {
@@ -8624,6 +9210,93 @@
         }
       }
     },
+    "privacy.readReceiptsHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off by default. In a one-to-one chat they show only when you both have them on: turn them off and you won’t see others’ either. Each chat can have its own choice in its info; groups have one setting for everyone. “Delivered” always shows. Receipts are end-to-end encrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardmäßig aus. In einem Chat zu zweit erscheinen sie nur, wenn ihr sie beide eingeschaltet habt: Schaltest du sie aus, siehst du auch die der anderen nicht. Jeder Chat kann in seinen Infos eine eigene Einstellung haben; Gruppen haben eine Einstellung für alle. „Zugestellt“ wird immer angezeigt. Lesebestätigungen sind Ende-zu-Ende-verschlüsselt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivadas por defecto. En un chat individual solo se muestran si los dos las tienen activadas: si las desactivas, tampoco verás las de los demás. Cada chat puede tener su propia opción en su información; los grupos tienen un ajuste para todos. «Entregado» siempre se muestra. Las confirmaciones están cifradas de extremo a extremo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivées par défaut. Dans une discussion à deux, elles ne s’affichent que si vous les avez activées tous les deux : si tu les désactives, tu ne verras pas non plus celles des autres. Chaque discussion peut avoir son propre choix dans ses infos ; les groupes ont un seul réglage pour tout le monde. « Distribué » s’affiche toujours. Les confirmations sont chiffrées de bout en bout."
+          }
+        }
+      }
+    },
+    "privacy.readReceiptsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read receipts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lesebestätigungen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmaciones de lectura"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmations de lecture"
+          }
+        }
+      }
+    },
+    "privacy.readReceiptsToggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show when I’ve read messages"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigen, wenn ich Nachrichten gelesen habe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar cuando he leído los mensajes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Montrer quand j’ai lu les messages"
+          }
+        }
+      }
+    },
     "privacy.removalReceived": {
       "extractionState": "manual",
       "localizations": {
@@ -8652,6 +9325,65 @@
           }
         }
       }
+    },
+    "privacy.saveSettingFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the setting."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Einstellung konnte nicht gespeichert werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar el ajuste."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’enregistrer le réglage."
+          }
+        }
+      }
+    },
+    "privacy.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré."
+          }
+        }
+      },
+      "comment": "Status after a setting was saved."
     },
     "privacy.sendCodeFirst": {
       "extractionState": "manual",

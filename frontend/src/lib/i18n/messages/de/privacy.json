@@ -53,5 +53,11 @@
   "progressArchive": "Archiv wird gepackt",
   "progressReady": "Fertig",
   "accountDeletedNotice": "Dieses Konto wurde gelöscht. Dieses Gerät wurde geleert.",
-  "signedOutRemotelyNotice": "Dieses Gerät wurde von einem anderen Gerät aus abgemeldet. Es wurde geleert."
+  "signedOutRemotelyNotice": "Dieses Gerät wurde von einem anderen Gerät aus abgemeldet. Es wurde geleert.",
+  "loadSettingFailed": "Diese Einstellung konnte nicht geladen werden.",
+  "saveSettingFailed": "Die Einstellung konnte nicht gespeichert werden.",
+  "saved": "Gespeichert.",
+  "readReceiptsTitle": "Lesebestätigungen",
+  "readReceiptsToggle": "Zeigen, wenn ich Nachrichten gelesen habe",
+  "readReceiptsHelp": "Standardmäßig aus. In einem Chat zu zweit erscheinen sie nur, wenn ihr sie beide eingeschaltet habt: Schaltest du sie aus, siehst du auch die der anderen nicht. Jeder Chat kann in seinen Infos eine eigene Einstellung haben; Gruppen haben eine Einstellung für alle. „Zugestellt“ wird immer angezeigt. Lesebestätigungen sind Ende-zu-Ende-verschlüsselt."
 }

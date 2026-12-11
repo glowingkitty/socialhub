@@ -104,5 +104,13 @@
   "openElsewhereBody": "Tu cuenta solo puede estar abierta en una pestaña o ventana a la vez, para que sus datos cifrados sigan siendo coherentes.",
   "opening": "Abriendo…",
   "guestProfileName": "Tu perfil",
-  "guestExpiryNotice": "Tu identidad de invitado ya está en nuestro servidor. Se borra si este dispositivo no se conecta durante 3 meses."
+  "guestExpiryNotice": "Tu identidad de invitado ya está en nuestro servidor. Se borra si este dispositivo no se conecta durante 3 meses.",
+  "guestTagline": "Queda con tus amigos en persona\ny sigue en contacto.\nSin anuncios, sin bots, privacidad ante todo.",
+  "signUpToSync": "Regístrate para sincronizar",
+  "a11yGuestData": "Datos de invitado",
+  "guestDataNote": "Guardado solo en este navegador: si borras los datos del sitio, perderás tus contactos y chats de invitado. Regístrate para sincronizarlos entre dispositivos.",
+  "guestDataNoteDevice": "Guardado solo en este dispositivo: si eliminas la app, perderás tus contactos y chats de invitado. Regístrate para sincronizarlos entre dispositivos.",
+  "a11yGuestDataNoteDevice": "Datos de invitado: guardados solo en este dispositivo. Si eliminas la app, perderás tus contactos y chats de invitado. Regístrate para sincronizarlos entre dispositivos.",
+  "learnMore": "O descubre más",
+  "guestLearnMoreBody": "Explora perfiles y publicaciones públicas como invitado. Crea una cuenta gratis para sincronizar tus contactos y chats entre dispositivos."
 }

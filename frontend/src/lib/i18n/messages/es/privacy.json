@@ -53,5 +53,11 @@
   "progressArchive": "Empaquetando el archivo",
   "progressReady": "Listo",
   "accountDeletedNotice": "Esta cuenta se ha eliminado. Este dispositivo se ha vaciado.",
-  "signedOutRemotelyNotice": "Se cerró la sesión de este dispositivo desde otro dispositivo. Se ha vaciado."
+  "signedOutRemotelyNotice": "Se cerró la sesión de este dispositivo desde otro dispositivo. Se ha vaciado.",
+  "loadSettingFailed": "No se pudo cargar este ajuste.",
+  "saveSettingFailed": "No se pudo guardar el ajuste.",
+  "saved": "Guardado.",
+  "readReceiptsTitle": "Confirmaciones de lectura",
+  "readReceiptsToggle": "Mostrar cuando he leído los mensajes",
+  "readReceiptsHelp": "Desactivadas por defecto. En un chat individual solo se muestran si los dos las tienen activadas: si las desactivas, tampoco verás las de los demás. Cada chat puede tener su propia opción en su información; los grupos tienen un ajuste para todos. «Entregado» siempre se muestra. Las confirmaciones están cifradas de extremo a extremo."
 }

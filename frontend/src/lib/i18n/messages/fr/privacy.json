@@ -53,5 +53,11 @@
   "progressArchive": "Création de l’archive",
   "progressReady": "Prêt",
   "accountDeletedNotice": "Ce compte a été supprimé. Cet appareil a été vidé.",
-  "signedOutRemotelyNotice": "Cet appareil a été déconnecté depuis un autre appareil. Il a été vidé."
+  "signedOutRemotelyNotice": "Cet appareil a été déconnecté depuis un autre appareil. Il a été vidé.",
+  "loadSettingFailed": "Impossible de charger ce réglage.",
+  "saveSettingFailed": "Impossible d’enregistrer le réglage.",
+  "saved": "Enregistré.",
+  "readReceiptsTitle": "Confirmations de lecture",
+  "readReceiptsToggle": "Montrer quand j’ai lu les messages",
+  "readReceiptsHelp": "Désactivées par défaut. Dans une discussion à deux, elles ne s’affichent que si vous les avez activées tous les deux : si tu les désactives, tu ne verras pas non plus celles des autres. Chaque discussion peut avoir son propre choix dans ses infos ; les groupes ont un seul réglage pour tout le monde. « Distribué » s’affiche toujours. Les confirmations sont chiffrées de bout en bout."
 }

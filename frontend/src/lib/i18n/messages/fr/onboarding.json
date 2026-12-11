@@ -104,5 +104,13 @@
   "openElsewhereBody": "Ton compte ne peut être ouvert que dans un onglet ou une fenêtre à la fois, pour que ses données chiffrées restent cohérentes.",
   "opening": "Ouverture…",
   "guestProfileName": "Ton profil",
-  "guestExpiryNotice": "Ton identité d’invité est maintenant sur notre serveur. Elle est supprimée si cet appareil ne se connecte pas pendant 3 mois."
+  "guestExpiryNotice": "Ton identité d’invité est maintenant sur notre serveur. Elle est supprimée si cet appareil ne se connecte pas pendant 3 mois.",
+  "guestTagline": "Retrouve tes amis en personne &\nreste en contact.\nPas de pub, pas de bots, la vie privée d’abord.",
+  "signUpToSync": "S’inscrire pour synchroniser",
+  "a11yGuestData": "Données d’invité",
+  "guestDataNote": "Enregistré uniquement dans ce navigateur : effacer les données du site supprime tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils.",
+  "guestDataNoteDevice": "Enregistré uniquement sur cet appareil : supprimer l’app supprime tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils.",
+  "a11yGuestDataNoteDevice": "Données d’invité : enregistrées uniquement sur cet appareil. Supprimer l’app supprime tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils.",
+  "learnMore": "Ou en savoir plus",
+  "guestLearnMoreBody": "Parcours les profils et publications publics en tant qu’invité. Crée un compte gratuit pour synchroniser tes contacts et discussions entre tes appareils."
 }

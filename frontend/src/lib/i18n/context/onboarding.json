@@ -5,5 +5,8 @@
   "or": "Divider between the passkey button and the email/password fields.",
   "approve": "Button: allow a new device to join the account.",
   "account": "Heading of the account sheet.",
-  "guestProfileName": "Name shown for your own profile while you're a guest without a name."
+  "guestProfileName": "Name shown for your own profile while you're a guest without a name.",
+  "guestTagline": "Guest start screen tagline; each line break is shown as a new line (web and Apple People/GuestIntro).",
+  "guestDataNoteDevice": "Apple app (People/GuestIntro.swift) version of guestDataNote.",
+  "a11yGuestDataNoteDevice": "Apple app accessibility label (People/GuestIntro.swift)."
 }
