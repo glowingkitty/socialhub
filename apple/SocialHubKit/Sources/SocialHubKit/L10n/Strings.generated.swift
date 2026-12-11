@@ -224,12 +224,20 @@ extension L10n {
         public static var pendingOutboxRequiresRetry: String { L10n.string("errors.pendingOutboxRequiresRetry", "A previous change is still being sent. Try again in a moment.") }
         /// That’s too much text for your profile. Shorten it a little.
         public static var privateProfileTooLarge: String { L10n.string("errors.privateProfileTooLarge", "That’s too much text for your profile. Shorten it a little.") }
+        /// Profile links open in the live app.
+        public static var profileLinksLiveOnly: String { L10n.string("errors.profileLinksLiveOnly", "Profile links open in the live app.") }
         /// You’ve changed your profile a lot in a short time. Wait a minute, then try again.
         public static var profileRateLimited: String { L10n.string("errors.profileRateLimited", "You’ve changed your profile a lot in a short time. Wait a minute, then try again.") }
         /// Choose a username first.
         public static var profileRequired: String { L10n.string("errors.profileRequired", "Choose a username first.") }
+        /// Public interests need an account. Make them private or sign up.
+        public static var publicInterestsNeedAccount: String { L10n.string("errors.publicInterestsNeedAccount", "Public interests need an account. Make them private or sign up.") }
+        /// Couldn’t load the public listings.
+        public static var publicListingsUnavailable: String { L10n.string("errors.publicListingsUnavailable", "Couldn’t load the public listings.") }
         /// You can’t add public tags while public posting is paused. Keep them private for now.
         public static var publicPostingPaused: String { L10n.string("errors.publicPostingPaused", "You can’t add public tags while public posting is paused. Keep them private for now.") }
+        /// Public posts couldn’t load.
+        public static var publicPostsUnavailable: String { L10n.string("errors.publicPostsUnavailable", "Public posts couldn’t load.") }
         /// Your QR code refreshed very often. Wait a moment, then try again.
         public static var qrRateLimited: String { L10n.string("errors.qrRateLimited", "Your QR code refreshed very often. Wait a moment, then try again.") }
         /// That was a lot at once. Try again in a moment.
@@ -256,6 +264,8 @@ extension L10n {
         public static var signupFull: String { L10n.string("errors.signupFull", "The beta is full for now. Thank you for your interest! Please try again later.") }
         /// Only your public projects and public posts can be shown to everyone. Choose People you’ve met for this one.
         public static var storyItemNotPublic: String { L10n.string("errors.storyItemNotPublic", "Only your public projects and public posts can be shown to everyone. Choose People you’ve met for this one.") }
+        /// This tag can’t be used on SocialHub.
+        public static var tagNotAllowed: String { L10n.string("errors.tagNotAllowed", "This tag can’t be used on SocialHub.") }
         /// You can save up to 50 ways to reach you.
         public static var tooManyAccounts: String { L10n.string("errors.tooManyAccounts", "You can save up to 50 ways to reach you.") }
         /// Too many attempts. Wait a little, then try again.
@@ -339,6 +349,8 @@ extension L10n {
         public static func acceptPerson(username: String) -> String { L10n.format("onboarding.acceptPerson", "Accept %1$@", [L10n.Arg.string(username)]) }
         /// Account
         public static var account: String { L10n.string("onboarding.account", "Account") }
+        /// Your account is ready.
+        public static var accountReady: String { L10n.string("onboarding.accountReady", "Your account is ready.") }
         /// Add {username} to close friends
         public static func addCloseFriend(username: String) -> String { L10n.format("onboarding.addCloseFriend", "Add %1$@ to close friends", [L10n.Arg.string(username)]) }
         /// Add a passkey
@@ -347,6 +359,8 @@ extension L10n {
         public static var approve: String { L10n.string("onboarding.approve", "Approve") }
         /// Only approve if the other screen shows this code:
         public static var approveNote: String { L10n.string("onboarding.approveNote", "Only approve if the other screen shows this code:") }
+        /// Only approve if the other screen shows this code.
+        public static var approveNoteApp: String { L10n.string("onboarding.approveNoteApp", "Only approve if the other screen shows this code.") }
         /// Link a new device?
         public static var approveTitle: String { L10n.string("onboarding.approveTitle", "Link a new device?") }
         /// Authenticator code
@@ -361,6 +375,8 @@ extension L10n {
         public static var backgroundTitle: String { L10n.string("onboarding.backgroundTitle", "Add a background") }
         /// Change email or request a new code
         public static var changeEmail: String { L10n.string("onboarding.changeEmail", "Change email or request a new code") }
+        /// Change email
+        public static var changeEmailShort: String { L10n.string("onboarding.changeEmailShort", "Change email") }
         /// Choose an available username.
         public static var chooseAvailableUsername: String { L10n.string("onboarding.chooseAvailableUsername", "Choose an available username.") }
         /// Connect with {username}
@@ -377,6 +393,8 @@ extension L10n {
         public static var createAccount: String { L10n.string("onboarding.createAccount", "Create account") }
         /// Device approved. Finish on the new device.
         public static var deviceApproved: String { L10n.string("onboarding.deviceApproved", "Device approved. Finish on the new device.") }
+        /// Device approved.
+        public static var deviceApprovedShort: String { L10n.string("onboarding.deviceApprovedShort", "Device approved.") }
         /// Device password
         public static var devicePassword: String { L10n.string("onboarding.devicePassword", "Device password") }
         /// Email
@@ -417,6 +435,8 @@ extension L10n {
         public static var linkADevice: String { L10n.string("onboarding.linkADevice", "Link a device") }
         /// Approved. Choose a password for this device.
         public static var linkApproved: String { L10n.string("onboarding.linkApproved", "Approved. Choose a password for this device.") }
+        /// Approved. Finish linking this device.
+        public static var linkApprovedApp: String { L10n.string("onboarding.linkApprovedApp", "Approved. Finish linking this device.") }
         /// Link device
         public static var linkDevice: String { L10n.string("onboarding.linkDevice", "Link device") }
         /// Already signed in on another device? Link this one without typing your account password.
@@ -431,6 +451,8 @@ extension L10n {
         public static var logInWithPasskey: String { L10n.string("onboarding.logInWithPasskey", "Log in with a passkey") }
         /// Log in with password
         public static var logInWithPassword: String { L10n.string("onboarding.logInWithPassword", "Log in with password") }
+        /// You’re logged in.
+        public static var loggedIn: String { L10n.string("onboarding.loggedIn", "You’re logged in.") }
         /// Logging in…
         public static var loggingIn: String { L10n.string("onboarding.loggingIn", "Logging in…") }
         /// We sent a 6-digit code to {email}. It expires in 10 minutes.
@@ -467,6 +489,8 @@ extension L10n {
         public static var pairingCodeLabel: String { L10n.string("onboarding.pairingCodeLabel", "Pairing code or device link") }
         /// Couldn’t find that pairing. Check the code or get a new one on the other device.
         public static var pairingNotFound: String { L10n.string("onboarding.pairingNotFound", "Couldn’t find that pairing. Check the code or get a new one on the other device.") }
+        /// Couldn’t open this pairing. Check the code or get a new one.
+        public static var pairingOpenFailed: String { L10n.string("onboarding.pairingOpenFailed", "Couldn’t open this pairing. Check the code or get a new one.") }
         /// Passkey added. You can log in with it now.
         public static var passkeyAdded: String { L10n.string("onboarding.passkeyAdded", "Passkey added. You can log in with it now.") }
         /// Password
@@ -515,6 +539,8 @@ extension L10n {
         public static func signupCodeSent(email: String) -> String { L10n.format("onboarding.signupCodeSent", "We sent a 6-digit code to %1$@.", [L10n.Arg.string(email)]) }
         /// Skip for now
         public static var skipForNow: String { L10n.string("onboarding.skipForNow", "Skip for now") }
+        /// Someone nearby
+        public static var someoneNearby: String { L10n.string("onboarding.someoneNearby", "Someone nearby") }
         /// Start over
         public static var startOver: String { L10n.string("onboarding.startOver", "Start over") }
         /// Step {index, number} of {total, number} · optional
@@ -552,6 +578,8 @@ extension L10n {
         public static var a11yExportProgress: String { L10n.string("privacy.a11yExportProgress", "Export progress") }
         /// How to confirm
         public static var a11yReauthMethods: String { L10n.string("privacy.a11yReauthMethods", "How to confirm") }
+        /// Selected
+        public static var a11ySelected: String { L10n.string("privacy.a11ySelected", "Selected") }
         /// Account deleted
         public static var accountDeleted: String { L10n.string("privacy.accountDeleted", "Account deleted") }
         /// This account was deleted. This device has been cleared.
@@ -590,6 +618,24 @@ extension L10n {
         public static var deletedDataTitle: String { L10n.string("privacy.deletedDataTitle", "Your data was deleted") }
         /// Deleting…
         public static var deleting: String { L10n.string("privacy.deleting", "Deleting…") }
+        /// This call is end-to-end encrypted.
+        public static var encryptionCall: String { L10n.string("privacy.encryptionCall", "This call is end-to-end encrypted.") }
+        /// This call is post-quantum end-to-end encrypted.
+        public static var encryptionCallPq: String { L10n.string("privacy.encryptionCallPq", "This call is post-quantum end-to-end encrypted.") }
+        /// This chat is end-to-end encrypted.
+        public static var encryptionChat: String { L10n.string("privacy.encryptionChat", "This chat is end-to-end encrypted.") }
+        /// This chat is post-quantum end-to-end encrypted.
+        public static var encryptionChatPq: String { L10n.string("privacy.encryptionChatPq", "This chat is post-quantum end-to-end encrypted.") }
+        /// End-to-end encrypted
+        public static var encryptionLabel: String { L10n.string("privacy.encryptionLabel", "End-to-end encrypted") }
+        /// Post-quantum end-to-end encrypted
+        public static var encryptionLabelPq: String { L10n.string("privacy.encryptionLabelPq", "Post-quantum end-to-end encrypted") }
+        /// end-to-end encrypted
+        public static var encryptionPhrase: String { L10n.string("privacy.encryptionPhrase", "end-to-end encrypted") }
+        /// post-quantum end-to-end encrypted
+        public static var encryptionPhrasePq: String { L10n.string("privacy.encryptionPhrasePq", "post-quantum end-to-end encrypted") }
+        /// It becomes post-quantum end-to-end encrypted automatically once everyone in it has updated the app.
+        public static var encryptionUpgradeHint: String { L10n.string("privacy.encryptionUpgradeHint", "It becomes post-quantum end-to-end encrypted automatically once everyone in it has updated the app.") }
         /// That authenticator code is wrong. Try the next one.
         public static var errorAuthenticatorWrong: String { L10n.string("privacy.errorAuthenticatorWrong", "That authenticator code is wrong. Try the next one.") }
         /// That code is wrong or expired. Request a new one.
@@ -646,6 +692,112 @@ extension L10n {
         public static var progressReady: String { L10n.string("privacy.progressReady", "Ready") }
         /// Fetching what our server holds
         public static var progressServer: String { L10n.string("privacy.progressServer", "Fetching what our server holds") }
+        /// Your chats are end-to-end encrypted. If you forget your password and lose this device, a passkey or a recovery key is the only way back in.
+        public static var protectBody: String { L10n.string("privacy.protectBody", "Your chats are end-to-end encrypted. If you forget your password and lose this device, a passkey or a recovery key is the only way back in.") }
+        /// Protect your account
+        public static var protectDialogTitle: String { L10n.string("privacy.protectDialogTitle", "Protect your account") }
+        /// Recommended. Your passkey is saved in your password manager (iCloud Keychain or Google Password Manager) and syncs to your other devices.
+        public static var protectPasskeyNote: String { L10n.string("privacy.protectPasskeyNote", "Recommended. Your passkey is saved in your password manager (iCloud Keychain or Google Password Manager) and syncs to your other devices.") }
+        /// Protect my account
+        public static var protectPrimary: String { L10n.string("privacy.protectPrimary", "Protect my account") }
+        /// A long key you save in your password manager, as a PDF or on paper. With it and your email you can always get back in.
+        public static var protectRecoveryNote: String { L10n.string("privacy.protectRecoveryNote", "A long key you save in your password manager, as a PDF or on paper. With it and your email you can always get back in.") }
+        /// Create a recovery key
+        public static var protectRecoveryTitle: String { L10n.string("privacy.protectRecoveryTitle", "Create a recovery key") }
+        /// Sign out anyway
+        public static var protectSignOutAnyway: String { L10n.string("privacy.protectSignOutAnyway", "Sign out anyway") }
+        /// Your account has no passkey or recovery key. If you forget your password, you can’t get back to your chats.
+        public static var protectSignOutBody: String { L10n.string("privacy.protectSignOutBody", "Your account has no passkey or recovery key. If you forget your password, you can’t get back to your chats.") }
+        /// Before you sign out
+        public static var protectSignOutTitle: String { L10n.string("privacy.protectSignOutTitle", "Before you sign out") }
+        /// Protect your account so you never lose your chats
+        public static var protectTitle: String { L10n.string("privacy.protectTitle", "Protect your account so you never lose your chats") }
+        /// Anyone with your password can log in. Turn on a second step.
+        public static var protectionAtRisk: String { L10n.string("privacy.protectionAtRisk", "Anyone with your password can log in. Turn on a second step.") }
+        /// Code from the app
+        public static var protectionAuthCode: String { L10n.string("privacy.protectionAuthCode", "Code from the app") }
+        /// Turn on
+        public static var protectionAuthConfirm: String { L10n.string("privacy.protectionAuthConfirm", "Turn on") }
+        /// Setup key
+        public static var protectionAuthKey: String { L10n.string("privacy.protectionAuthKey", "Setup key") }
+        /// Scan this QR code with your authenticator app, or enter the setup key. Then type the 6-digit code it shows. If you lose the app, your recovery key gets you back in.
+        public static var protectionAuthNote: String { L10n.string("privacy.protectionAuthNote", "Scan this QR code with your authenticator app, or enter the setup key. Then type the 6-digit code it shows. If you lose the app, your recovery key gets you back in.") }
+        /// Authenticator setup QR code
+        public static var protectionAuthQrLabel: String { L10n.string("privacy.protectionAuthQrLabel", "Authenticator setup QR code") }
+        /// Set up an authenticator app
+        public static var protectionAuthTitle: String { L10n.string("privacy.protectionAuthTitle", "Set up an authenticator app") }
+        /// Type the last 4 characters of the key
+        public static var protectionConfirmLabel: String { L10n.string("privacy.protectionConfirmLabel", "Type the last 4 characters of the key") }
+        /// So we know it’s saved.
+        public static var protectionConfirmNote: String { L10n.string("privacy.protectionConfirmNote", "So we know it’s saved.") }
+        /// Copied.
+        public static var protectionCopied: String { L10n.string("privacy.protectionCopied", "Copied.") }
+        /// Download PDF
+        public static var protectionDownloadPdf: String { L10n.string("privacy.protectionDownloadPdf", "Download PDF") }
+        /// That code is wrong. Try the next one.
+        public static var protectionErrorCodeWrong: String { L10n.string("privacy.protectionErrorCodeWrong", "That code is wrong. Try the next one.") }
+        /// Authenticator app
+        public static var protectionFactorAuthenticator: String { L10n.string("privacy.protectionFactorAuthenticator", "Authenticator app") }
+        /// A code from an app like 1Password, Google Authenticator or Authy.
+        public static var protectionFactorAuthenticatorNote: String { L10n.string("privacy.protectionFactorAuthenticatorNote", "A code from an app like 1Password, Google Authenticator or Authy.") }
+        /// Email code
+        public static var protectionFactorEmail: String { L10n.string("privacy.protectionFactorEmail", "Email code") }
+        /// Default. We email you a 6-digit code.
+        public static var protectionFactorEmailNote: String { L10n.string("privacy.protectionFactorEmailNote", "Default. We email you a 6-digit code.") }
+        /// New devices: authenticator app
+        public static var protectionFactorLineAuthenticator: String { L10n.string("privacy.protectionFactorLineAuthenticator", "New devices: authenticator app") }
+        /// New devices: email code
+        public static var protectionFactorLineEmail: String { L10n.string("privacy.protectionFactorLineEmail", "New devices: email code") }
+        /// New devices: password only
+        public static var protectionFactorLineOff: String { L10n.string("privacy.protectionFactorLineOff", "New devices: password only") }
+        /// When you log in with your password on a new device, we ask for a second step. Passkey logins never need one.
+        public static var protectionFactorNote: String { L10n.string("privacy.protectionFactorNote", "When you log in with your password on a new device, we ask for a second step. Passkey logins never need one.") }
+        /// Password only
+        public static var protectionFactorOff: String { L10n.string("privacy.protectionFactorOff", "Password only") }
+        /// Not recommended.
+        public static var protectionFactorOffNote: String { L10n.string("privacy.protectionFactorOffNote", "Not recommended.") }
+        /// Login on a new device
+        public static var protectionFactorTitle: String { L10n.string("privacy.protectionFactorTitle", "Login on a new device") }
+        /// Turn off
+        public static var protectionOffConfirm: String { L10n.string("privacy.protectionOffConfirm", "Turn off") }
+        /// Password only. You can turn the second step back on at any time.
+        public static var protectionOffDone: String { L10n.string("privacy.protectionOffDone", "Password only. You can turn the second step back on at any time.") }
+        /// Your password
+        public static var protectionOffPassword: String { L10n.string("privacy.protectionOffPassword", "Your password") }
+        /// Turn off the second step?
+        public static var protectionOffTitle: String { L10n.string("privacy.protectionOffTitle", "Turn off the second step?") }
+        /// Anyone with your password can log in to your account and read your messages. Not recommended.
+        public static var protectionOffWarning: String { L10n.string("privacy.protectionOffWarning", "Anyone with your password can log in to your account and read your messages. Not recommended.") }
+        /// Second step turned on.
+        public static var protectionOnDone: String { L10n.string("privacy.protectionOnDone", "Second step turned on.") }
+        /// Add a passkey or a recovery key so you never lose your chats.
+        public static var protectionPartly: String { L10n.string("privacy.protectionPartly", "Add a passkey or a recovery key so you never lose your chats.") }
+        /// {count, plural, =0 {No passkey} one {# passkey} other {# passkeys}}
+        public static func protectionPasskeys(count: Int) -> String { L10n.plural("privacy.protectionPasskeys", count: count, english: L10n.Forms(zero: "No passkey", one: "%1$lld passkey", other: "%1$lld passkeys"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {email} (recovery key)
+        public static func protectionPasswordsAccount(email: String) -> String { L10n.format("privacy.protectionPasswordsAccount", "%1$@ (recovery key)", [L10n.Arg.string(email)]) }
+        /// Couldn’t open the password manager. Download or copy the key instead.
+        public static var protectionPasswordsFailed: String { L10n.string("privacy.protectionPasswordsFailed", "Couldn’t open the password manager. Download or copy the key instead.") }
+        /// SocialHub recovery key
+        public static var protectionPasswordsName: String { L10n.string("privacy.protectionPasswordsName", "SocialHub recovery key") }
+        /// Preparing…
+        public static var protectionPreparing: String { L10n.string("privacy.protectionPreparing", "Preparing…") }
+        /// Your account is protected.
+        public static var protectionProtected: String { L10n.string("privacy.protectionProtected", "Your account is protected.") }
+        /// No recovery key
+        public static var protectionRecoveryOff: String { L10n.string("privacy.protectionRecoveryOff", "No recovery key") }
+        /// Recovery key saved
+        public static var protectionRecoveryOn: String { L10n.string("privacy.protectionRecoveryOn", "Recovery key saved") }
+        /// Save to Passwords
+        public static var protectionSaveToPasswords: String { L10n.string("privacy.protectionSaveToPasswords", "Save to Passwords") }
+        /// Save it now. It is shown only once. Anyone with this key and access to your email can unlock your account.
+        public static var protectionSavedNote: String { L10n.string("privacy.protectionSavedNote", "Save it now. It is shown only once. Anyone with this key and access to your email can unlock your account.") }
+        /// Your recovery key
+        public static var protectionSavedTitle: String { L10n.string("privacy.protectionSavedTitle", "Your recovery key") }
+        /// Account protection
+        public static var protectionTitle: String { L10n.string("privacy.protectionTitle", "Account protection") }
+        /// That password isn’t right.
+        public static var protectionWrongPassword: String { L10n.string("privacy.protectionWrongPassword", "That password isn’t right.") }
         /// Off by default. In a one-to-one chat they show only when you both have them on: turn them off and you won’t see others’ either. Each chat can have its own choice in its info; groups have one setting for everyone. “Delivered” always shows. Receipts are end-to-end encrypted.
         public static var readReceiptsHelp: String { L10n.string("privacy.readReceiptsHelp", "Off by default. In a one-to-one chat they show only when you both have them on: turn them off and you won’t see others’ either. Each chat can have its own choice in its info; groups have one setting for everyone. “Delivered” always shows. Receipts are end-to-end encrypted.") }
         /// Read receipts
@@ -664,6 +816,8 @@ extension L10n {
         public static func sendCodeTo(email: String) -> String { L10n.format("privacy.sendCodeTo", "Send a code to %1$@", [L10n.Arg.string(email)]) }
         /// Send a code to your email
         public static var sendCodeToYourEmail: String { L10n.string("privacy.sendCodeToYourEmail", "Send a code to your email") }
+        /// Signed out.
+        public static var signedOut: String { L10n.string("privacy.signedOut", "Signed out.") }
         /// This device was signed out from another device. It has been cleared.
         public static var signedOutRemotelyNotice: String { L10n.string("privacy.signedOutRemotelyNotice", "This device was signed out from another device. It has been cleared.") }
         /// Type DELETE to confirm.

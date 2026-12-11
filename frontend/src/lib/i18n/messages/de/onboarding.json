@@ -112,5 +112,13 @@
   "guestDataNoteDevice": "Nur auf diesem Gerät gespeichert: Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren.",
   "a11yGuestDataNoteDevice": "Gastdaten: nur auf diesem Gerät gespeichert. Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren.",
   "learnMore": "Oder mehr erfahren",
-  "guestLearnMoreBody": "Stöbere als Gast in öffentlichen Profilen und Beiträgen. Erstell ein kostenloses Konto, um deine Kontakte und Chats geräteübergreifend zu synchronisieren."
+  "guestLearnMoreBody": "Stöbere als Gast in öffentlichen Profilen und Beiträgen. Erstell ein kostenloses Konto, um deine Kontakte und Chats geräteübergreifend zu synchronisieren.",
+  "loggedIn": "Du bist angemeldet.",
+  "approveNoteApp": "Bestätige nur, wenn der andere Bildschirm diesen Code zeigt.",
+  "deviceApprovedShort": "Gerät bestätigt.",
+  "pairingOpenFailed": "Diese Kopplung konnte nicht geöffnet werden. Prüf den Code oder hol dir einen neuen.",
+  "changeEmailShort": "E-Mail ändern",
+  "accountReady": "Dein Konto ist bereit.",
+  "linkApprovedApp": "Bestätigt. Schließ die Verknüpfung dieses Geräts ab.",
+  "someoneNearby": "Jemand in der Nähe"
 }

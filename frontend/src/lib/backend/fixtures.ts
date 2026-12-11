@@ -69,7 +69,7 @@ export const fixtureBackend: Backend = {
       return profileLinkUrl({ id: "~me", code, fingerprint: "" }, "https://socialhub.example");
     },
     async chat() {
-      throw new Error("Profile links open in the live app.");
+      throw new Error(t("errors.profileLinksLiveOnly"));
     },
     async met() {
     },

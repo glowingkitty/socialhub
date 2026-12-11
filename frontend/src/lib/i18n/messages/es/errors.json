@@ -95,5 +95,10 @@
   "lockedElsewhere": "SocialHub está abierto en otra pestaña o ventana.",
   "removedFromGroup": "Ya no estás en «{title}».",
   "savedSessionUnavailable": "No se pudo abrir la sesión guardada de este dispositivo. Vuelve a iniciar sesión.",
-  "browserStorageUnavailable": "El almacenamiento local de este navegador no está disponible."
+  "browserStorageUnavailable": "El almacenamiento local de este navegador no está disponible.",
+  "publicInterestsNeedAccount": "Los intereses públicos necesitan una cuenta. Hazlos privados o regístrate.",
+  "publicListingsUnavailable": "No se pudieron cargar los anuncios públicos.",
+  "publicPostsUnavailable": "No se pudieron cargar las publicaciones públicas.",
+  "profileLinksLiveOnly": "Los enlaces de perfil se abren en la app real.",
+  "tagNotAllowed": "Esta etiqueta no se puede usar en SocialHub."
 }

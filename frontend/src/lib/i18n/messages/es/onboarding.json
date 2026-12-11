@@ -112,5 +112,13 @@
   "guestDataNoteDevice": "Guardado solo en este dispositivo: si eliminas la app, perderás tus contactos y chats de invitado. Regístrate para sincronizarlos entre dispositivos.",
   "a11yGuestDataNoteDevice": "Datos de invitado: guardados solo en este dispositivo. Si eliminas la app, perderás tus contactos y chats de invitado. Regístrate para sincronizarlos entre dispositivos.",
   "learnMore": "O descubre más",
-  "guestLearnMoreBody": "Explora perfiles y publicaciones públicas como invitado. Crea una cuenta gratis para sincronizar tus contactos y chats entre dispositivos."
+  "guestLearnMoreBody": "Explora perfiles y publicaciones públicas como invitado. Crea una cuenta gratis para sincronizar tus contactos y chats entre dispositivos.",
+  "loggedIn": "Has iniciado sesión.",
+  "approveNoteApp": "Apruébalo solo si la otra pantalla muestra este código.",
+  "deviceApprovedShort": "Dispositivo aprobado.",
+  "pairingOpenFailed": "No se pudo abrir esta vinculación. Revisa el código o genera uno nuevo.",
+  "changeEmailShort": "Cambiar correo",
+  "accountReady": "Tu cuenta está lista.",
+  "linkApprovedApp": "Aprobado. Termina de vincular este dispositivo.",
+  "someoneNearby": "Alguien cerca"
 }

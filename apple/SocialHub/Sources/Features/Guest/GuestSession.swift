@@ -63,7 +63,7 @@ final class GuestSession {
     /// The compact account sheet (signup) opened from a guest-only action.
     var signupOpen = false
     /// The tab the account sheet opens on (Settings → Account and profile → Log in opens "Log in").
-    var signupTab = "Sign up"
+    var signupTab = "Sign up" // i18n-ignore
     /// Own profile: the Profile pictures or Backgrounds sheet opened by tapping them.
     var profileMediaSheet: ProfileMediaKind?
     @ObservationIgnored var pendingBannerSeed: String?
@@ -271,7 +271,7 @@ final class GuestSession {
         case "stack":
             push(request)
             push(message)
-            push(InAppBanner(id: "accepted-preview-sam", kind: .accepted, title: "sam accepted your request", target: .person("acct:a3")))
+            push(InAppBanner(id: "accepted-preview-sam", kind: .accepted, title: "sam accepted your request", target: .person("acct:a3"))) // i18n-ignore
         default: push(request)
         }
     }

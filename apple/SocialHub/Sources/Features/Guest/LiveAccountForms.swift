@@ -104,14 +104,14 @@ struct LiveSignupForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            AccountField(label: "Email", text: $email, identifier: "signup-email", readOnly: !verification.isEmpty, kind: .email)
+            AccountField(label: L10n.Onboarding.email, text: $email, identifier: "signup-email", readOnly: !verification.isEmpty, kind: .email)
             if !verification.isEmpty {
-                Text("We sent a 6-digit code to \(email).")
+                Text(L10n.Onboarding.signupCodeSent(email: email))
                     .font(.lexend(13.6)).foregroundStyle(theme.muted)
-                AccountField(label: "Code from the email", text: $code, identifier: "signup-code", numeric: true, kind: .code)
+                AccountField(label: L10n.Onboarding.emailCodeLabel, text: $code, identifier: "signup-code", numeric: true, kind: .code)
                 HStack {
-                    TextLink(title: "Send a new code") { submit(resend: true) }
-                    TextLink(title: "Change email") {
+                    TextLink(title: L10n.Onboarding.sendNewCode) { submit(resend: true) }
+                    TextLink(title: L10n.Onboarding.changeEmailShort) {
                         verification = ""
                         code = ""
                         error = ""
@@ -119,10 +119,10 @@ struct LiveSignupForm: View {
                 }
                 .disabled(busy)
                 SignupUsernameField(name: $username, check: $check)
-                AccountField(label: "Password", text: $password, secure: true, identifier: "signup-password", kind: .newPassword)
+                AccountField(label: L10n.Onboarding.password, text: $password, secure: true, identifier: "signup-password", kind: .newPassword)
             }
             AccountError(text: error)
-            ProfileButton(title: verification.isEmpty ? "Send code" : "Create account", kind: .primary,
+            ProfileButton(title: verification.isEmpty ? L10n.Onboarding.sendCode : L10n.Onboarding.createAccount, kind: .primary,
                           identifier: "signup-submit", fillsRow: true, action: { submit() })
                 .disabled(busy)
                 .opacity(busy ? 0.6 : 1)
@@ -136,21 +136,21 @@ struct LiveSignupForm: View {
         let requestCode = verification.isEmpty || resend
         if requestCode {
             guard address.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil else {
-                error = "Enter a valid email address."
+                error = L10n.Onboarding.enterValidEmail
                 return
             }
         } else {
             guard code.utf8.count == 6, code.utf8.allSatisfy({ (48...57).contains($0) }) else {
-                error = "Enter the 6-digit code from your email."
+                error = L10n.Onboarding.enterEmailCode
                 return
             }
             let problem = LocalUsername.problem(username)
             guard problem.isEmpty, check?.available != false else {
-                error = problem.isEmpty ? "That username is already taken. Pick another one." : problem
+                error = problem.isEmpty ? L10n.Errors.usernameTakenPickAnother : problem
                 return
             }
             guard password.count >= 12 else {
-                error = "Choose a password with at least 12 characters."
+                error = L10n.Errors.passwordTooShort
                 return
             }
         }
@@ -165,7 +165,7 @@ struct LiveSignupForm: View {
                 } else {
                     try await live.signUp(email: address, username: username,
                                           password: password, verificationId: verification, code: code)
-                    model.notify("Your account is ready.")
+                    model.notify(L10n.Onboarding.accountReady)
                     done()
                 }
             } catch {
@@ -245,8 +245,8 @@ struct LiveLoginForm: View {
             TextLink(title: LoginCopy.forgot) { error = ""; recovering = true }
                 .accessibilityIdentifier("login-forgot")
             AccountError(text: error)
-            if error == "Wrong email or password." {
-                TextLink(title: "Sign in with an older account") {
+            if error == L10n.Errors.invalidCredentials {
+                TextLink(title: L10n.Onboarding.olderAccount) {
                     error = ""
                     migration = true
                 }
@@ -257,17 +257,17 @@ struct LiveLoginForm: View {
 
     private var migrationForm: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("For an older account, verify with the code you normally use. You’ll only need this once.")
+            Text(L10n.Onboarding.olderAccountNote)
                 .font(.lexend(13.6)).foregroundStyle(theme.muted)
-            ProfileButton(title: "Email me a code", kind: .outline, identifier: "login-migration-email", fillsRow: true) {
+            ProfileButton(title: L10n.Onboarding.emailMeCode, kind: .outline, identifier: "login-migration-email", fillsRow: true) {
                 migrate(.emailCode)
             }
             .disabled(busy)
-            ProfileButton(title: "Use an authenticator code", kind: .outline, identifier: "login-migration-authenticator", fillsRow: true) {
+            ProfileButton(title: L10n.Onboarding.useAuthenticatorCode, kind: .outline, identifier: "login-migration-authenticator", fillsRow: true) {
                 migrate(.authenticator)
             }
             .disabled(busy)
-            TextLink(title: "Back to log in") { migration = false; error = "" }
+            TextLink(title: L10n.Onboarding.backToLogIn) { migration = false; error = "" }
                 .accessibilityIdentifier("login-migration-back")
             AccountError(text: error)
         }
@@ -276,7 +276,7 @@ struct LiveLoginForm: View {
     private func stepNote(_ step: PasswordLoginStep) -> String {
         guard step == .emailCode else { return LoginCopy.authenticatorNote }
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        if migration { return "If this older account uses email codes, we sent one to \(address)." }
+        if migration { return L10n.Onboarding.migrationCodeSent(email: address) }
         return LoginCopy.emailCodeNote(address)
     }
 
@@ -380,7 +380,7 @@ struct LiveLoginForm: View {
     private func resend() {
         run { live in
             try await live.passwordLoginResend()
-            model.notify(migration ? "Check your email for a new code." : LoginCopy.resent)
+            model.notify(migration ? L10n.Onboarding.newCodeCheckEmail : LoginCopy.resent)
         }
     }
 }
@@ -511,24 +511,24 @@ struct LiveLinkDeviceForm: View {
                         .interpolation(.none).resizable().scaledToFit()
                         .padding(6).background(.white, in: RoundedRectangle(cornerRadius: 12))
                         .frame(maxWidth: 240)
-                        .accessibilityLabel("QR code to link this device")
+                        .accessibilityLabel(L10n.Onboarding.a11yLinkQr)
                 }
-                Text("Scan this on a signed-in device, or open the link there. Then check both show the same code.")
+                Text(L10n.Onboarding.linkScanNote)
                     .multilineTextAlignment(.center)
                 Text(DevicePairing.formatted(pairing.code))
                     .font(.lexend(20, .semibold).monospacedDigit())
                     .padding(8).background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
-                    .accessibilityLabel("Match code")
-                Text(pairing.url.absoluteString).lineLimit(1).textSelection(.enabled).accessibilityLabel("Link for the other device")
-                Text("Waiting for approval…")
+                    .accessibilityLabel(L10n.Onboarding.a11yMatchCode)
+                Text(pairing.url.absoluteString).lineLimit(1).textSelection(.enabled).accessibilityLabel(L10n.Onboarding.a11yLinkUrl)
+                Text(L10n.Onboarding.waitingForApproval)
             } else if approved {
-                Text("Approved. Finish linking this device.").frame(maxWidth: .infinity, alignment: .leading)
-                ProfileButton(title: "Finish linking", kind: .primary, fillsRow: true) { submit() }
+                Text(L10n.Onboarding.linkApprovedApp).frame(maxWidth: .infinity, alignment: .leading)
+                ProfileButton(title: L10n.Onboarding.finishLinking, kind: .primary, fillsRow: true) { submit() }
                     .disabled(busy)
             } else {
-                Text("Already signed in on another device? Link this one without typing your account password.")
+                Text(L10n.Onboarding.linkIntro)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                ProfileButton(title: "Show link", kind: .primary, fillsRow: true) { submit() }
+                ProfileButton(title: L10n.Onboarding.showLink, kind: .primary, fillsRow: true) { submit() }
                     .disabled(busy)
             }
             AccountError(text: error)

@@ -8,5 +8,8 @@
   "guestProfileName": "Name shown for your own profile while you're a guest without a name.",
   "guestTagline": "Guest start screen tagline; each line break is shown as a new line (web and Apple People/GuestIntro).",
   "guestDataNoteDevice": "Apple app (People/GuestIntro.swift) version of guestDataNote.",
-  "a11yGuestDataNoteDevice": "Apple app accessibility label (People/GuestIntro.swift)."
+  "a11yGuestDataNoteDevice": "Apple app accessibility label (People/GuestIntro.swift).",
+  "approveNoteApp": "Apple wording of approveNote.",
+  "linkApprovedApp": "Apple wording after the other device approved the link.",
+  "someoneNearby": "Default name of a new contact who shared no name."
 }

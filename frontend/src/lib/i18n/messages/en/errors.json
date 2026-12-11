@@ -95,5 +95,10 @@
   "lockedElsewhere": "SocialHub is open in another tab or window.",
   "removedFromGroup": "You’re no longer in “{title}”.",
   "savedSessionUnavailable": "This device's saved session couldn't be opened. Please log in again.",
-  "browserStorageUnavailable": "This browser’s local storage is unavailable."
+  "browserStorageUnavailable": "This browser’s local storage is unavailable.",
+  "publicInterestsNeedAccount": "Public interests need an account. Make them private or sign up.",
+  "publicListingsUnavailable": "Couldn’t load the public listings.",
+  "publicPostsUnavailable": "Public posts couldn’t load.",
+  "profileLinksLiveOnly": "Profile links open in the live app.",
+  "tagNotAllowed": "This tag can’t be used on SocialHub."
 }

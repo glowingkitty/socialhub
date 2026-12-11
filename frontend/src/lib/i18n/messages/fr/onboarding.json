@@ -112,5 +112,13 @@
   "guestDataNoteDevice": "Enregistré uniquement sur cet appareil : supprimer l’app supprime tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils.",
   "a11yGuestDataNoteDevice": "Données d’invité : enregistrées uniquement sur cet appareil. Supprimer l’app supprime tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils.",
   "learnMore": "Ou en savoir plus",
-  "guestLearnMoreBody": "Parcours les profils et publications publics en tant qu’invité. Crée un compte gratuit pour synchroniser tes contacts et discussions entre tes appareils."
+  "guestLearnMoreBody": "Parcours les profils et publications publics en tant qu’invité. Crée un compte gratuit pour synchroniser tes contacts et discussions entre tes appareils.",
+  "loggedIn": "Tu es connecté.",
+  "approveNoteApp": "Valide seulement si l’autre écran affiche ce code.",
+  "deviceApprovedShort": "Appareil validé.",
+  "pairingOpenFailed": "Impossible d’ouvrir cette association. Vérifie le code ou obtiens-en un nouveau.",
+  "changeEmailShort": "Changer d’e-mail",
+  "accountReady": "Ton compte est prêt.",
+  "linkApprovedApp": "Validé. Termine l’association de cet appareil.",
+  "someoneNearby": "Quelqu’un à proximité"
 }

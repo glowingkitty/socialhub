@@ -112,5 +112,13 @@
   "guestDataNoteDevice": "Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.",
   "a11yGuestDataNoteDevice": "Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.",
   "learnMore": "Or learn more",
-  "guestLearnMoreBody": "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices."
+  "guestLearnMoreBody": "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.",
+  "loggedIn": "You’re logged in.",
+  "approveNoteApp": "Only approve if the other screen shows this code.",
+  "deviceApprovedShort": "Device approved.",
+  "pairingOpenFailed": "Couldn’t open this pairing. Check the code or get a new one.",
+  "changeEmailShort": "Change email",
+  "accountReady": "Your account is ready.",
+  "linkApprovedApp": "Approved. Finish linking this device.",
+  "someoneNearby": "Someone nearby"
 }

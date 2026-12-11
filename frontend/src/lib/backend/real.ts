@@ -272,7 +272,7 @@ const interests: NonNullable<Backend["interests"]> = {
     if (visibility === "private") await ensureGuestIdentity("share");
     const result = await core<{ ok: boolean; curated?: string; check_id?: string; tag?: string; reason?: string; strike?: boolean }>(
       "interest_check", { tag: normalizeTag(tag), kind: visibility });
-    if (!result.ok) return { ok: false, reason: result.reason || "This tag can’t be used on SocialHub.", strike: !!result.strike };
+    if (!result.ok) return { ok: false, reason: result.reason || t("errors.tagNotAllowed"), strike: !!result.strike };
     if (result.curated) return { ok: true, curated: result.curated };
     const checked = result.tag ?? normalizeTag(tag);
     if (visibility === "public" && result.check_id) publicTagChecks.set(fold(checked), result.check_id);
@@ -288,7 +288,7 @@ const interests: NonNullable<Backend["interests"]> = {
       });
       demo.me.interests = fromWire(result.interests);
     } else if (publicKeys.length) {
-      throw new Error("Public interests need an account. Make them private or sign up.");
+      throw new Error(t("errors.publicInterestsNeedAccount"));
     }
     await ensureGuestIdentity("share");
     const { shared } = await core<{ shared?: SharedProfile }>("profile");
@@ -581,7 +581,7 @@ type FeedPage = { posts: CorePost[]; next_cursor: number | null };
 
 async function publicCatalog<T>(path: string): Promise<T> {
   const response = await fetch(`${API_URL}/public/${path}`);
-  if (!response.ok) throw new Error("Couldn’t load the public listings.");
+  if (!response.ok) throw new Error(t("errors.publicListingsUnavailable"));
   return response.json() as Promise<T>;
 }
 const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed", "awaiting_paid_answer"]);
@@ -2047,7 +2047,7 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in" && !guestOnline) {
         // Without an account (a post opened by share link): the author's public posts only.
         const response = await fetch(`${API_URL}/public/authors/${encodeURIComponent(author)}/posts`);
-        if (!response.ok) throw new Error("Public posts couldn’t load.");
+        if (!response.ok) throw new Error(t("errors.publicPostsUnavailable"));
         const { posts } = await response.json() as { posts: PublicPost[] };
         return posts.map((post) => {
           registerPublicPostMedia(post);
@@ -2301,7 +2301,7 @@ const realBackend: Backend = {
       const draft = shared ? sharedToDraft(shared) : {};
       return {
         ticket, peer, hasSharedProfile: shared !== null,
-        draft: { ...emptyDraft(), ...draft, name: draft.name || username || peer.username || "Someone nearby",
+        draft: { ...emptyDraft(), ...draft, name: draft.name || username || peer.username || t("onboarding.someoneNearby"),
           accounts: [profileLinkAccount(personId(peer.id)), ...(draft.accounts ?? [])] },
       };
     },
