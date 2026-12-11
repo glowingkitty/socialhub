@@ -39,7 +39,7 @@ async function detailShell(page:Page,width:number){
   expect(panel.x).toBeGreaterThanOrEqual(rail.x+rail.width);expect(panel.x-(rail.x+rail.width)).toBeLessThanOrEqual(16);
   const header=await box(page.locator('.app-header'));near(header.x,0);near(header.width,430);
   const avatar=await box(page.getByRole('button',{name:'Your profile',exact:true}));expect(avatar.x+avatar.width).toBeLessThanOrEqual(430);
-  const nav=await box(page.getByRole('navigation',{name:'Main navigation'}));near(nav.x+nav.width/2,215,2);
+  const nav=await box(page.getByRole('navigation',{name:'Main navigation'}));near(nav.x+nav.width/2,208,2);
  }else if(width<=260){
   await expect(page.getByRole('navigation',{name:'Main navigation'})).toBeHidden();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

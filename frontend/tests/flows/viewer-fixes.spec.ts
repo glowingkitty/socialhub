@@ -84,33 +84,43 @@ test('the expand button shows only for a caption cut after two lines, and never 
 });
 
 test('the comments drawer eases in and out', { tag: '@motion' }, async ({ page }) => {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      const animation = animate.call(this, frames, options);
+      if (this.matches('.comment-drawer')) animation.pause();
+      return animation;
+    };
+  });
   await openFirstMedia(page);
   const v = viewer(page);
-  const sample = () => page.evaluate(() => new Promise<number[]>((resolve) => {
-    const values: number[] = [];
-    const start = performance.now();
-    const tick = () => {
-      const drawer = document.querySelector<HTMLElement>('.comment-drawer');
-      // Phones: it rises from the bottom; wide windows: it slides in from the right.
-      values.push(drawer ? drawer.getBoundingClientRect().top + drawer.getBoundingClientRect().left : -1);
-      if (performance.now() - start < 400) requestAnimationFrame(tick); else resolve(values);
-    };
-    requestAnimationFrame(tick);
-  }));
-  const opening = sample();
+  const drawer = v.locator('.comment-drawer');
+  const sample = () => drawer.evaluate(element => {
+    const [animation] = element.getAnimations();
+    const duration = animation.effect!.getComputedTiming().activeDuration;
+    const positions = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 0.999].map(fraction => {
+      animation.currentTime = fraction * duration;
+      // The drawer slides up on phones and left on wider windows.
+      const bounds = element.getBoundingClientRect();
+      return bounds.top + bounds.left;
+    });
+    animation.finish();
+    return positions;
+  });
+  const expectEased = (positions: number[], direction: number) => {
+    expect(new Set(positions.map(Math.round)).size).toBeGreaterThan(4);
+    const steps = positions.slice(1).map((position, i) => direction * (position - positions[i]));
+    expect(Math.min(...steps)).toBeGreaterThan(0);
+    const fastest = Math.max(...steps);
+    expect(steps[0]).toBeLessThan(fastest);
+    expect(steps.at(-1)!).toBeLessThan(fastest);
+  };
+
   await v.getByRole('button', { name: 'Show comments' }).click();
-  const tops = (await opening).filter((top) => top >= 0);
-  // It moves into place over several frames (not a pop), slow at both ends.
-  expect(new Set(tops.map(Math.round)).size).toBeGreaterThan(4);
-  const steps = tops.slice(1).map((top, i) => Math.abs(top - tops[i])).filter((step) => step > 0.5);
-  const fastest = Math.max(...steps);
-  expect(steps[0]).toBeLessThan(fastest);
-  expect(steps.at(-1)!).toBeLessThan(fastest);
-  const closing = sample();
+  expectEased(await sample(), -1);
   await v.getByRole('button', { name: 'Close comments' }).click();
-  const back = (await closing).filter((top) => top >= 0);
-  expect(new Set(back.map(Math.round)).size).toBeGreaterThan(4);
-  await expect(v.locator('.comment-drawer')).toHaveCount(0);
+  expectEased(await sample(), 1);
+  await expect(drawer).toHaveCount(0);
 });
 
 test('reduced motion: the comments drawer only fades', async ({ page }) => {
@@ -181,7 +191,6 @@ test('past the last post the viewer closes and the feed shows “Around you”',
     await next.click();
     await expect.poll(() => current.evaluate(element => element.isConnected)).toBe(false);
   }
-  await open.getByRole('group', { name: 'Fullscreen media surface' }).press('ArrowDown');
   await expect(viewer(page)).toHaveCount(0);
   await expect(page.locator('#main-content [data-component="AroundYou"]').first()).toBeInViewport();
 });

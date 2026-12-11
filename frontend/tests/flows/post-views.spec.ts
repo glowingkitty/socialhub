@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 import * as fixtures from '../../src/lib/fixtures';
 
@@ -133,7 +133,9 @@ test('profiles have independent posts and events views, maps and filters', async
   await expect(events.locator('.gathering')).toHaveCount(1);
 });
 
-test('all eligible discovery fixtures can load and scroll in one feed', async ({ page }) => {
+test('all eligible discovery fixtures can load and scroll in one feed', { tag: '@motion' }, async ({ page }) => {
+  // Use the fixture suite's reduced-motion setting for the scroll budget.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   // Give the demo viewer a relationship with every fixture author to exercise the full
   // feed, including Discover authors and posts otherwise limited to close friends.
   const saved = structuredClone({ ...fixtures });

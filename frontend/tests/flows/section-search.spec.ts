@@ -15,7 +15,7 @@ test('keyboard search filters People and Chats and escapes without capturing bro
   await page.goto('/#people');
   const lena = page.locator('.profile-card').filter({ has: page.locator('mark', { hasText: 'Lena' }) });
   await expect(page.locator('.profile-card').first()).toBeVisible();
-  await page.keyboard.press('/');
+  await page.getByRole('button', { name: 'Search and filter', exact: true }).press('/');
   const field = page.getByRole('textbox', { name: 'Search people' });
   await expect(field).toBeFocused();
   await field.fill('LÉNA');
