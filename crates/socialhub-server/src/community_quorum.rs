@@ -28,8 +28,8 @@ pub enum Outcome {
 pub struct ReviewRound {
     moderators_only: bool,
     moderators: BTreeSet<String>,
-    // The first two review release. The third is a tiebreaker for enforcement only,
-    // and may review once the first two have both flagged the same message.
+    // The first two review release. A third reviewer confirms enforcement only after
+    // the first two have both flagged the same message.
     members: Vec<String>,
     votes: BTreeMap<String, Verdict>,
 }
@@ -48,7 +48,7 @@ impl ReviewRound {
         let moderators = online.intersection(moderator_accounts).cloned().collect();
         let mut members = Vec::new();
         if !moderators_only {
-            members.extend(online.difference(moderator_accounts).cloned());
+            members.extend(online);
             members.shuffle(&mut OsRng);
             members.truncate(3);
         }
@@ -150,9 +150,23 @@ mod tests {
         assert!(round
             .members
             .iter()
-            .all(|id| ["a", "b", "c", "d"].contains(&id.as_str())));
+            .all(|id| ["a", "b", "c", "d", "mod"].contains(&id.as_str())));
         assert!(!round.may_vote("sender"));
         assert!(round.may_vote("mod"));
+    }
+
+    #[test]
+    fn moderators_can_be_sampled_as_members_in_default_mode() {
+        let mut round = ReviewRound::select(
+            "sender",
+            false,
+            ["mod", "member"].map(str::to_owned),
+            &BTreeSet::from(["mod".into()]),
+        );
+        assert!(round.vote("mod", Verdict::Clean));
+        assert_eq!(round.outcome(false), Outcome::Held);
+        assert!(round.vote("member", Verdict::Clean));
+        assert_eq!(round.outcome(false), Outcome::Clean);
     }
 
     #[test]
