@@ -632,10 +632,15 @@ impl<T: Transport> Client<T> {
     }
 
     fn fetch_channels(&mut self, key: &str, provider: &str, target: &str) -> Result<Vec<Value>> {
+        let path = if provider == "buffer" {
+            "/crosspost/buffer/channels"
+        } else {
+            "/crosspost/direct/channels"
+        };
         let answer = self.with_key(
             key,
             "POST",
-            "/crosspost/buffer/channels",
+            path,
             json!({"provider":provider,"target":target}),
         )?;
         Ok(answer["channels"]
@@ -896,10 +901,15 @@ impl<T: Transport> Client<T> {
                 let key = account["api_key"]
                     .as_str()
                     .context("buffer_not_connected")?;
+                let operation = if provider(account) == "buffer" {
+                    "send"
+                } else {
+                    "send-direct"
+                };
                 match self.with_key(
                     key,
                     "POST",
-                    &format!("/posts/{post_id}/crossposts/send"),
+                    &format!("/posts/{post_id}/crossposts/{operation}"),
                     json!({"channels": batch, "pending_only": pending_only, "provider":provider(account), "target":account["target"].as_str().unwrap_or_default()}),
                 ) {
                     Ok(result) => answer = Some(result),

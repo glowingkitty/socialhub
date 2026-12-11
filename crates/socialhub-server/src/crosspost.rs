@@ -28,7 +28,7 @@ use crate::{
 mod direct;
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{OriginalUri, Path, State},
     http::HeaderMap,
     routing::{get, post},
 };
@@ -68,9 +68,19 @@ const MAX_VIDEO: u64 = 300 * 1024 * 1024;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/crosspost/buffer/channels", post(channels))
+        .route("/crosspost/direct/channels", post(channels))
         .route("/posts/{id}/crossposts", get(list).put(plan))
         .route("/posts/{id}/crossposts/send", post(send))
+        .route("/posts/{id}/crossposts/send-direct", post(send))
         .route("/crossposts/pending", get(pending))
+}
+
+/// Keep credentials out of the legacy routes, including during a staggered deployment.
+fn require_provider_route(provider: Provider, direct: bool) -> Result<()> {
+    if direct != (provider != Provider::Buffer) {
+        return Err(ApiError::invalid("crosspost_destination_invalid"));
+    }
+    Ok(())
 }
 
 /// The key from the request body: printable ASCII without spaces, bounded.
@@ -338,9 +348,11 @@ struct KeyOnly {
 
 async fn channels(
     State(s): State<AppState>,
+    OriginalUri(uri): OriginalUri,
     headers: HeaderMap,
     ApiJson(body): ApiJson<KeyOnly>,
 ) -> Result<Json<Value>> {
+    require_provider_route(body.provider, uri.path().ends_with("/direct/channels"))?;
     let account = current(&s, &headers).await?;
     crate::security::rate(&s, &format!("buffer-channels:{}", account.id), 20).await?;
     let key = key(&body.buffer_key)?;
@@ -632,10 +644,12 @@ async fn post_media(s: &AppState, payload: &Value) -> std::result::Result<Vec<Me
 /// Pass a published public post on to the claimed Buffer channels.
 async fn send(
     State(s): State<AppState>,
+    OriginalUri(uri): OriginalUri,
     headers: HeaderMap,
     Path(id): Path<String>,
     ApiJson(body): ApiJson<Send>,
 ) -> Result<Json<Value>> {
+    require_provider_route(body.provider, uri.path().ends_with("/send-direct"))?;
     let account = current(&s, &headers).await?;
     let key = key(&body.buffer_key)?;
     let post = own_public_post(&s, &id, &account.id).await?;
