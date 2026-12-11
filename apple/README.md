@@ -209,6 +209,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   dates and fields in the history response. `ModerationUITests` drives all three rejection states
   and opens two versions as a reader, with names matching the web reference screenshots.
 
+- Native voice summaries (11 Dec 2026). `VoiceSummaryTests` covers eligibility, Unicode chunking
+  and bullet limits. `TranscriptionUITests/testLongVoiceSummarySitsAboveTheTranscript` uses a
+  synthetic transcript and deterministic bullets for the layout and captures
+  `*-light-chat-voice-summary`.
+
 - Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md). Kit `HistoryLogicTests.swift`:
   `HistoryCopyTests` (web wording, platform names, errors, key confirmation, lines, the core's
   JSON, the `socialhub-history-setup` prompt and `newDeviceOps`), `DemoHistoryTests` (backup key
@@ -3521,6 +3526,11 @@ UI cases are listed under "Written but unrun".
   the reader’s list of prior versions. The SwiftUI source uses the same menu order, text, dated
   rows and Done action. History spacing, typography, and focus still need a native simulator
   comparison. Guest links still show the latest revision only on both platforms.
+
+- Voice summaries are an owner-approved native-only feature on iPhone, iPad and Mac. They appear
+  before the existing transcript on eligible Apple Intelligence devices. Web keeps its transcript
+  without the summary. The optional model for devices without Apple Intelligence requires the
+  [offline evaluation](../docs/reports/voice-summary-models.md).
 
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.

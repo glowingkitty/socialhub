@@ -48,6 +48,19 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["voice-transcript-more"].exists)
     }
 
+    func testLongVoiceSummarySitsAboveTheTranscript() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestVoiceSummary"])
+        app.buttons["chat-christopher"].tap()
+        let transcript = transcripts(app).firstMatch
+        let summary = app.staticTexts["AI summary"]
+        waitFor(summary)
+        waitFor(transcript)
+        XCTAssertLessThan(summary.frame.maxY, transcript.frame.minY)
+        XCTAssertTrue(app.staticTexts["Omar has the extension cord. A sewing kit is still needed."].exists)
+        waitFor(app.buttons["voice-transcript-more"])
+        snapshot(app, "\(device)-light-chat-voice-summary")
+    }
+
     func testTimedTranscriptFollowsVoicePlayback() {
         let app = launch(section: "chats", extra: ["-SHTestTranscriber"])
         app.buttons["chat-christopher"].tap()
