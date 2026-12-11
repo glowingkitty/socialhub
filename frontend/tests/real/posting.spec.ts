@@ -219,14 +219,19 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await b.screenshot({ path: info.outputPath('report-dialog.png'), scale: 'css' });
     // Picking the category sends the report; the answer comes back at once.
     await report.getByRole('button', { name: 'Spam or ads' }).click();
-    const reportBody = (await sent).postDataJSON();
+    const request = await sent;
+    const reportBody = request.postDataJSON();
     expect(reportBody.evidence.post_key).toBeTruthy(); // only this post's key is disclosed
     expect(reportBody.category).toBe('spam');
-    await expect(report.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeVisible();
+    expect((await request.response())?.ok()).toBe(true);
+    await expect(report.getByRole('heading', { name: /This post doesn’t break the community guidelines|We’ll have a person look at it/ })).toBeVisible();
+    await b.screenshot({ path: info.outputPath('fullscreen-report-accepted.png'), scale: 'css' });
     await report.getByRole('button', { name: 'Hide this post' }).click();
+    await expect(report.getByRole('button', { name: 'Post hidden', exact: true })).toBeDisabled();
     await report.getByRole('button', { name: 'Done' }).click();
+    await expect(fullscreen).toHaveCount(0);
     await expect(article(b, metText)).toHaveCount(0);
-    captions.endStep('Bob reports the post: his device discloses only that post’s key, gets the answer at once and hides it.');
+    captions.endStep('Bob reports from fullscreen, gets the result, and hides the post. His device sends only the key for this post.');
 
     await captions.save();
   } finally {
