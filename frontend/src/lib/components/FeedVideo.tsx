@@ -35,7 +35,7 @@ export default function FeedVideo({ post, enabled }: { post: Post; enabled: bool
     const preloader = new IntersectionObserver(([entry]) => {
       inPreloadRange = !!entry?.isIntersecting;
       update();
-    }, { rootMargin: "350px 0px", threshold: 0 });
+    }, { rootMargin: "350px 0px", scrollMargin: "350px 0px", threshold: 0 });
     observer.observe(node);
     preloader.observe(node);
     document.addEventListener("visibilitychange", update);
