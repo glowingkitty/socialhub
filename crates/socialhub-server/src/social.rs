@@ -1950,9 +1950,7 @@ async fn profile_pin(
     .fetch_optional(&s.pool)
     .await?;
     let timestamp = timestamp.ok_or_else(ApiError::unavailable)?;
-    Ok(Json(
-        json!({"id":id,"profile_pinned_at":timestamp.map(self::timestamp)}),
-    ))
+    Ok(Json(json!({"id":id,"profile_pinned_at":timestamp.map(self::timestamp)})))
 }
 
 pub(crate) async fn hidden(c: &mut PgConnection, reader: &str, post: &str) -> Result<bool> {
@@ -2408,6 +2406,15 @@ async fn post_edit(
     if public {
         crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
     }
+    let checked = public
+        && !(s.settings.allow_development_fixtures && s.settings.moderation.provider == "none");
+    if checked && old.parent_id.is_none() {
+        if d.payload["media"] != old.payload["media"] {
+            return Err(ApiError::new(409, "post_edit_changes_meaning"));
+        }
+        crate::moderation::check_edit_meaning(&s.settings.moderation, &old.payload, &d.payload)
+            .await?;
+    }
     let stale: Vec<String> = old_refs
         .iter()
         .filter(|r| !d.media_refs.contains(r))
@@ -2418,8 +2425,6 @@ async fn post_edit(
         .bind(&stale)
         .execute(&mut *tx)
         .await?;
-    let checked = public
-        && !(s.settings.allow_development_fixtures && s.settings.moderation.provider == "none");
     let status = if checked {
         "pending_moderation"
     } else {

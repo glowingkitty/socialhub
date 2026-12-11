@@ -8,7 +8,7 @@
 //! moderation provider is the deterministic mock.
 mod common;
 use common::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use socialhub_server::moderation::mock_calls;
 
 fn system() -> System {
@@ -88,10 +88,12 @@ fn a_reported_private_post_gets_an_answer_a_strike_and_a_statement_of_reasons() 
     assert_eq!(st["automated"], true);
     assert_eq!(st["category"], "threat");
     assert_eq!(st["appeal"]["route"], format!("/posts/{threat}/appeal"));
-    assert!(st["guideline"]
-        .as_str()
-        .unwrap()
-        .starts_with("/legal/guidelines#"));
+    assert!(
+        st["guideline"]
+            .as_str()
+            .unwrap()
+            .starts_with("/legal/guidelines#")
+    );
     let own = alice.get(&format!("/posts/{threat}")).unwrap();
     assert_eq!(own["status"], "restricted");
     assert_eq!(own["moderation"]["statement"]["decision"], "removed");
@@ -453,9 +455,11 @@ fn human_review_requests_and_appeals_go_to_the_admin_queue() {
         .unwrap();
     assert!(reviewed["review_requested_at"].is_string());
     assert_eq!(reviewed["category"], "hate");
-    assert!(queue
-        .iter()
-        .any(|q| q["kind"] == "appeal" && q["id"] == appeal["id"]));
+    assert!(
+        queue
+            .iter()
+            .any(|q| q["kind"] == "appeal" && q["id"] == appeal["id"])
+    );
     s.runtime
         .block_on(socialhub_server::reports::decide(
             &s.state,
@@ -662,4 +666,28 @@ fn post_edit_window_closes_after_twelve_hours_or_engagement() {
         alice.edit_post(&popular, &json!({"text":"Coffee!"})),
         "post_edit_engagement_locked",
     );
+}
+
+#[test]
+fn public_edit_that_changes_meaning_keeps_the_published_version() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let post = id(&alice.post("Tea on Saturday", "public", None).unwrap());
+    assert_eq!(
+        alice
+            .edit_post(&post, &json!({"text":"Tea on Saturday!"}))
+            .unwrap()["applied"],
+        true,
+    );
+    fail(
+        alice.edit_post(
+            &post,
+            &json!({"text":"Tea on Sunday meaning-change-test-marker"}),
+        ),
+        "post_edit_changes_meaning",
+    );
+    let visible = bob.get(&format!("/posts/{post}")).unwrap();
+    assert_eq!(visible["payload"]["text"], "Tea on Saturday!");
+    assert_eq!(visible["header"]["revision"], 1);
 }
