@@ -91,14 +91,18 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     await recipient.getByRole('button', { name: new RegExp(a.username) }).first().click();
     await expect(messages(recipient).getByText(text)).toBeVisible();
     const fileText = 'Only the conversation can read this document.';
+    // Files go up as encrypted chunks (`/media/{id}/chunks/{n}`, b80cbb58), which can start as
+    // soon as the file is chosen: listen before choosing it.
+    const upload = recipient.waitForRequest((req) => /\/media\/[^/]+\/chunks\/\d+$/.test(req.url()) && req.method() === 'PUT');
     const fileChooser = recipient.waitForEvent('filechooser');
     await recipient.getByRole('button', { name: 'Attach a file', exact: true }).click();
     await (await fileChooser).setFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
     await recipient.getByRole('textbox', { name: 'Message', exact: true }).fill('See the meeting notes.');
-    const upload = recipient.waitForRequest((req) => req.url().includes('/attachments/') && req.method() === 'PUT');
     await recipient.getByRole('button', { name: 'Send', exact: true }).click();
     const attachmentRequest = await upload;
-    expect(attachmentRequest.postData()).not.toContain(fileText);
+    const sealed = attachmentRequest.postDataBuffer();
+    expect(sealed?.length).toBeGreaterThan(0);
+    expect(sealed!.toString('latin1')).not.toContain(fileText);
     expect((await attachmentRequest.response())?.ok()).toBeTruthy();
     await page.bringToFront();
     const downloadButton = messages(page).getByRole('button', { name: 'Download meeting.txt' });
