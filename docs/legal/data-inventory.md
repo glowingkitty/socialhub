@@ -190,6 +190,7 @@ Basis: Contract.
 | Table | Content | Server can read | Retention |
 |---|---|---|---|
 | `posts` | author, parent/root, visibility, header, signatures, payload, wrapped key, status, moderation verdict, `deleted_at`, scheduled publication time; private schedules have a dedicated audience key with fixed grants; **[branch]** `labels` (AI-generated score) | public posts: plaintext; met/close-friends: E2EE + metadata | until deleted; **a deleted post keeps its row (author, time, visibility, signature) forever (F13)** |
+| `scheduled_post_creations` (0106) | post id, author id and when the scheduling allowance was used | metadata | 24 hours |
 | `media_objects`, `media_chunks`, `post_media` | owner, purpose (`chat`, `chat_file` for voice messages and files up to 100 MB, `post`, `profile`, `group`), conversation, size, chunk count/digests | metadata; public-post media keys are in the plaintext manifest | chat and chat_file 7 days; post media while the post exists; unfinished/unattached 1 day; **expired rows kept (F12)** |
 | `post_share_links` | keyed hash of a share-link token, post id, time | metadata (the content key is only in the link, never sent to the server) | until the author stops sharing, changes the audience or deletes the post |
 | `media_ai_checks` | per uploaded public-draft media object: owner, the checked object ids, AI score and label, provider calls, time | metadata (the verdict only; never the media or its key) | as long as the media object (unattached uploads: one day) |

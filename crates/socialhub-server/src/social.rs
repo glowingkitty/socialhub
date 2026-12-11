@@ -1671,9 +1671,9 @@ async fn post_create(
             return Err(ApiError::invalid("invalid_schedule_date"));
         }
         let (recent, pending): (i64, i64) = sqlx::query_as(
-            "SELECT count(*) FILTER (WHERE first_scheduled_at>$2),
-                    count(*) FILTER (WHERE scheduled_at IS NOT NULL AND status <> 'deleted')
-             FROM posts WHERE author_id=$1 AND first_scheduled_at IS NOT NULL",
+            "SELECT (SELECT count(*) FROM scheduled_post_creations WHERE author_id=$1 AND created_at>$2),
+                    (SELECT count(*) FROM posts WHERE author_id=$1 AND scheduled_at IS NOT NULL
+                       AND status IN ('scheduled','pending_moderation','awaiting_paid_answer'))",
         )
         .bind(&a.id)
         .bind(now - chrono::Duration::days(1))
@@ -1682,6 +1682,14 @@ async fn post_create(
         if recent >= 3 || pending >= 10 {
             return Err(ApiError::new(429, "scheduled_post_limit"));
         }
+        sqlx::query(
+            "INSERT INTO scheduled_post_creations (id,author_id,created_at) VALUES ($1,$2,$3)",
+        )
+        .bind(id)
+        .bind(&a.id)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
     }
     let status = if h["visibility"] == "private" && d.schedule_at.is_some() {
         let snapshot = d
@@ -1794,7 +1802,7 @@ async fn post_create(
     if !d.media_refs.is_empty() {
         crate::media::attach_to_post(&mut tx, &a.id, id, &d.media_refs).await?;
     }
-    let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash,kind,scheduled_at,first_scheduled_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,CASE WHEN $15::timestamptz IS NOT NULL THEN now() END)RETURNING *").bind(id).bind(&a.id).bind(h["parent_id"].as_str()).bind(string(h,"root_id")?).bind(h["epoch_id"].as_str()).bind(string(h,"visibility")?).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).bind(kind).bind(d.schedule_at).fetch_one(&mut *tx).await?;
+    let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash,kind,scheduled_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)RETURNING *").bind(id).bind(&a.id).bind(h["parent_id"].as_str()).bind(string(h,"root_id")?).bind(h["epoch_id"].as_str()).bind(string(h,"visibility")?).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).bind(kind).bind(d.schedule_at).fetch_one(&mut *tx).await?;
     if kind != "post" {
         crate::gatherings::after_write(&mut tx, &p, &d.invites, false).await?;
         crate::gatherings::store_settings(&mut tx, &p, &settings).await?;

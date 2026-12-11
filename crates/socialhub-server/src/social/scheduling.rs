@@ -115,6 +115,10 @@ pub(crate) async fn release_due(s: &AppState) -> Result<usize> {
             .await?;
         released += 1;
     }
+    sqlx::query("DELETE FROM scheduled_post_creations WHERE created_at<=$1")
+        .bind(now - Duration::days(1))
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(released)
 }

@@ -5,9 +5,17 @@ CREATE UNIQUE INDEX audience_epochs_shared_version ON audience_epochs (owner_id,
 CREATE UNIQUE INDEX audience_epochs_frozen_post ON audience_epochs (frozen_for)
     WHERE frozen_for IS NOT NULL;
 
-ALTER TABLE posts ADD COLUMN scheduled_at TIMESTAMPTZ, ADD COLUMN first_scheduled_at TIMESTAMPTZ;
+CREATE TABLE scheduled_post_creations (
+    id VARCHAR(36) PRIMARY KEY,
+    author_id VARCHAR(36) NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX scheduled_post_creations_by_author ON scheduled_post_creations(author_id, created_at);
+CREATE INDEX scheduled_post_creations_expiry ON scheduled_post_creations(created_at);
+
+ALTER TABLE posts ADD COLUMN scheduled_at TIMESTAMPTZ;
 CREATE INDEX scheduled_posts_due ON posts (scheduled_at) WHERE status = 'scheduled';
-CREATE INDEX scheduled_posts_author ON posts (author_id, first_scheduled_at) WHERE first_scheduled_at IS NOT NULL;
+CREATE INDEX scheduled_posts_author ON posts (author_id, scheduled_at) WHERE scheduled_at IS NOT NULL;
 ALTER TABLE posts ADD CONSTRAINT unpublished_schedule
     CHECK (scheduled_at IS NULL OR status NOT IN ('published', 'development_fixture'));
 
