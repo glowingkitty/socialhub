@@ -113,5 +113,5 @@ test('the latest own post advances to the first post in the ordered feed', async
   const first = await page.locator('#main-content .section-list .post-entry').first().getAttribute('data-post-id');
   await page.locator('.latest-own-open').click();
   await page.getByRole('dialog', { name: 'Your latest post' }).getByRole('button', { name: 'Next media' }).click();
-  await expect(page.locator('dialog.media-viewer .viewer-item')).toHaveAttribute('data-post-id', first);
+  await expect(page.locator('dialog.media-viewer .viewer-item')).toHaveAttribute('data-post-id', first ?? '');
 });

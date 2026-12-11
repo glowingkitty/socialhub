@@ -121,6 +121,15 @@
   border-radius: 1rem;
   text-align: left;
 }
+.contact-import-address-book {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--ink);
+}
 .signal-sources strong, .signal-sources small { display: block; }
 .signal-sources strong { font-size: 1rem; margin-bottom: .2rem; }
 .contact-import-chevron { color: var(--muted); font-size: 1.55rem; }

@@ -188,7 +188,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
           <p className="contact-import-lead">{t("addContact.importPickSource")}</p>
           <div className="signal-sources">
             <button type="button" onClick={() => setSource("address-book")}>
-              <PersonIcon />
+              <span className="contact-import-address-book"><PersonIcon size={28} /></span>
               <span><strong>{t("addContact.addressBook")}</strong><small>{t("addContact.addressBookHelp")}</small></span>
               <span className="contact-import-chevron" aria-hidden="true">›</span>
             </button>

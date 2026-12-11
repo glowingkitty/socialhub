@@ -12,6 +12,9 @@ export default async function (page, { caption, checkpoint }) {
     await page.getByRole("menuitem", { name: "Add a sketch", exact: true }).click();
     const board = page.getByRole("group", { name: "Drawing canvas" });
     await expect(board).toBeVisible();
+    await board.evaluate((element) => Promise.allSettled(
+      (element.closest("dialog")?.getAnimations() ?? []).map((animation) => animation.finished)
+    ));
     const box = await board.boundingBox();
     const left = box.x + box.width * 0.1;
     const top = box.y + box.height * 0.2;
@@ -29,6 +32,7 @@ export default async function (page, { caption, checkpoint }) {
       await page.mouse.move(center + 30 * Math.cos(angle), top + 55 + 29 * Math.sin(angle));
     }
     await page.mouse.up();
+    await expect(board.locator("polyline").first()).toHaveAttribute("points", /^(\S+ ){4}\S+$/);
     await expect(board.locator("polyline").last()).toHaveAttribute("points", /^(\S+ ){72}\S+$/);
     caption("The second stroke snaps into a circle after the rectangle.");
     await checkpoint("both-shapes-corrected");
@@ -40,7 +44,9 @@ export default async function (page, { caption, checkpoint }) {
     await expect(share).toHaveText("");
     await share.click();
     await viewer.getByRole("button", { name: "QR code for this post" }).click();
-    await expect(page.locator("dialog.post-qr-fullscreen")).toBeVisible();
+    const qr = page.locator("dialog.post-qr-fullscreen");
+    await expect(qr).toBeVisible();
+    await qr.evaluate((node) => Promise.allSettled(node.getAnimations().map((animation) => animation.finished)));
     caption("The icon-only Share button reveals a QR code that opens full screen.");
     await checkpoint("fullscreen-qr");
     await page.locator("dialog.post-qr-fullscreen").getByRole("button", { name: "Close" }).click();
