@@ -3718,14 +3718,14 @@ display available transcripts and currently have no voice transcription engine.
 
 - Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
 
-- Voice summaries are an owner-approved native-only feature on iPhone, iPad and Mac. They appear
-  before the existing transcript on eligible Apple Intelligence devices. Web keeps its transcript
-  without the summary. At `64a3ebf389f6`, the targeted iPhone 17 and iPad simulator test passed
-  with a synthetic transcript and deterministic bullets. The `*-light-chat-voice-summary`
-  screenshots and recordings confirm the bullets sit above the collapsed transcript. Actual
-  Foundation Models output, Mac appearance and TestFlight remain unverified. The optional model
-  for devices without Apple Intelligence requires the
-  [offline evaluation](../docs/reports/voice-summary-models.md).
+- Voice summary generation is an owner-approved native-only feature on iPhone, iPad and Mac.
+  The web `ChatFiles` preview renders supplied fixture bullets and the matching AI sparkle above
+  the transcript. The live web chat supplies no summary bullets. At `64a3ebf389f6`, the targeted
+  iPhone 17 and iPad simulator test confirmed the native summary placement with fixture bullets.
+  The web captures at `9418f90d5517` show the sparkle and transcript interaction on phone and laptop.
+  The native sparkle at `662a9e5361b0` is queued for TestFlight. The
+  [offline evaluation](../docs/reports/voice-summary-models.md) records real model output and
+  remaining checks.
 
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.
