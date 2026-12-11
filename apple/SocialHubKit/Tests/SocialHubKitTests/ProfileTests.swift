@@ -47,6 +47,44 @@ final class ProfileTests: XCTestCase {
         XCTAssertFalse(CircleOrder.isMet(filler))
     }
 
+    func testProfileEventsAreHostedOrJoined() throws {
+        let data = Data(#"{"id":"nearby","title":"Nearby","venue":"","spaceId":"","date":"","time":"","image":"","description":"","category":"","attendees":[],"going":false,"address":"","x":0,"y":0}"#.utf8)
+        let nearby = try JSONDecoder().decode(EventItem.self, from: data)
+        var hosted = nearby
+        hosted.id = "hosted"
+        hosted.hostId = "me"
+        var pending = nearby
+        pending.id = "pending"
+        pending.going = true
+        pending.rsvp = EventRsvp(mine: .going, approval: .pending)
+        var joined = nearby
+        joined.id = "joined"
+        joined.going = true
+        joined.rsvp = EventRsvp(mine: .going, connectionsGoing: [ItemPerson(id: "lena", name: "Lena")])
+        let events = [nearby, hosted, pending, joined]
+        XCTAssertEqual(ProfileInfo.events(of: person("me", name: "Alex"), in: events, own: true).map(\.id),
+                       ["hosted", "joined"])
+        XCTAssertEqual(ProfileInfo.events(of: person("lena", name: "Lena"), in: events, own: false).map(\.id),
+                       ["joined"])
+    }
+
+    func testMetShareRequiresEveryRecipientToBeAMutualConnection() {
+        var author = person("author", name: "Author")
+        author.mutualIds = ["mutual", "unknown"]
+        let mutual = person("mutual", name: "Mutual")
+        let unconnected = person("unknown", name: "Unknown", connected: false)
+        let chats = [
+            Conversation(id: "mutual", personIds: ["mutual"], title: "Mutual", unread: 0, messages: []),
+            Conversation(id: "group", personIds: ["mutual", "unknown"], title: "Mixed group", unread: 0, messages: [])
+        ]
+        XCTAssertEqual(ShareRecipients.eligible(chats, audience: .met, own: false, author: author,
+                                                people: [author, mutual, unconnected]).map(\.id), ["mutual"])
+        XCTAssertTrue(ShareRecipients.eligible(chats, audience: .met, own: false, author: nil,
+                                              people: [mutual]).isEmpty)
+        XCTAssertEqual(ShareRecipients.eligible(chats, audience: .everyone, own: false, author: author,
+                                               people: [mutual]).count, 2)
+    }
+
     func testShareURL() {
         let preset = SharePreset(id: "default", name: "Default", displayName: "Alex Makes", channels: ["Public profile"], color: "#ae5136")
         XCTAssertEqual(ProfileShare.url(personId: "me", palette: "terracotta", preset: preset),

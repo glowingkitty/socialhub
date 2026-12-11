@@ -54,6 +54,7 @@ extension AppModel {
     /// set then replaces the sealed one (older items leave the device).
     func refreshAfterReconnect() {
         guard DataMode.live, let live = guest.live else { return }
+        liveMediaFailed.removeAll()
         Task {
             if case let .chat(id)? = topRoute { try? await live.readChat(id) }
             if live.isSignedIn { await refreshLivePosts() }
@@ -125,7 +126,9 @@ extension AppModel {
             let media = self.liveMedia
             let items = live.postMediaItems
             var snapshot = FeedSnapshot.make(account: account, posts: live.posts ?? [], events: live.events ?? [],
-                                             spaces: self.liveSpaces, mediaItems: items, people: live.people) { id, index, part in
+                                             spaces: self.liveSpaces, mediaItems: items, people: live.people,
+                                             picture: { live.profileImageStore.data($0.picture) },
+                                             pictureKey: { live.profileThumbnailKey($0) }) { id, index, part in
                 guard let sorted = items[id]?.sorted(by: { $0.index < $1.index }),
                       let position = sorted.firstIndex(where: { $0.index == index }),
                       let attachments = media[id], attachments.indices.contains(position) else { return nil }

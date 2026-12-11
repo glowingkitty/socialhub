@@ -11,7 +11,7 @@ import {
 } from "./post-media-limits";
 import { VIDEO_TOO_LONG, VideoCanceled, processPostVideo } from "./post-video";
 import { PROFILE_PICTURE_MAX_BYTES, profilePictureSize, type ProfilePictureSize } from "./profile-picture-sizes";
-import { cropRect, croppedSize, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint, type CropRect } from "./profile-crop";
+import { cropRect, croppedSize, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint, type CropRect, type CropShape } from "./profile-crop";
 
 export { MAX_POST_FILE_BYTES, MAX_POST_IMAGES, MAX_POST_VIDEO_SECONDS } from "./post-media-limits";
 export { VideoCanceled } from "./post-video";
@@ -453,4 +453,10 @@ export async function prepareProfileBackgroundCrop(picture: CropSource, point: C
 export function mediaDuration(seconds: number) {
   const total = Math.max(1, Math.round(seconds));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** A saved contact uses a single image, bounded to the contact image size. */
+export function prepareContactImageCrop(picture: CropSource, shape: CropShape, point: CropPoint) {
+  const rect = cropRect(picture.width, picture.height, shape === "picture" ? PICTURE_ASPECT : HEADER_ASPECT, point);
+  return renderSized(picture.source, croppedSize(rect, 1024), "image/jpeg", Infinity, rect);
 }

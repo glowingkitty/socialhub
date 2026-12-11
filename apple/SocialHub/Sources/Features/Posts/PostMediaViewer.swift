@@ -48,6 +48,7 @@ struct PostMediaViewer: View {
     @State private var immersive = false
     @State private var captionOpen = false
     @State private var commentsOpen = false
+    @State private var sharing = false
     /// The drawer is sliding out: the caption's expand button stays away until it is gone.
     @State private var commentsClosing = false
     /// The overlays (caption, buttons, labels, arrows) fade out with a slide and back in on the
@@ -142,7 +143,7 @@ struct PostMediaViewer: View {
         }
         // The comments drawer's options menu, report sheet and delete dialog show over the viewer
         // (the shell's layers sit under the cover; web ActionsMenu/ReportSheet inside the viewer).
-        .modifier(PostActionsHost())
+        .modifier(PostActionsHost(onPostHidden: { if $0 == post.id { leave() } }))
         .environment(\.colorScheme, .dark)
         .presentationBackground(.clear)
         .interactiveDismissDisabled()
@@ -605,7 +606,9 @@ struct PostMediaViewer: View {
 
     private func chrome(_ item: Post, size: CGSize) -> some View {
         let wide = size.width >= AppShell.wideBreakpoint
+        let extra = (model.showsShareAction(item) ? 1 : 0) + (showsPostOptions(item) ? 1 : 0)
         let arrowOffset = CGFloat(PostViewerLayout.arrowCentreOffset(draft: draft != nil))
+            + (draft == nil ? CGFloat(extra) * CGFloat(PostViewerLayout.actionHeight + PostViewerLayout.actionGap) / 2 : 0)
         let faded = overlaysFaded ? 0.0 : 1.0
         return ZStack(alignment: .topLeading) {
             if captionOpen || commentsOpen {
@@ -667,7 +670,8 @@ struct PostMediaViewer: View {
         }
     }
 
-    private func openComments() {
+    private func openComments(sharing: Bool = false) {
+        self.sharing = sharing
         commentsClosing = false
         animate(reduced, Motion.small(reduced:)) {
             captionOpen = false
@@ -729,7 +733,7 @@ struct PostMediaViewer: View {
             .disabled(model.guest.active)
             .accessibilityIdentifier("media-like")
             Button {
-                if commentsOpen { closeComments() } else { openComments() }
+                if commentsOpen && !sharing { closeComments() } else { openComments() }
             } label: {
                 actionTile(icon: .comment, count: item.comments.count)
             }
@@ -737,7 +741,25 @@ struct PostMediaViewer: View {
             .accessibilityLabel("Show comments")
             .accessibilityValue("\(item.comments.count) comments")
             .accessibilityIdentifier("media-comments")
+            if model.showsShareAction(item) {
+                Button {
+                    if commentsOpen && sharing { closeComments() } else { openComments(sharing: true) }
+                } label: {
+                    IconView(.share, size: 20)
+                        .foregroundStyle(theme.accent)
+                        .frame(width: CGFloat(PostViewerLayout.actionWidth), height: CGFloat(PostViewerLayout.actionHeight))
+                        .background(theme.surface, in: RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Share")
+                .accessibilityIdentifier("media-share")
+            }
+            if showsPostOptions(item) { PostOptionsButton(post: item) }
         }
+    }
+
+    private func showsPostOptions(_ item: Post) -> Bool {
+        draft == nil && !model.guest.active && !model.isOwnPost(item) && model.canManagePost(item)
     }
 
     private func actionTile(icon: ShIcon, count: Int) -> some View {
@@ -923,7 +945,7 @@ struct PostMediaViewer: View {
         // The name the post's audience sees (web `postAuthorName`): public posts the username.
         let name = author.map { DisplayName.postAuthor($0, post: item, own: model.isOwnPost(item)) } ?? ""
         // Only the author sees who a post is for, as its icon (web viewer, 29 Nov 2026).
-        let ownAudience = model.isOwnPost(item) ? AudienceKind(audience: item.audience) : nil
+        let audience = AudienceKind(audience: item.audience)
         return HStack(spacing: 8) {
             Button {
                 dismiss {
@@ -938,7 +960,7 @@ struct PostMediaViewer: View {
                         Text(SearchHighlight.text(name, query: query, theme: theme)).font(.lexend(15, .bold)).lineLimit(1)
                         HStack(spacing: 4) {
                             Text(ownAudience == nil ? time : "\(time) ·")
-                            if let ownAudience { AudienceIconView(kind: ownAudience, size: 14) }
+                            if let audience { AudienceIconView(kind: audience, size: 14).accessibilityLabel(audience.postLabel) }
                         }
                         .font(.lexend(11)).foregroundStyle(.white.opacity(0.78))
                         .lineLimit(1)
@@ -965,15 +987,18 @@ struct PostMediaViewer: View {
     }
 
     private func drawer(_ item: Post, wide: Bool, height: CGFloat) -> some View {
-        ScrollView { PostComments(post: item) }
+        ScrollView {
+            if sharing { PostShare(post: item, qrSize: max(72, min(132, height * 0.17))) }
+            else { PostComments(post: item) }
+        }
             .scrollIndicators(.hidden)
             .padding(.top, 52)
             .frame(maxWidth: 420)
-            .frame(height: wide ? height : min(height * 0.7, 420), alignment: .top)
+            .frame(height: wide ? height : min(height * 0.7, sharing ? 440 : 420), alignment: .top)
             .background(theme.surface.ignoresSafeArea(edges: .bottom))
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: wide ? 0 : 23, topTrailingRadius: wide ? 0 : 23))
             .overlay(alignment: .topTrailing) {
-                circleButton("xmark", label: "Close comments", identifier: "media-close-comments") { closeComments() }
+                circleButton("xmark", label: sharing ? "Close sharing" : "Close comments", identifier: sharing ? "media-close-share" : "media-close-comments") { closeComments() }
                 .padding(.trailing, 12)
                 .padding(.top, 8)
             }

@@ -35,12 +35,13 @@ struct PostsMap: View {
     /// The focus stamp already shown (a refit for new pins must not undo a later pan).
     @State private var focusedStamp = 0
 
-    private var pinKey: String { pins.map(\.id).sorted().joined(separator: "|") }
+    private var validPins: [PostPin] { pins.filter { CLLocationCoordinate2DIsValid(coordinate($0.point)) } }
+    private var pinKey: String { validPins.map(\.id).sorted().joined(separator: "|") }
 
     private var clusters: [PinCluster] {
         guard let viewport else { return [] }
         // The highlighted pin is drawn last, on top of its neighbours.
-        let all = PinClustering.clusters(pins, viewport: viewport)
+        let all = PinClustering.clusters(validPins, viewport: viewport)
         guard let id = focus?.postID else { return all }
         return all.filter { !$0.members.contains { $0.id == id } } + all.filter { $0.members.contains { $0.id == id } }
     }
@@ -99,15 +100,16 @@ struct PostsMap: View {
     /// First view (and after the filters change the set): fit the posts around the city.
     private func fit(size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
-        if let focus, focus.stamp != focusedStamp {
+        if let focus, CLLocationCoordinate2DIsValid(coordinate(focus.point)), focus.stamp != focusedStamp {
             focusedStamp = focus.stamp
             fittedKey = pinKey
             return centre(on: focus.point, size: size)
         }
         guard fittedKey != pinKey else { return }
         fittedKey = pinKey
-        let focus = PostPin.initial(pins, center: center)
-        let points = focus.isEmpty ? [center ?? GeoPoint(latitude: 52.52, longitude: 13.405)] : focus.map(\.point)
+        let city = center.flatMap { CLLocationCoordinate2DIsValid(coordinate($0)) ? $0 : nil }
+        let focus = PostPin.initial(validPins, center: city)
+        let points = focus.isEmpty ? [city ?? GeoPoint(latitude: 52.52, longitude: 13.405)] : focus.map(\.point)
         guard let region = PinClustering.fit(points, padding: 1.6, minimumSpan: focus.count > 1 ? 0.03 : 0.02) else { return }
         // Keep the aspect of the screen so the projection used for clustering matches MapKit.
         let aspect = Double(size.width / size.height)
@@ -119,10 +121,11 @@ struct PostsMap: View {
         } else {
             latitudeDelta = longitudeDelta / (mercatorFactor * aspect)
         }
-        let mkRegion = MKCoordinateRegion(center: coordinate(region.center),
+        let proposed = MKCoordinateRegion(center: coordinate(region.center),
                                           span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta))
+        guard let mkRegion = proposed.validForCamera else { return }
         position = .region(mkRegion)
-        viewport = MapViewport(center: region.center, latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta,
+        viewport = MapViewport(center: region.center, latitudeDelta: mkRegion.span.latitudeDelta, longitudeDelta: mkRegion.span.longitudeDelta,
                                width: Double(size.width), height: Double(size.height))
     }
 
@@ -132,8 +135,10 @@ struct PostsMap: View {
         let longitudeDelta = PostMapFocus.longitudeSpan(width: Double(size.width))
         let mercatorFactor = 1 / max(cos(point.latitude * Double.pi / 180), 0.1)
         let latitudeDelta = longitudeDelta / (mercatorFactor * aspect)
-        position = .region(MKCoordinateRegion(center: coordinate(point),
-                                              span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta)))
+        let proposed = MKCoordinateRegion(center: coordinate(point),
+                                          span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta))
+        guard let target = proposed.validForCamera else { return }
+        position = .region(target)
         viewport = MapViewport(center: point, latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta,
                                width: Double(size.width), height: Double(size.height))
     }
@@ -145,8 +150,9 @@ struct PostsMap: View {
             return
         }
         guard let region = PinClustering.fit(cluster.members.map(\.point), padding: 2.2, minimumSpan: 0.004) else { return }
-        let target = MKCoordinateRegion(center: coordinate(region.center),
-                                        span: MKCoordinateSpan(latitudeDelta: region.latitudeDelta, longitudeDelta: region.longitudeDelta))
+        let proposed = MKCoordinateRegion(center: coordinate(region.center),
+                                          span: MKCoordinateSpan(latitudeDelta: region.latitudeDelta, longitudeDelta: region.longitudeDelta))
+        guard let target = proposed.validForCamera else { return }
         if reduced {
             position = .region(target)
         } else {

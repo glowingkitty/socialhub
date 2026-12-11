@@ -100,8 +100,8 @@ test.describe('location denied', () => {
     await mockPlaces(page);
     const form = await openForm(page);
     // A home city first: the map opens there (Lisbon).
-    await form.getByPlaceholder('Home cities', { exact: true }).fill('lis');
-    await form.getByRole('list', { name: 'City suggestions' }).getByRole('button', { name: 'Lisbon, Portugal' }).click();
+    await form.getByRole('textbox', { name: 'Home address' }).fill('lis');
+    await form.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: 'Lisbon, Portugal' }).click();
     await form.getByRole('button', { name: /Add where you met/ }).click();
     const search = form.getByRole('textbox', { name: 'Where did you meet?' });
     await expect(search).toBeFocused();

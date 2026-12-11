@@ -192,6 +192,7 @@ extension AppModel {
         details.expiry = expiry.map { ChatMediaExpiry(policy: $0, status: .sent) }
         details.sequence = Int(now.timeIntervalSince1970 * 1000)
         pending.details = details
+        animateOutgoingMessage(pendingId)
         state.conversations[c].messages.append(pending)
         Task { @MainActor in
             defer {

@@ -1,4 +1,5 @@
 import { rasterAttachment } from "#lib/svg-attachments";
+import { UploadIcon } from "./ImageUpload";
 import { flushSync } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
@@ -80,6 +81,7 @@ export interface ComposerPreview {
 interface Props {
   onPublished?: (hasAttachments: boolean) => void;
   preview?: ComposerPreview;
+  shareReference?: string;
 }
 
 export function focusPostComposer(root: ParentNode | null = document) {
@@ -244,7 +246,7 @@ const TEXT_ENTRY = "input:not([type=button],[type=checkbox],[type=radio],[type=r
 /** First page load only: a draft found then is one the person didn't finish. */
 let firstDraftLoad = true;
 
-export default function PostComposer({ onPublished, preview }: Props) {
+export default function PostComposer({ onPublished, preview, shareReference }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -295,13 +297,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
       document.removeEventListener("pointercancel", up, true);
     };
   }, []);
-  // Scrolling the composer out of view leaves it too (the keyboard closes on iOS).
+  // The text field can scroll away while the composer toolbar or attachments are still visible.
   useEffect(() => {
     const root = form.current;
-    if (!root || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => {
+    const input = field.current;
+    if (!root || !input || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
       const active = document.activeElement;
-      if (entry?.isIntersecting || !(state.textEngaged || state.picker)) return;
+      const composerLeft = entries.some((entry) => entry.target === root && !entry.isIntersecting);
+      const inputLeft = entries.some((entry) => entry.target === input && !entry.isIntersecting);
+      if (!(composerLeft && (state.textEngaged || state.picker)) && !(inputLeft && active === input && !state.picker)) return;
       scrolledAway.current = true;
       if (active instanceof HTMLElement && root.contains(active)) active.blur();
       scrolledAway.current = false;
@@ -309,6 +314,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
       state.picker = "";
     });
     observer.observe(root);
+    observer.observe(input);
     return () => observer.disconnect();
   }, []);
   const processing = useRef<Promise<void> | null>(null);
@@ -327,7 +333,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const live = REAL_BACKEND && !preview;
   const uploads = live ? backend().posts.uploads : testMediaUploads();
   const state = useMutableState(() => ({
-    text: preview?.text ?? "",
+    text: preview?.text ?? shareReference ?? "",
     textEngaged: false,
     audience: (preview?.audience ?? "met") as PublishAudience,
     publishing: !!preview?.posting,
@@ -481,7 +487,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
 
   // Restore an unfinished draft, then keep it stored while it changes.
   useEffect(() => {
-    if (!live) return;
+    if (!live || shareReference) return;
     void loadStanding();
     let cancelled = false;
     const announce = firstDraftLoad;
@@ -616,7 +622,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
     const held = state.held;
     reset();
     state.held = held;
-    if (live) void clearPostDraft();
+    if (live && !shareReference) void clearPostDraft();
     onPublished?.(hadMedia);
     if (shared) notify(shared);
     // The first post published asks for notifications in context (docs/specs/notification-permission.md).
@@ -687,9 +693,10 @@ export default function PostComposer({ onPublished, preview }: Props) {
 
   /** Abandon the draft: cancel and delete its uploads, forget the stored copy. */
   function discardDraft() {
-    uploads?.discardAll();
+    if (shareReference) state.media.forEach(({ id }) => uploads?.discard(id));
+    else uploads?.discardAll();
     reset();
-    if (live) void clearPostDraft();
+    if (live && !shareReference) void clearPostDraft();
     field.current?.focus();
   }
 
@@ -1107,7 +1114,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
         <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
         <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working || suspended}
-          aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><Icon name="attachment" width={20} height={20} /></button>
+          aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><UploadIcon /></button>
         <button type="button" className="composer-camera" data-available={hasCamera || undefined}
           aria-label="Take a photo or video" title="Take a photo or video" disabled={working || suspended} aria-expanded={state.picker === "camera"}
           onClick={() => {

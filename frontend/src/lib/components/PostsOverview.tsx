@@ -12,7 +12,7 @@ import { postMedia } from "#lib/demo-post-store";
 import { postHasAi } from "#lib/post-ai";
 import { prefetchImages, useWindowing, type Windowing } from "#lib/windowing";
 import type { ListGroup } from "#lib/list-groups";
-import type { Post } from "#lib/types";
+import type { Person, Post } from "#lib/types";
 import type { MapPin } from "#lib/people-map";
 import PostCard, { feedImageSrc } from "./PostCard";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
@@ -50,6 +50,7 @@ interface Props {
   map: boolean;
   grid: boolean;
   dummy?: boolean;
+  publicAuthors?: ReadonlyMap<string, Person>;
   profile?: boolean;
   query?: string;
   empty?: ReactNode;
@@ -94,7 +95,7 @@ function chunksOf(items: Post[], start: number, pageSize: number): Chunk[] {
 
 export default function PostsOverview({
   groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, ownMedia = [], notice, onCollapse, onOpen, onAuthor, onPins,
-  scope = "feed", aiHidden = 0, pinnedCollapsed = false, top,
+  scope = "feed", aiHidden = 0, pinnedCollapsed = false, top, publicAuthors,
 }: Props) {
   useStore();
   const listId = useId();
@@ -136,7 +137,7 @@ export default function PostsOverview({
   const focusedPost = focus?.post && !listed.some((post) => post.id === focus.id) ? [focus.post] : [];
   const pins: MapPin[] = [...listed, ...focusedPost].flatMap((post) => {
     if (!post.location) return [];
-    const author = personById(post.authorId);
+    const author = publicAuthors?.get(post.authorId) ?? personById(post.authorId);
     return [{
       id: post.id,
       name: `${author.name}: ${post.text.slice(0, 60)}`,
@@ -310,7 +311,7 @@ export default function PostsOverview({
         data-post-highlight={(item.id === targetId && highlight) || item.id === ui.publishedPostId || undefined}>
         {shown ? (
           <PostCard key={item.id === targetId && targetComments ? "comments" : "post"}
-            post={item} query={query} dummy={dummy} onAuthor={onAuthor} onMediaOpen={() => setMediaId(item.id)}
+            post={item} query={query} dummy={dummy} author={publicAuthors?.get(item.authorId)} guestPublic={publicAuthors?.has(item.authorId)} onAuthor={onAuthor} onMediaOpen={() => setMediaId(item.id)}
             startsWithComments={item.id === targetId && targetComments} />
         ) : measured ? null : <PostEstimate post={item} width={windowed.width()} />}
       </div>
@@ -402,6 +403,8 @@ export default function PostsOverview({
       {post ? (
         <PostMediaViewer
           post={post}
+          author={publicAuthors?.get(post.authorId)}
+          guestPublic={publicAuthors?.has(post.authorId)}
           dummy={dummy || post.dummy}
           query={query}
           onClose={closeMedia}

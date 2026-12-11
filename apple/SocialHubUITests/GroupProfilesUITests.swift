@@ -49,6 +49,8 @@ final class GroupProfilesUITests: SocialHubUITestCase {
             waitFor(app.staticTexts["Christopher"])
             // Connected: no "Guest" tag; Block and Report are there.
             XCTAssertFalse(any(app, "profile-tag").exists)
+            XCTAssertFalse(app.buttons["profile-block"].exists)
+            app.buttons["profile-tab-About me"].tap()
             waitFor(app.buttons["profile-block"])
             waitFor(app.buttons["profile-report"])
             snapshot(app, "\(device)-\(appearance)-group-member-profile")
@@ -69,6 +71,7 @@ final class GroupProfilesUITests: SocialHubUITestCase {
             waitFor(row)
             row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 16, dy: -16)).tap()
             waitFor(any(app, "person-profile"))
+            app.buttons["profile-tab-About me"].tap()
             waitFor(app.buttons["profile-report"])
             app.terminate()
         }
@@ -134,6 +137,7 @@ final class GroupProfilesUITests: SocialHubUITestCase {
         let name = authorName(app, "ellie")
         waitFor(name)
         name.tap()
+        app.buttons["profile-tab-About me"].tap()
         waitFor(app.buttons["profile-block"])
         app.buttons["profile-block"].tap()
         waitFor(app.staticTexts["Block Ellie?"])

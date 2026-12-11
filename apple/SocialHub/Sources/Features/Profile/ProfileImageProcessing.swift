@@ -129,6 +129,17 @@ enum ProfileImageProcessing {
         }
     }
 
+    static func prepareContact(_ data: Data, shape: CropShape, crop: CropPoint) async throws -> Data {
+        try await Task.detached(priority: .userInitiated) {
+            let (source, oriented) = try open(data)
+            let rect = ProfileCrop.rect(width: Double(oriented.width), height: Double(oriented.height),
+                                        aspect: shape.aspect, point: crop)
+            let size = ProfileCrop.croppedSize(rect, longEdge: 1024)
+            let image = try cropped(source, oriented: oriented, rect: rect, size: size)
+            return try PostMediaProcessing.encodeJPEG(image, maxBytes: ProfileImageSize.large.maxBytes)
+        }.value
+    }
+
     /// A stored picture decoded whole (orientation applied), at most `pixels` on its long edge
     /// (backgrounds: the crop decides what shows, so nothing is cut away here).
     static func whole(_ data: Data, pixels: Int) -> CGImage? {

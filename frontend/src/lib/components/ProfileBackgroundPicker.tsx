@@ -1,6 +1,6 @@
-import { useEffect, useId, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useState } from "react";
 import { LegalDialog } from "#lib/legal/LegalDocument";
-import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
+import ImageUpload from "./ImageUpload";
 import { BACKGROUND_REJECTION_TEXT, type BackgroundKind, type BackgroundPickerState, type CropPoint } from "#lib/profile-backgrounds";
 import { AiLabel } from "./MediaBadges";
 import BackgroundImage from "./BackgroundImage";
@@ -54,11 +54,6 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
   const busy = state.step === "preparing" || state.step === "checking";
   const editing = state.step === "cropping" || state.step === "checking" || (state.step === "rejected" && !!state.preview && !!state.point);
   const preview = "preview" in state ? state.preview : undefined;
-  function picked(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (file) onChoose(file);
-  }
   const chooseLabel = state.step === "empty" || state.step === "preparing" ? (compact ? "Add" : "Choose a picture") : state.step === "done" ? (compact ? "Replace" : "Change picture") : "Choose another";
   const fresh = state.step === "cropping" ? state.fresh : true;
   return (
@@ -105,11 +100,7 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
           <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileBackgroundPicker">Try again</button>
         ) : null}
         {state.step !== "cropping" ? (
-          <label className={["button", state.step === "empty" ? "primary" : "outline", "pbp-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} data-component="ProfileBackgroundPicker">
-            <span aria-hidden="true">{chooseLabel}</span>
-            <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" disabled={busy}
-              aria-label={`Choose a ${kind} background`} onChange={picked} />
-          </label>
+          <ImageUpload component="ProfileBackgroundPicker" className={["button", state.step === "empty" ? "primary" : "outline", "pbp-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={`Choose a ${kind} background`} disabled={busy} onChoose={onChoose}>{chooseLabel}</ImageUpload>
         ) : null}
         {state.step === "done" ? (
           <>

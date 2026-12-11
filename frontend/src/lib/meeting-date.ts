@@ -1,5 +1,24 @@
 const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 
+export type MeetingPrecision = "unset" | "year" | "month" | "exact";
+
+export function meetingPrecision(value?: string): MeetingPrecision {
+  if (!value) return "unset";
+  if (/^\d{4}$/.test(value)) return "year";
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return "month";
+  return "exact";
+}
+
+function partialDate(value?: string): string | undefined {
+  const precision = meetingPrecision(value);
+  if (precision === "year") return value;
+  if (precision === "month") {
+    const date = meetingDate(value + "-01");
+    if (date) return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
+  }
+  return undefined;
+}
+
 function meetingDate(value?: string) {
   if (!value) return undefined;
   const result = new Date(dateOnly.test(value) ? `${value}T00:00:00` : value);
@@ -11,6 +30,8 @@ function calendarDay(date: Date) {
 }
 
 export function meetingSummary(place: { name: string; date?: string }, now = new Date()): string {
+  const partial = partialDate(place.date);
+  if (partial) return `You met at ${place.name} · ${partial}`;
   const date = meetingDate(place.date);
   if (!date) return `You met at ${place.name}`;
   const days = calendarDay(now) - calendarDay(date);
@@ -24,6 +45,8 @@ export function meetingSummary(place: { name: string; date?: string }, now = new
 }
 
 export function meetingDetail(value?: string): string {
+  const partial = partialDate(value);
+  if (partial) return partial;
   const date = meetingDate(value);
   if (!date || !value) return "";
   return new Intl.DateTimeFormat(undefined, {

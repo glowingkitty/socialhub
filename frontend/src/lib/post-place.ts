@@ -49,6 +49,7 @@ export function showPostOnMap(post: Post, scope: PostListScope = "feed") {
     return;
   }
   setMapView("posts", true);
+  if (location.pathname.startsWith("/dev/preview/")) return;
   const url = new URL(sectionHref("posts", { preservePanel: false }), location.href);
   if (url.pathname + url.search + url.hash !== location.pathname + location.search + location.hash)
     void goto(url, { reset: false });

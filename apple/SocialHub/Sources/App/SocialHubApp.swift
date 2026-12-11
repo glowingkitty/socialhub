@@ -139,6 +139,15 @@ struct SocialHubApp: App {
             model.state.posts[index].moderationReason = "It looks like a threat of violence."
         }
         // UI tests: the web preview posts with AI labels (PostsPreviewStates.swift).
+        if testing, arguments.contains("-SHPublicPostsPreview") {
+            let json = #"""
+            {"posts":[{"id":"guest-1","username":"harbourlight","text":"Evening light over the stalls.","created_at":"2026-11-29T18:59:00Z",
+            "location":{"precision":"city","label":"Berlin","lat_e6":52520000,"lon_e6":13405000},
+            "media":[{"index":0,"mime":"image/png","size":68,"preview":false}],
+            "crosspost_links":[{"service":"mastodon","url":"https://example.com/post/1"}]}]}
+            """#
+            model.publicPreview = try? PublicPreviewAPI.decodePreview(Data(json.utf8))
+        }
         if testing, let variant = value("-SHPostsPreview") { model.applyPostsPreview(variant) }
         // UI tests: the moderation flows' seeded posts, strikes and card states (ModerationPreviewStates.swift).
         if testing, let variant = value("-SHModerationPreview") { model.applyModerationPreview(variant) }

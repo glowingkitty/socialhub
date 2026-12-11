@@ -347,6 +347,10 @@ public enum LivePosts {
         // Own public posts: the Buffer cross-posts' results (only the author gets them).
         let crossposts = CrosspostRow.list(json["crossposts"])
         if !crossposts.isEmpty { post.crossposts = crossposts }
+        post.crosspostLinks = json["crosspost_links"].array?.compactMap { row in
+            guard let service = row["service"].string, let url = row["url"].string else { return nil }
+            return PublicCrosspostLink(service: service, url: url)
+        }
         // Edits, paid partnership, the statement of reasons and the appeal (posting.md "Editing", "Strikes").
         if let revision = json["revision"].int, revision > 0 { post.revision = revision }
         post.editedAt = json["edited_at"].string.flatMap(date)
@@ -398,6 +402,12 @@ extension LiveSession {
         }
     }
 
+    /// Opens a chat or public post reference through the same audience checks as the feed.
+    public func referencedPost(_ id: String) async throws -> Post? {
+        let response = try await call("post_get", ["id": .string(id)])
+        return mapPosts(response["posts"].array ?? []).first
+    }
+
     /// Reloads the newest page of the account's feed (web `refreshFeed`).
     public func refreshFeed() async throws {
         guard phase == .signedIn else { return }
@@ -405,7 +415,9 @@ extension LiveSession {
         let revision = feedRevision
         let page = try await call("feed_page", ["limit": .number(Double(LivePosts.feedLimit))])
         guard revision == feedRevision else { return }
+        let knownPeople = people.count
         posts = mapPosts(page["posts"].array ?? [])
+        if people.count > knownPeople { refreshPeerImagesLater() }
         feedCursor = page["next_cursor"].int
         onChange?()
     }

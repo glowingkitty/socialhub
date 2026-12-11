@@ -468,3 +468,14 @@ header[data-component="PostCard"]:has(.post-options) {
   }
   .post-card[data-component="PostCard"] .feed-video video { object-fit: contain; }
 }
+@media (orientation: landscape) and (max-height: 600px) {
+  .post-card[data-component="PostCard"] > .comments-reveal[data-panel="share"][data-open] {
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .post-card[data-component="PostCard"] > .comments-reveal[data-panel="share"][data-open] {
+    flex-shrink: 0;
+  }
+}

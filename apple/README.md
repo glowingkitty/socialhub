@@ -215,6 +215,32 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   because the web paints a text/cell extract while Apple uses Quick Look Thumbnailing. iPhone,
   iPad and Mac rendering and thumbnail availability still need simulator/build evidence.
 
+- User-testing fixes. `MeetingDateTests` and `ScrollTopTests` cover partial dates and menu
+  restoration. `PeopleUITests` captures the compact grid, `WideningCirclesUITests` captures the
+  restored controls, `GroupProfilesUITests` captures safety actions in About me, and
+  `ContactPhotoUITests` and `ContactProfileUITests` capture crop and date precision.
+  Apple reference state names match the web runner.
+
+- December 11 user testing: `PeopleTests.testMapCameraSpanStaysWithinWorldBounds`,
+  `PeopleUITests.testMapToggleShowsPeopleMap`,
+  `LandscapeUITests.testWideTabSwitchKeepsOpenChat`,
+  `PostComposerUITests.testScrollingPastThePostInputDismissesTheKeyboardAndKeepsDraft`,
+  `AccountProtectionTests.testPasswordLoginWithEmailCodeSignsInWhenChatRefreshFails`, and
+  `OfflineCacheTests.testTheFeedRestoresSmallAuthorThumbnailsOnlyForItsAccount`.
+  The kit and its tests compile. The build Mac was unreachable for Simulator checks.
+  The web references show the same chat alongside Posts and the feed after scrolling past the
+  input. Allowed differences are MapKit tiles, the native keyboard, and device-local cache storage.
+
+- Sharing and public posts (11 Dec 2026). Kit regression cases in `ProfileTests` and
+  `PublicPreviewTests` cover whole-chat mutual eligibility, hosted and accepted events,
+  and public cross-post permalinks. `PostSharingUITests` covers the fullscreen share and
+  report actions, the eligible mutual chat list, event/project/space share panels, and the guest public heading, grid and
+  map pin. Named screenshots have matching states in `frontend/scripts/apple-reference.mjs`.
+  Code review compared the compact QR/link row, fullscreen drawer and reporting dialog,
+  audience and platform links, and the public list and map with the web reference. Allowed
+  differences are MapKit tiles, the native share sheet, and platform navigation and sizing.
+  Simulator screenshots and the TestFlight app build remain pending.
+
 
 - Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
   and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
@@ -3395,6 +3421,18 @@ UI cases are listed under "Written but unrun".
   PDF and Office attachments in posts need an audience policy and a moderation design before
   using the post delivery path.
 
+
+- User-testing fixes. Compared the web references for People density, profile safety, contact crop
+  and meeting dates to the corresponding SwiftUI views. Allowed differences are the system photo
+  and exact date/time pickers, MapKit address suggestions and maps, and send haptics.
+  The date precision dropdown uses an inline SwiftUI disclosure. Native rendered parity and
+  the new UI test results remain open until the Apple build and simulator checks are available.
+
+
+- December 11 user testing: compare the new Simulator captures with the web references
+  `landscape-chat-pane-across-tabs`, `post-composer-scrolled`, and `people-map` when the Mac
+  is reachable. The original iOS map exception and new-user login failure still need a native
+  reproduction. The SocialHub voice-call report and its reproduction remain outstanding.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.

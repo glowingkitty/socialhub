@@ -346,10 +346,13 @@ export default function ChatsPage({
     state.peopleSearch = "";
   }
 
+  const animatedSends = useRef(new Set<string>()).current;
+
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
   function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview, mentions?: MessageMention[]) {
     if (!selected) return;
-    appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
+    const message = appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
+    animatedSends.add(message.id);
     if (!sticker) state.reply = null;
     saveDemo();
     askAt("message", selected.title);
@@ -365,6 +368,7 @@ export default function ChatsPage({
     const replyTo = sticker ? undefined : state.reply?.id;
     const now = new Date();
     performance.mark(`socialhub:send:${id}`);
+    animatedSends.add(id);
     selected.messages = [...selected.messages, {
       id, authorId: "me", text: sticker ? `Sticker: ${sticker.alt}` : text, replyTo, linkPreview, sticker,
       ...(mentions?.length && !file ? { mentions } : {}),
@@ -454,6 +458,7 @@ export default function ChatsPage({
       ],
       upload: { phase: ready ? "uploading" : "preparing", done: 0, total: 0 },
     };
+    animatedSends.add(pending.id);
     chat.messages = [...chat.messages, pending];
     askAt("message", chat.title);
     let items: ChatItem[];
@@ -1298,6 +1303,7 @@ export default function ChatsPage({
                       <MessageBubble
                         chatId={selected.id}
                         message={message}
+                        animateSend={animatedSends.has(message.id) ? () => animatedSends.delete(message.id) : undefined}
                         own={message.authorId === "me"}
                         quote={message.replyTo && <Quote message={selected.messages.find(({ id }) => id === message.replyTo)} onClick={() => jump(message.replyTo!)} />}
                         media={message.callTranscript ? (

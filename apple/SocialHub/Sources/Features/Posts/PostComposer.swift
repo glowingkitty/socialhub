@@ -114,6 +114,7 @@ struct PostComposer: View {
     @Environment(\.reducedMotion) private var reduced
     var focusRequest = 0
     var pageTap: PostComposerTap?
+    var shareReference: String?
     var onPublished: (Bool) -> Void = { _ in }
 
     @State private var composer = PostComposerModel()
@@ -327,7 +328,7 @@ struct PostComposer: View {
             composer.picker = nil
             return .handled
         }
-        .onAppear { composer.connect(model) }
+        .onAppear { composer.connect(model, shareReference: shareReference) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Create a post")
         .accessibilityValue(pickerTrace)
@@ -598,6 +599,10 @@ struct PostComposer: View {
             // An empty or fitting field never scrolls or bounces; only text past six lines does.
             .scrollDisabled(!(open && textOverflows))
             .focused($textFocused)
+            // The field can leave the viewport while the toolbar or attachments are still visible.
+            .onScrollVisibilityChange(threshold: 0.01) { visible in
+                if !visible, textFocused, picker == nil { textFocused = false }
+            }
             .disabled(composer.suspended || composer.publishing)
             .opacity(composer.suspended ? 0.6 : 1)
             .padding(12)
@@ -641,7 +646,7 @@ struct PostComposer: View {
     private func toolbar(wide: Bool) -> some View {
         HStack(spacing: 4) {
             Button(action: pickMedia) {
-                chip(icon: "paperclip", active: !composer.media.isEmpty)
+                chip(icon: "arrow.up.to.line", active: !composer.media.isEmpty)
             }
             .buttonStyle(.pressable)
             .disabled(composer.working || composer.suspended)

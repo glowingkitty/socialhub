@@ -243,6 +243,7 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     /// Own public posts: where they were cross-posted through Buffer and how it went (author only,
     /// docs/specs/crossposting.md).
     public var crossposts: [CrosspostRow]? = nil
+    public var crosspostLinks: [PublicCrosspostLink]? = nil
 }
 
 /// A community listing's source; open-directory listings also name the licence and every

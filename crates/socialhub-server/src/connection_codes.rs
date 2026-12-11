@@ -15,8 +15,8 @@ use serde_json::{json, Value};
 use sha2::Sha256;
 use sqlx::{FromRow, PgConnection};
 
-const ROTATION_SECONDS: i64 = 25;
-const GRACE_SECONDS: i64 = 5;
+const ROTATION_SECONDS: i64 = 60;
+const GRACE_SECONDS: i64 = 15;
 const TICKET_SECONDS: i64 = 600;
 const SCAN_LIMIT: limits::Window = limits::Window::new(Some(15), Some(120), None);
 const ACCOUNT_USES: i32 = 10;
@@ -429,17 +429,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn connection_code_grace_includes_only_the_previous_slot() {
+    fn connection_code_accepts_the_current_slot_and_grace() {
         let token = Token {
             issuer: "",
             expires_at: 100,
             fingerprint: "",
             tag: vec![],
         };
-        assert!(token.check_expiry_at(74).is_err());
-        for valid in [75, 99, 100, 104] {
+        assert!(token.check_expiry_at(39).is_err());
+        for valid in [40, 99, 100, 114] {
             assert!(token.check_expiry_at(valid).is_ok());
         }
-        assert!(token.check_expiry_at(105).is_err());
+        assert!(token.check_expiry_at(115).is_err());
     }
 }

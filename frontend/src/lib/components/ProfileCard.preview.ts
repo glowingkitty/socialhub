@@ -3,6 +3,8 @@ import {placeholderAvatar} from '#lib/contact-cards';
 export default {person:structuredClone(people[0]),mode:'background',onOpen:()=>document.dispatchEvent(new CustomEvent('preview-action',{detail:'profile'}))};
 const contact = { ...structuredClone(people[0]), id: "contact:sample", name: "Robin", cover: "" };
 export const variants={
+  people: { person: { ...contact, name: "Robin Lee" }, firstNameOnly: true },
+  peopleCompact: { person: { ...contact, name: "Robin Lee" }, firstNameOnly: true, compact: true },
   contactBackground: { person: { ...contact, cover: people[0].cover }, mode: 'portrait' },
   contactPlaceholder: { person: contact, mode: 'portrait' },
   // No profile picture: the initials avatar fills the card the same way.

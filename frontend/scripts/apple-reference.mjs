@@ -81,6 +81,23 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "people-bars-top-restored", hash: "people", fresh: true, devices: ["iphone", "ipad"],
+    steps: [{ wheel: ".people-grid .profile-card", deltaY: 220, waitFor: ".app-shell[data-chrome-hidden]" },
+      { top: ".app-shell", waitFor: ".app-shell:not([data-chrome-hidden])" }],
+    measure: [...shell, ".people-grid"] },
+
+  { id: "people-compact", hash: "people", fresh: true, devices: composerDevices,
+    steps: [{ scroll: ".people-grid .profile-card" }, { pinch: ".people-grid .profile-card", waitFor: '[data-people-density="compact"]' }],
+    measure: [".people-grid", ".profile-card", ".profile-card .identity strong"] },
+  ...[["year-only", "yearOnly"], ["month-and-year", "monthAndYear"]].map(([id, variant]) => ({
+    id: `contact-meeting-${id}`, path: "/dev/preview/ContactForm", query: { chrome: "0", variant },
+    devices: composerDevices, explicit: true, steps: [{ scroll: ".meeting-date-fields" }],
+    measure: [".meeting-date-fields", ".home-address"] })),
+  { id: "contact-crop", hash: "add_contact", fresh: true, devices: composerDevices,
+    steps: [{ click: ".manual-entry button" },
+      { upload: 'input[aria-label="Take or choose a photo of you two"]', waitFor: "dialog.contact-image-crop" }],
+    measure: ["dialog.contact-image-crop", ".contact-image-crop-actions"] },
+
   { id: "community-listing-source", path: "/dev/preview/CommunityListingSource", query: { chrome: "0" },
     devices: composerDevices, measure: ["[data-component=CommunityListingSource]", "[data-component=CommunityListingSource] a"] },
   { id: "post-author-profile", hash: "posts", fresh: true, devices: composerDevices,
@@ -162,6 +179,9 @@ export const STATES = [
   { id: "post-composer-focused", hash: "posts", fresh: true, steps: [composerFocusDraft], measure: composerMeasure, devices: composerDevices },
   { id: "post-composer-collapsed", hash: "posts", fresh: true,
     steps: [composerFocusDraft, { click: "#main-content article.post-card p" }], measure: composerMeasure, devices: composerDevices },
+  { id: "post-composer-scrolled", hash: "posts", fresh: true, devices: composerDevices,
+    steps: [composerFocusDraft, { scroll: "#main-content article.post-card >> nth=3",
+      waitFor: '#main-content .post-composer:not([data-expanded="true"])' }], measure: [...composerMeasure, ".post-card"] },
   { id: "posts-composer", hash: "posts", devices: composerDevices, fresh: true, measure: [...shell, ...composerMeasure] },
   { id: "posts-composer-attachment", hash: "posts", devices: composerDevices, fresh: true,
     steps: [postMediaUpload], measure: [...composerMeasure, ".composer-media-preview"] },
@@ -358,6 +378,7 @@ export const STATES = [
   // from a new group's link) has the guest card with "Guest".
   { id: "group-member-profile", hash: "chats", fresh: true,
     click: ['.chat-item[aria-label*="Friday Makers"]', 'role=button[name=/^Open christopher’s profile$/i] >> nth=0'],
+    steps: [{ click: profileTab("About me") }, { scroll: ".profile-safety" }],
     measure: [".profile-header h1", ".profile-safety", ".profile-safety .text-button"] },
   { id: "group-guest-profile", hash: "chats", fresh: true, click: 'role=button[name="Start a new chat"]', steps: [
     { click: 'role=button[name=/New group/]' }, { fill: 'role=textbox[name="Group name"]', value: "Board games" },
@@ -606,8 +627,8 @@ export const STATES = [
   { id: "contact-profile", hash: "add_contact", fresh: true, steps: [
     { click: ".manual-entry button" },
     { fill: 'input[placeholder="Name"]', value: "Robin Example" },
-    { fill: 'input[placeholder="Home cities"]', value: "Berlin", wait: 2000 },
-    { press: 'input[placeholder="Home cities"]', key: "Enter" },
+    { fill: 'input[aria-label="Home address"]', value: "Berlin", wait: 2000 },
+    { press: 'input[aria-label="Home address"]', key: "Enter" },
     { click: ".place-add" },
     { fill: 'input[aria-label="Where did you meet?"]', value: "Café Kranzler", wait: 3000 },
     { click: ".place-picker-results button" },
@@ -617,10 +638,11 @@ export const STATES = [
   // -SHTestContactPhoto), back in the People grid: its card shows the photo, not initials.
   { id: "people-contact-photo", hash: "add_contact", fresh: true, steps: [
     { click: ".manual-entry button" },
-    { upload: 'input[type="file"][aria-label="Take or choose a photo of you two"]', wait: 1000 },
+    { upload: 'input[type="file"][aria-label="Take or choose a photo of you two"]', waitFor: ".contact-image-crop" },
+    { click: 'role=button[name="Use this photo"]' },
     { fill: 'input[placeholder="Name"]', value: "Robin Example" },
-    { fill: 'input[placeholder="Home cities"]', value: "Berlin", wait: 2000 },
-    { press: 'input[placeholder="Home cities"]', key: "Enter" },
+    { fill: 'input[aria-label="Home address"]', value: "Berlin", wait: 2000 },
+    { press: 'input[aria-label="Home address"]', key: "Enter" },
     { click: ".save", wait: 2000 },
     { click: "button[aria-label='Back to people']", wait: 1500 },
     { scroll: "button[aria-label=\"View Robin Example's profile\"]", wait: 1000 },
@@ -965,8 +987,24 @@ STATES.push(
   { id: "post-share-link-active", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     forget: ["socialhub-share-link-warned"], steps: [...createShareLink, confirmShareLink],
     measure: [".post-share-link", ".post-share-qr", ".post-share-active", ".post-share-active .button", ".post-link-icon"] },
-  { id: "post-share-only-author", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
-    click: '#main-content [data-post-id="craft-night"] [data-post-action="share"]', measure: [".post-share", ".post-share-note"] },
+  ...[["event", "crafting", "events"], ["space", "xhain", "spaces"], ["project", "repair-library", "profile"]].map(([kind, id, hash]) => ({
+    id: `share-${kind}`, query: { panel: `${kind}:${id}` }, hash, explicit: true, devices: composerDevices,
+    steps: [{ click: kind === "project" ? '[data-component=ProjectDetail] >> role=button[name="Share"]' : 'role=button[name="Share"]', waitFor: ".share-modal" }],
+    measure: [".share-modal", ".post-share-publish", ".post-share-recipients"],
+  })),
+  { id: "fullscreen-share", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "portrait" },
+    devices: composerDevices, explicit: true, steps: [{ click: 'role=button[name="Share"]', waitFor: ".post-share-qr" }],
+    measure: [...viewerMeasure, ".comment-drawer", ".post-share-link-and-qr", ".post-share-recipients"] },
+  { id: "fullscreen-report", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "portrait" },
+    devices: composerDevices, explicit: true, steps: [{ click: 'role=button[name="Post options"]' }, { click: 'role=menuitem[name="Report post"]', waitFor: ".report-dialog" }],
+    measure: [".report-dialog", ".report-dialog h2"] },
+  { id: "guest-public-map", path: "/dev/preview/pages/PostsPage", query: { chrome: "0", variant: "guest" },
+    devices: composerDevices, explicit: true, steps: [{ click: '[data-post-id="guest-1"] [data-post-action="location"]', waitFor: ".focused-post-marker" }],
+    measure: [".focused-post-marker", ".leaflet-container"] },
+  { id: "guest-public-heading", path: "/dev/preview/pages/PostsPage", query: { chrome: "0", variant: "guest" },
+    devices: composerDevices, explicit: true, measure: [...heading, ".post-location", ".crosspost-status"] },
+  { id: "post-share-mutuals", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    click: '#main-content [data-post-id="craft-night"] [data-post-action="share"]', measure: [".post-share", ".post-share-recipients"] },
   { id: "shared-post-view", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     forget: ["socialhub-share-link-warned"], steps: [...createShareLink, confirmShareLink, { followLink: ".post-share-link input", waitFor: "[data-shared-note]" }],
     // The author's profile, Posts tab, with the shared post pinned at the top (8a85556).
@@ -1222,7 +1260,7 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.followLink ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               // Open the link a field shows in this tab (share links: the key rides in the fragment).
               else if (step.followLink) {
@@ -1231,6 +1269,12 @@ async function main() {
                 await page.evaluate(() => sessionStorage.setItem("apple-reference-keep-storage", "1"));
                 await page.goto(next.href);
               }
+              else if (step.top) await page.evaluate(() => window.scrollTo(0, 0));
+              else if (step.wheel) {
+                await target.hover();
+                await page.mouse.wheel(0, step.deltaY);
+              }
+              else if (step.pinch) await target.dispatchEvent("wheel", { ctrlKey: true, deltaY: 60, bubbles: true, cancelable: true });
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
               else if (step.upload && step.documents) await target.setInputFiles([...documentFiles, svgFile]);
               else if (step.upload && step.generatedPost) await target.setInputFiles(await generatedPostPhoto(page));
@@ -1401,6 +1445,12 @@ STATES.push(
     measure: ["#context-pane", ".context-pane .back", ".hero"] },
   { id: "landscape-chat", hash: "chats", fresh: true, devices: landscapeDevices, click: ".chat-item",
     measure: ["#context-pane", "[data-component=MessageComposer]"] },
+  { id: "landscape-chat-pane-across-tabs", hash: "people", fresh: true,
+    devices: ["iphone-promax-landscape", "ipad-landscape", "mac"],
+    steps: [{ click: 'role=button[name="View Marco\'s profile"]' },
+      { click: 'role=button[name="Message"]', waitFor: "#chat-messages" },
+      { click: 'role=link[name="Posts"]', waitFor: '[data-section="posts"]' }],
+    measure: ["#context-pane", "#chat-messages", "#main-content .post-composer"] },
   { id: "landscape-call", hash: "chats", fresh: true, devices: landscapeDevices,
     click: [".chat-item", "#context-pane >> role=button[name=/voice call/i]"], measure: [".call-screen", ".call-avatar", ".call-controls"] },
   { id: "landscape-post-composer", hash: "posts", fresh: true, devices: landscapeDevices,

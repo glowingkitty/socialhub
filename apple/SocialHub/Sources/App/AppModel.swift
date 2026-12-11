@@ -66,6 +66,7 @@ enum ShellOverlay: Equatable {
 @MainActor
 @Observable
 final class AppModel: DemoStateHolder {
+    @ObservationIgnored var outgoingMessageAnimations: [String: Date] = [:]
     let repository: SocialRepository
     var fixtures: DemoFixtures { repository.fixtures }
 
@@ -201,6 +202,7 @@ final class AppModel: DemoStateHolder {
     /// Live guests without an account: public profiles and posts from the server (web
     /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
     var publicPreview: PublicPreview?
+    var referencedPosts: [String: Post] = [:]
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
     var liveSpaces: [SpaceItem] = []
@@ -411,7 +413,9 @@ final class AppModel: DemoStateHolder {
                          fixtures: repository.loadState().events, to: &next)
         let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
             .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
+        let profileImagesChanged = next.people.map(\.avatar) != state.people.map(\.avatar)
         if next != state { state = next }
+        if profileImagesChanged { scheduleFeedCacheSave() }
         ChatMediaCache.shared.prune(state.conversations)
         scheduleChatListSave()
         // This device was just added to a chat: what failed while it waited is sent now.
@@ -437,7 +441,7 @@ final class AppModel: DemoStateHolder {
     func hasSectionItems(_ section: AppSection) -> Bool {
         switch section {
         case .people: !allPeople.isEmpty || !PrivateMessengers.ownContacts(state.contacts, people: allPeople).isEmpty
-        case .posts: !visiblePosts(filter: .all, audience: .all, searchOverride: "").isEmpty
+        case .posts: !visiblePosts(filter: .all, audience: .all, searchOverride: "").isEmpty || (showsPublicPreview && publicPreview?.posts.isEmpty == false)
         case .events: !state.events.isEmpty
         case .spaces: !state.spaces.isEmpty
         case .chats: !state.conversations.isEmpty
@@ -464,7 +468,13 @@ final class AppModel: DemoStateHolder {
         if direction != 0 { sectionDirection = direction }
     }
 
-    func select(_ next: AppSection) {
+    func select(_ next: AppSection, retainPane: Bool = false) {
+        if retainPane {
+            guard next != section else { return }
+            // The wide tab bar changes the list underneath the current detail and its back stack.
+            let detail = routes.removeValue(forKey: section)
+            routes[next] = detail
+        }
         guard next != section else {
             // Tapping the active tab returns to its list (like the web hash link).
             if !(routes[next] ?? []).isEmpty { routes[next] = [] }
@@ -548,6 +558,15 @@ final class AppModel: DemoStateHolder {
         // `/u/<account id>` (demo `/u/~<id>`): a shared public profile (ProfileShareSheet.swift).
         if let id = PublicProfileShare.personId(url) {
             openProfileLink(id)
+            return
+        }
+        if let item = SharedPostLink.gathering(from: url) {
+            switch item.kind {
+            case "event": openEvent(item.id)
+            case "space": select(.spaces); push(.space(item.id))
+            case "project": push(.project(item.id))
+            default: break
+            }
             return
         }
         if let id = SharedPostLink.postID(from: url) {
