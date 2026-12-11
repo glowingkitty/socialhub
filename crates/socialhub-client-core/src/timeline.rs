@@ -74,6 +74,10 @@ impl<T: Transport> Client<T> {
 
     /// Resolve a reference without loading the entire feed. The server checks its audience.
     pub fn post_get(&mut self, id: &str) -> Result<Value> {
+        anyhow::ensure!(
+            id.len() == 36 && id.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-'),
+            "invalid_opaque_id"
+        );
         let record = self.get(&format!("/posts/{id}"))?;
         let posts = self.open_posts(&json!([record]))?;
         Ok(json!({"posts": posts}))

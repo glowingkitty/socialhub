@@ -253,8 +253,8 @@ export default function PostCard(props: Props) {
                 </button>
               ) : null}
             </span>
-          ) : <span className="post-audience-icon" data-audience={post.audience} role="img"
-            aria-label={AUDIENCE_LABEL[post.audience]} title={AUDIENCE_LABEL[post.audience]}><AudienceIcon kind={post.audience} /></span>}
+          ) : !shared ? <span className="post-audience-icon" data-audience={post.audience} role="img"
+            aria-label={AUDIENCE_LABEL[post.audience]} title={AUDIENCE_LABEL[post.audience]}><AudienceIcon kind={post.audience} /></span> : null}
           </div>
           {post.paidPartnership ? <p className="post-paid-label" data-paid-partnership data-component="PostCard">Paid partnership</p> : null}
           {post.location && !shared ? (
