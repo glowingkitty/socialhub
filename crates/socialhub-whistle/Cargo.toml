@@ -1,0 +1,17 @@
+[package]
+name = "socialhub-whistle"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Rough in-browser speech-to-text for voice messages on the web (Whistle, pure Rust, WASM, lazily loaded; docs/specs/voice-transcription.md \"Web\")."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Pure-Rust port of Cactus Compute's Whistle (Apache-2.0), std only. Not on crates.io: pinned to
+# a commit. Its weights (whistle.cact, Apache-2.0) are fetched by frontend/scripts/fetch-whistle-model.mjs.
+whistle-rust = { git = "https://github.com/larsbrubaker/whistle-rust", rev = "8ade7ab7920183dfa145bf7f04d9685ab6c839d8" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.129"

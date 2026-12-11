@@ -9,9 +9,9 @@
 //!
 //! The boundary is one JSON call: `call(op, args, bytes)`. Ops are listed in [`Session::call`]
 //! and typed on the TypeScript side in `frontend/src/lib/backend/types.ts`.
-use anyhow::{bail, ensure, Context, Result};
-use serde_json::{json, Value};
-use socialhub_client_core::{pairing::Pairing, Client, Journal, Transport};
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
+use socialhub_client_core::{Client, Journal, Transport, pairing::Pairing};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
@@ -28,7 +28,7 @@ fn clean_media(data: &[u8], ai: bool) -> Result<Vec<u8>> {
 /// Sticker parts: pictures are cleaned; WebM animations lose their title, tags and
 /// attachments in place; Telegram's TGS animations (gzip-compressed Lottie) pass as they are.
 fn clean_sticker(data: Vec<u8>) -> Result<Vec<u8>> {
-    use socialhub_client_core::media_meta::{kind, Kind};
+    use socialhub_client_core::media_meta::{Kind, kind};
     match kind(&data) {
         Some(Kind::Jpeg | Kind::Png | Kind::Webp | Kind::Gif) => clean_media(&data, false),
         _ if data.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) => {
@@ -751,6 +751,16 @@ impl<T: Transport + Clone> Session<T> {
                 let id = self.client.contact_set_background(arg(args, "id")?, bytes)?;
                 self.client.contact_show(&id)?
             }
+            "contact_import" => {
+                self.signed_in()?;
+                let photo = bytes.map(|b| clean_media(b, false)).transpose()?;
+                let id = self.client.contact_import_form(
+                    opt(args, "id"),
+                    &args["form"],
+                    photo.as_deref(),
+                )?;
+                self.client.contact_show(&id)?
+            }
             "contact_save" => {
                 self.signed_in()?;
                 let photo = bytes.map(|b| clean_media(b, false)).transpose()?;
@@ -1080,7 +1090,7 @@ impl<T: Transport + Clone> Session<T> {
                         .into_iter()
                         .flatten()
                         // Voice messages add their waveform; files their name, type and size.
-                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"waveform":m["waveform"],"transcript":m["transcript"]}))
+                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"thumbnail":m["kind"] == "file" && !m["file"]["preview"].is_null(),"pages":m["pages"],"waveform":m["waveform"],"transcript":m["transcript"]}))
                         .collect();
                     message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
@@ -1346,18 +1356,20 @@ impl<T: Transport + Clone> Session<T> {
             // Photos and videos (docs/specs/chat-media.md): `media` lists `{handle, kind, width,
             // height, duration?, blur?, filename?}`; each handle was uploaded with `media_begin`
             // (`chat`) and got its `media_preview`/`media_feed`/`media_poster` sizes.
-            // Voice message transcripts the receiver made on their own device (native apps only;
-            // docs/specs/chat-files.md), saved end-to-end encrypted for the account.
+            // Voice message transcripts the receiver made on their own device (docs/specs/
+            // chat-files.md; `rough`: the web's in-browser model, voice-transcription.md "Web"),
+            // saved end-to-end encrypted for the account.
             "chat_transcripts" => self.authed(|c| c.transcripts(arg(args, "id")?))?,
             "chat_transcript_save" => {
                 let index = args["index"].as_u64().context("invalid_transcript")? as usize;
                 self.authed(|c| {
-                    c.save_transcript(
+                    c.save_transcript_as(
                         arg(args, "id")?,
                         arg(args, "message")?,
                         index,
                         arg(args, "text")?,
                         args["language"].as_str(),
+                        args["rough"].as_bool().unwrap_or(false),
                     )
                 })?
             }
@@ -1367,11 +1379,14 @@ impl<T: Transport + Clone> Session<T> {
                 let mut used = vec![];
                 for m in args["media"].as_array().context("invalid_chat_media")? {
                     let handle = m["handle"].as_str().context("unknown_media")?;
-                    let file = self
+                    let mut file = self
                         .pending_media
                         .get(handle)
                         .cloned()
                         .context("unknown_media")?;
+                    if m["kind"] == "image" {
+                        socialhub_client_core::media::attach_drawing(&mut file, &m["drawing"])?;
+                    }
                     // Signed canonical JSON holds integers only: whole pixels, milliseconds.
                     let whole = |v: &Value| v.as_f64().map(|n| n.round().max(1.0) as u64);
                     let duration_ms = m["duration"].as_f64().map(|d| (d * 1000.0).round() as u64);
@@ -1394,7 +1409,7 @@ impl<T: Transport + Clone> Session<T> {
                             item
                         }
                         Some("file") => {
-                            json!({"kind":"file","filename":m["filename"],"mime":m["mime"],"size":file["size"],"file":file})
+                            json!({"kind":"file","filename":m["filename"],"mime":m["mime"],"size":file["size"],"pages":m["pages"],"file":file})
                         }
                         _ => {
                             json!({"kind":m["kind"],"width":whole(&m["width"]),"height":whole(&m["height"]),"duration_ms":duration_ms,"blur":m["blur"],"filename":m["filename"],"file":file})
@@ -1822,6 +1837,13 @@ impl<T: Transport + Clone> Session<T> {
                 })?
             }
             // Posts
+            "post_get" => {
+                let id = arg(args, "id")?;
+                let mut r = self.authed(|c| c.post_get(id))?;
+                self.client.persist()?;
+                strip_media(&mut self.post_media, &mut r);
+                r
+            }
             "feed_page" => {
                 let before = args["before"].as_i64();
                 let limit = args["limit"].as_u64().unwrap_or(30) as u32;
@@ -2088,14 +2110,11 @@ impl<T: Transport + Clone> Session<T> {
                 // Paid partnership label (public: shown by the server; private: in the body).
                 let paid = args["paid_partnership"].as_bool();
                 let mut media = vec![];
-                for h in args["media"].as_array().into_iter().flatten() {
+                for (index, h) in args["media"].as_array().into_iter().flatten().enumerate() {
                     let h = h.as_str().context("unknown_media")?;
-                    media.push(
-                        self.pending_media
-                            .get(h)
-                            .cloned()
-                            .context("unknown_media")?,
-                    );
+                    let mut manifest = self.pending_media.get(h).cloned().context("unknown_media")?;
+                    socialhub_client_core::media::attach_drawing(&mut manifest, &args["drawings"][index])?;
+                    media.push(manifest);
                 }
                 let r = self.authed(|c| {
                     let mut payload = json!({"text":text});
@@ -2582,8 +2601,10 @@ mod offline_tests {
     #[test]
     fn network_read_still_fails_offline_so_the_app_keeps_the_local_one() {
         let mut session = signed_in_offline();
-        assert!(session
-            .call("chat_messages", &json!({"id":"chat","archive":true}), None)
-            .is_err());
+        assert!(
+            session
+                .call("chat_messages", &json!({"id":"chat","archive":true}), None)
+                .is_err()
+        );
     }
 }

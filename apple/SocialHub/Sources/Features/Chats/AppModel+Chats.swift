@@ -39,6 +39,17 @@ extension AppModel {
         state.markRead(id)
     }
 
+    func animateOutgoingMessage(_ id: String) {
+        let now = Date()
+        outgoingMessageAnimations = outgoingMessageAnimations.filter { $0.value > now }
+        outgoingMessageAnimations[id] = now.addingTimeInterval(2)
+    }
+
+    func takeOutgoingMessageAnimation(_ id: String) -> Bool {
+        guard let expiry = outgoingMessageAnimations.removeValue(forKey: id) else { return false }
+        return expiry > Date()
+    }
+
     func sendChatMessage(_ text: String, in conversationId: String, replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil,
                          mentions: [ChatMention] = []) {
         if guest.isLive {
@@ -46,6 +57,7 @@ extension AppModel {
             return
         }
         var message = ChatMessages.make(text: text)
+        animateOutgoingMessage(message.id)
         var details = ChatMessageDetails()
         details.replyTo = replyTo
         details.linkPreview = linkPreview
@@ -55,13 +67,30 @@ extension AppModel {
         state.sendMessage(message, to: conversationId)
     }
 
-    func sendSharedPost(_ url: URL, to conversationIDs: [String]) {
+    func recentShareChats(audience: ItemAudience, authorId: String?, own: Bool) -> [Conversation] {
+        guard !guest.active else { return [] }
+        return ShareRecipients.eligible(state.conversations, audience: audience, own: own,
+                                        author: authorId.flatMap { person($0) }, people: shownPeople,
+                                        fixtureConnections: fixtures.fixtureConnections ?? [])
+    }
+
+    func sendSharedReference(_ url: URL, to conversationIDs: [String]) async -> [String] {
+        if let live = guest.live, live.isSignedIn {
+            var failed: [String] = []
+            for id in conversationIDs {
+                do { try await live.send(url.absoluteString, in: id) }
+                catch { failed.append(id) }
+            }
+            mirrorLive()
+            return failed
+        }
         let sentAt = Date()
         var updated = state
         for id in conversationIDs {
             updated.sendMessage(ChatMessages.make(text: url.absoluteString, at: sentAt), to: id)
         }
         state = updated
+        return []
     }
 
     /// A sticker is its own message; its text ("Sticker: …") is what previews show.
@@ -71,12 +100,15 @@ extension AppModel {
         if guest.isLive, let live = guest.live {
             Task { @MainActor in
                 // In the chat at once; a failure shows "Not sent · Retry" under it (LiveSending.swift).
-                try? await live.sendSticker(sticker, in: conversationId)
+                let id = LiveSession.newMessageId()
+                animateOutgoingMessage(id)
+                try? await live.sendSticker(sticker, in: conversationId, messageId: id)
                 mirrorLive()
             }
             return
         }
         let message = ChatMessages.make(text: ChatMessages.stickerText(sticker), sticker: sticker)
+        animateOutgoingMessage(message.id)
         state.sendMessage(message, to: conversationId)
     }
 
@@ -183,8 +215,10 @@ extension AppModel {
         }
         Task { @MainActor in
             do {
+                let id = LiveSession.newMessageId()
+                animateOutgoingMessage(id)
                 try await live.send(text, in: conversationId, file: attachment, replyTo: replyTo, linkPreview: linkPreview,
-                                    mentions: attachment == nil ? mentions : [])
+                                    mentions: attachment == nil ? mentions : [], messageId: id)
             } catch let error as CoreError where error.raw == CoreError.accountRequired.raw || error.raw == "attachment_too_large" {
                 // Refused before it was shown: say why.
                 notify(CoreErrors.message(error, fallback: "Couldn’t send the message. Try again."))

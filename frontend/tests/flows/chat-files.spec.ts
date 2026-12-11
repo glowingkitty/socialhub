@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { open as openFile } from 'node:fs/promises';
+import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview";
 
 // Marco, 29 Nov 2026 (docs/specs/chat-files.md): voice messages (record, stop, preview, send; a
 // player with the waveform from the sender's device, play/pause, scrubbing, time, speed) and any
@@ -102,7 +103,7 @@ test('voice message in a group chat', async ({ page }) => {
 
 test('any file: icon, name, size, PDF in the viewer, a warning before risky files, the size cap', async ({ page }, info) => {
   await open(page, /^Open conversation with Christopher/);
-  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+  const pdf = Buffer.from(samplePdf());
   await page.getByLabel('Choose an attachment').setInputFiles([
     { name: 'Plan.pdf', mimeType: 'application/pdf', buffer: pdf },
     { name: 'setup.sh', mimeType: 'text/x-sh', buffer: Buffer.from('#!/bin/sh\necho hi\n') },
@@ -113,15 +114,17 @@ test('any file: icon, name, size, PDF in the viewer, a warning before risky file
   const rows = log(page).locator('.cf-file');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('Plan.pdf');
-  await expect(rows.nth(0)).toContainText(/\d+ B/);
-  await expect(rows.nth(0).locator('.cf-icon')).toHaveAttribute('data-kind', 'pdf');
+  await expect(rows.nth(0)).toContainText(/\d+ (?:B|KB)/);
+  await expect(rows.nth(0)).toContainText('2 pages');
+  await expect(rows.nth(0).locator('.cf-document-thumb')).toBeVisible();
   await expect(rows.nth(1)).toContainText('Check before opening');
 
   // A PDF opens in the same full-screen viewer.
   await log(page).getByRole('button', { name: /^Open Plan\.pdf/ }).click();
   const viewer = page.getByRole('dialog', { name: 'Fullscreen chat media' });
-  // The browser's PDF viewer, or (headless browsers have none) a note to use Download.
-  await expect(viewer.locator('iframe[title="Plan.pdf"]').or(viewer.getByText("This browser can't show PDFs"))).toBeVisible();
+  await expect(viewer.getByRole('img', { name: 'Plan.pdf, page 1' })).toBeVisible();
+  await viewer.getByRole('button', { name: 'Next page' }).click();
+  await expect(viewer.getByRole('img', { name: 'Plan.pdf, page 2' })).toBeVisible();
   const pdfDownload = page.waitForEvent('download');
   await viewer.getByRole('button', { name: 'Download' }).click();
   expect((await pdfDownload).suggestedFilename()).toBe('Plan.pdf');

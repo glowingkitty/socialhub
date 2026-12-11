@@ -38,12 +38,8 @@ final class ContactProfileUITests: SocialHubUITestCase {
         name.tap()
         typeText(into: name, "Robin Example\n")
 
-        let cities = app.textFields["home-cities"]
-        waitFor(cities)
-        cities.tap()
-        typeText(into: cities, "Berlin\n")
-        waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove Berlin'")).firstMatch)
-
+        XCTAssertFalse(app.textFields["home-cities"].exists)
+        waitFor(any(app, "contact-name"))
         let addPlace = app.buttons["place-add"]
         waitFor(addPlace)
         addPlace.tap()
@@ -58,7 +54,7 @@ final class ContactProfileUITests: SocialHubUITestCase {
     }
 
     func testSavedContactOpensTheUnifiedProfile() {
-        let app = launch(appearance: "light", extra: ["-SHNoLocation"])
+        let app = launch(appearance: "light", extra: ["-SHNoLocation", "-SHTestHomeAddress"])
         saveContact(app)
 
         // Header: name, "You met at …", then Invite | Message | Met ▾ in that order.
@@ -123,5 +119,34 @@ final class ContactProfileUITests: SocialHubUITestCase {
         waitForExpectations(timeout: 5)
         XCTAssertTrue(app.buttons["profile-tab-About me"].isSelected)
         waitFor(app.buttons["contact-edit"])
+    }
+
+    func testMeetingDateCanKeepOnlyTheYearOrMonthAndYear() {
+        let app = launch(section: "add_contact", extra: ["-SHNoLocation", "-SHTestSpot", "52.5132,13.4537", "-SHTestPlaces"])
+        waitFor(app.buttons["manual-entry"])
+        app.buttons["manual-entry"].tap()
+        let addPlace = app.buttons["place-add"]
+        waitFor(addPlace)
+        addPlace.tap()
+        let placeSearch = app.textFields["place-search"]
+        waitFor(placeSearch)
+        placeSearch.tap()
+        typeText(into: placeSearch, "xHain\n")
+        waitFor(any(app, "place-chosen"))
+        let precision = app.buttons["contact-meeting-precision"]
+        waitFor(precision)
+        precision.tap()
+        app.buttons["Year only"].tap()
+        let year = app.textFields["contact-meeting-year"]
+        year.tap()
+        typeText(into: year, "2024")
+        XCTAssertFalse(app.buttons["contact-meeting-month"].exists)
+        snapshot(app, "\(device)-light-contact-meeting-year-only")
+        precision.tap()
+        app.buttons["Month and year"].tap()
+        app.buttons["contact-meeting-month"].tap()
+        app.buttons["June"].tap()
+        XCTAssertEqual(year.value as? String, "2024")
+        snapshot(app, "\(device)-light-contact-meeting-month-and-year")
     }
 }

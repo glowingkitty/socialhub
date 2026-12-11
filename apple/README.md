@@ -217,6 +217,59 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   media cap chips). Compiled on Linux (`swift build --build-tests`); the Linux runner still crashes
   in test discovery, so not run.
 
+- Contact import. `SignalImportUITests` covers the People entry, the synthetic Contacts review,
+  duplicate detection, and the profile screenshot chooser. `ProfileScreenshotTests` covers
+  suggestion parsing and the relationship state before and after a meeting. Named captures include
+  `contact-import-people`, `device-contacts-review` and `profile-screenshot-import`.
+
+- Design system. `DesignTokensTests` checks palette fallback, appearance values and aliases.
+  `DesignCatalogUITests` covers both appearances on iPhone, iPad and Mac and the report error on
+  iPhone and iPad. Reference states use `design-foundations`, `design-sheet` and `design-sheet-error`.
+
+- Document attachments. `SVGAttachmentTests` checks the static SVG allowlist, canvas limits and
+  thumbnail storage acknowledgements. `ChatFilesUITests.testDocumentPreviewsAndRasterizedSVG`
+  covers PDF, DOCX, XLSX and SVG through the synthetic file-picker seam. Reference states match
+  `chat-document-card`, `chat-document-pdf-page-one`, `chat-document-pdf-page-two`,
+  `chat-document-word`, `chat-document-sheet` and `chat-document-svg`.
+- Parity review from the web reference and native views. The Apple viewer uses the native share
+  sheet and macOS presentation conventions (allowed). Office snapshot layout varies by platform
+  because the web paints a text/cell extract while Apple uses Quick Look Thumbnailing. iPhone,
+  iPad and Mac rendering and thumbnail availability still need simulator/build evidence.
+
+- User-testing fixes. `MeetingDateTests` and `ScrollTopTests` cover partial dates and menu
+  restoration. `PeopleUITests` captures the compact grid, `WideningCirclesUITests` captures the
+  restored controls, `GroupProfilesUITests` captures safety actions in About me, and
+  `ContactPhotoUITests` and `ContactProfileUITests` capture crop and date precision.
+  Apple reference state names match the web runner.
+
+- December 11 user testing: `PeopleTests.testMapCameraSpanStaysWithinWorldBounds`,
+  `PeopleUITests.testMapToggleShowsPeopleMap`,
+  `LandscapeUITests.testWideTabSwitchKeepsOpenChat`,
+  `PostComposerUITests.testScrollingPastThePostInputDismissesTheKeyboardAndKeepsDraft`,
+  `AccountProtectionTests.testPasswordLoginWithEmailCodeSignsInWhenChatRefreshFails`, and
+  `OfflineCacheTests.testTheFeedRestoresSmallAuthorThumbnailsOnlyForItsAccount`.
+  The kit and its tests compile. The build Mac was unreachable for Simulator checks.
+  The web references show the same chat alongside Posts and the feed after scrolling past the
+  input. Allowed differences are MapKit tiles, the native keyboard, and device-local cache storage.
+
+- Sharing and public posts (11 Dec 2026). Kit regression cases in `ProfileTests` and
+  `PublicPreviewTests` cover whole-chat mutual eligibility, hosted and accepted events,
+  and public cross-post permalinks. `PostSharingUITests` covers the fullscreen share and
+  report actions, the eligible mutual chat list, event/project/space share panels, and the guest public heading, grid and
+  map pin. Named screenshots have matching states in `frontend/scripts/apple-reference.mjs`.
+  Code review compared the compact QR/link row, fullscreen drawer and reporting dialog,
+  audience and platform links, and the public list and map with the web reference. Allowed
+  differences are MapKit tiles, the native share sheet, and platform navigation and sizing.
+  Simulator screenshots and the TestFlight app build remain pending.
+
+- Drawing. `DrawingTests` covers the local shape recognizer and vector serialization.
+  `DrawingUITests` covers two post sketches, chat sketch entry, public photo and background
+  annotation, contact and gathering photo editors, and the crop-only private profile photo. `ChatMediaUITests` exercises the shared
+  Draw tab. Named screenshots are `post-sketch-editor`, `chat-sketch-editor`,
+  `chat-media-drawing`, `public-profile-drawing`, `profile-background-drawing`, `contact-crop-drawing`,
+  and `event-cover-drawing`.
+  These match the states registered in `frontend/scripts/apple-reference.mjs`.
+
 - Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
   and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
   The simulator tests measure app memory and scroll deceleration and capture the matching
@@ -709,9 +762,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   scrolls into view (kit `VoicePlayback`, same rule as web `voice-playback.ts`); the transcript's
   first line with Show more (`voice-transcript-more`). Kit: `VoicePlaybackTests`. UI:
   `VoicePlaybackUITests` (autoplay of two consecutive own voice messages; starting one pauses the
-  other; a text in between stops the chain). Parity: the web shows "Open the app to transcribe"
-  under received messages without a transcript; Apple transcribes them instead (allowed: the web
-  never transcribes).
+  other; a text in between stops the chain). Parity: under a received message without a
+  transcript the web offers "Transcribe here" (a rough one made in the browser by Whistle; Marco,
+  7 Dec 2026, docs/specs/voice-transcription.md "Web"); Apple transcribes it on the device instead
+  (allowed: the native app has the better on-device model).
+- Rough web transcripts (11 Dec 2026): a transcript the web saved with `rough` shows "Rough
+  transcript" under it (`voice-transcript-rough`, Watch `watch-voice-transcript-rough`; web
+  `.cf-rough`, reference state `chat-voice-rough`), and `TranscriptLookup.needsFallback` treats it as
+  missing, so this device transcribes the voice message again with Voz and replaces it. Kit:
+  `OnDeviceTranscriptionTests` (rough needs a fallback), `testTranscriptsAreSavedThroughTheCoreAndListedPerChat`
+  (`LiveSession.savedTranscripts` keeps `rough` and the language). Written but unrun (owner rule).
 - About me story (5 Dec 2026, owner request; web `1945ae5`, server/core `d3599ad`): new
   `AboutStoryUITests` (`testPromptCardsAreAddedReorderedEditedAndDeleted`: add three prompt cards,
   Move up / Move down, drag the handle above the first card, edit with the n/250 count, delete,
@@ -3389,6 +3449,43 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
+  and system file and permission pickers are allowed platform differences. Verify the native
+  review layouts and real Contacts authorization on iPhone and iPad simulators. The Apple
+  screenshot crop uses Vision, and the browser uses the existing local YuNet detector when
+  available. Both allow correcting the square crop manually and retain only the selected crop.
+
+- Design system parity review. The hidden native catalog opens with `socialhub://design` and
+  uses the same palette roles, typography scale, fixtures and report states as `/design`. The
+  browser-local editor is an allowed browser-only workflow. Native safe areas, Close and link
+  handling follow platform conventions. Native palette controls and specimen spacing still differ
+  visually, and the native catalog needs a rendered comparison of the named screenshots on the
+  supported Apple platforms.
+- Compare named native screenshots to the web reference on iPhone and iPad simulators. Check
+  in particular Quick Look's DOCX/XLSX thumbnail coverage and document text layout against the
+  browser's bounded text/cell snapshot. The App Store/TestFlight batch builds iOS and macOS.
+- The post attachment pipeline supports rasterized SVG alongside existing photos and videos.
+  PDF and Office attachments in posts need an audience policy and a moderation design before
+  using the post delivery path.
+
+
+- User-testing fixes. Compared the web references for People density, profile safety, contact crop
+  and meeting dates to the corresponding SwiftUI views. Allowed differences are the system photo
+  and exact date/time pickers, MapKit address suggestions and maps, and send haptics.
+  The date precision dropdown uses an inline SwiftUI disclosure. Native rendered parity and
+  the new UI test results remain open until the Apple build and simulator checks are available.
+
+
+- December 11 user testing: compare the new Simulator captures with the web references
+  `landscape-chat-pane-across-tabs`, `post-composer-scrolled`, and `people-map` when the Mac
+  is reachable. The original iOS map exception and new-user login failure still need a native
+  reproduction. The SocialHub voice-call report and its reproduction remain outstanding.
+- Drawing parity. Shared tools, local shape snapping, gesture zoom, the post and chat attachment
+  paths, and the profile photo eligibility rules were checked against the web states. Apple Pencil
+  and system photo pickers are native input differences. The Apple views and Pencil input still
+  need runtime confirmation from the batched build and simulator proof. Persisted vectors support
+  future editing; this change adds no editor for already published attachments.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.

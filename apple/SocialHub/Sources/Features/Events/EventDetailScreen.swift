@@ -102,7 +102,11 @@ struct EventDetailScreen: View {
                 .padding(.bottom, 24)
             if event.listingSource == nil { links(event) }
             information(event)
-            if !model.isFiller(event: event) { actions(event) }
+            if !model.isFiller(event: event) {
+                GatheringShareButton(kind: "event", id: event.id, audience: event.audience ?? .everyone,
+                                     authorId: event.hostId, own: event.own == true || event.hostId == model.state.me.id)
+                actions(event)
+            }
         }
     }
 

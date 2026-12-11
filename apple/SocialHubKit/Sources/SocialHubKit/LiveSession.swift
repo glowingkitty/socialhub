@@ -291,6 +291,7 @@ public final class LiveSession {
     public var signupBackgroundStep = false
     /// After the backgrounds step of a new signup: the optional interests step (step 4 of 4).
     public var signupInterestsStep = false
+    public var signupPeopleStep = false
     /// Own profile backgrounds on this device (accounts only; LiveProfileBackgrounds.swift).
     public internal(set) var ownBackgrounds: [ProfileImageKind: ProfileBackground] = [:]
 
@@ -316,6 +317,7 @@ public final class LiveSession {
     @ObservationIgnored var peerImages: [String: PeerProfileImage] = [:]
     /// Medium and large profile picture sizes by "<person>|<small path>|<size>" (`profileImagePath`).
     @ObservationIgnored var sizedProfileImages: [String: String] = [:]
+    @ObservationIgnored var sizedProfileImageLoads: [String: Task<String?, Never>] = [:]
     /// Public names from message requests by core account id: a stranger's chat keeps it.
     @ObservationIgnored var requestNames: [String: String] = [:]
     @ObservationIgnored var peerImageRefresh: Task<Void, Never>?
@@ -1265,6 +1267,8 @@ public final class LiveSession {
                 item.waveform = m["waveform"].array?.compactMap(\.int)
                 item.transcript = m["transcript"]["text"].string.map { VoiceTranscript(text: $0, lang: m["transcript"]["lang"].string) }
                 item.size = m["size"].int
+                item.thumbnail = m["thumbnail"].bool
+                item.pages = m["pages"].int
                 return item
             }
             return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,
@@ -1450,6 +1454,7 @@ public final class LiveSession {
             entry["duration"] = item.0.duration.map(JSONValue.number) ?? .null
             entry["blur"] = item.blur.map(JSONValue.string) ?? .null
             entry["filename"] = item.filename.map(JSONValue.string) ?? .null
+            if let drawing = item.0.drawing?.encoded { entry["drawing"] = .string(drawing) }
             media.append(.object(entry))
         }
         if !attachments.isEmpty {
@@ -1506,6 +1511,9 @@ public final class LiveSession {
             let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true)], bytes: item.data)
             guard let handle = begun["handle"].text else { throw CoreError("unknown_media") }
             handles.append(handle)
+            if let thumbnail = item.thumbnail {
+                _ = try await call("media_preview", ["handle": .string(handle)], bytes: thumbnail)
+            }
             var done = 0
             var attempts = 0
             while true {
@@ -1542,9 +1550,16 @@ public final class LiveSession {
 
     /// This account's transcripts of a chat: `"<message id>/<index>" → text` (docs/specs/chat-files.md).
     public func transcripts(_ chatId: String) async throws -> [String: String] {
+        try await savedTranscripts(chatId).mapValues(\.text)
+    }
+    /// This account's saved transcripts of a chat with their language and `rough` mark.
+    public func savedTranscripts(_ chatId: String) async throws -> [String: VoiceTranscript] {
         let all = try await call("chat_transcripts", ["id": .string(chatId)])
-        var out: [String: String] = [:]
-        for (key, value) in all.object ?? [:] { if let text = value["text"].text { out[key] = text } }
+        var out: [String: VoiceTranscript] = [:]
+        for (key, value) in all.object ?? [:] {
+            guard let text = value["text"].text else { continue }
+            out[key] = VoiceTranscript(text: text, lang: value["language"].text, rough: value["rough"] == .bool(true) ? true : nil)
+        }
         return out
     }
     /// Saves the receiver's own transcript, end-to-end encrypted for the account.

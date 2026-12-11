@@ -53,7 +53,7 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
     lines (joins, renames) and call history lines don't. Pausing by hand stops the chain.
   - Under each voice message the first line of its transcript, cut with "…", and "Show more"
     (expands the whole transcript; "Show less") when there is more than one line. Without a
-    transcript the web says "Open the app to transcribe" under received voice messages.
+    transcript the web offers "Transcribe here" (a rough one made in the browser, voice-transcription.md "Web") under received voice messages.
 - **Guests**: voice messages count as files; guests receive and play them but can't send any
   (the microphone shows "Create an account to send files", like the attach button; the core and
   the server refuse a guest's upload).
@@ -107,9 +107,21 @@ Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
 - The server can't scan encrypted files, so nothing is blocked by type. Instead the apps **warn
   before opening** apps, scripts, installers, web pages and macro documents, and archives that may
   hold them ("Open this file?", Cancel / Download anyway).
-- The bubble shows an icon for the type, the name, the size and Download (Apple: Save or share).
-  PDFs open in the full-screen viewer (web: the browser's PDF viewer in the media viewer; Apple:
-  Quick Look, the system viewer); images and videos are sent as photos and videos.
+- PDFs open in-app. The web uses a bundled PDF.js worker rather than the browser's iframe
+  plugin. Apple uses PDFKit. Both provide page navigation and a Download or Save/share action.
+- The sending device can generate a first-page JPEG and page count. PDF previews are rendered
+  from the first page. On web, DOCX and PPTX previews paint document text and XLSX/CSV previews
+  paint worksheet cells in a static snapshot. On Apple, Quick Look Thumbnailing renders supported
+  documents. A clean file card with the name, size and type icon covers unsupported, larger than
+  20 MiB, damaged and locked files. The original size limit is still 100 MiB.
+- Chat thumbnails are uploaded as their own encrypted media object and referenced inside the
+  encrypted message. The receiver can fetch the thumbnail before requesting the full document.
+  The title shown is the chosen filename. Embedded title and author fields are never copied to
+  the message. Audio and legacy file messages keep working without a thumbnail.
+- SVG attachments go through a static drawing allowlist. Scripts, event handlers, external
+  resources, embedded HTML, XML declarations for external entities, and animation are excluded.
+  The sanitized drawing is decoded off the page and sent as a raster image in Chats and Posts.
+  Older SVG files stay behind the existing download warning.
 
 ## Metadata
 
@@ -179,8 +191,9 @@ unencrypted.
   there next time and on the account's other devices and the web; guests keep theirs on the
   device. Core: `save_transcript`/`transcripts`, web-core ops `chat_transcript_save`/`chat_transcripts`.
 - **Your own** voice messages show the transcript you sent.
-- The web never transcribes: browsers' speech recognition sends audio to Google or Apple. It shows
-  the sender's or a saved transcript; without one, "Open the app to transcribe".
+- The web never uses browsers' speech recognition (it sends audio to Google or Apple). It shows the
+  sender's or a saved transcript; without one, "Transcribe here" makes a rough one with Whistle inside
+  the browser, marked "Rough transcript" (voice-transcription.md "Web"; Marco, 7 Dec 2026).
 
 ## Tests
 - Metadata: `crates/socialhub-media-meta/src/files_tests.rs` builds one file per format in code

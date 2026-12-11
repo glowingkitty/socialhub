@@ -67,6 +67,7 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
     return [...new Uint8Array(await blob.arrayBuffer())];
   }));
   await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await page.getByRole('button', { name: 'Use this photo' }).click();
   await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
   await form.getByLabel('Name', { exact: true }).fill(NAME);
   const address = form.getByRole('group', { name: /Home address/ });
@@ -112,6 +113,7 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
   const save = edit.getByRole('button', { name: 'Save contact' });
   await expect(save).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new Event('release-contact-photo-decode')));
+  await page.getByRole('button', { name: 'Use this photo' }).click();
   await save.click();
   const portrait = page.getByRole('region', { name: 'Contact details' }).getByRole('img', { name: `Photo of ${NAME}` });
   await expect(portrait).toHaveAttribute('src', /^blob:/);
@@ -129,9 +131,18 @@ test('portrait-reveal and background card styles both show the contact photo', a
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   const form = page.getByRole('region', { name: 'Enter a contact' });
   await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('photo of us', { width: 300 }) });
-  await form.getByLabel('Name', { exact: true }).fill(NAME);
+  const crop = page.getByRole('dialog', { name: 'Crop photo' });
+  await crop.getByRole('button', { name: 'Use this photo' }).click();
+  await expect(crop).toHaveCount(0);
+  await expect(form.getByRole('img', { name: 'Contact photo', exact: true })).toBeVisible();
+  const name = form.getByLabel('Name', { exact: true });
+  await name.fill(NAME);
+  await expect(name).toHaveValue(NAME);
   await form.getByRole('button', { name: 'Save contact' }).click();
-  await page.getByRole('region', { name: 'Contact details' }).getByRole('button', { name: 'Back to people', exact: true }).click();
+  const details = page.getByRole('region', { name: 'Contact details' });
+  await expect(details.getByRole('img', { name: `Photo of ${NAME}` })).toHaveAttribute('src', /^blob:/);
+  await page.goto('/#people');
+  await expect(details).toHaveCount(0);
   const card = page.getByRole('button', { name: `View ${NAME}'s profile` }).first();
   for (const style of ['portrait', 'background']) {
     await page.evaluate((value) => {
@@ -149,4 +160,24 @@ test('portrait-reveal and background card styles both show the contact photo', a
     if (style === 'portrait') await expect(card).toHaveClass(/\bportrait-reveal\b/);
     else await expect(card).not.toHaveClass(/\bportrait-reveal\b/);
   }
+});
+
+test('the initials avatar opens the file chooser and saves only the crop', async ({ page }) => {
+  await page.goto('/#add_contact');
+  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  await form.getByLabel('Name', { exact: true }).fill(NAME);
+  await form.getByRole('button', { name: 'Save contact' }).click();
+  const details = page.getByRole('region', { name: 'Contact details' });
+  await expect(details.getByRole('heading', { name: NAME })).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await details.getByRole('button', { name: 'Change profile pictures' }).click();
+  await (await chooser).setFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('portrait', { width: 300 }) });
+  const crop = page.getByRole('dialog', { name: 'Crop photo' });
+  await expect(crop.getByRole('slider', { name: 'Crop contact photo zoom' })).toBeVisible();
+  await crop.getByRole('slider', { name: 'Crop contact photo zoom' }).fill('200');
+  await crop.getByRole('button', { name: 'Use this photo' }).click();
+  const photo = details.getByRole('img', { name: `Photo of ${NAME}` });
+  await expect(photo).toHaveAttribute('src', /^blob:/);
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([150, 150]);
 });

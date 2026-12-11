@@ -6,6 +6,19 @@ import XCTest
 @testable import SocialHubKit
 
 final class PeopleTests: XCTestCase {
+    func testMapCameraSpanStaysWithinWorldBounds() throws {
+        let wide = try XCTUnwrap(PeopleMapClusters.cameraSpan(latitude: 200, longitude: 640))
+        XCTAssertEqual(wide.latitude, 170)
+        XCTAssertEqual(wide.longitude, 360)
+        let pole = try XCTUnwrap(PeopleMapClusters.cameraSpan(latitude: 0, longitude: 0.02))
+        XCTAssertGreaterThan(pole.latitude, 0)
+        XCTAssertEqual(pole.longitude, 0.02)
+        XCTAssertNil(PeopleMapClusters.cameraSpan(latitude: .nan, longitude: 10))
+        XCTAssertNil(PeopleMapClusters.cameraSpan(latitude: 10, longitude: .infinity))
+        XCTAssertEqual(PeopleMapClusters.zoom(longitudeDelta: .infinity, width: 390), 11)
+        XCTAssertEqual(PeopleMapClusters.zoom(longitudeDelta: 0, width: 390), 11)
+    }
+
     private func build(_ fixtures: DemoFixtures, contacts: [SavedContact] = [], query: PeopleDirectory.Query = .init()) -> PeopleDirectory.Result {
         let ids = Set(fixtures.people.map(\.id))
         let available = fixtures.people + fixtures.population.prefix(72).filter { !ids.contains($0.id) }

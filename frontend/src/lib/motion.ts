@@ -1,10 +1,13 @@
 /** Page transitions: ease-in-out (speeds up, then slows down), transform/opacity only. */
-export const easeInOut = "cubic-bezier(0.65, 0, 0.35, 1)";
-/** Continuing a finger movement: decelerate without overshoot. */
-export const easeOut = "cubic-bezier(0.22, 1, 0.36, 1)";
-export const pageDuration = 360;
-export const smallDuration = 220;
-export const fadeDuration = 200;
+import source from "./design/tokens.json";
+const { motion } = source.tokens;
+export const easeInOut = `cubic-bezier(${motion["ease-in-out"].value.join(", ")})`;
+export const easeOut = `cubic-bezier(${motion["ease-out"].value.join(", ")})`;
+export const pageDuration = motion["duration-page"].value;
+export const smallDuration = motion["duration-small"].value;
+export const fadeDuration = motion["duration-fade"].value;
+export const sectionDuration = motion["duration-section"].value;
+export const sectionShift = motion["section-shift"].value;
 /** Contextual pane and the list narrowing beside it move together as one page transition. */
 export const panelDuration = pageDuration;
 

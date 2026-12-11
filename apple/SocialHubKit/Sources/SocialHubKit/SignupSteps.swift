@@ -21,11 +21,12 @@ public enum SignupStep: String, CaseIterable, Sendable {
     case publicPhoto = "public"
     case background
     case interests
+    case people
 }
 
 public enum SignupSteps {
     /// The one place that orders the steps.
-    public static let order: [SignupStep] = [.account, .privateProfile, .publicPhoto, .background, .interests]
+    public static let order: [SignupStep] = [.account, .privateProfile, .publicPhoto, .background, .interests, .people]
 
     /// The step after `step`, or nil when signup is finished.
     public static func next(after step: SignupStep) -> SignupStep? {

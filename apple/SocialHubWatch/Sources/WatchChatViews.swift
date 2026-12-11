@@ -207,7 +207,7 @@ struct MessageBubble: View {
                     if entry.item.kind == .audio {
                         VoiceBubble(item: entry.item, index: entry.index, message: message, chatId: chatId)
                         if let transcript = TranscriptLookup.transcript(message: message, index: entry.index, saved: model.transcripts[chatId] ?? [:]) {
-                            WatchVoiceTranscript(text: transcript.text)
+                            WatchVoiceTranscript(text: transcript.text, rough: transcript.isRough)
                         }
                     } else {
                         Label(entry.item.filename ?? "File", systemImage: "doc.fill").font(WatchFont.lexend(12, .medium)).lineLimit(1)
@@ -927,6 +927,8 @@ struct SearchScreen: View {
 /// (Marco, 7 Dec 2026; app `VoiceMessageView.transcript`, web `Transcript` in ChatFiles.tsx).
 struct WatchVoiceTranscript: View {
     let text: String
+    /// Made in a browser (docs/specs/voice-transcription.md "Web"): marked like on the phone.
+    var rough = false
     @State private var showAll = false
     @State private var shownHeight: CGFloat = 0
     @State private var fullHeight: CGFloat = 0
@@ -949,6 +951,10 @@ struct WatchVoiceTranscript: View {
                     .buttonStyle(.plain)
                     .font(WatchFont.lexend(12, .bold)).foregroundStyle(WatchColor.accent)
                     .accessibilityIdentifier("watch-voice-transcript-more")
+            }
+            if rough {
+                Text(VoiceTranscript.roughLabel).font(WatchFont.lexend(10)).italic().foregroundStyle(WatchColor.muted)
+                    .accessibilityIdentifier("watch-voice-transcript-rough")
             }
         }
     }

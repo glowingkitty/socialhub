@@ -58,4 +58,42 @@ final class ChatFilesUITests: SocialHubUITestCase {
         waitFor(app.alerts["Open this file?"])
         app.alerts["Open this file?"].buttons["Cancel"].tap()
     }
+    func testDocumentPreviewsAndRasterizedSVG() {
+        let app = launch(section: "chats", extra: ["-SHTestDocumentAttachments"])
+        app.buttons["chat-christopher"].tap()
+        app.buttons["attach-file"].tap()
+        waitFor(app.buttons["attach-other-file"])
+        app.buttons["attach-other-file"].tap()
+
+        let composer = app.descendants(matching: .any)["chat-media-composer"]
+        waitFor(composer, timeout: 30)
+        composer.buttons["Send"].tap()
+        let pdf = app.buttons["Open Workshop plan.pdf"]
+        waitFor(pdf, timeout: 30)
+        waitFor(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "2 pages")).firstMatch)
+        snapshot(app, "chat-document-card")
+
+        pdf.tap()
+        let first = app.images["chat-document-page"]
+        waitFor(first)
+        XCTAssertEqual(first.label, "Workshop plan.pdf, page 1")
+        snapshot(app, "chat-document-pdf-page-one")
+        app.buttons["Next page"].tap()
+        XCTAssertTrue(NSPredicate(format: "label ENDSWITH %@", "page 2").evaluate(with: first))
+        waitFor(app.buttons["Save or share"])
+        snapshot(app, "chat-document-pdf-page-two")
+        app.buttons["Close fullscreen media"].tap()
+
+        for (name, state) in [("Workshop agenda.docx", "chat-document-word"), ("Workshop supplies.xlsx", "chat-document-sheet")] {
+            app.buttons["Open \(name)"].tap()
+            waitFor(app.images["Preview of \(name)"])
+            snapshot(app, state)
+            app.buttons["Close fullscreen media"].tap()
+        }
+        let photo = app.buttons["chat-media-tile-0"].firstMatch
+        waitFor(photo)
+        photo.tap()
+        snapshot(app, "chat-document-svg")
+    }
+
 }

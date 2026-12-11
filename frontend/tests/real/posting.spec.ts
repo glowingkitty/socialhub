@@ -82,7 +82,8 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
   const alice = account('poster');
   const bob = account('metfriend');
   const carol = account('closefriend');
-  const contexts = [await browser.newContext(), await browser.newContext()];
+  const video = process.env.SOCIALHUB_EXPORT_PROOF === '1' ? { dir: info.outputPath('recipient-video'), size: { width: 1440, height: 900 } } : undefined;
+  const contexts = [await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: video }), await browser.newContext()];
   try {
     const [b, c] = await Promise.all(contexts.map((context) => context.newPage()));
     await signUp(page, alice);
@@ -115,6 +116,12 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(article(b, metText)).toBeVisible();
     await expect(article(b, metText).locator('img.post-media')).toHaveAttribute('src', /^blob:/);
     await expect(article(b, closeText)).toHaveCount(0);
+    await article(b, metText).getByRole('button', { name: 'Share', exact: true }).click();
+    const sharing = article(b, metText).getByRole('region', { name: 'Share post' });
+    await expect(sharing).toContainText('No eligible recent chats are available.');
+    await expect(sharing.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
+    await b.screenshot({ path: info.outputPath('met-friend-sharing.png'), scale: 'css' });
+    await article(b, metText).getByRole('button', { name: 'Share', exact: true }).click();
     await c.goto('/#posts');
     await expect(article(c, metText)).toBeVisible();
     await expect(article(c, closeText)).toBeVisible();
@@ -201,7 +208,9 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
 
-    await article(b, metText).getByRole('button', { name: 'Post options' }).click();
+    await article(b, metText).getByRole('button', { name: /Open photo fullscreen/ }).click();
+    const fullscreen = b.getByRole('dialog', { name: 'Fullscreen post media' });
+    await fullscreen.getByRole('button', { name: 'Post options' }).click();
     await b.getByRole('menuitem', { name: 'Report post' }).click();
     const report = b.getByRole('dialog', { name: 'Report post' });
     await expect(report).toContainText('end-to-end encrypted');
@@ -210,14 +219,19 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await b.screenshot({ path: info.outputPath('report-dialog.png'), scale: 'css' });
     // Picking the category sends the report; the answer comes back at once.
     await report.getByRole('button', { name: 'Spam or ads' }).click();
-    const reportBody = (await sent).postDataJSON();
+    const request = await sent;
+    const reportBody = request.postDataJSON();
     expect(reportBody.evidence.post_key).toBeTruthy(); // only this post's key is disclosed
     expect(reportBody.category).toBe('spam');
-    await expect(report.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeVisible();
+    expect((await request.response())?.ok()).toBe(true);
+    await expect(report.getByRole('heading', { name: /This post doesn’t break the community guidelines|We’ll have a person look at it/ })).toBeVisible();
+    await b.screenshot({ path: info.outputPath('fullscreen-report-accepted.png'), scale: 'css' });
     await report.getByRole('button', { name: 'Hide this post' }).click();
+    await expect(report.getByRole('button', { name: 'Post hidden', exact: true })).toBeDisabled();
     await report.getByRole('button', { name: 'Done' }).click();
+    await expect(fullscreen).toHaveCount(0);
     await expect(article(b, metText)).toHaveCount(0);
-    captions.endStep('Bob reports the post: his device discloses only that post’s key, gets the answer at once and hides it.');
+    captions.endStep('Bob reports from fullscreen, gets the result, and hides the post. His device sends only the key for this post.');
 
     await captions.save();
   } finally {

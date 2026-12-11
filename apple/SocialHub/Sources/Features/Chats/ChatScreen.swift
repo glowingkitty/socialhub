@@ -710,7 +710,7 @@ struct ChatMessageLog: View {
                                 .padding(.vertical, 3.2)
                                 .blur(radius: focusedMessage == nil || focusedMessage == message.id ? 0 : 7)
                                 .accessibilityHidden(focusedMessage != nil && focusedMessage != message.id)
-                                .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                                .transition(message.authorId == "me" ? .identity : reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
                     }
                     if notice != nil && firstAfterNotice == nil { voiceTranscriptionNote }
@@ -721,7 +721,6 @@ struct ChatMessageLog: View {
             }
             // No scroll-hide in a chat (AppRoute.allowsScrollChrome); movement still restarts the
             // shell's idle timer like every scroller.
-            .collapsesViewOptions(onCollapse: nil)
             .defaultScrollAnchor(.top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .onChange(of: jumpCount) { _, _ in
@@ -840,6 +839,7 @@ struct ChatMessageLog: View {
                               expire: { expireMedia(message.id) },
                               onAuthor: groupSender ? { openAuthor(message.authorId) } : nil,
                               onMention: { openMention($0) })
+                    .modifier(OutgoingMessageMotion(id: message.id))
                     .allowsHitTesting(selection == nil)
                 if !own { selectionCheck(message) }
             }
@@ -964,6 +964,26 @@ func chatSenderColors(_ chat: Conversation) -> [String: Int] {
     return ChatMessages.senderColorSlots((chat.personIds + authors).filter { $0 != "me" })
 }
 
+private struct OutgoingMessageMotion: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
+    let id: String
+    @State private var trigger = false
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: 1.0, trigger: trigger) { bubble, scale in
+                bubble.scaleEffect(scale, anchor: .bottomTrailing)
+            } keyframes: { _ in
+                MoveKeyframe(0.94)
+                CubicKeyframe(1.0, duration: 0.21)
+            }
+            .task(id: id) {
+                if model.takeOutgoingMessageAnimation(id), !reduced { trigger.toggle() }
+            }
+    }
+}
+
 struct ChatSenderAvatar: View {
     let person: Person?
     let id: String
@@ -1009,7 +1029,7 @@ struct MessageBubble: View {
                 if let mention = mentions.first(where: { Self.mentionURL($0) == url }) { onMention?(mention) }
                 return .handled
             }
-            guard SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil
+            guard SharedPostLink.postID(from: url) != nil || SharedPostLink.gathering(from: url) != nil || ShareLinks.target(url) != nil
                     || PublicProfileShare.personId(url) != nil else { return .systemAction }
             model.openPostURL(url)
             return .handled
@@ -1094,7 +1114,7 @@ struct MessageBubble: View {
             } else if let attachment = message.attachment {
                 GridRow {
                     Text(message.text.isEmpty ? "File: \(attachment)" : "\(message.text)\nFile: \(attachment)")
-                        .font(.lexend(16)).foregroundStyle(theme.ink)
+                        .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
                 }
             } else if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
 
@@ -1103,7 +1123,7 @@ struct MessageBubble: View {
                         ChatLinkCard(url: linkAddress, preview: message.details?.linkPreview)
                     } else {
                         Text(messageText)
-                            .font(.lexend(16))
+                            .font(.lexend(DesignTokens.fontBody))
                             .lineSpacing(2.4)
                             .foregroundStyle(theme.ink)
                             .tint(theme.ink)
@@ -1134,7 +1154,7 @@ struct MessageBubble: View {
             }
         }
         .padding(.top, 10.4)
-        .padding(.horizontal, 12.8)
+        .padding(.horizontal, DesignTokens.bubblePaddingInline)
         .padding(.bottom, 5.6)
         .background(bubbleShape.fill(own ? theme.accentSoft : theme.surface))
         .shadow(color: theme.ink.opacity(0.08), radius: 0.5, x: 0, y: 1)
@@ -1208,8 +1228,8 @@ struct MessageBubble: View {
     }
 
     private var bubbleShape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: own ? 16 : 3.2,
-                               bottomTrailingRadius: own ? 3.2 : 16, topTrailingRadius: 16, style: .continuous)
+        UnevenRoundedRectangle(topLeadingRadius: DesignTokens.radiusBubble, bottomLeadingRadius: own ? DesignTokens.radiusBubble : DesignTokens.radiusBubbleTail,
+                               bottomTrailingRadius: own ? DesignTokens.radiusBubbleTail : DesignTokens.radiusBubble, topTrailingRadius: DesignTokens.radiusBubble, style: .continuous)
     }
 
     private func stickerView(_ sticker: MessageSticker) -> some View {

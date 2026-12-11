@@ -25,6 +25,10 @@ export function placeholderAvatar(name: string) {
 }
 
 /** Person-shaped card data so contacts reuse ProfileCard. */
+export function importedWithoutMeeting(contact: SavedContact) {
+  return !!(contact.notMet || contact.importSource) && !contact.meetingPlace;
+}
+
 export function contactPerson(contact: SavedContact): Person {
   const name = contactDisplayName(contact);
   const photo = photoUrl(contact.photoId);
@@ -38,7 +42,7 @@ export function contactPerson(contact: SavedContact): Person {
     about: "",
     avatar: photo ?? placeholderAvatar(name),
     cover: photoUrl(contact.backgroundId) ?? "",
-    connected: true,
+    connected: !importedWithoutMeeting(contact),
     following: false,
     mutual: 0,
     interests: [],

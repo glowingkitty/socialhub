@@ -174,7 +174,7 @@ public enum PeopleDirectory {
         return Person(id: "\(contactPrefix)\(contact.id)", name: name, handle: handle,
                       location: city ?? contact.meetingPlace?.city ?? "", tagline: tagline, about: "",
                       avatar: ContactBook.photoPath(contact.photoId), cover: ContactBook.photoPath(contact.backgroundId),
-                      connected: true, following: false, mutual: 0, interests: [],
+                      connected: !ContactBook.importedWithoutMeeting(contact), following: false, mutual: 0, interests: [],
                       currentCity: known, homeCity: city, country: nil, closeFriend: contact.closeFriend == true,
                       privateName: nil, contacts: nil, homeAddress: nil, meetingPlace: nil)
     }
@@ -329,10 +329,11 @@ public enum PeopleDirectory {
                 && Interests.matches(Interests.keys(of: person, met: CircleOrder.isMet(person)), query.interests)
                 && matchesSearch(search, person: person)
         }
-        // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
+        // Imports appear in All until a meeting is recorded.
         let contactsShown = (query.filter == .all || query.filter == .met) && query.interests.isEmpty
         // Private records linked to a SocialHub profile show on that person, not as their own card.
         let contactMatches: [SavedContact] = contactsShown ? PrivateMessengers.ownContacts(contacts, people: available + connections).filter { contact in
+            if query.filter == .met && ContactBook.importedWithoutMeeting(contact) { return false }
             let found = contactCities(contact)
             return SearchText.matches(search, displayName(contact), found.home.joined(separator: " "), found.met, contact.meetingPlace?.name)
         } : []
@@ -390,6 +391,13 @@ public enum PeopleDirectory {
 }
 
 public enum PeopleMapClusters {
+    /// Camera math can exceed the world bounds when the pins are far apart or the viewport
+    /// becomes very small during a transition. MapKit requires finite, positive spans.
+    public static func cameraSpan(latitude: Double, longitude: Double) -> (latitude: Double, longitude: Double)? {
+        guard latitude.isFinite, longitude.isFinite, latitude >= 0, longitude >= 0 else { return nil }
+        return (min(170, max(0.000001, latitude)), min(360, max(0.000001, longitude)))
+    }
+
     public struct Cluster: Identifiable, Hashable, Sendable {
         public var pins: [PeopleMapPin]
         public var latitude: Double
@@ -414,8 +422,9 @@ public enum PeopleMapClusters {
 
     /// Leaflet-style zoom for a visible longitude span across `width` points.
     public static func zoom(longitudeDelta: Double, width: Double) -> Double {
-        guard longitudeDelta > 0, width > 0 else { return 11 }
-        return log2(width * 360 / (256 * longitudeDelta))
+        guard longitudeDelta.isFinite, width.isFinite, longitudeDelta > 0, width > 0 else { return 11 }
+        let zoom = log2(width * 360 / (256 * longitudeDelta))
+        return zoom.isFinite ? min(20, max(0, zoom)) : 11
     }
 
     /// Longitude span that shows `zoom` across `width` points.
@@ -449,7 +458,7 @@ public enum PeopleMapClusters {
 
     /// The zoom at which a cluster first splits (web `getClusterExpansionZoom`), capped at 18.
     public static func expansionZoom(_ cluster: Cluster, from zoom: Double) -> Double {
-        var level = zoom.rounded() + 1
+        var level = zoom.isFinite ? max(0, zoom.rounded() + 1) : 11
         while level <= maxZoom {
             if clusters(cluster.pins, zoom: level).count > 1 { return level }
             level += 1

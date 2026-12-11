@@ -1,0 +1,19 @@
+.contact-image-crop {
+  width: min(94vw, 30rem);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 1rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-radius: 1rem;
+}
+.contact-image-crop h2 { margin: 0 0 .75rem; }
+.contact-image-crop::backdrop { background: #0009; }
+.contact-image-crop-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: 1rem;
+}

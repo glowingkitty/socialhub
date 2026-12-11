@@ -52,6 +52,8 @@ import { fillerPosts } from "#lib/demo-filler";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
 import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
 import { ConfirmSheet } from "#lib/components/ProfileHeader";
+import ContactImageCrop from "#lib/components/ContactImageCrop";
+import { ImageFileInput } from "#lib/components/ImageUpload";
 import ReportDialog from "#lib/components/ReportDialog";
 import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
 import ProfilePosts from "#lib/components/ProfilePosts";
@@ -80,6 +82,7 @@ import ProfileMediaSheet, { type ProfileMediaKind } from "#lib/components/Profil
 import InterestChips from "#lib/components/InterestChips";
 import InterestPicker from "#lib/components/InterestPicker";
 import InterestsEditor from "#lib/components/InterestsEditor";
+import { ContactImportFlow } from "./SignalImportPage";
 import ProfileInterestsStep from "#lib/components/ProfileInterestsStep";
 import { ownInterests, ownMatchKeys, splitInterests, visibleInterests, type OwnInterest } from "#lib/interests";
 import ProfileNamesForm from "#lib/components/ProfileNamesForm";
@@ -144,6 +147,7 @@ export default function ProfilePage({
     signupEmail: "",
     /** Demo signup: the optional interests step after the profile is created. */
     signupInterests: false,
+    signupPeople: false,
     // Close-friend changes re-render (a preview's contact is a plain object).
     closeFriendTick: 0,
     closeFriendNote: "",
@@ -196,6 +200,19 @@ export default function ProfilePage({
   const otherPerson = !own && !contact && !guestSample && !person.dummy;
   const guestPerson = otherPerson && !!person.guest;
   const blocked = otherPerson && isBlocked(person.id);
+  const safetyActions = otherPerson ? (
+    <div className="sc-profilepage profile-safety">
+      {blocked ? (
+        <button type="button" className="text-button" onClick={() => void unblockPerson(person.id).then(
+          () => notify(`${person.name.split(" ")[0]} is unblocked.`),
+          (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")))}>Unblock</button>
+      ) : (
+        <button type="button" className="text-button danger" onClick={() => (state.blockAsk = true)}>Block</button>
+      )}
+      <span aria-hidden="true">·</span>
+      <button type="button" className="text-button" onClick={() => (state.reporting = true)}>Report</button>
+    </div>
+  ) : null;
   /** You share a group with them right now (it vouches for a one-to-one chat with a guest). */
   const sharesGroup = demo.conversations.some((chat) => !!chat.group && chat.personIds.includes(person.id));
   const aboutText = (connectedView ? person.privateAbout || person.publicAbout || person.about : aboutPerson.publicAbout || (person.publicDirectory || own ? "" : person.about)) ?? "";
@@ -228,6 +245,8 @@ export default function ProfilePage({
     project.memberIds.includes(personId),
   );
 
+  const contactPhotoInput = useRef<HTMLInputElement>(null);
+  const [contactPhotoFile, setContactPhotoFile] = useState<File>();
   const mediaContact = contact ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
   // Signed-up accounts (tests may stand in for them: backend/test-profile-media.ts).
   const ownMediaEditable = (REAL_BACKEND || testProfileMediaEnabled()) && own && !publicProfile && !contact && backend().profileImages?.available();
@@ -308,9 +327,10 @@ export default function ProfilePage({
 
   const realEvents = REAL_BACKEND && !guestSample;
   const personEvents = demo.events.filter((event) => {
-    if (realEvents && (event.dummy || !event.body)) return false;
-    return own && realEvents && !publicProfile ||
-      event.attendees.includes(person.id) || event.hostId === person.id || (own && event.going);
+    if ((realEvents && (event.dummy || !event.body)) || (publicProfile && event.audience !== "public")) return false;
+    return event.hostId === person.id || (own
+      ? event.going && event.rsvp?.approval !== "pending" && event.rsvp?.approval !== "declined"
+      : event.attendees.includes(person.id) || event.rsvp?.connectionsGoing.some(({ id }) => id === person.id));
   });
 
   function follow() {
@@ -524,6 +544,10 @@ export default function ProfilePage({
           } : undefined}
           onMetAt={showMetHere}
           onEditPicture={mediaContact || ownMediaEditable || displayPerson.avatar ? (origin) => {
+            if (mediaContact && !mediaContact.photoId) {
+              contactPhotoInput.current?.click();
+              return;
+            }
             pictureOrigin.current = origin;
             state.mediaSheet = "picture";
           } : undefined}
@@ -531,6 +555,13 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
+        {mediaContact && !mediaContact.photoId ? <ImageFileInput hidden ref={contactPhotoInput} label="Upload contact profile picture" onChoose={setContactPhotoFile} /> : null}
+        {mediaContact && contactPhotoFile ? <ContactImageCrop file={contactPhotoFile} shape="picture"
+          onCancel={() => setContactPhotoFile(undefined)}
+          onSave={async (photo) => {
+            await backend().contacts.save({ ...draftFromContact(mediaContact), photo, photoId: undefined }, mediaContact.id);
+            setContactPhotoFile(undefined);
+          }} /> : null}
         {viaLink && guestAccount && !hasLocalProfile() ? (
           <p className="get-socialhub-hint">
             New here? <button type="button" className="button outline" onClick={() => guestAccount("signup")}>Get SocialHub</button>
@@ -538,20 +569,9 @@ export default function ProfilePage({
         ) : null}
         {guestPerson ? (
           <div className="sc-profilepage page-content narrow guest-card" data-guest-card>
+            <h2>About me</h2>
             <p>{displayPerson.name} joined without an account. Guests can send text and stickers, not photos or files, and have no public profile.</p>
-          </div>
-        ) : null}
-        {otherPerson ? (
-          <div className="sc-profilepage page-content narrow profile-safety">
-            {blocked ? (
-              <button type="button" className="text-button" onClick={() => void unblockPerson(person.id).then(
-                () => notify(`${person.name.split(" ")[0]} is unblocked.`),
-                (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")))}>Unblock</button>
-            ) : (
-              <button type="button" className="text-button danger" onClick={() => (state.blockAsk = true)}>Block</button>
-            )}
-            <span aria-hidden="true">·</span>
-            <button type="button" className="text-button" onClick={() => (state.reporting = true)}>Report</button>
+            {safetyActions}
           </div>
         ) : null}
         {state.blockAsk ? (
@@ -712,6 +732,7 @@ export default function ProfilePage({
                   {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
                     <ProfileCards ref={metHere} person={person} />
                   ) : null}
+                  {safetyActions}
                 </>
               ) : (
                 <>
@@ -758,7 +779,7 @@ export default function ProfilePage({
                     <>
                       {state.tab === "Events" ? (
                         <>
-                          <EventsPage profile={{ personId: person.id, items: personEvents, nearby: own && realEvents && !publicProfile,
+                          <EventsPage profile={{ personId: person.id, items: personEvents,
                             empty: ownEditable ? "You haven’t added any events yet. Tap + to create one." : "No events yet." }} />
                           {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label="Create event" onClick={() => setComposingEvent(true)}>+</button> : null}
                           {composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
@@ -877,10 +898,15 @@ export default function ProfilePage({
             </Modal>
           </>
         ) : null}
+        {state.signupPeople && (
+          <Modal className="sc-profilepage modal" aria-labelledby="signal-import-title" onClose={() => (state.signupPeople = false)}>
+            <ContactImportFlow onboarding onClose={() => (state.signupPeople = false)} />
+          </Modal>
+        )}
         {state.signupInterests ? (
           <Modal className="sc-profilepage modal" aria-labelledby="profile-interests-title" onClose={() => (state.signupInterests = false)}>
             <button aria-label="Close interests" onClick={() => (state.signupInterests = false)} className="sc-profilepage close">×</button>
-            <ProfileInterestsStep onDone={() => (state.signupInterests = false)} />
+            <ProfileInterestsStep onDone={() => { state.signupInterests = false; state.signupPeople = true; }} />
           </Modal>
         ) : null}
       </div>

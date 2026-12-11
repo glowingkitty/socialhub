@@ -40,6 +40,9 @@ impl<T: Transport> Client<T> {
             None => self.visible_ids(),
         };
         for id in ids {
+            if self.contact_is_device_only(&id) {
+                continue;
+            }
             let Some(doc) = self.contact_doc(&id)? else {
                 continue;
             };

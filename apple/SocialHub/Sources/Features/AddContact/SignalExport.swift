@@ -4,19 +4,39 @@ import Foundation
 import SocialHubSignalImport
 
 enum ContactImportSource: String, Sendable {
-    case signal, telegram
+    case signal, telegram, addressBook
 
-    var title: String { self == .signal ? "Signal" : "Telegram" }
+    var title: String {
+        switch self {
+        case .signal: "Signal"
+        case .telegram: "Telegram"
+        case .addressBook: "Contacts"
+        }
+    }
+
     var filename: String { self == .signal ? "main.jsonl" : "result.json" }
     var sample: String { self == .signal ? "sample" : "telegram-sample" }
     var fileExtension: String { self == .signal ? "jsonl" : "json" }
 }
 
 struct ImportedContact: Decodable, Sendable, Identifiable {
+    let id: String
     let name: String
     let phones: [String]
     let links: [String]
     let lastContact: UInt64?
+    let emails: [String]
+    let photo: Data?
+
+    init(id: String, name: String, phones: [String], emails: [String], photo: Data?) {
+        self.id = id
+        self.name = name
+        self.phones = phones
+        self.emails = emails
+        self.photo = photo
+        self.links = []
+        self.lastContact = nil
+    }
 
     private enum CodingKeys: String, CodingKey { case name, phones, signalLinks, telegramLinks, lastContact }
 
@@ -31,9 +51,10 @@ struct ImportedContact: Decodable, Sendable, Identifiable {
         guard !phones.isEmpty, phones.count == links.count else {
             throw ContactImportError.failed
         }
+        id = phones[0]
+        emails = []
+        photo = nil
     }
-
-    var id: String { phones[0] }
 
     var lastMessageDate: String? {
         guard let lastContact else { return nil }
@@ -45,14 +66,14 @@ struct ImportedContact: Decodable, Sendable, Identifiable {
 struct ContactImportResult: Decodable, Sendable {
     struct Counts: Decodable, Sendable {
         let contacts: Int
-        let recipients: Int?
-        let ignoredRecipients: Int?
-        let missingNameOrPhone: Int?
-        let withoutDirectChat: Int?
-        let skippedLines: Int?
-        let noPhone: Int?
-        let invalidPhone: Int?
-        let missingName: Int?
+        var recipients: Int?
+        var ignoredRecipients: Int?
+        var missingNameOrPhone: Int?
+        var withoutDirectChat: Int?
+        var skippedLines: Int?
+        var noPhone: Int?
+        var invalidPhone: Int?
+        var missingName: Int?
     }
     let contacts: [ImportedContact]
     let counts: Counts
@@ -65,6 +86,7 @@ struct ContactImportError: Error {
 
 enum ContactExport {
     static func read(_ url: URL, source: ContactImportSource, countryCode: UInt16, progress: (Double) async -> Void) async throws -> ContactImportResult {
+        guard source != .addressBook else { throw ContactImportError.failed }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let folder = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true

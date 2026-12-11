@@ -25,6 +25,7 @@ export interface ModerationStatement {
  * place's centre, never the author's real position; only "exact" stores a spot. In the
  * real backend this sits inside the end-to-end encrypted post payload (post audience only).
  */
+export interface CrosspostLink { service: string; url: string }
 export interface PostLocation { precision: 'city' | 'country' | 'exact'; label: string; latitude: number; longitude: number; }
 export interface Post { /** Demo filler (demo-filler.ts): display only, never sent anywhere. */ dummy?: boolean; id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean;
   /** Media positions (0-based, in attachment order) labelled AI generated; absent = `ai` describes the first media. */
@@ -37,6 +38,7 @@ export interface Post { /** Demo filler (demo-filler.ts): display only, never se
   sharedByLink?: boolean;
   /** Own public posts: the Buffer channels it was cross-posted to and how that went (author only). */
   crossposts?: import("./crosspost").Crosspost[];
+  crosspostLinks?: CrosspostLink[];
   /** Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited. */
   revision?: number; editedAt?: string;
   /** "Paid partnership" label under the author row. */
@@ -110,6 +112,7 @@ export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "
  * `filename`, `mime` and `size`. Voice messages and files have the `full` part only.
  */
 export interface ChatMedia {
+  thumbnail?: boolean; pages?: number;
   kind: "image" | "video" | "audio" | "file"; width: number; height: number; duration?: number; blur?: string; filename?: string; mime?: string;
   waveform?: number[]; size?: number;
   /** Voice messages: the sender's on-device transcript, sent encrypted with the audio (native apps). */
@@ -118,7 +121,8 @@ export interface ChatMedia {
   stored?: { thumb?: string; feed?: string; full: string; poster?: string };
 }
 /** Made on a device with the app (docs/specs/voice-transcription.md); `lang` is a BCP 47 tag. */
-export interface VoiceTranscript { text: string; lang?: string }
+/** `rough`: made by the web's smaller in-browser model (docs/specs/voice-transcription.md "Web"). */
+export interface VoiceTranscript { text: string; lang?: string; rough?: boolean }
 /**
  * The sender's own message until the server's copy is back on this device: media progress, "sending",
  * "sent" (the server has it; its copy is read back next) or "failed" with a retry
@@ -272,4 +276,4 @@ export interface GeoPoint { latitude: number; longitude: number; }
 /** Home address picked from street-level search (Photon) or typed. Sensitive: kept in browser storage only, never in URLs or logs. */
 export interface HomeAddress { label: string; street?: string; housenumber?: string; postcode?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'search' | 'typed'; }
 /** Browser-local contact. Older entries may only carry name/email/phone/notes (manual form) or context/location (first quick-add prototype). */
-export interface SavedContact { importSource?: "signal" | "telegram"; id: string; name: string; email: string; phone: string; notes: string; accounts?: LinkedAccount[]; addedAt?: string; updatedAt?: string; photoId?: string; backgroundId?: string; homeCities?: string[]; meetingPlace?: MeetingPlace | null; homeAddress?: HomeAddress | null; homeCityPoints?: Record<string, GeoPoint>; context?: string; location?: ContactLocation | null; /** Highlighted as a close friend (ring + star badge) in the profile, grid and map. */ closeFriend?: boolean; }
+export interface SavedContact { notMet?: boolean; importSource?: "signal" | "telegram" | "screenshot"; id: string; name: string; email: string; phone: string; notes: string; accounts?: LinkedAccount[]; addedAt?: string; updatedAt?: string; photoId?: string; backgroundId?: string; homeCities?: string[]; meetingPlace?: MeetingPlace | null; homeAddress?: HomeAddress | null; homeCityPoints?: Record<string, GeoPoint>; context?: string; location?: ContactLocation | null; /** Highlighted as a close friend (ring + star badge) in the profile, grid and map. */ closeFriend?: boolean; }

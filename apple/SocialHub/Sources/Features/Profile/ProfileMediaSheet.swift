@@ -137,7 +137,8 @@ private struct ProfilePictureSlot: View {
 
     init(kind: ProfileImageKind, live: LiveSession, previewSize: CGFloat = 120) {
         _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live, validate: { try ProfileImageProcessing.validate($0) },
-                                                              prepare: { try await ProfileImageProcessing.preparePicture($0, crop: $1) }))
+                                                              prepare: { try await ProfileImageProcessing.preparePicture($0, crop: $1) },
+            prepareAnnotated: { try await ProfileImageProcessing.preparePicture($0, crop: $1, strokes: $2) }))
         self.live = live
         self.previewSize = previewSize
     }
@@ -145,7 +146,7 @@ private struct ProfilePictureSlot: View {
     var body: some View {
         ProfilePictureSlotView(kind: picker.kind, state: picker.state,
                                onChoose: { load in Task { await picker.choose(load) } },
-                               onSave: { point in Task { await picker.save(point) } },
+                               onSave: { point, strokes in Task { await picker.save(point, strokes: strokes) } },
                                onRemove: { Task { await picker.remove() } },
                                onCancel: { picker.reset() },
                                onReposition: { Task { await picker.reposition() } }, previewSize: previewSize, live: live)
@@ -166,7 +167,7 @@ struct ProfilePictureSlotView: View {
     let state: ProfileImagePickerState
     let onChoose: (@escaping @Sendable () async throws -> Data) -> Void
     /// The crop while cropping; nil for "Try again".
-    let onSave: (CropPoint?) -> Void
+    let onSave: (CropPoint?, [InkStroke]) -> Void
     let onRemove: () -> Void
     let onCancel: () -> Void
     var onReposition: (() -> Void)? = nil
@@ -174,6 +175,7 @@ struct ProfilePictureSlotView: View {
     /// Loads the saved picture's large size for full screen (docs/specs/profile-images.md "Sizes").
     var live: LiveSession?
     @State private var item: PhotosPickerItem?
+    @State private var strokes: [InkStroke] = []
     @State private var point: CropPoint = .center
 
     private var errorColor: Color { theme.isDark ? .hex(0xff9d8f) : .hex(0xa52a2a) }
@@ -183,7 +185,8 @@ struct ProfilePictureSlotView: View {
             if flight != nil, state.cropping, let preview = state.preview {
                 // Web `.av-crop`: the editor between the tabs and the controls.
                 ProfileCropEditor(path: preview, shape: .picture, point: $point,
-                                  label: ProfileCrop.label(.picture, kind: kind), zoomLabel: ProfileCrop.zoomLabel(.picture, kind: kind))
+                                  label: ProfileCrop.label(.picture, kind: kind), zoomLabel: ProfileCrop.zoomLabel(.picture, kind: kind),
+                                  annotation: kind == .public ? $strokes : nil)
                     .padding(.horizontal, 12)
                     .padding(.top, 132)
                     .padding(.bottom, 176)
@@ -225,6 +228,7 @@ struct ProfilePictureSlotView: View {
         .accessibilityLabel(ProfileBackgroundCopy.audience(kind))
         .accessibilityValue(state.step)
         .accessibilityIdentifier("profile-media-picture-\(kind.rawValue)")
+        .onChange(of: state.preview) { _, _ in strokes = [] }
         .onChange(of: state.cropPoint, initial: true) { _, next in if let next { point = next } }
         .onChange(of: item) { _, picked in
             guard let picked else { return }
@@ -246,7 +250,8 @@ struct ProfilePictureSlotView: View {
                 .accessibilityAddTraits(.isHeader)
             if state.cropping, let preview = state.preview {
                 ProfileCropEditor(path: preview, shape: .picture, point: $point,
-                                  label: ProfileCrop.label(.picture, kind: kind), zoomLabel: ProfileCrop.zoomLabel(.picture, kind: kind))
+                                  label: ProfileCrop.label(.picture, kind: kind), zoomLabel: ProfileCrop.zoomLabel(.picture, kind: kind),
+                                  annotation: kind == .public ? $strokes : nil)
             } else {
                 avatar
             }
@@ -310,7 +315,7 @@ struct ProfilePictureSlotView: View {
     private var actions: some View {
         ButtonFlow(spacing: 6, centred: true) {
             if state.showsUse {
-                Button { onSave(point) } label: { SlotButton(title: state.useLabel, primary: true) }
+                Button { onSave(point, strokes) } label: { SlotButton(title: state.useLabel, primary: true) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("profile-media-use-\(kind.rawValue)")
                 Button(action: onCancel) { SlotButton(title: ProfileBackgroundCopy.cancel) }
@@ -318,7 +323,7 @@ struct ProfilePictureSlotView: View {
                     .accessibilityIdentifier("profile-media-cancel-\(kind.rawValue)")
             } else {
                 PhotosPicker(selection: $item, matching: .images) {
-                    SlotButton(title: ProfileMediaKind.pictureChooseLabel(state), primary: state == .empty)
+                    SlotButton(title: ProfileMediaKind.pictureChooseLabel(state), primary: state == .empty, upload: true)
                 }
                 .buttonStyle(.pressable)
                 .disabled(state.busy)
@@ -332,7 +337,7 @@ struct ProfilePictureSlotView: View {
                     .accessibilityIdentifier("profile-media-reposition-\(kind.rawValue)")
             }
             if state.showsRetry {
-                Button { onSave(nil) } label: { SlotButton(title: ProfileImageCopy.tryAgain, primary: true) }
+                Button { onSave(nil, []) } label: { SlotButton(title: ProfileImageCopy.tryAgain, primary: true) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("profile-media-retry-\(kind.rawValue)")
             }
@@ -356,9 +361,13 @@ private struct SlotButton: View {
     @Environment(\.theme) private var theme
     let title: String
     var primary = false
+    var upload = false
 
     var body: some View {
-        Text(title)
+        HStack(spacing: 8) {
+            if upload { UploadGlyph() }
+            Text(title)
+        }
             .font(.lexend(14.4, .medium))
             .foregroundStyle(primary ? theme.inverse : theme.ink)
             .lineLimit(1)
@@ -418,10 +427,10 @@ struct ProfileMediaSheetPreviewLayer: View {
                                             ? .done(preview: landscape, card: landscape, crop: ProfileBackgroundPreviews.moved, ai: false)
                                             : .cropping(preview: landscape, point: .center, fresh: true),
                                         compact: true, onChoose: choose,
-                                        onSave: { action = "save:\(ProfileCrop.describe($0))" }, onReposition: { action = "reposition" },
+                                        onSave: { point, _ in action = "save:\(ProfileCrop.describe(point))" }, onReposition: { action = "reposition" },
                                         onRemove: { action = "remove" }, onCancel: { action = "cancel" })
             ProfileBackgroundPickerView(kind: .public, state: .done(preview: landscape, card: landscape, crop: .default, ai: true),
-                                        compact: true, onChoose: choose, onSave: { _ in action = "save" },
+                                        compact: true, onChoose: choose, onSave: { _, _ in action = "save" },
                                         onReposition: { action = "reposition" }, onRemove: { action = "remove" },
                                         onCancel: { action = "cancel" })
         default:
@@ -430,9 +439,9 @@ struct ProfileMediaSheetPreviewLayer: View {
                                        : variant == "pictureRejected" ? .rejected(preview: portrait, reason: .noFace)
                                        : variant == "pictureCropping" ? .cropping(preview: landscape, point: .center, fresh: true)
                                        : .done(preview: portrait, ai: false),
-                                   onChoose: choose, onSave: { action = $0.map { "save:\(ProfileCrop.describe($0))" } ?? "retry" },
+                                   onChoose: choose, onSave: { point, _ in action = point.map { "save:\(ProfileCrop.describe($0))" } ?? "retry" },
                                    onRemove: { action = "remove" }, onCancel: { action = "cancel" }, onReposition: { action = "reposition" })
-            ProfilePictureSlotView(kind: .public, state: .empty, onChoose: choose, onSave: { _ in action = "save" },
+            ProfilePictureSlotView(kind: .public, state: .empty, onChoose: choose, onSave: { _, _ in action = "save" },
                                    onRemove: { action = "remove" }, onCancel: { action = "cancel" })
         }
     }

@@ -1,6 +1,7 @@
-import { useEffect, useId, useState, type ChangeEvent } from "react";
+import type { InkStroke } from "#lib/drawing";
+import { useEffect, useId, useState } from "react";
 import { LegalDialog } from "#lib/legal/LegalDocument";
-import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
+import ImageUpload from "./ImageUpload";
 import { BACKGROUND_REJECTION_TEXT, type BackgroundKind, type BackgroundPickerState, type CropPoint } from "#lib/profile-backgrounds";
 import { AiLabel } from "./MediaBadges";
 import BackgroundImage from "./BackgroundImage";
@@ -12,7 +13,7 @@ interface Props {
   state: BackgroundPickerState;
   onChoose: (file: File) => void;
   /** Prepare the crop (only those pixels), check and save it. */
-  onSave: (point: CropPoint) => void;
+  onSave: (point: CropPoint, strokes?: InkStroke[]) => void;
   onReposition: () => void;
   onRemove: () => void;
   /** Back to the saved background (cancel cropping, dismiss a rejection). */
@@ -47,18 +48,14 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
   const copy = BACKGROUND_COPY[kind];
   const [guidelines, setGuidelines] = useState(false);
   // The crop being edited (cropping and while checking).
+  const [strokes, setStrokes] = useState<InkStroke[]>([]);
   const [point, setPoint] = useState<CropPoint | null>("point" in state && state.point ? state.point : null);
   useEffect(() => {
-    if (state.step === "cropping") setPoint(state.point);
+    if (state.step === "cropping") { setPoint(state.point); setStrokes([]); }
   }, [state.step === "cropping" ? state.preview : "", state.step]);
   const busy = state.step === "preparing" || state.step === "checking";
   const editing = state.step === "cropping" || state.step === "checking" || (state.step === "rejected" && !!state.preview && !!state.point);
   const preview = "preview" in state ? state.preview : undefined;
-  function picked(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (file) onChoose(file);
-  }
   const chooseLabel = state.step === "empty" || state.step === "preparing" ? (compact ? "Add" : "Choose a picture") : state.step === "done" ? (compact ? "Replace" : "Change picture") : "Choose another";
   const fresh = state.step === "cropping" ? state.fresh : true;
   return (
@@ -66,7 +63,7 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
       <h3 id={`${id}-title`} className={compact ? "pbp-audience" : ""} data-component="ProfileBackgroundPicker">{compact ? copy.audience : copy.title}</h3>
       {editing && preview && point ? (
         <ProfileCropEditor key={preview} src={preview} shape="header" point={point} onChange={setPoint} disabled={busy || state.step === "rejected"}
-          label={`Crop your ${kind} background`} alt={copy.alt} />
+          annotation={{ strokes, onChange: setStrokes }} label={`Crop your ${kind} background`} alt={copy.alt} />
       ) : (
         <div className="pbp-preview" data-component="ProfileBackgroundPicker">
           {state.step === "done" ? (
@@ -97,19 +94,15 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
       <div className="pbp-actions" data-component="ProfileBackgroundPicker">
         {state.step === "cropping" && point ? (
           <>
-            <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileBackgroundPicker">{fresh ? "Use this picture" : "Save position"}</button>
+            <button type="button" className="button primary" onClick={() => onSave(point, strokes)} data-component="ProfileBackgroundPicker">{fresh ? "Use this picture" : "Save position"}</button>
             <button type="button" className="button outline" onClick={onCancel} data-component="ProfileBackgroundPicker">Cancel</button>
           </>
         ) : null}
         {state.step === "rejected" && preview && point && (state.reason === "unavailable" || state.reason === "failed") ? (
-          <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileBackgroundPicker">Try again</button>
+          <button type="button" className="button primary" onClick={() => onSave(point, strokes)} data-component="ProfileBackgroundPicker">Try again</button>
         ) : null}
         {state.step !== "cropping" ? (
-          <label className={["button", state.step === "empty" ? "primary" : "outline", "pbp-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} data-component="ProfileBackgroundPicker">
-            <span aria-hidden="true">{chooseLabel}</span>
-            <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" disabled={busy}
-              aria-label={`Choose a ${kind} background`} onChange={picked} />
-          </label>
+          <ImageUpload component="ProfileBackgroundPicker" className={["button", state.step === "empty" ? "primary" : "outline", "pbp-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={`Choose a ${kind} background`} disabled={busy} onChoose={onChoose}>{chooseLabel}</ImageUpload>
         ) : null}
         {state.step === "done" ? (
           <>

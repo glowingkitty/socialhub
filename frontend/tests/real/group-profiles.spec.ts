@@ -73,6 +73,8 @@ test('a group member’s name opens their profile: guest card and one-to-one cha
     await messages(page).getByRole('button', { name: new RegExp(`^Open @?${carol.username}’s profile$`) }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: new RegExp(carol.username) })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-profile-tag]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Block', exact: true })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'About me', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Block', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Report', exact: true }).click();
     const report = page.getByRole('dialog', { name: 'Report profile' });

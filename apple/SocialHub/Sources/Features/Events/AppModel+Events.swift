@@ -70,20 +70,10 @@ extension AppModel {
         openEvent(event.id)
     }
 
-    func profileEvents(of person: Person, own: Bool, origin: GeoPoint? = nil) -> [EventItem] {
-        let items = catalogEvents
-        guard guest.isLive && !DemoFiller.isDemoFiller(person) else {
-            return ProfileInfo.events(of: person, in: items, own: own)
-        }
-        let real = items.filter { $0.live == true }
-        guard own else { return real.filter { $0.hostId == person.id || $0.attendees.contains(person.id) } }
-        let center = origin ?? hereCenter
-        func distance(_ event: EventItem) -> Double {
-            guard let center, let lat = event.latitude, let lon = event.longitude else { return .infinity }
-            return Geo.distanceKm(center, GeoPoint(latitude: lat, longitude: lon))
-        }
-        return real.filter { $0.own == true || $0.going || $0.rsvp?.mine == .going || distance($0) < 80 }
-            .sorted { distance($0) < distance($1) }
+    func profileEvents(of person: Person, own: Bool) -> [EventItem] {
+        let events = guest.isLive && !DemoFiller.isDemoFiller(person)
+            ? catalogEvents.filter { $0.live == true } : catalogEvents
+        return ProfileInfo.events(of: person, in: events, own: own)
     }
 
     func point(of event: EventItem) -> GeoPoint { Gatherings.eventPoint(event, fixtures: fixtures) }

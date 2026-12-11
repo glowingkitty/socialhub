@@ -3,15 +3,25 @@
 //
 // Web counterparts: frontend/src/lib/styles.css (font-family, h1–h3), component CSS font sizes
 import SwiftUI
+import SocialHubKit
 
 enum LexendWeight {
     case regular, medium, semibold, bold
+    init(cssWeight: Double) {
+        switch cssWeight {
+        case ..<450: self = .regular
+        case ..<550: self = .medium
+        case ..<650: self = .semibold
+        default: self = .bold
+        }
+    }
+
     var postScriptName: String {
         switch self {
-        case .regular: "LexendDeca-Regular"
-        case .medium: "LexendDeca-Medium"
-        case .semibold: "LexendDeca-SemiBold"
-        case .bold: "LexendDeca-Bold"
+        case .regular: "\(DesignTokens.fontPostScript)-Regular"
+        case .medium: "\(DesignTokens.fontPostScript)-Medium"
+        case .semibold: "\(DesignTokens.fontPostScript)-SemiBold"
+        case .bold: "\(DesignTokens.fontPostScript)-Bold"
         }
     }
 }
@@ -29,11 +39,11 @@ extension Font {
 /// Shared text roles measured from the rendered web app (402pt wide phone).
 enum TextRole {
     /// Group kicker: 13px / 600 / muted ("Close friends nearby").
-    static let kicker = Font.lexend(13, .semibold, relativeTo: .footnote)
+    static let kicker = Font.lexend(DesignTokens.fontKicker, LexendWeight(cssWeight: DesignTokens.weightSemibold), relativeTo: .footnote)
     /// Group title: 22px / 700 ("Berlin").
-    static let groupTitle = Font.lexend(22, .bold, relativeTo: .title2)
-    static let body = Font.lexend(16, .regular)
-    static let bodyMedium = Font.lexend(16, .medium)
-    static let navLabel = Font.lexendFixed(11, .semibold)
-    static let navLabelActive = Font.lexendFixed(11, .bold)
+    static let groupTitle = Font.lexend(DesignTokens.fontGroupTitle, LexendWeight(cssWeight: DesignTokens.weightBold), relativeTo: .title2)
+    static let body = Font.lexend(DesignTokens.fontBody, .regular)
+    static let bodyMedium = Font.lexend(DesignTokens.fontBody, .medium)
+    static let navLabel = Font.lexendFixed(DesignTokens.fontNavLabel, LexendWeight(cssWeight: DesignTokens.weightSemibold))
+    static let navLabelActive = Font.lexendFixed(DesignTokens.fontNavLabel, LexendWeight(cssWeight: DesignTokens.weightBold))
 }

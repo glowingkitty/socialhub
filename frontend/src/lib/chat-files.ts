@@ -28,6 +28,8 @@ export interface PreparedChatFile {
   filename: string;
   mime: string;
   size: number;
+  thumbnail?: Blob;
+  pages?: number;
   /** Voice: seconds and 0…255 bars. */
   duration?: number;
   waveform?: number[];

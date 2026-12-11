@@ -25,7 +25,7 @@ pub const FIELDS: [&str; 10] = [
     "met",
     "created_at",
 ];
-pub const RELATIONSHIPS: [&str; 2] = ["met", "close_friend"];
+pub const RELATIONSHIPS: [&str; 3] = ["met", "close_friend", "contact"];
 const MAX_ACCOUNTS: usize = 50;
 const MAX_CITIES: usize = 20;
 
@@ -208,8 +208,31 @@ fn only(o: &Map<String, Value>, keys: &[&str], name: &str) -> Result<()> {
     Ok(())
 }
 pub fn valid_date(v: &str) -> bool {
-    chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").is_ok() && v.len() == 10
-        || v.len() <= 40 && chrono::DateTime::parse_from_rfc3339(v).is_ok()
+    match v.len() {
+        4 => v.bytes().all(|byte| byte.is_ascii_digit()) && v != "0000",
+        7 => {
+            v.as_bytes().get(4) == Some(&b'-')
+                && v.get(..4).is_some_and(valid_date)
+                && matches!(
+                    v.get(5..),
+                    Some(
+                        "01" | "02"
+                            | "03"
+                            | "04"
+                            | "05"
+                            | "06"
+                            | "07"
+                            | "08"
+                            | "09"
+                            | "10"
+                            | "11"
+                            | "12"
+                    )
+                )
+        }
+        10 => chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").is_ok(),
+        _ => v.len() <= 40 && chrono::DateTime::parse_from_rfc3339(v).is_ok(),
+    }
 }
 fn place(v: &Value, name: &str, required: &str, extra: &[&str]) -> Result<()> {
     if v.is_null() {
@@ -757,6 +780,15 @@ mod tests {
             (52_513_200, 13_453_700)
         );
         assert!(parse_coordinates("100,0").is_err());
+    }
+    #[test]
+    fn meeting_dates_preserve_partial_precision() {
+        for date in ["2024", "2024-06", "2024-06-15", "2024-06-15T12:30:00Z"] {
+            assert!(validate_field("met", &json!({"name":"Cafe","date":date})).is_ok());
+        }
+        for date in ["0000", "2024-6", "2024-13", "2024-00"] {
+            assert!(validate_field("met", &json!({"name":"Cafe","date":date})).is_err());
+        }
     }
     #[test]
     fn iso_and_photo_types() {

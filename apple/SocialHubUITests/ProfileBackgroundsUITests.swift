@@ -143,7 +143,7 @@ final class ProfileBackgroundsUITests: SocialHubUITestCase {
 
     func testSignupBackgroundStepIsStepThreeOfFour() {
         shots("-SHSignupBackgroundPreview", "empty", root: "profile-background-preview", name: "profile-background-step") { app in
-            XCTAssertTrue(text(app, containing: "Step 3 of 4 · optional").exists)
+            XCTAssertTrue(text(app, containing: "Step 3 of 5 · optional").exists)
             XCTAssertEqual(element(app, "profile-photos-title").label, "Add a background")
             XCTAssertTrue(text(app, containing: "A picture behind your profile header and your card in People. No face needed.").exists)
             XCTAssertTrue(text(app, containing: "You can change, reposition or remove them any time.").exists)

@@ -182,6 +182,49 @@ replacement: true streaming with German at 5.45 % WER at 1.12 s latency. On iOS/
 where it is supported, **Apple SpeechTranscriber** is a zero-download fallback for live captions, but
 its German quality is unmeasured. Do not use SFSpeechRecognizer server mode.
 
+## Whistle for the web app (measured 11 Dec 2026)
+
+Marco asked (7 Dec 2026) whether Whistle (Cactus Compute; 16.9 MB, 7 languages, word timestamps;
+weights `Cactus-Compute/whistle`, Apache-2.0) can transcribe voice messages in the web app, which
+had no speech-to-text. A Hacker News tester reported poor accuracy (70/170 sentences vs Qwen
+168/170), so this was measured, not taken from a model card.
+
+**Setup.** 50 English and 50 German FLEURS test sentences (one recording per sentence; references
+from the dataset; clips used in E2B only, never committed). Whistle through the pure-Rust port
+`whistle-rust` (commit `8ade7ab`), natively and as WASM (simd128, one thread) in headless Chromium.
+The app's model (Voz) only runs on Apple devices, so NVIDIA Parakeet TDT 0.6B v3 (int8,
+sherpa-onnx), the network Voz compresses, stands in for "the app's transcripts". WER on lower-cased
+words without punctuation. E2B sandbox: 8 vCPU Intel Xeon 2.6 GHz; a phone is approximated by
+Chromium's 4× CPU throttling (no real phone or laptop was measured).
+
+| System | WER en | WER de | Exact sentences en / de |
+|---|---:|---:|---:|
+| Parakeet v3 (app's model family) | 6.3 % | 9.3 % | 23/50, 14/50 |
+| Whistle, 3 beams (default) | 12.8 % | 20.4 % | 9/50, 0/50 |
+| Whistle, 1 beam | 14.7 % | 23.6 % | 6/50, 0/50 |
+
+Whistle against Parakeet's own output: 11.2 % (en), 22.1 % (de). Automatic language detection
+picked the right language on all 100 clips and never looped. Typical errors are near-homophones
+and names ("steining" for "studying", "Einkaufspromonate", "Salgosgebürge"); German compounds and
+inflections suffer most.
+
+| Browser run | Transcription speed (audio time) | Model load | WASM memory (load / peak) |
+|---|---|---:|---|
+| Desktop CPU, 3 beams | 0.092× (10 s clip ≈ 0.9 s) | 0.1 s | 61 / 120 MB |
+| Desktop CPU, 1 beam | 0.055× | 0.15 s | 61 / 120 MB |
+| 4× throttled (phone stand-in), 3 beams | 0.39× (10 s ≈ 3.9 s) | 0.6 s | 61 / 90 MB |
+| 4× throttled, 1 beam | 0.24× | 0.6 s | 61 / 90 MB |
+
+Download: model 16.9 MB (15.9 MB gzip, so served as is), WASM 0.50 MB (0.18 MB gzip).
+
+**Decision: use it on the web, as an opt-in rough transcript.** About twice the app's errors, and
+German is clearly weaker, but most sentences keep their meaning, and a voice message is usually
+short and casual. It runs entirely in the browser (end-to-end encryption intact), fast enough even
+throttled, and loads only when asked. Shown with a "Rough transcript" mark; a native app replaces
+it with its own. 3 beams (the default): +40 % time for 2–3 points of WER. Spec:
+[voice-transcription.md "Web"](../specs/voice-transcription.md). Not a candidate for the Apple app,
+where Voz/Parakeet is twice as accurate.
+
 ## Sources
 
 - Desert Ant Labs: [Voz page](https://desertant.com/models/voz/),

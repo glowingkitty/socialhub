@@ -15,6 +15,9 @@
 }
 .chat-media-viewer .cmv-meta strong {
   font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chat-media-viewer .cmv-meta small {
   color: color-mix(in srgb, #fff 75%, transparent);
@@ -43,17 +46,45 @@
   text-align: center;
 }
 
-/* A PDF in the viewer: the browser's own PDF viewer, as large as the stage. */
-.cmv-pdf[data-component="ChatMediaViewer"] {
+.chat-media-viewer .stage[data-document] {
+  touch-action: auto;
+  cursor: default;
+}
+.cmv-pdf {
   position: absolute;
-  left: 50%;
-  top: calc(50% - 1.5rem);
-  translate: -50% -50%;
-  width: min(56rem, 100vw);
-  height: calc(100dvh - 9rem);
-  border: 0;
-  border-radius: 0.5rem;
+  inset: max(3.5rem, env(safe-area-inset-top)) 0 6rem;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  padding-inline: 0.75rem;
+  color: #fff;
+}
+.cmv-pdf > p {
+  align-self: center;
+  text-align: center;
+}
+.cmv-pdf-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  width: 100%;
+}
+.cmv-pdf-page canvas,
+.cmv-pdf-page img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.cmv-pdf-controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding-top: 0.5rem;
+}
+.cmv-pdf-controls .button {
   background: #fff;
+  color: #161616;
 }
 .chat-media-viewer .cmv-download[data-component] {
   padding: 0.6rem 1.1rem;

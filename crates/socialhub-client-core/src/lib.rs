@@ -1238,6 +1238,7 @@ impl<T: Transport> Client<T> {
             payload["text"].as_str().map_or(0, |t| t.chars().count()) <= MAX_POST_TEXT,
             "post_text_too_long"
         );
+        let mut payload = payload;
         let media_owned: Vec<Value> = payload["media"].as_array().cloned().unwrap_or_default();
         let media = media_owned.as_slice();
         for m in media {
@@ -1259,7 +1260,6 @@ impl<T: Transport> Client<T> {
         let epoch = self.current_epoch(audience)?;
         // A public post's paid partnership label is shown by the server; a private post keeps
         // it inside its encrypted body.
-        let mut payload = payload;
         let paid = if epoch.is_none() {
             payload
                 .as_object_mut()
@@ -1371,7 +1371,9 @@ impl<T: Transport> Client<T> {
             )?;
             (body, wrapper)
         } else {
-            (payload.clone(), Value::Null)
+            let mut public = payload.clone();
+            media::seal_public_drawings(&mut public, &self.master, &self.account["id"], id)?;
+            (public, Value::Null)
         };
         let mut header = context;
         header["payload_digest"] = json!(digest(&body)?);
@@ -1410,7 +1412,15 @@ impl<T: Transport> Client<T> {
             "payload_binding_failed"
         );
         let body = if header["visibility"] == "public" {
-            record["payload"].clone()
+            let mut public = record["payload"].clone();
+            let master = (header["author_id"] == self.account["id"]).then_some(&self.master);
+            media::open_public_drawings(
+                &mut public,
+                master,
+                &header["author_id"],
+                text(&header["post_id"])?,
+            );
+            public
         } else {
             let mut context = header.clone();
             context
@@ -2316,13 +2326,14 @@ impl<T: Transport> Client<T> {
             "full" => file,
             _ => anyhow::bail!("invalid_media_part"),
         };
-        // Voice messages and files have one size only.
-        let manifest = if matches!(item["kind"].as_str(), Some("audio" | "file")) {
-            ensure!(part == "full", "invalid_media_part");
-            file
-        } else {
-            manifest
-        };
+        // A document preview is a separate encrypted object. Its full file is never a fallback
+        // for the preview request.
+        if item["kind"] == "audio" || item["kind"] == "file" {
+            ensure!(
+                part == "full" || (item["kind"] == "file" && part == "thumb"),
+                "invalid_media_part"
+            );
+        }
         ensure!(!manifest.is_null(), "404: media_part_unavailable");
         let manifest = manifest.clone();
         let mut out = vec![];
@@ -2334,6 +2345,12 @@ impl<T: Transport> Client<T> {
             },
             &mut crate::media::NoCache,
         )?;
+        if item["kind"] == "file" && part == "thumb" {
+            ensure!(
+                crate::media::media_mime(&out)? == "image/jpeg",
+                "invalid_media_preview"
+            );
+        }
         Ok(out)
     }
 
@@ -2799,7 +2816,15 @@ fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
                         .is_some_and(|f| !f.trim().is_empty())
                     && name_ok(&item["filename"])
                     && mime_ok(&item["mime"])
-                    && item["size"].as_u64() == file["size"].as_u64(),
+                    && item["size"].as_u64() == file["size"].as_u64()
+                    && (item["pages"].is_null() || item["pages"].as_u64().is_some_and(|n| n > 0))
+                    && (file["preview"].is_null()
+                        || (file["preview"]["scope"] == "chat_file"
+                            && file["preview"]["conversation_id"] == chat_id
+                            && file["preview"]["mime"] == "image/jpeg"
+                            && file["preview"]["size"]
+                                .as_u64()
+                                .is_some_and(|n| n <= crate::media::MAX_PREVIEW))),
                 "invalid_chat_media"
             );
             return Ok(());
@@ -2928,6 +2953,30 @@ mod tests {
         c.email = json!("alice@example.test");
         c
     }
+    #[test]
+    fn imports_and_later_edits_stay_out_of_the_sync_queue() {
+        let mut c = unlocked();
+        let imported = c
+            .contact_import_form(None, &json!({"name":"Private person","phone":"+12025550101"}), None)
+            .unwrap();
+        assert_eq!(c.contact_show(&imported).unwrap()["relationship"], "contact");
+        assert_eq!(c.contacts_pending(), 0);
+
+        let existing = c
+            .contact_save_form(None, &json!({"name":"Existing person"}), None, false)
+            .unwrap();
+        c.contact_import_form(Some(&existing), &json!({"phone":"+12025550102"}), None)
+            .unwrap();
+        c.contact_save_form(Some(&existing), &json!({"notes":"Private edit"}), None, false)
+            .unwrap();
+        assert_eq!(c.contact_show(&existing).unwrap()["phone"], "+12025550102");
+        assert_eq!(c.contact_show(&existing).unwrap()["notes"], "Private edit");
+        let pending = c.contacts()["pending"].to_string();
+        assert!(!pending.contains("+1202555010"));
+        assert!(!pending.contains("Private edit"));
+        assert_eq!(c.contacts_pending(), 1);
+    }
+
     #[test]
     fn encrypted_journal_roundtrip_preserves_device_and_ratchets() {
         let mut c = unlocked();

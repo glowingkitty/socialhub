@@ -232,9 +232,20 @@ struct PostCard: View {
             if !shared, model.isOwnPost(item), item.audience == "public",
                !(model.crosspostResults[item.id] ?? item.crossposts ?? []).isEmpty {
                 CrosspostStatusView(postId: item.id, rows: item.crossposts ?? [])
+            } else if let links = item.crosspostLinks, !links.isEmpty {
+                PublicCrosspostLinks(links: links)
             }
-            let postText = Text(SearchHighlight.text(item.text, query: query, theme: theme))
-                .font(.lexend(16, .medium))
+            let reference = SharedPostLink.reference(in: item.text)
+            let postText = VStack(alignment: .leading, spacing: 3) {
+                let text = reference?.text ?? item.text
+                if !text.isEmpty { Text(SearchHighlight.text(text, query: query, theme: theme)) }
+                if let url = reference?.url {
+                    Button("Open original") { model.openPostURL(url) }
+                        .buttonStyle(.pressableFlat)
+                        .foregroundStyle(theme.accent)
+                }
+            }
+                .font(.lexend(DesignTokens.fontBody, .medium))
                 .lineSpacing(metrics.wide ? 6 : 0)
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -274,9 +285,9 @@ struct PostCard: View {
             if visiblePanel == nil { cardHeight = height }
         }
         .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.shadow, radius: DesignTokens.shadow.blur / 2, x: DesignTokens.shadow.x, y: DesignTokens.shadow.y)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-\(item.id)")
         .onAppear {
@@ -334,7 +345,14 @@ struct PostCard: View {
             .accessibilityLabel(headerLabel(item, time: time))
             .accessibilityHint(authorTarget(item).isEmpty ? "" : "Opens the author's profile on its Posts tab")
             .accessibilityIdentifier("post-author-\(item.id)")
-            if ownIcons { PostOwnIconButtons(post: item, openShare: { if panel != .share { toggle(.share) } }) }
+            if ownIcons {
+                PostOwnIconButtons(post: item, openShare: { if panel != .share { toggle(.share) } })
+            } else if !shared, let audience = AudienceKind(audience: item.audience) {
+                AudienceIconView(kind: audience)
+                    .foregroundStyle(theme.muted)
+                    .accessibilityLabel(audience.postLabel)
+                    .accessibilityIdentifier("post-audience-label-\(item.id)")
+            }
             Spacer(minLength: 0)
         }
         .padding(.top, metrics.wide ? 14 : 10)
@@ -362,7 +380,7 @@ struct PostCard: View {
     }
 
     /// Delete your own post or report someone else's (web `canManage`).
-    private func showsOptions(_ item: Post) -> Bool { !shared && model.canManagePost(item) }
+    private func showsOptions(_ item: Post) -> Bool { !shared && !PublicPreviewAPI.isPublicAuthor(item.authorId) && model.canManagePost(item) }
 
     /// The author, time and place; who can see it is only on the author's own icons (web, 29 Nov 2026).
     private func headerLabel(_ item: Post, time: String) -> String {
@@ -429,12 +447,7 @@ struct PostCard: View {
     }
 
     private func openLocation(_ location: PostLocation, of item: Post) {
-        if PublicPreviewAPI.isPublicAuthor(item.authorId),
-           let url = MapsLink.url(label: PostLocations.text(location), point: location.point) {
-            openURL(url)
-        } else {
-            model.showPostOnMap(item, scope: listScope)
-        }
+        model.showPostOnMap(item, scope: listScope)
     }
 
     // MARK: Own post status

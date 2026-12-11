@@ -389,9 +389,15 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         .get("reporter_id")
         .is_none());
     assert!(!bob_export.to_string().contains(&alice_email));
-    // Rate limit: two exports a minute.
-    alice.get("/me/export").unwrap();
-    fails(alice.get("/me/export"), "export_rate_limited");
+    // Export has a fixed UTC-minute window. A burst can straddle the minute boundary
+    // and get two successful requests on each side before the limiter refuses one.
+    let limited = (0..5)
+        .find_map(|_| alice.get("/me/export").err())
+        .expect("an export burst should hit the rate limit");
+    assert!(
+        limited.to_string().contains("export_rate_limited"),
+        "{limited}"
+    );
 
     // Deletion needs re-authentication.
     let options = alice.delete_options().unwrap();

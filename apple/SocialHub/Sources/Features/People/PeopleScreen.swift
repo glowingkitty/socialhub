@@ -26,6 +26,7 @@ struct PeopleScreen: View {
     /// model so the filter button can count them.
     private var filter: CircleFilter { model.peopleFilter }
     private var interests: [String] { model.sectionInterests[.people] ?? [] }
+    @State private var compactCards = false
     private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
     /// The guest intro (fixture guest preview, or a live guest without an account).
     private var showsIntro: Bool { GuestPreviewLabel.fixtureGuest || (model.guest.isLive && model.guest.active) }
@@ -48,6 +49,11 @@ struct PeopleScreen: View {
                     .transition(.opacity)
             } else {
                 grid(result.groups)
+                    .onPeoplePinch { scale in
+                        if scale <= 0.85 { compactCards = true }
+                        if scale >= 1.15 && compactCards { compactCards = false }
+                    }
+                    .accessibilityAction(named: compactCards ? "Use larger cards" : "Use smaller cards") { compactCards.toggle() }
                     .transition(.opacity)
             }
             if model.overlay == .filter {
@@ -74,7 +80,7 @@ struct PeopleScreen: View {
     private var columns: [GridItem] {
         let inset = paneOpen ? CollectionLayout.splitGutter : CollectionLayout.gutter
         let width = CollectionLayout.width(in: metrics.contentWidth, inset: inset)
-        return CollectionLayout.tracks(CollectionLayout.columns(for: width))
+        return CollectionLayout.tracks(CollectionLayout.columns(for: width) * (compactCards ? 2 : 1))
     }
 
     private func grid(_ groups: [ListGroup<PeopleEntry>]) -> some View {
@@ -86,6 +92,17 @@ struct PeopleScreen: View {
                 // "Wants to message you" first (docs/specs/message-requests.md; its own stack,
                 // never for guests), then "These people say you've met" (docs/specs/invite-links.md):
                 // one card at a time each (web MessageRequestCards, RequestCards).
+                Button {
+                    model.contactImportOpen = true
+                } label: {
+                    Text("Add your people").font(.lexend(14))
+                        .padding(.horizontal, 18).frame(minHeight: 44)
+                        .background(theme.page, in: Capsule())
+                        .overlay(Capsule().strokeBorder(theme.line))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("people-contact-import")
+                .padding(.vertical, 12)
                 if !showsIntro {
                     MessageRequestCardsView(requests: model.messageRequestCards, availableWidth: metrics.contentWidth)
                 }
@@ -129,7 +146,7 @@ struct PeopleScreen: View {
             }
             LazyVGrid(columns: columns, alignment: .leading, spacing: CollectionLayout.gap) {
                 ForEach(group.items) { entry in
-                    ProfileCardButton(person: entry.person, portraitReveal: portrait) { open(entry.person.id) }
+                    ProfileCardButton(person: entry.person, portraitReveal: portrait, firstNameOnly: true, compact: compactCards) { open(entry.person.id) }
                 }
             }
         }

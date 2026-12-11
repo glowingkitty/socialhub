@@ -735,8 +735,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     /// Saved voice transcripts per chat (this account's, end-to-end encrypted; iOS TranscriptStore).
     func loadTranscripts(_ chatId: String) async {
-        guard let live, live.isSignedIn, let saved = try? await live.transcripts(chatId) else { return }
-        transcripts[chatId] = saved.compactMapValues { VoiceTranscript(text: $0, lang: nil) }
+        guard let live, live.isSignedIn, let saved = try? await live.savedTranscripts(chatId) else { return }
+        transcripts[chatId] = saved
     }
 
     /// A live event's cover ("post-media:<event>/0"), else its picture path (fixtures).

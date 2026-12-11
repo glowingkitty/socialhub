@@ -82,6 +82,8 @@ audio in MP4 and creates single-video Instagram posts as Reels.
 the due time and attempts. When Buffer accepts a job, the device refreshes its status after the
 due time so later destination errors appear on the post. They are shown only on the author's own post view ("Also posted through
 Buffer · only you see this") with Retry for failures, and deleted with the post or the account.
+Published public posts expose the service and permalink of each successful cross-post under
+“Also posted on.” Channel identities, scheduling, and delivery details stay with the author.
 
 ## Ops (shared core, web and Apple)
 

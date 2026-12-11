@@ -139,6 +139,15 @@ struct SocialHubApp: App {
             model.state.posts[index].moderationReason = "It looks like a threat of violence."
         }
         // UI tests: the web preview posts with AI labels (PostsPreviewStates.swift).
+        if testing, arguments.contains("-SHPublicPostsPreview") {
+            let json = #"""
+            {"posts":[{"id":"guest-1","username":"harbourlight","text":"Evening light over the stalls.","created_at":"2026-11-29T18:59:00Z",
+            "location":{"precision":"city","label":"Berlin","lat_e6":52520000,"lon_e6":13405000},
+            "media":[{"index":0,"mime":"image/png","size":68,"preview":false}],
+            "crosspost_links":[{"service":"mastodon","url":"https://example.com/post/1"}]}]}
+            """#
+            model.publicPreview = try? PublicPreviewAPI.decodePreview(Data(json.utf8))
+        }
         if testing, let variant = value("-SHPostsPreview") { model.applyPostsPreview(variant) }
         // UI tests: the moderation flows' seeded posts, strikes and card states (ModerationPreviewStates.swift).
         if testing, let variant = value("-SHModerationPreview") { model.applyModerationPreview(variant) }
@@ -172,6 +181,7 @@ struct RootView: View {
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showsDesign = ProcessInfo.processInfo.arguments.contains("-SHDesign")
 
     private var dark: Bool {
         switch model.settings.appearance {
@@ -200,6 +210,11 @@ struct RootView: View {
             }
             .animation(Motion.fade, value: model.guest.signupOpen)
             .animation(Motion.fade, value: model.deviceApprovalCode)
+            .overlay {
+                if showsDesign {
+                    DesignCatalogView(dark: dark) { showsDesign = false }
+                }
+            }
             // App lock (Features/Security/AppLock.swift): over everything, off by default.
             .overlay {
                 if model.appLock.locked {
@@ -255,7 +270,13 @@ struct RootView: View {
             // author's profile with the post pinned) and invite links `/i/<token>#f=…&n=…` (the
             // invite sheet over People); universal links arrive as a browsing activity whose
             // webpageURL keeps the fragment.
-            .onOpenURL { model.openPostURL($0) }
+            .onOpenURL { url in
+                if url.scheme == "socialhub", url.host == "design", url.path.isEmpty || url.path == "/" {
+                    showsDesign = true
+                } else {
+                    model.openPostURL(url)
+                }
+            }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { model.openPostURL(url) }
             }

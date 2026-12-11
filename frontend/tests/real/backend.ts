@@ -103,7 +103,8 @@ export async function skipProfilePhotos(page: Page, privateName: string) {
   await fillPrivateName(page, privateName);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('dialog', { name: /^(Introduce yourself|Add a public photo|Add a background|What are you into\?)$/ })).toHaveCount(0);
 }
 /** Signup step 1: type the private name and continue (the private photo is optional). */
@@ -198,12 +199,13 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
   const form = page.getByRole('region', { name: 'Enter a contact' });
   if (c.photo) {
     await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer(`photo of ${c.name}`, { width: 300 }) });
+    await page.getByRole('button', { name: 'Use this photo' }).click();
     await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
   }
   await form.getByLabel('Name', { exact: true }).fill(c.name);
   if (c.city) {
-    await form.getByLabel(/home cit(y|ies)/i).first().fill(c.city.slice(0, 4));
-    await form.getByRole('list', { name: 'City suggestions' }).getByRole('button', { name: c.city }).click();
+    await form.getByRole('textbox', { name: 'Home address' }).fill(c.city.slice(0, 4));
+    await form.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: c.city }).click();
   }
   if (c.phone) await form.getByLabel('Phone number').fill(c.phone);
   if (c.email) await form.getByLabel('Email', { exact: true }).fill(c.email);

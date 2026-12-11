@@ -12,10 +12,9 @@
 // and in-app banners are shell overlays (Features/Guest, InAppBanner.swift), like the post
 // options menu and the report/delete dialogs (Features/Posts/PostActions.swift).
 //
-// Bars hidden by scrolling come back after 2.5 s without scroll movement (`ScrollIdleTimer`;
-// Reduce Motion crossfades instead of sliding, like the hide).
+// Bars hidden by scrolling restore when the active scroll view reaches the top.
 //
-// Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css, frontend/src/lib/scroll-idle.ts,
+// Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css,
 // LocalProfileSheet.tsx, NotificationBanner.tsx, InviteSheet.tsx, ProfileLinkSheet.tsx, frontend/src/lib/legal/LegalDocument.tsx,
 // ActionsMenu.tsx, ReportDialog.tsx, frontend/src/lib/backend/AccountGate.tsx (SignupPhotos),
 // frontend/src/lib/pages/ProfilePage.tsx (own profile edited in place, no Edit profile sheet),
@@ -106,8 +105,6 @@ struct AppShell: View {
     @Environment(\.reducedMotion) private var reduced
     @State private var collapsedControls: AppSection?
     @State private var chromeHidden = false
-    /// Brings hidden bars back 2.5 s after the last scroll movement (web scroll-idle.ts).
-    @State private var idle = ScrollIdleTimer()
     @State private var keyboardOpen = false
     @State private var activeSearch: AppModel.SearchScope?
     @State private var pointerAtEdge = false
@@ -349,19 +346,28 @@ struct AppShell: View {
                     SignupPhotosSheet(live: live, step: step)
                         .zIndex(31)
                 }
-                // After the photo steps: the backgrounds, step 3 of 4 (Features/Profile).
+                // After the photo steps: the optional backgrounds.
                 if let live = model.guest.live, live.signupBackgroundStep, live.signupPhotoStep == nil, !model.guest.signupOpen {
                     SignupBackgroundSheet(live: live)
                         .zIndex(31)
                 }
-                // After the backgrounds: interests, step 4 of 4 (Features/Interests).
+                // After the backgrounds: optional interests and local contacts.
                 if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !live.signupBackgroundStep, !model.guest.signupOpen {
-                    SignupInterestsSheet(step: SignupSteps.progress(.interests), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false } })
+                    SignupInterestsSheet(step: SignupSteps.progress(.interests), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false; live.signupPeopleStep = true } })
                         .zIndex(31)
                 }
                 if model.signupInterestsOpen {
-                    SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false } })
+                    SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false; model.signupImportOpen = true } })
                         .zIndex(31)
+                }
+                if model.contactImportOpen || model.signupImportOpen || model.guest.live?.signupPeopleStep == true {
+                    let onboarding = model.signupImportOpen || model.guest.live?.signupPeopleStep == true
+                    SignalImportView(onboarding: onboarding) {
+                        model.contactImportOpen = false
+                        model.signupImportOpen = false
+                        model.guest.live?.signupPeopleStep = false
+                    }
+                    .zIndex(32)
                 }
                 if let variant = ProfileMediaSheetPreview.launch {
                     ProfileMediaSheetPreviewLayer(variant: variant)
@@ -387,7 +393,7 @@ struct AppShell: View {
                 if let prompt = model.guest.prompt {
                     LocalProfileSheet(prompt: prompt)
                         .id(prompt)
-                        .zIndex(30)
+                        .zIndex(33)
                 }
                 if let dialog = model.postDialog, model.postActionCovers == 0 {
                     PostDialogLayer(dialog: dialog)
@@ -455,7 +461,7 @@ struct AppShell: View {
             .environment(\.postViewportHeight, proxy.size.height)
             .environment(\.screenLayout, screen)
             .environment(\.scrollChrome, chrome)
-            .environment(\.scrollActivity, { idle.touch() })
+            .environment(\.scrollReachedTop, { if !wide { revealControls() } })
             // The open post menu sits over everything under its card's options button.
             .blur(radius: model.postMenu != nil || model.commentMenu != nil ? 7 : 0)
             .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
@@ -484,7 +490,6 @@ struct AppShell: View {
                 ShellPointerEvents(
                         edgeChanged: { atEdge in
                             pointerAtEdge = atEdge
-                            if atEdge && !keepControlsVisible { revealControls() }
                         },
                         tabPressed: {
                             if !keepControlsVisible { revealControls() }
@@ -501,7 +506,6 @@ struct AppShell: View {
                 switch phase {
                 case .active(let point):
                     pointerAtEdge = point.y < 90 || point.y > proxy.size.height - 90
-                    if pointerAtEdge && !keepControlsVisible { revealControls() }
                 case .ended:
                     pointerAtEdge = false
                 }
@@ -521,6 +525,7 @@ struct AppShell: View {
                                 || model.guest.live?.signupPhotoStep != nil
                                 || model.contactMedia != nil || model.visibleProfileMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
+                                || model.contactImportOpen || model.signupImportOpen || model.guest.live?.signupPeopleStep == true
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil
                                 || model.commentMenu != nil || model.itemSheet != nil)
             .onChange(of: model.topRoute) { _, _ in model.postMenu = nil; model.commentMenu = nil }
@@ -550,11 +555,6 @@ struct AppShell: View {
             .onChange(of: paneOpen) { _, _ in revealControls() }
             .onChange(of: keepControlsVisible) { _, locked in
                 if locked { revealControls() }
-            }
-            // Hidden bars come back by themselves once scrolling stops; the next scroll hides
-            // them again as before. Hiding is itself a scroll, so the countdown starts now.
-            .onChange(of: chromeHidden || collapsedControls != nil) { _, anyHidden in
-                if anyHidden { idle.arm { revealControls() } } else { idle.cancel() }
             }
             .onChange(of: wide, initial: true) { _, isWide in shellWide = isWide }
         }
@@ -588,6 +588,9 @@ struct AppShell: View {
         return SectionHost(section: section, direction: model.sectionDirection)
             .environment(\.shellMetrics, metrics)
             .environment(\.searchHighlight, model.searches[section] ?? "")
+            .environment(\.scrollReachedTop, {
+                if model.section == section && (paneOpen || model.topRoute == nil) { revealControls() }
+            })
             .environment(\.sectionViewOptionsScroll, canCollapse ? {
                 guard model.section == section, !desktopInteracting else { return }
                 if paneOpen { collapsedControls = section }
@@ -644,7 +647,6 @@ struct AppShell: View {
         return ShellControlInteraction(focus: $focusedControl, hover: { control, inside in
             if inside {
                 hoveredControls.insert(control)
-                if !keepControlsVisible { revealControls() }
             } else {
                 hoveredControls.remove(control)
             }
@@ -673,9 +675,10 @@ struct AppShell: View {
     /// Switch section: set the slide direction first, then animate the change.
     private func go(_ next: AppSection) {
         Haptics.tap()
+        let retainPane = shellWide && AppSection.tabs.contains(model.section) && AppSection.tabs.contains(next)
         model.prepareSwitch(to: next)
         DispatchQueue.main.async {
-            animate(reduced, Motion.section(reduced:)) { model.select(next) }
+            animate(reduced, Motion.section(reduced:)) { model.select(next, retainPane: retainPane) }
         }
     }
 
