@@ -31,3 +31,10 @@ test('applies and persists a manual language choice', async ({ page }) => {
   await page.goto('/?lang=ar-XB#people');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 });
+
+test('flags the English legal document when the app is German', async ({ page }) => {
+  await page.goto('/legal/privacy?lang=de');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.getByRole('note')).toContainText('Die englische Fassung ist verbindlich.');
+  await expect(page.locator('article[data-legal="privacy"]')).toHaveAttribute('lang', 'en');
+});

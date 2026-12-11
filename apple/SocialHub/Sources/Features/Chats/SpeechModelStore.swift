@@ -128,7 +128,7 @@ final class SpeechModelStore {
             return
         }
         // Other UI tests never download 337 MB.
-        if arguments.contains("-SHUITest") { state = .unavailable("Not downloaded in UI tests."); return // i18n-ignore: UI tests only }
+        if arguments.contains("-SHUITest") { state = .unavailable("Not downloaded in UI tests."); return } // i18n-ignore: UI tests only
         refresh()
     }
 
@@ -623,7 +623,8 @@ struct TranscriptionCreditsView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.Voice.acknowledgements).font(.lexend(12, .semibold)).foregroundStyle(theme.ink)
             Link(destination: URL(string: "https://desertant.com")!) {
-                Text(verbatim: "Voz by Desert Ant Labs") // i18n-ignore: product name and attribution.font(.lexend(10.4, .semibold)).foregroundStyle(theme.accent)
+                Text(verbatim: "Voz by Desert Ant Labs") // i18n-ignore: product name and attribution
+                    .font(.lexend(10.4, .semibold)).foregroundStyle(theme.accent)
             }
             .accessibilityIdentifier("credits-voz")
             Text(verbatim: "On-device transcription. Voz is based on NVIDIA Parakeet TDT 0.6B v3 (© NVIDIA, licensed under CC BY 4.0, creativecommons.org/licenses/by/4.0). WhisperKit by Argmax (MIT) for other languages.") // i18n-ignore: licence attribution stays English (docs/i18n.md "Legal texts")

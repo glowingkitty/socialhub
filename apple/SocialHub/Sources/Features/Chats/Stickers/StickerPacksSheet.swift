@@ -434,7 +434,7 @@ private struct StickerImportPack: View {
                         .accessibilityIdentifier("sticker-import-start")
                 }
             }
-            if let progress { StickerProgressView(progress: progress, verb: "imported") // i18n-ignore: kind }
+            if let progress { StickerProgressView(progress: progress, verb: "imported") } // i18n-ignore: progress state identifier
             if let packId, !busy {
                 Button { done(packId) } label: { StickerButtonLabel(title: L10n.Stickers.openPack, primary: true) }
                     .buttonStyle(.pressable)
@@ -525,7 +525,7 @@ private struct StickerPackDetail: View {
                 }
             }
             StickerNote(text: Stickers.addNote)
-            if let progress { StickerProgressView(progress: progress, verb: "added") // i18n-ignore: kind }
+            if let progress { StickerProgressView(progress: progress, verb: "added") } // i18n-ignore: progress state identifier
             if !pack.stickers.isEmpty { grid }
             danger
         }
