@@ -285,6 +285,7 @@ export default function MessageComposer(props: Props) {
     if (panelRef.current) closePanel(false);
     void startRecording(voiceChat.id, voiceChat.title).then((started) => { if (started) showMicHint(); });
   }
+  const micPointerClick = useRef(false);
   const holdGesture = useRef<{ id: number; x: number; y: number; at: number; stop: () => void } | null>(null);
   const [micHint, setMicHint] = useState(false);
   const micHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -312,6 +313,7 @@ export default function MessageComposer(props: Props) {
     if (attachLockedReason) { showHint(); return; }
     if (disabled || sendingRef.current || voice || !voiceChat || holdGesture.current) return;
     event.preventDefault();
+    micPointerClick.current = true;
     if (panelRef.current) closePanel(false);
     setMicHint(false);
     const rect = event.currentTarget.getBoundingClientRect();
@@ -709,6 +711,14 @@ export default function MessageComposer(props: Props) {
         </div>
       ) : null}
       <form
+        onPointerDownCapture={() => { micPointerClick.current = false; }}
+        onClickCapture={(event) => {
+          // A touch can synthesize a click on Send after the recording bar replaces the mic.
+          if (!micPointerClick.current || event.detail === 0) return;
+          micPointerClick.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           send();
