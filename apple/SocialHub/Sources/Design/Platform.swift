@@ -12,15 +12,23 @@ import AppKit
 #endif
 
 extension View {
-    func onPinchOpen(_ action: @escaping () -> Void) -> some View {
+    func onPinchOpen(enabled: Bool = true, _ action: @escaping () -> Void) -> some View {
 #if os(iOS)
         // The opening pinch's scale goes to the viewer it opens (ViewerZoom), so a photo or
         // video opens already zoomed and the pinch carries on (posts and chats alike).
-        gesture(ContentPinchGesture(finished: { if $0 >= ViewerZoom.openThreshold { ViewerZoom.handOff(Double($0)); action() } }))
+        gesture(ContentPinchGesture(finished: { if enabled && $0 >= ViewerZoom.openThreshold { ViewerZoom.handOff(Double($0)); action() } }))
 #else
         highPriorityGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { value in
-            if value.magnification >= ViewerZoom.openThreshold { ViewerZoom.handOff(Double(value.magnification)); action() }
-        })
+            if enabled && value.magnification >= ViewerZoom.openThreshold { ViewerZoom.handOff(Double(value.magnification)); action() }
+        }, including: enabled ? .all : .none)
+#endif
+    }
+
+    func onPeoplePinch(_ changed: @escaping (CGFloat) -> Void) -> some View {
+#if os(iOS)
+        simultaneousGesture(ContentPinchGesture(finished: changed))
+#else
+        simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { changed($0.magnification) })
 #endif
     }
 

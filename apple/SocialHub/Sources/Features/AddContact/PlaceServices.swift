@@ -214,6 +214,7 @@ enum PlaceLookup {
 
     /// Street-level address suggestions near the contact's home city.
     static func addresses(_ text: String, near point: GeoPoint?) async throws -> [HomeAddress] {
+        if testing { return [] }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
         request.resultTypes = [.address]

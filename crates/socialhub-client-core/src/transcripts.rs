@@ -3,6 +3,10 @@
 //! audio. A transcript is saved for the account as one end-to-end encrypted owner record
 //! (`transcript`, padded) so it is there next time and on the account's other devices; the
 //! server stores ciphertext only. Guests keep theirs in this device's state.
+//!
+//! A `rough` transcript was made by the web's smaller in-browser model (Whistle; docs/specs/
+//! voice-transcription.md "Web"): every client marks it as such, and a native app replaces it
+//! with its own when it next shows the voice message.
 use crate::{Client, Transport};
 use anyhow::{ensure, Result};
 use serde_json::{json, Value};
@@ -27,6 +31,19 @@ impl<T: Transport> Client<T> {
         text: &str,
         language: Option<&str>,
     ) -> Result<Value> {
+        self.save_transcript_as(chat_id, message_id, index, text, language, false)
+    }
+
+    /// [`Self::save_transcript`], marked `rough` when the browser's smaller model made it.
+    pub fn save_transcript_as(
+        &mut self,
+        chat_id: &str,
+        message_id: &str,
+        index: usize,
+        text: &str,
+        language: Option<&str>,
+        rough: bool,
+    ) -> Result<Value> {
         let text = text.trim();
         ensure!(
             !text.is_empty() && text.chars().count() <= MAX_TRANSCRIPT,
@@ -39,7 +56,10 @@ impl<T: Transport> Client<T> {
             "invalid_transcript"
         );
         let id = key(chat_id, message_id, index);
-        let entry = json!({"text": text, "language": language});
+        let mut entry = json!({"text": text, "language": language});
+        if rough {
+            entry["rough"] = json!(true);
+        }
         if self.is_anonymous() {
             self.state["transcripts"][&id] = entry.clone();
             self.persist()?;
@@ -49,6 +69,9 @@ impl<T: Transport> Client<T> {
         let existing = self.transcript_records()?;
         let found = existing.iter().find(|r| r["data"]["key"] == id.as_str());
         let mut payload = json!({"v": 1, "key": id, "text": text, "language": language, "pad": ""});
+        if rough {
+            payload["rough"] = json!(true);
+        }
         let size = crate::canonical(&payload)?.len();
         payload["pad"] = json!("=".repeat(PAD - size % PAD));
         let record_id = found.and_then(|r| r["id"].as_str()).map(str::to_owned);
@@ -59,7 +82,7 @@ impl<T: Transport> Client<T> {
         Ok(entry)
     }
 
-    /// This account's transcripts of one chat: `{"<message id>/<index>": {text, language}}`.
+    /// This account's transcripts of one chat: `{"<message id>/<index>": {text, language, rough?}}`.
     pub fn transcripts(&mut self, chat_id: &str) -> Result<Value> {
         if !self.is_anonymous() {
             let records = self.transcript_records()?;
@@ -68,10 +91,11 @@ impl<T: Transport> Client<T> {
                 if let (Some(k), Some(text)) =
                     (r["data"]["key"].as_str(), r["data"]["text"].as_str())
                 {
-                    all.insert(
-                        k.to_owned(),
-                        json!({"text": text, "language": r["data"]["language"]}),
-                    );
+                    let mut entry = json!({"text": text, "language": r["data"]["language"]});
+                    if r["data"]["rough"] == true {
+                        entry["rough"] = json!(true);
+                    }
+                    all.insert(k.to_owned(), entry);
                 }
             }
             self.state["transcripts"] = Value::Object(all);

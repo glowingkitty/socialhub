@@ -224,11 +224,15 @@ struct ItemButton: View {
     let title: String
     var kind: Kind = .outline
     var identifier: String
+    var upload = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            HStack(spacing: 8) {
+                if upload { UploadGlyph() }
+                Text(title)
+            }
                 .font(.lexend(14.4, .medium))
                 .foregroundStyle(foreground)
                 .padding(.horizontal, 16)
@@ -294,6 +298,13 @@ struct ItemMediaField: View {
     let max: Int
     @Binding var entries: [ItemMediaEntry]
     @Binding var busy: Bool
+    private struct Editing: Identifiable {
+        let media: PreparedPostMedia
+        let origin: PhotoEditOrigin
+        var id: String { media.id }
+    }
+    @State private var editing: Editing?
+    @State private var originals: [String: PhotoEditOrigin] = [:]
     @State private var picking = false
     @State private var picked: [PhotosPickerItem] = []
     @State private var preparing = 0
@@ -316,9 +327,16 @@ struct ItemMediaField: View {
                 .scrollIndicators(.hidden)
             }
             if entries.count + preparing < max {
-                ItemButton(title: label, kind: .outline, identifier: "item-media-add") { pick() }
+                ItemButton(title: label, kind: .outline, identifier: "item-media-add", upload: true) { pick() }
             }
             if !error.isEmpty { ItemError(text: error) }
+        }
+        .coverPresentation(item: $editing) { target in
+            PhotoEditorView(source: target.origin.source, initial: target.origin.edit, initialTool: .draw,
+                            onCancel: { editing = nil }) { edit in
+                editing = nil
+                apply(target, edit: edit)
+            }
         }
         .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: Swift.max(1, room),
                       matching: .any(of: [.images, .videos]))
@@ -351,8 +369,59 @@ struct ItemMediaField: View {
             .padding(4)
             .accessibilityLabel(entry.isVideo ? "Remove video" : "Remove photo")
             .accessibilityIdentifier("item-media-remove")
+            if case .new(let media) = entry, !media.isVideo {
+                Button { openEditor(media) } label: {
+                    Image(systemName: "pencil").font(.system(size: 16)).foregroundStyle(.white)
+                        .frame(width: 28, height: 28).background(Circle().fill(.black.opacity(0.7)))
+                }
+                .buttonStyle(.pressable)
+                .padding(4)
+                .frame(maxWidth: 96, maxHeight: 96, alignment: .bottomLeading)
+                .disabled(busy)
+                .accessibilityLabel("Edit photo")
+                .accessibilityIdentifier("item-media-edit")
+            }
         }
         .accessibilityIdentifier("item-media-tile")
+    }
+
+    private func openEditor(_ media: PreparedPostMedia) {
+        do {
+            let origin: PhotoEditOrigin
+            if let stored = originals[media.id] { origin = stored }
+            else { origin = try PhotoEditOrigin(source: model.postDraft.files.data(media, .full), kept: false) }
+            editing = Editing(media: media, origin: origin)
+        } catch { self.error = "Couldn’t open the photo editor." }
+    }
+
+    private func apply(_ target: Editing, edit: PhotoEdit?) {
+        guard target.origin.needsWork(edit) else { return }
+        let files = model.postDraft.files
+        let id = UUID().uuidString
+        error = ""
+        busy = true
+        preparing += 1
+        Task {
+            defer { preparing -= 1; busy = preparing > 0 }
+            do {
+                let item = try await Task.detached {
+                    try PhotoEditRenderer.prepare(target.origin.source, edit: edit, id: id, files: files)
+                }.value
+                guard let position = entries.firstIndex(where: { $0.id == target.id }) else {
+                    files.remove(id)
+                    return
+                }
+                originals[target.id] = nil
+                originals[id] = PhotoEditOrigin(source: target.origin.source, edit: edit, kept: target.origin.kept)
+                model.liveItems?.uploads.discard(target.id)
+                files.remove(target.id)
+                entries[position] = .new(item)
+                model.liveItems?.uploads.add(item)
+            } catch {
+                files.remove(id)
+                self.error = "Couldn’t apply the photo edits."
+            }
+        }
     }
 
     private func pick() {
@@ -377,7 +446,10 @@ struct ItemMediaField: View {
             for source in chosen {
                 let id = UUID().uuidString
                 do {
-                    let item = try await Task.detached { try await PostComposerModel.process(source, id: id, files: files) { _ in } }.value
+                    let (item, original, _, _) = try await Task.detached {
+                        try await PostComposerModel.processKeepingOriginal(source, id: id, files: files) { _ in }
+                    }.value
+                    if let original { originals[id] = PhotoEditOrigin(source: original) }
                     entries.append(.new(item))
                     live?.uploads.add(item)
                 } catch {
@@ -392,6 +464,7 @@ struct ItemMediaField: View {
 
     private func remove(_ entry: ItemMediaEntry) {
         if case .new(let media) = entry {
+            originals[media.id] = nil
             model.liveItems?.uploads.discard(media.id)
             model.postDraft.remove([media.id])
         }

@@ -100,7 +100,13 @@ public enum ProfileInfo {
     }
 
     public static func events(of person: Person, in events: [EventItem], own: Bool) -> [EventItem] {
-        events.filter { $0.attendees.contains(person.id) || (own && $0.going) }
+        events.filter { event in
+            if event.hostId == person.id || (own && event.own == true) { return true }
+            if own {
+                return event.going && event.rsvp?.approval != .pending && event.rsvp?.approval != .declined
+            }
+            return event.attendees.contains(person.id) || event.rsvp?.connectionsGoing.contains { $0.id == person.id } == true
+        }
     }
 
     public static func projects(of personId: String, in projects: [Project]) -> [Project] {

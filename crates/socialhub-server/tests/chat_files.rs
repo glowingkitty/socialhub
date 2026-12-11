@@ -211,9 +211,19 @@ fn voice_messages_files_limits_guests_and_transcripts() {
         fresh.transcripts(&chat).unwrap()[format!("{id_}/0")]["language"],
         "en"
     );
-    // Saving again replaces it (one record per voice message).
+    // A rough one from the web's in-browser model is marked on every device ...
+    bob.save_transcript_as(&chat, &id_, 0, "Bring the dril on Friday.", None, true)
+        .unwrap();
+    assert_eq!(
+        fresh.transcripts(&chat).unwrap()[format!("{id_}/0")]["rough"],
+        true
+    );
+    // ... and saving again replaces it (one record per voice message), unmarked.
     bob.save_transcript(&chat, &id_, 0, "Bring the drill on Friday.", None)
         .unwrap();
+    assert!(fresh.transcripts(&chat).unwrap()[format!("{id_}/0")]
+        .get("rough")
+        .is_none());
     assert_eq!(
         s.count(
             "SELECT count(*) FROM encrypted_records WHERE purpose='transcript' AND NOT deleted"

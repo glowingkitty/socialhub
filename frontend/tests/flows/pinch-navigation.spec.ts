@@ -141,3 +141,18 @@ test("fullscreen navigation slides the next item into view and supports scrollin
   await page.mouse.wheel(0, 110);
   await expect(viewer.getByRole("button", { name: "Previous media" })).toBeVisible();
 });
+
+test("pinching inward fits twice as many People cards in each row", async ({ page }) => {
+  await page.goto("/#people");
+  const card = page.locator(".people-grid .profile-card").first();
+  const regular = (await card.boundingBox())!.width;
+  const pinch = await pincher(page);
+  await pinch(card, false);
+  await expect(page.locator(".people-overview")).toHaveAttribute("data-people-density", "compact");
+  const compact = (await card.boundingBox())!;
+  expect(compact.width / regular).toBeCloseTo(.5, 1);
+  expect(compact.height).toBeCloseTo(compact.width, 0);
+  await pinch(card, true);
+  await expect(page.locator(".people-overview")).toHaveAttribute("data-people-density", "regular");
+  await expect(page.getByRole("region", { name: "Profile details" })).toHaveCount(0);
+});

@@ -18,7 +18,7 @@
 // The web has no transcription (browsers' speech recognition sends audio away); it shows a note instead.
 import AVFoundation
 import Combine
-import QuickLook
+import PDFKit
 import SwiftUI
 import SocialHubKit
 
@@ -265,8 +265,8 @@ struct VoiceMessageView: View {
     /// The first two lines of the transcript (Marco, 7 Dec 2026); Show more opens all of it, only
     /// when it is longer than two lines (web `Transcript` in ChatFiles.tsx).
     @ViewBuilder private var transcript: some View {
-        if let text = model.transcript(for: message, index: index)?.text {
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let found = model.transcript(for: message, index: index) {
+            let trimmed = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
             VStack(alignment: .leading, spacing: 4) {
                 Text(trimmed).font(.lexend(13.6)).foregroundStyle(theme.ink)
                     .lineLimit(showAll ? nil : 2).truncationMode(.tail)
@@ -286,6 +286,11 @@ struct VoiceMessageView: View {
                         .buttonStyle(.pressableFlat)
                         .accessibilityValue(showAll ? "Expanded" : "Collapsed")
                         .accessibilityIdentifier("voice-transcript-more")
+                }
+                // Made in a browser (web `.cf-rough`); this device replaces it with its own.
+                if found.isRough {
+                    Text(VoiceTranscript.roughLabel).font(.lexend(10)).italic().foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("voice-transcript-rough")
                 }
             }
         } else if received, case .downloading(let share) = model.transcriptionModelState {
@@ -389,13 +394,17 @@ struct FileRowView: View {
     @State private var exportURL: URL?
     @State private var busy = false
     @State private var warning = false
-    @State private var preview: URL?
+    @State private var documentShown = false
+    @State private var document: PDFDocument?
+    @State private var thumbnail: Data?
+    @State private var opening = false
     /// Media sync: "unavailable" or "requested".
     @State private var syncState: String?
 
     private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
     private var name: String { item.filename ?? ChatMediaLogic.filename(message, index: index, mime: item.mime) }
     private var isPdf: Bool { ChatFilesLogic.isPdf(item) }
+    private var canPreview: Bool { isPdf || item.thumbnail == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -404,11 +413,25 @@ struct FileRowView: View {
                 ChatFileUnavailable(requested: syncState == "requested") { model.requestMedia(chat.id, message.id, index) }
             }
         }
-        .task(id: ChatMediaCache.shared.revisions[itemKey] ?? 0) { await refreshSyncState() }
+        .task(id: ChatMediaCache.shared.revisions[itemKey] ?? 0) {
+            await refreshSyncState()
+            if item.thumbnail == true { await loadThumbnail() }
+        }
+        .coverPresentation(isPresented: $documentShown, onDismiss: { document = nil }) {
+            ChatDocumentViewer(name: name, pdf: document, thumbnail: isPdf ? nil : thumbnail, loading: opening,
+                               onClose: { documentShown = false }) {
+                if ChatFilesLogic.risk(name) != nil {
+                    documentShown = false
+                    warning = true
+                    return nil
+                }
+                return await export()
+            }
+        }
     }
 
     private func refreshSyncState() async {
-        if model.mediaStore.isComplete(chat.id, message.id, index, kind: .file) { syncState = nil; return }
+        if model.mediaStore.isComplete(chat.id, message.id, index, kind: .file, thumbnail: item.thumbnail == true) { syncState = nil; return }
         if model.mediaStore.isRemoved(itemKey) || ChatMediaCache.shared.unavailable.contains(itemKey) {
             syncState = await model.mediaRequested(chat.id, message.id, index) ? "requested" : "unavailable"
         } else {
@@ -418,12 +441,18 @@ struct FileRowView: View {
 
     private var row: some View {
         HStack(spacing: 10) {
-            Button { if isPdf { open(preview: true) } } label: {
+            Button(action: openDocument) {
                 HStack(spacing: 10) {
-                    FileIconView(name: name, mime: item.mime)
+                    if let image = PlatformImage.image(thumbnail) {
+                        image.resizable().scaledToFit().frame(width: 52, height: 60)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 5))
+                            .accessibilityHidden(true)
+                    } else {
+                        FileIconView(name: name, mime: item.mime)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name).font(.lexend(13.6, .medium)).foregroundStyle(theme.ink).lineLimit(1).truncationMode(.middle)
-                        Text([item.size.map(ChatFilesLogic.format), ChatFilesLogic.risk(name) != nil ? "Check before opening" : nil]
+                        Text([item.size.map(ChatFilesLogic.format), item.pages.map { "\($0) \($0 == 1 ? "page" : "pages")" }, ChatFilesLogic.risk(name) != nil ? "Check before opening" : nil]
                             .compactMap { $0 }.joined(separator: " · "))
                             .font(.lexend(11.2)).foregroundStyle(theme.muted)
                     }
@@ -431,8 +460,8 @@ struct FileRowView: View {
                 }
             }
             .buttonStyle(.pressableFlat)
-            .disabled(!isPdf)
-            .accessibilityLabel(isPdf ? "Open \(name)" : "\(name), \(item.size.map(ChatFilesLogic.format) ?? "file")")
+            .disabled(!canPreview)
+            .accessibilityLabel(canPreview ? "Open \(name)" : "\(name), \(item.size.map(ChatFilesLogic.format) ?? "file")")
             .accessibilityIdentifier("chat-file-\(index)")
             if let exportURL {
                 ShareLink(item: exportURL) {
@@ -443,7 +472,7 @@ struct FileRowView: View {
                 .accessibilityIdentifier("chat-file-share-\(index)")
             } else {
                 Button {
-                    if ChatFilesLogic.risk(name) != nil { warning = true } else { open(preview: false) }
+                    if ChatFilesLogic.risk(name) != nil { warning = true } else { save() }
                 } label: {
                     ZStack {
                         Circle().fill(theme.ink.opacity(0.08))
@@ -459,31 +488,54 @@ struct FileRowView: View {
         }
         .alert("Open this file?", isPresented: $warning) {
             Button("Cancel", role: .cancel) {}
-            Button("Download anyway", role: .destructive) { open(preview: false) }
+            Button("Download anyway", role: .destructive) { save() }
         } message: {
             Text(ChatFilesLogic.warning(name))
         }
-        .quickLookPreview($preview)
     }
 
-    /// Decrypt and name the file: Quick Look for a PDF, else the share sheet button. The tap is
-    /// also the download an unknown sender's file waits for.
-    private func open(preview show: Bool) {
+    private func loadThumbnail() async {
+        thumbnail = try? await model.chatMediaData(chat, message, index: index, part: .thumb)
+    }
+
+    private func openDocument() {
+        guard canPreview, !opening else { return }
+        ChatMediaCache.shared.tapped.insert(itemKey)
+        documentShown = true
+        opening = true
+        Task { @MainActor in
+            defer { opening = false }
+            if isPdf, let url = await export(), let pdf = PDFDocument(url: url), !pdf.isLocked, pdf.pageCount > 0 {
+                if documentShown { document = pdf }
+            } else if !isPdf, thumbnail == nil {
+                await loadThumbnail()
+            }
+        }
+    }
+
+    private func save() {
         busy = true
-        if message.authorId != "me", !model.mediaKnown(chat) { ChatMediaCache.shared.tapped.insert(itemKey) }
         Task { @MainActor in
             defer { busy = false }
-            do {
-                let url = try await model.chatMediaExport(chat, message, index: index)
-                if show { preview = url } else { exportURL = url }
-            } catch {
-                let next = await ChatMediaTile.state(for: error, chat: chat, message: message, index: index, model: model)
-                if next == "unavailable" || next == "requested" {
-                    syncState = next
-                } else {
-                    model.notify(next == "expired" ? "“\(name)” has expired." : "“\(name)” couldn’t be downloaded. Try again.")
-                }
+            exportURL = await export()
+        }
+    }
+
+    private func export() async -> URL? {
+        if let exportURL { return exportURL }
+        ChatMediaCache.shared.tapped.insert(itemKey)
+        do {
+            let url = try await model.chatMediaExport(chat, message, index: index)
+            exportURL = url
+            return url
+        } catch {
+            let next = await ChatMediaTile.state(for: error, chat: chat, message: message, index: index, model: model)
+            if next == "unavailable" || next == "requested" {
+                syncState = next
+            } else {
+                model.notify(next == "expired" ? "“\(name)” has expired." : "“\(name)” couldn’t be downloaded. Try again.")
             }
+            return nil
         }
     }
 }

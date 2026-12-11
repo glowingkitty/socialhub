@@ -1,4 +1,5 @@
-import { type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { reducedMotion } from "#lib/motion";
 import { disappearsIn } from "#lib/disappearing";
 import { useStore } from "#lib/store";
 import { avatarSrc, fnv1a } from "#lib/media";
@@ -16,6 +17,7 @@ interface Props {
   chatId?: string;
   message: Message;
   own: boolean;
+  animateSend?: () => boolean;
   authorName?: string;
   authorAvatar?: string;
   authorColor?: number;
@@ -30,6 +32,13 @@ interface Props {
 export default function MessageBubble(props: Props) {
   useStore();
   const { message, own, authorName, authorAvatar, media, chatId, quote } = props;
+  const bubble = useRef<HTMLDivElement>(null);
+  const { animateSend } = props;
+  useLayoutEffect(() => {
+    if (!animateSend?.() || !bubble.current || reducedMotion()) return;
+    bubble.current.animate([{ scale: ".94", transformOrigin: "right bottom" }, { scale: "1", transformOrigin: "right bottom" }],
+      { duration: 210, easing: "cubic-bezier(.2,.7,.3,1)" });
+  }, [animateSend]);
   const author = own ? undefined : authorName;
   const color = props.authorColor ?? fnv1a(message.authorId) % 8;
   const customHue = color >= 8 ? ((color - 8) * 137.508) % 360 : undefined;
@@ -51,6 +60,7 @@ export default function MessageBubble(props: Props) {
           </button>
         ) : avatar && <img className="message-author-avatar" src={avatar} alt="" draggable={false} />}
         <div
+          ref={bubble}
           className={["bubble", message.sticker ? "sticker" : "", media ? "has-media" : ""].filter(Boolean).join(" ")}
           data-component="MessageBubble"
         >

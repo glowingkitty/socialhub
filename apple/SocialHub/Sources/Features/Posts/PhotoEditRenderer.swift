@@ -84,6 +84,29 @@ enum PhotoEditRenderer {
         ])
     }
 
+    static func project(_ strokes: [InkStroke], photo: OpenPhoto, edit: PhotoEdit, maxEdge: Double, inverse: Bool = false) -> [InkStroke] {
+        let geometry = edit.geometry(width: photo.width, height: photo.height, maxEdge: maxEdge)
+        let m = geometry.matrix
+        let transform = CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.e, ty: m.f)
+        let mapping = inverse ? transform.inverted() : transform
+        let source = CGSize(width: photo.width, height: photo.height)
+        let result = CGSize(width: geometry.width, height: geometry.height)
+        let (from, to) = inverse ? (result, source) : (source, result)
+        let scale = hypot(mapping.a, mapping.b) * min(from.width, from.height) / min(to.width, to.height)
+        return strokes.map { stroke in
+            InkStroke(color: stroke.color, width: stroke.width * scale, points: stroke.points.map {
+                let p = CGPoint(x: $0.x * from.width, y: $0.y * from.height).applying(mapping)
+                return InkPoint(x: p.x / to.width, y: p.y / to.height)
+            })
+        }
+    }
+
+    static func vectors(_ original: Data, edit: PhotoEdit, base: DrawingVectors? = nil) throws -> DrawingVectors? {
+        let strokes = (base?.strokes ?? []) + (edit.strokes ?? [])
+        guard !strokes.isEmpty else { return nil }
+        return try DrawingVectors(strokes: project(strokes, photo: open(original), edit: edit, maxEdge: Double(PostImageVariant.full.maxEdge)))
+    }
+
     /// `edit` of `photo` at most `maxEdge` long (web `drawEdit`).
     static func render(_ photo: OpenPhoto, edit: PhotoEdit, maxEdge: Double = Double(PostImageVariant.full.maxEdge)) throws -> CGImage {
         let geometry = edit.geometry(width: photo.width, height: photo.height, maxEdge: maxEdge)
@@ -109,27 +132,25 @@ enum PhotoEditRenderer {
         guard let image = context.createCGImage(output.cropped(to: rect), from: rect, format: .RGBA8, colorSpace: sRGB) else {
             throw PhotoEditError.failed
         }
-        return image
+        guard let strokes = edit.strokes, !strokes.isEmpty else { return image }
+        return try DrawingRendering.flatten(image, width: geometry.width, height: geometry.height,
+                                            strokes: project(strokes, photo: photo, edit: edit, maxEdge: maxEdge))
     }
 
     /// The edited photo as a lossless PNG for the post pipeline (web `exportEdit`).
     static func export(_ original: Data, edit: PhotoEdit) throws -> Data {
         let photo = try open(original)
         let image = try render(photo, edit: edit)
-        let bytes = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(bytes, UTType.png.identifier as CFString, 1, nil) else {
-            throw PhotoEditError.failed
-        }
-        CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw PhotoEditError.failed }
-        return bytes as Data
+        return try DrawingRendering.png(image)
     }
 
     /// The attachment `edit` makes from `original` (nil: the original again), prepared exactly like
     /// a newly attached photo under a new id, so its upload and its AI check start afresh.
     static func prepare(_ original: Data, edit: PhotoEdit?, id: String, files: PostDraftFiles) throws -> PreparedPostMedia {
         guard let edit, !edit.isOriginal else { return try PostMediaProcessing.photo(original, id: id, files: files) }
-        return try PostMediaProcessing.photo(try export(original, edit: edit), id: id, files: files)
+        var prepared = try PostMediaProcessing.photo(try export(original, edit: edit), id: id, files: files)
+        prepared.drawing = try vectors(original, edit: edit)
+        return prepared
     }
 }
 

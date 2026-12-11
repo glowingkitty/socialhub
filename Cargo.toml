@@ -12,6 +12,7 @@ members = [
     "crates/socialhub-signal-import-bridge",
     "crates/socialhub-apple-core",
     "crates/socialhub-face",
+    "crates/socialhub-whistle",
 ]
 default-members = ["crates/socialhub-crypto", "crates/socialhub-media-meta", "crates/socialhub-client-core", "crates/socialhub-cli", "crates/socialhub-server", "crates/socialhub-tui"]
 resolver = "2"
@@ -37,3 +38,12 @@ panic = "abort"
 opt-level = 3
 [profile.face-wasm.package.tract-core]
 opt-level = 3
+
+# Rough browser transcripts (scripts/build-whistle.sh, docs/specs/voice-transcription.md "Web"):
+# Whistle's decoder is plain f32 loops, so speed over size (the WASM is ~0.5 MB either way).
+[profile.whistle-wasm]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

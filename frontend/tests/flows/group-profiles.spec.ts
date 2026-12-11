@@ -17,6 +17,8 @@ test('tapping a member’s name or photo in a group opens their profile with Blo
   await expect(profile).toBeVisible();
   // Connected: their private details, no "Guest" tag; Block and Report are there.
   await expect(page.locator('[data-profile-tag]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Block', exact: true })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'About me', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Block', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Report', exact: true }).click();
   await expect(page.getByRole('dialog', { name: /Report/ })).toBeVisible();
@@ -27,6 +29,7 @@ test('tapping a member’s name or photo in a group opens their profile with Blo
   await page.getByRole('button', { name: /^Open conversation with Friday Makers/ }).first().click();
   await log(page).locator('.message-author-avatar-button').first().click();
   await expect(page.getByRole('heading', { level: 1, name: /^(Christopher|Ellie|Marco)$/ }).first()).toBeVisible();
+  await page.getByRole('tab', { name: 'About me', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Report', exact: true })).toBeVisible();
 });
 
@@ -67,6 +70,7 @@ test('blocking from a group member’s profile asks first, then marks them block
   await page.goto('/#chats');
   await page.getByRole('button', { name: /^Open conversation with Friday Makers/ }).first().click();
   await log(page).getByRole('button', { name: /^Open ellie’s profile$/i }).first().click();
+  await page.getByRole('tab', { name: 'About me', exact: true }).click();
   await page.getByRole('button', { name: 'Block', exact: true }).click();
   const ask = page.getByRole('dialog', { name: 'Block Ellie?' }).or(page.getByRole('alertdialog', { name: 'Block Ellie?' }));
   await expect(ask).toBeVisible();

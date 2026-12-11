@@ -42,7 +42,7 @@ import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } fro
 import { createMediaUploads } from "./post-uploads";
 import { clearChatList, loadChatList, saveChatList, type CachedChat, type CachedPerson } from "./chat-list-cache";
 import { chatReadAt, onReconnect } from "../offline";
-import { cachedMediaLoader, clearFeed, forgetFeedMedia, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
+import { cachedMediaLoader, cancelFeedSave, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
 import { subscribeStore } from "../store";
 import { discardPostDraft } from "../post-draft-store";
@@ -307,6 +307,7 @@ const interests: NonNullable<Backend["interests"]> = {
 type ImageStatus = {
   public: { version: number; ai: boolean; ai_generated?: number | null; sizes?: number } | null;
   private: boolean;
+  private_revision?: string | null;
   /** Profile verification of the private image this device shows (the core checks the hash). */
   verified?: { verified_at: number; expires_at: number } | null;
   /** Sizes of each picture: 3, or 2 for one saved before the three sizes (null: none). */
@@ -316,6 +317,7 @@ type ImageStatus = {
 const ownImages: Record<ProfileImageKind, { url: string; ai: boolean; sizes: number } | null> = { private: null, public: null };
 /** People's shown image: the private one for connections (decrypted here), else the public one. */
 const peerImages = new Map<string, { key: string; url: string | null; ai: boolean; at: number; kind: ProfileImageKind | null }>();
+const cachedFeedAvatars = new Map<string, string>();
 /**
  * Medium and large sizes, loaded when a place needs them (`profileImages.sized`), by
  * "<person>|<small url>|<size>": a new picture has a new small URL, so stale entries are dropped.
@@ -333,6 +335,7 @@ const PEER_IMAGE_MS = 5 * 60_000;
 let privateImageVersions: Record<string, string> = {};
 let lastPeerImagePoll = 0;
 let peerImageRefresh: Promise<void> | undefined;
+let peerImageGeneration = 0;
 
 async function imageUrl(person: string, kind: ProfileImageKind, size: "small" | "medium" | "large" = "small") {
   const bytes = await core<ArrayBuffer>("profile_image", { person, kind, size });
@@ -385,29 +388,48 @@ function refreshPeerImages(): Promise<void> {
     peerImageAgain = true;
     return peerImageRefresh;
   }
-  peerImageRefresh = (async () => {
+  const generation = peerImageGeneration;
+  const refresh = (async () => {
     for (const person of [...demo.people]) {
       if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
       const id = person.id.slice(AUTHOR_PREFIX.length);
       const known = peerImages.get(id);
       try {
         const status = await core<ImageStatus>("profile_image_status", { person: id });
+        if (generation !== peerImageGeneration) return;
         const kind: ProfileImageKind | null = status.private ? "private" : status.public ? "public" : null;
-        const key = `${kind}:${kind === "private" ? privateImageVersions[id] ?? "" : status.public?.version ?? ""}`;
+        const version = kind === "private" ? status.private_revision ?? privateImageVersions[id] : status.public?.version;
+        const key = `${kind}:${version ?? ""}`;
         let entry = known;
-        if (!known || known.key !== key || (kind === "private" && Date.now() - known.at > PEER_IMAGE_MS)) {
-          const url = kind ? await imageUrl(id, kind).catch(() => null) : null;
+        if (!known || known.key !== key || (kind === "private" && !version && Date.now() - known.at > PEER_IMAGE_MS)) {
+          // A failed download must stay retryable. The old picture is still valid only
+          // while the server and encrypted peer card report the same revision.
+          let url: string | null = null;
+          if (kind) {
+            try { url = await imageUrl(id, kind); }
+            catch { if (known?.key === key) continue; }
+          }
+          if (generation !== peerImageGeneration) {
+            if (url) URL.revokeObjectURL(url);
+            return;
+          }
           if (known?.url) {
             URL.revokeObjectURL(known.url);
             dropSized(known.url);
           }
           entry = { key, url, ai: kind === "public" && !!status.public?.ai, at: Date.now(), kind };
-          peerImages.set(id, entry);
+          if (kind && !url) peerImages.delete(id);
+          else peerImages.set(id, entry);
         }
         const current = demo.people.find((p) => p.id === person.id);
         if (!current || !entry) continue;
         // No photo (or it was removed): "" shows their generated avatar again.
         const avatar = entry.url ?? "";
+        const cachedAvatar = cachedFeedAvatars.get(id);
+        if (cachedAvatar) {
+          URL.revokeObjectURL(cachedAvatar);
+          cachedFeedAvatars.delete(id);
+        }
         if (current.avatar !== avatar) current.avatar = avatar;
         const ai = !!entry.url && entry.ai;
         if (!!current.avatarAi !== ai) current.avatarAi = ai;
@@ -420,19 +442,27 @@ function refreshPeerImages(): Promise<void> {
       }
     }
   })().finally(() => {
+    if (peerImageRefresh !== refresh) return;
+    saveFeedSoon();
     peerImageRefresh = undefined;
     if (peerImageAgain) {
       peerImageAgain = false;
       void refreshPeerImages();
     }
   });
-  return peerImageRefresh;
+  peerImageRefresh = refresh;
+  return refresh;
 }
 function forgetProfileImages() {
+  peerImageGeneration += 1;
+  peerImageRefresh = undefined;
+  peerImageAgain = false;
   forgetBackgrounds();
   for (const kind of ["private", "public"] as const) setOwnImage(kind, null);
   for (const { url } of peerImages.values()) if (url) URL.revokeObjectURL(url);
   peerImages.clear();
+  for (const url of cachedFeedAvatars.values()) URL.revokeObjectURL(url);
+  cachedFeedAvatars.clear();
   for (const url of sizedImages.values()) void url.then((u) => u && URL.revokeObjectURL(u));
   sizedImages.clear();
   privateImageVersions = {};
@@ -561,7 +591,7 @@ async function publicCatalog<T>(path: string): Promise<T> {
 const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed", "awaiting_paid_answer"]);
 // ---- offline (docs/specs/offline.md): the newest feed, events and spaces sealed on this device ----
 /** The core's rows behind what Posts, Events and Spaces show (the sealed feed keeps the newest). */
-let feedRows: CorePost[] = [];
+let feedRows: CorePost[] | undefined;
 let eventRows: CoreItemView[] = [];
 let spaceRows: SpaceRow[] = [];
 /** Post and event media: from this device first (offline), and what the core decrypts is kept for the next save. */
@@ -571,21 +601,49 @@ const feedMediaLoader = (id: string) => cachedMediaLoader(id, async (index, part
   return bytes;
 });
 function saveFeedSoon() {
-  scheduleFeedSave(() => {
+  scheduleFeedSave(async () => {
     const account = session.status?.account?.id;
-    if (session.phase !== "signed_in" || !account || !navigator.onLine || !feedRows.length) return null;
-    return makeFeedSnapshot(account, feedRows, eventRows, spaceRows);
+    if (session.phase !== "signed_in" || !account || !navigator.onLine || !feedRows) return null;
+    const snapshot = makeFeedSnapshot(account, feedRows, eventRows, spaceRows);
+    const authors = new Set(snapshot.posts.map((post) => post.author_id));
+    const avatars: NonNullable<FeedSnapshot["avatars"]> = {};
+    for (const id of authors) {
+      const person = demo.people.find((person) => person.id === personId(id));
+      const avatar = person?.avatar;
+      const bytes = await thumbnail(avatar);
+      if (!bytes || bytes.byteLength > FEED_AVATAR_LIMIT) continue;
+      const peer = peerImages.get(id);
+      if (person?.avatar !== avatar) continue;
+      const key = peer?.url === avatar ? peer?.key : undefined;
+      avatars[id] = { bytes, ai: !!person?.avatarAi, key };
+    }
+    return session.phase === "signed_in" && session.status?.account?.id === account ? { ...snapshot, avatars } : null;
   });
 }
 /** The core opened this account: the feed of the last visit, while the network answers (or offline). */
 async function restoreFeedCache(account: string) {
   const snapshot = await loadFeed() as FeedSnapshot<CorePost, CoreItemView, SpaceRow> | null;
+  if (session.status?.account?.id !== account || session.phase !== "signed_in") return;
   if (!snapshot) return;
   if (snapshot.account !== account) return void clearFeed();
   restoreFeedMedia(snapshot);
-  if (!feedRows.length) {
+  if (!feedRows) {
     feedRows = snapshot.posts;
     demo.posts = snapshot.posts.map(toPost).filter((p): p is Post => !!p);
+    for (const id of new Set(snapshot.posts.map((post) => post.author_id))) {
+      const picture = snapshot.avatars?.[id];
+      const person = demo.people.find((person) => person.id === personId(id));
+      if (!person || person.avatar || !picture || picture.bytes.byteLength > FEED_AVATAR_LIMIT) continue;
+      const url = blobUrl(picture.bytes);
+      const [kind, version] = picture.key?.split(":") ?? [];
+      if (version && (kind === "public" || kind === "private")) {
+        peerImages.set(id, { key: picture.key!, url, ai: picture.ai, at: 0, kind });
+      } else {
+        cachedFeedAvatars.set(id, url);
+      }
+      person.avatar = url;
+      person.avatarAi = picture.ai;
+    }
   }
   if (!eventRows.length) {
     eventRows = snapshot.events;
@@ -629,6 +687,7 @@ function toPost(p: CorePost): Post | null {
     ...(p.appeal ? { appeal: p.appeal } : {}),
     ...(p.shared_by_link ? { sharedByLink: true } : {}),
     ...(p.crossposts?.length ? { crossposts: p.crossposts } : {}),
+    ...(p.crosspost_links?.length ? { crosspostLinks: p.crosspost_links } : {}),
     ...(p.revision ? { revision: p.revision } : {}),
     ...(p.edited_at ? { editedAt: p.edited_at } : {}),
     ...(p.paid_partnership ? { paidPartnership: true } : {}),
@@ -728,7 +787,9 @@ export async function refreshFeed() {
   feedRows = page.posts;
   saveFeedSoon();
   const existing = new Map(demo.posts.map((post) => [post.id, post]));
+  const knownPeople = demo.people.length;
   demo.posts = page.posts.map(toPost).filter((p): p is Post => !!p);
+  if (demo.people.length > knownPeople) void refreshPeerImages();
   for (const post of demo.posts) post.comments = existing.get(post.id)?.comments ?? [];
   session.feedCursor = page.next_cursor;
   // "Around you" in Posts shows upcoming events: keep them fresh with the feed.
@@ -756,7 +817,7 @@ type ChatMessage = {
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
   call_transcript?: { media: "audio" | "video"; truncated?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
-  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -1035,6 +1096,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
         ...(m.blur ? { blur: m.blur } : {}), ...(m.filename ? { filename: m.filename } : {}), ...(m.mime ? { mime: m.mime } : {}),
         // Voice messages: the sender's waveform; files: their size (docs/specs/chat-files.md).
         ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
+        ...(m.thumbnail ? { thumbnail: true } : {}), ...(m.pages ? { pages: m.pages } : {}),
         ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}) } } : {}),
       })),
     } : {}),
@@ -1585,6 +1647,7 @@ export async function signOut() {
   stopSyncLoop();
   stopSocial();
   saverStop?.();
+  await clearFeed().catch(() => {});
   forgetDirectory();
   void import("../crosspost").then(({ bufferState }) => { bufferState.view = null; }).catch(() => {});
   Object.assign(ownPublic, { name: null, city: null, point: null, loaded: false });
@@ -1779,6 +1842,13 @@ const realBackend: Backend = {
       void syncNow();
       return demo.contacts.find((c) => c.id === saved.id) ?? toSavedContact(saved);
     },
+    async importLocal(draft, id) {
+      if (session.phase === "signed_out") await ensureGuestIdentity("contact");
+      const existing = id ? demo.contacts.find((contact) => contact.id === id) : undefined;
+      const saved = await core<CoreContact>("contact_import", { id, form: toCoreForm(draft, existing) }, await draft.photo?.arrayBuffer());
+      await refreshContacts();
+      return demo.contacts.find((contact) => contact.id === saved.id) ?? toSavedContact(saved);
+    },
     async remove(id: string) {
       await core("contact_delete", { id });
       demo.contacts = demo.contacts.filter((c) => c.id !== id);
@@ -1810,6 +1880,10 @@ const realBackend: Backend = {
     },
   },
   posts: {
+    async get(id) {
+      const result = await core<{ posts: CorePost[] }>("post_get", { id });
+      return result.posts[0] ? toPost(result.posts[0]) : null;
+    },
     async refresh() { await refreshConnections(); await refreshFeed(); },
     hasOlder: () => session.feedCursor !== null,
     async loadOlder() {
@@ -1909,7 +1983,7 @@ const realBackend: Backend = {
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress, audience === "public");
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, video_minutes: videoMinutes(items), ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: items.map((item) => item.drawing && JSON.stringify(item.drawing)), video_minutes: videoMinutes(items), ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
       const status = (result.status as PostStatus | undefined) ?? "published";
@@ -2423,10 +2497,11 @@ const realBackend: Backend = {
         media: items.map((item, index) => item.kind === "audio"
           ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename }
           : item.kind === "file"
-          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename }
+          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename, pages: item.pages }
           : ((visual: import("../chat-media").PreparedChatMedia) => ({
             handle: handles[index], kind: visual.kind, width: visual.width, height: visual.height,
             duration: visual.duration ?? null, blur: visual.blur, filename: visual.filename,
+            drawing: visual.drawing && JSON.stringify(visual.drawing),
           }))(item as import("../chat-media").PreparedChatMedia)),
       }, undefined, { signal: options?.signal, onStart: options?.onSubmit });
       uploads.consumed(items.map((item) => item.id));
@@ -2454,9 +2529,13 @@ const realBackend: Backend = {
     },
     async voiceTranscripts(chat) {
       if (session.phase !== "signed_in") return {};
-      const saved = await core<Record<string, { text?: string; language?: string | null }>>("chat_transcripts", { id: chat });
+      const saved = await core<Record<string, { text?: string; language?: string | null; rough?: boolean }>>("chat_transcripts", { id: chat });
       return Object.fromEntries(Object.entries(saved ?? {}).filter(([, t]) => t?.text)
-        .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}) }]));
+        .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}), ...(t.rough ? { rough: true } : {}) }]));
+    },
+    async saveVoiceTranscript(chat, message, index, transcript) {
+      if (session.phase !== "signed_in") throw new Error("signed_out");
+      await core("chat_transcript_save", { id: chat, message, index, text: transcript.text, language: transcript.lang ?? null, rough: !!transcript.rough });
     },
     mediaSync: {
       policy: (args) => core("media_policy", args),
@@ -2492,6 +2571,8 @@ let wiping = false;
 /** Stop the core so its databases can be deleted. */
 export function stopCore() {
   stopSyncLoop();
+  forgetProfileImages();
+  cancelFeedSave();
   void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());
   stopSocial();
   worker?.terminate();
@@ -2681,6 +2762,7 @@ export function startRealBackend() {
 }
 
 function resetStores() {
+  feedRows = undefined;
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
   demo.conversations = [];
   demo.events = [];
@@ -2843,7 +2925,6 @@ function checkCachedAccount(started: Started) {
     if (!started.signed_in && !started.locked_elsewhere) {
       void clearChatList();
       void clearFeed();
-      forgetFeedMedia();
     }
     return;
   }
@@ -2869,6 +2950,10 @@ async function thumbnail(url: string | undefined): Promise<Uint8Array | undefine
     bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 })).arrayBuffer());
   } catch {
     bytes = null;
+  }
+  if (thumbs.size >= 100) {
+    const oldest = thumbs.keys().next().value;
+    if (oldest) thumbs.delete(oldest);
   }
   thumbs.set(url, bytes);
   return bytes ?? undefined;

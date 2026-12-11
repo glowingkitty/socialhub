@@ -49,7 +49,6 @@ import BottomNav from "./BottomNav";
 import Icon from "./Icon";
 import ViewControls from "./ViewControls";
 import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
-import { watchScrollIdle } from "#lib/scroll-idle";
 import PostDetail from "./PostDetail";
 import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
@@ -292,7 +291,7 @@ export default function AppShell({
   const guestProfile = !!guestAccount && selectedPanel?.kind === "profile" && (selectedPanel.id === "me" || selectedPanel.id.startsWith("acct:"));
   const guestConnections = guestAccount ? backend().connectionCodes : undefined;
   const openToGuest = guestProfile || guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
-    guestPublicEvent || guestPublicSpace ||
+    guestPublicEvent || guestPublicSpace || (REAL_BACKEND && selectedPanel?.kind === "post") ||
     (selectedPanel?.kind === "share" && !!guestConnections) ||
     selectedPanel?.kind === "contact" || selectedPanel?.kind === "chat";
   const panel = guestAccount && !openToGuest ? null : selectedPanel;
@@ -426,8 +425,9 @@ export default function AppShell({
   // Phones, a detail screen (not a chat, which has its own header row, and not Share): only the
   // back button sits top left, labelled with where it goes; the ••• menu stays on wide screens.
   const phoneDetail = covered && !!panel && panel.kind !== "chat" && panel.kind !== "share";
-  const contactTaskOpen = !REAL_BACKEND && section === "add_contact" &&
-    (["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "") || page.url.searchParams.get("recover") === "contacts");
+  const contactTaskOpen = section === "add_contact" &&
+    (["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "") ||
+      (!REAL_BACKEND && page.url.searchParams.get("recover") === "contacts"));
   // An open chat never hides its bars while scrolling (Marco, 29 Nov 2026: the header, the field
   // and the tab bar stay); People, Posts, Events, Spaces and profiles keep the scroll-hide.
   const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && panel?.kind !== "chat" && !(state.desktop && panel);
@@ -438,9 +438,18 @@ export default function AppShell({
     state.chromeHidden = false;
     state.sectionControlsCollapsed = false;
   }, [state]);
-  // Hidden bars come back by themselves once scrolling stops (lib/scroll-idle.ts).
   const anyHidden = state.chromeHidden || state.sectionControlsCollapsed;
-  useEffect(() => (anyHidden ? watchScrollIdle(restoreChrome) : undefined), [anyHidden, restoreChrome]);
+  useEffect(() => {
+    if (!anyHidden) return;
+    const pane = covered ? document.getElementById("context-pane") : null;
+    const target = pane ?? window;
+    const check = () => {
+      if ((pane?.scrollTop ?? window.scrollY) <= 1) restoreChrome();
+    };
+    target.addEventListener("scroll", check, { passive: true });
+    check();
+    return () => target.removeEventListener("scroll", check);
+  }, [anyHidden, covered, restoreChrome]);
   const hideChrome = useCallback(() => {
     if (canHideChrome && !blocked && !hasBlockingSurface()) state.chromeHidden = true;
   }, [blocked, canHideChrome, state]);
@@ -463,8 +472,6 @@ export default function AppShell({
         return;
       }
       refs.pointer = { x: event.clientX, y: event.clientY };
-      if (event.clientY < edgeZone || event.clientY >= innerHeight - edgeZone ||
-        (event.target instanceof Element && event.target.closest(shellControls))) restoreChrome();
     };
     const leave = (event: PointerEvent) => {
       if (!event.relatedTarget) clearPointer();
@@ -560,8 +567,7 @@ export default function AppShell({
       pane.removeEventListener("touchstart", stop);
     };
   }, [panelKey, panelScroll]);
-  // Phones: scrolling a detail screen hides the bars like scrolling a list does; they come back
-  // once scrolling stops (watchScrollIdle above).
+  // Phones: scrolling a detail screen hides the bars until its pane returns to the top.
   useEffect(() => {
     if (!covered || !panel || panel.kind === "share") return;
     const pane = document.getElementById("context-pane");
@@ -574,7 +580,7 @@ export default function AppShell({
       intentUntil = performance.now() + 450;
     };
     const scroll = () => {
-      if (performance.now() > intentUntil || Math.abs(pane.scrollTop - baseline) < 16) return;
+      if (pane.scrollTop <= 1 || performance.now() > intentUntil || pane.scrollTop - baseline < 16) return;
       hideChrome();
     };
     const inputs = ["wheel", "touchmove", "keydown"] as const;
@@ -1395,7 +1401,7 @@ export default function AppShell({
                 ) : (
                   <>
                     {panel.kind === "post" ? (
-                      <PostDetail
+                      <PostDetail key={panel.id} id={panel.id}
                         post={(guestAccount ? undefined : demo.posts.find((post) => post.id === panel.id && canViewPost(post, personById(post.authorId), demo.me.id))) ?? fillerPostById(panel.id)}
                         backLabel={detailBackLabel}
                         onBack={closePanel}

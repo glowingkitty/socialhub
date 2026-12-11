@@ -64,3 +64,8 @@
   min-width: 0;
   accent-color: var(--accent);
 }
+
+.pce-drawing { position: absolute; overflow: hidden; pointer-events: none; }
+.pce-drawing[data-active] { pointer-events: auto; }
+.pce-drawing svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pce-draw-toggle { justify-self: center; display: inline-flex; gap: 6px; align-items: center; }

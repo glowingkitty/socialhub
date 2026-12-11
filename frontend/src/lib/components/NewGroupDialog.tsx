@@ -8,9 +8,11 @@
  * group info screen to add people. Apple: `NewGroupView.swift`.
  */
 import { useState, type FormEvent } from "react";
+import ContactImageCrop from "./ContactImageCrop";
+import ImageUpload from "./ImageUpload";
 import Modal from "#lib/Modal";
 import { avatarSrc } from "#lib/media";
-import { prepareProfilePhoto, PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
+import { prepareProfilePhoto } from "#lib/demo-post-media";
 import { friendlyError } from "#lib/backend/errors";
 import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
 import { GROUP_MEMBER_MAX, GROUP_NAME_MAX } from "#lib/group-chats";
@@ -93,14 +95,15 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
   const [name, setName] = useState(initial?.name ?? "");
   const [nameMissing, setNameMissing] = useState(false);
   const [photo, setPhoto] = useState<(GroupPhoto & { preview: string }) | null>(null);
+  const [photoFile, setPhotoFile] = useState<File>();
   const [busy, setBusy] = useState<"" | "photo" | "create">("");
   const [error, setError] = useState(initial?.error ?? "");
   const query = search.trim().toLocaleLowerCase();
   const shown = people.filter((person) => !query || `${person.name} ${person.privateName ?? ""} ${person.handle}`.toLocaleLowerCase().includes(query));
   const toggle = (id: string) => setSelected((list) => (list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]));
 
-  async function pick(file: File | undefined) {
-    if (!file) return;
+  async function pick(cropped: Blob) {
+    const file = new File([cropped], "group-photo.jpg", { type: "image/jpeg" });
     setBusy("photo");
     setError("");
     try {
@@ -166,11 +169,9 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
                 <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><circle cx="17" cy="9.5" r="2.4" /><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.1 0 3.8 1.4 4.3 4" /></svg>
               </span>
             )}
-            <label className="button outline ng-photo-choose" data-component="NewGroupDialog">
-              <span aria-hidden="true">{busy === "photo" ? "Preparing…" : photo ? "Change photo" : "Add a photo"}</span>
-              <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" aria-label="Choose a group photo" disabled={!!busy}
-                onChange={(event) => void pick(event.currentTarget.files?.[0])} data-component="NewGroupDialog" />
-            </label>
+            <ImageUpload className="button outline ng-photo-choose" label="Choose a group photo" component="NewGroupDialog" disabled={!!busy} onChoose={setPhotoFile}>
+              {busy === "photo" ? "Preparing…" : photo ? "Change photo" : "Add a photo"}
+            </ImageUpload>
             {photo ? (
               <button type="button" className="text-button" onClick={() => { URL.revokeObjectURL(photo.preview); setPhoto(null); }} disabled={!!busy} data-component="NewGroupDialog">Remove</button>
             ) : null}
@@ -200,6 +201,9 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
           </div>
         </div>
       )}
+      {photoFile ? <ContactImageCrop file={photoFile} shape="picture" label="Crop group photo"
+        onCancel={() => setPhotoFile(undefined)}
+        onSave={async (cropped) => { await pick(cropped); setPhotoFile(undefined); }} /> : null}
     </Modal>
   );
 }

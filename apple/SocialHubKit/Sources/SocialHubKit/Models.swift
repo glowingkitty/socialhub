@@ -243,6 +243,7 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     /// Own public posts: where they were cross-posted through Buffer and how it went (author only,
     /// docs/specs/crossposting.md).
     public var crossposts: [CrosspostRow]? = nil
+    public var crosspostLinks: [PublicCrosspostLink]? = nil
 }
 
 /// A community listing's source; open-directory listings also name the licence and every
@@ -428,6 +429,9 @@ public struct ChatMedia: Codable, Hashable, Sendable {
     /// Voice messages: the transcript made on the sender's device and sent encrypted with the
     /// audio (docs/specs/voice-transcription.md); nil when the sender had none.
     public var transcript: VoiceTranscript? = nil
+    /// Sender-generated document preview metadata, absent on older messages.
+    public var thumbnail: Bool? = nil
+    public var pages: Int? = nil
     /// Files: bytes.
     public var size: Int? = nil
     /// Files on this device by size (`thumb`, `feed`, `full`, `poster`): absolute paths of a just
@@ -762,6 +766,7 @@ public struct LinkedAccount: Codable, Hashable, Identifiable, Sendable {
 
 /// A contact you created on this device (add-contact flow).
 public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
+    public var notMet: Bool?
     public var importSource: String?
     public var backgroundId: String?
     public var id: String

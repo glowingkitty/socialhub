@@ -162,6 +162,26 @@ impl<T: Transport> Client<T> {
         self.contact_show(id)
     }
 
+    pub fn contact_import_form(
+        &mut self,
+        id: Option<&str>,
+        form: &Value,
+        photo: Option<&[u8]>,
+    ) -> Result<String> {
+        let current = match id {
+            Some(id) => self.contact_show(id)?,
+            None => Value::Null,
+        };
+        let mut edit = form_edit(&current, form)?;
+        if id.is_none() {
+            edit.fields.insert("relationship".into(), json!("contact"));
+        }
+        if let (Some(id), true) = (id, edit.is_empty() && photo.is_none()) {
+            return Ok(id.to_owned());
+        }
+        self.contact_edit_device_only(id, edit, photo, false)
+    }
+
     /// Create (`id = None`) or update a contact from a whole form; see the module docs. Returns
     /// the contact id. Durable in the journal before it returns; `sync_contacts` uploads it.
     pub fn contact_save_form(

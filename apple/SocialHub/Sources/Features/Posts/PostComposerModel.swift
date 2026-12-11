@@ -35,6 +35,8 @@ import UniformTypeIdentifiers
 enum PostAttachSource: Sendable {
     case picker(PhotosPickerItem)
     case photo(Data)
+    case drawnPhoto(Data, DrawingVectors, filename: String? = nil)
+    case rasterSVG(Data, filename: String)
     /// A video file the app owns until it is prepared: picked with the file importer (chats) or
     /// recorded with the system camera (composer), already copied to a temporary file.
     case videoFile(URL)
@@ -42,13 +44,26 @@ enum PostAttachSource: Sendable {
     case testPhoto
     case testVideo
 
+    var drawing: DrawingVectors? {
+        if case .drawnPhoto(_, let vectors, _) = self { return vectors }
+        return nil
+    }
+
+    var filename: String? {
+        switch self {
+        case .rasterSVG(_, let filename): return filename
+        case .drawnPhoto(_, _, let filename): return filename
+        default: return nil
+        }
+    }
+
     var isVideo: Bool {
         switch self {
         case .picker(let item):
             let kinds = item.supportedContentTypes
             return !kinds.contains { $0.conforms(to: .image) } && kinds.contains { $0.conforms(to: .movie) }
         case .testVideo, .videoFile: return true
-        case .photo, .testPhoto: return false
+        case .photo, .drawnPhoto, .rasterSVG, .testPhoto: return false
         }
     }
 }
@@ -154,6 +169,7 @@ final class PostComposerModel {
     @ObservationIgnored private var processing: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var draftReady = false
+    @ObservationIgnored private var usesShareReference = false
     /// Each attachment's original photo and saved edit, kept in memory until the post is sent.
     @ObservationIgnored private var originals: [String: PhotoEditOrigin] = [:]
     private var photoPositions: [String: GeoPoint] = [:]
@@ -263,9 +279,11 @@ final class PostComposerModel {
         uploads.syncAi(media.filter { !sendable($0.id) }.map(\.id), publicDraft: false)
     }
 
-    func connect(_ app: AppModel) {
+    func connect(_ app: AppModel, shareReference: String? = nil) {
         guard self.app == nil else { return activate() }
         self.app = app
+        usesShareReference = shareReference != nil
+        if let shareReference { text = shareReference }
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-SHUITest"), let index = arguments.firstIndex(of: "-SHComposerPreview"),
            arguments.indices.contains(index + 1) {
@@ -284,6 +302,7 @@ final class PostComposerModel {
         guard live, !activated, let app else { return }
         activated = true
         Task { await loadStanding() }
+        guard !usesShareReference else { return }
         let announce = Self.firstDraftLoad
         Self.firstDraftLoad = false
         if let draft = app.postDraft.load(), text.isEmpty, media.isEmpty {
@@ -403,10 +422,13 @@ final class PostComposerModel {
     /// Abandon the draft: cancel and delete its uploads, forget the stored copy and its files.
     func discardDraft() {
         let ids = media.map(\.id)
-        if live { app?.guest.live?.uploads.discardAll() }
+        if live, let uploads = app?.guest.live?.uploads {
+            if usesShareReference { for id in ids { uploads.discard(id) } }
+            else { uploads.discardAll() }
+        }
         reset()
         if !isPreview {
-            app?.postDraft.forget()
+            if !usesShareReference { app?.postDraft.forget() }
             app?.postDraft.remove(ids)
         }
     }
@@ -453,7 +475,7 @@ final class PostComposerModel {
                     hashes[item.id] = found
                     photoPositions[item.id] = gps
                     media.append(item)
-                    if let original { originals[item.id] = PhotoEditOrigin(source: original) }
+                    if let original { originals[item.id] = PhotoEditOrigin(source: original, baseDrawing: item.drawing) }
                     if live && sendable(item.id) { app?.guest.live?.uploads.add(item) }
                 }
             } catch {
@@ -484,16 +506,20 @@ final class PostComposerModel {
         var sourceHash: String?
         var gps: GeoPoint?
         switch source {
-        case .photo(let data):
+        case .photo(let data), .rasterSVG(let data, _):
             gps = PostMediaProcessing.photoGPS(data)
             prepared = try PostMediaProcessing.photo(data, id: id, files: files)
+            original = data
+        case .drawnPhoto(let data, _, _):
+            prepared = try await process(source, id: id, files: files, progress: progress)
             original = data
         case .picker(let item) where !source.isVideo:
             guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else { throw PostMediaError.unreadableImage }
             try Task.checkCancellation()
-            gps = PostMediaProcessing.photoGPS(photo.data)
-            prepared = try PostMediaProcessing.photo(photo.data, id: id, files: files)
-            original = photo.data
+            let data = try await rasterPickerImage(photo.data, item: item)
+            gps = PostMediaProcessing.photoGPS(data)
+            prepared = try PostMediaProcessing.photo(data, id: id, files: files)
+            original = data
         case .picker(let item):
             guard let file = try await item.loadTransferable(type: PickerPostVideo.self) else { throw PostMediaError.unreadableVideo }
             defer { try? FileManager.default.removeItem(at: file.url) }
@@ -513,8 +539,12 @@ final class PostComposerModel {
     nonisolated static func process(_ source: PostAttachSource, id: String, files: PostDraftFiles,
                                             progress: @escaping PostMediaProcessing.Progress) async throws -> PreparedPostMedia {
         switch source {
-        case .photo(let data):
+        case .photo(let data), .rasterSVG(let data, _):
             return try PostMediaProcessing.photo(data, id: id, files: files)
+        case .drawnPhoto(let data, let vectors, _):
+            var prepared = try PostMediaProcessing.photo(data, id: id, files: files)
+            prepared.drawing = vectors
+            return prepared
         case .videoFile(let url):
             defer { try? FileManager.default.removeItem(at: url) }
             return try await PostMediaProcessing.video(url, id: id, files: files, progress: progress)
@@ -530,8 +560,14 @@ final class PostComposerModel {
             }
             guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else { throw PostMediaError.unreadableImage }
             try Task.checkCancellation()
-            return try PostMediaProcessing.photo(photo.data, id: id, files: files)
+            let data = try await rasterPickerImage(photo.data, item: item)
+            return try PostMediaProcessing.photo(data, id: id, files: files)
         }
+    }
+
+    nonisolated static func rasterPickerImage(_ data: Data, item: PhotosPickerItem) async throws -> Data {
+        guard item.supportedContentTypes.contains(.svg) else { return data }
+        return try await DocumentAttachment.rasterSVG(data)
     }
 
     /// The × on a tile still being prepared.
@@ -654,7 +690,7 @@ final class PostComposerModel {
         guard let item = media.first(where: { $0.id == id }), item.kind == .image,
               let data = try? app?.postDraft.files.data(item, .full) else { return nil }
         // Read once: editing starts from the prepared copy, and there is nothing older to reset to.
-        let origin = PhotoEditOrigin(source: data, edit: nil, kept: false)
+        let origin = PhotoEditOrigin(source: data, edit: nil, kept: false, baseDrawing: item.drawing)
         originals[id] = origin
         return origin
     }
@@ -664,11 +700,15 @@ final class PostComposerModel {
     func editMedia(_ id: String, edit: PhotoEdit?) {
         guard let app, let original = origin(for: id), original.needsWork(edit) else { return }
         let next = PhotoEdit.isOriginal(edit) ? nil : edit
+        let base = original.baseDrawing
         let files = app.postDraft.files
         let newID = UUID().uuidString
         applying.append(id)
         let work = Task.detached { () throws -> (PreparedPostMedia, [String]) in
-            let prepared = try PhotoEditRenderer.prepare(original.source, edit: next, id: newID, files: files)
+            var prepared = try PhotoEditRenderer.prepare(original.source, edit: next, id: newID, files: files)
+            if let base {
+                prepared.drawing = try next.flatMap { try PhotoEditRenderer.vectors(original.source, edit: $0, base: base) } ?? base
+            }
             var found = Self.hashPrepared(prepared, files: files)
             let source = ContentHash.hex(original.source)
             if !found.contains(source) { found.append(source) }
@@ -692,7 +732,7 @@ final class PostComposerModel {
                 self.originals[id] = nil
                 let gps = self.photoPositions.removeValue(forKey: id)
                 self.photoPositions[prepared.id] = gps
-                self.originals[prepared.id] = PhotoEditOrigin(source: original.source, edit: next, kept: original.kept)
+                self.originals[prepared.id] = PhotoEditOrigin(source: original.source, edit: next, kept: original.kept, baseDrawing: original.baseDrawing)
                 if self.live { app.guest.live?.uploads.discard(id) }
                 self.media[index] = prepared
                 if self.editing == id { self.editing = nil }
@@ -854,7 +894,7 @@ final class PostComposerModel {
         reset()
         held = wasHeld
         saveTask?.cancel()
-        app.postDraft.forget()
+        if !usesShareReference { app.postDraft.forget() }
         app.postDraft.remove(media.map(\.id))
         onPublished(!media.isEmpty)
         if live { app.postingBackground.finish(shared: true) }

@@ -13,17 +13,6 @@ struct ChatMediaComposerRequest: Identifiable {
 }
 
 struct ChatMediaComposer: View {
-    private struct Stroke {
-        var ink: Ink
-        var width: CGFloat
-        var points: [CGPoint]
-    }
-    private struct Ink: Identifiable {
-        var id: String
-        var rgba: (CGFloat, CGFloat, CGFloat)
-        var color: Color { Color(red: rgba.0, green: rgba.1, blue: rgba.2) }
-        var cg: CGColor { CGColor(red: rgba.0, green: rgba.1, blue: rgba.2, alpha: 1) }
-    }
     private struct Draft: Identifiable {
         let id = UUID()
         let source: PostAttachSource
@@ -33,17 +22,11 @@ struct ChatMediaComposer: View {
         var preview: CGImage?
         var thumb: CGImage?
         var ready: PreparedChatItem?
-        var strokes: [Stroke] = []
-        var redo: [Stroke] = []
+        var original: Data?
+        var edit: PhotoEdit?
+        var drawing: DrawingVectors?
         var error: String?
     }
-    private enum Tool { case draw, timer }
-
-    private static let palette = [
-        Ink(id: "White", rgba: (1, 1, 1)), Ink(id: "Black", rgba: (0.08, 0.08, 0.08)),
-        Ink(id: "Red", rgba: (0.98, 0.24, 0.34)), Ink(id: "Yellow", rgba: (1, 0.80, 0.28)),
-        Ink(id: "Green", rgba: (0.26, 0.85, 0.56)), Ink(id: "Blue", rgba: (0.33, 0.63, 1)),
-    ]
     /// Longest side of the stage preview and the strip thumbnails, in pixels.
     private static let stagePixels = 1600, stripPixels = 120
     private static let times = [(10, "10 seconds"), (60, "1 minute"), (3600, "1 hour"), (86400, "1 day")]
@@ -57,14 +40,12 @@ struct ChatMediaComposer: View {
     @State private var items: [Draft]
     @State private var caption: String
     @State private var index = 0
-    @State private var tool: Tool?
+    @State private var timer = false
     @State private var expiry: ChatMediaPolicy?
-    @State private var editing: Data?
+    @State private var editing: PhotoEditorView.Tool?
+    @State private var sketch = false
     @State private var addMore = false
     @State private var picked: [PhotosPickerItem] = []
-    @State private var color = 2
-    @State private var pen = 1
-    @State private var drawing: Stroke?
     @State private var busy = false
     @State private var sent = false
     @State private var failure: String?
@@ -90,24 +71,33 @@ struct ChatMediaComposer: View {
     var body: some View {
         ZStack {
             Color(white: 0.07).ignoresSafeArea()
-            if let editing {
-                PhotoEditorView(source: editing, initial: nil, onCancel: { self.editing = nil }) { change in
+            if sketch {
+                SketchEditorView(onCancel: { sketch = false }) { image, vectors in
+                    sketch = false
+                    index = items.count
+                    let next = Draft(source: .drawnPhoto(image, vectors, filename: "Sketch.png"))
+                    items.append(next)
+                    load(next.id)
+                }
+            } else if let editing, let item, let original = item.original {
+                PhotoEditorView(source: original, initial: item.edit, initialTool: editing, onCancel: { self.editing = nil }) { change in
                     self.editing = nil
-                    if let change {
+                    let id = item.id
+                    loading.insert(id)
+                    Task { @MainActor in
+                        defer { loading.remove(id) }
                         do {
-                            let next = try PhotoEditRenderer.export(editing, edit: change)
-                            let id = items[index].id
-                            items[index].photo = next
-                            items[index].dimensions = nil
-                            items[index].strokes = []
-                            items[index].redo = []
-                            Task { @MainActor in
-                                let decoded = await Self.decode(next)
-                                guard let position = items.firstIndex(where: { $0.id == id }), items[position].photo == next else { return }
-                                apply(decoded, at: position)
-                                if decoded.preview == nil { items[position].error = "This media couldn’t be prepared." }
-                            }
-                        } catch { failure = "Couldn’t apply the crop." }
+                            let next = try change.map { try PhotoEditRenderer.export(original, edit: $0) } ?? original
+                            let base = item.source.drawing
+                            let vectors = try change.flatMap { try PhotoEditRenderer.vectors(original, edit: $0, base: base) } ?? base
+                            let decoded = await Self.decode(next)
+                            guard let position = items.firstIndex(where: { $0.id == id }) else { return }
+                            guard decoded.preview != nil else { throw PhotoEditError.failed }
+                            items[position].photo = next
+                            items[position].edit = change
+                            items[position].drawing = vectors
+                            apply(decoded, at: position)
+                        } catch { failure = "Couldn’t apply the photo edits." }
                     }
                 }
             } else {
@@ -141,7 +131,7 @@ struct ChatMediaComposer: View {
         .onDisappear {
             if !sent { for item in items { if let ready = item.ready { model.discardChatItem(ready) } } }
         }
-        .onKeyPress(.escape) { if !busy { if editing != nil { editing = nil } else { close() } }; return .handled }
+        .onKeyPress(.escape) { if !busy { if sketch { sketch = false } else if editing != nil { editing = nil } else { close() } }; return .handled }
         .photosPicker(isPresented: $addMore, selection: $picked, maxSelectionCount: max(1, limit - items.count),
                       matching: .any(of: [.images, .videos]))
         .onChange(of: picked) { _, additions in
@@ -169,29 +159,8 @@ struct ChatMediaComposer: View {
                         let image = Image(decorative: preview, scale: 1)
                         let scale = min(proxy.size.width / size.width, proxy.size.height / size.height)
                         let width = max(1, size.width * scale), height = max(1, size.height * scale)
-                        ZStack {
-                            image.resizable().accessibilityLabel("Photo preview")
-                            Canvas { context, canvas in
-                                for stroke in item.strokes + (drawing.map { [$0] } ?? []) {
-                                    context.stroke(path(stroke, in: canvas), with: .color(stroke.ink.color),
-                                                   style: StrokeStyle(lineWidth: stroke.width * min(canvas.width, canvas.height), lineCap: .round, lineJoin: .round))
-                                }
-                            }.allowsHitTesting(false)
-                            if tool == .draw {
-                                Rectangle().fill(Color.clear).contentShape(Rectangle())
-                                    .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                                        let point = CGPoint(x: value.location.x / width, y: value.location.y / height)
-                                        if drawing == nil {
-                                            drawing = Stroke(ink: Self.palette[color], width: [0.006, 0.015, 0.035][pen], points: [point])
-                                        } else { drawing?.points.append(point) }
-                                    }.onEnded { _ in
-                                        if let drawing { items[index].strokes.append(drawing); items[index].redo = [] }
-                                        drawing = nil
-                                    })
-                                    .accessibilityLabel("Drawing overlay")
-                            }
-                        }
-                        .frame(width: width, height: height)
+                        image.resizable().accessibilityLabel("Photo preview")
+                            .frame(width: width, height: height)
                     } else if let error = item.error {
                         Text(error).font(.lexend(14))
                     } else {
@@ -202,7 +171,7 @@ struct ChatMediaComposer: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
             .contentShape(Rectangle())
             .simultaneousGesture(DragGesture(minimumDistance: 35).onEnded { value in
-                guard tool != .draw, abs(value.translation.width) > abs(value.translation.height) else { return }
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
                 select(index + (value.translation.width < 0 ? 1 : -1))
             })
         }
@@ -211,55 +180,27 @@ struct ChatMediaComposer: View {
     @ViewBuilder private var controls: some View {
         HStack(spacing: 8) {
             if item?.photo != nil {
-                icon("crop.rotate", "Crop and rotate") {
-                    do { if let item { editing = try rendered(item); tool = nil } }
-                    catch { failure = "Couldn’t open the photo editor." }
-                }
-                icon("pencil.tip", "Draw") { tool = tool == .draw ? nil : .draw }
+                icon("crop", "Crop and rotate") { editing = .crop; timer = false }
+                icon("pencil", "Draw") { editing = .draw; timer = false }
             }
-            if canExpire { icon("timer", "Media timer") { tool = tool == .timer ? nil : .timer } }
+            if items.count < limit { icon("pencil", "Add a sketch") { sketch = true } }
+            if canExpire { icon("timer", "Media timer") { timer.toggle() } }
             Text(retention).font(.lexend(13)).accessibilityIdentifier("chat-media-retention")
             Spacer(minLength: 0)
         }
-        if tool == .timer {
+        if timer {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))], alignment: .leading, spacing: 6) {
-                button(MediaSyncLogic.Copy.keptDefault) { expiry = nil; tool = nil }
-                button("View once") { expiry = .once; tool = nil }
+                button(MediaSyncLogic.Copy.keptDefault) { expiry = nil; timer = false }
+                button("View once") { expiry = .once; timer = false }
                 ForEach(Self.times.indices, id: \.self) { position in
                     let (seconds, label) = Self.times[position]
-                    button("Keep for \(label) after opening") { expiry = .timed(seconds); tool = nil }
+                    button("Keep for \(label) after opening") { expiry = .timed(seconds); timer = false }
                 }
             }
         }
         if expiry?.kind == .once {
             Text("People can still take screenshots or screen recordings.").font(.lexend(12))
                 .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if tool == .draw {
-            HStack(spacing: 5) {
-                ForEach(Array(Self.palette.enumerated()), id: \.element.id) { position, ink in
-                    Button { color = position } label: {
-                        Circle().fill(ink.color).frame(width: 24, height: 24)
-                            .overlay(Circle().strokeBorder(.white.opacity(color == position ? 1 : 0.25), lineWidth: 2))
-                    }.buttonStyle(.pressable).accessibilityLabel(ink.id)
-                }
-                ForEach(0..<3) { position in
-                    Button { pen = position } label: {
-                        Circle().fill(.white).frame(width: 4 + 3 * CGFloat(position), height: 4 + 3 * CGFloat(position))
-                            .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(pen == position ? 0.3 : 0.1)))
-                    }.buttonStyle(.pressable).accessibilityLabel(["Thin pen", "Medium pen", "Thick pen"][position])
-                }
-                Spacer(minLength: 0)
-            }
-            HStack {
-                button("Undo") { if let stroke = items[index].strokes.popLast() { items[index].redo.append(stroke) } }
-                    .disabled(item?.strokes.isEmpty != false)
-                button("Redo") { if let stroke = items[index].redo.popLast() { items[index].strokes.append(stroke) } }
-                    .disabled(item?.redo.isEmpty != false)
-                button("Clear drawing") { items[index].strokes = []; items[index].redo = [] }
-                    .disabled(item?.strokes.isEmpty != false)
-                Spacer(minLength: 0)
-            }
         }
     }
 
@@ -296,7 +237,7 @@ struct ChatMediaComposer: View {
 
     private func select(_ position: Int) {
         guard !items.isEmpty else { return }
-        index = max(0, min(position, items.count - 1)); drawing = nil; tool = nil
+        index = max(0, min(position, items.count - 1)); timer = false
     }
     private func icon(_ name: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -326,9 +267,13 @@ struct ChatMediaComposer: View {
                 } else {
                     let data: Data?
                     switch entry.source {
-                    case let .photo(value): data = value
+                    case let .photo(value), let .drawnPhoto(value, _, _), let .rasterSVG(value, _): data = value
                     // Capped like the post composer (40 MB), so a huge pick can't exhaust memory.
-                    case let .picker(pick): data = try await pick.loadTransferable(type: PickerPostImage.self)?.data
+                    case let .picker(pick):
+                        guard let received = try await pick.loadTransferable(type: PickerPostImage.self)?.data else {
+                            throw PhotoEditError.unreadable
+                        }
+                        data = try await PostComposerModel.rasterPickerImage(received, item: pick)
                     case .testPhoto: data = try PhotoEditorPreview.standIn()
                     default: data = nil
                     }
@@ -339,6 +284,8 @@ struct ChatMediaComposer: View {
                     guard decoded.size != nil, decoded.preview != nil else { throw PhotoEditError.unreadable }
                     if let position = items.firstIndex(where: { $0.id == id }) {
                         items[position].photo = data
+                        items[position].original = data
+                        items[position].drawing = entry.source.drawing
                         apply(decoded, at: position)
                     }
                 }
@@ -356,7 +303,10 @@ struct ChatMediaComposer: View {
             var prepared: [PreparedChatItem] = []
             let sources = try items.map { item -> PostAttachSource in
                 if item.source.isVideo { return item.source }
-                return .photo(try rendered(item))
+                guard let photo = item.photo else { throw PhotoEditError.unreadable }
+                if let vectors = item.drawing { return .drawnPhoto(photo, vectors, filename: item.source.filename) }
+                if let filename = item.source.filename { return .rasterSVG(photo, filename: filename) }
+                return .photo(photo)
             }
             for (position, source) in sources.enumerated() {
                 if let ready = items[position].ready { prepared.append(ready) }
@@ -406,41 +356,4 @@ struct ChatMediaComposer: View {
         items[position].thumb = decoded.thumb
     }
 
-    private func path(_ stroke: Stroke, in size: CGSize) -> Path {
-        var path = Path()
-        guard let first = stroke.points.first else { return path }
-        let start = CGPoint(x: first.x * size.width, y: first.y * size.height)
-        path.move(to: start)
-        if stroke.points.count == 1 { path.addLine(to: CGPoint(x: start.x + 0.1, y: start.y)) }
-        for point in stroke.points.dropFirst() { path.addLine(to: CGPoint(x: point.x * size.width, y: point.y * size.height)) }
-        return path
-    }
-
-    private func rendered(_ item: Draft) throws -> Data {
-        guard let original = item.photo else { throw PhotoEditError.unreadable }
-        guard !item.strokes.isEmpty else { return original }
-        let photo = try PhotoEditRenderer.open(original)
-        let image = try PhotoEditRenderer.render(photo, edit: PhotoEdit())
-        let width = image.width, height = image.height
-        guard let canvas = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { throw PhotoEditError.failed }
-        let size = CGSize(width: CGFloat(width), height: CGFloat(height))
-        canvas.draw(image, in: CGRect(origin: .zero, size: size))
-        canvas.translateBy(x: 0, y: CGFloat(height)); canvas.scaleBy(x: 1, y: -1)
-        canvas.setLineCap(.round); canvas.setLineJoin(.round)
-        for stroke in item.strokes {
-            canvas.setStrokeColor(stroke.ink.cg)
-            canvas.setLineWidth(stroke.width * CGFloat(min(width, height)))
-            canvas.addPath(path(stroke, in: size).cgPath)
-            canvas.strokePath()
-        }
-        let output = NSMutableData()
-        guard let result = canvas.makeImage(),
-              let destination = CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil)
-        else { throw PhotoEditError.failed }
-        CGImageDestinationAddImage(destination, result, nil)
-        guard CGImageDestinationFinalize(destination) else { throw PhotoEditError.failed }
-        return output as Data
-    }
 }

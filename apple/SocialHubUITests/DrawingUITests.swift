@@ -1,0 +1,81 @@
+// Web counterparts: drawing.spec.ts and the drawing states in apple-reference.mjs.
+import XCTest
+
+final class DrawingUITests: SocialHubUITestCase {
+    private func canvas(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["drawing-canvas"].firstMatch
+    }
+
+    func testMultipleSketchesOnOnePost() {
+        let app = launch(section: "posts")
+        let sketch = app.buttons["post-add-sketch"]
+        waitFor(sketch)
+        for index in 0..<2 {
+            sketch.tap()
+            waitFor(canvas(app))
+            XCTAssertTrue(app.buttons["Shape correction"].isSelected)
+            let start = canvas(app).coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
+            let end = canvas(app).coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.65))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            waitFor(app.buttons["Add sketch"])
+            XCTAssertTrue(app.buttons["Add sketch"].isEnabled)
+            if app.buttons.matching(identifier: "post-media-open").count == 0 {
+                snapshot(app, "\(device)-light-post-sketch-editor")
+            }
+            app.buttons["Add sketch"].tap()
+            waitFor(app.buttons.matching(identifier: "post-media-open").element(boundBy: index))
+        }
+        XCTAssertEqual(app.buttons.matching(identifier: "post-media-open").count, 2)
+    }
+
+    func testChatOffersSketch() {
+        let app = launch(section: "chats")
+        waitFor(app.buttons["chat-christopher"])
+        app.buttons["chat-christopher"].tap()
+        app.buttons["chat-add-sketch"].tap()
+        waitFor(canvas(app))
+        snapshot(app, "\(device)-light-chat-sketch-editor")
+    }
+
+    func testNewEventCoverUsesTheDrawingEditor() {
+        let app = launch(section: "events", extra: ["-SHTestPostPhoto"])
+        waitFor(app.buttons["add-fab"])
+        app.buttons["add-fab"].tap()
+        let addMedia = app.buttons["item-media-add"]
+        for _ in 0..<8 where !addMedia.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        waitFor(addMedia)
+        addMedia.tap()
+        waitFor(app.buttons["item-media-edit"])
+        app.buttons["item-media-edit"].tap()
+        waitFor(canvas(app))
+        snapshot(app, "\(device)-light-event-cover-drawing")
+    }
+
+    func testContactPhotoCanBeAnnotatedInTheCropEditor() {
+        let app = launch(section: "add_contact", extra: ["-SHNoLocation", "-SHTestContactCrop"])
+        waitFor(app.buttons["manual-entry"])
+        app.buttons["manual-entry"].tap()
+        waitFor(app.buttons["profile-draw"])
+        app.buttons["profile-draw"].tap()
+        waitFor(canvas(app))
+        snapshot(app, "\(device)-light-contact-crop-drawing")
+    }
+
+    func testPrivateProfileCropStaysClean() {
+        let privatePhoto = launch(extra: ["-SHProfileImagePreview", "cropping"])
+        waitFor(privatePhoto.descendants(matching: .any)["profile-crop-editor-picture"])
+        XCTAssertFalse(privatePhoto.buttons["profile-draw"].exists)
+        privatePhoto.terminate()
+        let publicPhoto = launch(extra: ["-SHProfileImagePreview", "publicCropping"])
+        waitFor(publicPhoto.buttons["profile-draw"])
+        publicPhoto.buttons["profile-draw"].tap()
+        waitFor(canvas(publicPhoto))
+        snapshot(publicPhoto, "\(device)-light-public-profile-drawing")
+        publicPhoto.terminate()
+        let background = launch(extra: ["-SHProfileBackgroundPreview", "cropping"])
+        waitFor(background.buttons["profile-draw"])
+        background.buttons["profile-draw"].tap()
+        waitFor(canvas(background))
+        snapshot(background, "\(device)-light-profile-background-drawing")
+    }
+}

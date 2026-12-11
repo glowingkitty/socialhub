@@ -1,5 +1,6 @@
+import { postReference } from "#lib/post-share-route";
+import PostReport from "./PostReport";
 import FeedVideo from "./FeedVideo";
-import { mapsHref } from "#lib/places";
 import MediaThumbnail from "./MediaThumbnail";
 import AudienceIcon from "./AudienceIcon";
 import DummyLabel from "./DummyLabel";
@@ -24,17 +25,13 @@ import PostShare, { forgetSessionLink } from "./PostShare";
 import PostMediaViewer from "./PostMediaViewer";
 import { animateLike } from "./like-motion";
 import ActionsMenu from "./ActionsMenu";
-import ReportDialog from "./ReportDialog";
-import ReportSheet from "./ReportSheet";
 import PostEditDialog from "./PostEditDialog";
 import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
-import CrosspostStatus from "./CrosspostStatus";
+import CrosspostStatus, { CrosspostLinks } from "./CrosspostStatus";
 import { crosspostResults } from "#lib/crosspost";
-import { blockPerson } from "#lib/blocks";
 import PostAudienceDialog, { audienceChangeResult } from "./PostAudienceDialog";
 import { postAuthorName } from "#lib/display-name";
 import { downloadLabel, downloadPostMedia } from "#lib/post-download";
-import { REAL_BACKEND } from "#lib/backend/mode";
 import Modal from "#lib/Modal";
 import { demo } from "#lib/demo";
 import { LegalDialog } from "#lib/legal/LegalDocument";
@@ -65,6 +62,7 @@ export default function PostCard(props: Props) {
   const now = usePostClock();
   const guest = !!useGuestAccount();
   const author = props.author ?? personById(post.authorId);
+  const reference = postReference(post.text, location.origin);
   const attachments = postMedia(post);
   const first = attachments[0];
   const isVideo = first?.kind === "video" || !!post.video;
@@ -83,7 +81,6 @@ export default function PostCard(props: Props) {
   const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
   const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines" | "audience" | "stop" | "edit">("");
   const [answering, setAnswering] = useState(false);
-  const blockOnClose = useRef(false);
   const [deleting, setDeleting] = useState(false);
   const shared = !!props.sharedLink;
   // The list this card is in (feed or a profile's Posts tab): its place opens that list's map.
@@ -93,20 +90,14 @@ export default function PostCard(props: Props) {
   const Author = props.guestPublic ? "div" : "button";
   const authorMetaId = useId();
   function openLocation() {
-    if (props.guestPublic && post.location) {
-      window.open(mapsHref(post.location), "_blank", "noopener,noreferrer");
-    } else {
-      showPostOnMap(post, listScope);
-    }
+    showPostOnMap(post, listScope);
   }
   const own = !shared && post.authorId === demo.me.id;
   const posts = backend().posts;
   // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
   const dummy = !!props.dummy || !!post.dummy;
-  const canManage = !shared && !dummy && !!(own ? posts.remove : posts.report);
-  // Met and close-friends posts: only the author can share a link (the key goes with it). Others
-  // keep the in-app share to their own chats in the demo; live there is nothing to show.
-  const shareable = !dummy && (post.audience === "public" || own || !REAL_BACKEND);
+  const canManage = !shared && !props.guestPublic && !dummy && !!(own ? posts.remove : posts.report);
+  const shareable = !dummy && (!post.status || post.status === "published");
   async function togglePaid() {
     const next = !post.paidPartnership;
     try {
@@ -264,7 +255,8 @@ export default function PostCard(props: Props) {
                 </button>
               ) : null}
             </span>
-          ) : null}
+          ) : !shared ? <span className="post-audience-icon" data-audience={post.audience} role="img"
+            aria-label={AUDIENCE_LABEL[post.audience]} title={AUDIENCE_LABEL[post.audience]}><AudienceIcon kind={post.audience} /></span> : null}
           </div>
           {post.paidPartnership ? <p className="post-paid-label" data-paid-partnership data-component="PostCard">Paid partnership</p> : null}
           {post.location && !shared ? (
@@ -316,12 +308,14 @@ export default function PostCard(props: Props) {
         ) : null}
         {/* Only the author: where this public post was cross-posted through Buffer. */}
         {own && post.audience === "public" && (crosspostResults[post.id] ?? post.crossposts)?.length
-          ? <CrosspostStatus postId={post.id} rows={post.crossposts ?? []} /> : null}
+          ? <CrosspostStatus postId={post.id} rows={post.crossposts ?? []} />
+          : post.crosspostLinks ? <CrosspostLinks links={post.crosspostLinks} /> : null}
         <p
           className={["post-text"].filter(Boolean).join(" ")}
           data-component="PostCard"
         >
-          <Highlight text={post.text} query={query} />
+          <Highlight text={reference?.text ?? post.text} query={query} />
+          {reference && <a className="post-reference" href={reference.url}>Open original</a>}
         </p>
         {pending ? (
           <div className="media-button post-media-pending" role="img" aria-label="Loading media" data-component="PostCard">
@@ -367,7 +361,7 @@ export default function PostCard(props: Props) {
             aria-pressed={post.liked}
             data-post-action="like"
             onClick={like}
-            disabled={guest || liking}
+            disabled={guest || props.guestPublic || liking}
             className={["icon-action", post.liked ? "liked" : ""]
               .filter(Boolean)
               .join(" ")}
@@ -396,9 +390,9 @@ export default function PostCard(props: Props) {
           ) : null}
         </footer>}
         {mountedPanel && (
-          <div id={panelId} ref={revealRef} className="comments-reveal" data-open={open || undefined} data-component="PostCard" inert={!open}>
+          <div id={panelId} ref={revealRef} className="comments-reveal" data-panel={mountedPanel} data-open={open || undefined} data-component="PostCard" inert={!open}>
             <div data-component="PostCard">
-              {mountedPanel === "comments" ? <PostComments post={post} guestPublic={props.guestPublic} dummy={dummy} /> : <PostShare post={post} own={own} />}
+              {mountedPanel === "comments" ? <PostComments post={post} guestPublic={props.guestPublic} dummy={dummy} /> : <PostShare post={post} own={own} publicVisitor={props.guestPublic} />}
             </div>
           </div>
         )}
@@ -417,30 +411,8 @@ export default function PostCard(props: Props) {
             ]
             : [{ id: "report", label: "Report post", danger: true, run: () => setDialog("report") }]} />
       ) : null}
-      {dialog === "report" && posts.reportPost ? (
-        <ReportSheet noun="post" encrypted={post.audience !== "public"} authorName={postAuthorName(author, post, shared, own)}
-          report={(category) => posts.reportPost!({ id: post.id, text: post.text, revision: post.revision }, category, false)}
-          humanReview={(id) => posts.requestHumanReview!(id)}
-          hide={() => posts.hide!({ id: post.id })}
-          // Applied when the sheet closes: blocking hides this card (and the sheet with it).
-          block={dummy || own ? undefined : () => { blockOnClose.current = true; }}
-          onClose={(gone) => {
-            setDialog("");
-            if (blockOnClose.current) blockPerson(post.authorId);
-            blockOnClose.current = false;
-            if (gone) {
-              // Hidden, removed or blocked: it leaves this list (the server already agrees).
-              demo.posts = demo.posts.filter((entry) => entry.id !== post.id);
-              saveDemo();
-            }
-          }} />
-      ) : dialog === "report" ? (
-        <ReportDialog kind="post" encrypted={post.audience !== "public"} onClose={() => setDialog("")}
-          onSend={async (reason, note) => {
-            const result = await posts.report!({ kind: "post", id: post.id, reason, note });
-            notify(result.restricted ? "Thanks. The post is hidden while a person reviews it." : "Thanks for reporting. The post is hidden for you.");
-          }} />
-      ) : null}
+      {dialog === "report" && <PostReport post={post} authorName={postAuthorName(author, post, shared, own)}
+        onClose={() => setDialog("")} />}
       {dialog === "edit" && posts.edit ? (
         <PostEditDialog post={post} onClose={() => setDialog("")}
           onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined}

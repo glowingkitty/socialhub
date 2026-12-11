@@ -65,6 +65,11 @@ export default defineConfig(({ mode }) => {
   const faceDir = fileURLToPath(new URL("./src/lib/verification/generated/", import.meta.url));
   const face = existsSync(`${faceDir}socialhub_face.js`);
   const faceStub = fileURLToPath(new URL("./src/lib/verification/face-stub.ts", import.meta.url));
+  // Rough browser transcripts (scripts/build-whistle.sh): loaded only when a reader asks for one.
+  // Builds without it get a stub that fails clearly ("not available in this build").
+  const whistleDir = fileURLToPath(new URL("./src/lib/whistle/generated/", import.meta.url));
+  const whistle = existsSync(`${whistleDir}socialhub_whistle.js`);
+  const whistleStub = fileURLToPath(new URL("./src/lib/whistle/whistle-stub.ts", import.meta.url));
   return {
   plugins: [optionalMediabunny(), idleShutdown(), react()],
   resolve: {
@@ -77,11 +82,18 @@ export default defineConfig(({ mode }) => {
       },
       { find: /^socialhub-web-core$/, replacement: real ? generated("socialhub_web_core.js") : stub },
       { find: /^socialhub-face-wasm$/, replacement: face ? `${faceDir}socialhub_face.js` : faceStub },
+      { find: /^socialhub-whistle-wasm$/, replacement: whistle ? `${whistleDir}socialhub_whistle.js` : whistleStub },
+      { find: /^socialhub-whistle-wasm-binary\?url$/, replacement: whistle ? `${whistleDir}socialhub_whistle_bg.wasm?url` : `${whistleStub}?url` },
       { find: /^socialhub-face-wasm-binary\?url$/, replacement: face ? `${faceDir}socialhub_face_bg.wasm?url` : `${faceStub}?url` },
     ],
   },
   publicDir: "static",
-  build: { outDir: "build" },
+  build: {
+    outDir: "build",
+    // The local OCR worker resolves its language file by its fixed Tesseract name.
+    rollupOptions: { output: { assetFileNames: (asset) => asset.names.includes("eng.traineddata.gz")
+      ? "assets/ocr/[name][extname]" : "assets/[name]-[hash][extname]" } },
+  },
   server: { host: "127.0.0.1", port: 5187, strictPort: true },
 };
 });

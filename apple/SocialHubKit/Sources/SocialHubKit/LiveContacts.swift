@@ -64,7 +64,9 @@ public enum LiveContactMap {
         ]
         if let email = draft.email { form["email"] = .string(email.trimmingCharacters(in: .whitespaces)) }
         if let notes = draft.notes { form["notes"] = .string(notes.trimmingCharacters(in: .whitespaces)) }
-        if let existing, let close = existing.closeFriend { form["relationship"] = .string(close ? "close_friend" : "met") }
+        if let existing, let close = existing.closeFriend, existing.notMet != true {
+            form["relationship"] = .string(close ? "close_friend" : "met")
+        }
         return .object(form)
     }
 
@@ -99,12 +101,14 @@ public enum LiveContactMap {
         let home = h.isNull ? nil : HomeAddress(label: h["label"].string ?? "", street: h["street"].string, housenumber: h["housenumber"].string,
                                                 postcode: h["postcode"].string, city: h["city"].string, country: h["country"].string,
                                                 latitude: h["latitude"].double, longitude: h["longitude"].double, source: h["source"].text ?? "typed")
-        return SavedContact(id: id, name: c["name"].string ?? "", email: c["email"].string ?? "", phone: c["phone"].string ?? "",
+        var saved = SavedContact(id: id, name: c["name"].string ?? "", email: c["email"].string ?? "", phone: c["phone"].string ?? "",
                             notes: c["notes"].string ?? "", accounts: accounts, addedAt: c["created_at"].string,
                             updatedAt: c["updated_at"].string, photoId: photoId(c),
                             homeCities: (c["home_cities"].array ?? []).compactMap { $0["name"].text }, meetingPlace: met,
                             homeAddress: home, homeCityPoints: points.isEmpty ? nil : points,
                             closeFriend: c["relationship"].string == "close_friend", backgroundId: backgroundId(c))
+        saved.notMet = c["relationship"].string == "contact"
+        return saved
     }
 }
 
@@ -124,6 +128,14 @@ extension LiveSession {
         guard let contact = LiveContactMap.savedContact(saved) else { throw CoreError("invalid_contact") }
         return contact
     }
+    public func importLocalContact(_ draft: ContactDraft, existing: SavedContact?, photo: Data?) async throws -> SavedContact {
+        var args: JSONValue = ["form": LiveContactMap.coreForm(draft, existing: existing)]
+        if let existing { args["id"] = .string(existing.id) }
+        let saved = try await call("contact_import", args, bytes: photo)
+        guard let contact = LiveContactMap.savedContact(saved) else { throw CoreError("invalid_contact") }
+        return contact
+    }
+
     public func deleteContact(_ id: String) async throws {
         try await call("contact_delete", ["id": .string(id)])
     }

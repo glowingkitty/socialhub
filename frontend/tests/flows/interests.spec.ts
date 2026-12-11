@@ -182,7 +182,11 @@ test('the optional interests step after the demo signup', async ({ page }) => {
   await expect(step.getByText('Optional')).toBeVisible();
   await step.getByRole('searchbox', { name: 'Search interests' }).fill('jogging');
   await step.getByRole('button', { name: /^Running matches “jogging”/ }).click();
-  await step.getByRole('button', { name: 'Save and finish', exact: true }).click();
+  await step.getByRole('button', { name: 'Save and continue', exact: true }).click();
+  const importStep = page.getByRole('dialog', { name: 'Add your people' });
+  await expect(importStep).toBeVisible();
+  await importStep.getByRole('button', { name: 'Skip for now' }).click();
+  await expect(importStep).toBeHidden();
   await expect(step).toHaveCount(0);
   await page.getByRole('tab', { name: 'About me', exact: true }).click();
   await expect(chips(page).locator('[data-interest="running"]')).toBeVisible();

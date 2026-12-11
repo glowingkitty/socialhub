@@ -428,6 +428,7 @@ impl<T: Transport> Client<T> {
         Ok(json!({
             "public":meta["public"],
             "private":private_local,
+            "private_revision":private_image["thumb"]["object_id"],
             "verified":verified,
             "sizes":{"public":public_sizes,"private":private_sizes},
             "legacy":legacy,

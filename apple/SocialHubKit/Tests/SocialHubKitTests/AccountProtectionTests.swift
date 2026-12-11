@@ -157,6 +157,18 @@ final class AccountProtectionTests: XCTestCase {
         XCTAssertEqual(live.phase, .signedIn)
     }
 
+    func testPasswordLoginWithEmailCodeSignsInWhenChatRefreshFails() async throws {
+        let bridge = FakeBridge()
+        bridge.loginStep = "email_code"
+        bridge.failing["chats"] = "network_unreachable"
+        let live = session(bridge)
+        let step = try await live.passwordLogin(email: "ari@example.org", password: "correct horse battery")
+        XCTAssertEqual(step, .emailCode)
+        try await live.passwordLoginCode("012345")
+        XCTAssertEqual(bridge.args(of: "password_login_code")?["code"], "012345")
+        XCTAssertEqual(live.phase, .signedIn)
+    }
+
     func testOlderAccountSignInUsesTheSelectedFactor() async throws {
         let bridge = FakeBridge()
         let live = session(bridge)

@@ -9,6 +9,7 @@ const DB_NAME = "socialhub-ui-demo-photos";
 const STORE = "photos";
 const MAX_SIDE = 1024;
 const CORE_PHOTO = /^core(?:-background)?:/;
+type PhotoRecord = { bytes: ArrayBuffer; mime: string };
 const urls = new Map<string, string>();
 const loading = new Set<string>();
 const missing = new Set<string>();
@@ -33,7 +34,7 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
       const transaction = db.transaction(STORE, mode);
       const request = action(transaction.objectStore(STORE));
       transaction.oncomplete = () => resolve(request.result);
-      transaction.onerror = () => reject(transaction.error);
+      transaction.onerror = () => reject(request.error ?? transaction.error);
       transaction.onabort = () => reject(transaction.error);
     });
   } finally {
@@ -60,7 +61,14 @@ export async function preparePhoto(file: Blob): Promise<Blob> {
 
 export async function putPhoto(blob: Blob): Promise<string> {
   const id = crypto.randomUUID();
-  await run("readwrite", (store) => store.put(blob, id));
+  try {
+    await run("readwrite", (store) => store.put(blob, id));
+  } catch (error) {
+    // WebKit can reject Blob/File writes in some browser storage contexts. Keep the same bytes.
+    if (error instanceof DOMException && error.name === "QuotaExceededError") throw error;
+    const record = { bytes: await blob.arrayBuffer(), mime: blob.type };
+    await run("readwrite", (store) => store.put(record, id));
+  }
   urls.set(id, URL.createObjectURL(blob));
   missing.delete(id);
   changed();
@@ -96,10 +104,12 @@ export function photoUrl(id: string | undefined): string | undefined {
   const cached = urls.get(id);
   if (cached || loading.has(id) || missing.has(id)) return cached;
   loading.add(id);
-  const load = CORE_PHOTO.test(id) && coreLoader ? coreLoader(id) : run<Blob | undefined>("readonly", (store) => store.get(id));
+  const load = CORE_PHOTO.test(id) && coreLoader ? coreLoader(id) : run<Blob | PhotoRecord | undefined>("readonly", (store) => store.get(id));
   load
     .then((blob) => {
-      if (blob instanceof Blob) urls.set(id, URL.createObjectURL(blob));
+      const source = blob instanceof Blob ? blob
+        : blob?.bytes instanceof ArrayBuffer ? new Blob([blob.bytes], { type: blob.mime }) : undefined;
+      if (source) urls.set(id, URL.createObjectURL(source));
       else {
         missing.add(id);
         if (blob !== undefined && !CORE_PHOTO.test(id)) {

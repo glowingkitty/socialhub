@@ -196,7 +196,7 @@ struct ProfileHeaderView<Actions: View>: View {
     var mediaEditable = true
     var onEditPicture: ((CGRect) -> Void)? = nil
     var onEditBackground: (() -> Void)? = nil
-    /// Own profile of an editable account: the camera badges on the picture and background.
+    /// Upload badges on media that can be changed.
     var badges = false
     /// Own profile: tapping the name edits it in place in About me.
     var onEditName: (() -> Void)? = nil
@@ -504,15 +504,12 @@ struct ProfilePrimaryAction: View {
     }
 }
 
-/// Own profile: the small camera badge on the picture and the background (decorative; the
-/// picture and background buttons carry the labels). 32pt surface circle, 2pt page-coloured
-/// border, small shadow, an original outline camera (web ProfileHeader `CameraIcon`).
+/// Upload affordance on the picture and background.
 struct ProfileEditBadge: View {
     @Environment(\.theme) private var theme
     var body: some View {
-        CameraGlyph()
-            .stroke(theme.ink, style: StrokeStyle(lineWidth: 2 * 16 / 24, lineCap: .round, lineJoin: .round))
-            .frame(width: 16, height: 16)
+        UploadGlyph()
+            .foregroundStyle(theme.ink)
             .frame(width: 32, height: 32)
             .background(Circle().fill(theme.surface))
             .overlay(Circle().strokeBorder(theme.page, lineWidth: 2))

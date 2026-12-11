@@ -1,0 +1,93 @@
+import { useState } from "react";
+import Catalog from "../../design-system/Catalog";
+import tokens from "#lib/design/generated/catalog.json";
+import source from "#lib/design/tokens.json";
+import BottomNav from "./BottomNav";
+import InterestChips from "./InterestChips";
+import MessageBubble from "./MessageBubble";
+import PostCard from "./PostCard";
+import ProfileHeader from "./ProfileHeader";
+import ReportSheet from "./ReportSheet";
+import chips from "./InterestChips.preview";
+import message, { variants as messageStates } from "./MessageBubble.preview";
+import post, { variants as postStates } from "./PostCard.preview";
+import profile, { variants as profileStates } from "./ProfileHeader.preview";
+import type { Section } from "#lib/types";
+import "./DesignSystem.css";
+
+interface Props {
+  initialTheme?: "light" | "dark";
+}
+
+function ReportSample() {
+  const [sample, setSample] = useState<"report" | "error" | null>(null);
+  return (
+    <div className="design-sample-row">
+      <button type="button" className="button primary" onClick={() => setSample("report")}>Open report sheet</button>
+      <button type="button" className="button outline" onClick={() => setSample("error")}>Try report error</button>
+      {sample && <ReportSheet noun="post" encrypted={false} authorName="Rowan" humanReview={async () => {}} hide={async () => {}} block={() => {}} onClose={() => setSample(null)} report={async (category) => {
+        await new Promise((resolve) => setTimeout(resolve, 750));
+        if (sample === "error") throw new Error("Sample request failed");
+        return { id: "design-sample", result: "allowed", category };
+      }} />}
+    </div>
+  );
+}
+
+const typography = tokens.groups.find(({ name }) => name === "typography")!.tokens
+  .filter(({ type }) => type === "fontSize" || type === "weight")
+  .map(({ id, type, css }) => (
+    <div key={id}>
+      <span style={{ [type === "fontSize" ? "fontSize" : "fontWeight"]: `var(--${id})` }} className="design-type-sample">
+        {id.startsWith("weight") ? "SocialHub typography" : "Make time for good company."}
+      </span>
+      <small><code>--{id}</code> · {css}</small>
+    </div>
+  ));
+
+export default function DesignSystem({ initialTheme }: Props) {
+  const [active, setActive] = useState<Section>("people");
+  const [chip, setChip] = useState(false);
+  return <Catalog {...tokens} title="SocialHub" initialTheme={initialTheme} typography={<><p className="design-font-family">{source.tokens.typography["font-family"].value}</p>{typography}</>} sections={[
+    { title: "Atoms", specimens: [
+      { title: "Buttons", states: "Default, hover, pressed, disabled, loading and error", children:
+        <div className="design-sample-row">
+          <button type="button" className="button primary">Primary</button>
+          <button type="button" className="button outline" data-design-state="hover">Hover</button>
+          <button type="button" className="button outline" data-design-state="pressed">Pressed</button>
+          <button type="button" className="button" disabled>Disabled</button>
+          <button type="button" className="button" disabled aria-busy="true">Saving…</button>
+          <div className="design-example-error"><button type="button" className="button outline">Retry</button><small className="error">Couldn’t save changes.</small></div>
+        </div> },
+      { title: "Inputs", states: "Empty, filled, disabled and invalid. Tab to inspect focus.", children:
+        <div className="design-inputs">
+          <label>Name <input placeholder="Your name" /></label>
+          <label>City <input defaultValue="Berlin" /></label>
+          <label>Disabled <input disabled defaultValue="On hold" /></label>
+          <label>Email <input type="email" aria-invalid="true" aria-describedby="sample-email-error" defaultValue="hello@" />
+            <small className="error" id="sample-email-error">Enter a complete email address.</small>
+          </label>
+        </div> },
+      { title: "Chips", states: "Informational, shared interests and selected filter", wide: true, children:
+        <div className="design-sample-row">
+          <InterestChips {...chips} />
+          <button type="button" className="button outline design-chip" aria-pressed={chip} onClick={() => setChip(!chip)}>Nearby</button>
+        </div> },
+    ] },
+    { title: "Molecules", specimens: [
+      { title: "Card", states: "Surface, contextual text and action", children:
+        <div className="panel stack"><h3>Sunday drawing circle</h3><p>Bring a sketchbook and meet at the open studio.</p><div><button type="button" className="button outline">View details</button></div></div> },
+      { title: "Chat bubbles", states: "Incoming, outgoing and deleted", children:
+        <div className="design-messages"><MessageBubble {...message} /><MessageBubble {...messageStates.outgoing} /><MessageBubble {...messageStates.deleted} /></div> },
+    ] },
+    { title: "Organisms", specimens: [
+      { title: "Post cards", states: "Text post and photo post", wide: true, children:
+        <div className="design-pair"><PostCard {...postStates.textOnly} sharedLink guestPublic /><PostCard {...post} sharedLink guestPublic /></div> },
+      { title: "Profile headers", states: "Default and connection pending", wide: true, children:
+        <div className="design-pair"><ProfileHeader {...profile} /><ProfileHeader {...profileStates.pending} /></div> },
+      { title: "Sheet", states: "Open, checking, answer and error. Use Close or Escape to return.", children: <ReportSample /> },
+      { title: "Navigation bar", states: "Default and active tab. Select any tab to preview it.", children:
+        <BottomNav active={active} preview={{ href: "#design-section-3", select: setActive }} /> },
+    ] },
+  ]} />;
+}

@@ -5,7 +5,7 @@ function Picker({ kind }: { kind: BackgroundKind }) {
   const picker = useBackgroundPicker(kind);
   return (
     <ProfileBackgroundPicker kind={kind} state={picker.state}
-      onChoose={(file) => void picker.choose(file)} onSave={(point) => void picker.save(point)}
+      onChoose={(file) => void picker.choose(file)} onSave={(point, strokes) => void picker.save(point, strokes)}
       onReposition={() => void picker.reposition()} onRemove={() => void picker.remove()} onCancel={picker.reset} />
   );
 }

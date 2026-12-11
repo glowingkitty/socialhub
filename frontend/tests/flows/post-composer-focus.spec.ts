@@ -91,3 +91,14 @@ test('scrolling the composer out of view blurs and collapses it, keeping the dra
   await expect(composer).not.toHaveAttribute('data-expanded', 'true');
   await expect(field).toHaveValue('Scrolled away');
 });
+
+test('scrolling just the text field above the viewport releases focus before the toolbar leaves', async ({ page }) => {
+  const { composer, field } = await openComposer(page);
+  await field.fill('Keep this draft');
+  await field.evaluate((input) => {
+    window.scrollBy({ top: input.getBoundingClientRect().bottom + 2, behavior: 'instant' });
+  });
+  await expect(field).not.toBeFocused();
+  await expect(composer).toBeInViewport();
+  await expect(field).toHaveValue('Keep this draft');
+});

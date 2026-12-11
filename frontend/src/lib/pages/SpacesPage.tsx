@@ -1,3 +1,4 @@
+import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
 import { me as sampleMe } from "#lib/fixtures";
@@ -319,6 +320,7 @@ export default function SpacesPage({
                     </button>
                   </div>
                   {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
+                  {!selected.dummy && <GatheringShare kind="space" id={selected.id} />}
                   {state.websiteInfo && !selected.listingSource ? (
                     <>
                       <p

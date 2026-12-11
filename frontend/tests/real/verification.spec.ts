@@ -62,7 +62,8 @@ test('only the signed result is sent; a connection sees the badge until the priv
   await first.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: /Skip/ }).click();
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
 
   const b = account('verifyfriend');
   const other = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -144,7 +145,8 @@ async function verifiedAccount(page: Page, prefix: string) {
   await first.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: /Skip/ }).click();
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   await page.getByRole('region', { name: 'Verify your profile' }).getByRole('button', { name: 'Verify' }).click();
   const flow = page.locator('.verify-flow');
@@ -222,7 +224,8 @@ test('the real face match runs on this device: a drawn head does not match the p
   await first.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: /Skip/ }).click();
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   const sent: Request[] = [];
   page.on('request', (r) => { if (r.url().endsWith('/me/verification')) sent.push(r); });

@@ -147,6 +147,7 @@ extension AppModel {
         } else {
             state.posts.removeAll { $0.id == id }
             for key in authorPosts.keys { authorPosts[key]?.removeAll { $0.id == id } }
+            referencedPosts[id] = nil
             guest.live?.forgetPost(id)
         }
     }

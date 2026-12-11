@@ -1,18 +1,18 @@
-import { localMeetingInput } from "#lib/meeting-date";
+import MeetingDateInput from "./MeetingDateInput";
+import ContactImageCrop from "./ContactImageCrop";
+import { ImageFileInput, UploadIcon } from "./ImageUpload";
 import { useGuestAccount } from "#lib/backend/guest";
 import { REAL_BACKEND } from "#lib/backend";
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useStore } from "#lib/store";
 import "./ContactForm.css";
-import Icon from "./Icon";
 import PlatformIcon from "./PlatformIcon";
 import PlacePicker from "./PlacePicker";
 import { gatheringPlaces } from "#lib/gathering-geo";
-import HomeCitiesInput from "./HomeCitiesInput";
 import HomeAddressInput from "./HomeAddressInput";
 import { platformInfo, type TypedPlatform } from "#lib/contact-links";
-import { addressCity, cityAt, cityPoint, currentPosition, knownCity, locationGranted, placeCity, type CityOption } from "#lib/places";
-import { photoUrl, preparePhoto } from "#lib/photo-store";
+import { addressCity, cityAt, cityPoint, knownCity } from "#lib/places";
+import { photoUrl } from "#lib/photo-store";
 import { demo, type ContactDraft } from "#lib/demo";
 import type { HomeAddress, MeetingPlace } from "#lib/types";
 
@@ -50,7 +50,7 @@ export default function ContactForm(props: Props) {
   const onChange: DraftUpdate = props.onChange ?? ((update) => setOwnDraft((current) => update(current!)));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File>();
   const [openPlatform, setOpenPlatform] = useState<string | null>(null);
   const [newPhotoUrl, setNewPhotoUrl] = useState<string>();
   const nameRef = useRef<HTMLInputElement>(null);
@@ -111,98 +111,33 @@ export default function ContactForm(props: Props) {
     };
   }, [focusName]);
 
-  /** Prefill a removable home city unless the user already edited cities. */
-  function prefillCity(city: string | undefined) {
-    if (!city) return;
-    onChange((current) =>
-      current.homeCitiesTouched || current.homeCities.length ? current : { ...current, homeCities: [city] },
-    );
-  }
-
-  // No location lookup when the form opens (privacy: data-inventory F22). The home city is
-  // prefilled only from a place the person chooses ("Add where you met").
-
-  /** A chosen place without a city gets one from reverse lookup; it can also prefill the home city. */
   function changePlace(place: MeetingPlace | null) {
     onChange((current) => ({ ...current, meetingPlace: place ? { ...place, date: current.meetingPlace?.date } : null }));
-    if (!place) return;
-    if (place.city && place.country) {
-      prefillCity(placeCity(place));
-      return;
-    }
-    if (place.latitude === undefined || place.longitude === undefined) {
-      prefillCity(placeCity(place));
-      return;
-    }
-    cityAt(place.latitude, place.longitude)
-      .then((label) => {
-        if (!label) return;
-        const [city, country] = label.split(", ");
-        onChange((current) =>
-          current.meetingPlace?.name === place.name && current.meetingPlace.latitude === place.latitude && current.meetingPlace.longitude === place.longitude
-            ? { ...current, meetingPlace: { ...current.meetingPlace, city: current.meetingPlace.city ?? city, country: current.meetingPlace.country ?? country } }
-            : current,
-        );
-        prefillCity(label);
-      })
-      .catch(() => undefined);
+    if (!place || (place.city && place.country) || place.latitude === undefined || place.longitude === undefined) return;
+    const { latitude, longitude } = place;
+    void cityAt(latitude, longitude).then((label) => {
+      if (!label) return;
+      const [city, country] = label.split(", ");
+      onChange((current) =>
+        current.meetingPlace?.name === place.name && current.meetingPlace.latitude === latitude && current.meetingPlace.longitude === longitude
+          ? { ...current, meetingPlace: { ...current.meetingPlace, city: current.meetingPlace.city ?? city, country: current.meetingPlace.country ?? country } }
+          : current,
+      );
+    }).catch(() => undefined);
   }
 
-  /**
-   * Home cities need a centre for the People map. Picked suggestions carry one; prefilled
-   * or typed cities are looked up once (fixture table, else Photon city search).
-   */
-  const lookedUp = useRef(new Set<string>());
-  useEffect(() => {
-    const points = draft.homeCityPoints ?? {};
-    for (const city of draft.homeCities) {
-      if (points[city] || knownCity(city) || lookedUp.current.has(city)) continue;
-      lookedUp.current.add(city);
-      cityPoint(city)
-        .then((point) => point && onChange((current) => (current.homeCities.includes(city) ? { ...current, homeCityPoints: { ...(current.homeCityPoints ?? {}), [city]: point } } : current)))
-        .catch(() => undefined);
-    }
-  }, [draft.homeCities.join("|")]);
-
-  function changeCities(homeCities: string[], added?: CityOption) {
-    onChange((current) => ({
-      ...current,
-      homeCities,
-      homeCitiesTouched: true,
-      homeCityPoints: added ? { ...(current.homeCityPoints ?? {}), [added.label]: { latitude: added.latitude, longitude: added.longitude } } : current.homeCityPoints ?? {},
-    }));
-  }
-
-  /** A chosen address can prefill the home city (same rule as the meeting place). */
   function changeAddress(homeAddress: HomeAddress | null) {
-    onChange((current) => ({ ...current, homeAddress }));
-    if (homeAddress?.source === "search") prefillCity(addressCity(homeAddress));
-  }
-
-  async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    input.value = "";
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Please choose an image file.");
-      return;
-    }
-    setPreparingPhoto(true);
-    try {
-      const photo = await preparePhoto(file);
-      setError("");
-      onChange((current) => ({ ...current, photo }));
-    } catch {
-      setError("That photo couldn't be read. Try another one.");
-    } finally {
-      setPreparingPhoto(false);
-    }
+    const city = addressCity(homeAddress);
+    onChange((current) => ({ ...current, homeAddress, homeCities: city ? [city] : [], homeCityPoints: {}, homeCitiesTouched: true }));
+    if (city && !knownCity(city)) void cityPoint(city).then((point) => {
+      if (point) onChange((current) => current.homeAddress === homeAddress
+        ? { ...current, homeCityPoints: { [city]: point } } : current);
+    }).catch(() => undefined);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || preparingPhoto) return;
+    if (saving || !!photoFile) return;
     if (!draft.name.trim() && !draft.accounts.length && !draft.phone.trim()) {
       setError("Please enter a name for your contact.");
       return;
@@ -232,13 +167,13 @@ export default function ContactForm(props: Props) {
         <div className="photo-picker" data-component="ContactForm">
           {/* The only photo entry point: phones offer the camera or the library from this one picker. */}
           <label className="photo-circle" data-component="ContactForm">
-            <input type="file" accept="image/*" onChange={choosePhoto} disabled={preparingPhoto || saving} aria-label="Take or choose a photo of you two" className="sr-only" data-component="ContactForm" />
+            <ImageFileInput label="Take or choose a photo of you two" disabled={!!photoFile || saving} onChoose={setPhotoFile} />
             {shownPhoto ? (
               <img src={shownPhoto} alt="Contact photo" className="selected-photo" data-component="ContactForm" />
             ) : (
               <>
                 <span className="camera" data-component="ContactForm">
-                  <Icon name="camera"></Icon>
+                  <UploadIcon />
                 </span>
                 <span className="photo-text" data-component="ContactForm">
                   Capture a photo
@@ -247,9 +182,10 @@ export default function ContactForm(props: Props) {
                 </span>
               </>
             )}
+            {shownPhoto ? <span className="photo-upload-badge" aria-hidden="true"><UploadIcon /></span> : null}
           </label>
           {shownPhoto ? (
-            <button type="button" className="photo-remove" aria-label="Remove photo" disabled={preparingPhoto || saving} data-component="ContactForm" onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
+            <button type="button" className="photo-remove" aria-label="Remove photo" disabled={!!photoFile || saving} data-component="ContactForm" onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
               ×
             </button>
           ) : null}
@@ -348,19 +284,12 @@ export default function ContactForm(props: Props) {
               autoLocate={props.autoLocate}
               gatherings={gatherings}
               fallback={placeFallback}
-              onLocated={(here) => cityAt(here.latitude, here.longitude).then(prefillCity).catch(() => undefined)}
             />
-            {draft.meetingPlace ? <label>
-              <span>When you met</span>
-              <input type="datetime-local" value={localMeetingInput(draft.meetingPlace.date)} onChange={(event) => {
-                const value = event.currentTarget.value;
-                onChange((current) => current.meetingPlace
-                  ? { ...current, meetingPlace: { ...current.meetingPlace, date: value ? new Date(value).toISOString() : undefined } }
-                  : current);
-              }} />
-            </label> : null}
-            <HomeCitiesInput value={draft.homeCities} onChange={changeCities} />
+            {draft.meetingPlace ? <MeetingDateInput key={draft.meetingPlace.name} value={draft.meetingPlace.date}
+              onChange={(date) => onChange((current) => current.meetingPlace
+                ? { ...current, meetingPlace: { ...current.meetingPlace, date } } : current)} /> : null}
             <HomeAddressInput
+              allowCity
               value={draft.homeAddress ?? null}
               onChange={changeAddress}
               near={draft.homeCities[0] ? (draft.homeCityPoints?.[draft.homeCities[0]] ?? knownCity(draft.homeCities[0])) : undefined}
@@ -411,11 +340,13 @@ export default function ContactForm(props: Props) {
           </p>
         ) : null}
         <div className="save-area" data-component="ContactForm">
-          <button type="submit" aria-label={props.submitLabel ?? "Save contact"} disabled={preparingPhoto || saving} className="save" data-component="ContactForm">
+          <button type="submit" aria-label={props.submitLabel ?? "Save contact"} disabled={!!photoFile || saving} className="save" data-component="ContactForm">
             {saving ? "Saving…" : props.submitLabel ?? "Save"}
           </button>
         </div>
       </form>
+      {photoFile ? <ContactImageCrop file={photoFile} shape="picture" onCancel={() => setPhotoFile(undefined)}
+        onSave={(photo) => { onChange((current) => ({ ...current, photo })); setPhotoFile(undefined); }} /> : null}
     </section>
   );
 }

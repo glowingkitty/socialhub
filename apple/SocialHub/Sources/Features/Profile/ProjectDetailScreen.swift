@@ -64,6 +64,8 @@ struct ProjectDetailScreen: View {
                 } else {
                     followButton(project.following == true)
                 }
+                GatheringShareButton(kind: "project", id: project.id, audience: project.audience ?? .everyone,
+                                     authorId: project.ownerId, own: project.own == true || project.ownerId == model.state.me.id)
             }
             Text(project.description)
                 .font(.lexend(16))

@@ -1,3 +1,9 @@
+import { UploadIcon } from "./ImageUpload";
+import { preparePhotoEdit, sameEdit, type DraftOriginal } from "#lib/composer-photo-edit";
+import type { PhotoEdit } from "#lib/photo-edit";
+import { rasterAttachment } from "#lib/svg-attachments";
+import { EditorIconSvg } from "./PhotoEditorIcons";
+import PhotoEditor from "./PhotoEditor";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
@@ -20,7 +26,7 @@ interface Props {
   onBusy?: (busy: boolean) => void;
 }
 
-function Tile({ media, itemId, onRemove, disabled, uploadPhase }: { media: ItemMedia; itemId?: string; onRemove: () => void; disabled?: boolean; uploadPhase?: string }) {
+function Tile({ media, itemId, onRemove, onEdit, disabled, uploadPhase }: { media: ItemMedia; itemId?: string; onRemove: () => void; onEdit?: () => void; disabled?: boolean; uploadPhase?: string }) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (!image.current) return;
@@ -39,6 +45,8 @@ function Tile({ media, itemId, onRemove, disabled, uploadPhase }: { media: ItemM
     <li className="item-media-tile" data-upload={uploadPhase} data-component="ItemMediaField">
       <img ref={image} alt={video ? "Video preview" : "Photo preview"} />
       {uploadPhase === "uploaded" && <span className="item-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
+      {onEdit && <button type="button" className="item-media-edit" aria-label="Edit photo" title="Edit photo" disabled={disabled}
+        onClick={onEdit}><EditorIconSvg name="draw" size={16} /></button>}
       <button type="button" aria-label={`Remove ${noun}`} disabled={disabled} onClick={onRemove}>×</button>
     </li>
   );
@@ -51,6 +59,8 @@ function Tile({ media, itemId, onRemove, disabled, uploadPhase }: { media: ItemM
  */
 export default function ItemMediaField({ max, value, onChange, itemId, label, disabled, preview, onBusy }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState<PreparedPostMedia>();
+  const originals = useRef(new Map<string, DraftOriginal>());
   const [preparing, setPreparing] = useState(0);
   const [error, setError] = useState("");
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -68,7 +78,9 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
     for (const file of chosen) {
       setPreparing((n) => n + 1);
       try {
-        const prepared: PreparedPostMedia = await preparePostMedia(file);
+        const source = await rasterAttachment(file);
+        const prepared: PreparedPostMedia = await preparePostMedia(source);
+        if (prepared.kind === "image") originals.current.set(prepared.id, { source, edit: null, kept: true });
         uploads?.add(prepared);
         const next = max === 1 ? [prepared] : [...latest.current, prepared];
         latest.current = next;
@@ -81,15 +93,41 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
     }
   }
 
+  async function applyEdit(item: PreparedPostMedia, edit: PhotoEdit | null) {
+    setEditing(undefined);
+    const original = originals.current.get(item.id) ?? { source: item.file, edit: null, kept: false };
+    if (sameEdit(edit, original.edit)) return;
+    setError("");
+    setPreparing((n) => n + 1);
+    try {
+      const prepared = await preparePhotoEdit(original, edit, item);
+      if (!latest.current.some((media) => !("keep" in media) && media.id === item.id)) return;
+      const next = latest.current.map((media) => !("keep" in media) && media.id === item.id ? prepared : media);
+      originals.current.delete(item.id);
+      originals.current.set(prepared.id, { ...original, edit });
+      uploads?.discard(item.id);
+      uploads?.add(prepared);
+      latest.current = next;
+      onChange(next);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Couldn’t apply the photo edits.");
+    } finally { setPreparing((n) => n - 1); }
+  }
+  const editingOrigin = editing ? originals.current.get(editing.id) : undefined;
+
   return (
     <div className="item-media-field" data-component="ItemMediaField">
       {value.length || preparing ? (
         <ul className="item-media-list" aria-label="Attachments">
           {value.map((media, index) => (
             <Tile key={"keep" in media ? `keep-${media.keep}` : media.id} media={media} itemId={itemId} disabled={disabled}
+              onEdit={"keep" in media || media.kind === "video" ? undefined : () => setEditing(media)}
               uploadPhase={"keep" in media ? "uploaded" : uploads?.state(media.id)?.phase}
               onRemove={() => {
-                if (!("keep" in media)) uploads?.discard(media.id);
+                if (!("keep" in media)) {
+                  uploads?.discard(media.id);
+                  originals.current.delete(media.id);
+                }
                 onChange(value.filter((_, i) => i !== index));
               }} />
           ))}
@@ -98,7 +136,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
       ) : null}
       {value.length < max ? (
         <button type="button" className="button outline item-media-add" disabled={disabled} onClick={() => input.current?.click()}>
-          {label}
+          <UploadIcon /> {label}
         </button>
       ) : null}
       <input ref={input} type="file" hidden accept={POST_MEDIA_ACCEPT} multiple={max > 1}
@@ -108,6 +146,8 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
           if (max === 1 && files.length) files.splice(1);
           void add(files.filter((file) => file.type.startsWith("image/") || isPostVideo(file) || /\.(heic|heif)$/i.test(file.name)));
         }} />
+      {editing && <PhotoEditor source={editingOrigin?.source ?? editing.file} initial={editingOrigin?.edit}
+        initialTab="draw" onCancel={() => setEditing(undefined)} onDone={(edit) => void applyEdit(editing, edit)} />}
       {error ? <p className="item-field-error" role="alert">{error}</p> : null}
     </div>
   );

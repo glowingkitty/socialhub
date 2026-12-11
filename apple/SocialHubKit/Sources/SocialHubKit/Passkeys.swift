@@ -141,7 +141,7 @@ extension LiveSession {
         let next = try await call("passkey_login_discover", ["challenge_id": start["challenge_id"],
                                                              "credential": WebAuthnJSON.credential(found)])
         let assertion = try await authorizer.assert(try WebAuthnJSON.request(next["options"]))
-        await didLogIn(CoreStatus(try await call("passkey_login_finish", [
+        didLogIn(CoreStatus(try await call("passkey_login_finish", [
             "challenge_id": next["challenge_id"], "credential": WebAuthnJSON.credential(assertion),
             "prf": .string(try WebAuthnJSON.prf(assertion)),
         ])))

@@ -214,11 +214,13 @@ public enum TranscriptLookup {
     }
 
     /// The receiver's device transcribes only as a fallback: a received, delivered voice message
-    /// that has no transcript yet. Your own messages show the transcript you sent (or none).
+    /// that has no transcript yet, or only a rough one from the web (replaced by this device's own;
+    /// docs/specs/voice-transcription.md "Web"). Your own messages show the transcript you sent (or none).
     public static func needsFallback(message: Message, index: Int, saved: [String: VoiceTranscript]) -> Bool {
         guard message.authorId != "me", message.upload == nil,
               let item = message.media?[safe: index], item.kind == .audio else { return false }
-        return transcript(message: message, index: index, saved: saved) == nil
+        guard let found = transcript(message: message, index: index, saved: saved) else { return true }
+        return found.isRough
     }
 }
 

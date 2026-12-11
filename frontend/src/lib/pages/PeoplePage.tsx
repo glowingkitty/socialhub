@@ -54,8 +54,9 @@ import {
 import { groupByCircles, relationOf } from "#lib/circle-order";
 import { asDemoFiller, FILLER_MIXED, fillerGroups, isDemoFiller } from "#lib/demo-filler";
 import { isProfileLink } from "#lib/private-messengers";
+import { peopleDensityEvent } from "#lib/pinch-navigation";
 import ProfileCard from "#lib/components/ProfileCard";
-import { contactCards, contactPerson, CONTACT_PREFIX } from "#lib/contact-cards";
+import { contactCards, contactPerson, CONTACT_PREFIX, importedWithoutMeeting } from "#lib/contact-cards";
 import { contactCities } from "#lib/contact-cards";
 import ProfilePage from "./ProfilePage";
 import { loadLayers, mapPins, pinKinds, saveLayers, type MapLayers } from "#lib/people-map";
@@ -86,6 +87,14 @@ export default function PeoplePage({
 }: Props) {
   useStore();
   const page = usePage();
+  const [compact, setCompact] = useState(false);
+  const gridSurface = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = gridSurface.current!;
+    const density = (event: Event) => setCompact((event as CustomEvent<boolean>).detail);
+    node.addEventListener(peopleDensityEvent, density);
+    return () => node.removeEventListener(peopleDensityEvent, density);
+  }, []);
   const [mapLayers, setMapLayersState] = useState<MapLayers>(loadLayers);
   const setMapLayers = (layers: MapLayers) => {
     setMapLayersState(layers);
@@ -160,7 +169,7 @@ export default function PeoplePage({
   // Filler has no relationship with anyone: it shows under Nearby and Discover only.
   const fillerMatches = state.filter === "all" || state.filter === "discover" ? fillerPool.filter(personMatches) : [];
 
-  // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
+  // Imported contacts appear in All until a meeting is recorded.
   const contactsShown =
     (state.filter === "all" || state.filter === "met" || (REAL_BACKEND && state.filter === "close")) && !state.interests.length;
   // Private records linked to a SocialHub profile show on that person, not as their own card.
@@ -171,6 +180,7 @@ export default function PeoplePage({
   const query = ui.search.trim();
   const contactMatches = contactsShown
     ? savedContacts.filter((contact) => {
+        if (state.filter !== "all" && importedWithoutMeeting(contact)) return false;
         const { home, met } = contactCities(contact);
         return matchesSearch(query, contactPerson(contact).name, home.join(" "), met ?? undefined, contact.meetingPlace?.name);
       })
@@ -248,10 +258,10 @@ export default function PeoplePage({
 
   function cards(people: Person[]) {
     return <div className="collection-grid-container">
-      <div className="sc-peoplepage collection-grid people-grid">
+      <div className="sc-peoplepage collection-grid people-grid" data-compact={compact || undefined}>
         {people.map((person) => (
           <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
-            <ProfileCard person={person} query={query} dummy={showFiller && isDemoFiller(person)} onOpen={() => open(person.id)} />
+            <ProfileCard person={person} firstNameOnly compact={compact} query={query} dummy={showFiller && isDemoFiller(person)} onOpen={() => open(person.id)} />
           </div>
         ))}
       </div>
@@ -324,7 +334,7 @@ export default function PeoplePage({
           </div>
           <InterestFilter options={interests} selected={state.interests} mine={mine} onChange={(selected) => (state.interests = selected)} />
         </FilterPanel>
-        <div className="sc-peoplepage people-overview">
+        <div ref={gridSurface} className="sc-peoplepage people-overview" data-people-density={!mapOn && !selected ? (compact ? "compact" : "regular") : undefined}>
           <SectionOverview
             section="people"
             mini={false}
@@ -343,6 +353,8 @@ export default function PeoplePage({
             }
           >
             <h1 className="sc-peoplepage sr-only">People</h1>
+            {!inAddContact && <a className="button outline people-import-link"
+              href={sectionHref("add_contact", { preservePanel: false, query: { import: "contacts", from: "people" } })}>Add your people</a>}
             {/* "These people say you've met" (docs/specs/invite-links.md): one card at a time. */}
             {/* "Wants to message you" (docs/specs/message-requests.md): its own stack, first. */}
             {!guestPreview ? <MessageRequestCards /> : null}

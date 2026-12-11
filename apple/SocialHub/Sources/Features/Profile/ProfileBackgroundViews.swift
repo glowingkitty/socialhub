@@ -221,9 +221,13 @@ private struct BackgroundButton: View {
     @Environment(\.theme) private var theme
     let title: String
     var primary = false
+    var upload = false
 
     var body: some View {
-        Text(title)
+        HStack(spacing: 8) {
+            if upload { UploadGlyph() }
+            Text(title)
+        }
             .font(.lexend(14.4, .medium))
             .foregroundStyle(primary ? theme.inverse : theme.ink)
             .lineLimit(1)
@@ -246,12 +250,13 @@ struct ProfileBackgroundPickerView: View {
     var compact = false
     let onChoose: (@escaping @Sendable () async throws -> Data) -> Void
     /// "Use this picture" / "Save position" with the edited crop, "Try again" with the same one.
-    let onSave: (CropPoint) -> Void
+    let onSave: (CropPoint, [InkStroke]) -> Void
     let onReposition: () -> Void
     let onRemove: () -> Void
     let onCancel: () -> Void
     @State private var item: PhotosPickerItem?
     /// The crop being edited (cropping, checking, after a rejection).
+    @State private var strokes: [InkStroke] = []
     @State private var point: CropPoint?
 
     private var errorColor: Color { theme.isDark ? .hex(0xff9d8f) : .hex(0xa52a2a) }
@@ -266,7 +271,7 @@ struct ProfileBackgroundPickerView: View {
                 ProfileCropEditor(path: preview, shape: .header,
                                   point: Binding(get: { point ?? .center }, set: { point = $0 }),
                                   label: ProfileCrop.label(.header, kind: kind), zoomLabel: ProfileCrop.zoomLabel(.header, kind: kind),
-                                  disabled: state.step != "cropping")
+                                  disabled: state.step != "cropping", annotation: $strokes)
             } else {
                 previewBox
             }
@@ -296,6 +301,7 @@ struct ProfileBackgroundPickerView: View {
         .accessibilityValue(state.step)
         .accessibilityIdentifier("background-picker-\(kind.rawValue)")
         .onAppear { point = state.point }
+        .onChange(of: state.preview) { _, _ in strokes = [] }
         .onChange(of: state) { old, next in
             // A new crop starts from the model's point; checking and a rejection keep the edited one.
             if case .cropping = next, old.step != "cropping" || old.preview != next.preview { point = next.point }
@@ -361,7 +367,7 @@ struct ProfileBackgroundPickerView: View {
     private var actions: some View {
         ButtonFlow(spacing: 8) {
             if case .cropping = state, let point {
-                Button { onSave(point) } label: {
+                Button { onSave(point, strokes) } label: {
                     BackgroundButton(title: state.fresh ? ProfileBackgroundCopy.use : ProfileBackgroundCopy.savePosition, primary: true)
                 }
                 .buttonStyle(.pressable)
@@ -371,13 +377,13 @@ struct ProfileBackgroundPickerView: View {
                     .accessibilityIdentifier("background-cancel-\(kind.rawValue)")
             }
             if state.showsRetry, let point {
-                Button { onSave(point) } label: { BackgroundButton(title: ProfileBackgroundCopy.tryAgain, primary: true) }
+                Button { onSave(point, strokes) } label: { BackgroundButton(title: ProfileBackgroundCopy.tryAgain, primary: true) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("background-retry-\(kind.rawValue)")
             }
             if state.showsChoose {
                 PhotosPicker(selection: $item, matching: .images) {
-                    BackgroundButton(title: state.chooseLabel(compact: compact), primary: state == .empty)
+                    BackgroundButton(title: state.chooseLabel(compact: compact), primary: state == .empty, upload: true)
                 }
                 .buttonStyle(.pressable)
                 .disabled(state.busy)
@@ -463,7 +469,8 @@ struct LiveProfileBackgroundPicker: View {
          onEditingChange: @escaping (Bool) -> Void = { _ in }) {
         _picker = State(initialValue: ProfileBackgroundPickerModel(
             kind: kind, backend: live, validate: { try ProfileImageProcessing.validate($0) },
-            prepare: { try await ProfileImageProcessing.prepareBackground($0, crop: $1) }))
+            prepare: { try await ProfileImageProcessing.prepareBackground($0, crop: $1) },
+            prepareAnnotated: { try await ProfileImageProcessing.prepareBackground($0, crop: $1, strokes: $2) }))
         self.live = live
         self.compact = compact
         self.onEditingChange = onEditingChange
@@ -472,7 +479,7 @@ struct LiveProfileBackgroundPicker: View {
     var body: some View {
         ProfileBackgroundPickerView(kind: picker.kind, state: picker.state, compact: compact,
                                     onChoose: { load in Task { await picker.choose(load) } },
-                                    onSave: { point in Task { await picker.save(point) } },
+                                    onSave: { point, strokes in Task { await picker.save(point, strokes: strokes) } },
                                     onReposition: { picker.reposition() },
                                     onRemove: { Task { await picker.remove() } },
                                     onCancel: { picker.reset() })
@@ -634,7 +641,7 @@ struct ProfileBackgroundPreviewLayer: View {
         let choose: (@escaping @Sendable () async throws -> Data) -> Void = { _ in action = "choose" }
         if component == "ProfileBackgroundPicker", let preview = ProfileBackgroundPreviews.variant(variant) {
             ProfileBackgroundPickerView(kind: preview.kind, state: preview.state, compact: preview.compact,
-                                        onChoose: choose, onSave: { action = "save:\(ProfileCrop.describe($0))" },
+                                        onChoose: choose, onSave: { point, _ in action = "save:\(ProfileCrop.describe(point))" },
                                         onReposition: { action = "reposition" }, onRemove: { action = "remove" },
                                         onCancel: { action = "cancel" })
         } else if component == "SignupBackgroundStep" {
@@ -643,11 +650,11 @@ struct ProfileBackgroundPreviewLayer: View {
                     ProfileBackgroundPickerView(kind: .private, state: variant == "any"
                                                 ? .done(preview: ProfileImagePreviewPictures.landscape, card: ProfileImagePreviewPictures.landscape,
                                                         crop: .default, ai: false) : .empty,
-                                                onChoose: choose, onSave: { _ in action = "save" },
+                                                onChoose: choose, onSave: { _, _ in action = "save" },
                                                 onReposition: { action = "reposition" }, onRemove: { action = "remove" },
                                                 onCancel: { action = "cancel" })
                     ProfileBackgroundPickerView(kind: .public, state: .empty, onChoose: choose,
-                                                onSave: { _ in action = "save" }, onReposition: { action = "reposition" },
+                                                onSave: { _, _ in action = "save" }, onReposition: { action = "reposition" },
                                                 onRemove: { action = "remove" }, onCancel: { action = "cancel" })
                 }
             }

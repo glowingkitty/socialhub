@@ -1,3 +1,4 @@
+import type { InkStroke } from "./drawing";
 /**
  * Crop on the device before upload (docs/specs/profile-images.md "Crop before upload", owner
  * request of 5 Dec 2026): a profile picture is cut to a square, a background to the profile
@@ -78,4 +79,15 @@ export function cropLayout(natural: { width: number; height: number }, frame: { 
     top: -r.y * scale,
     travel: { x: (natural.width - r.width) * scale, y: (natural.height - r.height) * scale },
   };
+}
+
+/** Translate drawing coordinates between the oriented photo and its crop. */
+export function cropInk(strokes: InkStroke[], width: number, height: number, rect: CropRect, inverse = false): InkStroke[] {
+  const scale = Math.min(width, height) / Math.min(rect.width, rect.height);
+  return strokes.map((stroke) => ({
+    ...stroke, width: stroke.width * (inverse ? 1 / scale : scale),
+    points: stroke.points.map(({ x, y }) => inverse
+      ? { x: (rect.x + x * rect.width) / width, y: (rect.y + y * rect.height) / height }
+      : { x: (x * width - rect.x) / rect.width, y: (y * height - rect.y) / rect.height }),
+  }));
 }

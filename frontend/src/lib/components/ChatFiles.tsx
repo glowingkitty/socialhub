@@ -20,7 +20,8 @@ import { allowMedia, mediaPolicy } from "#lib/media-sync";
 import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
 import { notify } from "#lib/demo";
 import { ended, paused as pausedNow, playing as playingNow, sameSlot, useVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
-import { useVoiceTranscript } from "#lib/voice-transcripts";
+import { transcribeHere, useRoughState, useVoiceTranscript } from "#lib/voice-transcripts";
+import { MODEL_MB } from "#lib/whistle/model";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
 import "./ChatFiles.css";
@@ -165,14 +166,54 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
           onEnded={() => { setPlaying(false); setTime(0); ended(chat, slot); }}
           onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)} data-component="ChatFiles" />
       ) : null}
-      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} />
-        : !mine ? <small className="cf-transcribe-note" data-component="ChatFiles">Open the app to transcribe</small> : null}
+      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} />
+        : !mine ? <TranscribeHere chat={chat} message={message} index={index} /> : null}
+    </div>
+  );
+}
+
+/**
+ * No transcript yet (docs/specs/voice-transcription.md "Web"): a rough one can be made right here.
+ * The transcriber (WASM and a one-time 17 MB model, cached) loads only when this is pressed; the
+ * audio and text stay in this browser.
+ */
+function TranscribeHere({ chat, message, index }: { chat: Conversation; message: Message; index: number }) {
+  const state = useRoughState(chat.id, message.id, index);
+  const [cached, setCached] = useState(true);
+  useEffect(() => {
+    let live = true;
+    void import("#lib/whistle/engine").then(({ modelCached }) => modelCached()).then((yes) => { if (live) setCached(yes); });
+    return () => { live = false; };
+  }, []);
+  if (state?.phase === "loading" || state?.phase === "working") {
+    const share = state.phase === "loading" ? state.share : 1;
+    return (
+      <div className="cf-rough-busy" role="status" data-component="ChatFiles">
+        {state.phase === "loading" && !cached
+          ? <><progress max={1} value={share} aria-label="Getting the transcriber" data-component="ChatFiles" /> Getting the transcriber… {Math.round(share * 100)} %</>
+          : <><span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" /> Transcribing in this browser…</>}
+      </div>
+    );
+  }
+  // This build has no transcriber (WASM or model missing): as before, the app transcribes.
+  if (state?.phase === "failed" && /^transcriber_(unavailable|model_unavailable)$/.test(state.error)) {
+    return <small className="cf-transcribe-note" data-component="ChatFiles">Open the app to transcribe</small>;
+  }
+  if (state?.phase === "failed" && state.error === "transcriber_empty") {
+    return <small className="cf-transcribe-note" data-component="ChatFiles">No speech found</small>;
+  }
+  return (
+    <div className="cf-transcribe-here" data-component="ChatFiles">
+      <button type="button" onClick={() => void transcribeHere(chat, message, index)} data-component="ChatFiles">
+        {state?.phase === "failed" ? "Couldn't transcribe. Try again" : "Transcribe here"}
+      </button>
+      <small data-component="ChatFiles">Rough, made in this browser{cached ? "" : ` · ${MODEL_MB} MB once`}. The app's is better.</small>
     </div>
   );
 }
 
 /** The first two lines of the transcript; "Show more" opens all of it when it is longer (docs/specs/voice-transcription.md). */
-function Transcript({ text, lang }: { text: string; lang?: string }) {
+function Transcript({ text, lang, rough }: { text: string; lang?: string; rough?: boolean }) {
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   const body = useRef<HTMLParagraphElement>(null);
@@ -192,6 +233,7 @@ function Transcript({ text, lang }: { text: string; lang?: string }) {
       {long || open ? (
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-component="ChatFiles">{open ? "Show less" : "Show more"}</button>
       ) : null}
+      {rough ? <small className="cf-rough" title="Made by a smaller model in a browser; the app replaces it with its own" data-component="ChatFiles">Rough transcript</small> : null}
     </div>
   );
 }
@@ -225,6 +267,8 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
   const [busy, setBusy] = useState(false);
   const name = item.filename ?? chatMediaFilename(message, index);
   const pdf = isPdf(name, item.mime);
+  const thumb = item.thumbnail ? chatMediaUrl(chat, message, index, "thumb").url : undefined;
+  const viewable = pdf || !!item.thumbnail;
   async function save() {
     setWarning(false);
     setBusy(true);
@@ -250,17 +294,16 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
       {(() => {
         const body = (
           <>
-            <FileIcon name={name} mime={item.mime} />
+            {thumb ? <img className="cf-document-thumb" src={thumb} alt="" /> : <FileIcon name={name} mime={item.mime} />}
             <span className="cf-file-text" data-component="ChatFiles">
               <strong data-component="ChatFiles">{name}</strong>
-              <small data-component="ChatFiles">{[item.size ? formatBytes(item.size) : null, riskyFile(name) ? "Check before opening" : null].filter(Boolean).join(" · ")}</small>
+              <small data-component="ChatFiles">{[item.size ? formatBytes(item.size) : null, item.pages ? `${item.pages} ${item.pages === 1 ? "page" : "pages"}` : null, riskyFile(name) ? "Check before opening" : null].filter(Boolean).join(" · ")}</small>
             </span>
           </>
         );
-        // A PDF opens in the full-screen viewer; other files have the Download button only.
-        return pdf ? (
+        return viewable ? (
           <button type="button" className="cf-file-main" onClick={onOpen}
-            aria-label={`Open ${name}, ${item.size ? formatBytes(item.size) : "PDF"}`} data-component="ChatFiles">{body}</button>
+            aria-label={`Open ${name}, ${item.size ? formatBytes(item.size) : "file"}`} data-component="ChatFiles">{body}</button>
         ) : <span className="cf-file-main" data-component="ChatFiles">{body}</span>;
       })()}
       <button type="button" className="cf-download" aria-label={`Download ${name}`} onClick={download} disabled={busy} data-component="ChatFiles">

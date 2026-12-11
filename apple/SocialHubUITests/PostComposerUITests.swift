@@ -58,6 +58,26 @@ final class PostComposerUITests: SocialHubUITestCase {
         }
     }
 
+    #if os(iOS)
+    func testScrollingPastThePostInputDismissesTheKeyboardAndKeepsDraft() {
+        let app = launch(section: "posts")
+        let input = element(app, "post-text-input")
+        waitFor(input)
+        input.tap()
+        typeText(into: input, "Keep this draft")
+        let keyboard = app.keyboards.firstMatch
+        waitFor(keyboard)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        snapshot(app, "\(device)-light-post-composer-scrolled")
+        end.press(forDuration: 0.05, thenDragTo: start)
+        waitFor(input)
+        XCTAssertEqual(input.value as? String, "Keep this draft")
+    }
+    #endif
+
     /// Light and dark screenshots of one state, after `check` ran on the light one.
     private func snapshots(_ variant: String, check: (XCUIApplication) -> Void) {
         for appearance in ["light", "dark"] {

@@ -198,3 +198,11 @@
 @media (prefers-reduced-motion: reduce) {
   .profile-card[data-component="ProfileCard"] :is(.portrait-ai, .background-ai)[data-component="MediaBadges"] { transition: none; }
 }
+
+.profile-card.people-card { container-type: inline-size; }
+.profile-card.people-card[data-component="ProfileCard"] .identity strong {
+  font-size: clamp(1.125rem, 11cqi, 2rem);
+}
+.profile-card.people-card-compact[data-component="ProfileCard"] .identity strong {
+  font-size: clamp(.8rem, 13cqi, 1.25rem);
+}

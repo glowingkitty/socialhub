@@ -325,7 +325,7 @@ final class InterestsTests: XCTestCase {
     }
 
     @MainActor
-    func testOwnInterestsAfterSignInAndTheSignupStepsEndWithInterests() async throws {
+    func testOwnInterestsAfterSignInAndTheSignupOffersInterests() async throws {
         let live = session()
         bridge.meInterests = ["ids": ["design"], "custom": ["Tram spotting"]]
         bridge.ownShared = ["interests": ["ids": ["climbing"]], "name": " Ari Lindqvist "]
@@ -344,7 +344,7 @@ final class InterestsTests: XCTestCase {
         XCTAssertFalse(live.signupInterestsStep)
         live.nextSignupPhotoStep()
         XCTAssertFalse(live.signupBackgroundStep)
-        XCTAssertTrue(live.signupInterestsStep, "step 4 of 4: interests")
+        XCTAssertTrue(live.signupInterestsStep, "step 4 of 5: interests")
         try await live.signOut()
         XCTAssertEqual(live.ownInterests, [])
         XCTAssertNil(live.ownPrivateName, "signing out forgets the private name")

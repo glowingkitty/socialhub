@@ -10,13 +10,13 @@ import SocialHubKit
 
 extension AppModel {
     /// Whether the public preview applies: live mode, no account on this device.
-    var showsPublicPreview: Bool { guest.isLive && guest.active }
+    var showsPublicPreview: Bool { guest.active && (guest.isLive || publicPreview != nil) }
 
     var publicAPI: URL? { URL(string: DataMode.apiURL) }
 
     /// Loads (or reloads) the public preview when People or Posts appears (web GuestBrowse effect).
     func loadPublicPreview() async {
-        guard showsPublicPreview, let api = publicAPI else { return }
+        guard guest.isLive, showsPublicPreview, let api = publicAPI else { return }
         do {
             let data = try await Self.publicGet(PublicPreviewAPI.previewURL(api: api))
             let preview = try PublicPreviewAPI.decodePreview(data)
@@ -29,6 +29,18 @@ extension AppModel {
             if (error as? URLError)?.code == .cancelled { return }
             publicPreviewFailed = true
         }
+    }
+
+    func loadPublicPost(_ id: String) async {
+        guard let api = publicAPI,
+              let data = try? await Self.publicGet(api.appending(path: "public/posts").appending(component: id)),
+              let item = try? JSONDecoder().decode(PublicPost.self, from: data), !Task.isCancelled else { return }
+        let post = PublicPreviewAPI.post(item)
+        var author = PublicPreviewAPI.author(username: item.username, accountId: item.authorId)
+        author.avatar = PublicPreviewAPI.photoURL(api: api, author: item.authorId, version: item.photoVersion)
+        visitPeople[post.authorId] = author
+        referencedPosts[id] = post
+        registerPublicMedia([item])
     }
 
     /// The public replies of a public post, for guests.

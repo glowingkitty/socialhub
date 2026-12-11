@@ -1,3 +1,4 @@
+import type { InkStroke } from "#lib/drawing";
 import type { FormEvent } from "react";
 import type { ProfileImagePickerState } from "#lib/profile-images";
 import type { CropPoint } from "#lib/profile-crop";
@@ -9,7 +10,7 @@ import "./ProfilePhotosStep.css";
 interface Common {
   state: ProfileImagePickerState;
   onChoose: (file: File) => void;
-  onSave: (point?: CropPoint) => void;
+  onSave: (point?: CropPoint, strokes?: InkStroke[]) => void;
   onRemove: () => void;
   /** Cancel a crop (back to the saved photo). */
   onCancel?: () => void;

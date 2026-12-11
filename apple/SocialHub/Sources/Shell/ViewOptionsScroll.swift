@@ -1,6 +1,7 @@
-// Observes only the scroll view that owns a floating view-options stack, and reports every
-// scroll movement (`scrollActivity`) so hidden bars and controls come back once it stops.
-// Web counterparts: frontend/src/lib/components/ViewControls.tsx, frontend/src/lib/scroll-idle.ts.
+// Watches the scroll view that owns the floating controls. They fold on a downward gesture
+// and restore when that same view reaches the top.
+// Web counterparts: frontend/src/lib/components/ViewControls.tsx, AppShell.tsx.
+import SocialHubKit
 import SwiftUI
 
 struct ScrollChrome {
@@ -41,7 +42,7 @@ private struct SectionViewOptionsScrollKey: EnvironmentKey {
     static let defaultValue: (() -> Void)? = nil
 }
 
-private struct ScrollActivityKey: EnvironmentKey {
+private struct ScrollReachedTopKey: EnvironmentKey {
     static let defaultValue: (() -> Void)? = nil
 }
 
@@ -56,17 +57,15 @@ extension EnvironmentValues {
         set { self[SectionViewOptionsScrollKey.self] = newValue }
     }
 
-    /// Called on every scroll movement of any scroller (restarts the bars' idle countdown;
-    /// web scroll-idle.ts listens to every scroll on the document).
-    var scrollActivity: (() -> Void)? {
-        get { self[ScrollActivityKey.self] }
-        set { self[ScrollActivityKey.self] = newValue }
+    var scrollReachedTop: (() -> Void)? {
+        get { self[ScrollReachedTopKey.self] }
+        set { self[ScrollReachedTopKey.self] = newValue }
     }
 }
 
 extension View {
-    func collapsesViewOptions(onCollapse: (() -> Void)?) -> some View {
-        modifier(ViewOptionsScroll(onCollapse: onCollapse))
+    func collapsesViewOptions(onCollapse: (() -> Void)?, onTop: (() -> Void)? = nil) -> some View {
+        modifier(ViewOptionsScroll(onCollapse: onCollapse, onTop: onTop))
     }
 
 
@@ -91,10 +90,10 @@ private struct ShellControlsHold: ViewModifier {
 }
 
 private struct ViewOptionsScroll: ViewModifier {
-    @Environment(\.scrollActivity) private var scrollActivity
+    @Environment(\.scrollReachedTop) private var scrollReachedTop
     let onCollapse: (() -> Void)?
+    let onTop: (() -> Void)?
     @State private var start: CGFloat?
-    private static let distance: CGFloat = 16
 
     func body(content: Content) -> some View {
         content
@@ -109,8 +108,11 @@ private struct ViewOptionsScroll: ViewModifier {
                 }
             }
             .onScrollGeometryChange(for: CGFloat.self, of: offset) { old, position in
-                if old != position { scrollActivity?() }
-                guard let start, abs(position - start) >= Self.distance else { return }
+                if ScrollTop.returned(previous: Double(old), position: Double(position)) {
+                    onTop?()
+                    scrollReachedTop?()
+                }
+                guard let start, ScrollTop.movedDown(from: Double(start), to: Double(position)) else { return }
                 self.start = nil
                 onCollapse?()
             }

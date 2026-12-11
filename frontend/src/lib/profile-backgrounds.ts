@@ -1,3 +1,4 @@
+import type { InkStroke } from "./drawing";
 /**
  * Profile backgrounds (docs/specs/profile-images.md "Backgrounds"): presentation state for the
  * background pickers (signup step, Edit profile, the own-profile background sheet). The picture
@@ -186,7 +187,7 @@ export function useBackgroundPicker(kind: BackgroundKind) {
     }
   }
   /** Prepare the crop (only those pixels), then check and save it. Without a crop: try the prepared one again. */
-  async function save(point?: CropPoint) {
+  async function save(point?: CropPoint, strokes?: InkStroke[]) {
     if (!api) return;
     let picture = prepared.current;
     let preview = "preview" in state ? state.preview : undefined;
@@ -195,7 +196,7 @@ export function useBackgroundPicker(kind: BackgroundKind) {
       if (!source.current) return;
       setState({ step: "checking", preview: state.preview, point: at });
       try {
-        picture = await prepareProfileBackgroundCrop(source.current, at);
+        picture = await prepareProfileBackgroundCrop(source.current, at, strokes);
       } catch {
         setState({ step: "rejected", preview: state.preview, point: at, reason: "invalid" });
         return;

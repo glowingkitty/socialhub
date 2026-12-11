@@ -1,3 +1,4 @@
+import type { InkStroke } from "./drawing";
 /**
  * Photo edits on this device, before a post's media pipeline (docs: composer media preview).
  *
@@ -16,6 +17,8 @@ export type FilterId = "vivid" | "warm" | "cool" | "faded" | "mono" | "vintage";
 export interface CropRect { x: number; y: number; width: number; height: number }
 
 export interface PhotoEdit {
+  /** Ink in the oriented source image coordinates. */
+  strokes?: InkStroke[];
   aspect: AspectPreset;
   crop: CropRect;
   /** Clockwise quarter turns. */
@@ -213,7 +216,7 @@ export function changesColour(edit: PhotoEdit) {
 }
 
 export function isOriginal(edit: PhotoEdit | null | undefined) {
-  return !edit || (!changesGeometry(edit) && !changesColour(edit));
+  return !edit || (!changesGeometry(edit) && !changesColour(edit) && !edit.strokes?.length);
 }
 
 /** After a quarter turn the frame changes shape: keep the preset, start Free on the whole frame. */

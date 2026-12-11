@@ -74,6 +74,7 @@ import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupA
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
+import { makeDocumentPreview } from "#lib/document-preview";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
 import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
@@ -350,10 +351,13 @@ export default function ChatsPage({
     state.peopleSearch = "";
   }
 
+  const animatedSends = useRef(new Set<string>()).current;
+
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
   function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview, mentions?: MessageMention[]) {
     if (!selected) return;
-    appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
+    const message = appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
+    animatedSends.add(message.id);
     if (!sticker) state.reply = null;
     saveDemo();
     askAt("message", selected.title);
@@ -369,6 +373,7 @@ export default function ChatsPage({
     const replyTo = sticker ? undefined : state.reply?.id;
     const now = new Date();
     performance.mark(`socialhub:send:${id}`);
+    animatedSends.add(id);
     selected.messages = [...selected.messages, {
       id, authorId: "me", text: sticker ? `Sticker: ${sticker.alt}` : text, replyTo, linkPreview, sticker,
       ...(mentions?.length && !file ? { mentions } : {}),
@@ -458,12 +463,18 @@ export default function ChatsPage({
       ],
       upload: { phase: ready ? "uploading" : "preparing", done: 0, total: 0 },
     };
+    animatedSends.add(pending.id);
     chat.messages = [...chat.messages, pending];
     askAt("message", chat.title);
     let items: ChatItem[];
     try {
       // The composer prepared them already (thumbnails while you type); else prepare now.
       const visual = !media.length ? [] : prepared?.length === media.length ? prepared : await prepareChatMedia(media);
+      for (const item of fileItems) {
+        if (item.kind === "audio") continue;
+        const result = await makeDocumentPreview(item.file, item.filename, item.mime).catch(() => undefined);
+        if (result) Object.assign(item, result);
+      }
       items = [...visual, ...fileItems];
     } catch (error) {
       if (!chat.messages.some(({ id }) => id === pending.id)) return;
@@ -475,7 +486,14 @@ export default function ChatsPage({
     if (!chat.messages.some(({ id }) => id === pending.id)) return;
     if (!remoteChats) {
       // The demo: kept in this browser.
-      const stored = await storeDemoChatMedia(items);
+      let stored: Awaited<ReturnType<typeof storeDemoChatMedia>>;
+      try {
+        stored = await storeDemoChatMedia(items);
+      } catch {
+        removePending(chat, pending);
+        notify("The attachments couldn’t be saved in this browser. Free some space and try again.");
+        throw new Error("storage_failed");
+      }
       if (!chat.messages.some(({ id }) => id === pending.id)) {
         await Promise.all(stored.flatMap((item) => Object.values(item.stored ?? {}).filter((id): id is string => !!id)).map(deletePhoto));
         return;
@@ -486,8 +504,9 @@ export default function ChatsPage({
       saveDemo();
       return;
     }
-    if (!ready) releasePendingURLs(pending);
-    const local = ready ? pending.media ?? [] : localChatMedia(items);
+    const reuse = ready && !fileItems.some((item) => item.thumbnail);
+    if (!reuse) releasePendingURLs(pending);
+    const local = reuse ? pending.media ?? [] : localChatMedia(items);
     chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: local, upload: { phase: "uploading", done: 0, total: 0 } } : m));
     sendingMedia.set(pending.id, { chatId: chat.id, text: caption, items, media: local, submitted: false, controller: new AbortController(), expiry, replyTo });
     void upload(pending.id);
@@ -1293,6 +1312,7 @@ export default function ChatsPage({
                       <MessageBubble
                         chatId={selected.id}
                         message={message}
+                        animateSend={animatedSends.has(message.id) ? () => animatedSends.delete(message.id) : undefined}
                         own={message.authorId === "me"}
                         quote={message.replyTo && <Quote message={selected.messages.find(({ id }) => id === message.replyTo)} onClick={() => jump(message.replyTo!)} />}
                         media={message.callTranscript ? (

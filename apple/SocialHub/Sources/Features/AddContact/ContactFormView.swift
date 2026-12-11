@@ -1,5 +1,5 @@
 // The contact form: curved header, photo circle ("Capture a photo of you two"), linked
-// accounts (Signal, Telegram, Instagram, WhatsApp + others), name, where you met, home cities,
+// accounts (Signal, Telegram, Instagram, WhatsApp + others), name, where you met,
 // home address, phone, and the floating Save over a fade. The page scrolls as a whole; the
 // curved top and the photo move off-screen and Save stays reachable. No Close button: the
 // add-contact screen's back button leaves. After a scanned SocialHub QR the form arrives
@@ -9,7 +9,6 @@
 // Web counterparts: frontend/src/lib/components/ContactForm.tsx, ContactForm.css,
 // frontend/src/lib/pages/AddContactPage.css (".form-layer" during the transition)
 import SwiftUI
-import PhotosUI
 import SocialHubKit
 
 struct ContactFormView: View {
@@ -36,7 +35,7 @@ struct ContactFormView: View {
 
     @State private var error = ""
     @State private var openPlatform: String?
-    @State private var photoItem: PhotosPickerItem?
+    @State private var choosingPhoto = false
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -67,7 +66,14 @@ struct ContactFormView: View {
         .onChange(of: focusName) { _, focus in
             if focus { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { nameFocused = true } }
         }
-        .onChange(of: photoItem) { _, item in loadPhoto(item) }
+        .modifier(ImageCropUpload(choosing: $choosingPhoto, testPhoto: testCrop) { photo in
+            pendingPhoto = photo
+        })
+    }
+
+    private var testCrop: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("-SHUITest") && arguments.contains("-SHTestContactCrop")
     }
 
     // MARK: Content
@@ -100,15 +106,14 @@ struct ContactFormView: View {
     private var photoPicker: some View {
         let hasPhoto = pendingPhoto != nil || draft.photoId != nil
         return ZStack(alignment: .bottomLeading) {
-            PhotosPicker(selection: $photoItem, matching: .images) {
+            Button { choosingPhoto = true } label: {
                 ZStack(alignment: .top) {
                     Circle().fill(theme.surfaceStrong)
                     if hasPhoto {
                         ContactPortrait(photoId: draft.photoId, name: draft.name, size: 170, pendingPhoto: pendingPhoto)
                     } else {
                         VStack(spacing: 11.2) {
-                            IconView(.camera, width: 49, height: 36.75)
-                                .foregroundStyle(theme.accent)
+                            UploadGlyph().foregroundStyle(theme.muted)
                             Text("Capture a photo\nof you two")
                                 .font(.lexend(14, .bold))
                                 .foregroundStyle(theme.muted)
@@ -123,10 +128,10 @@ struct ContactFormView: View {
                 .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
             }
             .buttonStyle(.pressableFlat)
-            .disabled(photoItem != nil)
             .accessibilityLabel("Take or choose a photo of you two")
             .accessibilityIdentifier("contact-photo")
             if hasPhoto {
+                ProfileEditBadge().padding(8)
                 Button {
                     pendingPhoto = nil
                     draft.photoId = nil
@@ -138,8 +143,7 @@ struct ContactFormView: View {
                         .background(Circle().fill(theme.page))
                 }
                 .buttonStyle(.pressable)
-                .disabled(photoItem != nil)
-                .offset(x: -12.8, y: 1.6)
+                    .offset(x: -12.8, y: 1.6)
                 .accessibilityLabel("Remove photo")
             }
         }
@@ -156,31 +160,9 @@ struct ContactFormView: View {
             pendingPhoto = ContactPhotoImaging.testJPEG()
         }
         if arguments.contains("-SHTestHomeAddress"), draft.homeAddress == nil {
-            draft.homeAddress = HomeAddress(label: "Torstraße 1, 10119 Berlin, Germany", street: "Torstraße", housenumber: "1",
+            changeAddress(HomeAddress(label: "Torstraße 1, 10119 Berlin, Germany", street: "Torstraße", housenumber: "1",
                                             postcode: "10119", city: "Berlin", country: "Germany",
-                                            latitude: 52.5294, longitude: 13.4010, source: "search")
-        }
-    }
-
-    private func loadPhoto(_ item: PhotosPickerItem?) {
-        guard let item else { return }
-        Task { @MainActor in
-            do {
-                // Re-encoded off the main thread: upright JPEG, at most 1024 px (web preparePhoto).
-                let picked = try await item.loadTransferable(type: Data.self)
-                let prepared: Data? = await Task.detached(priority: .userInitiated) {
-                    picked.flatMap { ContactPhotoImaging.prepared($0) }
-                }.value
-                if let data = prepared {
-                    pendingPhoto = data
-                    error = ""
-                } else {
-                    error = "That photo couldn't be read. Try another one."
-                }
-            } catch {
-                self.error = "That photo couldn't be read. Try another one."
-            }
-            photoItem = nil
+                                            latitude: 52.5294, longitude: 13.4010, source: "search"))
         }
     }
 
@@ -196,24 +178,11 @@ struct ContactFormView: View {
             nameField
             PlacePicker(value: $draft.meetingPlace, fallback: placeFallback, autoLocate: autoLocate, gatherings: gatherings,
                         previousPlaces: model.state.contacts.compactMap(\.meetingPlace),
-                        onLocated: { here in prefillCity(at: here) },
                         onChoose: changePlace)
-            if draft.meetingPlace != nil {
-                if let when = MeetingDate.parse(draft.meetingPlace?.date) {
-                    DatePicker("When you met", selection: Binding(get: { MeetingDate.parse(draft.meetingPlace?.date) ?? when },
-                        set: { draft.meetingPlace?.date = SharedFormatters.isoSeconds($0) }))
-                        .font(.lexend(14)).accessibilityIdentifier("contact-meeting-time")
-                    Button("Clear meeting time") { draft.meetingPlace?.date = nil }
-                        .buttonStyle(.pressableFlat)
-                } else {
-                    Button("Add meeting time") { draft.meetingPlace?.date = SharedFormatters.isoSeconds(Date()) }
-                        .buttonStyle(.pressableFlat)
-                }
-            }
-            HomeCitiesField(value: draft.homeCities) { cities, added in
-                draft.homeCities = cities
-                draft.homeCitiesTouched = true
-                if let added { draft.homeCityPoints[added.label] = added.point }
+            if let place = draft.meetingPlace {
+                MeetingDateField(value: Binding(get: { draft.meetingPlace?.date },
+                                                set: { draft.meetingPlace?.date = $0 }))
+                    .id(place.name)
             }
             HomeAddressField(value: draft.homeAddress, onChange: changeAddress, near: homeCityPoint)
             TextField("Phone number", text: $draft.phone, prompt: fieldPrompt("Phone number", theme))
@@ -386,8 +355,7 @@ struct ContactFormView: View {
                         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 }
                 .buttonStyle(.pressable)
-                .disabled(photoItem != nil)
-                .padding(.bottom, 11)
+                    .padding(.bottom, 11)
                 .accessibilityLabel(submitLabel ?? "Save contact")
                 .accessibilityIdentifier("contact-save")
             }
@@ -420,24 +388,9 @@ struct ContactFormView: View {
         return ContactBook.knownCity(me.currentCity ?? me.homeCity ?? me.location, in: model.fixtures.knownCities)
     }
 
-    private func prefillCity(at point: GeoPoint) {
-        Task { @MainActor in
-            let city = await PlaceLookup.city(at: point)
-            draft.prefillCity(city)
-        }
-    }
-
-    /// A chosen place without a city gets one from reverse lookup; it can also prefill the home city.
+    /// Complete the chosen meeting place with its city and country when needed.
     private func changePlace(_ place: MeetingPlace?) {
-        guard let place else { return }
-        if place.city != nil && place.country != nil {
-            draft.prefillCity(ContactBook.placeCity(place))
-            return
-        }
-        guard let point = place.point else {
-            draft.prefillCity(ContactBook.placeCity(place))
-            return
-        }
+        guard let place, place.city == nil || place.country == nil, let point = place.point else { return }
         Task { @MainActor in
             guard let label = await PlaceLookup.city(at: point) else { return }
             let parts = label.components(separatedBy: ", ")
@@ -447,12 +400,21 @@ struct ContactFormView: View {
                 if updated.country == nil && parts.count > 1 { updated.country = parts[1] }
                 draft.meetingPlace = updated
             }
-            draft.prefillCity(label)
         }
     }
 
     private func changeAddress(_ address: HomeAddress?) {
         draft.homeAddress = address
-        if address?.source == "search" { draft.prefillCity(ContactBook.addressCity(address)) }
+        let city = ContactBook.addressCity(address)
+        draft.homeCities = city.map { [$0] } ?? []
+        draft.homeCityPoints = [:]
+        draft.homeCitiesTouched = true
+        guard let city, ContactBook.knownCity(city, in: model.fixtures.knownCities) == nil else { return }
+        Task { @MainActor in
+            guard let options = try? await PlaceLookup.cities(city),
+                  let point = options.first(where: { $0.label.caseInsensitiveCompare(city) == .orderedSame })?.point,
+                  draft.homeAddress == address else { return }
+            draft.homeCityPoints[city] = point
+        }
     }
 }

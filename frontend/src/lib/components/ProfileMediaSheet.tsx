@@ -1,8 +1,9 @@
+import type { InkStroke } from "#lib/drawing";
 import { backend } from "#lib/backend";
 import { useStore } from "#lib/store";
 import ProfileZoomImage from "./ProfileZoomImage";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type TouchEvent } from "react";
-import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
+import { useEffect, useId, useRef, useState, type TouchEvent } from "react";
+import ImageUpload from "./ImageUpload";
 import { REJECTION_TEXT, useProfileImagePicker, type ProfileImageKind } from "#lib/profile-images";
 import { useBackgroundPicker, type BackgroundKind } from "#lib/profile-backgrounds";
 import PersonIcon from "./PersonIcon";
@@ -98,7 +99,7 @@ function BackgroundSlot({ kind }: { kind: BackgroundKind }) {
   const picker = useBackgroundPicker(kind);
   return (
     <ProfileBackgroundPicker compact kind={kind} state={picker.state}
-      onChoose={(file) => void picker.choose(file)} onSave={(point) => void picker.save(point)}
+      onChoose={(file) => void picker.choose(file)} onSave={(point, strokes) => void picker.save(point, strokes)}
       onReposition={() => void picker.reposition()} onRemove={() => void picker.remove()} onCancel={picker.reset} />
   );
 }
@@ -116,23 +117,19 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
   // as the square the circle shows (older uncropped pictures: their centred square).
   const large = useAvatarSrc(chosen ? { id: "me", name: "", avatar: chosen } : undefined, "large");
   const preview = useCroppedImage(chosen ? large || chosen : undefined, PICTURE_ASPECT, CENTER);
+  const [strokes, setStrokes] = useState<InkStroke[]>([]);
   const [point, setPoint] = useState<CropPoint>(CENTER);
   const cropping = state.step === "cropping" ? state : null;
   useEffect(() => {
-    if (cropping) setPoint(cropping.point);
+    if (cropping) { setPoint(cropping.point); setStrokes([]); }
   }, [cropping?.preview]);
   const busy = state.step === "preparing" || state.step === "checking";
   const alt = kind === "private" ? "Your private photo" : "Your public photo";
-  function picked(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (file) void picker.choose(file);
-  }
   return (
     <section aria-labelledby={`${id}-title`} data-step={state.step} data-component="ProfileMediaSheet">
         {cropping ? (
           <ProfileCropEditor key={cropping.preview} className="av-crop" src={cropping.preview} shape="picture" point={point} onChange={setPoint}
-            label={`Crop your ${kind} photo`} alt={alt} />
+            annotation={kind === "public" ? { strokes, onChange: setStrokes } : undefined} label={`Crop your ${kind} photo`} alt={alt} />
         ) : preview ? (
           <ProfileZoomImage key={preview} src={preview} alt={alt} />
         ) : chosen ? <span data-avatar-pending hidden /> : (
@@ -147,15 +144,11 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
       <div className="pms-actions" data-component="ProfileMediaSheet">
         {cropping ? (
           <>
-            <button type="button" className="button primary" onClick={() => void picker.save(point)} data-component="ProfileMediaSheet">{cropping.fresh ? "Use this photo" : "Save position"}</button>
+            <button type="button" className="button primary" onClick={() => void picker.save(point, strokes)} data-component="ProfileMediaSheet">{cropping.fresh ? "Use this photo" : "Save position"}</button>
             <button type="button" className="button outline" onClick={picker.reset} data-component="ProfileMediaSheet">Cancel</button>
           </>
         ) : (
-          <label className={["button", state.step === "empty" ? "primary" : "outline", busy ? "disabled" : ""].filter(Boolean).join(" ")} data-component="ProfileMediaSheet">
-            <span aria-hidden="true">{state.step === "done" ? "Replace" : state.step === "rejected" ? "Choose another" : "Add"}</span>
-            <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" disabled={busy}
-              aria-label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} onChange={picked} />
-          </label>
+          <ImageUpload component="ProfileMediaSheet" className={["button", state.step === "empty" ? "primary" : "outline", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} disabled={busy} onChoose={(file) => void picker.choose(file)}>{state.step === "done" ? "Replace" : state.step === "rejected" ? "Choose another" : "Add"}</ImageUpload>
         )}
         {state.step === "done" ? (
           <>

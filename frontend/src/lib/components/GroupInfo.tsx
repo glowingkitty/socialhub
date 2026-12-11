@@ -5,9 +5,11 @@
  * as a line in the chat. Apple: `GroupInfoView.swift`.
  */
 import { useState, type FormEvent } from "react";
+import ContactImageCrop from "./ContactImageCrop";
+import ImageUpload from "./ImageUpload";
 import Modal from "#lib/Modal";
 import { avatarSrc } from "#lib/media";
-import { prepareProfilePhoto, PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
+import { prepareProfilePhoto } from "#lib/demo-post-media";
 import { friendlyError } from "#lib/backend/errors";
 import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
 import { GROUP_MEMBER_MAX, GROUP_NAME_MAX, groupAvatar, groupFullText } from "#lib/group-chats";
@@ -55,6 +57,7 @@ export default function GroupInfo(props: Props) {
   const [name, setName] = useState(meta.name || chat.title);
   const [picked, setPicked] = useState<string[]>([]);
   const [search, setSearch] = useState("");
+  const [photoFile, setPhotoFile] = useState<File>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [menu, setMenu] = useState("");
@@ -78,8 +81,8 @@ export default function GroupInfo(props: Props) {
     event.preventDefault();
     if (await run("rename", () => props.onRename(name), "The group couldn’t be renamed.")) setRenaming(false);
   }
-  async function photo(file: File | undefined) {
-    if (!file) return;
+  async function photo(cropped: Blob) {
+    const file = new File([cropped], "group-photo.jpg", { type: "image/jpeg" });
     await run("photo", async () => {
       const prepared = await prepareProfilePhoto(file);
       await props.onSetPhoto({ thumb: prepared.thumb, large: prepared.large });
@@ -122,11 +125,9 @@ export default function GroupInfo(props: Props) {
             {admin && !renaming ? (
               <div className="gi-row-actions" data-component="GroupInfo">
                 <button type="button" className="button outline" onClick={() => setRenaming(true)} disabled={!!busy} data-component="GroupInfo">Rename</button>
-                <label className={["button", "outline", busy ? "disabled" : ""].filter(Boolean).join(" ")} data-component="GroupInfo">
-                  <span aria-hidden="true">{busy === "photo" ? "Checking…" : chat.group?.photo ? "Change photo" : "Add photo"}</span>
-                  <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" aria-label="Choose a group photo" disabled={!!busy}
-                    onChange={(event) => void photo(event.currentTarget.files?.[0])} data-component="GroupInfo" />
-                </label>
+                <ImageUpload className={["button", "outline", busy ? "disabled" : ""].filter(Boolean).join(" ")} label="Choose a group photo" component="GroupInfo" disabled={!!busy} onChoose={setPhotoFile}>
+              {busy === "photo" ? "Checking…" : chat.group?.photo ? "Change photo" : "Add photo"}
+            </ImageUpload>
                 {chat.group?.photo ? (
                   <button type="button" className="button outline" onClick={() => void run("photo", () => props.onSetPhoto(null), "The photo couldn’t be removed.")} disabled={!!busy} data-component="GroupInfo">Remove photo</button>
                 ) : null}
@@ -241,6 +242,9 @@ export default function GroupInfo(props: Props) {
           </div>
         </>
       ) : null}
+      {photoFile ? <ContactImageCrop file={photoFile} shape="picture" label="Crop group photo"
+        onCancel={() => setPhotoFile(undefined)}
+        onSave={async (cropped) => { await photo(cropped); setPhotoFile(undefined); }} /> : null}
     </Modal>
   );
 }

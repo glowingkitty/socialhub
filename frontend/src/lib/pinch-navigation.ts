@@ -7,6 +7,8 @@ const viewer = ".media-viewer";
 const openSelector = "[data-pinch-open]";
 const expandSelector = "[data-pinch-expand]";
 export const pinchExpandEvent = "socialhub:pinch-expand";
+const peopleSelector = "[data-people-density]";
+export const peopleDensityEvent = "socialhub:people-density";
 const closeSelector = "[data-pinch-close]";
 
 function surface(target: EventTarget | null) {
@@ -16,7 +18,7 @@ function surface(target: EventTarget | null) {
   // detail pane closes it wherever the fingers land (the profile header, avatar and actions are
   // buttons). Apple attaches the pinch to the whole card, map and route the same way. Outside a
   // surface the pinch stays the browser's.
-  return target.closest<HTMLElement>(`${openSelector}, ${closeSelector}, ${expandSelector}`);
+  return target.closest<HTMLElement>(`${openSelector}, ${closeSelector}, ${expandSelector}, ${peopleSelector}`);
 }
 
 /**
@@ -32,6 +34,11 @@ export function takePinchOpen() {
 
 function navigate(target: HTMLElement | null, scale: number, at?: { x: number; y: number }) {
   if (!target?.isConnected) return false;
+  const grid = target.closest<HTMLElement>(peopleSelector);
+  if (grid && (scale <= inwardThreshold || (scale >= outwardThreshold && grid.dataset.peopleDensity === "compact"))) {
+    grid.dispatchEvent(new CustomEvent(peopleDensityEvent, { detail: scale <= inwardThreshold }));
+    return true;
+  }
   if (scale >= outwardThreshold && target.matches(openSelector) && target instanceof HTMLButtonElement && !target.disabled) {
     const box = target.getBoundingClientRect();
     opened = { scale, x: at?.x ?? box.left + box.width / 2, y: at?.y ?? box.top + box.height / 2, time: performance.now() };
@@ -60,7 +67,7 @@ function inViewer(target: EventTarget | null) {
 
 /** Only an open or expand surface (a media tile, a card, a mini map) takes a pinch-out from the page. */
 function opens(target: HTMLElement | null) {
-  return !!target?.matches(`${openSelector}, ${expandSelector}`);
+  return !!target?.matches(`${openSelector}, ${expandSelector}, [data-people-density="compact"]`);
 }
 
 function cancel(event: Event) {
@@ -84,7 +91,7 @@ export function installPinchNavigation() {
   let wheel = { target: null as HTMLElement | null, time: -Infinity, scale: 1, handled: false };
   /** A detail pane claims a pinch once it clearly goes inward; outward is the browser's zoom. */
   const claimInward = (pinch: Pinch) => {
-    if (!pinch.owned && pinch.target?.matches(closeSelector) && pinch.scale < 0.95) pinch.owned = true;
+    if (!pinch.owned && pinch.target?.closest(`${closeSelector}, ${peopleSelector}`) && pinch.scale < 0.95) pinch.owned = true;
   };
 
   document.addEventListener("touchstart", (event) => {
@@ -109,7 +116,10 @@ export function installPinchNavigation() {
     const first = surface(a.target);
     const second = surface(b.target);
     const pane = first?.closest<HTMLElement>(closeSelector);
-    const target = first === second ? first : pane && pane === second?.closest(closeSelector) ? pane : null;
+    const grid = first?.closest<HTMLElement>(peopleSelector);
+    const target = first === second ? first
+      : grid && grid === second?.closest(peopleSelector) ? grid
+      : pane && pane === second?.closest(closeSelector) ? pane : null;
     touch = { target, owned: opens(target), start: span(a, b), scale: 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
     if (touch.owned) cancel(event);
   }, options);
@@ -132,7 +142,7 @@ export function installPinchNavigation() {
     if (!touch || event.touches.length >= 2) return;
     if (touch.target && (touch.scale >= outwardThreshold || touch.scale <= inwardThreshold)) {
       if (touch.owned) cancel(event);
-      navigate(touch.target, touch.scale, touch);
+      if (navigate(touch.target, touch.scale, touch) && safari) safari.target = null;
     }
     touch = null;
   }, options);

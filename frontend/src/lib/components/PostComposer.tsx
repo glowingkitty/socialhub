@@ -1,3 +1,8 @@
+import { rasterAttachment } from "#lib/svg-attachments";
+import { UploadIcon } from "./ImageUpload";
+import { withDrawing } from "#lib/drawing";
+import SketchEditor from "./SketchEditor";
+import { EditorIconSvg } from "./PhotoEditorIcons";
 import { flushSync } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
@@ -79,6 +84,7 @@ export interface ComposerPreview {
 interface Props {
   onPublished?: (hasAttachments: boolean) => void;
   preview?: ComposerPreview;
+  shareReference?: string;
 }
 
 export function focusPostComposer(root: ParentNode | null = document) {
@@ -243,7 +249,7 @@ const TEXT_ENTRY = "input:not([type=button],[type=checkbox],[type=radio],[type=r
 /** First page load only: a draft found then is one the person didn't finish. */
 let firstDraftLoad = true;
 
-export default function PostComposer({ onPublished, preview }: Props) {
+export default function PostComposer({ onPublished, preview, shareReference }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -294,13 +300,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
       document.removeEventListener("pointercancel", up, true);
     };
   }, []);
-  // Scrolling the composer out of view leaves it too (the keyboard closes on iOS).
+  // The text field can scroll away while the composer toolbar or attachments are still visible.
   useEffect(() => {
     const root = form.current;
-    if (!root || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => {
+    const input = field.current;
+    if (!root || !input || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
       const active = document.activeElement;
-      if (entry?.isIntersecting || !(state.textEngaged || state.picker)) return;
+      const composerLeft = entries.some((entry) => entry.target === root && !entry.isIntersecting);
+      const inputLeft = entries.some((entry) => entry.target === input && !entry.isIntersecting);
+      if (!(composerLeft && (state.textEngaged || state.picker)) && !(inputLeft && active === input && !state.picker)) return;
       scrolledAway.current = true;
       if (active instanceof HTMLElement && root.contains(active)) active.blur();
       scrolledAway.current = false;
@@ -308,11 +317,13 @@ export default function PostComposer({ onPublished, preview }: Props) {
       state.picker = "";
     });
     observer.observe(root);
+    observer.observe(input);
     return () => observer.disconnect();
   }, []);
   const processing = useRef<Promise<void> | null>(null);
   const controllers = useRef(new Map<string, AbortController>());
   const draftReady = useRef(false);
+  const [sketch, setSketch] = useState(false);
   const [hasCamera, setHasCamera] = useState(false);
   const [guidelines, setGuidelines] = useState(false);
   /** The attachment open in the viewer (-1: none) and the ids whose photo edits are being applied. */
@@ -326,7 +337,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const live = REAL_BACKEND && !preview;
   const uploads = live ? backend().posts.uploads : testMediaUploads();
   const state = useMutableState(() => ({
-    text: preview?.text ?? "",
+    text: preview?.text ?? shareReference ?? "",
     textEngaged: false,
     audience: (preview?.audience ?? "met") as PublishAudience,
     publishing: !!preview?.posting,
@@ -480,7 +491,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
 
   // Restore an unfinished draft, then keep it stored while it changes.
   useEffect(() => {
-    if (!live) return;
+    if (!live || shareReference) return;
     void loadStanding();
     let cancelled = false;
     const announce = firstDraftLoad;
@@ -615,7 +626,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
     const held = state.held;
     reset();
     state.held = held;
-    if (live) void clearPostDraft();
+    if (live && !shareReference) void clearPostDraft();
     onPublished?.(hadMedia);
     if (shared) notify(shared);
     // The first post published asks for notifications in context (docs/specs/notification-permission.md).
@@ -686,9 +697,10 @@ export default function PostComposer({ onPublished, preview }: Props) {
 
   /** Abandon the draft: cancel and delete its uploads, forget the stored copy. */
   function discardDraft() {
-    uploads?.discardAll();
+    if (shareReference) state.media.forEach(({ id }) => uploads?.discard(id));
+    else uploads?.discardAll();
     reset();
-    if (live) void clearPostDraft();
+    if (live && !shareReference) void clearPostDraft();
     field.current?.focus();
   }
 
@@ -797,8 +809,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
       controllers.current.set(tile.id, controller);
       state.preparing = [...state.preparing, tile];
       try {
-        const gps = !video ? await photoGPS(file) : undefined;
-        const prepared = await preparePostMedia(file, {
+        const source = video ? file : await rasterAttachment(file);
+        const gps = !video ? await photoGPS(source) : undefined;
+        const prepared = await preparePostMedia(source, {
           id: tile.id,
           signal: controller.signal,
           keepWebm: !REAL_BACKEND,
@@ -808,7 +821,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           },
         });
         if (!mounted.current || controller.signal.aborted) continue;
-        originals.current.set(prepared.id, { source: file, edit: null, kept: true });
+        originals.current.set(prepared.id, { source, edit: null, kept: true });
         // Known content hashes first: an item the check flagged in this draft is never uploaded.
         await hashItem(prepared);
         if (!mounted.current || controller.signal.aborted) continue;
@@ -854,7 +867,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   function editMedia(mediaId: string, edit: PhotoEdit | null) {
     const current = state.media.find((item) => item.id === mediaId);
     if (!current) return;
-    const original = originals.current.get(mediaId) ?? { source: current.file, edit: null, kept: false };
+    const original = originals.current.get(mediaId) ?? { source: withDrawing(current.file, current.drawing?.strokes ?? []), edit: null, kept: false };
     if (sameEdit(edit, original.edit)) return;
     setApplying((ids) => [...ids, mediaId]);
     const apply = async () => {
@@ -1105,13 +1118,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
         <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
         <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working || suspended}
-          aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><Icon name="attachment" width={20} height={20} /></button>
+          aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><UploadIcon /></button>
         <button type="button" className="composer-camera" data-available={hasCamera || undefined}
           aria-label="Take a photo or video" title="Take a photo or video" disabled={working || suspended} aria-expanded={state.picker === "camera"}
           onClick={() => {
             if (matchMedia("(pointer: coarse)").matches) camera.current?.click();
             else state.picker = state.picker === "camera" ? "" : "camera";
           }}><Icon name="camera" width={20} height={20} /></button>
+        <button type="button" aria-label="Add a sketch" title="Add a sketch"
+          disabled={working || suspended || state.media.length >= MAX_POST_IMAGES || state.media.some(({ kind }) => kind === "video")}
+          onClick={() => setSketch(true)}><EditorIconSvg name="draw" size={20} /></button>
         <button type="button" aria-label="Add location" title="Add location" aria-controls={state.picker === "location" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><Icon name="spaces" width={18} height={20} /></button>
@@ -1134,6 +1150,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
         </div>
         <p className="composer-status" role="status">{bar.label}</p>
       </div>}
+      {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); attach([file]); }} />}
       {state.picker === "camera" && <CameraPreview onClose={() => { state.picker = ""; }} onPhoto={(photo) => {
         state.picker = "";
         attach([photo]);

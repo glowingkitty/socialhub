@@ -1,4 +1,3 @@
-import PhotosUI
 import SocialHubKit
 import SwiftUI
 
@@ -240,7 +239,7 @@ struct ContactMediaViewer: View {
     let selection: ContactMediaSelection
     let close: () -> Void
 
-    @State private var item: PhotosPickerItem?
+    @State private var choosing = false
     @State private var savedPhoto = false
     @State private var busy = false
     @State private var error = ""
@@ -297,25 +296,17 @@ struct ContactMediaViewer: View {
                 }
             }
         }
-        .onChange(of: item) { _, picked in
-            guard let picked, let contact = model.savedContact(selection.contactId) else { return }
-            item = nil
-            Task {
-                do {
-                    guard let bytes = try await picked.loadTransferable(type: Data.self),
-                          let prepared = ContactPhotoImaging.prepared(bytes) else { throw ProfilePhotoError.unreadable }
-                    await save(contact: contact, photo: prepared)
-                } catch {
-                    self.error = "Couldn’t open this picture. Choose another one."
-                }
-            }
-        }
+        .modifier(ImageCropUpload(choosing: $choosing, shape: selection.kind == .picture ? .picture : .header) { photo in
+            guard let contact = model.savedContact(selection.contactId) else { return }
+            try await model.saveContactMedia(contact, kind: selection.kind, photo: photo)
+        })
     }
 
     private func actions(_ contact: SavedContact, id: String?) -> some View {
         HStack {
-            PhotosPicker(selection: $item, matching: .images) {
-                Text(id == nil ? (selection.kind == .picture ? "Add picture" : "Add") : "Replace")
+            let label = id == nil ? (selection.kind == .picture ? "Add picture" : "Add") : "Replace"
+            Button { choosing = true } label: {
+                Label { Text(label) } icon: { UploadGlyph() }
                     .font(.lexend(14.4, .medium))
                     .foregroundStyle(theme.ink)
                     .padding(.horizontal, 19)
@@ -358,30 +349,7 @@ struct ContactMediaViewer: View {
         error = ""
         defer { busy = false }
         do {
-            var saved = contact
-            let previous = selection.kind == .picture ? contact.photoId : contact.backgroundId
-            if let live = model.guest.live {
-                switch selection.kind {
-                case .picture:
-                    saved = try await live.saveContact(ContactDraft(contact: contact), id: contact.id, existing: contact,
-                                                       photo: photo, removePhoto: photo == nil)
-                case .background:
-                    saved = try await live.saveContactBackground(contact.id, photo: photo)
-                }
-                let id = selection.kind == .picture ? saved.photoId : saved.backgroundId
-                if let photo, let id { ContactPhotoStore.shared.put(id: id, data: photo) }
-            } else {
-                let id = photo.map { ContactPhotoStore.shared.put($0) }
-                switch selection.kind {
-                case .picture: saved.photoId = id
-                case .background: saved.backgroundId = id
-                }
-            }
-            let id = selection.kind == .picture ? saved.photoId : saved.backgroundId
-            if let previous, previous != id { ContactPhotoStore.shared.delete(previous) }
-            if let index = model.state.contacts.firstIndex(where: { $0.id == contact.id }) {
-                model.state.contacts[index] = saved
-            }
+            try await model.saveContactMedia(contact, kind: selection.kind, photo: photo)
         } catch {
             self.error = CoreErrors.message(error, fallback: "Couldn’t save this change. Try again.")
         }

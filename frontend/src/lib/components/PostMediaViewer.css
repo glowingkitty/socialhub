@@ -165,6 +165,8 @@ html:has(dialog.media-viewer[open]) {
 .viewer-previous { translate: 0 calc(-100% - var(--viewer-actions-half) - 28px); }
 .viewer-next { translate: 0 calc(var(--viewer-actions-half) + 28px); }
 .media-viewer { --viewer-actions-half: 48px; }
+.media-viewer:has(.media-actions button:nth-child(3)) { --viewer-actions-half: 74px; }
+.media-viewer:has(.media-actions button:nth-child(4)) { --viewer-actions-half: 100px; }
 .media-viewer:has(.viewer-draft) { --viewer-actions-half: 0px; }
 .viewer-bottom {
   position: absolute;
@@ -602,4 +604,9 @@ html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-comp
 }
 @media (prefers-reduced-motion: reduce) {
   .viewer-heart { transition: none; }
+}
+
+
+@media (max-height: 540px) {
+  .comment-drawer[data-panel="share"][data-component="PostMediaViewer"] { max-height: 100dvh; }
 }
