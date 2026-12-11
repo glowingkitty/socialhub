@@ -1,10 +1,10 @@
-# Cross-posting through Buffer
+# Cross-posting to connected channels
 
-Status: implemented 5 December 2026 (server, shared core, web; Apple follows the same ops).
+Status: Buffer from 5 December 2026. Multiple Buffer accounts and direct managed channels from 11 December 2026, shared by web and Apple.
 
-A signed-in person can connect their own Buffer account and have a **public** SocialHub post also
-published on the channels they connected in Buffer (Instagram, Mastodon, Bluesky, LinkedIn, X,
-Threads, Facebook). SocialHub is not made or endorsed by Buffer and never uses "Buffer" in its name
+A signed-in person can connect up to five Buffer accounts or managed channels and also publish
+a **public** SocialHub post to the channels they choose. Buffer covers Instagram, Mastodon,
+Bluesky, LinkedIn, X, Threads and Facebook. Discord and Telegram use their own APIs. SocialHub is not made or endorsed by Buffer and never uses "Buffer" in its name
 (Buffer API terms).
 
 ## Why Buffer, and which API
@@ -18,6 +18,24 @@ Threads, Facebook). SocialHub is not made or endorsed by Buffer and never uses "
   one request up to 100 MB, larger files in parts), then `createPost` references the asset ids.
 - Limits on the free plan: 150 requests per 15 minutes, 600 per day, 1,000 posts per channel per
   30 days; uploads 30 per minute. SocialHub sends at most 10 channels per post.
+
+## Managed Discord and Telegram channels
+
+- The person supplies a Discord incoming webhook URL for a channel they manage, or a Telegram bot
+  token and a channel where the bot has permission to post. A successful connection lists the
+  destination in the public audience sheet. It starts unselected.
+- Direct channels require **Post immediately**. Discord posts suppress automatic mentions.
+  Telegram posts can carry an album, with the caption on its first attachment.
+- The encrypted preferences record holds each credential. The shared core sends each request
+  with only its destination's credential. Direct delivery uses separate server routes and only
+  the provider's fixed API origin. The server discards credentials after the request.
+- A shared Buffer channel appears once. Its key ending distinguishes channels when several
+  Buffer accounts are connected. Refreshing or disconnecting an account affects that account.
+- If a direct API loses a response after receiving a post, check the destination before retrying.
+  The service may already have published it.
+
+See the [BARQ coverage report](../reports/barq-crossposting-coverage.md) for publishing options that
+need separate integration work.
 
 ## Decision: where the key lives and who calls Buffer
 
@@ -40,7 +58,7 @@ Buffer request with the key the client sends for that request, and never stores 
 
 - Only public, top-level posts (`visibility = public`, `kind = post`); met and close-friends posts
   are refused by the server (`409 crosspost_public_only`). The composer shows destinations under
-  Everyone. Usable channels start on until the author saves a selection.
+  Everyone. Usable Buffer channels start on until the author saves a selection.
 - The post's text, and its media in full quality as stored for the public post (already stripped
   of metadata on the device by `socialhub-media-meta`), read by the server from its own storage.
 - Sending happens only once the SocialHub post is **published** (passed moderation). The composer
@@ -68,8 +86,10 @@ media. The author can turn off a platform to use another platform’s larger all
 | Mastodon | 500 or the server's limit, links count 23 | 4 | 1 | |
 | Threads | 500 | 10 | 1 | |
 | X | 280, links count 23 | 4 | 1 | standard account limit |
+| Discord | 2,000 | Up to 10 total attachments | Up to 10 total attachments | 10 MiB per file |
+| Telegram | 4,096 for text, 1,024 with attachments | Up to 10 total attachments | Up to 10 total attachments | Photos up to 10 MiB, videos up to 50 MiB |
 
-Images and videos are never mixed except on Instagram and Threads. Disconnected or locked channels
+Instagram, Threads, Discord and Telegram accept mixed images and videos. Disconnected or locked channels
 are blocked; a paused queue warns. The prepared files are also checked for size and format. The
 composer enforces platform duration limits, including a three-second minimum for Instagram Reels
 and LinkedIn and a conservative 140-second maximum for X. Buffer recommends H.264 video and AAC
@@ -87,12 +107,13 @@ Published public posts expose the service and permalink of each successful cross
 
 ## Ops (shared core, web and Apple)
 
-`buffer`, `buffer_connect{key}`, `buffer_refresh`, `buffer_choose{defaults?, mode?}`,
-`buffer_disconnect`, `crosspost_check{channels, text, media}`, `crosspost{post_id, channels, mode}`,
+`buffer`, `buffer_connect{key, provider?, target?}`, `buffer_refresh{id?}`, `buffer_choose{defaults?, mode?}`,
+`buffer_disconnect{id?}`, `crosspost_check{channels, text, media}`, `crosspost{post_id, channels, mode}`,
 `crosspost_retry{post_id, channels}`, `crosspost_resume`, `crossposts{post_id}`.
 
-Server routes: `POST /crosspost/buffer/channels`, `GET|PUT /posts/{id}/crossposts`,
-`POST /posts/{id}/crossposts/send`, `GET /crossposts/pending`. Buffer URLs are configurable for
+Server routes include `POST /crosspost/buffer/channels`, `POST /crosspost/direct/channels`,
+`GET|PUT /posts/{id}/crossposts`, `POST /posts/{id}/crossposts/send` for Buffer and
+`POST /posts/{id}/crossposts/send-direct` for managed channels. `GET /crossposts/pending` is shared. Buffer URLs are configurable for
 tests (`SOCIALHUB_BUFFER_API_URL`, `SOCIALHUB_BUFFER_UPLOAD_URL`).
 
 ## Connecting (for people)
@@ -108,6 +129,10 @@ tests (`SOCIALHUB_BUFFER_API_URL`, `SOCIALHUB_BUFFER_UPLOAD_URL`).
 4. In the composer, open the audience sheet, choose **Everyone**, and use the toggles under
    **Also post to your connected accounts**.
 
+Use **Add another Buffer account** for additional API keys. For Discord or Telegram, choose the
+corresponding connection action and enter the managed destination’s credential. Choose the
+corresponding toggle under **Everyone** when posting.
+
 ## Tests
 
 - `crates/socialhub-server/tests/crosspost.rs`: a mocked Buffer API covers key validation, channel
@@ -115,4 +140,8 @@ tests (`SOCIALHUB_BUFFER_API_URL`, `SOCIALHUB_BUFFER_UPLOAD_URL`).
   posts refused, a held post sent after publishing, the key never in the database or the stored
   rows, disconnect and guests; and that the module has no logging.
 - `crates/socialhub-client-core/src/crosspost.rs`: limits and settings validation unit tests.
-- `frontend/tests/components/crosspost.spec.ts`: Settings, composer button and picker, status.
+- `crates/socialhub-server/src/crosspost/direct.rs`: credential parsing and the direct HTTP requests through a loopback API.
+- `frontend/tests/components/crosspost.spec.ts`: settings, mixed accounts in the audience, immediate delivery limits and status.
+
+Live-provider publishing confirmation remains open. Browser proof used synthetic accounts and the
+server used controlled protocol responses.
