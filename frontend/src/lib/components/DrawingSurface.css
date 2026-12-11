@@ -3,7 +3,7 @@
 .drawing-layer { transform-origin: 0 0; pointer-events: none; }
 .drawing-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .drawing-tools { display: grid; gap: 6px; justify-items: center; }
-.drawing-tools > div { display: flex; gap: 4px; justify-content: center; }
+.drawing-tools > div { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .drawing-tools button {
   display: grid;
   place-items: center;

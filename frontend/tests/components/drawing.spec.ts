@@ -51,3 +51,20 @@ test("only the public profile picture crop offers drawing", async ({ page }) => 
   await expect(page.getByRole("group", { name: "Drawing canvas" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Shape correction" })).toHaveAttribute("aria-pressed", "true");
 });
+
+
+test("two touch pointers zoom the photo without leaving an accidental stroke", async ({ page }) => {
+  await page.goto("/dev/preview/PhotoEditor?chrome=0&variant=drawing");
+  const board = page.getByRole("group", { name: "Drawing canvas" });
+  await expect(board).toHaveAttribute("data-zoom", "1.00");
+  const box = (await board.boundingBox())!;
+  const session = await page.context().newCDPSession(page);
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x - 30, y, id: 1 }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x - 30, y, id: 1 }, { x: x + 30, y, id: 2 }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - 60, y, id: 1 }, { x: x + 60, y, id: 2 }] });
+  await expect(board).toHaveAttribute("data-zoom", "2.00");
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(board.locator("polyline, circle")).toHaveCount(0);
+  await session.detach();
+});

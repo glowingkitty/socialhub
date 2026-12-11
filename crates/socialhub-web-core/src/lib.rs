@@ -2101,9 +2101,7 @@ impl<T: Transport + Clone> Session<T> {
                 for (index, h) in args["media"].as_array().into_iter().flatten().enumerate() {
                     let h = h.as_str().context("unknown_media")?;
                     let mut manifest = self.pending_media.get(h).cloned().context("unknown_media")?;
-                    if audience != "public" {
-                        socialhub_client_core::media::attach_drawing(&mut manifest, &args["drawings"][index])?;
-                    }
+                    socialhub_client_core::media::attach_drawing(&mut manifest, &args["drawings"][index])?;
                     media.push(manifest);
                 }
                 let r = self.authed(|c| {

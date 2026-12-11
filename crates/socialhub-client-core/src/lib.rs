@@ -1189,9 +1189,6 @@ impl<T: Transport> Client<T> {
             "post_text_too_long"
         );
         let mut payload = payload;
-        if audience == "public" {
-            media::remove_drawings(&mut payload);
-        }
         let media_owned: Vec<Value> = payload["media"].as_array().cloned().unwrap_or_default();
         let media = media_owned.as_slice();
         for m in media {
@@ -1324,7 +1321,9 @@ impl<T: Transport> Client<T> {
             )?;
             (body, wrapper)
         } else {
-            (payload.clone(), Value::Null)
+            let mut public = payload.clone();
+            media::seal_public_drawings(&mut public, &self.master, &self.account["id"], id)?;
+            (public, Value::Null)
         };
         let mut header = context;
         header["payload_digest"] = json!(digest(&body)?);
@@ -1363,7 +1362,15 @@ impl<T: Transport> Client<T> {
             "payload_binding_failed"
         );
         let body = if header["visibility"] == "public" {
-            record["payload"].clone()
+            let mut public = record["payload"].clone();
+            let master = (header["author_id"] == self.account["id"]).then_some(&self.master);
+            media::open_public_drawings(
+                &mut public,
+                master,
+                &header["author_id"],
+                text(&header["post_id"])?,
+            );
+            public
         } else {
             let mut context = header.clone();
             context

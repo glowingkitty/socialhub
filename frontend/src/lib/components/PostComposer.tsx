@@ -1,4 +1,5 @@
 import { UploadIcon } from "./ImageUpload";
+import { withDrawing } from "#lib/drawing";
 import SketchEditor from "./SketchEditor";
 import { EditorIconSvg } from "./PhotoEditorIcons";
 import { flushSync } from "react-dom";
@@ -864,7 +865,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   function editMedia(mediaId: string, edit: PhotoEdit | null) {
     const current = state.media.find((item) => item.id === mediaId);
     if (!current) return;
-    const original = originals.current.get(mediaId) ?? { source: current.file, edit: null, kept: false };
+    const original = originals.current.get(mediaId) ?? { source: withDrawing(current.file, current.drawing?.strokes ?? []), edit: null, kept: false };
     if (sameEdit(edit, original.edit)) return;
     setApplying((ids) => [...ids, mediaId]);
     const apply = async () => {

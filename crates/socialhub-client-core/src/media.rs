@@ -99,7 +99,9 @@ pub fn attach_drawing(manifest: &mut Value, drawing: &Value) -> Result<()> {
     let encoded = drawing.as_str().context("invalid_drawing")?;
     ensure!(
         encoded.len() <= 192 * 1024
-            && manifest["mime"].as_str().is_some_and(|mime| mime.starts_with("image/")),
+            && manifest["mime"]
+                .as_str()
+                .is_some_and(|mime| mime.starts_with("image/")),
         "invalid_drawing"
     );
     let vectors: Value = serde_json::from_str(encoded).context("invalid_drawing")?;
@@ -111,10 +113,70 @@ pub fn attach_drawing(manifest: &mut Value, drawing: &Value) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn remove_drawings(body: &mut Value) {
+fn drawing_context(author: &Value, post: &str, media: &Value) -> Value {
+    purpose(
+        "post-drawing",
+        json!({"author_id":author,"post_id":post,"object_id":media}),
+    )
+}
+
+/// Public readers get the flattened image. The author's existing account key protects
+/// the editable source, including on the author's other devices.
+pub(crate) fn seal_public_drawings(
+    body: &mut Value,
+    master: &Value,
+    author: &Value,
+    post: &str,
+) -> Result<()> {
     for item in body["media"].as_array_mut().into_iter().flatten() {
-        if let Some(fields) = item.as_object_mut() {
-            fields.remove("drawing");
+        let Some(fields) = item.as_object_mut() else {
+            continue;
+        };
+        fields.remove("author_drawing");
+        let Some(drawing) = fields.remove("drawing") else {
+            continue;
+        };
+        let encoded = drawing.as_str().context("invalid_drawing")?;
+        let key = Zeroizing::new(decoded(master)?);
+        let object = fields.get("object_id").context("invalid_media_manifest")?;
+        let sealed = socialhub_crypto::seal_bytes(
+            &key,
+            encoded.as_bytes(),
+            &drawing_context(author, post, object),
+        )?;
+        fields.insert("author_drawing".into(), sealed);
+    }
+    Ok(())
+}
+
+pub(crate) fn open_public_drawings(
+    body: &mut Value,
+    master: Option<&Value>,
+    author: &Value,
+    post: &str,
+) {
+    for item in body["media"].as_array_mut().into_iter().flatten() {
+        let Some(fields) = item.as_object_mut() else {
+            continue;
+        };
+        fields.remove("drawing");
+        let Some(sealed) = fields.remove("author_drawing") else {
+            continue;
+        };
+        let Some(master) = master else { continue };
+        let Some(object) = fields.get("object_id") else {
+            continue;
+        };
+        let Ok(key) = decoded(master).map(Zeroizing::new) else {
+            continue;
+        };
+        let Ok(opened) =
+            socialhub_crypto::open_bytes(&key, &sealed, &drawing_context(author, post, object))
+        else {
+            continue;
+        };
+        if let Ok(drawing) = std::str::from_utf8(&opened) {
+            fields.insert("drawing".into(), json!(drawing));
         }
     }
 }
@@ -747,6 +809,31 @@ impl<T: Transport> Client<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn public_drawings_are_recoverable_only_for_the_author_and_original_post() {
+        let master = json!(encoded(&[17; 32]));
+        let author = json!("author");
+        let drawing = json!(
+            r##"{"version":1,"strokes":[{"color":"#e32f49","width":0.012,"points":[{"x":0.2,"y":0.3}]}]}"##
+        );
+        let mut body = json!({"media":[{"object_id":"photo","mime":"image/jpeg"}]});
+        attach_drawing(&mut body["media"][0], &drawing).unwrap();
+        seal_public_drawings(&mut body, &master, &author, "post").unwrap();
+        assert!(!body.to_string().contains("e32f49"));
+        assert!(body["media"][0]["author_drawing"].is_object());
+
+        let mut guest = body.clone();
+        open_public_drawings(&mut guest, None, &author, "post");
+        assert!(guest["media"][0]["drawing"].is_null());
+        let mut wrong_post = body.clone();
+        open_public_drawings(&mut wrong_post, Some(&master), &author, "other");
+        assert!(wrong_post["media"][0]["drawing"].is_null());
+
+        open_public_drawings(&mut body, Some(&master), &author, "post");
+        assert_eq!(body["media"][0]["drawing"], drawing);
+        assert!(body["media"][0]["author_drawing"].is_null());
+    }
+
     #[test]
     fn media_types_and_ranges() {
         assert_eq!(
