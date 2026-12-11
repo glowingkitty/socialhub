@@ -3539,6 +3539,11 @@ UI cases are listed under "Written but unrun".
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.
 - Follow-up parity work: Apple still needs native keyboard navigation for the post mention picker, full project mention discovery beyond the current account and locally loaded items, and verification of multi-place Communities on the native map. Watch shows project mentions as readable chips.
+- Inline chat video. `ChatMediaUITests.testVisibleVideoPlaysMutedInTheChatBubble` drives the
+  `chat-video-inline` reference state. Web and Apple start eligible videos muted and looping
+  in visible bubbles. The poster stays in place for expiring media and unavailable downloads.
+  Geometry, timing, and scrolling interruptions need a native simulator comparison.
+
 - Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
   playback muted, repeat the clip and reset sound on navigation. Both expose play and pause,
   elapsed time, seeking, duration and a sound toggle above the caption. The native slider
