@@ -134,7 +134,10 @@ test('portrait-reveal and background card styles both show the contact photo', a
   await page.getByRole('button', { name: 'Use this photo' }).click();
   await form.getByLabel('Name', { exact: true }).fill(NAME);
   await form.getByRole('button', { name: 'Save contact' }).click();
-  await page.getByRole('region', { name: 'Contact details' }).getByRole('button', { name: 'Back to people', exact: true }).click();
+  const details = page.getByRole('region', { name: 'Contact details' });
+  await expect(details.getByRole('img', { name: `Photo of ${NAME}` })).toHaveAttribute('src', /^blob:/);
+  await page.goto('/#people');
+  await expect(details).toHaveCount(0);
   const card = page.getByRole('button', { name: `View ${NAME}'s profile` }).first();
   for (const style of ['portrait', 'background']) {
     await page.evaluate((value) => {

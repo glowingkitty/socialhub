@@ -85,7 +85,7 @@ export const STATES = [
     measure: [...shell, ".people-grid"] },
 
   { id: "people-compact", hash: "people", fresh: true, devices: composerDevices,
-    steps: [{ pinch: ".people-grid .profile-card", waitFor: '[data-people-density="compact"]' }],
+    steps: [{ scroll: ".people-grid .profile-card" }, { pinch: ".people-grid .profile-card", waitFor: '[data-people-density="compact"]' }],
     measure: [".people-grid", ".profile-card", ".profile-card .identity strong"] },
   ...[["year-only", "yearOnly"], ["month-and-year", "monthAndYear"]].map(([id, variant]) => ({
     id: `contact-meeting-${id}`, path: "/dev/preview/ContactForm", query: { chrome: "0", variant },

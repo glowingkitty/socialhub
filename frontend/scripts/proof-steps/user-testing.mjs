@@ -1,15 +1,33 @@
 import { expect } from "@playwright/test";
 import { generatedPostPhoto } from "./posts-discovery.mjs";
 
-export default async function (page, { checkpoint, caption }) {
+export default async function (page, { checkpoint, caption, device }) {
   const people = page.locator(".people-grid .profile-card").first();
   await expect(people).toBeVisible();
-  const regular = (await people.boundingBox()).width;
-  await people.dispatchEvent("wheel", { ctrlKey: true, deltaY: 60, bubbles: true, cancelable: true });
+  await people.scrollIntoViewIfNeeded();
+  const box = await people.boundingBox();
+  const regular = box.width;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  caption("Pinch inward to see twice as many profiles per row.");
+  if (device === "phone") {
+    const input = await page.context().newCDPSession(page);
+    const points = (distance) => [{ x: x - distance, y, id: 1 }, { x: x + distance, y, id: 2 }];
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(48) });
+    await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(20) });
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await input.detach();
+  } else {
+    await page.mouse.move(x, y);
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, 60);
+    await page.keyboard.up("Control");
+  }
   await expect(page.locator(".people-overview")).toHaveAttribute("data-people-density", "compact");
   const compact = (await people.boundingBox()).width;
   expect(compact / regular).toBeCloseTo(.5, 1);
-  caption("Pinch inward to see twice as many profiles per row.");
+  await people.scrollIntoViewIfNeeded();
+  await expect(people).toBeInViewport();
   await checkpoint("people-compact");
 
   await page.goto(new URL("/people?person=marco", page.url()).href);
@@ -45,7 +63,7 @@ export default async function (page, { checkpoint, caption }) {
   await page.goto(new URL("/#chats", page.url()).href);
   await page.getByRole("button", { name: /^Open conversation with Friday Makers/ }).first().click();
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("See you at the workshop!");
+  caption("The message scales up slightly as it appears.");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByRole("log", { name: "Messages" }).getByText("See you at the workshop!", { exact: true })).toBeVisible();
-  caption("The message scales up slightly as it appears.");
 }
