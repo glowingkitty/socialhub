@@ -407,6 +407,7 @@ extension SettingsGroup {
     /// The group's name in the UI language (web AppShell `groups` labels).
     var title: String {
         switch self {
+        case .reportProblem: L10n.Settings.reportProblem
         case .account: L10n.Settings.groupAccount
         case .privacy: L10n.Settings.groupPrivacy
         case .security: L10n.Settings.groupSecurity
