@@ -62,7 +62,7 @@ test('Delivered always; Read only when both have read receipts on; either side t
     await expect(log(friend).getByText('Did it arrive?', { exact: true })).toBeVisible({ timeout: 45_000 });
     const firstUnread = log(friend).locator(".chat-unread-divider");
     await expect(firstUnread).toHaveText("Unread");
-    await expect(firstUnread.locator("+ .chat-message-row")).toContainText("Did it arrive?");
+    await expect(log(friend).locator(".chat-unread-divider + .chat-message-row")).toContainText("Did it arrive?");
     await expect(status(page, 'Delivered')).toBeVisible({ timeout: 45_000 });
     captions.endStep('Bob’s device has the message: “Delivered”. Read receipts are off by default, so no “Read”.');
     await page.waitForTimeout(5_000); // a few refreshes: still no Read
