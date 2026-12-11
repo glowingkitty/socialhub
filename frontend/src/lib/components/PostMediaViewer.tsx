@@ -21,6 +21,7 @@ import { backend } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
 import { postAuthorName } from "#lib/display-name";
 import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
+import type { TranscriptWord } from "#lib/whistle/engine";
 import Icon from "./Icon";
 import { AiLabel } from "./MediaBadges";
 import { mediaIsAi } from "#lib/post-ai";
@@ -507,6 +508,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         </aside>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
+          {clip && !draft ? <PostAudioCaption key={clip} clip={clip} time={sessionTime.time} playing={playing} hidden={captionOpen} /> : null}
           {clip && (
             <div className="viewer-playback" inert={captionOpen} aria-hidden={captionOpen}>
               {error && <p role="status" className="play-error">{error}</p>}
@@ -603,4 +605,45 @@ function Chevron({ up = false }: { up?: boolean }) {
       <path d={up ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
     </svg>
   );
+}
+
+/** Captions generated from the audio already available to this viewer. */
+function PostAudioCaption({ clip, time, playing, hidden }: { clip: string; time: number; playing: boolean; hidden: boolean }) {
+  const [words, setWords] = useState<TranscriptWord[]>([]);
+  const [status, setStatus] = useState<"idle" | "loading" | "missing" | "failed">("idle");
+  const [shown, setShown] = useState(false);
+
+  async function toggle() {
+    if (words.length) { setShown(!shown); return; }
+    setStatus("loading");
+    try {
+      const [{ roughTranscript }, response] = await Promise.all([import("#lib/whistle/engine"), fetch(clip)]);
+      if (!response.ok) throw new Error("Audio unavailable");
+      const transcript = await roughTranscript(await response.blob());
+      setWords(transcript.words ?? []);
+      setStatus(transcript.words?.length ? "idle" : "missing");
+      setShown(!!transcript.words?.length);
+    } catch {
+      setStatus("failed");
+    }
+  }
+
+  const next = words.findIndex((word) => word.end > time);
+  const index = next === -1 ? words.length - 1 : next;
+  const lineStart = Math.floor(index / 6) * 6;
+  return <div className="viewer-audio-captions" hidden={hidden}>
+    {shown && next >= 0 ? <p aria-label="Spoken words">
+      {words.slice(lineStart, lineStart + 6).map((word, i) => <span key={lineStart + i}>
+        {i === 0 ? "" : " "}
+        {playing && lineStart + i === index && word.start <= time ? <mark>{word.word}</mark> : word.word}
+      </span>)}
+    </p> : null}
+    <button type="button" className="viewer-post-link" disabled={status === "loading"}
+      aria-pressed={shown} onClick={() => void toggle()}>
+      {status === "loading" ? "Transcribing audio…" : shown ? "Hide subtitles" : "Show subtitles"}
+    </button>
+    {status === "missing" || status === "failed" ? <span role="status">
+      {status === "missing" ? "No speech found." : "Couldn't transcribe audio."}
+    </span> : null}
+  </div>;
 }

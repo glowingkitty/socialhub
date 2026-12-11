@@ -84,6 +84,29 @@ export async function transcribeHere(chat: Conversation, message: Message, index
   }
 }
 
+const aligning = new Set<string>();
+
+/** Recover timings for an existing transcript from audio already opened for playback. */
+export async function prepareVoiceTiming(chat: Conversation, message: Message, index: number, transcript: VoiceTranscript) {
+  const id = roughKey(chat.id, message.id, index);
+  if (timings.has(id) || aligning.has(id) || rough.has(id)) return;
+  aligning.add(id);
+  try {
+    const { modelCached, roughTranscript } = await import("./whistle/engine");
+    if (!await modelCached()) return;
+    const audio = await chatMediaBlob(chat, message, index);
+    const result = await roughTranscript(audio, transcript.lang);
+    if (result.text.trim() === transcript.text.trim() && result.words?.length) {
+      timings.set(id, { text: transcript.text, words: result.words });
+      changed();
+    }
+  } catch {
+    // The existing transcript stays available when local alignment fails.
+  } finally {
+    aligning.delete(id);
+  }
+}
+
 export function useVoiceTimings(chatId: string, messageId: string, index: number, transcript: VoiceTranscript | null) {
   useSyncExternalStore(subscribe, snapshot, snapshot);
   const local = timings.get(roughKey(chatId, messageId, index));

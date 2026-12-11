@@ -20,7 +20,7 @@ import { allowMedia, mediaPolicy } from "#lib/media-sync";
 import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
 import { notify } from "#lib/demo";
 import { ended, paused as pausedNow, playing as playingNow, sameSlot, useVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
-import { transcribeHere, useRoughState, useVoiceTimings, useVoiceTranscript } from "#lib/voice-transcripts";
+import { prepareVoiceTiming, transcribeHere, useRoughState, useVoiceTimings, useVoiceTranscript } from "#lib/voice-transcripts";
 import { MODEL_MB } from "#lib/whistle/model";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
@@ -54,6 +54,9 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   const timings = useVoiceTimings(chat.id, message.id, index, transcript);
   // The audio is decrypted when you first press play (the waveform is already in the message).
   const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
+  useEffect(() => {
+    if (playing && source?.url && transcript && !timings) void prepareVoiceTiming(chat, message, index, transcript);
+  }, [playing, source?.url, transcript, timings]);
   // Unknown senders (and the auto-download settings): a download button instead of play.
   const tap = !wanted && mediaPolicy(chat, message, index) === "tap";
   // The sender's 64 bars, resampled to what fits (3 px bars, 2 px gaps), so the whole message

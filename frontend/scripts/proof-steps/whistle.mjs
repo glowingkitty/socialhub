@@ -3,6 +3,7 @@
 // synthetic speech clip from whistle-rust's test data (macOS `say`), fetched by scripts/e2b/suite.sh
 // for this run only (SOCIALHUB_PROOF_SPEECH); it is never committed.
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 export default async (page, { caption, checkpoint }) => {
   const clip = process.env.SOCIALHUB_PROOF_SPEECH;
@@ -25,4 +26,17 @@ export default async (page, { caption, checkpoint }) => {
   await spoken.waitFor();
   caption("The highlighted word follows the playback position.");
   await checkpoint("spoken-word");
+  const video = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x304459:s=480x270:r=24",
+    "-i", clip, "-shortest", "-codec:v", "libx264", "-pix_fmt", "yuv420p", "-codec:a", "aac",
+    "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]);
+  await page.route("**/dev/proof-post-speech.mp4", (route) => route.fulfill({ body: video, contentType: "video/mp4" }));
+  await page.goto(new URL("/dev/preview/PostMediaViewer?chrome=0&variant=speech", page.url()).href);
+  await page.getByRole("button", { name: "Show subtitles" }).click();
+  await page.getByRole("button", { name: "Hide subtitles" }).waitFor();
+  const playVideo = page.getByRole("button", { name: "Play video" });
+  if (await playVideo.isVisible()) await playVideo.click();
+  await page.getByLabel("Video progress").fill("0");
+  await page.getByLabel("Spoken words").locator("mark").waitFor();
+  caption("The post video uses the same on-device word timing.");
+  await checkpoint("post-spoken-word");
 };
