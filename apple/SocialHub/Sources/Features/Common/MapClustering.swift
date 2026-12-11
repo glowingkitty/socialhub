@@ -25,6 +25,17 @@ extension GeoPoint {
     var mapCoordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 }
 
+extension MKCoordinateRegion {
+    /// Use at the MapKit boundary before passing a fitted region to the SwiftUI map.
+    var validForCamera: MKCoordinateRegion? {
+        guard CLLocationCoordinate2DIsValid(center),
+              let span = PeopleMapClusters.cameraSpan(latitude: span.latitudeDelta, longitude: span.longitudeDelta)
+        else { return nil }
+        return MKCoordinateRegion(center: center,
+                                  span: MKCoordinateSpan(latitudeDelta: span.latitude, longitudeDelta: span.longitude))
+    }
+}
+
 /// The web's shared teardrop pin path (32×44 box, tip at 16,43):
 /// `M16 43C16 43 3 27.6 3 16a13 13 0 0 1 26 0c0 11.6-13 27-13 27z`.
 struct PlacePinShape: Shape {

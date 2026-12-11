@@ -339,10 +339,11 @@ public struct RecoveredAccount: Equatable, Sendable {
 
 extension LiveSession {
     /// A finished login on this device: the app state follows the core.
-    func didLogIn(_ status: CoreStatus) async {
+    func didLogIn(_ status: CoreStatus) {
         adopt(status)
         if isSignedIn { newDeviceSignIn = true }
-        _ = try? await refreshChats()
+        // adopt starts the chat refresh. The account form can close as soon as the core has
+        // authenticated and committed the journal, even when loading Chats is slow.
     }
 
     /// Email + password (docs/specs/login.md). Returns nil when signed in, else the second step
@@ -353,7 +354,7 @@ extension LiveSession {
             "email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines)), "password": .string(password),
         ])
         if let step = result["step"].string { return PasswordLoginStep(rawValue: step) ?? .emailCode }
-        await didLogIn(CoreStatus(result))
+        didLogIn(CoreStatus(result))
         return nil
     }
 
@@ -367,7 +368,7 @@ extension LiveSession {
 
     /// The emailed or authenticator code of the waiting password login.
     public func passwordLoginCode(_ code: String) async throws {
-        await didLogIn(CoreStatus(try await call("password_login_code", ["code": .string(code.trimmingCharacters(in: .whitespaces))])))
+        didLogIn(CoreStatus(try await call("password_login_code", ["code": .string(code.trimmingCharacters(in: .whitespaces))])))
     }
 
     public func passwordLoginResend() async throws {
@@ -394,7 +395,7 @@ extension LiveSession {
     }
 
     public func finishRecovery(_ recovered: RecoveredAccount) async {
-        await didLogIn(recovered.status)
+        didLogIn(recovered.status)
     }
 
     public func accountProtection() async throws -> AccountProtection {

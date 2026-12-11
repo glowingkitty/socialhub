@@ -295,13 +295,16 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       document.removeEventListener("pointercancel", up, true);
     };
   }, []);
-  // Scrolling the composer out of view leaves it too (the keyboard closes on iOS).
+  // The text field can scroll away while the composer toolbar or attachments are still visible.
   useEffect(() => {
     const root = form.current;
-    if (!root || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => {
+    const input = field.current;
+    if (!root || !input || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
       const active = document.activeElement;
-      if (entry?.isIntersecting || !(state.textEngaged || state.picker)) return;
+      const composerLeft = entries.some((entry) => entry.target === root && !entry.isIntersecting);
+      const inputLeft = entries.some((entry) => entry.target === input && !entry.isIntersecting);
+      if (!(composerLeft && (state.textEngaged || state.picker)) && !(inputLeft && active === input && !state.picker)) return;
       scrolledAway.current = true;
       if (active instanceof HTMLElement && root.contains(active)) active.blur();
       scrolledAway.current = false;
@@ -309,6 +312,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       state.picker = "";
     });
     observer.observe(root);
+    observer.observe(input);
     return () => observer.disconnect();
   }, []);
   const processing = useRef<Promise<void> | null>(null);

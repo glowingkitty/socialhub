@@ -282,6 +282,7 @@ extension AppModel {
                           (try? await store.storeLive(attachments[position], part: .feed, data: data)) != nil else { continue }
                     liveMediaRevision += 1
                 }
+                scheduleFeedCacheSave()
             }
         }
     }

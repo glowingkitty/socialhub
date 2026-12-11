@@ -18,6 +18,7 @@ export const FEED_DB = "socialhub-feed-v1";
 export const FEED_POST_LIMIT = 10;
 export const FEED_EVENT_LIMIT = 20;
 export const FEED_SPACE_LIMIT = 50;
+export const FEED_AVATAR_LIMIT = 128 * 1024;
 /** Media beyond this many bytes stays out (cards then show their placeholder offline). */
 const MEDIA_BUDGET = 12 * 1024 * 1024;
 
@@ -26,34 +27,71 @@ export type FeedSnapshot<P = unknown, E = unknown, S = unknown> = {
   posts: P[]; events: E[]; spaces: S[];
   /** Card media: `${id}/${index}/${part}` → bytes. */
   media: Record<string, Uint8Array>;
+  avatars?: Record<string, { bytes: Uint8Array; ai: boolean; key?: string }>;
 };
 
 const store = sealedRecord<FeedSnapshot>(FEED_DB, "socialhub-feed", 1);
 export const loadFeed = () => store.load();
-export const clearFeed = () => store.clear();
+export function clearFeed() {
+  cancelFeedSave();
+  cacheGeneration += 1;
+  media.clear();
+  loading.clear();
+  mediaBytes = 0;
+  writes = writes.then(() => store.clear());
+  return writes;
+}
 
 /** Card media decrypted in this tab (for the next save) or restored from the sealed feed. */
 const media = new Map<string, Uint8Array>();
+const loading = new Map<string, Promise<ArrayBuffer>>();
+let mediaBytes = 0;
+let cacheGeneration = 0;
 const key = (id: string, index: number, part: RemoteMediaPart) => `${id}/${index}/${part}`;
+
+function rememberMedia(id: string, bytes: Uint8Array) {
+  if (bytes.byteLength > MEDIA_BUDGET) return;
+  mediaBytes -= media.get(id)?.byteLength ?? 0;
+  media.delete(id);
+  media.set(id, bytes);
+  mediaBytes += bytes.byteLength;
+  for (const [old, value] of media) {
+    if (mediaBytes <= MEDIA_BUDGET) break;
+    media.delete(old);
+    mediaBytes -= value.byteLength;
+  }
+}
 
 /** A post's media loader that answers from this device first and keeps what the core decrypts. */
 export function cachedMediaLoader(id: string, load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>) {
   return async (index: number, part: RemoteMediaPart): Promise<ArrayBuffer> => {
-    const hit = media.get(key(id, index, part));
-    if (hit) return hit.slice().buffer;
-    const bytes = await load(index, part);
-    if (part !== "full") media.set(key(id, index, part), new Uint8Array(bytes.slice(0)));
-    return bytes;
+    if (part === "full") return load(index, part);
+    const cacheKey = key(id, index, part);
+    const hit = media.get(cacheKey);
+    if (hit) {
+      rememberMedia(cacheKey, hit);
+      return hit.slice().buffer;
+    }
+    let pending = loading.get(cacheKey);
+    if (!pending) {
+      const generation = cacheGeneration;
+      pending = load(index, part).then((bytes) => {
+        if (generation === cacheGeneration) rememberMedia(cacheKey, new Uint8Array(bytes.slice(0)));
+        return bytes;
+      }).finally(() => {
+        if (generation === cacheGeneration) loading.delete(cacheKey);
+      });
+      loading.set(cacheKey, pending);
+    }
+    return (await pending).slice(0);
   };
 }
 
 /** The sealed feed's media for the loader (restore). */
 export function restoreFeedMedia(snapshot: FeedSnapshot) {
-  for (const [k, bytes] of Object.entries(snapshot.media)) if (!media.has(k)) media.set(k, bytes);
-}
-
-export function forgetFeedMedia() {
-  media.clear();
+  for (const [k, bytes] of Object.entries(snapshot.media)) {
+    if (!media.has(k) && mediaBytes + bytes.byteLength <= MEDIA_BUDGET) rememberMedia(k, bytes);
+  }
 }
 
 /** The newest set only (posts newest first, saved spaces first) with the media it shows. */
@@ -75,15 +113,23 @@ export function makeFeedSnapshot<P extends { id: string }, E extends { id: strin
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let saveRevision = 0;
+let writes = Promise.resolve();
 /** Sealed again a moment after the feed, events, spaces or their media changed. */
-export function scheduleFeedSave(build: () => Omit<FeedSnapshot, "v" | "savedAt"> | null) {
+export function scheduleFeedSave(build: () => Promise<Omit<FeedSnapshot, "v" | "savedAt"> | null>) {
   clearTimeout(saveTimer);
+  const revision = ++saveRevision;
   saveTimer = setTimeout(() => {
-    const snapshot = build();
-    if (snapshot) void store.save(snapshot).catch(() => {});
+    void build().then((snapshot) => {
+      if (!snapshot || revision !== saveRevision) return;
+      writes = writes.then(async () => {
+        if (revision === saveRevision) await store.save(snapshot);
+      }).catch(() => {});
+    }).catch(() => {});
   }, 1500);
 }
 
 export function cancelFeedSave() {
   clearTimeout(saveTimer);
+  saveRevision += 1;
 }

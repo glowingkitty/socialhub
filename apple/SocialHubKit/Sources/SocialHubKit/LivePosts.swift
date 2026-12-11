@@ -415,7 +415,9 @@ extension LiveSession {
         let revision = feedRevision
         let page = try await call("feed_page", ["limit": .number(Double(LivePosts.feedLimit))])
         guard revision == feedRevision else { return }
+        let knownPeople = people.count
         posts = mapPosts(page["posts"].array ?? [])
+        if people.count > knownPeople { refreshPeerImagesLater() }
         feedCursor = page["next_cursor"].int
         onChange?()
     }

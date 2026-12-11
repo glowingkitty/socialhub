@@ -431,6 +431,46 @@ fn account(s: &System, name: &str) -> AppleCore {
     core
 }
 
+#[test]
+fn newly_created_apple_account_can_sign_in_with_email_and_password() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    for (name, mut first) in [
+        ("new_email_account", account(&s, "new_email_account")),
+        ("upgraded_email_account", guest(&s, "new_apple_guest")),
+    ] {
+        let address = email(&s, name);
+        if name == "upgraded_email_account" {
+            let sent = ok(&mut first, "email_code", json!({"email":address}));
+            let id = sent["verification_id"].as_str().unwrap();
+            ok(&mut first, "signup_prepare", json!({"password":PASSWORD}));
+            let status = ok(
+                &mut first,
+                "signup",
+                json!({"email":address,"username":name,"password":PASSWORD,"verification_id":id,"code":mailbox_code(id)}),
+            );
+            assert_eq!(status["anonymous"], false);
+        }
+        let expected = ok(&mut first, "status", json!({}));
+        let mut second = AppleCore::new(&s.base).unwrap();
+        let start = ok(
+            &mut second,
+            "password_login",
+            json!({"email":address,"password":PASSWORD}),
+        );
+        assert_eq!(start["step"], "email_code");
+        let id = s.json(&format!(
+            "SELECT to_jsonb(id) FROM email_verifications WHERE email='{address}' AND NOT used ORDER BY expires_at DESC LIMIT 1"
+        ));
+        let status = ok(
+            &mut second,
+            "password_login_code",
+            json!({"code":mailbox_code(id.as_str().unwrap())}),
+        );
+        assert_eq!(status["signed_in"], true);
+        assert_eq!(status["account"]["id"], expected["account"]["id"]);
+    }
+}
+
 /// A voice message exactly as the iOS app sends it (`LiveSession.sendFiles`): `media_begin` with
 /// `file: true`, `media_upload_part` two chunks at a time, then `chat_send_media` with the
 /// duration in seconds (a fraction) and the 64-bar waveform as numbers. The receiver gets the
