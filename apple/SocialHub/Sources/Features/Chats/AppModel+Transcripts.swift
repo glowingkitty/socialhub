@@ -46,9 +46,6 @@ extension AppModel {
             TranscriptStore.shared.beginSender(upload, in: chatId, owner: self.transcriptionOwner)
         }
         if Self.transcriptFixtureRequested { seedTranscriptFixture() }
-        if Self.transcriptFixtureRequested && ProcessInfo.processInfo.arguments.contains("-SHResetVoiceNotice") {
-            TranscriptStore.shared.clearNotices()
-        }
     }
 
     static var transcriptFixtureRequested: Bool { ProcessInfo.processInfo.arguments.contains("-SHTestTranscriber") }
@@ -59,6 +56,9 @@ extension AppModel {
         guard let index = state.conversations.firstIndex(where: { $0.id == "christopher" }),
               let author = state.conversations[index].personIds.first,
               !state.conversations[index].messages.contains(where: { $0.id == "voice-fixture-received" }) else { return }
+        if ProcessInfo.processInfo.arguments.contains("-SHResetVoiceNotice") {
+            TranscriptStore.shared.resetNoticeFixture(chatId: "christopher", messageId: "voice-fixture-received")
+        }
         let folder = chatMediaFolder
         let name = "voice-fixture-received.m4a"
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
