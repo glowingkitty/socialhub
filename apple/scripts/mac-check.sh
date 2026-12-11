@@ -113,7 +113,8 @@ create_sim() { # $1: device name, $2: device-type pattern
   type="$({ xcrun simctl list devicetypes || true; } | { grep -E "$2" || true; } | head -1 | sed -E 's/.*\((com\.apple\.[^)]+)\).*/\1/')"
   [[ -n "$runtime" && -n "$type" ]] || return 0
   echo "creating the missing simulator \"$1\" ($type, $runtime)" >&2
-  xcrun simctl create "$1" "$type" "$runtime" 2>/dev/null || true
+  # Only the new device's UDID: newer simctl versions also print a "runtime: …" line.
+  { xcrun simctl create "$1" "$type" "$runtime" 2>/dev/null || true; } | { grep -Eo '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' || true; } | tail -1
 }
 phone="$(first '^\s+iPhone 17 \(')"
 [[ -n "$phone" ]] || phone="$(create_sim "iPhone 17" '^iPhone 17 \(')"
