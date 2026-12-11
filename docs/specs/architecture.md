@@ -128,6 +128,15 @@ The candidate model stores encrypted post bodies and delivery/key-grant envelope
 
 ## Question 6 discussion: cross-device history and storage
 
+**Decision update, 11 December 2026.** Chat history lives on user devices. The service
+delivers messages through per-device encrypted queues, deleting delivery on durable
+acknowledgement and expiring undelivered packets by 30 days. New devices recover history
+from another authorized device or a user-controlled encrypted backup. Local backups are
+recommended. Optional S3 backups keep the user's latest encrypted snapshot. The user
+alone holds the backup key. See the [decision and migration handover](../handovers/2026-12-11-device-owned-chat-history.md)
+for the current implementation state. The earlier options below document the historical
+discussion and recovery model.
+
 Status: recommended architecture boundary for further security and implementation review, not an approved protocol composition. All supported device logins must show the account's retained chats. Chat and chat recovery remain free. The only confirmed paid gates are publishing posts, completing a profile and joining events; they must not become implicit gates on decrypting chat history.
 
 ### Separate live state from the account archive

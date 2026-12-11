@@ -14,6 +14,7 @@ pub mod audience;
 pub mod avatar;
 pub mod calls;
 pub mod chat_clear;
+pub mod chat_backup;
 pub mod chat_messages;
 pub mod contact_form;
 pub mod contact_model;
