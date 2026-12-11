@@ -233,9 +233,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 - Drawing. `DrawingTests` covers the local shape recognizer and vector serialization.
   `DrawingUITests` covers two post sketches, chat sketch entry, public photo and background
-  annotation, and the crop-only private profile photo. `ChatMediaUITests` exercises the shared
+  annotation, contact and gathering photo editors, and the crop-only private profile photo. `ChatMediaUITests` exercises the shared
   Draw tab. Named screenshots are `post-sketch-editor`, `chat-sketch-editor`,
-  `chat-media-drawing`, `public-profile-drawing`, `profile-background-drawing`, and `contact-crop-drawing`.
+  `chat-media-drawing`, `public-profile-drawing`, `profile-background-drawing`, `contact-crop-drawing`,
+  and `event-cover-drawing`.
   These match the states registered in `frontend/scripts/apple-reference.mjs`.
 
 - Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`

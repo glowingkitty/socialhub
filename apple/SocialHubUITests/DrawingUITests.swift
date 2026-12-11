@@ -10,7 +10,7 @@ final class DrawingUITests: SocialHubUITestCase {
         let app = launch(section: "posts")
         let sketch = app.buttons["post-add-sketch"]
         waitFor(sketch)
-        for _ in 0..<2 {
+        for index in 0..<2 {
             sketch.tap()
             waitFor(canvas(app))
             XCTAssertTrue(app.buttons["Shape correction"].isSelected)
@@ -23,7 +23,7 @@ final class DrawingUITests: SocialHubUITestCase {
                 snapshot(app, "\(device)-light-post-sketch-editor")
             }
             app.buttons["Add sketch"].tap()
-            waitFor(app.buttons["post-media-open"].firstMatch)
+            waitFor(app.buttons.matching(identifier: "post-media-open").element(boundBy: index))
         }
         XCTAssertEqual(app.buttons.matching(identifier: "post-media-open").count, 2)
     }
@@ -35,6 +35,20 @@ final class DrawingUITests: SocialHubUITestCase {
         app.buttons["chat-add-sketch"].tap()
         waitFor(canvas(app))
         snapshot(app, "\(device)-light-chat-sketch-editor")
+    }
+
+    func testNewEventCoverUsesTheDrawingEditor() {
+        let app = launch(section: "events", extra: ["-SHTestPostPhoto"])
+        waitFor(app.buttons["add-fab"])
+        app.buttons["add-fab"].tap()
+        let addMedia = app.buttons["item-media-add"]
+        for _ in 0..<8 where !addMedia.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        waitFor(addMedia)
+        addMedia.tap()
+        waitFor(app.buttons["item-media-edit"])
+        app.buttons["item-media-edit"].tap()
+        waitFor(canvas(app))
+        snapshot(app, "\(device)-light-event-cover-drawing")
     }
 
     func testContactPhotoCanBeAnnotatedInTheCropEditor() {
