@@ -7,6 +7,7 @@ import type { InkStroke } from "./drawing";
  * encryption of the private image and the upload are done by the shared core
  * (`backend().profileImages`).
  */
+import { useStore } from "#lib/store";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
@@ -87,10 +88,13 @@ export function profileImageRejection(error: unknown): ProfileImageRejection {
  * reposition (the saved large size cropped again), remove. Starts from the saved image.
  */
 export function useProfileImagePicker(kind: ProfileImageKind) {
+  useStore();
   const images = backend().profileImages;
   const saved = images?.current(kind) ?? null;
-  const [state, setState] = useState<ProfileImagePickerState>(() =>
-    saved ? { step: "done", preview: saved.url, ai: saved.ai } : { step: "empty" });
+  const [editing, setState] = useState<ProfileImagePickerState>();
+  // The account can restore its pictures after the viewer has already opened.
+  const state: ProfileImagePickerState = editing ??
+    (saved ? { step: "done", preview: saved.url, ai: saved.ai } : { step: "empty" });
   /** The picture being cropped (stays on this device). */
   const source = useRef<CropSource | null>(null);
   /** Reposition: the same picture in a new crop (no past picture; likes kept). */
@@ -171,7 +175,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     try {
       const { ai } = await images.set(kind, photo, { samePicture: samePicture.current });
       prepared.current = null;
-      setState({ step: "done", preview: images.current(kind)?.url ?? preview, ai });
+      setState(images.current(kind) ? undefined : { step: "done", preview, ai });
     } catch (error) {
       setState({ step: "rejected", preview, reason: profileImageRejection(error) });
     }
@@ -183,7 +187,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     try {
       await images.remove(kind);
       prepared.current = null;
-      setState({ step: "empty" });
+      setState(undefined);
     } catch (error) {
       setState(before.step === "done" ? before : { step: "rejected", reason: profileImageRejection(error) });
     }
@@ -193,8 +197,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     ++openVersion.current;
     prepared.current = null;
     dropSource();
-    const current = images?.current(kind);
-    setState(current ? { step: "done", preview: current.url, ai: current.ai } : { step: "empty" });
+    setState(undefined);
   }
   return { state, choose, reposition, save, remove, reset, canRetry: !!prepared.current };
 }

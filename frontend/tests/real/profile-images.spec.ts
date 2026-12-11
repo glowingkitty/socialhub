@@ -258,7 +258,8 @@ test('without a photo a connection sees the generated avatar, then the private p
 
 /** The decoded width of an image (0 until it has loaded). */
 function naturalWidth(image: ReturnType<Page['locator']>) {
-  return image.evaluate((element) => (element as HTMLImageElement).complete ? (element as HTMLImageElement).naturalWidth : 0);
+  return image.evaluateAll(([element]) =>
+    element instanceof HTMLImageElement && element.complete ? element.naturalWidth : 0);
 }
 
 test('three sizes: each place loads the size it needs, also after a reload', async ({ page }, info) => {
