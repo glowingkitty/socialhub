@@ -15,6 +15,7 @@ export default function GatheringShare({ kind, id, audience = "public", authorId
   const guest = useGuestAccount();
   const link = new URL("/", location.origin);
   link.searchParams.set("panel", `${kind}:${id}`);
+  if (kind !== "project") link.hash = `${kind}s`;
   const chats = open && !guest ? shareRecipients(demo.conversations, demo.people, audience, authorId ? personById(authorId) : undefined, own) : [];
   return <>
     <button className="button outline" type="button" onClick={() => setOpen(true)}>
