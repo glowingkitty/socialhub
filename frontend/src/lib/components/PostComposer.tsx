@@ -652,7 +652,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   }
 
   /** After a post went out (or waits for review): clear the draft and say so. */
-  function finished(shared: string, hadMedia: boolean) {
+  function finished(shared: string, hadMedia: boolean, scheduled = false) {
     state.posting = { stage: "done" };
     const held = state.held;
     reset();
@@ -661,7 +661,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     onPublished?.(hadMedia);
     if (shared) notify(shared);
     // The first post published asks for notifications in context (docs/specs/notification-permission.md).
-    if (!preview) askAt("post");
+    if (!preview && !scheduled) askAt("post");
     void loadStanding();
     void loadQuota();
   }
@@ -720,7 +720,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
               !await postBackend.scheduleBuffer?.(question.id, buffer).catch(() => false)))) {
             notify(t("schedule.bufferFailed"));
           }
-          finished(t("schedule.postScheduled"), hadMedia);
+          finished(t("schedule.postScheduled"), hadMedia, true);
           return;
         }
         if (result.status && result.status !== "published") state.held = true;
@@ -1091,7 +1091,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         if (!await addDemoPost(text, media)) return;
       }
       if (!mounted.current) return;
-      finished(shared, media.length > 0);
+      finished(shared, media.length > 0, !!scheduleAt);
       return true;
     } catch (error) {
       if (!mounted.current) return;

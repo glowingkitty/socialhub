@@ -2,6 +2,8 @@ import { expect } from "@playwright/test";
 
 export default async function recordSchedule(page, { caption, checkpoint }) {
   await page.locator(".chat-item").first().click();
+  const notification = page.getByRole("button", { name: "Not now", exact: true });
+  if (await notification.isVisible()) await notification.click();
   const draft = page.getByRole("textbox", { name: "Message", exact: true });
   const send = page.getByRole("button", { name: "Send", exact: true });
   await draft.fill("I’ll meet you at the station at ten.");
@@ -12,20 +14,29 @@ export default async function recordSchedule(page, { caption, checkpoint }) {
   await page.mouse.up();
   caption("Holding Send opens the schedule picker.");
   await checkpoint("date");
+  await page.waitForTimeout(1700);
   await dialog.getByRole("button", { name: "Schedule", exact: true }).click();
   const list = page.getByRole("dialog", { name: "Scheduled messages" });
   await expect(list.getByText("I’ll meet you at the station at ten.")).toBeVisible();
   await expect(draft).toHaveValue("");
+  await expect(page.getByRole("log", { name: "Messages" }).getByText("I’ll meet you at the station at ten.")).toHaveCount(0);
   caption("The scheduled message appears in the chat’s schedule list.");
   await checkpoint("list");
+  await page.waitForTimeout(1700);
   await list.getByRole("button", { name: "Edit schedule" }).click();
-  await page.getByRole("dialog", { name: "Edit schedule" }).getByLabel("Message", { exact: true }).fill("I’ll meet you at the station at eleven.");
+  const editor = page.getByRole("dialog", { name: "Edit schedule" });
+  await editor.getByLabel("Message", { exact: true }).fill("I’ll meet you at the station at eleven.");
+  const newTime = new Date(Date.now() + 2 * 60 * 60_000);
+  const local = new Date(newTime.getTime() - newTime.getTimezoneOffset() * 60_000);
+  await editor.getByLabel("Date and time").fill(local.toISOString().slice(0, 16));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(list.getByText("I’ll meet you at the station at eleven.")).toBeVisible();
-  caption("The scheduled text can be edited before delivery.");
+  caption("The text and delivery time can both be changed.");
   await checkpoint("edited");
+  await page.waitForTimeout(1700);
   await list.getByRole("button", { name: "Cancel schedule" }).click();
   await list.getByRole("button", { name: "Confirm cancellation" }).click();
   await expect(list.getByText("No scheduled messages.")).toBeVisible();
   caption("Cancelling removes the item from the schedule list.");
+  await page.waitForTimeout(1500);
 }

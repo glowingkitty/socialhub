@@ -912,7 +912,7 @@ final class PostComposerModel {
             guard addDemoPost(text: text, location: location, media: media) else { return false }
         }
         if live && scheduleAt != nil { background.finish(shared: false, notify: false) }
-        finished(live: live && scheduleAt == nil, media: media, onPublished: onPublished)
+        finished(live: live && scheduleAt == nil, media: media, scheduled: scheduleAt != nil, onPublished: onPublished)
         return true
     }
 
@@ -948,7 +948,7 @@ final class PostComposerModel {
     }
 
     /// After a post went out (or waits for review): clear the draft and say so (web `finished`).
-    private func finished(live: Bool, media: [PreparedPostMedia], onPublished: (Bool) -> Void) {
+    private func finished(live: Bool, media: [PreparedPostMedia], scheduled: Bool = false, onPublished: (Bool) -> Void) {
         guard let app else { return }
         posting = .done
         let wasHeld = held
@@ -960,7 +960,7 @@ final class PostComposerModel {
         onPublished(!media.isEmpty)
         if live { app.postingBackground.finish(shared: true) }
         // The `post` moment for notification permission (docs/specs/notification-permission.md).
-        NotificationAskFlow.shared.moment(.post)
+        if !scheduled { NotificationAskFlow.shared.moment(.post) }
         Task { await loadStanding() }
         Task { await loadQuota() }
     }
@@ -1073,7 +1073,7 @@ final class PostComposerModel {
                     paidScheduleTargets = nil
                     await submitScheduledBuffer(postId: question, targets: targets)
                     app.notify(L10n.Schedule.postScheduled)
-                    finished(live: false, media: media, onPublished: onPublished)
+                    finished(live: false, media: media, scheduled: true, onPublished: onPublished)
                     return
                 }
                 if let status, status != "published" { held = true }
