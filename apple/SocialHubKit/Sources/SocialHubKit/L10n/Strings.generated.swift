@@ -83,6 +83,203 @@ extension L10n {
         public static var yes: String { L10n.string("common.yes", "Yes") }
     }
 
+    public enum Errors {
+        /// Public text can’t be checked right now, so it wasn’t saved. Try again later.
+        public static var aboutCheckUnavailable: String { L10n.string("errors.aboutCheckUnavailable", "Public text can’t be checked right now, so it wasn’t saved. Try again later.") }
+        /// This text can’t be public: it breaks the community guidelines. Change it or keep it for people you’ve met.
+        public static var aboutGuidelines: String { L10n.string("errors.aboutGuidelines", "This text can’t be public: it breaks the community guidelines. Change it or keep it for people you’ve met.") }
+        /// Create a free account to send photos and files.
+        public static var accountRequired: String { L10n.string("errors.accountRequired", "Create a free account to send photos and files.") }
+        /// Create an account to send files.
+        public static var accountRequiredFiles: String { L10n.string("errors.accountRequiredFiles", "Create an account to send files.") }
+        /// Only group admins can do that.
+        public static var adminRequired: String { L10n.string("errors.adminRequired", "Only group admins can do that.") }
+        /// You’re already connected.
+        public static var alreadyConnected: String { L10n.string("errors.alreadyConnected", "You’re already connected.") }
+        /// The attachment is larger than 4 MiB.
+        public static var attachmentTooLarge: String { L10n.string("errors.attachmentTooLarge", "The attachment is larger than 4 MiB.") }
+        /// This browser’s local storage is unavailable.
+        public static var browserStorageUnavailable: String { L10n.string("errors.browserStorageUnavailable", "This browser’s local storage is unavailable.") }
+        /// Calls need everyone in this chat on the current app version. Ask them to update, then try again.
+        public static var callNeedsUpdate: String { L10n.string("errors.callNeedsUpdate", "Calls need everyone in this chat on the current app version. Ask them to update, then try again.") }
+        /// That QR code expired. Ask them to show a fresh one.
+        public static var connectionCodeExpired: String { L10n.string("errors.connectionCodeExpired", "That QR code expired. Ask them to show a fresh one.") }
+        /// This connection link expired. Ask them to show a fresh code.
+        public static var connectionCodeExpiredLink: String { L10n.string("errors.connectionCodeExpiredLink", "This connection link expired. Ask them to show a fresh code.") }
+        /// That QR code was already used. Ask them to show a fresh one.
+        public static var connectionCodeUsed: String { L10n.string("errors.connectionCodeUsed", "That QR code was already used. Ask them to show a fresh one.") }
+        /// You’ve sent a lot of connection requests today. Try again tomorrow.
+        public static var connectionRateLimited: String { L10n.string("errors.connectionRateLimited", "You’ve sent a lot of connection requests today. Try again tomorrow.") }
+        /// The person who created the group stays an admin.
+        public static var creatorStaysAdmin: String { L10n.string("errors.creatorStaysAdmin", "The person who created the group stays an admin.") }
+        /// You’ve made a lot of new connections today. Try again tomorrow.
+        public static var dailyConnectionLimit: String { L10n.string("errors.dailyConnectionLimit", "You’ve made a lot of new connections today. Try again tomorrow.") }
+        /// This device is still being added to this chat. It happens by itself when the other person or another of your devices opens SocialHub; then send again.
+        public static var deviceEnrollmentPending: String { L10n.string("errors.deviceEnrollmentPending", "This device is still being added to this chat. It happens by itself when the other person or another of your devices opens SocialHub; then send again.") }
+        /// An account already uses this email. Log in instead.
+        public static var emailAlreadyRegistered: String { L10n.string("errors.emailAlreadyRegistered", "An account already uses this email. Log in instead.") }
+        /// Something went wrong. Try again.
+        public static var fallback: String { L10n.string("errors.fallback", "Something went wrong. Try again.") }
+        /// You’ve tried a lot of group names in a short time. Try again in a while.
+        public static var groupCheckRateLimited: String { L10n.string("errors.groupCheckRateLimited", "You’ve tried a lot of group names in a short time. Try again in a while.") }
+        /// Group is full (20/20).
+        public static var groupFull: String { L10n.string("errors.groupFull", "Group is full (20/20).") }
+        /// Group names can’t be checked right now. Try again in a few minutes.
+        public static var groupNameCheckUnavailable: String { L10n.string("errors.groupNameCheckUnavailable", "Group names can’t be checked right now. Try again in a few minutes.") }
+        /// That group name breaks the community guidelines. Try another one.
+        public static var groupNameNotAllowed: String { L10n.string("errors.groupNameNotAllowed", "That group name breaks the community guidelines. Try another one.") }
+        /// You’ve created a lot of groups today. Try again tomorrow.
+        public static var groupRateLimited: String { L10n.string("errors.groupRateLimited", "You’ve created a lot of groups today. Try again tomorrow.") }
+        /// This guest account has reached its daily call limit. Try again tomorrow or create a free account.
+        public static var guestDailyCallLimit: String { L10n.string("errors.guestDailyCallLimit", "This guest account has reached its daily call limit. Try again tomorrow or create a free account.") }
+        /// Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account.
+        public static var guestDailyCallLimitMinutes: String { L10n.string("errors.guestDailyCallLimitMinutes", "Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account.") }
+        /// Sign up in this browser to keep your guest contacts and chats. To log in to a different account, use another browser profile.
+        public static var guestDataRequiresSignup: String { L10n.string("errors.guestDataRequiresSignup", "Sign up in this browser to keep your guest contacts and chats. To log in to a different account, use another browser profile.") }
+        /// Sign up on this device to keep your guest contacts and chats. To log in to a different account, delete the app’s data first.
+        public static var guestDataRequiresSignupDevice: String { L10n.string("errors.guestDataRequiresSignupDevice", "Sign up on this device to keep your guest contacts and chats. To log in to a different account, delete the app’s data first.") }
+        /// You can only add people you’ve met in person.
+        public static var inPersonConnectionRequired: String { L10n.string("errors.inPersonConnectionRequired", "You can only add people you’ve met in person.") }
+        /// You’ve tried a lot of tags in a short time. Try again in a while.
+        public static var interestCheckRateLimited: String { L10n.string("errors.interestCheckRateLimited", "You’ve tried a lot of tags in a short time. Try again in a while.") }
+        /// One of your public tags needs to be checked again: make it private, then public.
+        public static var interestCheckRequired: String { L10n.string("errors.interestCheckRequired", "One of your public tags needs to be checked again: make it private, then public.") }
+        /// Tags can’t be checked right now, so they can’t be added. Try again later.
+        public static var interestCheckUnavailable: String { L10n.string("errors.interestCheckUnavailable", "Tags can’t be checked right now, so they can’t be added. Try again later.") }
+        /// That way to reach you can’t be saved. Check the username, number or link.
+        public static var invalidAccount: String { L10n.string("errors.invalidAccount", "That way to reach you can’t be saved. Check the username, number or link.") }
+        /// Your ways to reach you can’t be saved. Remove the last one and try again.
+        public static var invalidAccounts: String { L10n.string("errors.invalidAccounts", "Your ways to reach you can’t be saved. Remove the last one and try again.") }
+        /// That code is wrong. Enter the current code from your authenticator app.
+        public static var invalidAuthenticatorCode: String { L10n.string("errors.invalidAuthenticatorCode", "That code is wrong. Enter the current code from your authenticator app.") }
+        /// Wrong email or password.
+        public static var invalidCredentials: String { L10n.string("errors.invalidCredentials", "Wrong email or password.") }
+        /// Type an email address, e.g. name@example.org.
+        public static var invalidEmail: String { L10n.string("errors.invalidEmail", "Type an email address, e.g. name@example.org.") }
+        /// Give the group a name of up to 60 characters.
+        public static var invalidGroupName: String { L10n.string("errors.invalidGroupName", "Give the group a name of up to 60 characters.") }
+        /// One of these interests isn’t available any more. Remove it and try again.
+        public static var invalidInterest: String { L10n.string("errors.invalidInterest", "One of these interests isn’t available any more. Remove it and try again.") }
+        /// Use 2–40 letters, numbers, spaces and & ' - + . # / only.
+        public static var invalidInterestTag: String { L10n.string("errors.invalidInterestTag", "Use 2–40 letters, numbers, spaces and & ' - + . # / only.") }
+        /// That code is wrong or expired. Check your code and try again.
+        public static var invalidMigrationCode: String { L10n.string("errors.invalidMigrationCode", "That code is wrong or expired. Check your code and try again.") }
+        /// Type a phone number, e.g. +49 151 2345678.
+        public static var invalidPhone: String { L10n.string("errors.invalidPhone", "Type a phone number, e.g. +49 151 2345678.") }
+        /// Keep the public text to 500 characters.
+        public static var invalidPublicAbout: String { L10n.string("errors.invalidPublicAbout", "Keep the public text to 500 characters.") }
+        /// That link can’t be shown publicly. Use an https:// link.
+        public static var invalidPublicLink: String { L10n.string("errors.invalidPublicLink", "That link can’t be shown publicly. Use an https:// link.") }
+        /// That recovery key isn’t right. Check it and try again.
+        public static var invalidRecoveryKey: String { L10n.string("errors.invalidRecoveryKey", "That recovery key isn’t right. Check it and try again.") }
+        /// That story item can’t be saved. Remove it and add it again.
+        public static var invalidStory: String { L10n.string("errors.invalidStory", "That story item can’t be saved. Remove it and add it again.") }
+        /// Write an answer of up to 250 characters.
+        public static var invalidStoryAnswer: String { L10n.string("errors.invalidStoryAnswer", "Write an answer of up to 250 characters.") }
+        /// Use 3–40 lowercase letters, numbers or _, starting with a letter.
+        public static var invalidUsername: String { L10n.string("errors.invalidUsername", "Use 3–40 lowercase letters, numbers or _, starting with a letter.") }
+        /// That code isn’t right or has expired. Check the email and try again.
+        public static var invalidVerification: String { L10n.string("errors.invalidVerification", "That code isn’t right or has expired. Check the email and try again.") }
+        /// SocialHub is open in another tab or window.
+        public static var lockedElsewhere: String { L10n.string("errors.lockedElsewhere", "SocialHub is open in another tab or window.") }
+        /// This login has expired. Start over.
+        public static var loginExpired: String { L10n.string("errors.loginExpired", "This login has expired. Start over.") }
+        /// You’re sending messages very fast. Try again in a moment.
+        public static var messageRateLimited: String { L10n.string("errors.messageRateLimited", "You’re sending messages very fast. Try again in a moment.") }
+        /// That message is too long to send.
+        public static var messageTooLarge: String { L10n.string("errors.messageTooLarge", "That message is too long to send.") }
+        /// This is your own connection code. Show it to someone else to connect.
+        public static var ownConnectionCode: String { L10n.string("errors.ownConnectionCode", "This is your own connection code. Show it to someone else to connect.") }
+        /// This is your QR code. Scan someone else’s to connect.
+        public static var ownConnectionCodeScan: String { L10n.string("errors.ownConnectionCodeScan", "This is your QR code. Scan someone else’s to connect.") }
+        /// That device needs an update first, or open its pairing link or QR code instead of typing the code.
+        public static var pairingNeedsLink: String { L10n.string("errors.pairingNeedsLink", "That device needs an update first, or open its pairing link or QR code instead of typing the code.") }
+        /// The system couldn’t confirm the passkey. Try again.
+        public static var passkeyAssertFailed: String { L10n.string("errors.passkeyAssertFailed", "The system couldn’t confirm the passkey. Try again.") }
+        /// The passkey prompt was closed.
+        public static var passkeyCancelled: String { L10n.string("errors.passkeyCancelled", "The passkey prompt was closed.") }
+        /// This passkey can’t unlock your account here (no PRF support).
+        public static var passkeyPrfUnavailable: String { L10n.string("errors.passkeyPrfUnavailable", "This passkey can’t unlock your account here (no PRF support).") }
+        /// The system couldn’t create a passkey. Try again.
+        public static var passkeyRegisterFailed: String { L10n.string("errors.passkeyRegisterFailed", "The system couldn’t create a passkey. Try again.") }
+        /// This passkey was never fully set up, so it can’t unlock your account. Log in with an email code, then add a passkey in Settings → Account.
+        public static var passkeySetupIncomplete: String { L10n.string("errors.passkeySetupIncomplete", "This passkey was never fully set up, so it can’t unlock your account. Log in with an email code, then add a passkey in Settings → Account.") }
+        /// No ready passkey was found for this email. Check the address or sign in another way and add a passkey.
+        public static var passkeyUnavailable: String { L10n.string("errors.passkeyUnavailable", "No ready passkey was found for this email. Check the address or sign in another way and add a passkey.") }
+        /// This passkey isn’t linked to an account any more. Log in with an email code, then add a new passkey in Settings → Account.
+        public static var passkeyUnknown: String { L10n.string("errors.passkeyUnknown", "This passkey isn’t linked to an account any more. Log in with an email code, then add a new passkey in Settings → Account.") }
+        /// The system couldn’t use this passkey to unlock the account. Try again with the same passkey.
+        public static var passkeyUnlockFailed: String { L10n.string("errors.passkeyUnlockFailed", "The system couldn’t use this passkey to unlock the account. Try again with the same passkey.") }
+        /// The passkey couldn’t be verified. Try again, or log in with an email code.
+        public static var passkeyVerificationFailed: String { L10n.string("errors.passkeyVerificationFailed", "The passkey couldn’t be verified. Try again, or log in with an email code.") }
+        /// SocialHub couldn’t show the passkey prompt in this window. Tap this window and try again.
+        public static var passkeyWindowUnavailable: String { L10n.string("errors.passkeyWindowUnavailable", "SocialHub couldn’t show the passkey prompt in this window. Tap this window and try again.") }
+        /// That password is too long.
+        public static var passwordTooLong: String { L10n.string("errors.passwordTooLong", "That password is too long.") }
+        /// Choose a password with at least 12 characters.
+        public static var passwordTooShort: String { L10n.string("errors.passwordTooShort", "Choose a password with at least 12 characters.") }
+        /// Someone you chose hasn’t opened SocialHub on any device yet. Try again later.
+        public static var peerKeyPackagePending: String { L10n.string("errors.peerKeyPackagePending", "Someone you chose hasn’t opened SocialHub on any device yet. Try again later.") }
+        /// A previous change is still being sent. Try again in a moment.
+        public static var pendingOutboxRequiresRetry: String { L10n.string("errors.pendingOutboxRequiresRetry", "A previous change is still being sent. Try again in a moment.") }
+        /// That’s too much text for your profile. Shorten it a little.
+        public static var privateProfileTooLarge: String { L10n.string("errors.privateProfileTooLarge", "That’s too much text for your profile. Shorten it a little.") }
+        /// You’ve changed your profile a lot in a short time. Wait a minute, then try again.
+        public static var profileRateLimited: String { L10n.string("errors.profileRateLimited", "You’ve changed your profile a lot in a short time. Wait a minute, then try again.") }
+        /// Choose a username first.
+        public static var profileRequired: String { L10n.string("errors.profileRequired", "Choose a username first.") }
+        /// You can’t add public tags while public posting is paused. Keep them private for now.
+        public static var publicPostingPaused: String { L10n.string("errors.publicPostingPaused", "You can’t add public tags while public posting is paused. Keep them private for now.") }
+        /// Your QR code refreshed very often. Wait a moment, then try again.
+        public static var qrRateLimited: String { L10n.string("errors.qrRateLimited", "Your QR code refreshed very often. Wait a moment, then try again.") }
+        /// That was a lot at once. Try again in a moment.
+        public static var rateLimited: String { L10n.string("errors.rateLimited", "That was a lot at once. Try again in a moment.") }
+        /// That didn’t work. Check the code and your recovery key.
+        public static var recoveryFailed: String { L10n.string("errors.recoveryFailed", "That didn’t work. Check the code and your recovery key.") }
+        /// Too many new devices from this network right now. Try again later.
+        public static var registrationRateLimited: String { L10n.string("errors.registrationRateLimited", "Too many new devices from this network right now. Try again later.") }
+        /// You’re no longer in “{title}”.
+        public static func removedFromGroup(title: String) -> String { L10n.format("errors.removedFromGroup", "You’re no longer in “%1$@”.", [L10n.Arg.string(title)]) }
+        /// This device's saved session couldn't be opened. Please log in again.
+        public static var savedSessionUnavailable: String { L10n.string("errors.savedSessionUnavailable", "This device's saved session couldn't be opened. Please log in again.") }
+        /// That QR code expired. Ask them to show it again and scan once more.
+        public static var scanExpired: String { L10n.string("errors.scanExpired", "That QR code expired. Ask them to show it again and scan once more.") }
+        /// Couldn’t connect from that QR code. Ask them to show a fresh one.
+        public static var scanFailed: String { L10n.string("errors.scanFailed", "Couldn’t connect from that QR code. Ask them to show a fresh one.") }
+        /// The server can’t be reached.
+        public static var serverUnreachable: String { L10n.string("errors.serverUnreachable", "The server can’t be reached.") }
+        /// Use an email address approved for this preview.
+        public static var signupEmailDomainNotAllowed: String { L10n.string("errors.signupEmailDomainNotAllowed", "Use an email address approved for this preview.") }
+        /// This email address hasn’t been approved for the preview.
+        public static var signupEmailNotAllowed: String { L10n.string("errors.signupEmailNotAllowed", "This email address hasn’t been approved for the preview.") }
+        /// The beta is full for now. Thank you for your interest! Please try again later.
+        public static var signupFull: String { L10n.string("errors.signupFull", "The beta is full for now. Thank you for your interest! Please try again later.") }
+        /// Only your public projects and public posts can be shown to everyone. Choose People you’ve met for this one.
+        public static var storyItemNotPublic: String { L10n.string("errors.storyItemNotPublic", "Only your public projects and public posts can be shown to everyone. Choose People you’ve met for this one.") }
+        /// You can save up to 50 ways to reach you.
+        public static var tooManyAccounts: String { L10n.string("errors.tooManyAccounts", "You can save up to 50 ways to reach you.") }
+        /// Too many attempts. Wait a little, then try again.
+        public static var tooManyAttempts: String { L10n.string("errors.tooManyAttempts", "Too many attempts. Wait a little, then try again.") }
+        /// A group can have up to 20 members.
+        public static var tooManyMembers: String { L10n.string("errors.tooManyMembers", "A group can have up to 20 members.") }
+        /// You can show up to 8 ways to reach you publicly.
+        public static var tooManyPublicLinks: String { L10n.string("errors.tooManyPublicLinks", "You can show up to 8 ways to reach you publicly.") }
+        /// Your story can have up to 12 items.
+        public static var tooManyStoryItems: String { L10n.string("errors.tooManyStoryItems", "Your story can have up to 12 items.") }
+        /// The server can’t be reached. Check your connection.
+        public static var transportFailed: String { L10n.string("errors.transportFailed", "The server can’t be reached. Check your connection.") }
+        /// That prompt isn’t available any more. Pick another one.
+        public static var unknownStoryPrompt: String { L10n.string("errors.unknownStoryPrompt", "That prompt isn’t available any more. Pick another one.") }
+        /// That link can’t be saved. Use a link that starts with https://.
+        public static var unsafeAccountHref: String { L10n.string("errors.unsafeAccountHref", "That link can’t be saved. Use a link that starts with https://.") }
+        /// That username is already taken.
+        public static var usernameTaken: String { L10n.string("errors.usernameTaken", "That username is already taken.") }
+        /// That username is already taken. Pick another one.
+        public static var usernameTakenPickAnother: String { L10n.string("errors.usernameTakenPickAnother", "That username is already taken. Pick another one.") }
+        /// That password isn’t right. Try again (no new code needed).
+        public static var wrongPassword: String { L10n.string("errors.wrongPassword", "That password isn’t right. Try again (no new code needed).") }
+    }
+
     public enum Language {
         /// Changes the app’s menus and buttons. Posts and chats stay as people wrote them.
         public static var hint: String { L10n.string("language.hint", "Changes the app’s menus and buttons. Posts and chats stay as people wrote them.") }
@@ -92,5 +289,225 @@ extension L10n {
         public static var system: String { L10n.string("language.system", "System default") }
         /// System default ({language})
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
+    }
+
+    public enum Onboarding {
+        /// SocialHub account
+        public static var a11yAccountDialog: String { L10n.string("onboarding.a11yAccountDialog", "SocialHub account") }
+        /// Account options
+        public static var a11yAccountTabs: String { L10n.string("onboarding.a11yAccountTabs", "Account options") }
+        /// QR code to link this device
+        public static var a11yLinkQr: String { L10n.string("onboarding.a11yLinkQr", "QR code to link this device") }
+        /// Link for the other device
+        public static var a11yLinkUrl: String { L10n.string("onboarding.a11yLinkUrl", "Link for the other device") }
+        /// Match code
+        public static var a11yMatchCode: String { L10n.string("onboarding.a11yMatchCode", "Match code") }
+        /// Sync status
+        public static var a11ySyncStatus: String { L10n.string("onboarding.a11ySyncStatus", "Sync status") }
+        /// Available usernames
+        public static var a11yUsernameSuggestions: String { L10n.string("onboarding.a11yUsernameSuggestions", "Available usernames") }
+        /// Accept {username}
+        public static func acceptPerson(username: String) -> String { L10n.format("onboarding.acceptPerson", "Accept %1$@", [L10n.Arg.string(username)]) }
+        /// Account
+        public static var account: String { L10n.string("onboarding.account", "Account") }
+        /// Add {username} to close friends
+        public static func addCloseFriend(username: String) -> String { L10n.format("onboarding.addCloseFriend", "Add %1$@ to close friends", [L10n.Arg.string(username)]) }
+        /// Add a passkey
+        public static var addPasskey: String { L10n.string("onboarding.addPasskey", "Add a passkey") }
+        /// Approve
+        public static var approve: String { L10n.string("onboarding.approve", "Approve") }
+        /// Only approve if the other screen shows this code:
+        public static var approveNote: String { L10n.string("onboarding.approveNote", "Only approve if the other screen shows this code:") }
+        /// Link a new device?
+        public static var approveTitle: String { L10n.string("onboarding.approveTitle", "Link a new device?") }
+        /// Authenticator code
+        public static var authenticatorCodeLabel: String { L10n.string("onboarding.authenticatorCodeLabel", "Authenticator code") }
+        /// Back to log in
+        public static var backToLogIn: String { L10n.string("onboarding.backToLogIn", "Back to log in") }
+        /// You can change, reposition or remove them any time.
+        public static var backgroundLater: String { L10n.string("onboarding.backgroundLater", "You can change, reposition or remove them any time.") }
+        /// A picture behind your profile header and your card in People. No face needed.
+        public static var backgroundLead: String { L10n.string("onboarding.backgroundLead", "A picture behind your profile header and your card in People. No face needed.") }
+        /// Add a background
+        public static var backgroundTitle: String { L10n.string("onboarding.backgroundTitle", "Add a background") }
+        /// Change email or request a new code
+        public static var changeEmail: String { L10n.string("onboarding.changeEmail", "Change email or request a new code") }
+        /// Choose an available username.
+        public static var chooseAvailableUsername: String { L10n.string("onboarding.chooseAvailableUsername", "Choose an available username.") }
+        /// Connect with {username}
+        public static func connectWith(username: String) -> String { L10n.format("onboarding.connectWith", "Connect with %1$@", [L10n.Arg.string(username)]) }
+        /// Connections and sharing
+        public static var connectionsTitle: String { L10n.string("onboarding.connectionsTitle", "Connections and sharing") }
+        /// Contacts
+        public static var contacts: String { L10n.string("onboarding.contacts", "Contacts") }
+        /// Core load
+        public static var coreLoad: String { L10n.string("onboarding.coreLoad", "Core load") }
+        /// WASM {wasm} ms · journal {restore} ms
+        public static func coreLoadTimes(wasm: String, restore: String) -> String { L10n.format("onboarding.coreLoadTimes", "WASM %1$@ ms · journal %2$@ ms", [L10n.Arg.string(wasm), L10n.Arg.string(restore)]) }
+        /// Create account
+        public static var createAccount: String { L10n.string("onboarding.createAccount", "Create account") }
+        /// Device approved. Finish on the new device.
+        public static var deviceApproved: String { L10n.string("onboarding.deviceApproved", "Device approved. Finish on the new device.") }
+        /// Device password
+        public static var devicePassword: String { L10n.string("onboarding.devicePassword", "Device password") }
+        /// Email
+        public static var email: String { L10n.string("onboarding.email", "Email") }
+        /// Code from the email
+        public static var emailCodeLabel: String { L10n.string("onboarding.emailCodeLabel", "Code from the email") }
+        /// Email me a code
+        public static var emailMeCode: String { L10n.string("onboarding.emailMeCode", "Email me a code") }
+        /// Enter the 6-digit code from your authenticator app.
+        public static var enterAuthenticatorCode: String { L10n.string("onboarding.enterAuthenticatorCode", "Enter the 6-digit code from your authenticator app.") }
+        /// Enter the 6-digit code from your email.
+        public static var enterEmailCode: String { L10n.string("onboarding.enterEmailCode", "Enter the 6-digit code from your email.") }
+        /// Enter a valid email address.
+        public static var enterValidEmail: String { L10n.string("onboarding.enterValidEmail", "Enter a valid email address.") }
+        /// Find by username
+        public static var findByUsername: String { L10n.string("onboarding.findByUsername", "Find by username") }
+        /// Find people
+        public static var findPeople: String { L10n.string("onboarding.findPeople", "Find people") }
+        /// Finish linking
+        public static var finishLinking: String { L10n.string("onboarding.finishLinking", "Finish linking") }
+        /// Forgot your password?
+        public static var forgotPassword: String { L10n.string("onboarding.forgotPassword", "Forgot your password?") }
+        /// Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.
+        public static var guestExpiryNotice: String { L10n.string("onboarding.guestExpiryNotice", "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.") }
+        /// Your profile
+        public static var guestProfileName: String { L10n.string("onboarding.guestProfileName", "Your profile") }
+        /// Link a device
+        public static var linkADevice: String { L10n.string("onboarding.linkADevice", "Link a device") }
+        /// Approved. Choose a password for this device.
+        public static var linkApproved: String { L10n.string("onboarding.linkApproved", "Approved. Choose a password for this device.") }
+        /// Link device
+        public static var linkDevice: String { L10n.string("onboarding.linkDevice", "Link device") }
+        /// Already signed in on another device? Link this one without typing your account password.
+        public static var linkIntro: String { L10n.string("onboarding.linkIntro", "Already signed in on another device? Link this one without typing your account password.") }
+        /// Scan this on a signed-in device, or open the link there. Then check both show the same code.
+        public static var linkScanNote: String { L10n.string("onboarding.linkScanNote", "Scan this on a signed-in device, or open the link there. Then check both show the same code.") }
+        /// Link this device
+        public static var linkThisDevice: String { L10n.string("onboarding.linkThisDevice", "Link this device") }
+        /// Log in
+        public static var logIn: String { L10n.string("onboarding.logIn", "Log in") }
+        /// Log in with a passkey
+        public static var logInWithPasskey: String { L10n.string("onboarding.logInWithPasskey", "Log in with a passkey") }
+        /// Log in with password
+        public static var logInWithPassword: String { L10n.string("onboarding.logInWithPassword", "Log in with password") }
+        /// Logging in…
+        public static var loggingIn: String { L10n.string("onboarding.loggingIn", "Logging in…") }
+        /// We sent a 6-digit code to {email}. It expires in 10 minutes.
+        public static func loginCodeSent(email: String) -> String { L10n.format("onboarding.loginCodeSent", "We sent a 6-digit code to %1$@. It expires in 10 minutes.", [L10n.Arg.string(email)]) }
+        /// Lost your authenticator? Use your recovery key
+        public static var lostAuthenticator: String { L10n.string("onboarding.lostAuthenticator", "Lost your authenticator? Use your recovery key") }
+        /// If this older account uses email codes, we sent one to {email}.
+        public static func migrationCodeSent(email: String) -> String { L10n.format("onboarding.migrationCodeSent", "If this older account uses email codes, we sent one to %1$@.", [L10n.Arg.string(email)]) }
+        /// Check your email for a new code.
+        public static var newCodeCheckEmail: String { L10n.string("onboarding.newCodeCheckEmail", "Check your email for a new code.") }
+        /// We sent a new code.
+        public static var newCodeSent: String { L10n.string("onboarding.newCodeSent", "We sent a new code.") }
+        /// New password
+        public static var newPassword: String { L10n.string("onboarding.newPassword", "New password") }
+        /// Your new recovery key
+        public static var newRecoveryKeyTitle: String { L10n.string("onboarding.newRecoveryKeyTitle", "Your new recovery key") }
+        /// Not now
+        public static var notNow: String { L10n.string("onboarding.notNow", "Not now") }
+        /// Sign in with an older account
+        public static var olderAccount: String { L10n.string("onboarding.olderAccount", "Sign in with an older account") }
+        /// For an older account, verify with the code you normally use. You’ll only need this once.
+        public static var olderAccountNote: String { L10n.string("onboarding.olderAccountNote", "For an older account, verify with the code you normally use. You’ll only need this once.") }
+        /// Your account can be open in one tab or window at a time, so its encrypted data stays consistent.
+        public static var openElsewhereBody: String { L10n.string("onboarding.openElsewhereBody", "Your account can be open in one tab or window at a time, so its encrypted data stays consistent.") }
+        /// SocialHub is open in another tab
+        public static var openElsewhereTitle: String { L10n.string("onboarding.openElsewhereTitle", "SocialHub is open in another tab") }
+        /// Opening…
+        public static var opening: String { L10n.string("onboarding.opening", "Opening…") }
+        /// Opening SocialHub…
+        public static var openingApp: String { L10n.string("onboarding.openingApp", "Opening SocialHub…") }
+        /// or
+        public static var or: String { L10n.string("onboarding.or", "or") }
+        /// Pairing code or device link
+        public static var pairingCodeLabel: String { L10n.string("onboarding.pairingCodeLabel", "Pairing code or device link") }
+        /// Couldn’t find that pairing. Check the code or get a new one on the other device.
+        public static var pairingNotFound: String { L10n.string("onboarding.pairingNotFound", "Couldn’t find that pairing. Check the code or get a new one on the other device.") }
+        /// Passkey added. You can log in with it now.
+        public static var passkeyAdded: String { L10n.string("onboarding.passkeyAdded", "Passkey added. You can log in with it now.") }
+        /// Password
+        public static var password: String { L10n.string("onboarding.password", "Password") }
+        /// The passwords don’t match.
+        public static var passwordsDontMatch: String { L10n.string("onboarding.passwordsDontMatch", "The passwords don’t match.") }
+        /// Recover account
+        public static var recoverAccount: String { L10n.string("onboarding.recoverAccount", "Recover account") }
+        /// If {email} has an account with a recovery key, we sent it a 6-digit code.
+        public static func recoverCodeSent(email: String) -> String { L10n.format("onboarding.recoverCodeSent", "If %1$@ has an account with a recovery key, we sent it a 6-digit code.", [L10n.Arg.string(email)]) }
+        /// Use the recovery key you saved to get back in and choose a new password.
+        public static var recoverIntro: String { L10n.string("onboarding.recoverIntro", "Use the recovery key you saved to get back in and choose a new password.") }
+        /// Recover your account
+        public static var recoverTitle: String { L10n.string("onboarding.recoverTitle", "Recover your account") }
+        /// You’re back in. Your old recovery key no longer works. Save the new one now.
+        public static var recoveredNote: String { L10n.string("onboarding.recoveredNote", "You’re back in. Your old recovery key no longer works. Save the new one now.") }
+        /// Recovery key
+        public static var recoveryKey: String { L10n.string("onboarding.recoveryKey", "Recovery key") }
+        /// Remove {username} from close friends
+        public static func removeCloseFriend(username: String) -> String { L10n.format("onboarding.removeCloseFriend", "Remove %1$@ from close friends", [L10n.Arg.string(username)]) }
+        /// Repeat new password
+        public static var repeatNewPassword: String { L10n.string("onboarding.repeatNewPassword", "Repeat new password") }
+        /// Connection request sent to {username}.
+        public static func requestSent(username: String) -> String { L10n.format("onboarding.requestSent", "Connection request sent to %1$@.", [L10n.Arg.string(username)]) }
+        /// Review device
+        public static var reviewDevice: String { L10n.string("onboarding.reviewDevice", "Review device") }
+        /// Send code
+        public static var sendCode: String { L10n.string("onboarding.sendCode", "Send code") }
+        /// Send a new code
+        public static var sendNewCode: String { L10n.string("onboarding.sendNewCode", "Send a new code") }
+        /// Share past met posts with future connections
+        public static var shareMetHistory: String { L10n.string("onboarding.shareMetHistory", "Share past met posts with future connections") }
+        /// Show link
+        public static var showLink: String { L10n.string("onboarding.showLink", "Show link") }
+        /// Sign out
+        public static var signOut: String { L10n.string("onboarding.signOut", "Sign out") }
+        /// Sign up
+        public static var signUp: String { L10n.string("onboarding.signUp", "Sign up") }
+        /// Signed in as
+        public static var signedInAs: String { L10n.string("onboarding.signedInAs", "Signed in as") }
+        /// Choose a public username and password to finish creating your account.
+        public static var signupChooseUsername: String { L10n.string("onboarding.signupChooseUsername", "Choose a public username and password to finish creating your account.") }
+        /// We sent a 6-digit code to {email}.
+        public static func signupCodeSent(email: String) -> String { L10n.format("onboarding.signupCodeSent", "We sent a 6-digit code to %1$@.", [L10n.Arg.string(email)]) }
+        /// Skip for now
+        public static var skipForNow: String { L10n.string("onboarding.skipForNow", "Skip for now") }
+        /// Start over
+        public static var startOver: String { L10n.string("onboarding.startOver", "Start over") }
+        /// Step {index} of {total} · optional
+        public static func stepOptional(index: String, total: String) -> String { L10n.format("onboarding.stepOptional", "Step %1$@ of %2$@ · optional", [L10n.Arg.string(index), L10n.Arg.string(total)]) }
+        /// All synced
+        public static var syncDone: String { L10n.string("onboarding.syncDone", "All synced") }
+        /// All synced · checked {time}
+        public static func syncDoneChecked(time: String) -> String { L10n.format("onboarding.syncDoneChecked", "All synced · checked %1$@", [L10n.Arg.string(time)]) }
+        /// Sync now
+        public static var syncNow: String { L10n.string("onboarding.syncNow", "Sync now") }
+        /// {count, plural, one {# waiting to sync} other {# waiting to sync}}
+        public static func syncPending(count: Int) -> String { L10n.plural("onboarding.syncPending", count: count, english: L10n.Forms(one: "%1$lld waiting to sync", other: "%1$lld waiting to sync"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# waiting to sync · checked {time}} other {# waiting to sync · checked {time}}}
+        public static func syncPendingChecked(count: Int, time: String) -> String { L10n.plural("onboarding.syncPendingChecked", count: count, english: L10n.Forms(one: "%1$lld waiting to sync · checked %2$@", other: "%1$lld waiting to sync · checked %2$@"), [L10n.Arg.int(count), L10n.Arg.string(time)], countIndex: 0) }
+        /// Use an authenticator code
+        public static var useAuthenticatorCode: String { L10n.string("onboarding.useAuthenticatorCode", "Use an authenticator code") }
+        /// Use here
+        public static var useHere: String { L10n.string("onboarding.useHere", "Use here") }
+        /// Use it here instead? The other tab saves its changes and pauses.
+        public static var useHereBody: String { L10n.string("onboarding.useHereBody", "Use it here instead? The other tab saves its changes and pauses.") }
+        /// SocialHub is open in another tab or window
+        public static var useHereTitle: String { L10n.string("onboarding.useHereTitle", "SocialHub is open in another tab or window") }
+        /// Username
+        public static var username: String { L10n.string("onboarding.username", "Username") }
+        /// {username} is available.
+        public static func usernameAvailable(username: String) -> String { L10n.format("onboarding.usernameAvailable", "%1$@ is available.", [L10n.Arg.string(username)]) }
+        /// {username} is already taken.
+        public static func usernameUnavailable(username: String) -> String { L10n.format("onboarding.usernameUnavailable", "%1$@ is already taken.", [L10n.Arg.string(username)]) }
+        /// Waiting for approval…
+        public static var waitingForApproval: String { L10n.string("onboarding.waitingForApproval", "Waiting for approval…") }
+    }
+
+    public enum Privacy {
+        /// Thanks. We received your request. Reference: {id}. A person will review it and answer you by email.
+        public static func removalReceived(id: String) -> String { L10n.format("privacy.removalReceived", "Thanks. We received your request. Reference: %1$@. A person will review it and answer you by email.", [L10n.Arg.string(id)]) }
     }
 }

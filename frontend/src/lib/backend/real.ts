@@ -26,6 +26,8 @@ import { savedVoiceTranscript } from "../voice-transcripts";
 import { isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
+import { t } from "#lib/i18n";
+import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { GroupBackend, GroupPhoto } from "./types";
@@ -939,7 +941,7 @@ function refreshChats(): Promise<ChatRow[]> {
     }
     // Removed from a group (or it closed): say so once, then drop it from the list.
     for (const chat of demo.conversations) {
-      if (!active.has(chat.id) && chat.group && !leaving.delete(chat.id)) notify(`You’re no longer in “${chat.title}”.`);
+      if (!active.has(chat.id) && chat.group && !leaving.delete(chat.id)) notify(t("errors.removedFromGroup", { title: chat.title }));
     }
     // Request chats (lib/request-chats.ts) live on this device until the request is accepted.
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id) || chat.request);
@@ -1425,7 +1427,7 @@ function signedIn(status: CoreStatus) {
 export function applyGuestMe() {
   if (session.phase === "signed_in") return;
   const name = localProfile.name;
-  demo.me.name = name || "Your profile";
+  demo.me.name = name || t("onboarding.guestProfileName");
   demo.me.privateName = name || undefined;
   demo.me.handle = "";
   demo.me.avatar = "";
@@ -1495,15 +1497,15 @@ export async function syncProfileName() {
 export async function connectDevice(reason: ProfileReason = "connect") {
   await ensureGuestIdentity(reason);
   if (session.phase === "signed_in") return;
-  if (session.phase !== "guest") throw new Error("This browser’s local storage is unavailable.");
+  if (session.phase !== "guest") throw new Error(t("errors.browserStorageUnavailable"));
   if (!session.status?.guest_online) {
     adoptStatus(await core<CoreStatus>("guest_connect"));
     // Told once, when the device identity is created on our server (data-inventory F7).
-    notify(GUEST_EXPIRY_NOTICE);
+    notify(t(GUEST_EXPIRY_NOTICE));
   }
 }
 /** Shown once when a guest's device first registers with the server. */
-export const GUEST_EXPIRY_NOTICE = "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.";
+export const GUEST_EXPIRY_NOTICE: PlainMessageKey = "onboarding.guestExpiryNotice";
 
 // ---- live connection state (requests, E2E usernames, chat activity) ----------------------
 
@@ -2778,7 +2780,7 @@ function adoptStarted(started: Started) {
     startRealCalls({ core, self: () => session.status?.account?.id ?? null, refreshChat: readChat, preferences: realBackend.preferences }),
   );
   if (started.timings) console.info("[socialhub-core] wasm", started.timings);
-  if (started.restore_error) notify("This device's saved session couldn't be opened. Please log in again.");
+  if (started.restore_error) notify(t("errors.savedSessionUnavailable"));
   if (started.signed_in) {
     adoptStatus(started);
     if (started.anonymous) {
