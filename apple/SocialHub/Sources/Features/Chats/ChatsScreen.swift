@@ -490,6 +490,7 @@ private struct CommunityChatRow<Channels: View>: View {
                 .shadow(color: theme.shadow, radius: 9, y: 5)
             }
             .buttonStyle(.pressableFlat)
+            .accessibilityValue(expanded ? L10n.Spaces.a11yExpanded : L10n.Spaces.a11yCollapsed)
             .accessibilityIdentifier("community-chat-" + community.id)
             if expanded {
                 VStack(spacing: 8, content: channels)
