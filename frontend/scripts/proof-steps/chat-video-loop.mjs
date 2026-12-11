@@ -21,7 +21,7 @@ export default async function steps(page, { caption, checkpoint }) {
     return video && video.loop && video.muted && video.currentTime > 0;
   });
   caption("The chat video starts muted and loops.");
-  await checkpoint("playing");
   // Leave the short clip in view through one full loop for the recording.
   await page.waitForTimeout(2200);
+  await checkpoint("playing");
 }
