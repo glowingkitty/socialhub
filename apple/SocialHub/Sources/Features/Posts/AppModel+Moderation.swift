@@ -197,7 +197,7 @@ extension AppModel {
     // MARK: Editing
 
     func postEditHistory(_ post: Post) async throws -> [PostEditVersion] {
-        if moderatesLive(post.id), let live = guest.live {
+        if let live = guest.live, post.live == true || PublicPreviewAPI.isPublicAuthor(post.authorId) {
             return try await live.postEditHistory(post.id)
         }
         return post.previousVersions ?? []

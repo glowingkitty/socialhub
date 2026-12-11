@@ -123,8 +123,10 @@ extension AppModel {
                                               createdAt: now.addingTimeInterval(-2 * day), seen: true,
                                               link: "/profile/own/posts/post-reported?notice=notice-1#posts")]
             demoModeration = store
-        case "previousVersions":
-            var edited = post("seed-edit-history", author: "lena", audience: "met", text: "Meet for tea on Saturday at noon.")
+        case "previousVersions", "guestHistory":
+            let publicReader = variant == "guestHistory"
+            let author = publicReader ? PublicPreviewAPI.authorPrefix + "lena" : "lena"
+            var edited = post("seed-edit-history", author: author, audience: publicReader ? "public" : "met", text: "Meet for tea on Saturday at noon.")
             edited.revision = 2
             edited.editedAt = SharedFormatters.parseISO("2026-11-30T09:12:00Z")
             edited.previousVersions = [

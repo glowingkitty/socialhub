@@ -985,11 +985,12 @@ STATES.push(
       { click: 'role=button[name="Save"]', waitFor: ".report-error" },
     ], measure: [...editDialogMeasure, ".report-error"],
   })),
-  { id: "post-edit-history", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "previousVersions" },
+  ...[["post-edit-history", "previousVersions"], ["post-edit-history-guest", "guestHistory"]].map(([id, variant]) => ({
+    id, path: "/dev/preview/PostCard", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true, steps: [
       { click: 'role=button[name="Post options"]' },
       { click: 'role=menuitem[name="Edit history"]', waitFor: ".post-edit-history ol" },
-    ], measure: [".post-edit-history", ".post-edit-history h2", ".post-edit-history li"] },
+    ], measure: [".post-edit-history", ".post-edit-history h2", ".post-edit-history li"] })),
   { id: "post-card-edited-paid", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "editedPaid" }, devices: guestSocialDevices,
     explicit: true, measure: [".post-card .author", ".post-edited", ".post-paid-label", ".post-options"] },
   { id: "post-card-own-removed", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "ownRemoved" }, devices: guestSocialDevices,

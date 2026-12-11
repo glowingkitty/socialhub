@@ -76,6 +76,7 @@ struct PostMenuItem: Identifiable, Equatable {
         if post.editedAt != nil && (post.status == nil || post.status == "published") {
             items.append(PostMenuItem(id: "history", title: "Edit history", dialog: .editHistory(post.id)))
         }
+        if PublicPreviewAPI.isPublicAuthor(post.authorId) { return items }
         guard model.isOwnPost(post) else {
             return items + [PostMenuItem(id: "report", title: "Report post", danger: true, dialog: .report(post.id))]
         }
