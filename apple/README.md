@@ -205,6 +205,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+Community chat navigation uses the same community ID, grouped channel order, unread total, and
+search on web and Apple. `ChatsTests.testCommunityRowsKeepChannelsTogetherInListOrder` and
+`GroupChatsUITests.testCommunityChannels` are written but unrun. The two screenshot names match
+`frontend/scripts/apple-reference.mjs`. Native simulator captures and app compilation remain pending.
+
 - Localization: `LocalizationTests` checks supported-language selection and fallback.
   `LocalizationUITests` checks manual German selection, the matching
   `settings-language-german` web reference state, and persistence after relaunch.

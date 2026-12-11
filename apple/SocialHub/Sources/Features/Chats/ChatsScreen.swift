@@ -11,6 +11,7 @@
 //
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx, ChatsPage.css,
 // frontend/src/lib/chat-filter.ts, frontend/src/lib/components/ChatListItem.tsx, ChatListItem.css,
+// frontend/src/lib/components/CommunityChatRow.tsx, CommunityChatRow.css,
 // frontend/src/lib/components/MediaTransferBanner.tsx (transfer banner)
 // (filter panel: Common/FilterPanel.swift ↔ components/FilterPanel.tsx, FilterPanel.css)
 import SwiftUI
@@ -50,8 +51,9 @@ struct ChatsScreen: View {
 
     var body: some View {
         let all = conversations
-        let recent = ChatList.recent(all)
-        let earlier = ChatList.earlier(all)
+        let entries = ChatList.rows(all)
+        let recent = entries.filter { $0.chat.pinned == true || !ChatList.isEarlier($0.chat) }
+        let earlier = entries.filter { $0.chat.pinned != true && ChatList.isEarlier($0.chat) }
         let now = Date()
         ZStack(alignment: .bottomLeading) {
             SectionScroll(identifier: "chats-list", topGap: large ? 0 : 9) {
@@ -84,7 +86,7 @@ struct ChatsScreen: View {
 
             if model.overlay == .filter {
                 FilterPanel(section: .chats, onReset: clearFilter) {
-                    ChatsFilterOptions(count: all.count)
+                    ChatsFilterOptions(count: entries.count)
                 }
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
                     .zIndex(1)
@@ -180,16 +182,33 @@ struct ChatsScreen: View {
     // MARK: Rows
 
     @ViewBuilder
-    private func rows(_ chats: [Conversation], now: Date) -> some View {
+    private func rows(_ chats: [ChatList.Row], now: Date) -> some View {
         if large {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 22.8), GridItem(.flexible(), spacing: 22.8)], spacing: 25.6) {
-                ForEach(chats) { chat in row(chat, now: now) }
+                ForEach(chats) { entry in listRow(entry, now: now) }
             }
         } else {
             LazyVStack(spacing: 11.2) {
-                ForEach(chats) { chat in row(chat, now: now) }
+                ForEach(chats) { entry in listRow(entry, now: now) }
             }
         }
+    }
+
+    @ViewBuilder
+    private func listRow(_ entry: ChatList.Row, now: Date) -> some View {
+        if let community = entry.chat.community {
+            let unread = entry.channels.reduce(0) { $0 + $1.unread }
+            CommunityChatRow(community: community, unread: unread, initiallyExpanded: isOpen(entry.channels)) {
+                ForEach(entry.channels) { channel in row(channel, now: now) }
+            }
+        } else {
+            row(entry.chat, now: now)
+        }
+    }
+
+    private func isOpen(_ channels: [Conversation]) -> Bool {
+        guard case .chat(let id)? = model.routes[.chats]?.last else { return false }
+        return channels.contains { $0.id == id }
     }
 
     private func row(_ chat: Conversation, now: Date) -> some View {
@@ -420,6 +439,63 @@ struct MediaTransferBanner: View {
         .accessibilityLabel(status.text)
         .accessibilityValue(L10n.Verification.a11yPercent(percent: L10nFormat.number(status.percent)))
         .accessibilityIdentifier("media-transfer-banner")
+    }
+}
+
+private struct CommunityChatRow<Channels: View>: View {
+    @Environment(\.theme) private var theme
+    @State private var expanded: Bool
+    let community: ChatCommunity
+    let unread: Int
+    @ViewBuilder let channels: () -> Channels
+
+    init(community: ChatCommunity, unread: Int, initiallyExpanded: Bool,
+         @ViewBuilder channels: @escaping () -> Channels) {
+        self.community = community
+        self.unread = unread
+        self.channels = channels
+        _expanded = State(initialValue: initiallyExpanded)
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Button { expanded.toggle() } label: {
+                HStack(spacing: 12) {
+                    IconView(.people, width: 26, height: 26)
+                        .frame(width: 40, height: 40)
+                    Text(community.title)
+                        .font(.lexend(16, .semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if unread > 0 {
+                        Text(unread, format: .number)
+                            .font(.lexend(12, .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .frame(minWidth: 22)
+                            .background(theme.accent, in: Capsule())
+                            .accessibilityLabel(L10n.Chats.a11yRowUnread(count: unread))
+                    }
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .frame(width: 15)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(theme.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(minHeight: 60)
+                .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
+                .shadow(color: theme.shadow, radius: 9, y: 5)
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityIdentifier("community-chat-" + community.id)
+            if expanded {
+                VStack(spacing: 8, content: channels)
+                    .padding(.leading, 12)
+            }
+        }
     }
 }
 

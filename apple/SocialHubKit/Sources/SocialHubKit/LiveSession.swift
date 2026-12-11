@@ -134,6 +134,7 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     public var waitingSince: String? = nil
     /// Group chats: decrypted name, photo (thumb), admins and creator (GroupChats.swift).
     public var group: GroupMeta? = nil
+    public var community: ChatCommunity? = nil
     /// Direct chats: this device waits to be added (`chat_live_state`; Conversation.enrolling).
     public var enrolling: Bool? = nil
     /// The chat runs on the hybrid post-quantum suite for every member (core `post_quantum` in
@@ -1226,6 +1227,12 @@ public final class LiveSession {
                               creatorId: info["owner_id"].text.map(personId) ?? "",
                               pending: info["live_state"].string == "device_enrollment_pending" ? true : nil)
         }
+        let community: ChatCommunity?
+        if let id = info["community_id"].text, let title = info["community_title"].text {
+            community = ChatCommunity(id: id, title: title)
+        } else {
+            community = nil
+        }
         let name = group?.name ?? ""
         let title = name.isEmpty ? (personIds.isEmpty ? "Group" : title(for: personIds)) : name
         // A direct chat that started through a profile link (docs/specs/profile-links.md).
@@ -1238,8 +1245,9 @@ public final class LiveSession {
             if chats[index].personIds != personIds { chats[index].personIds = personIds }
             if chats[index].title != title { chats[index].title = title }
             if chats[index].group != group { chats[index].group = group }
+            if chats[index].community != community { chats[index].community = community }
         } else {
-            chats.append(LiveChat(id: id, personIds: personIds, title: title, messages: [], group: group, link: link, met: met))
+            chats.append(LiveChat(id: id, personIds: personIds, title: title, messages: [], group: group, community: community, link: link, met: met))
         }
     }
 

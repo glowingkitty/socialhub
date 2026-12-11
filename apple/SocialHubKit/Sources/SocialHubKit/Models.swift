@@ -555,6 +555,16 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+public struct ChatCommunity: Codable, Hashable, Sendable {
+    public var id: String
+    public var title: String
+
+    public init(id: String, title: String) {
+        self.id = id
+        self.title = title
+    }
+}
+
 public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var personIds: [String]
@@ -578,6 +588,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var replyRemindedFor: String?
     /// Group chats only (GroupChats.swift).
     public var group: GroupMeta? = nil
+    public var community: ChatCommunity? = nil
     /// Accounts, direct chats: this newly signed-in device isn't in the chat's encrypted group
     /// yet; it can read but not send until the other person or another of the account's devices
     /// opens SocialHub (groups: `group.pending`; web `Conversation.enrolling`).

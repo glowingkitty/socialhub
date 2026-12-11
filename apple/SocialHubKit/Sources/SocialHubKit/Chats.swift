@@ -15,8 +15,33 @@ public enum ChatList {
                               person: (String) -> Person? = { _ in nil },
                               met: (Conversation) -> String? = { _ in nil }) -> [Conversation] {
         conversations.filter { chat in
-            filter.matches(chat, person: person) && SearchText.matches(search, chat.title, chat.messages.last?.text, met(chat))
+            filter.matches(chat, person: person) && SearchText.matches(search, chat.title, chat.community?.title, chat.messages.last?.text, met(chat))
         }
+    }
+
+    public struct Row: Identifiable, Sendable {
+        public var chat: Conversation
+        public var channels: [Conversation] = []
+        public var id: String { chat.community.map { "community:" + $0.id } ?? chat.id }
+    }
+
+    /// Put a community at its highest-ranked channel. Preserve the list order inside the row.
+    public static func rows(_ conversations: [Conversation]) -> [Row] {
+        var result: [Row] = []
+        var communityIndexes: [String: Int] = [:]
+        for chat in conversations {
+            guard let community = chat.community else {
+                result.append(Row(chat: chat))
+                continue
+            }
+            if let index = communityIndexes[community.id] {
+                result[index].channels.append(chat)
+            } else {
+                communityIndexes[community.id] = result.count
+                result.append(Row(chat: chat, channels: [chat]))
+            }
+        }
+        return result
     }
 
     /// The demo marks older chats by their last message's day label ("Monday").
