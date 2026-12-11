@@ -6,15 +6,31 @@
 import SwiftUI
 import SocialHubKit
 
-/// Space (a house) and event (a calendar) marks, like the web's MentionIcon.
+/// The project rocket from the web's MentionIcon.
+struct ProjectRocketGlyph: View {
+    var size: CGFloat = 20
+
+    var body: some View {
+        StrokeGlyph(path: "M12 16l-4-4c3-6 7-8 12-8 0 5-2 9-8 12ZM9 11H5l-2 4h5m5 0v5l-4 1v-5m-4 2-2 3M16 9c0 1.33-2 1.33-2 0s2-1.33 2 0Z",
+                    size: size)
+    }
+}
+
+/// Community, event and project marks, like the web's MentionIcon.
 struct MentionMark: View {
     @Environment(\.theme) private var theme
     let kind: ChatMention.Kind
     var size: CGFloat = 33.6
 
     var body: some View {
-        Image(systemName: kind == .space ? "house" : kind == .project ? "paperplane" : "calendar")
-            .font(.system(size: size * 0.5, weight: .medium))
+        Group {
+            if kind == .project {
+                ProjectRocketGlyph(size: size * 0.5)
+            } else {
+                Image(systemName: kind == .space ? "house" : "calendar")
+                    .font(.system(size: size * 0.5, weight: .medium))
+            }
+        }
             .foregroundStyle(kind == .space ? theme.accent : theme.ink)
             .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).fill(theme.surfaceStrong))
@@ -65,7 +81,12 @@ struct MentionPicker: View {
     private func section(_ title: String, kind: ChatMention.Kind, items: [ChatMentionCandidate], offset: Int) -> some View {
         if !items.isEmpty {
             HStack(spacing: 5.6) {
-                Image(systemName: kind == .space ? "house" : kind == .project ? "paperplane" : "calendar").font(.system(size: 11, weight: .semibold))
+                if kind == .project {
+                    ProjectRocketGlyph(size: 11)
+                } else {
+                    Image(systemName: kind == .space ? "house" : "calendar")
+                        .font(.system(size: 11, weight: .semibold))
+                }
                 Text(title).font(.lexend(12, .semibold))
             }
             .foregroundStyle(theme.muted)

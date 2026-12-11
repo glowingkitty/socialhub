@@ -706,7 +706,7 @@ struct PostComposer: View {
             Button {
                 choosingProject.toggle()
                 if choosingProject { model.loadProjects(of: "me") }
-            } label: { chip(icon: "paperplane", active: composer.projectReference != nil || choosingProject) }
+            } label: { chip(project: true, active: composer.projectReference != nil || choosingProject) }
                 .buttonStyle(.pressable)
                 .disabled(composer.locked)
                 .accessibilityLabel("Reference a project")
@@ -794,9 +794,10 @@ struct PostComposer: View {
         }
     }
 
-    private func chip(icon: String? = nil, audience: AudienceKind? = nil, title: String? = nil, active: Bool = false) -> some View {
+    private func chip(icon: String? = nil, project: Bool = false, audience: AudienceKind? = nil, title: String? = nil, active: Bool = false) -> some View {
         HStack(spacing: 6) {
             if let icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)) }
+            if project { ProjectRocketGlyph() }
             if let audience { AudienceIconView(kind: audience) }
             if let title { Text(title).font(.lexend(13)).lineLimit(1).fixedSize() }
         }
