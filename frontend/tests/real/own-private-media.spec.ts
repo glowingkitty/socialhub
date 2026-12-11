@@ -36,8 +36,8 @@ async function choose(page: Page, scope: Locator, label: string, kind: Kind) {
 }
 
 /** Which generated picture the own avatar shows (by its top-left colour), or what else it is. */
-async function ownAvatar(page: Page): Promise<Kind | 'loading' | 'other'> {
-  const img = page.getByRole('button', { name: 'Your profile', exact: true }).locator('img');
+async function ownAvatar(page: Page, shown?: Locator): Promise<Kind | 'loading' | 'other'> {
+  const img = shown ?? page.getByRole('button', { name: 'Your profile', exact: true }).locator('img');
   // Not there yet (the person glyph before the identity, or a sheet re-rendering): ask again.
   if ((await img.count()) !== 1) return 'other';
   const src = (await img.getAttribute('src', { timeout: 2_000 }).catch(() => null)) ?? '';
@@ -92,7 +92,8 @@ test('another own device shows the replaced private picture, never the public on
     await expect(edit.getByText('Saved.')).toBeVisible({ timeout: 60_000 });
     // The full-screen sheet covers the avatar button: close it first.
     await edit.getByRole('button', { name: 'Close', exact: true }).first().click();
-    await expect.poll(() => ownAvatar(laptop), { timeout: 60_000 }).toBe('face2');
+    // The wide layout keeps the own profile open beside the list, so read its portrait.
+    await expect.poll(() => ownAvatar(laptop, laptop.locator('img.portrait')), { timeout: 60_000 }).toBe('face2');
 
     // The tablet picks it up on focus (no reload) and never shows the public picture meanwhile.
     const seen = new Set<string>();
