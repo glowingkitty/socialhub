@@ -83,17 +83,22 @@ final class MediaSyncUITests: SocialHubUITestCase {
             waitFor(any(app, "demo-menu"))
             openSettingsGroup(app, "storage")
             // Defaults: voice and photos always; videos and files on Wi-Fi only.
-            let expected: [String: (String, String)] = ["voice": ("On", "On"), "photo": ("On", "On"), "video": ("On", "Off"), "file": ("On", "Off")]
+            // The boxes carry the toggle trait, so XCUITest sees them as switches, not buttons; "on"
+            // is read from the selected trait the view sets.
+            let expected: [String: (Bool, Bool)] = ["voice": (true, true), "photo": (true, true), "video": (true, false), "file": (true, false)]
+            waitFor(any(app, "auto-download-photo-wifi"))
             for (type, values) in expected {
-                XCTAssertEqual(app.buttons["auto-download-\(type)-wifi"].value as? String, values.0, type)
-                XCTAssertEqual(app.buttons["auto-download-\(type)-cellular"].value as? String, values.1, type)
+                XCTAssertEqual(any(app, "auto-download-\(type)-wifi").isSelected, values.0, type)
+                XCTAssertEqual(any(app, "auto-download-\(type)-cellular").isSelected, values.1, type)
             }
             XCTAssertEqual(any(app, "storage-big-file-note").label, "Files over 100 MB always wait for a tap.")
             XCTAssertEqual(any(app, "storage-unknown-note").label, "Media from people you haven’t accepted never downloads by itself.")
             // Changing one keeps it.
-            app.buttons["auto-download-video-cellular"].tap()
-            XCTAssertEqual(app.buttons["auto-download-video-cellular"].value as? String, "On")
-            app.buttons["auto-download-video-cellular"].tap()
+            let videoCellular = any(app, "auto-download-video-cellular")
+            videoCellular.tap()
+            XCTAssertTrue(videoCellular.isSelected)
+            videoCellular.tap()
+            XCTAssertFalse(videoCellular.isSelected)
 
             XCTAssertEqual(any(app, "storage-choices-note").label, "These choices are for this device.")
             let total = any(app, "storage-total")
