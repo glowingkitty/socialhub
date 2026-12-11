@@ -26,5 +26,6 @@
   "hideMap": "Masquer la carte",
   "searchAndFilter": "Rechercher et filtrer",
   "activeFilters": "{count, plural, one {# filtre actif} many {# filtres actifs} other {# filtres actifs}}",
-  "showControls": "Afficher les commandes"
+  "showControls": "Afficher les commandes",
+  "backTo": "Retour à {label}"
 }

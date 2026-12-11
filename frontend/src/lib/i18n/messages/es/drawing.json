@@ -1,0 +1,19 @@
+{
+  "tools": "Herramientas de dibujo",
+  "canvas": "Lienzo de dibujo",
+  "pen": "Lápiz",
+  "eraser": "Borrador",
+  "undo": "Deshacer dibujo",
+  "redo": "Rehacer dibujo",
+  "shapeCorrection": "Corrección de formas",
+  "colorBlack": "Negro",
+  "colorWhite": "Blanco",
+  "colorRed": "Rojo",
+  "colorYellow": "Amarillo",
+  "colorGreen": "Verde",
+  "colorBlue": "Azul",
+  "sketch": "Boceto",
+  "addSketch": "Añadir boceto",
+  "saveFailed": "No se pudo guardar el boceto.",
+  "unavailable": "Aquí no se puede dibujar."
+}

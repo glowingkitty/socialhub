@@ -97,5 +97,21 @@
   "navContact": "Contact",
   "dummy": "Exemple",
   "writePost": "Écrire une publication",
-  "startChat": "Démarrer une discussion"
+  "startChat": "Démarrer une discussion",
+  "offlineFeed": "Tu es hors ligne · ce contenu n’est peut-être pas à jour",
+  "offlineChatSaved": "Tu es hors ligne · messages enregistrés affichés",
+  "offlineChatAsOf": "Tu es hors ligne · messages à jour au {time}",
+  "fillerPost": "Publication d’exemple : les commentaires et le partage sont désactivés. Les « j’aime » restent sur cet appareil.",
+  "fillerEvent": "Événement d’exemple : les réponses sont désactivées.",
+  "fillerSpace": "Lieu d’exemple : l’enregistrement est désactivé.",
+  "fillerProfile": "Profil d’exemple : la mise en relation et les messages sont désactivés.",
+  "loadingPreview": "Chargement de l’aperçu…",
+  "appCouldNotOpen": "Impossible d’ouvrir SocialHub",
+  "reload": "Recharger",
+  "peopleNearbyIn": "Personnes à proximité à {city}",
+  "requests": "Demandes",
+  "newPost": "Nouvelle publication",
+  "newEvent": "Nouvel événement",
+  "newSpace": "Nouvel espace",
+  "newChat": "Nouvelle discussion"
 }

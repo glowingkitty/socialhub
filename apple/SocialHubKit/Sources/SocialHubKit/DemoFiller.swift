@@ -23,10 +23,10 @@ public enum DemoFiller {
 
     /// Web `FILLER_HINT`: the note where an action on filler would be.
     public enum Hint {
-        public static let post = "Dummy post: comments and sharing are off. Likes stay on this device."
-        public static let event = "Dummy event: answers are off."
-        public static let space = "Dummy space: saving is off."
-        public static let profile = "Dummy profile: connecting and messages are off."
+        public static var post: String { L10n.Shell.fillerPost }
+        public static var event: String { L10n.Shell.fillerEvent }
+        public static var space: String { L10n.Shell.fillerSpace }
+        public static var profile: String { L10n.Shell.fillerProfile }
     }
 
     /// The generated population's ids ("example-person-1" …).
@@ -59,7 +59,7 @@ public enum DemoFiller {
     public static func fillerGroups<T>(_ groups: [ListGroup<T>]) -> [ListGroup<T>] {
         groups.map { group in
             var copy = group
-            copy.key = "filler:\(group.key)"
+            copy.key = "filler:\(group.key)" // i18n-ignore: group id
             return copy
         }
     }

@@ -21,5 +21,12 @@
   "filterAddContact": "Rarely shown: the filter panel's name on the Add contact screen",
   "sort": "Heading of the sort options",
   "navContact": "Compact menu item: add a contact (after a + sign)",
-  "dummy": "Small tag on demo filler content that isn’t real"
+  "dummy": "Small tag on demo filler content that isn’t real",
+  "offlineFeed": "Offline banner above posts, events and spaces",
+  "offlineChatSaved": "Offline banner in a chat",
+  "offlineChatAsOf": "time is a clock time (02:31) or a date and time (7 Dec, 02:31)",
+  "fillerPost": "Note on demo filler content that isn’t real (tag 'Dummy')",
+  "appCouldNotOpen": "Heading when the app crashed while rendering",
+  "peopleNearbyIn": "Watch People heading; city is a place name",
+  "requests": "Watch action: connection request cards"
 }

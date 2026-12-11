@@ -1,0 +1,19 @@
+{
+  "tools": "Zeichenwerkzeuge",
+  "canvas": "Zeichenfläche",
+  "pen": "Stift",
+  "eraser": "Radierer",
+  "undo": "Zeichnen rückgängig machen",
+  "redo": "Zeichnen wiederholen",
+  "shapeCorrection": "Formkorrektur",
+  "colorBlack": "Schwarz",
+  "colorWhite": "Weiß",
+  "colorRed": "Rot",
+  "colorYellow": "Gelb",
+  "colorGreen": "Grün",
+  "colorBlue": "Blau",
+  "sketch": "Skizze",
+  "addSketch": "Skizze hinzufügen",
+  "saveFailed": "Die Skizze konnte nicht gespeichert werden.",
+  "unavailable": "Zeichnen ist hier nicht verfügbar."
+}

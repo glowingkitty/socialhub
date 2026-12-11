@@ -1,0 +1,11 @@
+{
+  "repost": "Republier",
+  "quote": "Citer",
+  "closeRepost": "Fermer la republication",
+  "closeQuote": "Fermer la citation",
+  "sendFailed": "Impossible d’envoyer à {names}. Réessaie.",
+  "sentTo": "Envoyé à {names}.",
+  "recent": "Contacts et groupes récents",
+  "groupLabel": "{title}, groupe",
+  "sending": "Envoi…"
+}

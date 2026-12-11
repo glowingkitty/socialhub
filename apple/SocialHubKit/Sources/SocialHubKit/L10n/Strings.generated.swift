@@ -13,6 +13,8 @@ extension L10n {
         public static func activeFilters(count: Int) -> String { L10n.plural("a11y.activeFilters", count: count, english: L10n.Forms(one: "%1$lld active filter", other: "%1$lld active filters"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Add contact
         public static var addContact: String { L10n.string("a11y.addContact", "Add contact") }
+        /// Back to {label}
+        public static func backTo(label: String) -> String { L10n.format("a11y.backTo", "Back to %1$@", [L10n.Arg.string(label)]) }
         /// Chat details
         public static var chatDetails: String { L10n.string("a11y.chatDetails", "Chat details") }
         /// Close new item
@@ -142,6 +144,43 @@ extension L10n {
         public static var yes: String { L10n.string("common.yes", "Yes") }
     }
 
+    public enum Drawing {
+        /// Add sketch
+        public static var addSketch: String { L10n.string("drawing.addSketch", "Add sketch") }
+        /// Drawing canvas
+        public static var canvas: String { L10n.string("drawing.canvas", "Drawing canvas") }
+        /// Black
+        public static var colorBlack: String { L10n.string("drawing.colorBlack", "Black") }
+        /// Blue
+        public static var colorBlue: String { L10n.string("drawing.colorBlue", "Blue") }
+        /// Green
+        public static var colorGreen: String { L10n.string("drawing.colorGreen", "Green") }
+        /// Red
+        public static var colorRed: String { L10n.string("drawing.colorRed", "Red") }
+        /// White
+        public static var colorWhite: String { L10n.string("drawing.colorWhite", "White") }
+        /// Yellow
+        public static var colorYellow: String { L10n.string("drawing.colorYellow", "Yellow") }
+        /// Eraser
+        public static var eraser: String { L10n.string("drawing.eraser", "Eraser") }
+        /// Pen
+        public static var pen: String { L10n.string("drawing.pen", "Pen") }
+        /// Redo drawing
+        public static var redo: String { L10n.string("drawing.redo", "Redo drawing") }
+        /// Couldn’t save the sketch.
+        public static var saveFailed: String { L10n.string("drawing.saveFailed", "Couldn’t save the sketch.") }
+        /// Shape correction
+        public static var shapeCorrection: String { L10n.string("drawing.shapeCorrection", "Shape correction") }
+        /// Sketch
+        public static var sketch: String { L10n.string("drawing.sketch", "Sketch") }
+        /// Drawing tools
+        public static var tools: String { L10n.string("drawing.tools", "Drawing tools") }
+        /// Drawing isn’t available here.
+        public static var unavailable: String { L10n.string("drawing.unavailable", "Drawing isn’t available here.") }
+        /// Undo drawing
+        public static var undo: String { L10n.string("drawing.undo", "Undo drawing") }
+    }
+
     public enum Language {
         /// Changes the app’s menus and buttons. Posts and chats stay as people wrote them.
         public static var hint: String { L10n.string("language.hint", "Changes the app’s menus and buttons. Posts and chats stay as people wrote them.") }
@@ -178,6 +217,25 @@ extension L10n {
         public static var transferring: String { L10n.string("mediaSync.transferring", "Transferring chats and media from your other device") }
         /// Transferring chats and media from your other device · {percent} %
         public static func transferringPercent(percent: String) -> String { L10n.format("mediaSync.transferringPercent", "Transferring chats and media from your other device · %1$@ %%", [L10n.Arg.string(percent)]) }
+    }
+
+    public enum Misc {
+        /// {name} connected with you
+        public static func connectedWithYou(name: String) -> String { L10n.format("misc.connectedWithYou", "%1$@ connected with you", [L10n.Arg.string(name)]) }
+        /// This device is still being added to this chat. Your message is sent by itself as soon as it’s added.
+        public static var enrolmentWait: String { L10n.string("misc.enrolmentWait", "This device is still being added to this chat. Your message is sent by itself as soon as it’s added.") }
+        /// File: {name}
+        public static func fileLine(name: String) -> String { L10n.format("misc.fileLine", "File: %1$@", [L10n.Arg.string(name)]) }
+        /// {name} in {group}
+        public static func inGroup(name: String, group: String) -> String { L10n.format("misc.inGroup", "%1$@ in %2$@", [L10n.Arg.string(name), L10n.Arg.string(group)]) }
+        /// Just now
+        public static var justNow: String { L10n.string("misc.justNow", "Just now") }
+        /// Couldn’t send the message.
+        public static var messageSendFailed: String { L10n.string("misc.messageSendFailed", "Couldn’t send the message.") }
+        /// Someone {id}
+        public static func someoneId(id: String) -> String { L10n.format("misc.someoneId", "Someone %1$@", [L10n.Arg.string(id)]) }
+        /// {text} File: {name}
+        public static func textWithFile(text: String, name: String) -> String { L10n.format("misc.textWithFile", "%1$@\nFile: %2$@", [L10n.Arg.string(text), L10n.Arg.string(name)]) }
     }
 
     public enum Settings {
@@ -555,6 +613,27 @@ extension L10n {
         public static var wrongPin: String { L10n.string("settings.wrongPin", "Wrong PIN. Try again.") }
     }
 
+    public enum Sharing {
+        /// Close quote
+        public static var closeQuote: String { L10n.string("sharing.closeQuote", "Close quote") }
+        /// Close repost
+        public static var closeRepost: String { L10n.string("sharing.closeRepost", "Close repost") }
+        /// {title}, group
+        public static func groupLabel(title: String) -> String { L10n.format("sharing.groupLabel", "%1$@, group", [L10n.Arg.string(title)]) }
+        /// Quote
+        public static var quote: String { L10n.string("sharing.quote", "Quote") }
+        /// Recent contacts and groups
+        public static var recent: String { L10n.string("sharing.recent", "Recent contacts and groups") }
+        /// Repost
+        public static var repost: String { L10n.string("sharing.repost", "Repost") }
+        /// Couldn’t send to {names}. Try again.
+        public static func sendFailed(names: String) -> String { L10n.format("sharing.sendFailed", "Couldn’t send to %1$@. Try again.", [L10n.Arg.string(names)]) }
+        /// Sending…
+        public static var sending: String { L10n.string("sharing.sending", "Sending…") }
+        /// Sent to {names}.
+        public static func sentTo(names: String) -> String { L10n.format("sharing.sentTo", "Sent to %1$@.", [L10n.Arg.string(names)]) }
+    }
+
     public enum Shell {
         /// Add event
         public static var addEvent: String { L10n.string("shell.addEvent", "Add event") }
@@ -562,6 +641,8 @@ extension L10n {
         public static var addSpace: String { L10n.string("shell.addSpace", "Add space") }
         /// Added only to this browser demo.
         public static var addedDemoOnly: String { L10n.string("shell.addedDemoOnly", "Added only to this browser demo.") }
+        /// SocialHub couldn’t open
+        public static var appCouldNotOpen: String { L10n.string("shell.appCouldNotOpen", "SocialHub couldn’t open") }
         /// Around the world
         public static var aroundTheWorld: String { L10n.string("shell.aroundTheWorld", "Around the world") }
         /// Category
@@ -608,6 +689,14 @@ extension L10n {
         public static var eventsAround: String { L10n.string("shell.eventsAround", "Events around") }
         /// Events nearby
         public static var eventsNearby: String { L10n.string("shell.eventsNearby", "Events nearby") }
+        /// Dummy event: answers are off.
+        public static var fillerEvent: String { L10n.string("shell.fillerEvent", "Dummy event: answers are off.") }
+        /// Dummy post: comments and sharing are off. Likes stay on this device.
+        public static var fillerPost: String { L10n.string("shell.fillerPost", "Dummy post: comments and sharing are off. Likes stay on this device.") }
+        /// Dummy profile: connecting and messages are off.
+        public static var fillerProfile: String { L10n.string("shell.fillerProfile", "Dummy profile: connecting and messages are off.") }
+        /// Dummy space: saving is off.
+        public static var fillerSpace: String { L10n.string("shell.fillerSpace", "Dummy space: saving is off.") }
         /// Filter add_contact
         public static var filterAddContact: String { L10n.string("shell.filterAddContact", "Filter add_contact") }
         /// Filter chats
@@ -644,6 +733,8 @@ extension L10n {
         public static var kindSpace: String { L10n.string("shell.kindSpace", "Space") }
         /// Later
         public static var later: String { L10n.string("shell.later", "Later") }
+        /// Loading preview…
+        public static var loadingPreview: String { L10n.string("shell.loadingPreview", "Loading preview…") }
         /// Posts saved on this device couldn’t be loaded.
         public static var localPostsLoadFailed: String { L10n.string("shell.localPostsLoadFailed", "Posts saved on this device couldn’t be loaded.") }
         /// Location
@@ -654,10 +745,18 @@ extension L10n {
         public static var metNearby: String { L10n.string("shell.metNearby", "People you've met nearby") }
         /// Contact
         public static var navContact: String { L10n.string("shell.navContact", "Contact") }
+        /// New chat
+        public static var newChat: String { L10n.string("shell.newChat", "New chat") }
+        /// New event
+        public static var newEvent: String { L10n.string("shell.newEvent", "New event") }
         /// A new invitation to get together. Created in this browser demo.
         public static var newEventDescription: String { L10n.string("shell.newEventDescription", "A new invitation to get together. Created in this browser demo.") }
         /// Make a plan. Invite your people.
         public static var newEventTitle: String { L10n.string("shell.newEventTitle", "Make a plan. Invite your people.") }
+        /// New post
+        public static var newPost: String { L10n.string("shell.newPost", "New post") }
+        /// New space
+        public static var newSpace: String { L10n.string("shell.newSpace", "New space") }
         /// A new place for people to meet. Created in this browser demo.
         public static var newSpaceDescription: String { L10n.string("shell.newSpaceDescription", "A new place for people to meet. Created in this browser demo.") }
         /// A new place to connect.
@@ -666,10 +765,18 @@ extension L10n {
         public static var nextWeek: String { L10n.string("shell.nextWeek", "Next week") }
         /// No results
         public static var noResults: String { L10n.string("shell.noResults", "No results") }
+        /// You’re offline · showing messages as of {time}
+        public static func offlineChatAsOf(time: String) -> String { L10n.format("shell.offlineChatAsOf", "You’re offline · showing messages as of %1$@", [L10n.Arg.string(time)]) }
+        /// You’re offline · showing saved messages
+        public static var offlineChatSaved: String { L10n.string("shell.offlineChatSaved", "You’re offline · showing saved messages") }
+        /// You’re offline · this may be out of date
+        public static var offlineFeed: String { L10n.string("shell.offlineFeed", "You’re offline · this may be out of date") }
         /// People around
         public static var peopleAround: String { L10n.string("shell.peopleAround", "People around") }
         /// People nearby
         public static var peopleNearby: String { L10n.string("shell.peopleNearby", "People nearby") }
+        /// People nearby in {city}
+        public static func peopleNearbyIn(city: String) -> String { L10n.format("shell.peopleNearbyIn", "People nearby in %1$@", [L10n.Arg.string(city)]) }
         /// Posts around
         public static var postsAround: String { L10n.string("shell.postsAround", "Posts around") }
         /// Posts from close friends around
@@ -684,6 +791,10 @@ extension L10n {
         public static var postsNearby: String { L10n.string("shell.postsNearby", "Posts nearby") }
         /// This profile isn’t available.
         public static var profileUnavailable: String { L10n.string("shell.profileUnavailable", "This profile isn’t available.") }
+        /// Reload
+        public static var reload: String { L10n.string("shell.reload", "Reload") }
+        /// Requests
+        public static var requests: String { L10n.string("shell.requests", "Requests") }
         /// Reset filters
         public static var resetFilters: String { L10n.string("shell.resetFilters", "Reset filters") }
         /// {count, plural, one {# result} other {# results}}

@@ -97,5 +97,21 @@
   "navContact": "Contacto",
   "dummy": "Ejemplo",
   "writePost": "Escribir una publicación",
-  "startChat": "Iniciar un chat"
+  "startChat": "Iniciar un chat",
+  "offlineFeed": "Estás sin conexión · puede que esto no esté actualizado",
+  "offlineChatSaved": "Estás sin conexión · mostrando mensajes guardados",
+  "offlineChatAsOf": "Estás sin conexión · mostrando mensajes de las {time}",
+  "fillerPost": "Publicación de ejemplo: los comentarios y compartir están desactivados. Los «me gusta» se quedan en este dispositivo.",
+  "fillerEvent": "Evento de ejemplo: las respuestas están desactivadas.",
+  "fillerSpace": "Espacio de ejemplo: guardar está desactivado.",
+  "fillerProfile": "Perfil de ejemplo: conectar y los mensajes están desactivados.",
+  "loadingPreview": "Cargando vista previa…",
+  "appCouldNotOpen": "No se pudo abrir SocialHub",
+  "reload": "Recargar",
+  "peopleNearbyIn": "Personas cerca en {city}",
+  "requests": "Solicitudes",
+  "newPost": "Nueva publicación",
+  "newEvent": "Nuevo evento",
+  "newSpace": "Nuevo espacio",
+  "newChat": "Nuevo chat"
 }

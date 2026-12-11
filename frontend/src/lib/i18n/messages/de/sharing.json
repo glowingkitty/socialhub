@@ -1,0 +1,11 @@
+{
+  "repost": "Reposten",
+  "quote": "Zitieren",
+  "closeRepost": "Reposten schließen",
+  "closeQuote": "Zitieren schließen",
+  "sendFailed": "Senden an {names} hat nicht geklappt. Versuch es noch mal.",
+  "sentTo": "An {names} gesendet.",
+  "recent": "Letzte Kontakte und Gruppen",
+  "groupLabel": "{title}, Gruppe",
+  "sending": "Wird gesendet…"
+}

@@ -265,7 +265,7 @@ struct Breadcrumb: View {
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("Back to \(title)")
+        .accessibilityLabel(L10n.A11y.backTo(label: title))
         .accessibilityIdentifier(identifier)
     }
 }

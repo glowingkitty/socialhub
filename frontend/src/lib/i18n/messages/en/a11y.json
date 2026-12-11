@@ -26,5 +26,6 @@
   "hideMap": "Hide map",
   "searchAndFilter": "Search and filter",
   "activeFilters": "{count, plural, one {# active filter} other {# active filters}}",
-  "showControls": "Show controls"
+  "showControls": "Show controls",
+  "backTo": "Back to {label}"
 }

@@ -1,0 +1,19 @@
+{
+  "tools": "Outils de dessin",
+  "canvas": "Zone de dessin",
+  "pen": "Stylo",
+  "eraser": "Gomme",
+  "undo": "Annuler le dessin",
+  "redo": "Rétablir le dessin",
+  "shapeCorrection": "Correction des formes",
+  "colorBlack": "Noir",
+  "colorWhite": "Blanc",
+  "colorRed": "Rouge",
+  "colorYellow": "Jaune",
+  "colorGreen": "Vert",
+  "colorBlue": "Bleu",
+  "sketch": "Croquis",
+  "addSketch": "Ajouter le croquis",
+  "saveFailed": "Impossible d’enregistrer le croquis.",
+  "unavailable": "Le dessin n’est pas disponible ici."
+}

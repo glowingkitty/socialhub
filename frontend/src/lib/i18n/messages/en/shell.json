@@ -97,5 +97,21 @@
   "navContact": "Contact",
   "dummy": "Dummy",
   "writePost": "Write a post",
-  "startChat": "Start a chat"
+  "startChat": "Start a chat",
+  "offlineFeed": "You’re offline · this may be out of date",
+  "offlineChatSaved": "You’re offline · showing saved messages",
+  "offlineChatAsOf": "You’re offline · showing messages as of {time}",
+  "fillerPost": "Dummy post: comments and sharing are off. Likes stay on this device.",
+  "fillerEvent": "Dummy event: answers are off.",
+  "fillerSpace": "Dummy space: saving is off.",
+  "fillerProfile": "Dummy profile: connecting and messages are off.",
+  "loadingPreview": "Loading preview…",
+  "appCouldNotOpen": "SocialHub couldn’t open",
+  "reload": "Reload",
+  "peopleNearbyIn": "People nearby in {city}",
+  "requests": "Requests",
+  "newPost": "New post",
+  "newEvent": "New event",
+  "newSpace": "New space",
+  "newChat": "New chat"
 }

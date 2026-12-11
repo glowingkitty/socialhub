@@ -50,23 +50,28 @@ public enum PushTestView: Equatable, Sendable {
 }
 
 public enum PushTest {
-    static let names = ["ios": "iPhone or iPad", "macos": "Mac", "web": "Browser"]
+    static func name(_ platform: String) -> String? {
+        switch platform {
+        case "ios": L10n.Notifications.deviceIos
+        case "macos": L10n.Notifications.deviceMac
+        case "web": L10n.Notifications.deviceWeb
+        default: nil
+        }
+    }
 
     /// "This iPhone", "This iPad" or "This Mac" for the device that asked (web: "This browser").
     public static func deviceLabel(_ device: PushTestDevice, here: String) -> String {
         if device.thisDevice { return here }
-        return names[device.platform] ?? device.platform
+        return name(device.platform) ?? device.platform
     }
 
     public static func deviceStatus(_ device: PushTestDevice) -> String {
-        if device.ok { return "Sent. It should appear in a few seconds." }
-        if device.reason == "server_not_configured" { return "Not sent: Apple notifications aren’t set up on the server yet." }
-        if device.removed {
-            return "Not sent: this device’s registration was out of date and was removed. Open SocialHub on it to register again."
-        }
-        let why = device.reason ?? (device.status.map { "error \($0)" } ?? "no answer")
-        let streak = device.failures > 1 ? " (failed \(device.failures) times in a row)" : ""
-        return "Not sent: \(why)\(streak)."
+        if device.ok { return L10n.Notifications.testSent }
+        if device.reason == "server_not_configured" { return L10n.Notifications.testNotConfigured }
+        if device.removed { return L10n.Notifications.testRemoved }
+        let why = device.reason ?? (device.status.map { L10n.Notifications.testErrorStatus(status: "\($0)") } ?? L10n.Notifications.testNoAnswer)
+        return device.failures > 1 ? L10n.Notifications.testNotSentStreak(count: device.failures, reason: why)
+            : L10n.Notifications.testNotSent(reason: why)
     }
 
     /// The list for a server answer, and a note when there is nothing to list or the server
@@ -75,10 +80,10 @@ public enum PushTest {
         let devices = (result["devices"].array ?? []).map(PushTestDevice.init)
         let lines = devices.map { PushTestLine(label: deviceLabel($0, here: here), status: deviceStatus($0), ok: $0.ok) }
         if lines.isEmpty {
-            return (lines, "No device gets notifications for this account yet. Allow notifications on a device first.")
+            return (lines, L10n.Notifications.testNoDevices)
         }
         if result["apns_configured"].bool == false, devices.contains(where: { $0.channel == "apns" }) {
-            return (lines, "Apple devices are registered, but the server can’t reach them yet.")
+            return (lines, L10n.Notifications.testApnsUnreachable)
         }
         return (lines, nil)
     }
@@ -87,8 +92,8 @@ public enum PushTest {
     public static func errorMessage(_ error: Error) -> String {
         let text = String(describing: error)
         return text.contains("limited") || text.contains("429")
-            ? "Too many tests. Try again in a minute."
-            : "Couldn’t send the test notification."
+            ? L10n.Notifications.testTooMany
+            : L10n.Notifications.testSendFailed
     }
 }
 

@@ -1,0 +1,10 @@
+{
+  "fileLine": "Fichier : {name}",
+  "textWithFile": "{text}\nFichier : {name}",
+  "someoneId": "Quelqu’un {id}",
+  "inGroup": "{name} dans {group}",
+  "connectedWithYou": "{name} est maintenant en contact avec toi",
+  "enrolmentWait": "Cet appareil est encore en cours d’ajout à cette discussion. Ton message sera envoyé automatiquement dès qu’il sera ajouté.",
+  "messageSendFailed": "Impossible d’envoyer le message.",
+  "justNow": "À l’instant"
+}

@@ -26,5 +26,6 @@
   "hideMap": "Ocultar mapa",
   "searchAndFilter": "Buscar y filtrar",
   "activeFilters": "{count, plural, one {# filtro activo} many {# filtros activos} other {# filtros activos}}",
-  "showControls": "Mostrar controles"
+  "showControls": "Mostrar controles",
+  "backTo": "Volver a {label}"
 }

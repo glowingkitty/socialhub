@@ -112,7 +112,7 @@ extension LiveSession {
             return
         } catch {
             guard pendingSends.contains(where: { $0.message.id == id }) else { return }
-            setUpload(id, MessageUpload(phase: .failed, error: CoreErrors.message(error, fallback: "Couldn’t send the message.")))
+            setUpload(id, MessageUpload(phase: .failed, error: CoreErrors.message(error, fallback: L10n.Misc.messageSendFailed)))
             throw error
         }
         // Unless a refresh already brought the server's copy.

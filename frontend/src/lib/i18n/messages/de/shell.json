@@ -97,5 +97,21 @@
   "navContact": "Kontakt",
   "dummy": "Dummy",
   "writePost": "Beitrag schreiben",
-  "startChat": "Chat starten"
+  "startChat": "Chat starten",
+  "offlineFeed": "Du bist offline · das ist vielleicht nicht aktuell",
+  "offlineChatSaved": "Du bist offline · gespeicherte Nachrichten",
+  "offlineChatAsOf": "Du bist offline · Nachrichten mit Stand {time}",
+  "fillerPost": "Beispielbeitrag: Kommentieren und Teilen sind aus. Likes bleiben auf diesem Gerät.",
+  "fillerEvent": "Beispiel-Event: Antworten sind aus.",
+  "fillerSpace": "Beispiel-Space: Speichern ist aus.",
+  "fillerProfile": "Beispielprofil: Verbinden und Nachrichten sind aus.",
+  "loadingPreview": "Vorschau wird geladen…",
+  "appCouldNotOpen": "SocialHub konnte nicht geöffnet werden",
+  "reload": "Neu laden",
+  "peopleNearbyIn": "Leute in der Nähe in {city}",
+  "requests": "Anfragen",
+  "newPost": "Neuer Beitrag",
+  "newEvent": "Neues Event",
+  "newSpace": "Neuer Space",
+  "newChat": "Neuer Chat"
 }

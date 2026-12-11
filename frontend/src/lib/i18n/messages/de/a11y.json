@@ -26,5 +26,6 @@
   "hideMap": "Karte ausblenden",
   "searchAndFilter": "Suchen und filtern",
   "activeFilters": "{count, plural, one {# aktiver Filter} other {# aktive Filter}}",
-  "showControls": "Bedienelemente zeigen"
+  "showControls": "Bedienelemente zeigen",
+  "backTo": "Zurück zu {label}"
 }

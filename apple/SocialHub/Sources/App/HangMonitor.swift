@@ -38,6 +38,6 @@ enum HangMonitor {
         let duration = (now - start) * 1000
         guard duration > 50 else { return }
         let epoch = (start + kCFAbsoluteTimeIntervalSince1970) * 1000
-        try? log?.write(contentsOf: Data(String(format: "%.0f %.0f\n", epoch, duration).utf8))
+        try? log?.write(contentsOf: Data(String(format: "%.0f %.0f\n", epoch, duration) /* i18n-ignore: log line */.utf8))
     }
 }
