@@ -31,7 +31,7 @@ test("recorded post audio survives reload and is published through the encrypted
   await page.getByRole("menuitem", { name: "Record audio clip" }).click();
   const recorder = page.getByRole("dialog", { name: "Record audio clip" });
   await recorder.getByRole("button", { name: "Start recording" }).click();
-  await expect(recorder).toContainText("0:01");
+  await expect(recorder).toContainText("0:02");
   await recorder.getByRole("button", { name: "Stop recording" }).click();
   const transcript = composer.getByRole("textbox", { name: "Transcript" });
   await expect(transcript).toHaveValue("The seedlings are ready.");
