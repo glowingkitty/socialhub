@@ -24,6 +24,38 @@ would count toward the amount shown before download. Title's pinned folder has a
 of runtime files. [Gemma release history](https://gemma.ai/models/releases/) and
 [Qwen model card](https://huggingface.co/Qwen/Qwen3.5-0.8B).
 
+## Linux pre-screen
+
+One deterministic response per case in E2B with `llama.cpp b12812`, six CPU threads,
+a 4,096-token context and a 150-token output cap. The models ran locally in the sandbox.
+The set used the first four English and first four German Parakeet outputs from the
+[STT comparison](speech-to-text-models.md), plus two original scripted voice memos of 739
+and 698 words. The clips check grounding on real STT errors. The memos test multi-topic
+coverage, dates, negation, requests and deadlines near the end. Manual review checked
+factual grounding, the four-bullet limit, source language and which topics were retained.
+
+| Pinned GGUF | Download | English memo | German memo | Highest server RSS | Quality on the memos |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [Gemma 4 E2B IT QAT Q4_0](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/tree/675cff42a74c774d6cb76f76d8eacb49b48c9b93) | 3.35 GB | 9.68 s | 11.76 s | 4.42 GiB | Four grounded bullets in both languages. Missed the English key-return deadline. Captured the German one, with a short lead-in before the bullets. |
+| [Qwen3.5 0.8B Q4_K_M](https://huggingface.co/bartowski/Qwen_Qwen3.5-0.8B-GGUF/tree/f36b1ea49a332ede8fe5f389bbf5b3575ef71f48) | 580 MB | 6.66 s | 6.42 s | 1.31 GiB | Misassigned an English volunteer's role. Invented the German calendar date and changed 18:30 to 19:00. Both answers reached the output cap. |
+| [Liquid AI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/tree/657e078c94084481950a2d555a941481f715536b) | 219 MB | 2.01 s | 2.95 s | 0.51 GiB | Changed the English key-return deadline to noon and implied the German invitation would include phone numbers. Exceeded four bullets in both languages. |
+| Desert Ant Title v0.1.0 | ≈294 MB of model files | — | — | — | The published Apple SDK could not be exercised in the allowed Simulator setup. |
+
+Short inputs exposed the same quality risks. LFM introduced dates and circumstances absent
+from the transcript. Qwen added implications and repeated facts. Gemma generally stayed closer
+to the source, though one short German result added a violence detail absent from the source.
+Gemma was the strongest of the measured models. Its download and Linux footprint make it a
+poor default without hardware evidence. None of these runs qualifies a model for the app.
+
+RSS is the Linux server process high-water mark with all ten cases in one process. End-to-end
+generation time starts immediately before the loopback request and includes prompt processing
+and decoding. The memos are roughly five to six minutes at a conversational pace. An iPhone
+benchmark still needs longer, coherent 10+ minute German and English cases alongside the STT
+clips. The original weights, prompts, and runtime used on iPhone may yield different results.
+
+- Gemma and Qwen: `E2B shell passed a03000014eac 2m19s`.
+- Liquid AI: `E2B shell passed a03000014eac 0m37s`.
+
 ## Target and privacy gates
 
 - An iPhone 13 Pro Simulator profile reproduces screen and OS behavior. Simulator performance
@@ -49,5 +81,9 @@ of runtime files. [Gemma release history](https://gemma.ai/models/releases/) and
   license fields and model-download destinations accepted. Repeat inference after installation
   with external egress denied and verify that it still works. A capture showing only TLS
   destinations does not establish which fields were sent.
-- No offline fallback has been selected. Finish the target comparison before offering
-  a model download. Keep Web and server outside the feature.
+- No offline fallback has been selected. The remaining decision is whether to authorize a
+  one-off iPhone 13 Pro benchmark for the published Title SDK and the smallest credible
+  alternatives. This would test quality on the same inputs, cold and warm latency, peak memory,
+  and the licence network traffic. After selection, finish the explicit sized download, Wi-Fi-only
+  default and Settings → Storage removal. No fallback is bundled or offered in the Apple
+  Intelligence implementation.
