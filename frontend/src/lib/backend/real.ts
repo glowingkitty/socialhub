@@ -301,6 +301,7 @@ const interests: NonNullable<Backend["interests"]> = {
 type ImageStatus = {
   public: { version: number; ai: boolean; ai_generated?: number | null; sizes?: number } | null;
   private: boolean;
+  private_revision?: string | null;
   /** Profile verification of the private image this device shows (the core checks the hash). */
   verified?: { verified_at: number; expires_at: number } | null;
   /** Sizes of each picture: 3, or 2 for one saved before the three sizes (null: none). */
@@ -391,7 +392,7 @@ function refreshPeerImages(): Promise<void> {
         const status = await core<ImageStatus>("profile_image_status", { person: id });
         if (generation !== peerImageGeneration) return;
         const kind: ProfileImageKind | null = status.private ? "private" : status.public ? "public" : null;
-        const version = kind === "private" ? privateImageVersions[id] : status.public?.version;
+        const version = kind === "private" ? status.private_revision ?? privateImageVersions[id] : status.public?.version;
         const key = `${kind}:${version ?? ""}`;
         let entry = known;
         if (!known || known.key !== key || (kind === "private" && !version && Date.now() - known.at > PEER_IMAGE_MS)) {
@@ -602,10 +603,12 @@ function saveFeedSoon() {
     const avatars: NonNullable<FeedSnapshot["avatars"]> = {};
     for (const id of authors) {
       const person = demo.people.find((person) => person.id === personId(id));
-      const bytes = await thumbnail(person?.avatar);
+      const avatar = person?.avatar;
+      const bytes = await thumbnail(avatar);
       if (!bytes || bytes.byteLength > FEED_AVATAR_LIMIT) continue;
       const peer = peerImages.get(id);
-      const key = peer?.url === person?.avatar ? peer?.key : undefined;
+      if (person?.avatar !== avatar) continue;
+      const key = peer?.url === avatar ? peer?.key : undefined;
       avatars[id] = { bytes, ai: !!person?.avatarAi, key };
     }
     return session.phase === "signed_in" && session.status?.account?.id === account ? { ...snapshot, avatars } : null;

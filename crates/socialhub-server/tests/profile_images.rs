@@ -130,7 +130,12 @@ fn public_and_private_images_are_checked_stored_and_shared() {
     let started = std::time::Instant::now();
     let http_before = bob.transport.http_time;
     let requests_before = bob.transport.requests;
-    assert_eq!(bob.profile_image_status(&me).unwrap()["private"], true);
+    let status = bob.profile_image_status(&me).unwrap();
+    assert_eq!(status["private"], true);
+    assert_eq!(
+        status["private_revision"],
+        bob.peer_private_image_versions()[&me]
+    );
     assert_eq!(bob.profile_image(&me, "private", "thumb").unwrap(), t);
     let total = started.elapsed();
     let http = bob.transport.http_time - http_before;
