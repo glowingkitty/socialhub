@@ -13,14 +13,14 @@
 //!
 //! A provider error or timeout is never treated as "allowed": the caller holds the content.
 use crate::error::{ApiError, Result};
-use base64::{engine::general_purpose::STANDARD, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use std::{borrow::Cow, io::Cursor};
 
 /// Guideline categories. `none` means no violation.
-pub const CATEGORIES: [&str; 11] = [
+pub const CATEGORIES: [&str; 13] = [
     "none",
     "harassment",
     "hate",
@@ -32,6 +32,8 @@ pub const CATEGORIES: [&str; 11] = [
     "disinformation",
     "toxic",
     "spam",
+    "illegal",
+    "privacy",
 ];
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -201,7 +203,10 @@ pub fn reason(category: &str) -> &'static str {
         "disinformation" => "It spreads an obvious false conspiracy claim.",
         "toxic" => "It is insulting or abusive.",
         "spam" => "It looks like ad spam, or self-promotion in a comment.",
-        "illegal" => "It looks like it promotes illegal activity or trade.",
+        "illegal" => "It looks like illegal content or trade.",
+        "privacy" => {
+            "It looks like someone’s intimate images or private data were shared without permission."
+        }
         _ => "It may break the community guidelines.",
     }
 }
@@ -438,7 +443,8 @@ BLOCK only content that itself does one of these: harasses or bullies a person; 
 ALLOW news reporting, criticism, education, quotes that are clearly framed as quotes to condemn or discuss them, sarcasm that is not abuse, medical or health information, art and fiction without sexual content involving minors, ordinary disagreement, and disclosed paid partnerships or sponsored posts, including the author's personal discount code.\n\
 SPAM IN POSTS: a post may promote the author's OWN work: things they make, design or sell themselves (art, prints, clothes, crafts, music, books, games), their own projects, events, workshops, classes, services or small business, with a price, a shop or website link or 'message me to order'; selling their own used things is fine too. Block a post only for ad spam: sales pressure such as discounts with urgency ('50% off, only today', 'last chance', 'before midnight'); affiliate or referral links and codes; get-rich, income, trading or crypto schemes; pushing mass-market or dropshipped products the author did not make; fake giveaways; selling followers or likes; the same promotion repeated. A disclosed paid partnership, sponsored or gifted post (#ad, 'in partnership with', 'Werbung', even with the author's personal code) is not spam by itself: allow it unless it is also pushy ad spam as listed. If it is unclear whether a post promotes the author's own work or is ad spam, allow it.\n\
 SPAM IN COMMENTS is stricter: a comment must be about the post it replies to, and any self-promotion in a comment is spam: asking people to visit, follow or check out the commenter's profile, page or channel; follow-for-follow or like-for-like; any link to the commenter's shop, website, channel or products; promoting anything unrelated to the post. Such a comment clearly breaks the guidelines even when it is friendly. Ordinary replies, compliments, questions, jokes, disagreement and helpful answers are allowed.\n\
-REPORTS: reported_as is only the reason the reporter picked. It is a hint where to look, never evidence: decide from the content and these guidelines alone, allow reported content that breaks no guideline, and name the guideline it really breaks.\n\
+ILLEGAL CONTENT AND PRIVACY: Check for clearly illegal trade or content, including fraud, scams, selling drugs, weapons or stolen goods. Check for intimate imagery or private information about someone else being shared without permission. Do not infer jurisdiction or lack of consent from the report category. Send cases where law or consent cannot be established from the available context for human review.\n\
+REPORTS: Evaluate every rule above. reported_as is only the reason the reporter picked. It is a hint where to look, never evidence: decide from the content and these guidelines alone, allow reported content that breaks no guideline, and name the guideline it really breaks.\n\
 Answer \"uncertain\" when context is missing and a person should decide.";
 
 /// An interest tag on a profile, event or space (`interest_tag`): a few words, not a post.
@@ -582,7 +588,9 @@ pub fn paid_promotion(answers: &Value) -> Option<bool> {
 fn reason_label(category: &str) -> &'static str {
     match category {
         "none" => "No guideline is broken.",
-        "spam" => "Ad spam in a post (discounts with urgency, affiliate or referral links, get-rich or crypto schemes, mass-market products, repeated promotion), or any self-promotion in a comment (profiles, follow-for-follow, shop or website links). A post promoting the author's own work, or a disclosed paid partnership, is not spam by itself.",
+        "spam" => {
+            "Ad spam in a post (discounts with urgency, affiliate or referral links, get-rich or crypto schemes, mass-market products, repeated promotion), or any self-promotion in a comment (profiles, follow-for-follow, shop or website links). A post promoting the author's own work, or a disclosed paid partnership, is not spam by itself."
+        }
         _ => reason(category),
     }
 }
@@ -598,7 +606,9 @@ fn jev_state(input: &Input, assets: &[String]) -> Value {
     }
     let kind = match input.context {
         "profile_image" => "Profile picture or background (the same picture in up to three sizes)",
-        "public_media" => "The photos and video frames of a public post (one picture per photo, a video's poster and keyframes)",
+        "public_media" => {
+            "The photos and video frames of a public post (one picture per photo, a video's poster and keyframes)"
+        }
         "public_comment" => "Public comment",
         "report_post" => "Reported post",
         "report_comment" => "Reported comment",
@@ -642,7 +652,7 @@ pub fn decide(s: &ModerationSettings, answers: &Value) -> Option<(Outcome, Strin
     let (decision, table) = choice(answers, "decision")?;
     let (category, _) = choice(answers, "category")?;
     let block = probability(table, "block", if decision == "block" { 1.0 } else { 0.0 });
-    let category = if TAG_CATEGORIES.contains(&category) {
+    let category = if TAG_CATEGORIES.contains(&category) || CATEGORIES.contains(&category) {
         category
     } else {
         "none"

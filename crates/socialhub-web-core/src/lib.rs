@@ -2180,6 +2180,14 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| c.report(kind, id, reason, note, evidence.clone()))?
                 }
             }
+            "post_hide" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| c.hide_post(id))?
+            }
+            "post_report_receipt" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| c.post_report_receipt(id))?
+            }
             "post_replies" => {
                 let id = arg(args, "id")?;
                 let mut r = self.authed(|c| c.replies_page(id, args["before"].as_i64(), 50))?;

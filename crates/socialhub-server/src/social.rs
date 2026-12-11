@@ -418,7 +418,7 @@ pub(crate) async fn body(c: &mut PgConnection, p: &Post, reader: &str) -> Result
     // A private event for invited connections: an invite packet for this reader.
     crate::gatherings::invited(c, &p.id, reader).await
 }
-async fn context(c: &mut PgConnection, p: &Post, reader: &str) -> Result<bool> {
+pub(crate) async fn context(c: &mut PgConnection, p: &Post, reader: &str) -> Result<bool> {
     let mut seen = HashSet::new();
     let mut parent = p.parent_id.clone();
     for _ in 0..32 {

@@ -1,8 +1,8 @@
 //! Post management beyond publishing: one person's posts (profile page), deletion, reports
 //! and the content key a report discloses (docs/specs/posting.md).
-use crate::{crypto, purpose, text, timeline::MAX_PAGE, uid, Client, Transport};
-use anyhow::{ensure, Context, Result};
-use serde_json::{json, Value};
+use crate::{Client, Transport, crypto, purpose, text, timeline::MAX_PAGE, uid};
+use anyhow::{Context, Result, ensure};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// What a reporter can report.
@@ -125,7 +125,21 @@ impl<T: Transport> Client<T> {
         }
         self.post_json(
             "/reports",
-            json!({"id":uid(),"target_kind":"post","target_id":post_id,"category":category,"note":note,"evidence":evidence,"hide":hide}),
+            json!({"id":uid(),"target_kind":"post","target_id":post_id,"category":category,"note":note,"evidence":evidence,"hide":hide,"post_revision":record["header"]["revision"].as_i64().unwrap_or(0)}),
+        )
+    }
+
+    /// The caller's report of the current post revision, if any. No content key is disclosed.
+    pub fn post_report_receipt(&mut self, post_id: &str) -> Result<Value> {
+        self.get(&format!("/posts/{post_id}/report"))
+    }
+
+    pub fn hide_post(&mut self, post_id: &str) -> Result<Value> {
+        self.call(
+            "PUT",
+            &format!("/posts/{post_id}/hide"),
+            None,
+            BTreeMap::new(),
         )
     }
 

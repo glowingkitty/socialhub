@@ -9,7 +9,7 @@ import { profileLinkUrl } from "../profile-link";
 import { demoRejected, rejectDemoRequest, restoreDemoRequest } from "../demo-requests";
 import { shortPostLink } from "../post-share-route";
 import { demoShareToken } from "../shared-post";
-import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
+import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoReportReceipt, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
 import type { Backend, VerificationStatus } from "./types";
 import { testProfileBackgrounds, testProfileImages, testProfileMediaEnabled } from "./test-profile-media";
 import type { Comment } from "../types";
@@ -154,6 +154,7 @@ export const fixtureBackend: Backend = {
       return { restricted: false };
     },
     // Demo moderation (lib/demo-moderation.ts): a few fixed phrases stand in for the server's check.
+    async postReportReceipt(target) { return demoReportReceipt(target); },
     async reportPost(target, category, hide = false) {
       await checking();
       const answer = demoReport(target, category);

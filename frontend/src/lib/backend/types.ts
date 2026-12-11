@@ -363,6 +363,8 @@ export interface ReportAnswer {
   category?: string;
   reason?: string;
   message?: string;
+  /** Server timestamp of the reporter's original report. */
+  reported_at?: string;
   /** The same version was checked before: this is that answer (no new check). */
   stored?: boolean;
   hidden?: boolean;
@@ -450,6 +452,7 @@ export interface PostsBackend {
    * Report a post or comment by category and get the answer at once (picking the category is
    * the confirmation). `hide: false` keeps it in this feed; `hide` hides it afterwards.
    */
+  postReportReceipt?: (target: { id: string; revision?: number }) => Promise<ReportAnswer | null>;
   reportPost?: (target: { id: string; parent?: string; text: string; revision?: number }, category: ReportCategory, hide?: boolean) => Promise<ReportAnswer>;
   /** The reporter disagrees: a person looks at the report. */
   requestHumanReview?: (reportId: string, note?: string) => Promise<void>;
