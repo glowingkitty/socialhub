@@ -2328,6 +2328,9 @@ async fn post_edit(
         "edit_rate_limited",
     )
     .await?;
+    if public {
+        crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
+    }
     let stale: Vec<String> = old_refs
         .iter()
         .filter(|r| !d.media_refs.contains(r))
