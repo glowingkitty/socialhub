@@ -1,29 +1,46 @@
-import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview.ts";
+import { documentFiles, svgFile } from "../../tests/fixtures/document-attachments.mjs";
 
 export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
   const log = page.getByRole("log", { name: "Messages" });
-  await page.getByLabel("Choose an attachment").setInputFiles([
-    { name: "Workshop plan.pdf", mimeType: "application/pdf", buffer: Buffer.from(samplePdf()) },
-  ]);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  try {
-    await log.locator(".cf-document-thumb").waitFor({ timeout: 12_000 });
-  } catch (error) {
-    await checkpoint("preview-unavailable");
-    console.error(await log.innerText());
-    throw error;
-  }
-  caption("The attachment shows a first-page preview and the page count.");
+  await log.waitFor();
+  const notification = page.getByRole("button", { name: "Not now", exact: true });
+  if (await notification.isVisible()) await notification.click();
+  await page.getByLabel("Choose an attachment").setInputFiles([...documentFiles, svgFile]);
+  const composer = page.getByRole("dialog", { name: /^Send to/ });
+  await composer.getByRole("img", { name: "Photo preview" }).waitFor();
+  await composer.getByRole("button", { name: "Send", exact: true }).click();
+  await log.locator(".cf-document-thumb").last().waitFor();
+  caption("The PDF, Word and Excel files have previews before the original is opened.");
   await page.waitForTimeout(1400);
   await checkpoint("file-card");
+
+  const viewer = page.getByRole("dialog", { name: "Fullscreen chat media" });
+  const close = viewer.getByRole("button", { name: "Close fullscreen media" });
   await log.getByRole("button", { name: /^Open Workshop plan\.pdf/ }).click();
-  await page.getByRole("img", { name: "Workshop plan.pdf, page 1" }).waitFor();
+  await viewer.getByRole("img", { name: "Workshop plan.pdf, page 1" }).waitFor();
   caption("The PDF opens in SocialHub, with Download still available.");
-  await page.waitForTimeout(1700);
+  await page.waitForTimeout(1500);
   await checkpoint("pdf-page-one");
-  await page.getByRole("button", { name: "Next page" }).click();
-  await page.getByRole("img", { name: "Workshop plan.pdf, page 2" }).waitFor();
+  await viewer.getByRole("button", { name: "Next page" }).click();
+  await viewer.getByRole("img", { name: "Workshop plan.pdf, page 2" }).waitFor();
   caption("Next page renders the second page.");
-  await page.waitForTimeout(1600);
+  await page.waitForTimeout(1400);
+  await close.click();
+  await viewer.waitFor({ state: "hidden" });
+
+  for (const { name } of documentFiles.slice(1)) {
+    await log.getByRole("button", { name: new RegExp(`^Open ${name}`) }).click();
+    await viewer.getByRole("img", { name: `Preview of ${name}` }).waitFor();
+    caption(name.endsWith(".docx") ? "The Word attachment opens to a document snapshot." : "The Excel attachment opens to a worksheet snapshot.");
+    await page.waitForTimeout(1300);
+    await checkpoint(name.endsWith(".docx") ? "word-preview" : "sheet-preview");
+    await close.click();
+    await viewer.waitFor({ state: "hidden" });
+  }
+
+  await log.locator(".cm-grid .cm-tile").last().click();
+  await viewer.getByRole("img", { name: /Workshop sign/ }).waitFor();
+  caption("The SVG opens as a raster image.");
+  await page.waitForTimeout(1300);
 }
