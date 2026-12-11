@@ -129,9 +129,9 @@ fn private_photo_check_sends_digests_and_encrypted_objects_only() {
 #[test]
 fn private_photo_check_invites_qr_contacts_once_per_revision() {
     let s = system();
-    let mut alice = s.user("photo-owner", true);
-    let mut bob = s.user("photo-peer", true);
-    let mut outsider = s.user("photo-outsider", true);
+    let mut alice = s.user("photoowner", true);
+    let mut bob = s.user("photopeer", true);
+    let mut outsider = s.user("photooutsider", true);
     let me = id(&alice.account);
     let bob_id = id(&bob.account);
     let [small, medium, large] = three(SKY, SKIN, 0.21);
@@ -213,10 +213,10 @@ fn public_and_private_images_are_checked_stored_and_shared() {
     );
     assert_eq!(bob.profile_image_status(&me).unwrap()["public"]["ai"], true);
 
-    // Private: a clear face; checked first, then only ciphertext reaches the server.
+    // Private: the checked variants are encrypted on the client.
     let (t, l) = pair(SKY, SKIN, 0.2);
     let checks_before = s.count("SELECT count(*) FROM image_checks WHERE kind='private' AND ok");
-    alice.set_profile_image("private", &t, &l).unwrap();
+    alice.set_private_profile_image_checked(&t, &l, &l).unwrap();
     assert_eq!(
         s.count("SELECT count(*) FROM image_checks WHERE kind='private' AND ok"),
         checks_before + 1
@@ -329,24 +329,10 @@ fn pictures_are_stored_in_three_sizes_and_legacy_pictures_keep_working() {
     assert_eq!(meta["sizes"]["public"], 3);
     assert_eq!(meta["legacy"], false);
 
-    // A legacy private picture still decrypts, and maps medium and large to its large one.
-    let (pt, pl) = pair(SKY, SKIN, 0.2);
-    alice.set_profile_image("private", &pt, &pl).unwrap();
-    // (Alice's own status would backfill it silently: tests/profile_image_backfill.rs.)
-    alice.sync_peer_cards().unwrap();
-    bob.sync_peer_cards().unwrap();
-    assert_eq!(bob.profile_image(&me, "private", "small").unwrap(), pt);
-    assert_eq!(bob.profile_image(&me, "private", "medium").unwrap(), pl);
-    assert_eq!(bob.profile_image(&me, "private", "large").unwrap(), pl);
-    assert_eq!(
-        bob.profile_image_status(&me).unwrap()["sizes"]["private"],
-        2
-    );
-
     // Three private sizes: each encrypted with its own key, ciphertext only on the server.
     let [small, medium, large] = three(SKY, SKIN, 0.2);
     let r = alice
-        .set_profile_image_sizes("private", &small, &medium, &large)
+        .set_private_profile_image_checked(&small, &medium, &large)
         .unwrap();
     assert_eq!(r["sizes"], 3);
     let stored = s.json(&format!(
@@ -405,37 +391,13 @@ fn pictures_are_stored_in_three_sizes_and_legacy_pictures_keep_working() {
 }
 
 #[test]
-fn private_images_must_show_a_real_face_and_no_image_may_be_explicit() {
+fn public_images_are_checked_for_explicit_content() {
     let s = system();
     let mut alice = s.user("alice", true);
     rejected(
         &mut alice,
-        "private",
-        pair(CYAN, SKIN, 0.2),
-        "image_ai_generated",
-    );
-    rejected(
-        &mut alice,
-        "private",
-        pair(SKY, [60, 140, 60], 0.3),
-        "image_no_face",
-    );
-    rejected(
-        &mut alice,
-        "private",
-        pair(SKY, SKIN, 0.01),
-        "image_no_face",
-    );
-    rejected(
-        &mut alice,
         "public",
         pair(PINK, PINK, 0.0),
-        "image_explicit",
-    );
-    rejected(
-        &mut alice,
-        "private",
-        pair(PINK, SKIN, 0.2),
         "image_explicit",
     );
     // Swimwear is fine (Instagram-like standard).
@@ -449,7 +411,7 @@ fn private_images_must_show_a_real_face_and_no_image_may_be_explicit() {
         "image_variants_mismatch",
     );
     // Rejections store only the outcome and hashes, never the image.
-    assert!(s.count("SELECT count(*) FROM image_checks WHERE NOT ok") >= 5);
+    assert!(s.count("SELECT count(*) FROM image_checks WHERE NOT ok") >= 1);
 }
 
 #[test]
@@ -581,21 +543,14 @@ fn a_used_up_sightengine_plan_falls_back_to_jev_and_alerts_the_owner() {
     let mut alice = s.user("alice", true);
     let me = id(&alice.account);
 
-    // A real-looking photo with a face uploads on the first try, checked by Jev.
-    let (t, l) = pair(SKY, SKIN, 0.2);
-    alice.set_profile_image("private", &t, &l).unwrap();
-    assert_eq!(alice.profile_image("me", "private", "small").unwrap(), t);
-    let by = s.json(&format!(
-        "SELECT result FROM image_checks WHERE account_id='{me}' AND kind='private' AND ok"
-    ));
-    assert_eq!(by["by"], "jev");
-    // The rules still hold: no face, AI-generated and explicit pictures are refused.
-    rejected(&mut alice, "private", pair(SKY, SKY, 0.0), "image_no_face");
-    rejected(
-        &mut alice,
-        "private",
-        pair(CYAN, SKIN, 0.2),
-        "image_ai_generated",
+    // The local check and encrypted upload do not touch the exhausted provider.
+    let [small, medium, large] = three(SKY, SKIN, 0.2);
+    alice
+        .set_private_profile_image_checked(&small, &medium, &large)
+        .unwrap();
+    assert_eq!(
+        alice.profile_image("me", "private", "large").unwrap(),
+        large
     );
     rejected(&mut alice, "public", pair(PINK, SKY, 0.1), "image_explicit");
     // A public picture still gets its AI label.
@@ -653,12 +608,12 @@ fn without_any_photo_check_the_error_says_checks_are_paused() {
     let mut alice = s.user("alice", true);
     rejected(
         &mut alice,
-        "private",
+        "public",
         pair(SKY, SKIN, 0.2),
         "image_check_paused",
     );
     assert_eq!(
-        s.count("SELECT count(*) FROM profile_images WHERE kind='private'"),
+        s.count("SELECT count(*) FROM profile_images WHERE kind='public'"),
         0
     );
 }
@@ -671,9 +626,7 @@ fn the_own_private_picture_survives_a_sign_in_and_comes_back_when_lost() {
     let mut alice = s.user("alice", true);
     // Three sizes: a legacy picture would be backfilled by the own status calls below.
     let [t, m, l] = three(SKY, SKIN, 0.2);
-    alice
-        .set_profile_image_sizes("private", &t, &m, &l)
-        .unwrap();
+    alice.set_private_profile_image_checked(&t, &m, &l).unwrap();
     // A stored name that differs from the account's (an older device state): the sign-in
     // sync used to replace the whole local profile, keys of the picture included.
     alice.state["profile"]["username"] = json!("someone-else");

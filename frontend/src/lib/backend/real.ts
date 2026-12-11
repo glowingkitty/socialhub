@@ -17,7 +17,6 @@ import { avatarSrc } from "../media";
 import { LOADING_AVATAR, pendingRetryMs } from "../private-media-loading";
 import { changed, observable } from "../store";
 import type { GroupJoinRequest } from "../group-invite";
-import { refreshVerification } from "../verification/state";
 import { ownPictureSizes } from "../profile-picture-sizes";
 import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
 import type { CallRecord, ChatReceipts, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
@@ -398,7 +397,6 @@ async function refreshOwnImages() {
     for (const url of [privateUrl, publicUrl]) if (url) URL.revokeObjectURL(url);
     return;
   }
-  const hadPrivate = ownImages.private?.url ?? null;
   let pending = !!status.pending;
   if (!status.private) {
     setOwnImage("private", null);
@@ -425,7 +423,6 @@ async function refreshOwnImages() {
   ownRetry = undefined;
   if (pending) ownRetry = setTimeout(() => void refreshOwnImages().catch(() => {}), pendingRetryMs(ownRetryAttempt++));
   else ownRetryAttempt = 0;
-  if ((ownImages.private?.url ?? null) !== hadPrivate) void refreshVerification();
 }
 /** Own pictures and backgrounds again when due (`after` ms since the last check). */
 function refreshOwnMediaIfDue(after = OWN_IMAGE_MS) {
@@ -559,6 +556,10 @@ function base64(blob: Blob) {
     reader.readAsDataURL(blob);
   });
 }
+async function sha256Hex(bytes: ArrayBuffer) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 const profileImages: NonNullable<Backend["profileImages"]> = {
   available: () => session.phase === "signed_in",
   current: (kind) => ownImages[kind],
@@ -592,7 +593,6 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
     sizedImages.set(`me|${url}|large`, Promise.resolve(URL.createObjectURL(large)));
     applyOwnAvatar();
     // The badge follows the picture only when it was the same file or clearly the same person.
-    if (kind === "private") void refreshVerification();
     return { ai: kind === "public" && !!r.ai, verification: r.verification };
   },
   async remove(kind) {
@@ -603,7 +603,6 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
       ownPrivateKey = null;
     } else ownPublicVersion = null;
     applyOwnAvatar();
-    if (kind === "private") void refreshVerification();
   },
   sized(person, shown, size) {
     const key = `${person}|${shown}|${size}`;
@@ -629,46 +628,6 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
   },
 };
 
-// ---- profile verification (accounts with a private photo) ------------------------------------
-
-type CoreVerification = {
-  state: "verified" | "expired" | "none"; verified_at?: number; expires_at?: number;
-  previous?: { until: number; verified: boolean } | null;
-};
-const fromCoreVerification = (v: CoreVerification): VerificationStatus =>
-  ({ state: v.state, verifiedAt: v.verified_at, expiresAt: v.expires_at, previous: v.previous ?? null });
-async function sha256Hex(bytes: ArrayBuffer) {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-const verification: NonNullable<Backend["verification"]> = {
-  mode: "live",
-  blocker: () => (session.phase !== "signed_in" ? "account_required" : ownImages.private ? null : "no_private_photo"),
-  async status() {
-    if (session.phase !== "signed_in") return { state: "none" };
-    return fromCoreVerification(await core<CoreVerification>("verification_status"));
-  },
-  async privatePhoto() {
-    if (session.phase !== "signed_in" || !ownImages.private) return null;
-    // The large variant, decrypted on this device; its hash is the one the server checked.
-    const bytes = await core<ArrayBuffer>("profile_image", { person: "me", kind: "private", size: "large" });
-    return { blob: new Blob([bytes], { type: "image/jpeg" }), sha256: await sha256Hex(bytes) };
-  },
-  async submit({ imageSha256, challenges }) {
-    const { METHOD } = await import("../verification/session");
-    const r = await core<CoreVerification>("verification_submit", { image_sha256: imageSha256, method: METHOD, challenges });
-    return fromCoreVerification(r);
-  },
-  async remove() {
-    await core("verification_remove");
-  },
-  async restorePrevious() {
-    await core("profile_image_restore_previous");
-    // The restored picture comes from the core (its keys are in the owner's record).
-    await refreshOwnImages();
-    return fromCoreVerification(await core<CoreVerification>("verification_status"));
-  },
-};
 type FeedPage = { posts: CorePost[]; pinned_posts?: CorePost[]; next_cursor: number | null };
 
 async function publicCatalog<T>(path: string): Promise<T> {
@@ -2317,7 +2276,6 @@ const realBackend: Backend = {
   profileImages,
   profileBackgrounds,
   interests,
-  verification,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
   removalRequest: ({ about, reason, explanation, email, goodFaith }) =>
     core<RemovalReceipt>("removal_request", { about, reason, explanation, email, good_faith: goodFaith }),

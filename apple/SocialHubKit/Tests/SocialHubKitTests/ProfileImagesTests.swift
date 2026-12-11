@@ -351,8 +351,10 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(store.data(large), Self.photo.large)
         XCTAssertEqual(bridge.ops().filter { $0 == "profile_image" }.count, fetches)
         bridge.imageSetResult = ["kind": "private", "ai": true]
+        live.privatePhotoEvidence = { _ in nil }
         let privateAi = try await live.setProfileImage(.private, Self.photo)
         XCTAssertFalse(privateAi, "only a public picture carries the AI label")
+        XCTAssertTrue(bridge.ops().contains("private_profile_image_set_checked"))
     }
 
     func testGuestsCannotSetProfileImages() async throws {

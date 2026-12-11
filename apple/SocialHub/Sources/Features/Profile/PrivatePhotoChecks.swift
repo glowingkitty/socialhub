@@ -119,9 +119,9 @@ actor PrivatePhotoChecks {
             throw CoreError("503: image_check_unavailable")
         }
         let faces = try await detector.faces(data: jpeg, options: .init(maxFaces: 1))
-        guard !faces.isEmpty else { throw CoreError("422: image_no_face") }
         let result = try await moderator.analyze(data: jpeg, options: .init(policy: .standard, quality: .accurate))
         guard !result.isNSFW else { throw CoreError("422: image_explicit") }
+        guard !faces.isEmpty else { throw CoreError("422: image_no_face") }
     }
 
     private func load() async throws -> (FaceDetector, Moderator) {

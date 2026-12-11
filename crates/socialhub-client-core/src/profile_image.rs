@@ -573,17 +573,11 @@ impl<T: Transport> Client<T> {
         } else {
             Value::Null
         };
-        let mut private_sizes = if private_local {
+        let private_sizes = if private_local {
             json!(private_image_sizes(&private_image))
         } else {
             Value::Null
         };
-        // An own private picture saved before the three sizes gets them silently, after the
-        // restore above and once everything else is known (profile_image_backfill.rs). It never
-        // fails this call and tries at most once per pause after a failure.
-        if own && private_sizes == 2 && self.backfill_private_image_sizes() == "done" {
-            private_sizes = json!(private_image_sizes(&self.card_image()));
-        }
         let legacy = [&public_sizes, &private_sizes]
             .iter()
             .any(|n| n.as_u64().is_some_and(|n| n < 3));

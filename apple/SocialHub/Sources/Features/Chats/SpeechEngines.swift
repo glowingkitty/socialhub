@@ -26,7 +26,7 @@ enum DesertAntSetup {
     /// `DesertAntAPIKey`; empty by default, never committed). Optional: without it the SDK
     /// loads and runs models the same way (no key required, Marco 5 Dec 2026).
     static let configured: Void = {
-        URLProtocol.registerClass(DesertAntPhotoLicenseProtocol.self)
+        _ = URLProtocol.registerClass(DesertAntPhotoLicenseProtocol.self)
         // Avoid the private Core ML key the SDK sets on M6/A20 Pro chips (App Review risk).
         DesertAnt.fasterNeuralEngineCompile = false
         DesertAnt.logLevel = .error

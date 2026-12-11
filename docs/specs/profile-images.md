@@ -1,5 +1,7 @@
 # Profile images
 
+> Since 11 December 2026, private profile photo face and nudity checks run on the device. Private photo bytes reach SocialHub only as encrypted media. See [private photo confirmation](profile-verification.md) and the [SDK network audit](../reports/private-photo-sdk.md). The historical provider-outage notes below record behavior before this change.
+
 Status: implemented 28 Nov 2026 (server, shared core, web; Apple pending parity). Owner
 decisions of 28 Nov 2026.
 

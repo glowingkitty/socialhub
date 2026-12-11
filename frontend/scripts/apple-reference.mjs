@@ -888,26 +888,6 @@ STATES.push(
     measure: [".security-select select", ".security-pin input", ".security-settings .toggle-row"] },
 );
 
-// Profile verification (28 Nov 2026): the recommendation card on the own profile and the flow's
-// states as bare component previews. Native: VerificationUITests (same state names).
-STATES.push(
-  { id: "verify-card", hash: "profile", devices: guestSocialDevices,
-    measure: [".verify-card", ".verify-card-icon", ".verify-card h2", ".verify-card p", ".verify-card-actions .button", ".verify-card-hide"] },
-  // 5 Dec 2026: after a replaced picture couldn't be confirmed as the same person.
-  { id: "verify-card-replaced", path: "/dev/preview/VerifyProfileCard", query: { chrome: "0", variant: "replaced" }, devices: guestSocialDevices,
-    measure: [".verify-card", ".verify-card-icon", ".verify-card h2", ".verify-card p", ".verify-card-actions .button", ".verify-card-hide"] },
-  { id: "verify-consent", path: "/dev/preview/VerificationFlow", query: { chrome: "0" }, devices: guestSocialDevices,
-    measure: [".verify-flow", ".verify-flow h2", ".verify-points li", ".verify-consent", ".verify-actions .button"] },
-  { id: "verify-prompt", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "prompt" }, devices: guestSocialDevices,
-    measure: [".verify-stage", ".verify-arrow", ".verify-say", ".verify-meter", ".verify-actions .button"] },
-  { id: "verify-done", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "done" }, devices: guestSocialDevices,
-    measure: [".verify-flow h2", ".verified-badge", ".verify-result p", ".verify-actions .button"] },
-  { id: "verify-badge", path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant: "ownVerified" }, devices: guestSocialDevices,
-    measure: ["h1", ".verified-badge"] },
-  { id: "verify-error-no-match", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "no_match" }, devices: guestSocialDevices,
-    measure: [".verify-flow h2", ".verify-result p", ".verify-actions .button"] },
-);
-
 // Post options, reports and moderation notes (27 Nov 2026). Bare component previews (local dev
 // server) with the fixture posts; the native PostActionsUITests take the same names in the app
 // (craft-night for the menu and report, the latest own post for delete and the blocked note).

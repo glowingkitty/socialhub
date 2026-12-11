@@ -7,8 +7,27 @@ import { API_URL } from '../../playwright.real.config';
 // a block of rgb(224,172,105) covering ≥ 10 % of the picture is a "face", a mostly cyan picture
 // is "AI generated". Every picture here is drawn on a canvas in the page (nothing sexual).
 
-const AI_TEXT = 'AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.';
 const NO_FACE_TEXT = 'We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.';
+
+test.beforeEach(async ({ context }) => {
+  // Only test routing swaps the worker for the generated colour fixtures in this file. The
+  // component worker test runs the pinned inference libraries without this route.
+  await context.route(/\/assets\/private-photo-check-[\w-]+\.js$/, route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `
+      self.onmessage = async ({ data: { id, photo } }) => {
+        const bitmap = await createImageBitmap(photo);
+        const canvas = new OffscreenCanvas(1, 1);
+        const drawing = canvas.getContext("2d");
+        drawing.drawImage(bitmap, Math.floor(bitmap.width / 2), Math.floor(bitmap.height / 2), 1, 1, 0, 0, 1, 1);
+        const [red, green, blue] = drawing.getImageData(0, 0, 1, 1).data;
+        bitmap.close();
+        const face = red > green + 25 && green > blue + 25;
+        self.postMessage({ id, result: face ? "passed" : "image_no_face" });
+      };
+    `,
+  }));
+});
 
 type Kind = 'face' | 'face2' | 'plain' | 'cyan' | 'landscape';
 /** A generated JPEG (quality 0.95, so the marker colours survive), 800×1000 times `scale`. */
@@ -81,15 +100,18 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   test.setTimeout(240_000);
   const a = account('photos');
   await startSignUp(page, a);
+  const imageChecks: { url: string; body: Record<string, unknown> }[] = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && /\/images\/(?:private-)?check$/.test(request.url())) {
+      imageChecks.push({ url: request.url(), body: request.postDataJSON() });
+    }
+  });
 
   // Step 1: the private name with the private photo, checked once before it is saved.
   const first = page.getByRole('dialog', { name: 'Introduce yourself' });
   await expect(first).toBeVisible();
-  await expect(first.getByText('Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.')).toBeVisible();
+  await expect(first.getByText('Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.')).toBeVisible();
   await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
-
-  await choose(page, first, 'Choose a private photo', 'cyan');
-  await expect(first.getByRole('alert')).toHaveText(AI_TEXT, { timeout: 30_000 });
 
   await choose(page, first, 'Choose a private photo', 'plain');
   await expect(first.getByRole('alert')).toHaveText(NO_FACE_TEXT, { timeout: 30_000 });
@@ -97,6 +119,10 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   await choose(page, first, 'Choose a private photo', 'face');
   await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
   await expect(first.getByRole('alert')).toHaveCount(0);
+  expect(imageChecks).toEqual([{
+    url: API_URL + '/images/private-check',
+    body: { evidence: null, sha256s: Array.from({ length: 3 }, () => expect.stringMatching(/^[a-f0-9]{64}$/)) },
+  }]);
   await page.screenshot({ path: info.outputPath('signup-private-photo.png') });
   await first.getByRole('button', { name: 'Continue' }).click();
 

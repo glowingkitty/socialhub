@@ -12,7 +12,6 @@ const GROUPS = ['Account and profile', 'Privacy and security', 'Security', 'Noti
 /** Every item of the former flat menu, by the group it lives in now (fixtures build). */
 const ITEMS: [SettingsGroup, string, string][] = [
   ['Account and profile', 'button', 'Edit profile'],
-  ['Privacy and security', 'button', 'Verify your profile'],
   ['Notifications and reminders', 'combobox', 'Reply reminders'],
   ['Connected accounts', 'heading', 'Buffer'],
   ['Appearance', 'combobox', 'Appearance'],

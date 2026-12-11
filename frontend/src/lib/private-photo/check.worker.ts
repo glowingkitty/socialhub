@@ -64,9 +64,8 @@ worker.addEventListener("message", async ({ data }: MessageEvent<{ id: number; p
     const { detector, moderator } = await (models ??= loadModels());
     bitmap = await createImageBitmap(photo);
     const faces = await detector.faces(bitmap, { maxFaces: 1 });
-    const result = faces.length === 0 ? "image_no_face"
-      : (await moderator.analyze(bitmap, { quality: "accurate", policy: "standard" })).isNSFW
-        ? "image_explicit" : "passed";
+    const moderation = await moderator.analyze(bitmap, { quality: "accurate", policy: "standard" });
+    const result = moderation.isNSFW ? "image_explicit" : faces.length === 0 ? "image_no_face" : "passed";
     worker.postMessage({ id, result });
   } catch {
     worker.postMessage({ id, result: "image_check_unavailable" });

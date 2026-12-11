@@ -116,7 +116,7 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
         </div>
         <p className="pip-note" data-component="ProfileImagePicker">
           {kind === "private"
-            ? "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it."
+            ? "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it."
             : "Checked once when you upload it. Anyone can see it."}
         </p>
       </div>

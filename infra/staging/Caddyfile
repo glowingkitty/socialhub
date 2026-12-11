@@ -2,7 +2,8 @@
 	bind {$SOCIALHUB_WEB_BIND:0.0.0.0}
 	encode gzip
 	header /.well-known/apple-app-site-association Content-Type application/json
-	header /assets/private-photo-check-*.js Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://events.desertant.com/api/v1/license https://events.desertant.com/api/v1/activate; worker-src 'none'"
+	@privatePhotoWorker path_regexp ^/assets/private-photo-check-[A-Za-z0-9_-]+\.js$
+	header @privatePhotoWorker Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://events.desertant.com/api/v1/license https://events.desertant.com/api/v1/activate; worker-src 'none'"
 	handle_path /api/* {
 		reverse_proxy {$SOCIALHUB_API_UPSTREAM:server:8017} {
 			# The host's proxy reaches this container from a private address: keep the client
