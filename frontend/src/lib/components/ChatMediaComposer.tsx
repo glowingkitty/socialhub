@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "#lib/Modal";
 import { isChatMediaFile } from "#lib/chat-media";
+import { rasterAttachment } from "#lib/svg-attachments";
 import type { ChatMediaPolicy } from "#lib/types";
 import { exportEdit } from "#lib/photo-edit-canvas";
 import type { PhotoEdit } from "#lib/photo-edit";
@@ -27,9 +28,15 @@ const draft = (file: File): Draft => ({ id: crypto.randomUUID(), source: file, f
 function Asset({ file, thumbnail = false }: { file: File; thumbnail?: boolean }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setUrl(url);
-    return () => URL.revokeObjectURL(url);
+    let disposed = false;
+    let url = "";
+    setUrl("");
+    void rasterAttachment(file).then((source) => {
+      if (disposed) return;
+      url = URL.createObjectURL(source);
+      setUrl(url);
+    }).catch(() => {});
+    return () => { disposed = true; if (url) URL.revokeObjectURL(url); };
   }, [file]);
   if (!url) return null;
   return video(file)
@@ -43,7 +50,7 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
   const [caption, setCaption] = useState(initialCaption);
   const [policy, setPolicy] = useState<ChatMediaPolicy>();
   const [timer, setTimer] = useState(false);
-  const [editing, setEditing] = useState<"crop" | "draw">();
+  const [editing, setEditing] = useState<{ item: Draft; source: File; tab: "crop" | "draw" }>();
   const [sketch, setSketch] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -57,6 +64,15 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
   function move(next: number) {
     setIndex(Math.max(0, Math.min(next, items.length - 1)));
     setTimer(false);
+  }
+  async function openEditor(item: Draft, tab: "crop" | "draw") {
+    setBusy(true);
+    setError("");
+    try {
+      setEditing({ item, tab, source: await rasterAttachment(item.source) });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Couldn’t open the photo editor.");
+    } finally { setBusy(false); }
   }
   async function send() {
     setBusy(true);
@@ -87,8 +103,8 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
       </div>
       <div className="chat-media-tools">
         {!video(item.file) && <>
-          <button type="button" aria-label="Crop and rotate" disabled={busy} onClick={() => setEditing("crop")}><EditorIconSvg name="crop" /></button>
-          <button type="button" aria-label="Draw" disabled={busy} onClick={() => setEditing("draw")}><EditorIconSvg name="draw" /></button>
+          <button type="button" aria-label="Crop and rotate" disabled={busy} onClick={() => void openEditor(item, "crop")}><EditorIconSvg name="crop" /></button>
+          <button type="button" aria-label="Draw" disabled={busy} onClick={() => void openEditor(item, "draw")}><EditorIconSvg name="draw" /></button>
         </>}
         {items.length < limit && <button type="button" aria-label="Add a sketch" disabled={busy} onClick={() => setSketch(true)}><EditorIconSvg name="draw" /></button>}
         {canExpire && <button type="button" aria-label="Media timer" aria-expanded={timer} disabled={busy} onClick={() => setTimer(!timer)}><span aria-hidden="true">◷</span></button>}
@@ -122,12 +138,12 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
       </footer>
       {error && <p role="alert">{error}</p>}
     </Modal>
-    {editing && <PhotoEditor source={item.source} initial={item.edit} initialTab={editing} onCancel={() => setEditing(undefined)} onDone={(result) => {
+    {editing && <PhotoEditor source={editing.source} initial={editing.item.edit} initialTab={editing.tab} onCancel={() => setEditing(undefined)} onDone={(result) => {
       setEditing(undefined);
       setBusy(true);
-      const exported = result ? exportEdit(item.source, result) : Promise.resolve(item.source);
+      const exported = result ? exportEdit(editing.source, result) : Promise.resolve(editing.source);
       void exported.then(
-        (file) => patch(item.id, (value) => ({ ...value, file, edit: result })),
+        (file) => patch(editing.item.id, (value) => ({ ...value, file, edit: result })),
         () => setError("Couldn’t apply the photo edits."),
       ).finally(() => setBusy(false));
     }} />}

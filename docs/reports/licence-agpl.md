@@ -82,6 +82,10 @@ Commands: `pnpm --dir frontend licenses list --json --prod` and `--dev` (pnpm 10
 
 What ships in the web bundle: `react`, `react-dom`, `scheduler`, `leaflet`, `supercluster`/`kdbush`, `qrcode` (with `dijkstrajs`), `barcode-detector`/`zxing-wasm`, the two `simple-icons` glyphs (`siTelegram`, `siWhatsapp`), the fonts, and the Rust crates compiled into `socialhub-web-core` WASM. `qrcode`'s CLI dependencies (`yargs`, `cliui`, `pngjs`, ...) appear under `--prod` but are not in the browser bundle. The dev list covers only build and test tooling, which is never conveyed.
 
+The attachment preview adds PDF.js (`pdfjs-dist`, Apache-2.0) and `fflate` (MIT). The
+distribution must keep PDF.js's upstream notices for its bundled PDF rendering resources,
+including the decoder WASM and built-in PDF font resources.
+
 ### Apple
 
 `apple/SocialHubKit/Package.swift` has no dependencies. `apple/project.yml` declares the local `SocialHubKit` package and, since 29 Nov 2026, one remote package: `lottie-spm` 4.5.2 (lottie-ios, Apache-2.0, pinned with `exactVersion`; see below). There is no committed `Package.resolved`. The Rust core reaches Apple through the workspace crates, which the Rust table covers.

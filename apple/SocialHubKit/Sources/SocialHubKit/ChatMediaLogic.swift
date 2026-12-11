@@ -164,6 +164,13 @@ public extension DemoState {
             entry.waveform = item.waveform
             entry.transcript = item.transcript
             entry.size = item.data.count
+            entry.pages = item.pages
+            if let thumbnail = item.thumbnail {
+                let thumbName = "\(UUID().uuidString)-preview.jpg"
+                try thumbnail.write(to: folder.appendingPathComponent(thumbName))
+                entry.stored?["thumb"] = thumbName
+                entry.thumbnail = true
+            }
             media.append(entry)
         }
         let message = Message(id: UUID().uuidString, authorId: "me", text: caption, time: ChatMessages.clock(date), sentAt: date, media: media)

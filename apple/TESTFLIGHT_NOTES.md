@@ -18,4 +18,5 @@ Update the text for every new version.
 - Mention spaces and events in chats: type @ and pick one (yours first: saved, going, been there); typing filters. The message shows a card; tap it to open the page. A private event you can't see says "not available". Watch: tap the chip.
 - Disappearing messages: chat info or the line at the top of a chat, Off to 4 weeks. New messages show a timer and vanish everywhere on time. Groups: admins only.
 - Clear chat is for everyone now (two accounts): "..." > Clear chat > Clear for everyone. Messages and files go on all devices of both of you, also one that was off; a line "... cleared the chat" stays. Deleted chats stay deleted.
+- Chat attachments: send a PDF and tap it to turn pages in SocialHub. Try Office previews, Save or share, and an SVG in chats or posts.
 <!-- what-to-test:end -->

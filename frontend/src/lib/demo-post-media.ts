@@ -36,7 +36,9 @@ export interface PreparedPostMedia {
   drawing?: DrawingVectors;
 }
 
-export const POST_MEDIA_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.m4v";
+import { isSvgFile, svgImageSource } from "./svg-attachments";
+
+export const POST_MEDIA_ACCEPT = "image/svg+xml,.svg,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.m4v";
 
 function dimensions(width: number, height: number, maxEdge: number) {
   const scale = Math.min(1, maxEdge / Math.max(width, height));
@@ -83,12 +85,13 @@ async function renderSized(source: CanvasImageSource, size: { width: number; hei
 
 /** Decode a photo with its orientation applied (EXIF/GPS are dropped when it is re-encoded). */
 async function openImage(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number; dispose: () => void }> {
+  const source = file instanceof File && isSvgFile(file) ? await svgImageSource(file) : file;
   try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const bitmap = await createImageBitmap(source, { imageOrientation: "from-image" });
     return { source: bitmap, width: bitmap.width, height: bitmap.height, dispose: () => bitmap.close() };
   } catch {
     const image = new Image();
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(source);
     try {
       image.src = url;
       await image.decode();
@@ -331,9 +334,9 @@ export function isPostVideo(file: File) {
 
 export async function preparePostMedia(file: File, { id = crypto.randomUUID(), onProgress, signal, keepWebm, photoType }: PrepareOptions = {}): Promise<PreparedPostMedia> {
   const mime = file.type.toLowerCase();
-  const isImage = /^image\/(jpeg|png|webp|gif|hei[cf])$/.test(mime) || /\.(jpe?g|png|webp|gif|hei[cf])$/i.test(file.name);
+  const isImage = isSvgFile(file) || /^image\/(jpeg|png|webp|gif|hei[cf])$/.test(mime) || /\.(jpe?g|png|webp|gif|hei[cf])$/i.test(file.name);
   const isVideo = isPostVideo(file);
-  if (!isVideo && !isImage) throw new Error("Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file.");
+  if (!isVideo && !isImage) throw new Error("Choose a JPEG, PNG, WebP, GIF, HEIC, SVG, MP4, WebM or MOV file.");
   if (!isVideo) {
     if (file.size > MAX_POST_FILE_BYTES) throw new Error("Each photo can be up to 40 MB.");
     return { id, ...(await prepareImage(file, photoType)), drawing: drawingOf(file) };

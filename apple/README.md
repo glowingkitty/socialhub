@@ -205,6 +205,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Document attachments. `SVGAttachmentTests` checks the static SVG allowlist, canvas limits and
+  thumbnail storage acknowledgements. `ChatFilesUITests.testDocumentPreviewsAndRasterizedSVG`
+  covers PDF, DOCX, XLSX and SVG through the synthetic file-picker seam. Reference states match
+  `chat-document-card`, `chat-document-pdf-page-one`, `chat-document-pdf-page-two`,
+  `chat-document-word`, `chat-document-sheet` and `chat-document-svg`.
+- Parity review from the web reference and native views. The Apple viewer uses the native share
+  sheet and macOS presentation conventions (allowed). Office snapshot layout varies by platform
+  because the web paints a text/cell extract while Apple uses Quick Look Thumbnailing. iPhone,
+  iPad and Mac rendering and thumbnail availability still need simulator/build evidence.
+
 - User-testing fixes. `MeetingDateTests` and `ScrollTopTests` cover partial dates and menu
   restoration. `PeopleUITests` captures the compact grid, `WideningCirclesUITests` captures the
   restored controls, `GroupProfilesUITests` captures safety actions in About me, and
@@ -3418,6 +3428,13 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+- Compare named native screenshots to the web reference on iPhone and iPad simulators. Check
+  in particular Quick Look's DOCX/XLSX thumbnail coverage and document text layout against the
+  browser's bounded text/cell snapshot. The App Store/TestFlight batch builds iOS and macOS.
+- The post attachment pipeline supports rasterized SVG alongside existing photos and videos.
+  PDF and Office attachments in posts need an audience policy and a moderation design before
+  using the post delivery path.
+
 
 - User-testing fixes. Compared the web references for People density, profile safety, contact crop
   and meeting dates to the corresponding SwiftUI views. Allowed differences are the system photo

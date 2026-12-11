@@ -24,6 +24,7 @@ import { MAX_POST_FILE_BYTES } from "./post-media-limits";
 import { photoUrl, putPhoto } from "./photo-store";
 import { changed } from "./store";
 import type { ChatMedia, Conversation, Message } from "./types";
+import { isSvgFile } from "./svg-attachments";
 import { isPdf, type PreparedChatFile } from "./chat-files";
 import { getMedia, putMedia, type StoredPart } from "./media-store";
 import { mediaPolicy, mediaSync } from "./media-sync";
@@ -43,7 +44,7 @@ export const MAX_CHAT_MEDIA = 10;
 export type ChatMediaPart = "thumb" | "feed" | "poster" | "full";
 
 export const isChatMediaFile = (file: File) =>
-  /^image\/(jpeg|png|webp|gif|hei[cf])$/i.test(file.type) || /\.(jpe?g|png|webp|gif|hei[cf])$/i.test(file.name) || isPostVideo(file);
+  isSvgFile(file) || /^image\/(jpeg|png|webp|gif|hei[cf])$/i.test(file.type) || /\.(jpe?g|png|webp|gif|hei[cf])$/i.test(file.name) || isPostVideo(file);
 
 /** A prepared item: the post pipeline's sizes plus the blurred preview and the file name. */
 export interface PreparedChatMedia extends PreparedPostMedia {
@@ -97,7 +98,8 @@ function extension(type: string, kind: string) {
 export function localChatMedia(items: ChatItem[]): ChatMedia[] {
   return items.map((item) => isPlain(item) ? {
     kind: item.kind, width: 1, height: 1, duration: item.duration, waveform: item.waveform, filename: item.filename, mime: item.mime, size: item.size,
-    local: { full: URL.createObjectURL(item.file) },
+    thumbnail: !!item.thumbnail, pages: item.pages,
+    local: { full: URL.createObjectURL(item.file), thumb: item.thumbnail && URL.createObjectURL(item.thumbnail) },
   } : ({
     kind: item.kind, width: item.width, height: item.height, duration: item.duration, blur: item.blur, filename: item.filename,
     local: { thumb: URL.createObjectURL(item.thumbnail), feed: URL.createObjectURL(item.feed ?? item.thumbnail), full: URL.createObjectURL(item.file), poster: item.poster ? URL.createObjectURL(item.poster) : undefined },
@@ -108,7 +110,8 @@ export function localChatMedia(items: ChatItem[]): ChatMedia[] {
 export async function storeDemoChatMedia(items: ChatItem[]): Promise<ChatMedia[]> {
   return Promise.all(items.map(async (item) => isPlain(item) ? {
     kind: item.kind, width: 1, height: 1, duration: item.duration, waveform: item.waveform, filename: item.filename, mime: item.mime, size: item.size,
-    stored: { full: await putPhoto(item.file) },
+    thumbnail: !!item.thumbnail, pages: item.pages,
+    stored: { full: await putPhoto(item.file), thumb: item.thumbnail && await putPhoto(item.thumbnail) },
   } : ({
     kind: item.kind, width: item.width, height: item.height, duration: item.duration, blur: item.blur, filename: item.filename,
     stored: {
@@ -148,7 +151,7 @@ export function chatMediaUrl(chat: Conversation, message: Message, index: number
   if (message.expiry && !message.upload && (message.expiry.status !== "opened" ||
       (message.expiry.ends_at != null && message.expiry.ends_at <= Date.now()))) return { state: "expired" };
   const item = message.media?.[index];
-  if (!item || (isPlainMedia(item) && part !== "full")) return { state: "failed" };
+  if (!item || (isPlainMedia(item) && part !== "full" && !(item.thumbnail && part === "thumb"))) return { state: "failed" };
   const localPart = part === "poster" ? item.local?.poster ?? item.local?.feed : item.local?.[part];
   if (localPart) return { url: localPart, state: "ready" };
   if (item.stored) {
@@ -159,7 +162,7 @@ export function chatMediaUrl(chat: Conversation, message: Message, index: number
   const k = key(chat.id, message.id, index, part);
   const known = cache.get(k);
   if (known) return known;
-  const policy = mediaPolicy(chat, message, index);
+  const policy = mediaPolicy(chat, message, index, item.kind === "file" && part === "thumb");
   // Kept photos show whatever the policy: they were downloaded before.
   const kept = keptPart(item, part);
   if (policy !== "auto" && (!kept || absent.has(k))) return { state: policy === "tap" ? "tap" : "loading" };
@@ -355,7 +358,7 @@ export function chatMediaList(chat: Conversation) {
   // Photos, videos and PDFs (the viewer shows a PDF too); voice messages and other files have
   // their own bubbles.
   for (const message of chat.messages) message.media?.forEach((item, index) => {
-    if (isVisual(item) || (item.kind === "file" && isPdf(item.filename, item.mime))) out.push({ message, index });
+    if (isVisual(item) || (item.kind === "file" && (item.thumbnail || isPdf(item.filename, item.mime)))) out.push({ message, index });
   });
   return out;
 }

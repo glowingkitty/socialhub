@@ -181,6 +181,7 @@ impl<T: Transport> Client<T> {
                         "chat": chat, "message": message, "index": index,
                         "kind": item["kind"], "size": file["size"], "mime": file["mime"],
                         "filename": item["filename"],
+                        "thumbnail": item["kind"] == "file" && !file["preview"].is_null(),
                         "at": crate::chat_messages::timestamp(m),
                         "mine": m["sender_id"] == me,
                         "objects": manifest_objects(&file),

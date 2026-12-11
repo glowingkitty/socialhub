@@ -17,12 +17,13 @@ public struct MediaSyncItem: Sendable, Hashable {
     public var filename: String?
     public var at: Date?
     public var mine: Bool
+    public var thumbnail: Bool
     public var key: String { MediaSyncLogic.itemKey(chat: chat, message: message, index: index) }
 
     public init(chat: String, message: String, index: Int, kind: ChatMedia.Kind, size: Int = 0, mime: String? = nil,
-                filename: String? = nil, at: Date? = nil, mine: Bool = false) {
+                filename: String? = nil, at: Date? = nil, mine: Bool = false, thumbnail: Bool = false) {
         self.chat = chat; self.message = message; self.index = index; self.kind = kind; self.size = size
-        self.mime = mime; self.filename = filename; self.at = at; self.mine = mine
+        self.mime = mime; self.filename = filename; self.at = at; self.mine = mine; self.thumbnail = thumbnail
     }
 
     public init?(_ json: JSONValue) {
@@ -30,7 +31,7 @@ public struct MediaSyncItem: Sendable, Hashable {
         self.init(chat: chat, message: message, index: index,
                   kind: json["kind"].string.flatMap(ChatMedia.Kind.init(rawValue:)) ?? .file,
                   size: json["size"].int ?? 0, mime: json["mime"].text, filename: json["filename"].text,
-                  at: MediaSyncLogic.date(json["at"].double), mine: json["mine"].bool ?? false)
+                  at: MediaSyncLogic.date(json["at"].double), mine: json["mine"].bool ?? false, thumbnail: json["thumbnail"].bool ?? false)
     }
 }
 

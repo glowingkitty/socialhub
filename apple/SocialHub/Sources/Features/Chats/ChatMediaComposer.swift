@@ -75,7 +75,7 @@ struct ChatMediaComposer: View {
                 SketchEditorView(onCancel: { sketch = false }) { image, vectors in
                     sketch = false
                     index = items.count
-                    let next = Draft(source: .drawnPhoto(image, vectors))
+                    let next = Draft(source: .drawnPhoto(image, vectors, filename: "Sketch.png"))
                     items.append(next)
                     load(next.id)
                 }
@@ -267,9 +267,13 @@ struct ChatMediaComposer: View {
                 } else {
                     let data: Data?
                     switch entry.source {
-                    case let .photo(value), let .drawnPhoto(value, _): data = value
+                    case let .photo(value), let .drawnPhoto(value, _, _), let .rasterSVG(value, _): data = value
                     // Capped like the post composer (40 MB), so a huge pick can't exhaust memory.
-                    case let .picker(pick): data = try await pick.loadTransferable(type: PickerPostImage.self)?.data
+                    case let .picker(pick):
+                        guard let received = try await pick.loadTransferable(type: PickerPostImage.self)?.data else {
+                            throw PhotoEditError.unreadable
+                        }
+                        data = try await PostComposerModel.rasterPickerImage(received, item: pick)
                     case .testPhoto: data = try PhotoEditorPreview.standIn()
                     default: data = nil
                     }
@@ -300,7 +304,8 @@ struct ChatMediaComposer: View {
             let sources = try items.map { item -> PostAttachSource in
                 if item.source.isVideo { return item.source }
                 guard let photo = item.photo else { throw PhotoEditError.unreadable }
-                if let vectors = item.drawing { return .drawnPhoto(photo, vectors) }
+                if let vectors = item.drawing { return .drawnPhoto(photo, vectors, filename: item.source.filename) }
+                if let filename = item.source.filename { return .rasterSVG(photo, filename: filename) }
                 return .photo(photo)
             }
             for (position, source) in sources.enumerated() {

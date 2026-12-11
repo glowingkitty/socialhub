@@ -155,11 +155,12 @@ public enum MediaSyncLogic {
 
     /// The sizes an item needs on this device before it is acknowledged (spec §1): photos thumb,
     /// feed and full; videos thumb, poster and full; voice messages and files the file itself.
-    public static func neededParts(_ kind: ChatMedia.Kind) -> [ChatMediaLogic.Part] {
+    public static func neededParts(_ kind: ChatMedia.Kind, thumbnail: Bool = false) -> [ChatMediaLogic.Part] {
         switch kind {
         case .image: [.thumb, .feed, .full]
         case .video: [.thumb, .poster, .full]
-        case .audio, .file: [.full]
+        case .audio: [.full]
+        case .file: thumbnail ? [.thumb, .full] : [.full]
         }
     }
 

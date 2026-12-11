@@ -2,6 +2,7 @@ import SketchEditor from "./SketchEditor";
 import { EditorIconSvg } from "./PhotoEditorIcons";
 import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { isChatMediaFile, mediaClock, MAX_CHAT_MEDIA, type PreparedChatMedia } from "#lib/chat-media";
+import { isSvgFile } from "#lib/svg-attachments";
 import { useStore } from "#lib/store";
 import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
@@ -433,7 +434,7 @@ export default function MessageComposer(props: Props) {
       }
       const id = crypto.randomUUID();
       added.push({ id, file, kind, status: kind === "file" || !prepareMedia ? "ready" : "preparing", progress: 0,
-        thumb: kind === "image" && !prepareMedia ? URL.createObjectURL(file) : undefined });
+        thumb: kind === "image" && !prepareMedia && !isSvgFile(file) ? URL.createObjectURL(file) : undefined });
       if (kind !== "file" && prepareMedia) {
         jobs.current.set(id, prepareMedia(file, (share) => update(id, { progress: share })).then(
           (prepared) => update(id, { status: "ready", prepared, progress: 1, thumb: URL.createObjectURL(prepared.thumbnail), duration: prepared.duration }),

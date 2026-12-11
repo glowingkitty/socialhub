@@ -35,7 +35,8 @@ import UniformTypeIdentifiers
 enum PostAttachSource: Sendable {
     case picker(PhotosPickerItem)
     case photo(Data)
-    case drawnPhoto(Data, DrawingVectors)
+    case drawnPhoto(Data, DrawingVectors, filename: String? = nil)
+    case rasterSVG(Data, filename: String)
     /// A video file the app owns until it is prepared: picked with the file importer (chats) or
     /// recorded with the system camera (composer), already copied to a temporary file.
     case videoFile(URL)
@@ -44,8 +45,16 @@ enum PostAttachSource: Sendable {
     case testVideo
 
     var drawing: DrawingVectors? {
-        if case .drawnPhoto(_, let vectors) = self { return vectors }
+        if case .drawnPhoto(_, let vectors, _) = self { return vectors }
         return nil
+    }
+
+    var filename: String? {
+        switch self {
+        case .rasterSVG(_, let filename): return filename
+        case .drawnPhoto(_, _, let filename): return filename
+        default: return nil
+        }
     }
 
     var isVideo: Bool {
@@ -54,7 +63,7 @@ enum PostAttachSource: Sendable {
             let kinds = item.supportedContentTypes
             return !kinds.contains { $0.conforms(to: .image) } && kinds.contains { $0.conforms(to: .movie) }
         case .testVideo, .videoFile: return true
-        case .photo, .drawnPhoto, .testPhoto: return false
+        case .photo, .drawnPhoto, .rasterSVG, .testPhoto: return false
         }
     }
 }
@@ -497,19 +506,20 @@ final class PostComposerModel {
         var sourceHash: String?
         var gps: GeoPoint?
         switch source {
-        case .photo(let data):
+        case .photo(let data), .rasterSVG(let data, _):
             gps = PostMediaProcessing.photoGPS(data)
             prepared = try PostMediaProcessing.photo(data, id: id, files: files)
             original = data
-        case .drawnPhoto(let data, _):
+        case .drawnPhoto(let data, _, _):
             prepared = try await process(source, id: id, files: files, progress: progress)
             original = data
         case .picker(let item) where !source.isVideo:
             guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else { throw PostMediaError.unreadableImage }
             try Task.checkCancellation()
-            gps = PostMediaProcessing.photoGPS(photo.data)
-            prepared = try PostMediaProcessing.photo(photo.data, id: id, files: files)
-            original = photo.data
+            let data = try await rasterPickerImage(photo.data, item: item)
+            gps = PostMediaProcessing.photoGPS(data)
+            prepared = try PostMediaProcessing.photo(data, id: id, files: files)
+            original = data
         case .picker(let item):
             guard let file = try await item.loadTransferable(type: PickerPostVideo.self) else { throw PostMediaError.unreadableVideo }
             defer { try? FileManager.default.removeItem(at: file.url) }
@@ -529,9 +539,9 @@ final class PostComposerModel {
     nonisolated static func process(_ source: PostAttachSource, id: String, files: PostDraftFiles,
                                             progress: @escaping PostMediaProcessing.Progress) async throws -> PreparedPostMedia {
         switch source {
-        case .photo(let data):
+        case .photo(let data), .rasterSVG(let data, _):
             return try PostMediaProcessing.photo(data, id: id, files: files)
-        case .drawnPhoto(let data, let vectors):
+        case .drawnPhoto(let data, let vectors, _):
             var prepared = try PostMediaProcessing.photo(data, id: id, files: files)
             prepared.drawing = vectors
             return prepared
@@ -550,8 +560,14 @@ final class PostComposerModel {
             }
             guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else { throw PostMediaError.unreadableImage }
             try Task.checkCancellation()
-            return try PostMediaProcessing.photo(photo.data, id: id, files: files)
+            let data = try await rasterPickerImage(photo.data, item: item)
+            return try PostMediaProcessing.photo(data, id: id, files: files)
         }
+    }
+
+    nonisolated static func rasterPickerImage(_ data: Data, item: PhotosPickerItem) async throws -> Data {
+        guard item.supportedContentTypes.contains(.svg) else { return data }
+        return try await DocumentAttachment.rasterSVG(data)
     }
 
     /// The × on a tile still being prepared.

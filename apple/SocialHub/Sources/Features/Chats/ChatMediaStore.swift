@@ -151,9 +151,9 @@ final class ChatMediaStore: @unchecked Sendable {
     }
 
     /// Every size this item needs before it is acknowledged is here.
-    func isComplete(_ chat: String, _ message: String, _ index: Int, kind: ChatMedia.Kind) -> Bool {
+    func isComplete(_ chat: String, _ message: String, _ index: Int, kind: ChatMedia.Kind, thumbnail: Bool = false) -> Bool {
         let stored = parts(chat, message, index)
-        return MediaSyncLogic.neededParts(kind).allSatisfy(stored.contains)
+        return MediaSyncLogic.neededParts(kind, thumbnail: thumbnail).allSatisfy(stored.contains)
     }
 
     func isAcked(_ key: String) -> Bool { lock.withLock { loadIfNeeded(); return index.acked.contains(key) } }

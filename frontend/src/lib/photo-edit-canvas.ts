@@ -101,7 +101,7 @@ export async function exportEdit(original: Blob, edit: PhotoEdit, fallback?: { w
       canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Couldn’t save the edited photo.")), "image/png");
     });
     const strokes = [...(drawingOf(original)?.strokes ?? []), ...(edit.strokes ?? [])];
-    return withDrawing(new File([blob], "edited.png", { type: "image/png" }), projectInk(strokes, photo, edit, PHOTO_FULL_EDGE));
+    return withDrawing(new File([blob], original instanceof File ? original.name.replace(/\.[^.]+$/, "") + ".png" : "edited.png", { type: "image/png" }), projectInk(strokes, photo, edit, PHOTO_FULL_EDGE));
   } finally {
     photo.dispose();
   }

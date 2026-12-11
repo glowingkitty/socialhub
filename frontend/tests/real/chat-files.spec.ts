@@ -9,6 +9,8 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { open as openFile, readFile, stat } from 'node:fs/promises';
 import { mockPlaces } from '../contact-helpers';
+import { documentFiles, svgFile } from '../fixtures/document-attachments.mjs';
+import { proofCaptions } from './proof';
 import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signUp, type Account } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
@@ -230,5 +232,78 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     expect(benRequests.filter((r) => /Zebra Loft|Zebra%20Loft|Zebra\+Loft/.test(r))).toEqual([]);
   } finally {
     for (const c of contexts) await c.close();
+  }
+});
+
+test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG', async ({ page, browser }, info) => {
+  test.setTimeout(240_000);
+  const caption = proofCaptions(info);
+  const proof = process.env.SOCIALHUB_EXPORT_PROOF === '1';
+  const size = { width: 390, height: 844 };
+  const alice = account('docsender');
+  const bob = account('docrecipient');
+  const other = await browser.newContext({
+    viewport: size, isMobile: true, hasTouch: true,
+    ...(proof ? { recordVideo: { dir: info.outputPath('recipient-video'), size } } : {}),
+  });
+  const recipient = await other.newPage();
+  const requests: string[] = [];
+  for (const tab of [page, recipient]) tab.on('request', (request) => {
+    requests.push(request.url(), request.postDataBuffer()?.toString('latin1') ?? '');
+  });
+  try {
+    await signUp(page, alice);
+    await signUp(recipient, bob);
+    for (const account of [alice, bob]) {
+      const cli = cliDevice();
+      await cli.login(account.email);
+      cli.run(['development-entitlement']);
+    }
+    await connect(page, recipient, alice, bob);
+    await page.goto('/#chats');
+    await page.getByRole('button', { name: 'Start a new chat' }).click();
+    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(bob.username) }).click();
+    await messages(page).waitFor();
+    await page.getByLabel('Choose an attachment').setInputFiles([...documentFiles, svgFile]);
+    const composer = page.getByRole('dialog', { name: /^Send to/ });
+    await expect(composer.getByRole('img', { name: 'Photo preview' })).toBeVisible();
+    await composer.getByRole('button', { name: 'Send', exact: true }).click();
+    caption.endStep('Send files with previews generated on the sending device.');
+    await recipient.goto('/#chats');
+    await opened(recipient);
+    await recipient.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
+    const log = messages(recipient);
+    const viewer = recipient.getByRole('dialog', { name: 'Fullscreen chat media' });
+    for (const { name } of documentFiles) {
+      const file = log.getByRole('button', { name: new RegExp(`^Open ${name}`) });
+      await expect(file.locator('.cf-document-thumb')).toBeVisible({ timeout: 60_000 });
+      if (name.endsWith('.pdf')) {
+        await expect(file).toContainText('2 pages');
+        if (proof) await recipient.screenshot({ path: info.outputPath('recipient-file-card.png') });
+      }
+      await file.click();
+      await expect(viewer.getByRole('img', { name: name.endsWith('.pdf') ? `${name}, page 1` : `Preview of ${name}` })).toBeVisible();
+      if (name.endsWith('.pdf')) {
+        if (proof) await recipient.screenshot({ path: info.outputPath('recipient-pdf.png') });
+        await viewer.getByRole('button', { name: 'Next page' }).click();
+        await expect(viewer.getByRole('img', { name: `${name}, page 2` })).toBeVisible();
+      }
+      const download = recipient.waitForEvent('download');
+      await viewer.getByRole('button', { name: 'Download', exact: true }).click();
+      expect((await download).suggestedFilename()).toBe(name);
+      await viewer.getByRole('button', { name: 'Close fullscreen media' }).click();
+      await expect(viewer).toHaveCount(0);
+    }
+    await log.locator('.cm-grid .cm-tile').last().click();
+    const raster = viewer.getByRole('img', { name: /Workshop sign/ });
+    await expect(raster).toBeVisible();
+    const download = recipient.waitForEvent('download');
+    await viewer.getByRole('button', { name: 'Download', exact: true }).click();
+    expect((await download).suggestedFilename()).toMatch(/Workshop sign\.(webp|png)$/);
+    if (proof) await recipient.screenshot({ path: info.outputPath('recipient-svg.png') });
+    expect(requests.some((value) => /svg-preview-marker|synthetic test marker|Workshop agenda\.docx|Workshop supplies\.xlsx|%PDF-1\.4/.test(value))).toBe(false);
+  } finally {
+    await caption.save();
+    await other.close();
   }
 });

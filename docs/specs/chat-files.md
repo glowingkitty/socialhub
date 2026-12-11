@@ -107,9 +107,21 @@ Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
 - The server can't scan encrypted files, so nothing is blocked by type. Instead the apps **warn
   before opening** apps, scripts, installers, web pages and macro documents, and archives that may
   hold them ("Open this file?", Cancel / Download anyway).
-- The bubble shows an icon for the type, the name, the size and Download (Apple: Save or share).
-  PDFs open in the full-screen viewer (web: the browser's PDF viewer in the media viewer; Apple:
-  Quick Look, the system viewer); images and videos are sent as photos and videos.
+- PDFs open in-app. The web uses a bundled PDF.js worker rather than the browser's iframe
+  plugin. Apple uses PDFKit. Both provide page navigation and a Download or Save/share action.
+- The sending device can generate a first-page JPEG and page count. PDF previews are rendered
+  from the first page. On web, DOCX and PPTX previews paint document text and XLSX/CSV previews
+  paint worksheet cells in a static snapshot. On Apple, Quick Look Thumbnailing renders supported
+  documents. A clean file card with the name, size and type icon covers unsupported, larger than
+  20 MiB, damaged and locked files. The original size limit is still 100 MiB.
+- Chat thumbnails are uploaded as their own encrypted media object and referenced inside the
+  encrypted message. The receiver can fetch the thumbnail before requesting the full document.
+  The title shown is the chosen filename. Embedded title and author fields are never copied to
+  the message. Audio and legacy file messages keep working without a thumbnail.
+- SVG attachments go through a static drawing allowlist. Scripts, event handlers, external
+  resources, embedded HTML, XML declarations for external entities, and animation are excluded.
+  The sanitized drawing is decoded off the page and sent as a raster image in Chats and Posts.
+  Older SVG files stay behind the existing download warning.
 
 ## Metadata
 
