@@ -80,5 +80,14 @@
   "postPlace": "Ort des Beitrags",
   "meetingPlace": "Treffpunkt",
   "previouslyUsed": "Früher verwendet",
-  "kindPlace": "Ort"
+  "kindPlace": "Ort",
+  "clusterEventsTitle": "{count, plural, one {# Event} other {# Events}}",
+  "clusterSpacesTitle": "{count, plural, one {# Space} other {# Spaces}}",
+  "clusterEvents": "{count, plural, one {# Event hier. Heranzoomen} other {# Events hier. Heranzoomen}}",
+  "clusterSpaces": "{count, plural, one {# Space hier. Heranzoomen} other {# Spaces hier. Heranzoomen}}",
+  "viewOnEventsMap": "{title} auf der Event-Karte ansehen",
+  "viewOnSpacesMap": "{title} auf der Space-Karte ansehen",
+  "zoomIn": "Vergrößern",
+  "zoomOut": "Verkleinern",
+  "homeAddress": "Wohnadresse"
 }

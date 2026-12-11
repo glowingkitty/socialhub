@@ -80,5 +80,14 @@
   "postPlace": "Lugar de la publicación",
   "meetingPlace": "Lugar de encuentro",
   "previouslyUsed": "Usado anteriormente",
-  "kindPlace": "Lugar"
+  "kindPlace": "Lugar",
+  "clusterEventsTitle": "{count, plural, one {# evento} many {# eventos} other {# eventos}}",
+  "clusterSpacesTitle": "{count, plural, one {# espacio} many {# espacios} other {# espacios}}",
+  "clusterEvents": "{count, plural, one {# evento aquí. Acerca el mapa} many {# eventos aquí. Acerca el mapa} other {# eventos aquí. Acerca el mapa}}",
+  "clusterSpaces": "{count, plural, one {# espacio aquí. Acerca el mapa} many {# espacios aquí. Acerca el mapa} other {# espacios aquí. Acerca el mapa}}",
+  "viewOnEventsMap": "Ver {title} en el mapa de eventos",
+  "viewOnSpacesMap": "Ver {title} en el mapa de espacios",
+  "zoomIn": "Acercar",
+  "zoomOut": "Alejar",
+  "homeAddress": "Dirección de casa"
 }

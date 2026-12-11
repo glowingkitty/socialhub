@@ -256,5 +256,13 @@
   "noticeSomeEvent": "Un evento",
   "noticeView": "Ver",
   "noticeDismiss": "Descartar: {notice}",
-  "noticesLabel": "Novedades de eventos"
+  "noticesLabel": "Novedades de eventos",
+  "screenPorting": "Esta pantalla se está trasladando desde la app web.",
+  "fieldLocation": "Lugar",
+  "fieldDate": "Fecha",
+  "fieldTime": "Hora",
+  "addEvent": "Añadir evento",
+  "addedDemoOnly": "Solo se añade a esta demo del navegador.",
+  "closeNewItem": "Cerrar nuevo elemento",
+  "addedToDemo": "Tu evento se añadió a la demo."
 }

@@ -196,7 +196,7 @@ struct EventComposer: View {
 
     private var where_: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ItemLegend(text: L10n.Events.where)
+            ItemLegend(text: L10n.Events.`where`)
             HStack(spacing: 18) {
                 ItemRadio(label: L10n.Events.atAddress, selected: !online, identifier: "event-where-address") { online = false }
                     .fixedSize()
@@ -204,7 +204,7 @@ struct EventComposer: View {
                     .fixedSize()
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(L10n.Events.where)
+            .accessibilityLabel(L10n.Events.`where`)
             if online {
                 nudge
                 ItemTextField(label: L10n.Events.onlineLink, identifier: "event-online-url", text: $onlineUrl, limit: 2000, url: true)

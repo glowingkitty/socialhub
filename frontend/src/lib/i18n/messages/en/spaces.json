@@ -26,5 +26,12 @@
   "searchSpacesPrompt": "Search spaces…",
   "a11yExpanded": "Expanded",
   "a11yCollapsed": "Collapsed",
-  "a11yShowsMap": "Shows the map"
+  "a11yShowsMap": "Shows the map",
+  "addHeading": "A new place to connect.",
+  "fieldName": "Space name",
+  "addSpace": "Add space",
+  "signInToSave": "Sign in to save a community space.",
+  "spaceSaved": "Space saved.",
+  "spaceUnsaved": "Space removed from saved.",
+  "addedToDemo": "Your space has been added to the demo."
 }

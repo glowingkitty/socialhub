@@ -26,5 +26,12 @@
   "searchSpacesPrompt": "Rechercher des espaces…",
   "a11yExpanded": "Développé",
   "a11yCollapsed": "Réduit",
-  "a11yShowsMap": "Affiche la carte"
+  "a11yShowsMap": "Affiche la carte",
+  "addHeading": "Un nouveau lieu pour se retrouver.",
+  "fieldName": "Nom de l’espace",
+  "addSpace": "Ajouter un espace",
+  "signInToSave": "Connecte-toi pour enregistrer un espace de la communauté.",
+  "spaceSaved": "Espace enregistré.",
+  "spaceUnsaved": "Espace retiré des enregistrements.",
+  "addedToDemo": "Ton espace a été ajouté à la démo."
 }

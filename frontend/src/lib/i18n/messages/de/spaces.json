@@ -26,5 +26,12 @@
   "searchSpacesPrompt": "Spaces durchsuchen …",
   "a11yExpanded": "Ausgeklappt",
   "a11yCollapsed": "Eingeklappt",
-  "a11yShowsMap": "Zeigt die Karte"
+  "a11yShowsMap": "Zeigt die Karte",
+  "addHeading": "Ein neuer Ort zum Zusammenkommen.",
+  "fieldName": "Name des Space",
+  "addSpace": "Space hinzufügen",
+  "signInToSave": "Melde dich an, um einen Community-Space zu speichern.",
+  "spaceSaved": "Space gespeichert.",
+  "spaceUnsaved": "Space aus den gespeicherten entfernt.",
+  "addedToDemo": "Dein Space wurde zur Demo hinzugefügt."
 }

@@ -256,5 +256,13 @@
   "noticeSomeEvent": "An event",
   "noticeView": "View",
   "noticeDismiss": "Dismiss: {notice}",
-  "noticesLabel": "Event updates"
+  "noticesLabel": "Event updates",
+  "screenPorting": "This screen is being ported from the web app.",
+  "fieldLocation": "Location",
+  "fieldDate": "Date",
+  "fieldTime": "Time",
+  "addEvent": "Add event",
+  "addedDemoOnly": "Added only to this browser demo.",
+  "closeNewItem": "Close new item",
+  "addedToDemo": "Your event has been added to the demo."
 }

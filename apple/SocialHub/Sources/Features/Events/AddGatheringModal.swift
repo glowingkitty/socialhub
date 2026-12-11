@@ -58,45 +58,45 @@ struct AddGatheringModal: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(isEvent ? "Make a plan. Invite your people." : "A new place to connect.")
+            Text(isEvent ? L10n.Events.composerHeading : L10n.Spaces.addHeading)
                 .font(.lexend(20, .bold))
                 .lineSpacing(1)
                 .foregroundStyle(theme.ink)
                 .padding(.trailing, 25)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 18) {
-                field(isEvent ? "Event name" : "Space name", identifier: "add-gathering-title") {
+                field(isEvent ? L10n.Events.fieldName : L10n.Spaces.fieldName, identifier: "add-gathering-title") {
                     TextField("", text: $title)
                         .focused($focused)
                         .submitLabel(.done)
                         .onSubmit(save)
                 }
-                field("Location", identifier: "add-gathering-location") {
+                field(L10n.Events.fieldLocation, identifier: "add-gathering-location") {
                     TextField("", text: $location)
                         .focused($locationFocused)
                 }
                 if isEvent {
-                    field("Date", identifier: "add-gathering-date") {
+                    field(L10n.Events.fieldDate, identifier: "add-gathering-date") {
                         // The OS date picker (web <input type="date">), inside the field look.
-                        DatePicker("Date", selection: $date, displayedComponents: .date)
+                        DatePicker(L10n.Events.fieldDate, selection: $date, displayedComponents: .date)
                             .labelsHidden()
                             .datePickerStyle(.compact)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    field("Time", identifier: "add-gathering-time") {
+                    field(L10n.Events.fieldTime, identifier: "add-gathering-time") {
                         TextField("", text: $time)
                     }
                 }
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Interests (optional)").font(.lexend(14.4)).foregroundStyle(theme.ink)
+                    Text(L10n.Events.interestsOptional).font(.lexend(14.4)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     InterestPickerView(value: $interests, gathering: true)
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Interests (optional)")
+                .accessibilityLabel(L10n.Events.interestsOptional)
                 .accessibilityIdentifier("add-gathering-interests")
                 Button(action: save) {
-                    Text(isEvent ? "Add event" : "Add space")
+                    Text(isEvent ? L10n.Events.addEvent : L10n.Spaces.addSpace)
                         .font(.lexend(14.4, .medium))
                         .foregroundStyle(theme.inverse)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -104,7 +104,7 @@ struct AddGatheringModal: View {
                 }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("add-gathering-submit")
-                Text("Added only to this browser demo.")
+                Text(L10n.Events.addedDemoOnly)
                     .font(.lexend(12.8))
                     .foregroundStyle(theme.muted)
             }
@@ -114,20 +114,20 @@ struct AddGatheringModal: View {
         .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .overlay(alignment: .topTrailing) {
             Button(action: close) {
-                Text("×")
+                Text(verbatim: "×")
                     .font(.lexend(20.8))
                     .foregroundStyle(theme.ink)
                     .frame(width: 34, height: 34)
                     .background(Circle().fill(theme.surfaceSoft))
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Close new item")
+            .accessibilityLabel(L10n.Events.closeNewItem)
             .accessibilityIdentifier("close-add")
             .padding(.top, 10).padding(.trailing, 13)
         }
         .shadow(color: .black.opacity(0.2), radius: 40, x: 0, y: 25)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(isEvent ? "Add event" : "Add space")
+        .accessibilityLabel(isEvent ? L10n.Events.addEvent : L10n.Spaces.addSpace)
         .accessibilityIdentifier("add-gathering")
     }
 

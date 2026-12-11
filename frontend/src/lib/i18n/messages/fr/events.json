@@ -256,5 +256,13 @@
   "noticeSomeEvent": "Un événement",
   "noticeView": "Voir",
   "noticeDismiss": "Ignorer : {notice}",
-  "noticesLabel": "Nouvelles des événements"
+  "noticesLabel": "Nouvelles des événements",
+  "screenPorting": "Cet écran est en cours de portage depuis l’app web.",
+  "fieldLocation": "Lieu",
+  "fieldDate": "Date",
+  "fieldTime": "Heure",
+  "addEvent": "Ajouter un événement",
+  "addedDemoOnly": "Ajouté uniquement à cette démo dans le navigateur.",
+  "closeNewItem": "Fermer le nouvel élément",
+  "addedToDemo": "Ton événement a été ajouté à la démo."
 }
