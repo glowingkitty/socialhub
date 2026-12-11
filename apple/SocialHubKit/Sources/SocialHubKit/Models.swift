@@ -178,6 +178,13 @@ public struct PostLocation: Codable, Hashable, Sendable {
     public var latitude: Double
     public var longitude: Double
     public var point: GeoPoint { GeoPoint(latitude: latitude, longitude: longitude) }
+
+    public init(precision: String, label: String, latitude: Double, longitude: Double) {
+        self.precision = precision
+        self.label = label
+        self.latitude = latitude
+        self.longitude = longitude
+    }
 }
 
 public struct PostAttachment: Codable, Hashable, Identifiable, Sendable {

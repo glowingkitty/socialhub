@@ -330,13 +330,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   and `event-cover-drawing`.
   These match the states registered in `frontend/scripts/apple-reference.mjs`.
 
-- Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
-  and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
-  The simulator tests measure app memory and scroll deceleration and capture the matching
-  guest catalog states. The build Mac timed out over SSH during implementation.
-  The overview uses MapKit on Apple (allowed map-provider difference). The Watch header
-  opens its interactive map full screen. Public snapshot URLs and imagery match the web.
-  Demo and encrypted locations without an uploaded picture use an original placeholder.
+- Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`.
+  The two catalog UI tests ran in the iPhone and iPad simulators on 11 Dec 2026.
 
 - Offline chat history, feed cache and banner (8 Dec 2026). Kit: `OfflineCacheTests` (offline the
   whole saved history shows, not only deleted lines; back online the server history replaces it,
@@ -3120,6 +3115,28 @@ vary between runs (72-207 ms). App launch (about 1-1.9 s) was not part of this c
 a real device, iPad or Mac. Written but unrun: `VisibleMarkersTests` and `SearchFoldCacheTests`
 passed alone on Linux, the rest of the kit tests not run. Parity: no web change; no intended visible
 difference except that card maps are still images.
+
+### Shared card-image check (11 Dec 2026)
+
+`LiveCatalogUITests.testEventScrollFootprint` and `testSpaceScrollFootprint` passed on the
+iPhone 17 and 11-inch iPad Air (M3) simulators with iOS 26.5. Both Release builds used the
+staging catalog at `f26c7fe1`, the same test and Rust core, and the same three scroll
+iterations. The comparison used `15e493b8` and `1b217983`, each with the one-line Swift
+compile fix from `6c2c70c4` and the Watch dependency omitted from the simulator-only scheme.
+Neither build crashed in these checks.
+
+| Device and list | Mean peak physical app memory | Mean scroll deceleration duration |
+| --- | ---: | ---: |
+| iPhone Events | 129.6 → 123.1 MB | 2.432 → 2.438 s |
+| iPhone Spaces | 179.5 → 143.4 MB | 2.427 → 2.431 s |
+| iPad Events | 161.1 → 146.2 MB | 2.416 → 2.416 s |
+| iPad Spaces | 210.6 → 160.2 MB | 2.441 → 2.415 s |
+
+The named guest catalog screenshots show one interactive overview map and the same attributed
+card images as web staging. The overview uses MapKit on Apple (allowed map-provider difference).
+The captures use the platform's safe areas and local time zone. The Watch header opens its
+interactive map full screen. Demo and encrypted locations without an uploaded picture use an
+original placeholder. The check covered the iPhone and iPad guest lists.
 
 ## Chat list instantly from an encrypted cache (6 Dec 2026)
 
