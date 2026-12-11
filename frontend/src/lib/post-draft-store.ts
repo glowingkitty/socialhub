@@ -4,6 +4,7 @@
  * mid-post loses nothing. Its own database, separate from the demo's local posts.
  */
 import type { PublishAudience } from "./backend/types";
+import { packPostMedia, unpackPostMedia, type StoredPostMedia } from "./stored-post-media";
 import type { PreparedPostMedia } from "./demo-post-media";
 import type { LocationChoice } from "./post-location";
 import type { GeoPoint, MeetingPlace, PostLocation } from "./types";
@@ -69,15 +70,20 @@ function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) =
 
 export async function loadPostDraft(): Promise<StoredPostDraft | null> {
   try {
-    const draft = await transact<StoredPostDraft | undefined>("readonly", (store) => store.get(KEY));
-    return draft && (draft.text || draft.media?.length) ? draft : null;
+    const draft = await transact<(Omit<StoredPostDraft, "media"> & { media: StoredPostMedia[] }) | undefined>("readonly", (store) => store.get(KEY));
+    return draft && (draft.text || draft.media?.length) ? { ...draft, media: (draft.media ?? []).map(unpackPostMedia) } : null;
   } catch {
     return null;
   }
 }
 
 export function savePostDraft(draft: Omit<StoredPostDraft, "savedAt">) {
-  return transact("readwrite", (store) => store.put({ ...draft, savedAt: new Date().toISOString() }, KEY)).catch(() => {});
+  return transact("readwrite", (store) => store.put({ ...draft, savedAt: new Date().toISOString() }, KEY))
+    .catch(async (error) => {
+      if (!draft.media.some((item) => item.document) || (error instanceof DOMException && error.name === "QuotaExceededError")) return;
+      const media = await Promise.all(draft.media.map(packPostMedia));
+      await transact("readwrite", (store) => store.put({ ...draft, media, savedAt: new Date().toISOString() }, KEY));
+    }).catch(() => {});
 }
 
 export function clearPostDraft() {

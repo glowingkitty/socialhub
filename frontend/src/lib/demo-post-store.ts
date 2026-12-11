@@ -1,3 +1,4 @@
+import { packPostMedia, unpackPostMedia, type StoredPostMedia } from "./stored-post-media";
 import type { PreparedPostMedia } from "./demo-post-media";
 import type { Post } from "./types";
 import { changed } from "./store";
@@ -222,14 +223,20 @@ export function showFixtureMedia(postId: string, views: PostMediaView[]) {
 }
 
 export async function loadLocalPosts() {
-  const records = await transact<LocalPost[]>("readonly", (store) => store.getAll());
-  for (const record of records) register(record);
+  const records = await transact<{ post: Post; media: StoredPostMedia[] }[]>("readonly", (store) => store.getAll());
+  for (const record of records) register({ ...record, media: record.media.map(unpackPostMedia) });
   return records.map(({ post }) => post);
 }
 
 export async function storeLocalPost(post: Post, media: PreparedPostMedia[]) {
   const record = { post, media };
-  await transact("readwrite", (store) => store.add(record, post.id));
+  try {
+    await transact("readwrite", (store) => store.add(record, post.id));
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "QuotaExceededError") throw error;
+    const packed = await Promise.all(media.map(packPostMedia));
+    await transact("readwrite", (store) => store.add({ post, media: packed }, post.id));
+  }
   register(record);
 }
 
