@@ -1,0 +1,424 @@
+{
+  "defaultPalette": "terracotta",
+  "palettes": [
+    {
+      "id": "terracotta",
+      "name": "Terracotta",
+      "description": "Warm cream, forest green & burnt orange",
+      "swatch": "#b85b3d",
+      "light": {
+        "page": "#fcf8f1",
+        "surface": "#fffdf8",
+        "surface-strong": "#eee6d9",
+        "surface-soft": "#f3ede3",
+        "ink": "#253b32",
+        "muted": "#74796e",
+        "line": "#e6ddce",
+        "inverse": "#fffdf8",
+        "accent": "#ae5136",
+        "accent-soft": "#f2dfd2",
+        "success": "#527d58",
+        "nav-bg": "#fffdf2eb",
+        "nav-border": "#e4dbcb",
+        "error": "#a52a2a",
+        "shadow-ink": "#4838200d"
+      },
+      "dark": {
+        "page": "#15100e",
+        "surface": "#241b17",
+        "surface-strong": "#35271f",
+        "surface-soft": "#201814",
+        "ink": "#fff1e7",
+        "muted": "#d4bfb0",
+        "line": "#8c7464",
+        "inverse": "#24130a",
+        "accent": "#f6b18e",
+        "accent-soft": "#4a2c20",
+        "success": "#9bd5a9",
+        "nav-bg": "#241b17f5",
+        "nav-border": "#8c7464",
+        "error": "#ffb3ac",
+        "shadow-ink": "#00000055"
+      }
+    },
+    {
+      "id": "lagoon",
+      "name": "Lagoon",
+      "description": "Sea glass, deep teal & a touch of coral",
+      "swatch": "#167b80",
+      "light": {
+        "page": "#f2f9f8",
+        "surface": "#fdffff",
+        "surface-strong": "#dbecee",
+        "surface-soft": "#e7f2f1",
+        "ink": "#173c44",
+        "muted": "#648087",
+        "line": "#d4e5e5",
+        "inverse": "#fff",
+        "accent": "#167b80",
+        "accent-soft": "#d0ece8",
+        "success": "#197b68",
+        "nav-bg": "#f7ffffe8",
+        "nav-border": "#cce3e2",
+        "error": "#a52a2a",
+        "shadow-ink": "#21454b0e"
+      },
+      "dark": {
+        "page": "#0b1719",
+        "surface": "#14272b",
+        "surface-strong": "#203b40",
+        "surface-soft": "#102125",
+        "ink": "#e4fcf8",
+        "muted": "#b0d3d2",
+        "line": "#628f94",
+        "inverse": "#082225",
+        "accent": "#74d8cf",
+        "accent-soft": "#174b4d",
+        "success": "#9bdabb",
+        "nav-bg": "#14272bf5",
+        "nav-border": "#628f94",
+        "error": "#ffb3ac",
+        "shadow-ink": "#00000055"
+      }
+    },
+    {
+      "id": "orchid",
+      "name": "Orchid",
+      "description": "Lavender, plum & soft rose",
+      "swatch": "#8253a3",
+      "light": {
+        "page": "#faf5fc",
+        "surface": "#fffcff",
+        "surface-strong": "#e9dfef",
+        "surface-soft": "#f2eaf6",
+        "ink": "#44334d",
+        "muted": "#8c7895",
+        "line": "#e8dbef",
+        "inverse": "#fff",
+        "accent": "#8253a3",
+        "accent-soft": "#eddbf4",
+        "success": "#607e68",
+        "nav-bg": "#fffaffe8",
+        "nav-border": "#e7d6ef",
+        "error": "#a52a2a",
+        "shadow-ink": "#5b37690e"
+      },
+      "dark": {
+        "page": "#17101f",
+        "surface": "#281d32",
+        "surface-strong": "#3a2948",
+        "surface-soft": "#211729",
+        "ink": "#faf0ff",
+        "muted": "#d4bedf",
+        "line": "#9276a5",
+        "inverse": "#241332",
+        "accent": "#d8b3f5",
+        "accent-soft": "#4b2e60",
+        "success": "#bbd7b2",
+        "nav-bg": "#281d32f5",
+        "nav-border": "#9276a5",
+        "error": "#ffb3ac",
+        "shadow-ink": "#00000055"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "typography",
+      "tokens": [
+        {
+          "id": "font-family",
+          "css": "\"Lexend Deca\", system-ui, sans-serif",
+          "type": "font"
+        },
+        {
+          "id": "font-small",
+          "css": "0.8rem",
+          "type": "fontSize"
+        },
+        {
+          "id": "font-body",
+          "css": "1rem",
+          "type": "fontSize"
+        },
+        {
+          "id": "font-title",
+          "css": "1.4rem",
+          "type": "fontSize"
+        },
+        {
+          "id": "font-title-wide",
+          "css": "1.5rem",
+          "type": "fontSize"
+        },
+        {
+          "id": "font-heading",
+          "css": "1.25rem",
+          "type": "fontSize"
+        },
+        {
+          "id": "font-kicker",
+          "css": "0.8125rem",
+          "type": "fontSize"
+        },
+        {
+          "id": "font-group-title",
+          "css": "1.375rem",
+          "type": "fontSize"
+        },
+        {
+          "id": "font-nav-label",
+          "css": "0.6875rem",
+          "type": "fontSize"
+        },
+        {
+          "id": "weight-regular",
+          "css": "400",
+          "type": "weight"
+        },
+        {
+          "id": "weight-medium",
+          "css": "500",
+          "type": "weight"
+        },
+        {
+          "id": "weight-semibold",
+          "css": "600",
+          "type": "weight"
+        },
+        {
+          "id": "weight-bold",
+          "css": "700",
+          "type": "weight"
+        },
+        {
+          "id": "font-group-title-compact",
+          "css": "1.0625rem",
+          "type": "fontSize"
+        }
+      ]
+    },
+    {
+      "name": "spacing",
+      "tokens": [
+        {
+          "id": "space-2",
+          "css": "2px",
+          "type": "length"
+        },
+        {
+          "id": "space-4",
+          "css": "4px",
+          "type": "length"
+        },
+        {
+          "id": "space-8",
+          "css": "8px",
+          "type": "length"
+        },
+        {
+          "id": "space-12",
+          "css": "12px",
+          "type": "length"
+        },
+        {
+          "id": "space-16",
+          "css": "16px",
+          "type": "length"
+        },
+        {
+          "id": "space-24",
+          "css": "24px",
+          "type": "length"
+        },
+        {
+          "id": "space-32",
+          "css": "32px",
+          "type": "length"
+        },
+        {
+          "id": "touch-target",
+          "css": "44px",
+          "type": "length"
+        }
+      ]
+    },
+    {
+      "name": "radii",
+      "tokens": [
+        {
+          "id": "radius",
+          "css": "23px",
+          "type": "length"
+        },
+        {
+          "id": "radius-input",
+          "css": "12px",
+          "type": "length"
+        },
+        {
+          "id": "radius-pill",
+          "css": "999px",
+          "type": "length"
+        },
+        {
+          "id": "radius-bubble",
+          "css": "1rem",
+          "type": "relativeLength"
+        },
+        {
+          "id": "radius-bubble-tail",
+          "css": "0.2rem",
+          "type": "relativeLength"
+        }
+      ]
+    },
+    {
+      "name": "elevation",
+      "tokens": [
+        {
+          "id": "shadow",
+          "css": "0px 5px 18px var(--shadow-ink)",
+          "type": "shadow"
+        },
+        {
+          "id": "button-shadow",
+          "css": "0px 2px 2px color-mix(in srgb, var(--ink) 20%, transparent)",
+          "type": "shadow"
+        },
+        {
+          "id": "button-shadow-hover",
+          "css": "0px 4px 4px color-mix(in srgb, var(--ink) 25%, transparent)",
+          "type": "shadow"
+        },
+        {
+          "id": "button-shadow-pressed",
+          "css": "0px 1px 1px color-mix(in srgb, var(--ink) 22%, transparent)",
+          "type": "shadow"
+        }
+      ]
+    },
+    {
+      "name": "motion",
+      "tokens": [
+        {
+          "id": "ease-in-out",
+          "css": "cubic-bezier(0.65, 0, 0.35, 1)",
+          "type": "bezier"
+        },
+        {
+          "id": "ease-out",
+          "css": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "type": "bezier"
+        },
+        {
+          "id": "ease-press",
+          "css": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+          "type": "bezier"
+        },
+        {
+          "id": "duration-page",
+          "css": "360ms",
+          "type": "duration"
+        },
+        {
+          "id": "duration-section",
+          "css": "300ms",
+          "type": "duration"
+        },
+        {
+          "id": "duration-small",
+          "css": "220ms",
+          "type": "duration"
+        },
+        {
+          "id": "duration-fade",
+          "css": "200ms",
+          "type": "duration"
+        },
+        {
+          "id": "duration-chrome",
+          "css": "250ms",
+          "type": "duration"
+        },
+        {
+          "id": "duration-feedback",
+          "css": "180ms",
+          "type": "duration"
+        },
+        {
+          "id": "duration-press",
+          "css": "140ms",
+          "type": "duration"
+        },
+        {
+          "id": "duration-active",
+          "css": "90ms",
+          "type": "duration"
+        },
+        {
+          "id": "section-shift",
+          "css": "28px",
+          "type": "length"
+        },
+        {
+          "id": "scale-hover",
+          "css": "1.015",
+          "type": "number"
+        },
+        {
+          "id": "scale-pressed",
+          "css": "0.97",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "name": "components",
+      "tokens": [
+        {
+          "id": "button-padding-inline",
+          "css": "19px",
+          "type": "length",
+          "target": ".button / PrimaryPill"
+        },
+        {
+          "id": "button-padding-block",
+          "css": "11px",
+          "type": "length",
+          "target": ".button / PrimaryPill"
+        },
+        {
+          "id": "button-label-size",
+          "css": "0.9rem",
+          "type": "fontSize",
+          "target": ".button / PrimaryPill"
+        },
+        {
+          "id": "button-label-weight",
+          "css": "500",
+          "type": "weight",
+          "target": ".button / PrimaryPill"
+        },
+        {
+          "id": "panel-padding",
+          "css": "var(--space-24)",
+          "type": "alias",
+          "target": ".panel / catalog card"
+        },
+        {
+          "id": "nav-inset",
+          "css": "var(--space-4)",
+          "type": "alias",
+          "target": ".bottom-nav / BottomNav"
+        },
+        {
+          "id": "bubble-padding-inline",
+          "css": "0.8rem",
+          "type": "relativeLength",
+          "target": ".bubble / MessageBubble"
+        }
+      ]
+    }
+  ]
+}

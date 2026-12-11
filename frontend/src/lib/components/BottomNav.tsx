@@ -1,15 +1,5 @@
-import {
-  Fragment,
-  useEffect,
-  useId,
-  type CSSProperties,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { Fragment } from "react";
 import { useStore } from "#lib/store";
-import Modal from "#lib/Modal";
-import { useLocalValue } from "./component-state";
 import "./BottomNav.css";
 import { usePage } from "#lib/router";
 import Icon from "./Icon";
@@ -19,6 +9,7 @@ import { sectionHref } from "#lib/navigation";
 interface Props {
   active: Section;
   palette?: string;
+  preview?: { href: string; select: (section: Section) => void };
 }
 export default function BottomNav(props: Props) {
   useStore();
@@ -36,8 +27,13 @@ export default function BottomNav(props: Props) {
         {items.map((item, index) => (
           <Fragment key={index}>
             <a
-              href={sectionHref(item, { url: page.url.href, palette })}
+              href={props.preview?.href ?? sectionHref(item, { url: page.url.href, palette })}
               onClick={(e) => {
+                if (props.preview) {
+                  e.preventDefault();
+                  props.preview.select(item);
+                  return;
+                }
                 // Phones: a tab tapped on a detail screen shows that section (the detail screen
                 // covers the whole page); wide screens keep the side pane open.
                 const phone = !window.matchMedia("(min-width: 900px)").matches;

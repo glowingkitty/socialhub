@@ -24,7 +24,7 @@ import AddContactPage from "#lib/pages/AddContactPage";
 import ProfilePage from "#lib/pages/ProfilePage";
 import { ownPostTarget } from "#lib/own-post-route";
 import { currentSection, sectionFromPath, sectionHref } from "#lib/navigation";
-import { easeInOut, fadeDuration, pageDuration, peekMotionHint, sectionDirection, reducedMotion } from "#lib/motion";
+import { easeInOut, fadeDuration, pageDuration, peekMotionHint, sectionDirection, sectionDuration, sectionShift, reducedMotion } from "#lib/motion";
 import { animateMatchingCards } from "#lib/layout-motion";
 import { initAppearance, syncAppearanceUrl } from "#lib/appearance";
 import { paletteFrom } from "#lib/palettes";
@@ -136,11 +136,11 @@ function AnimatedSections({ section }: { section: Section }) {
         }
       }
     } else {
-      const timing = { duration: 300, easing: easeInOut };
+      const timing = { duration: sectionDuration, easing: easeInOut };
       animations.push(
         arriving.animate(
           [
-            { opacity: 0, transform: `translateX(${transition.direction * 28}px)` },
+            { opacity: 0, transform: `translateX(${transition.direction * sectionShift}px)` },
             { opacity: 1, transform: "translateX(0)" },
           ],
           timing,
@@ -148,7 +148,7 @@ function AnimatedSections({ section }: { section: Section }) {
         departing.animate(
           [
             { opacity: 1, transform: "translateX(0)" },
-            { opacity: 0, transform: `translateX(${-transition.direction * 28}px)` },
+            { opacity: 0, transform: `translateX(${-transition.direction * sectionShift}px)` },
           ],
           { ...timing, fill: "forwards" },
         ),

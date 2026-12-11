@@ -1,0 +1,15 @@
+# Design system
+
+The catalog and generator are reusable. Copy this directory into another React project and provide its token data, component specimens and layout rules in a project adapter. The catalog takes React nodes and token metadata as inputs. It keeps preview changes in component state and exports instructions as text.
+
+## SocialHub integration
+
+Open `/design` directly. The route uses the application’s existing stylesheet and real component specimens, and starts from sample data. The page carries the site’s noindex metadata. The shared source is `frontend/src/lib/design/tokens.json`.
+
+```sh
+node frontend/src/design-system/generate.mjs frontend/src/lib/design/tokens.json frontend/src/lib/design/generated apple/SocialHubKit/Sources/SocialHubKit/DesignTokens.generated.swift
+```
+
+Append `--check` to verify that the generated files match the source. Commit the source and generated outputs together. Use named palette roles for colours, the shared scales for common values, and component aliases for decisions that apply to one component. Keep feature-specific measurements near their component.
+
+The source represents colours as sRGB hex, font sizes as logical sizes, dimensions as logical lengths, durations in milliseconds, curves as four coordinates, and shadows as offsets, blur and a colour role. The web exporter translates font sizes into rem and Apple uses points with Dynamic Type where applicable. A Compose exporter can map the same data to Color, dp, sp, milliseconds and CubicBezierEasing.
