@@ -131,6 +131,7 @@ final class AppModel: DemoStateHolder {
     /// The Chats filter (who, unread only; web `chatFilter` in lib/chat-filter.ts): kept while
     /// the app runs, back to All on every launch. Evaluated on this device only.
     var chatFilter = ChatFilter()
+    var readAloudUnread: [String: [String]] = [:]
     /// People's relationship tab, the selected interests per section (People, Events, Spaces)
     /// and Going/Saved only (Events/Spaces): the filter panels' state, kept for the app session
     /// like the web page state; the filter button counts them (AppModel+Interests.swift).
@@ -206,6 +207,17 @@ final class AppModel: DemoStateHolder {
     var demoReauthUntil = Date.distantPast
     /// Bumped after a security change so Settings → Security reloads.
     var securityRevision = 0
+    /// "Bring your chat history" (docs/specs/chat-history.md "New device"): the chat list banner is
+    /// due after signing in to an existing account here, kept until chosen or closed
+    /// (Features/Settings/AppModel+History.swift).
+    var historyBannerDue = HistoryLogic.promptDue()
+    /// The "Bring your chat history" dialog is open over the chat list.
+    var historySetupOpen = false
+    /// Fixture demo: backups, restores and transfers that only change this object.
+    @ObservationIgnored lazy var historyDemo = DemoHistory()
+    @ObservationIgnored var liveHistory: LiveHistory?
+    /// How much chat media this device keeps (GB; Settings → Storage & data, MediaCacheCap).
+    var mediaCapGB = MediaCacheCap.load()
     /// The app lock (Features/Security/AppLock.swift): off by default, this device only.
     let appLock = AppLockController()
     /// Hidden-post notices announced this launch (each once; AppModel+Moderation.swift).
@@ -343,6 +355,8 @@ final class AppModel: DemoStateHolder {
         live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
         // Signed out from another device (Settings → Security): clear this one too.
         live?.onDeviceSignedOut = { [weak self] in self?.wipeSignedOutElsewhere() }
+        // Signed in to an existing account here: offer to bring the chat history.
+        live?.onHistorySetupDue = { [weak self] in self?.markHistorySetupDue() }
         // Chats shows the list of the last visit at once, before the core opens (docs/specs/chat-list.md).
         restoreChatListCache()
         // Offline banner and the refresh when the network comes back (docs/specs/offline.md).

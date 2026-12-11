@@ -23,6 +23,8 @@ char *sh_core_take_journal(SHCore *core);
 char *sh_core_master(SHCore *core);
 uint8_t *sh_core_contact_photo(SHCore *core, const char *id, size_t *len, char **error);
 uint8_t *sh_core_chat_file(SHCore *core, const char *chat, const char *message, size_t *len, char **error);
+/* An encrypted backup file of this device's chat history (docs/specs/chat-history.md). */
+uint8_t *sh_core_chat_backup_file(SHCore *core, size_t *len, char **error);
 uint8_t *sh_core_group_photo(SHCore *core, const char *chat, const char *size, size_t *len, char **error);
 uint8_t *sh_core_chat_media(SHCore *core, const char *chat, const char *message, size_t index, const char *part, size_t *len, char **error);
 uint8_t *sh_core_post_media(SHCore *core, const char *post, size_t index, const char *part, size_t *len, char **error);

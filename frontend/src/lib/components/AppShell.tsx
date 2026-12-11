@@ -89,6 +89,7 @@ import ProfileLinkSheet from "./ProfileLinkSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
 import StorageAndData from "./StorageAndData";
+import ChatHistorySettings from "./ChatHistorySettings";
 import BufferSettings from "./BufferSettings";
 import ModerationStatus from "./ModerationStatus";
 import { startModerationNotices } from "#lib/moderation-notices";
@@ -1035,6 +1036,11 @@ export default function AppShell({
                   content: <StorageAndData />,
                 },
                 {
+                  // Chat history backups, restores and new devices (docs/specs/chat-history.md).
+                  id: "backups", label: "Backups", icon: "backups",
+                  content: <ChatHistorySettings history={backend().history} />,
+                },
+                {
                   id: "data", label: "Data: export and import", icon: "data",
                   content: <>
                     <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }}>Export my data</button>
@@ -1335,7 +1341,7 @@ export default function AppShell({
                         ? "Post details"
                         : panel.kind === "project"
                           ? "Project details"
-                          : "Space details"
+                          : "Community details"
             }
             className={[
               "sc-appshell",

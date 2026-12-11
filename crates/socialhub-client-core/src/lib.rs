@@ -13,7 +13,9 @@ pub mod anonymous;
 pub mod audience;
 pub mod avatar;
 pub mod calls;
+pub mod chat_backup;
 pub mod chat_clear;
+pub mod chat_history;
 pub mod chat_messages;
 pub mod contact_form;
 pub mod contact_model;
@@ -302,6 +304,7 @@ impl<T: Transport> Client<T> {
         ensure!(!self.poisoned, "journal_write_failed_reload_required");
         Ok(())
     }
+    /// The sealed device journal: v1 (one envelope) while it fits, v2 (parts) beyond.
     pub fn encrypted_record(&self) -> Result<Value> {
         self.healthy()?;
         let payload = json!({"token":self.token,"account":self.account,"revision":self.revision,"email":self.email,"adapter":self.adapter,"state":self.state});
@@ -311,9 +314,36 @@ impl<T: Transport> Client<T> {
         );
         // Byte API: a journal with thousands of contacts exceeds the JSON API's 8 MiB guard.
         let key = socialhub_crypto::stream::Zeroizing::new(decoded(&self.master)?);
-        let envelope = socialhub_crypto::seal_bytes(&key, &canonical(&payload)?, &context)?;
+        let plain = socialhub_crypto::stream::Zeroizing::new(canonical(&payload)?);
+        // Device-owned history grows past one envelope (docs/specs/chat-history.md "Storage"):
+        // refuse before anything is overwritten (the platform then keeps its last journal and
+        // sends no acknowledgements) rather than write a journal nobody can open again.
+        ensure!(plain.len() <= JOURNAL_MAX_BYTES, "journal_too_large");
+        if plain.len() <= JOURNAL_PART_BYTES {
+            // One part: the v1 record older app versions open.
+            let envelope = socialhub_crypto::seal_bytes(&key, &plain, &context)?;
+            return Ok(
+                json!({"v":1,"api_url":self.api_url,"device_id":self.device_id,"bundle":self.bundle,"envelope":envelope}),
+            );
+        }
+        // v2: parts under the open cap, each bound to this write, its index and the count, so
+        // parts can't be reordered, dropped or mixed with another write's.
+        let write = uid();
+        let parts: Vec<&[u8]> = plain.chunks(JOURNAL_PART_BYTES).collect();
+        let envelopes = parts
+            .iter()
+            .enumerate()
+            .map(|(index, part)| {
+                socialhub_crypto::seal_bytes(
+                    &key,
+                    part,
+                    &journal_part_context(&context, &write, index, parts.len()),
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
         Ok(
-            json!({"v":1,"api_url":self.api_url,"device_id":self.device_id,"bundle":self.bundle,"envelope":envelope}),
+            json!({"v":2,"api_url":self.api_url,"device_id":self.device_id,"bundle":self.bundle,
+                  "write":write,"envelopes":envelopes}),
         )
     }
     pub fn from_record(record: &Value, password: &str, transport: T) -> Result<Self> {
@@ -327,7 +357,7 @@ impl<T: Transport> Client<T> {
         master: Option<&Value>,
         transport: T,
     ) -> Result<Self> {
-        ensure!(record["v"] == 1, "unsupported journal");
+        ensure!(record["v"] == 1 || record["v"] == 2, "unsupported journal");
         let mut c = Self::new(text(&record["api_url"])?, transport)?;
         c.unlock(&record["bundle"], password, master)?;
         c.device_id = text(&record["device_id"])?.into();
@@ -336,7 +366,27 @@ impl<T: Transport> Client<T> {
             json!({"account_id":c.bundle["account_id"],"device_id":c.device_id}),
         );
         let key = socialhub_crypto::stream::Zeroizing::new(decoded(&c.master)?);
-        let plain = socialhub_crypto::open_bytes(&key, &record["envelope"], &context)?;
+        let plain = if record["v"] == 1 {
+            socialhub_crypto::open_bytes(&key, &record["envelope"], &context)?
+        } else {
+            let write = text(&record["write"])?;
+            let envelopes = record["envelopes"].as_array().context("invalid_journal")?;
+            ensure!(
+                envelopes.len() >= 2
+                    && envelopes.len() <= JOURNAL_MAX_BYTES / JOURNAL_PART_BYTES + 1,
+                "invalid_journal"
+            );
+            let mut plain = socialhub_crypto::stream::Zeroizing::new(Vec::new());
+            for (index, envelope) in envelopes.iter().enumerate() {
+                let part = socialhub_crypto::open_bytes(
+                    &key,
+                    envelope,
+                    &journal_part_context(&context, write, index, envelopes.len()),
+                )?;
+                plain.extend_from_slice(&part);
+            }
+            plain
+        };
         let payload: Session = serde_json::from_slice(&plain)?;
         ensure!(
             payload.account["id"] == c.bundle["account_id"],
@@ -1955,6 +2005,8 @@ impl<T: Transport> Client<T> {
         let mut replenish = false;
         let info = self.get(&format!("/chats/{chat_id}"))?;
         self.remember_chat_roles(chat_id, &info);
+        // A backup restored offline still owes the account's current deletions and clears.
+        self.apply_pending_history_floors();
         self.prune_expired(chat_id);
         let receipts = loop {
             let response = self.query(
@@ -1980,6 +2032,7 @@ impl<T: Transport> Client<T> {
                         .as_object_mut()
                         .context("invalid_record")?
                         .remove(chat_id);
+                    self.note_stored(&item["id"]);
                     continue;
                 }
                 let state = self.state["groups"][chat_id].clone();
@@ -2006,6 +2059,7 @@ impl<T: Transport> Client<T> {
                     self.state["groups"][chat_id] =
                         joined.context("device_enrollment_pending")?["state"].clone();
                     replenish = true;
+                    self.note_stored(&item["id"]);
                 } else if !state.is_null() && m["kind"] != "welcome" {
                     let body = match self.mls(
                         "receive",
@@ -2031,6 +2085,9 @@ impl<T: Transport> Client<T> {
                     if let Some(body) = body {
                         self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":body}))?;
                     }
+                    // Stored in `state` (history or MLS state); the platform acknowledges it
+                    // after its durable commit (`flush_relay_acks`).
+                    self.note_stored(&item["id"]);
                 }
             }
             let next = number(&response["next_cursor"])?;
@@ -2825,6 +2882,20 @@ pub fn verify_packet(person: &Value, packet: &Value) -> Result<()> {
     Ok(())
 }
 
+/// One journal part's plaintext: well under the 96 MiB open cap once sealed and encoded.
+const JOURNAL_PART_BYTES: usize = 32 * 1024 * 1024;
+/// The largest journal a device writes (memory, not format, is the limit).
+#[cfg(not(test))]
+const JOURNAL_MAX_BYTES: usize = 1024 * 1024 * 1024;
+#[cfg(test)]
+const JOURNAL_MAX_BYTES: usize = 128 * 1024 * 1024;
+
+fn journal_part_context(base: &Value, write: &str, index: usize, parts: usize) -> Value {
+    let mut context = base.clone();
+    context["journal_part"] = json!({"write": write, "index": index, "parts": parts});
+    context
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2965,6 +3036,46 @@ mod tests {
         let restored =
             Client::from_record(&record, "sufficiently long password", Mock::default()).unwrap();
         assert_eq!(restored.state, c.state);
+    }
+    #[test]
+    fn journal_past_the_open_cap_is_written_in_parts_and_reopens() {
+        let mut c = unlocked();
+        // Device-owned history: more than one envelope's 96 MiB once sealed and encoded.
+        c.state["history"]["long"] = json!("h".repeat(80 * 1024 * 1024));
+        let record = c.encrypted_record().unwrap();
+        assert_eq!(record["v"], 2);
+        let parts = record["envelopes"].as_array().unwrap().len();
+        assert_eq!(parts, 3);
+        let restored =
+            Client::from_record(&record, "sufficiently long password", Mock::default()).unwrap();
+        assert_eq!(restored.state, c.state);
+        // Reordered, dropped or mixed parts don't open.
+        let mut swapped = record.clone();
+        swapped["envelopes"].as_array_mut().unwrap().swap(0, 1);
+        assert!(
+            Client::from_record(&swapped, "sufficiently long password", Mock::default()).is_err()
+        );
+        let mut dropped = record.clone();
+        dropped["envelopes"].as_array_mut().unwrap().pop();
+        assert!(
+            Client::from_record(&dropped, "sufficiently long password", Mock::default()).is_err()
+        );
+        let other = c.encrypted_record().unwrap();
+        let mut mixed = record.clone();
+        mixed["envelopes"][1] = other["envelopes"][1].clone();
+        assert!(
+            Client::from_record(&mixed, "sufficiently long password", Mock::default()).is_err()
+        );
+        // A small journal stays v1, readable by older versions.
+        c.state["history"]["long"] = json!("short");
+        assert_eq!(c.encrypted_record().unwrap()["v"], 1);
+    }
+    #[test]
+    fn a_journal_past_the_ceiling_is_refused_before_anything_is_written() {
+        let mut c = unlocked();
+        c.state["history"]["huge"] = json!("h".repeat(JOURNAL_MAX_BYTES));
+        let refused = c.encrypted_record().unwrap_err().to_string();
+        assert!(refused.contains("journal_too_large"), "{refused}");
     }
     #[test]
     fn outbox_is_durable_before_send_and_retries_the_same_ciphertext() {

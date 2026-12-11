@@ -125,6 +125,7 @@ struct VoiceMessageView: View {
     /// The transcript's height as shown (two lines) and in full, for Show more.
     @State private var shownHeight: CGFloat = 0
     @State private var fullHeight: CGFloat = 0
+    @State private var fiveLineHeight: CGFloat = 0
     @State private var finish = VoicePlayerFinish()
     private let tick = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
     private var playback: VoicePlaybackModel { VoicePlaybackModel.shared }
@@ -270,6 +271,10 @@ struct VoiceMessageView: View {
             let words = store.words(message.id, index)
             let ranges = playing ? SpokenWord.alignedRanges(in: trimmed, words: words) : nil
             VStack(alignment: .leading, spacing: 4) {
+                if VoiceSummary.isEligible(text: trimmed, duration: duration,
+                                           exceedsFiveLines: fiveLineHeight > 0 && fullHeight > fiveLineHeight + 1) {
+                    VoiceSummaryView(transcript: found).id(found)
+                }
                 TimelineView(.animation(paused: ranges == nil)) { _ in
                     let current = player?.currentTime ?? time
                     let active = ranges == nil ? nil : words.firstIndex { $0.start <= current && current < $0.end }
@@ -284,6 +289,10 @@ struct VoiceMessageView: View {
                     .overlay(alignment: .topLeading) {
                         Text(trimmed).font(.lexend(13.6)).fixedSize(horizontal: false, vertical: true).hidden()
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                            .accessibilityHidden(true)
+                        Text(trimmed).font(.lexend(13.6)).lineLimit(5)
+                            .fixedSize(horizontal: false, vertical: true).hidden()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fiveLineHeight = $0 }
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("voice-transcript")
@@ -331,6 +340,7 @@ struct VoiceMessageView: View {
     }
 
     private func start() {
+        ReadAloudPlayer.shared.stop()
         playback.playing(slot)
         finish.done = { [slot, model, chat] in
             playing = false

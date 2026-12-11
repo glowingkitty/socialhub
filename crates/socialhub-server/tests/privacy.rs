@@ -48,6 +48,12 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("item_notices", "account_id"),
     ("posts", "author_id"),
     ("chat_messages", "sender_id"),
+    ("chat_send_log", "sender_id"),
+    ("chat_deliveries", "account_id"),
+    ("chat_backup_coverage", "account_id"),
+    ("chat_blobs", "owner_id"),
+    ("chat_backups", "account_id"),
+    ("history_transfers", "account_id"),
     ("chat_messages", "destination_id"),
     ("record_sync", "owner_id"),
     ("media_objects", "owner_id"),
@@ -341,6 +347,9 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         "media",
         "conversations",
         "chat_messages_on_server",
+        "chat_send_log",
+        "chat_backup",
+        "history_transfers",
         "reports_filed",
         "reports_about_you",
         "metadata_kept",
@@ -380,9 +389,15 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         .get("reporter_id")
         .is_none());
     assert!(!bob_export.to_string().contains(&alice_email));
-    // Rate limit: two exports a minute.
-    alice.get("/me/export").unwrap();
-    fails(alice.get("/me/export"), "export_rate_limited");
+    // Export has a fixed UTC-minute window. A burst can straddle the minute boundary
+    // and get two successful requests on each side before the limiter refuses one.
+    let limited = (0..5)
+        .find_map(|_| alice.get("/me/export").err())
+        .expect("an export burst should hit the rate limit");
+    assert!(
+        limited.to_string().contains("export_rate_limited"),
+        "{limited}"
+    );
 
     // Deletion needs re-authentication.
     let options = alice.delete_options().unwrap();

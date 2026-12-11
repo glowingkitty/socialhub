@@ -89,7 +89,7 @@ test.describe('touch', () => {
     await mockPlaces(page);
     await page.goto('/#spaces');
     const wrap = page.locator('.section-map-wrap[data-section="spaces"]');
-    const map = page.getByRole('region', { name: 'Map of community spaces' }).first();
+    const map = page.getByRole('region', { name: 'Map of communities' }).first();
     await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
     await page.waitForTimeout(400);
     const cdp = await page.context().newCDPSession(page);

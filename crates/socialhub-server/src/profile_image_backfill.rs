@@ -27,7 +27,7 @@ use std::sync::Mutex;
 /// Short edge of the small and medium sizes, and how far a very wide or tall picture's long edge
 /// may reach (times the edge), as on the devices.
 pub const SMALL_EDGE: u32 = 160;
-pub const MEDIUM_EDGE: u32 = 640;
+pub const MEDIUM_EDGE: u32 = 1024;
 const LONG_EDGE_FACTOR: u32 = 4;
 /// Byte ceilings of small and medium (JPEG quality steps down until it fits).
 pub const SMALL_MAX_BYTES: usize = 256 * 1024;
@@ -79,22 +79,35 @@ fn encode(img: &DynamicImage, edge: u32, max: usize) -> Option<Vec<u8>> {
     })
 }
 
+/// Short edge in pixels of an encoded picture, read from its header only.
+pub fn short_edge(bytes: &[u8]) -> Option<u32> {
+    crate::image_limits::dimensions(bytes).map(|(w, h)| w.min(h))
+}
+
+/// The medium's short edge when it is at the current size (≈1024 px, or the large one's short
+/// edge when that is smaller), else `None`: such a picture is backfilled.
+pub fn current_medium_edge(medium: &[u8], large: &[u8]) -> Option<u32> {
+    let (m, l) = (short_edge(medium)?, short_edge(large)?);
+    (m >= l.min(MEDIUM_EDGE)).then_some(m)
+}
+
 /// Small and medium derived from a stored large picture.
 pub fn derive(large: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
-    let img = image::load_from_memory(large).ok()?;
+    let img = crate::image_limits::decode(large)?;
     Some((
         encode(&img, SMALL_EDGE, SMALL_MAX_BYTES)?,
         encode(&img, MEDIUM_EDGE, MEDIUM_MAX_BYTES)?,
     ))
 }
 
-/// One worker pass: backfill up to `batch` public pictures that have two sizes.
+/// One worker pass: backfill up to `batch` public pictures whose medium is not measured yet
+/// (two sizes, or saved while medium was ≈640 px).
 /// Returns `{"backfilled": n, "failed": n}`.
 pub async fn run(s: &AppState, batch: i64) -> Result<Value> {
     let after = CURSOR.lock().map(|c| c.clone()).unwrap_or_default();
     let rows: Vec<(String, String, Vec<String>)> = sqlx::query_as(
         "SELECT account_id, check_id, objects FROM profile_images
-         WHERE kind='public' AND cardinality(objects)=2 AND account_id > $1
+         WHERE kind='public' AND medium_edge IS NULL AND account_id > $1
          ORDER BY account_id LIMIT $2",
     )
     .bind(&after)
@@ -114,7 +127,9 @@ pub async fn run(s: &AppState, batch: i64) -> Result<Value> {
         match backfill_one(s, &account, &check, &objects).await {
             Ok(true) => {
                 backfilled += 1;
-                eprintln!("profile image backfill: {account}: public picture now has three sizes");
+                eprintln!(
+                    "profile image backfill: {account}: public picture has the current sizes"
+                );
             }
             Ok(false) => {}
             Err(problem) => {
@@ -134,6 +149,9 @@ async fn backfill_one(
     objects: &[String],
 ) -> std::result::Result<bool, String> {
     let keys: [String; 3] = std::array::from_fn(|i| object_key(account, i));
+    if objects.len() == 3 {
+        return upgrade_medium(s, account, check, objects).await;
+    }
     let [thumb, source] = objects else {
         return Ok(false);
     };
@@ -175,7 +193,7 @@ async fn backfill_one(
     }
     let mut tx = s.pool.begin().await.map_err(db)?;
     let done = sqlx::query(
-        "UPDATE profile_images SET objects=$4, version=version+1, updated_at=$5
+        "UPDATE profile_images SET objects=$4, version=version+1, updated_at=$5, medium_edge=$7
          WHERE account_id=$1 AND kind='public' AND check_id=$2 AND objects=ARRAY[$3::text,$6::text]",
     )
     .bind(account)
@@ -184,6 +202,7 @@ async fn backfill_one(
     .bind(keys.to_vec())
     .bind(s.now())
     .bind(&keys[2])
+    .bind(short_edge(&medium).map(|e| e as i32))
     .execute(&mut *tx)
     .await
     .map_err(db)?;
@@ -193,6 +212,81 @@ async fn backfill_one(
     sqlx::query("UPDATE image_checks SET sha256s=$2 WHERE id=$1 AND kind='public'")
         .bind(check)
         .bind(vec![sha(&small), sha(&medium), sha(&large)])
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+    tx.commit().await.map_err(db)?;
+    Ok(true)
+}
+
+/// A three-size picture saved while medium was ≈640 px: a new medium from its large one (only
+/// when the large one is bigger), the check keeps its outcome with the new medium's hash, and the
+/// medium's edge is recorded either way so it isn't looked at again.
+async fn upgrade_medium(
+    s: &AppState,
+    account: &str,
+    check: &str,
+    objects: &[String],
+) -> std::result::Result<bool, String> {
+    let read = |e: crate::error::ApiError| format!("reading a size failed: {}", e.detail);
+    let db = |e: sqlx::Error| format!("database: {e}");
+    let large = s.objects.get(&objects[2]).await.map_err(read)?;
+    let old = s.objects.get(&objects[1]).await.map_err(read)?;
+    let large_edge = short_edge(&large).ok_or("the large picture can't be read")?;
+    let old_edge = short_edge(&old).ok_or("the medium picture can't be read")?;
+    let guard =
+        "account_id=$1 AND kind='public' AND check_id=$2 AND objects=$3 AND medium_edge IS NULL";
+    if old_edge >= large_edge.min(MEDIUM_EDGE) {
+        sqlx::query(&format!(
+            "UPDATE profile_images SET medium_edge=$4 WHERE {guard}"
+        ))
+        .bind(account)
+        .bind(check)
+        .bind(objects)
+        .bind(old_edge as i32)
+        .execute(&s.pool)
+        .await
+        .map_err(db)?;
+        return Ok(false);
+    }
+    let img = crate::image_limits::decode(&large).ok_or("the large picture can't be decoded")?;
+    let medium =
+        encode(&img, MEDIUM_EDGE, MEDIUM_MAX_BYTES).ok_or("the medium can't be encoded")?;
+    let edge = short_edge(&medium).ok_or("the new medium can't be read")?;
+    // Still the same picture? (a new upload meanwhile owns the objects).
+    let same: Option<i64> =
+        sqlx::query_scalar(&format!("SELECT version FROM profile_images WHERE {guard}"))
+            .bind(account)
+            .bind(check)
+            .bind(objects)
+            .fetch_optional(&s.pool)
+            .await
+            .map_err(db)?;
+    if same.is_none() {
+        return Ok(false);
+    }
+    s.objects
+        .put(&objects[1], &medium)
+        .await
+        .map_err(|e| format!("storing the medium failed: {}", e.detail))?;
+    let mut tx = s.pool.begin().await.map_err(db)?;
+    let done = sqlx::query(&format!(
+        "UPDATE profile_images SET medium_edge=$4, version=version+1, updated_at=$5 WHERE {guard}"
+    ))
+    .bind(account)
+    .bind(check)
+    .bind(objects)
+    .bind(edge as i32)
+    .bind(s.now())
+    .execute(&mut *tx)
+    .await
+    .map_err(db)?;
+    if done.rows_affected() == 0 {
+        return Ok(false);
+    }
+    sqlx::query("UPDATE image_checks SET sha256s[2]=$2 WHERE id=$1 AND kind='public'")
+        .bind(check)
+        .bind(sha(&medium))
         .execute(&mut *tx)
         .await
         .map_err(db)?;
@@ -219,6 +313,7 @@ mod tests {
     fn sizes_follow_the_device_rules() {
         assert_eq!(short_edge_size(1280, 960, 160), (213, 160));
         assert_eq!(short_edge_size(960, 1280, 640), (640, 853));
+        assert_eq!(short_edge_size(1536, 2048, MEDIUM_EDGE), (1024, 1365));
         // Never upscaled.
         assert_eq!(short_edge_size(300, 200, 640), (300, 200));
         // A very wide picture keeps its long edge within 4× the edge.
@@ -231,7 +326,8 @@ mod tests {
         let s = image::load_from_memory(&small).unwrap();
         let m = image::load_from_memory(&medium).unwrap();
         assert_eq!((s.width(), s.height()), (213, 160));
-        assert_eq!((m.width(), m.height()), (853, 640));
+        assert_eq!((m.width(), m.height()), (1280, 960), "never upscaled");
+        assert_eq!(short_edge(&medium), Some(960));
         assert!(small.len() <= SMALL_MAX_BYTES && medium.len() <= MEDIUM_MAX_BYTES);
         assert!(derive(b"not a picture").is_none());
     }

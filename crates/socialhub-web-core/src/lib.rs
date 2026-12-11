@@ -2403,13 +2403,74 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.media_transfer_finish())?;
                 json!({})
             }
-            "history_requests" => self.authed(|c| c.history_requests())?,
-            "history_export" => {
-                let request = arg(args, "request")?.to_owned();
-                let to = arg(args, "to_device")?.to_owned();
-                self.authed(|c| c.history_export(&request, &to))?
-            }
+            // History an older app version sent here; new transfers need approval
+            // (`history_transfer_*`). The unapproved `history_export` is no longer an op.
             "history_import" => self.authed(|c| c.history_import())?,
+            // Device-owned history (docs/specs/chat-history.md). The platform calls `relay_ack`
+            // only after it committed the journal of the call that stored the packets.
+            "relay_ack_pending" => json!(self.signed_in && self.client.relay_ack_pending()),
+            "relay_ack" => {
+                if !self.signed_in || !self.client.relay_ack_pending() {
+                    json!({"acked": 0})
+                } else {
+                    self.authed(|c| c.flush_relay_acks())?
+                }
+            }
+            // `{create}`: the recovery key (shown once to save; it never leaves the device).
+            "chat_backup_key" => {
+                let create = args["create"] == true;
+                self.authed(|c| c.chat_backup_key(create))?
+            }
+            "chat_backup_status" => self.authed(|c| c.chat_backup_status())?,
+            // The user saved the last file from `chat_backup_file`.
+            "chat_backup_saved" => self.authed(|c| c.chat_backup_saved())?,
+            "chat_backup_upload" => {
+                let with_media = args["with_media"].as_bool();
+                self.authed(|c| c.chat_backup_upload(with_media))?
+            }
+            "chat_backup_media_put" => {
+                let chat = arg(args, "chat")?.to_owned();
+                let message = arg(args, "message")?.to_owned();
+                let index = args["index"].as_u64().context("invalid_backup_media")? as usize;
+                let data = bytes.context("media_required")?.to_vec();
+                self.authed(|c| c.chat_backup_media_put(&chat, &message, index, &data))?
+            }
+            "chat_backup_media_list" => self.authed(|c| c.chat_backup_media_list())?,
+            "chat_backup_media_get" => {
+                let key = arg(args, "key")?.to_owned();
+                let blob = args["blob"].clone();
+                self.authed(|c| c.chat_backup_media_get(&blob, &key))?
+            }
+            "chat_backup_cloud_off" => self.authed(|c| c.chat_backup_cloud_off())?,
+            // `{key}` with the file's bytes.
+            "chat_backup_restore" => {
+                let key = arg(args, "key")?.to_owned();
+                let data = bytes.context("backup_file_required")?.to_vec();
+                self.authed(|c| c.chat_backup_restore(&data, &key))?
+            }
+            "chat_backup_restore_cloud" => {
+                let key = arg(args, "key")?.to_owned();
+                self.authed(|c| c.chat_backup_restore_cloud(&key))?
+            }
+            "history_transfer_request" => self.authed(|c| c.history_transfer_request())?,
+            "history_transfer_status" => self.authed(|c| c.history_transfer_status())?,
+            "history_transfer_cancel" => {
+                self.authed(|c| c.history_transfer_cancel())?;
+                json!({})
+            }
+            "history_transfer_requests" => self.authed(|c| c.history_transfer_requests())?,
+            "history_transfer_approve" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.history_transfer_approve(&id))?
+            }
+            "history_transfer_decline" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.history_transfer_decline(&id))?;
+                json!({})
+            }
+            // Merges into the journal; the platform commits, then calls `..._complete`.
+            "history_transfer_import" => self.authed(|c| c.history_transfer_import())?,
+            "history_transfer_complete" => self.authed(|c| c.history_transfer_complete())?,
             _ => bail!("unknown_op"),
         })
     }
@@ -2497,6 +2558,13 @@ impl<T: Transport + Clone> Session<T> {
     }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.download_chat_file(chat, message))
+    }
+
+    /// An encrypted backup file of this device's history (docs/specs/chat-history.md), sealed
+    /// with the device's recovery key; works offline.
+    pub fn chat_backup_file(&mut self) -> Result<Vec<u8>> {
+        self.signed_in()?;
+        Ok(self.client.chat_backup_file()?.0)
     }
 
     /// Decrypted part of a received own-pack sticker (`part`: media, still or anim).

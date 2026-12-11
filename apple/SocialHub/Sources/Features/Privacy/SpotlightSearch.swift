@@ -76,7 +76,7 @@ extension AppModel {
                 add(SpotlightEntry(kind: .profile, id: id, title: person.name, text: person.handle))
             }
         }
-        for person in state.people + [state.me] where !isFiller(person: person) && !isBlocked(person.id) {
+        for person in state.people + [guestMe] where !isFiller(person: person) && !isBlocked(person.id) {
             add(SpotlightEntry(kind: .profile, id: person.id, title: person.name, text: person.handle))
         }
         for event in catalogEvents where !isFiller(event: event) && !isBlocked(event.hostId) {
@@ -127,7 +127,7 @@ extension AppModel {
               let route = SpotlightEntry.route(for: identifier) else { return false }
         let destination: (AppSection, Route)
         switch route.kind {
-        case .profile: destination = (.people, .person(route.id == state.me.id ? "me" : route.id))
+        case .profile: destination = (.people, .person(route.id == guestMe.id ? "me" : route.id))
         case .event: destination = (.events, .event(route.id))
         case .community: destination = (.spaces, .space(route.id))
         case .post: destination = (.posts, .post(route.id))

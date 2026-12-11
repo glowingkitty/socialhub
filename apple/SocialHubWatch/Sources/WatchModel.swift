@@ -7,6 +7,8 @@
 //   privacy rules are the iOS ones.
 // - `-SHFixtures` (UI tests and screenshots): sample data only, no network, a local guest.
 // Signed in, the decrypted state is cached on the watch, sealed with a device-only Keychain key.
+// - earlier messages of an open chat come from the iPhone (WatchPhoneHistory, WatchConnectivity),
+//   not the server: history lives on the devices (docs/specs/chat-history.md).
 import CoreLocation
 import CryptoKit
 import Foundation
@@ -348,6 +350,11 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         LiveMirror.apply(posts: live.isSignedIn ? (live.posts ?? []) : nil,
                          fixtures: repository.loadState().posts.filter { $0.authorId != me }, to: &next)
         LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil, fixtures: repository.loadState().events, to: &next)
+        for (id, messages) in phoneHistory {
+            if let index = next.conversations.firstIndex(where: { $0.id == id }) {
+                next.conversations[index].messages = WatchPhoneHistory.merge(next.conversations[index].messages, phone: messages)
+            }
+        }
         if next != state { state = next }
         saveChatList()
     }
@@ -835,6 +842,24 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         guard let live else { return }
         live.openChatId = id
         Task { try? await live.readChat(id); mirrorLive() }
+        Task { await loadPhoneHistory(id) }
+    }
+
+    /// Earlier messages of a chat from the iPhone's history (`WatchPhoneHistory`), kept in
+    /// memory for this session and merged into the chat on every mirror.
+    private var phoneHistory: [String: [WatchChatMessage]] = [:]
+
+    func loadPhoneHistory(_ id: String) async {
+        guard phoneReachable, live?.isSignedIn == true, let account = live?.status?.accountId,
+              let data = try? JSONEncoder().encode(WatchCommand.history(id, account: account)) else { return }
+        let raw = try? await withCheckedThrowingContinuation { (reply: CheckedContinuation<Data, Error>) in
+            WCSession.default.sendMessageData(data, replyHandler: { reply.resume(returning: $0) },
+                                              errorHandler: { reply.resume(throwing: $0) })
+        }
+        // An older iPhone app answers with a note, not JSON: nothing to merge.
+        guard let raw, let messages = try? JSONDecoder().decode([WatchChatMessage].self, from: raw), !messages.isEmpty else { return }
+        phoneHistory[id] = messages
+        mirrorLive()
     }
 
     func closeChat() { live?.openChatId = nil }
@@ -1083,6 +1108,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     }
 
     private func forgetAccount() {
+        phoneHistory = [:]
         EncryptedWatchCache.clear()
         chatListVault.clear()
         chatListSaved = nil
