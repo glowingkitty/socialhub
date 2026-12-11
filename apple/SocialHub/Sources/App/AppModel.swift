@@ -374,7 +374,7 @@ final class AppModel: DemoStateHolder {
         // Chats shows the list of the last visit at once, before the core opens (docs/specs/chat-list.md).
         restoreChatListCache()
         if testing && ProcessInfo.processInfo.arguments.contains("-SHTestCommunityChannels") {
-            let community = ChatCommunity(id: "workshop-collective", title: "Workshop Collective")
+            let community = ChatCommunity(id: "workshop-collective", title: "Workshop Collective") // i18n-ignore: UI test fixture name
             for (index, title) in ["Woodworking", "Sewing"].enumerated().reversed() {
                 guard (try? state.createGroup(name: title, personIds: [])) != nil else { continue }
                 state.conversations[0].id = "workshop-\(index)"
