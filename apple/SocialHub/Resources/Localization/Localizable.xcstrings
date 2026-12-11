@@ -1051,6 +1051,35 @@
         }
       }
     },
+    "events.a11yOpensSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet den Space"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el espacio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre l’espace"
+          }
+        }
+      }
+    },
     "events.accept": {
       "extractionState": "manual",
       "localizations": {
@@ -4701,6 +4730,35 @@
         }
       }
     },
+    "events.hostOnlyList": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you as the host see this list."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du als Gastgeber siehst diese Liste."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tú, como anfitrión, ves esta lista."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toi seul, en tant qu’organisateur, vois cette liste."
+          }
+        }
+      }
+    },
     "events.interestsOptional": {
       "extractionState": "manual",
       "localizations": {
@@ -5104,6 +5162,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun visage familier pour l’instant."
+          }
+        }
+      }
+    },
+    "events.noMembers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No project members yet."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Projektmitglieder."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay miembros en el proyecto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas encore de membres dans le projet."
           }
         }
       }
@@ -6528,6 +6615,36 @@
         }
       }
     },
+    "events.questionOptional": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (optional)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (optional)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (opcional)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (facultatif)"
+          }
+        }
+      },
+      "comment": "{question} is the host's sign-up question"
+    },
     "events.questionPlaceholder": {
       "extractionState": "manual",
       "localizations": {
@@ -6556,6 +6673,36 @@
           }
         }
       }
+    },
+    "events.questionRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (required)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (Pflicht)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (obligatoria)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (obligatoire)"
+          }
+        }
+      },
+      "comment": "{question} is the host's sign-up question"
     },
     "events.questionsHint": {
       "extractionState": "manual",

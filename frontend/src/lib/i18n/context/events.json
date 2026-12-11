@@ -21,5 +21,7 @@
   "backTo": "{label} is a section or page name, e.g. Events",
   "familiarGoingOne": "{name} is a first name",
   "filterGoing": "Filter: events I'm going to",
-  "linkLabel": "Text shown for a link"
+  "linkLabel": "Text shown for a link",
+  "questionRequired": "{question} is the host's sign-up question",
+  "questionOptional": "{question} is the host's sign-up question"
 }

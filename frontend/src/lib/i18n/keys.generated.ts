@@ -39,6 +39,7 @@ export interface MessageParams {
   "common.showMore": undefined;
   "common.spaces": undefined;
   "common.yes": undefined;
+  "events.a11yOpensSpace": undefined;
   "events.accept": undefined;
   "events.acceptName": { "name": string | number };
   "events.addCover": undefined;
@@ -161,6 +162,7 @@ export interface MessageParams {
   "events.followingProject": undefined;
   "events.hiddenAfterReport": undefined;
   "events.hostListHint": undefined;
+  "events.hostOnlyList": undefined;
   "events.interestsOptional": undefined;
   "events.invite": undefined;
   "events.joinOnline": undefined;
@@ -175,6 +177,7 @@ export interface MessageParams {
   "events.nearby": undefined;
   "events.noConnectionsGoing": undefined;
   "events.noFamiliarFaces": undefined;
+  "events.noMembers": undefined;
   "events.noRelatedEvents": undefined;
   "events.noRelatedPosts": undefined;
   "events.nobodyAnswered": undefined;
@@ -222,7 +225,9 @@ export interface MessageParams {
   "events.projects": undefined;
   "events.publicChecked": { "link": RichTag };
   "events.questionNumber": { "number": string | number };
+  "events.questionOptional": { "question": string | number };
   "events.questionPlaceholder": undefined;
+  "events.questionRequired": { "question": string | number };
   "events.questionsHint": undefined;
   "events.questionsLabel": undefined;
   "events.relatedEvents": undefined;

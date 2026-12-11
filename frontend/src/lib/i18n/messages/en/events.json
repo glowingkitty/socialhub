@@ -244,5 +244,10 @@
   "peopleMakingCount": "{count, plural, other {# people making together}}",
   "emptyGoing": "You haven’t joined any matching events yet.",
   "emptyNoMatch": "No events match your search.",
-  "emptyNone": "There are no events yet."
+  "emptyNone": "There are no events yet.",
+  "a11yOpensSpace": "Opens the space",
+  "questionRequired": "{question} (required)",
+  "questionOptional": "{question} (optional)",
+  "hostOnlyList": "Only you as the host see this list.",
+  "noMembers": "No project members yet."
 }

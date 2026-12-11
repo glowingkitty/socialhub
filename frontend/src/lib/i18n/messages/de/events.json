@@ -244,5 +244,10 @@
   "peopleMakingCount": "{count, plural, one {# Person macht mit} other {# Leute machen gemeinsam etwas}}",
   "emptyGoing": "Du bist noch bei keinem passenden Event dabei.",
   "emptyNoMatch": "Keine Events passen zu deiner Suche.",
-  "emptyNone": "Es gibt noch keine Events."
+  "emptyNone": "Es gibt noch keine Events.",
+  "a11yOpensSpace": "Öffnet den Space",
+  "questionRequired": "{question} (Pflicht)",
+  "questionOptional": "{question} (optional)",
+  "hostOnlyList": "Nur du als Gastgeber siehst diese Liste.",
+  "noMembers": "Noch keine Projektmitglieder."
 }

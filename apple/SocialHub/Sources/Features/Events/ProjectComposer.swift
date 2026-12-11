@@ -24,7 +24,7 @@ struct ItemSheetLayer: View {
         case .report(let kind, let id, let encrypted):
             ReportPostDialog(kind: .post, noun: kind, encrypted: encrypted, close: close) { reason, note in
                 try await model.reportItem(id, reason: reason, note: note)
-                model.notify("Thanks. The \(kind) is hidden for you and a person will look at it.")
+                model.notify(kind == "project" ? L10n.Events.reportProjectThanks : L10n.Events.reportThanks)
                 close()
                 animate(reduced, Motion.page(reduced:)) { model.pop() }
             }
@@ -63,15 +63,15 @@ struct ProjectComposer: View {
     private var editing: Bool { project != nil }
 
     var body: some View {
-        ItemComposerCard(label: editing ? "Edit project" : "Create project", identifier: "project-composer", close: close) {
-            ItemHeading(text: editing ? "Edit project" : ItemCopy.projectHeading)
-            ItemTextField(label: "Project name", identifier: "project-title", text: $title)
-            ItemTextField(label: "Description", identifier: "project-description", text: $text, limit: 4000, multiline: true)
-            ItemMediaField(label: "Add photos or videos", max: min(10, PostMediaLimits.maxImages), entries: $media, busy: $busy)
+        ItemComposerCard(label: editing ? L10n.Events.editProject : L10n.Events.createProject, identifier: "project-composer", close: close) {
+            ItemHeading(text: editing ? L10n.Events.editProject : ItemCopy.projectHeading)
+            ItemTextField(label: L10n.Events.projectName, identifier: "project-title", text: $title)
+            ItemTextField(label: L10n.Events.fieldDescription, identifier: "project-description", text: $text, limit: 4000, multiline: true)
+            ItemMediaField(label: L10n.Events.addPhotosVideos, max: min(10, PostMediaLimits.maxImages), entries: $media, busy: $busy)
             linksField
             interestsField
             VStack(alignment: .leading, spacing: 6) {
-                ItemLegend(text: "Who can see it")
+                ItemLegend(text: L10n.Events.whoCanSee)
                 ForEach(ItemCopy.projectAudiences, id: \.audience) { option in
                     ItemRadio(label: option.label, hint: option.hint, audience: AudienceKind(item: option.audience),
                           selected: audience == option.audience,
@@ -86,8 +86,8 @@ struct ProjectComposer: View {
             if !error.isEmpty { ItemError(text: error) }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ItemButton(title: "Cancel", kind: .plain, identifier: "project-cancel", action: close).disabled(saving)
-                ItemButton(title: saving ? "Saving…" : editing ? "Save changes" : "Create project", kind: .primary, identifier: "project-save") { submit() }
+                ItemButton(title: L10n.Common.cancel, kind: .plain, identifier: "project-cancel", action: close).disabled(saving)
+                ItemButton(title: saving ? L10n.Events.saving : editing ? L10n.Events.saveChanges : L10n.Events.createProject, kind: .primary, identifier: "project-save") { submit() }
                     .disabled(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty)
                     .opacity(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
             }
@@ -97,27 +97,27 @@ struct ProjectComposer: View {
 
     private var linksField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ItemLegend(text: "Links (optional)")
+            ItemLegend(text: L10n.Events.linksOptional)
             ForEach(Array(links.enumerated()), id: \.element.id) { entry in
                 let index = entry.offset
                 HStack(alignment: .bottom, spacing: 8) {
-                    ItemTextField(label: "Link \(index + 1)", identifier: "project-link-\(index + 1)",
+                    ItemTextField(label: L10n.Events.linkNumber(number: index + 1), identifier: "project-link-\(index + 1)",
                                   text: Binding(get: { links[safe: index]?.url ?? "" }, set: { if links.indices.contains(index) { links[index].url = $0 } }),
                                   limit: 2000, url: true)
-                    ItemTextField(label: "Label", identifier: "project-link-label-\(index + 1)",
+                    ItemTextField(label: L10n.Events.linkLabel, identifier: "project-link-label-\(index + 1)",
                                   text: Binding(get: { links[safe: index]?.label ?? "" }, set: { if links.indices.contains(index) { links[index].label = $0 } }),
                                   limit: 80)
                     Button { links.remove(at: index) } label: {
-                        Text("×").font(.lexend(18)).foregroundStyle(theme.ink).frame(width: 44, height: 44)
+                        Text(verbatim: "×").font(.lexend(18)).foregroundStyle(theme.ink).frame(width: 44, height: 44)
                             .background(Circle().fill(theme.surfaceSoft))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Remove link \(index + 1)")
+                    .accessibilityLabel(L10n.Events.removeLink(number: index + 1))
                     .accessibilityIdentifier("project-link-remove-\(index + 1)")
                 }
             }
             if links.count < 5 {
-                ItemButton(title: "Add a link", identifier: "project-add-link") { links.append(EditableLink(url: "", label: "")) }
+                ItemButton(title: L10n.Events.addLink, identifier: "project-add-link") { links.append(EditableLink(url: "", label: "")) }
             }
         }
     }
@@ -125,11 +125,11 @@ struct ProjectComposer: View {
     /// Curated interest tags, at most five (web EventComposer/ProjectComposer "Interests (optional)").
     private var interestsField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ItemLegend(text: "Interests (optional)")
+            ItemLegend(text: L10n.Events.interestsOptional)
             InterestPickerView(value: $interests, gathering: true)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Interests (optional)")
+        .accessibilityLabel(L10n.Events.interestsOptional)
         .accessibilityIdentifier("item-interests")
     }
 

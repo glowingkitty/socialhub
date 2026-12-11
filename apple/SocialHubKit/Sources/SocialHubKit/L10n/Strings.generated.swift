@@ -84,6 +84,8 @@ extension L10n {
     }
 
     public enum Events {
+        /// Opens the space
+        public static var a11yOpensSpace: String { L10n.string("events.a11yOpensSpace", "Opens the space") }
         /// Accept
         public static var accept: String { L10n.string("events.accept", "Accept") }
         /// Accept {name}
@@ -328,6 +330,8 @@ extension L10n {
         public static var hiddenAfterReport: String { L10n.string("events.hiddenAfterReport", "Hidden after a report") }
         /// Only you as the host see this list and the answers.
         public static var hostListHint: String { L10n.string("events.hostListHint", "Only you as the host see this list and the answers.") }
+        /// Only you as the host see this list.
+        public static var hostOnlyList: String { L10n.string("events.hostOnlyList", "Only you as the host see this list.") }
         /// Interests (optional)
         public static var interestsOptional: String { L10n.string("events.interestsOptional", "Interests (optional)") }
         /// Invite
@@ -356,6 +360,8 @@ extension L10n {
         public static var noConnectionsGoing: String { L10n.string("events.noConnectionsGoing", "None of your connections are going yet.") }
         /// No familiar faces have joined yet.
         public static var noFamiliarFaces: String { L10n.string("events.noFamiliarFaces", "No familiar faces have joined yet.") }
+        /// No project members yet.
+        public static var noMembers: String { L10n.string("events.noMembers", "No project members yet.") }
         /// No related events to show yet.
         public static var noRelatedEvents: String { L10n.string("events.noRelatedEvents", "No related events to show yet.") }
         /// No related posts to show yet.
@@ -450,8 +456,12 @@ extension L10n {
         public static var publicChecked: String { L10n.string("events.publicChecked", "Public events are checked against the <link>community guidelines</link>.") }
         /// Question {number}
         public static func questionNumber(number: String) -> String { L10n.format("events.questionNumber", "Question %1$@", [L10n.Arg.string(number)]) }
+        /// {question} (optional)
+        public static func questionOptional(question: String) -> String { L10n.format("events.questionOptional", "%1$@ (optional)", [L10n.Arg.string(question)]) }
         /// What should people tell you?
         public static var questionPlaceholder: String { L10n.string("events.questionPlaceholder", "What should people tell you?") }
+        /// {question} (required)
+        public static func questionRequired(question: String) -> String { L10n.format("events.questionRequired", "%1$@ (required)", [L10n.Arg.string(question)]) }
         /// Only you see the answers. They’re deleted 30 days after the event.
         public static var questionsHint: String { L10n.string("events.questionsHint", "Only you see the answers. They’re deleted 30 days after the event.") }
         /// Questions for people who sign up (optional)

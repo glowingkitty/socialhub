@@ -62,7 +62,7 @@ struct EventDetailScreen: View {
         if shown.isEmpty, let summary = ItemCopy.summary(event.rsvp) { return summary }
         let base = Gatherings.detailLabel(kind: .event, names: shown, going: event.going)
         guard !shown.isEmpty, let summary = ItemCopy.summary(event.rsvp) else { return base }
-        return "\(base) · \(summary)"
+        return "\(base) · \(summary)" // i18n-ignore: no words (ids, values or translated parts)
     }
 
     private func content(_ event: EventItem) -> some View {
@@ -95,7 +95,7 @@ struct EventDetailScreen: View {
                 // Demo filler: answers are off, nothing is sent (web EventsPage DummyHint).
                 DummyHint(DemoFiller.Hint.event).padding(.bottom, 20)
             }
-            Text("\(event.date) \(event.time)")
+            Text(verbatim: "\(event.date) \(event.time)") // i18n-ignore: no words (ids, values or translated parts)
                 .font(.lexend(20, .bold))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(theme.ink)
@@ -120,7 +120,7 @@ struct EventDetailScreen: View {
             }
             .accessibilityIdentifier("event-cover")
         } else if !event.image.isEmpty {
-            GatheringHero(image: event.image, title: event.title, placeholderKey: "event/\(event.id)")
+            GatheringHero(image: event.image, title: event.title, placeholderKey: "event/\(event.id)") // i18n-ignore: no words (ids, values or translated parts)
         }
     }
 
@@ -168,7 +168,7 @@ struct EventDetailScreen: View {
         }
         .disabled(answering || over || model.isFiller(event: event))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Your answer")
+        .accessibilityLabel(L10n.Events.yourAnswer)
         .accessibilityIdentifier("event-rsvp")
     }
 
@@ -227,7 +227,7 @@ struct EventDetailScreen: View {
             VStack(spacing: 8) {
                 if let external, let url = URL(string: external) {
                     Link(destination: url) {
-                        Text("\(ItemCopy.externalLabel(ItemLinks.host(external))) \u{2197}\u{FE0E}")
+                        Text(verbatim: "\(ItemCopy.externalLabel(ItemLinks.host(external))) \u{2197}\u{FE0E}") // i18n-ignore: no words (ids, values or translated parts)
                             .font(.lexend(16, .bold)).foregroundStyle(theme.inverse)
                             .padding(.horizontal, 20).frame(minHeight: 50)
                             .background(Capsule().fill(theme.accent))
@@ -238,7 +238,7 @@ struct EventDetailScreen: View {
                 }
                 if let online, let url = URL(string: online) {
                     Link(destination: url) {
-                        Text("\(ItemCopy.joinOnline) \u{2197}\u{FE0E}")
+                        Text(verbatim: "\(ItemCopy.joinOnline) \u{2197}\u{FE0E}") // i18n-ignore: no words (ids, values or translated parts)
                             .font(.lexend(14.4, .medium)).foregroundStyle(theme.accent)
                             .padding(.horizontal, 16).frame(minHeight: 44)
                             .overlay(Capsule().strokeBorder(theme.accent, lineWidth: 1))
@@ -277,7 +277,7 @@ struct EventDetailScreen: View {
                         .accessibilityIdentifier("event-online")
                 } else {
                     GatheringInfoBox {
-                        GatheringInfoLine(text: "Where we’re meeting", paragraph: false)
+                        GatheringInfoLine(text: L10n.Events.whereMeeting, paragraph: false)
                         if event.addressHidden == true {
                             if event.area != nil {
                                 Text(ItemCopy.addressArea).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
@@ -299,19 +299,19 @@ struct EventDetailScreen: View {
                 }
             } else {
                 GatheringInfoBox {
-                    GatheringInfoLine(text: "Where we’re meeting", paragraph: false)
+                    GatheringInfoLine(text: L10n.Events.whereMeeting, paragraph: false)
                     Button {
                         model.openVenue(event.spaceId, reduced: reduced)
                     } label: {
                         // U+FE0E keeps the arrow a text glyph (iOS would draw the emoji).
-                        Text(SearchHighlight.text("\(event.venue) \u{2197}\u{FE0E}", query: query, theme: theme))
+                        Text(SearchHighlight.text("\(event.venue) \u{2197}\u{FE0E}", query: query, theme: theme)) // i18n-ignore: no words (ids, values or translated parts)
                             .font(.lexend(16, .bold))
                             .underline(true)
                             .foregroundStyle(theme.ink)
                             .multilineTextAlignment(.leading)
                     }
                     .buttonStyle(.pressableFlat)
-                    .accessibilityHint("Opens the space")
+                    .accessibilityHint(L10n.Events.a11yOpensSpace)
                     .accessibilityIdentifier("venue-link")
                     GatheringInfoLine(text: event.address, query: query)
                 }
@@ -319,8 +319,8 @@ struct EventDetailScreen: View {
                     .frame(height: CommunityMap.miniHeight)
             }
             if event.listingSource == nil {
-                FamiliarPeople(title: "People you know who are going", personIds: familiar(event),
-                               empty: event.rsvp != nil ? ItemCopy.noConnectionsGoing : "No familiar faces have joined yet.")
+                FamiliarPeople(title: L10n.Events.knownGoing, personIds: familiar(event),
+                               empty: event.rsvp != nil ? ItemCopy.noConnectionsGoing : L10n.Events.noFamiliarFaces)
             }
         }
     }
@@ -333,14 +333,14 @@ struct EventDetailScreen: View {
         let questions = event.body?.signup?.questions ?? []
         return VStack(alignment: .leading, spacing: 14) {
             FlowLayout(spacing: 8) {
-                ItemButton(title: "Add to calendar", identifier: "event-calendar") { addToCalendar(event) }
+                ItemButton(title: L10n.Events.addToCalendar, identifier: "event-calendar") { addToCalendar(event) }
                     .disabled(event.listingSource != nil && model.guest.active)
                 if own {
-                    ItemButton(title: "Edit event", identifier: "event-edit") { model.itemSheet = .event(event) }
+                    ItemButton(title: L10n.Events.editEvent, identifier: "event-edit") { model.itemSheet = .event(event) }
                     ItemButton(title: ItemCopy.seeWhoIsComing(pending: pending), identifier: "event-attendees") { loadAttendees(event) }
-                    ItemButton(title: "Delete event", kind: .danger, identifier: "event-delete") { confirming = true }
+                    ItemButton(title: L10n.Events.deleteEvent, kind: .danger, identifier: "event-delete") { confirming = true }
                 } else if event.body != nil && event.listingSource == nil {
-                    ItemButton(title: "Report event", identifier: "event-report") {
+                    ItemButton(title: L10n.Events.reportEvent, identifier: "event-report") {
                         model.itemSheet = .report(kind: "event", id: event.id, encrypted: event.audience != .everyone && event.audience != nil)
                     }
                 }
@@ -352,19 +352,19 @@ struct EventDetailScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(ItemCopy.deleteQuestion).font(.lexend(15)).foregroundStyle(theme.ink)
                     HStack(spacing: 10) {
-                        ItemButton(title: "Keep it", kind: .plain, identifier: "event-delete-keep") { confirming = false }
-                        ItemButton(title: "Delete", kind: .danger, identifier: "event-delete-confirm") { delete(event) }
+                        ItemButton(title: L10n.Events.keepIt, kind: .plain, identifier: "event-delete-keep") { confirming = false }
+                        ItemButton(title: L10n.Common.delete, kind: .danger, identifier: "event-delete-confirm") { delete(event) }
                     }
                 }
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Delete this event?")
+                .accessibilityLabel(L10n.Events.deleteConfirmTitle)
                 .accessibilityIdentifier("event-delete-dialog")
             }
             if let attendees {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Who’s coming").font(.lexend(16, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+                    Text(L10n.Events.whoComing).font(.lexend(16, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
                     if attendees.isEmpty {
                         Text(ItemCopy.nobodyAnswered).font(.lexend(14)).foregroundStyle(theme.muted)
                     }
@@ -373,7 +373,7 @@ struct EventDetailScreen: View {
                             HStack {
                                 Text(person.name).font(.lexend(15, .bold)).foregroundStyle(theme.ink)
                                 Spacer()
-                                Text(person.approval.map(ItemCopy.approvalText) ?? (person.status == .going ? "Going" : "Interested"))
+                                Text(person.approval.map(ItemCopy.approvalText) ?? (person.status == .going ? L10n.Events.statusGoing : L10n.Events.rsvpInterested))
                                     .font(.lexend(13)).foregroundStyle(theme.muted)
                             }
                             ForEach(questions.filter { !(person.answers[$0.id] ?? "").isEmpty }) { q in
@@ -384,14 +384,14 @@ struct EventDetailScreen: View {
                                 }
                             }
                             if person.answersUnreadable {
-                                Text("These answers can’t be opened on this device.").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                                Text(L10n.Events.answersUnreadable).font(.lexend(12.8)).foregroundStyle(theme.muted)
                             }
                             if person.approval == .pending {
                                 HStack(spacing: 8) {
-                                    ItemButton(title: "Accept", kind: .primary, identifier: "event-accept-\(person.id)") { decide(event, person, accepted: true) }
-                                        .accessibilityLabel("Accept \(person.name)")
-                                    ItemButton(title: "Decline", kind: .outline, identifier: "event-decline-\(person.id)") { decide(event, person, accepted: false) }
-                                        .accessibilityLabel("Decline \(person.name)")
+                                    ItemButton(title: L10n.Events.accept, kind: .primary, identifier: "event-accept-\(person.id)") { decide(event, person, accepted: true) }
+                                        .accessibilityLabel(L10n.Events.acceptName(name: person.name))
+                                    ItemButton(title: L10n.Events.decline, kind: .outline, identifier: "event-decline-\(person.id)") { decide(event, person, accepted: false) }
+                                        .accessibilityLabel(L10n.Events.declineName(name: person.name))
                                 }
                             }
                         }
@@ -400,7 +400,7 @@ struct EventDetailScreen: View {
                     Text(questions.isEmpty ? ItemCopy.hostOnly : ItemCopy.hostListHint).font(.lexend(12.8)).foregroundStyle(theme.muted)
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Who’s coming")
+                .accessibilityLabel(L10n.Events.whoComing)
                 .accessibilityIdentifier("event-attendee-list")
             }
         }
@@ -447,7 +447,7 @@ struct EventDetailScreen: View {
         Task {
             do {
                 try await model.deleteEvent(event.id)
-                model.notify("Event deleted. People who answered were told.")
+                model.notify(L10n.Events.eventDeleted)
                 animate(reduced, Motion.page(reduced:)) { model.pop() }
             } catch {
                 model.notify(ItemCopy.error(error))
@@ -466,8 +466,8 @@ struct ItemBadges: View {
         if audience != nil || status != nil {
             HStack(spacing: 6) {
                 if let audience { badge(ItemCopy.badge(audience), icon: AudienceKind(item: audience)) }
-                if status == "held" || status == "pending_moderation" { badge("Waiting for review") }
-                if status == "restricted" { badge("Hidden after a report") }
+                if status == "held" || status == "pending_moderation" { badge(L10n.Events.waitingReview) }
+                if status == "restricted" { badge(L10n.Events.hiddenAfterReport) }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("item-badges")
@@ -504,17 +504,17 @@ struct SignupSheet: View {
         ItemComposerCard(label: ItemCopy.signupTitle(event.title), identifier: "signup-form", close: close) {
             ItemHeading(text: ItemCopy.signupTitle(event.title))
             ForEach(questions) { q in
-                ItemTextField(label: "\(q.text) (\(q.required ? "required" : "optional"))", identifier: "signup-answer-\(q.id)",
+                ItemTextField(label: q.required ? L10n.Events.questionRequired(question: q.text) : L10n.Events.questionOptional(question: q.text), identifier: "signup-answer-\(q.id)",
                               text: Binding(get: { answers[q.id] ?? "" }, set: { answers[q.id] = $0 }),
                               limit: ItemCopy.maxAnswer, multiline: true)
             }
-            ItemHint(text: ItemCopy.signupFormHint + (approval ? " The host accepts each sign-up." : ""))
+            ItemHint(text: approval ? L10n.Events.signupFormHintApproval : L10n.Events.signupFormHint)
             if !error.isEmpty { ItemError(text: error) }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ItemButton(title: "Cancel", kind: .plain, identifier: "signup-cancel", action: close)
+                ItemButton(title: L10n.Common.cancel, kind: .plain, identifier: "signup-cancel", action: close)
                     .disabled(sending)
-                ItemButton(title: sending ? "Sending…" : approval ? ItemCopy.ask : "Sign up", kind: .primary, identifier: "signup-send") { submit() }
+                ItemButton(title: sending ? L10n.Events.sending : approval ? ItemCopy.ask : L10n.Events.signUp, kind: .primary, identifier: "signup-send") { submit() }
                     .disabled(sending)
             }
         }
