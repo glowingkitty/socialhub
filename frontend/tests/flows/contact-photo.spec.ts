@@ -131,8 +131,13 @@ test('portrait-reveal and background card styles both show the contact photo', a
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   const form = page.getByRole('region', { name: 'Enter a contact' });
   await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('photo of us', { width: 300 }) });
-  await page.getByRole('button', { name: 'Use this photo' }).click();
-  await form.getByLabel('Name', { exact: true }).fill(NAME);
+  const crop = page.getByRole('dialog', { name: 'Crop photo' });
+  await crop.getByRole('button', { name: 'Use this photo' }).click();
+  await expect(crop).toHaveCount(0);
+  await expect(form.getByRole('img', { name: 'Contact photo', exact: true })).toBeVisible();
+  const name = form.getByLabel('Name', { exact: true });
+  await name.fill(NAME);
+  await expect(name).toHaveValue(NAME);
   await form.getByRole('button', { name: 'Save contact' }).click();
   const details = page.getByRole('region', { name: 'Contact details' });
   await expect(details.getByRole('img', { name: `Photo of ${NAME}` })).toHaveAttribute('src', /^blob:/);
