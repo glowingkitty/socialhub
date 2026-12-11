@@ -9,12 +9,6 @@ import { formatDate, locale } from "#lib/i18n/format";
 export function offlineFeed() {
   return t("shell.offlineFeed");
 }
-/**
- * English only, kept until its users (PostsPage, EventsPage, SpacesPage) call `offlineFeed()`
- * at render.
- */
-export const OFFLINE_FEED = "You’re offline · this may be out of date"; // i18n-ignore: deprecated English constant, see offlineFeed()
-
 /** "You're offline · showing messages as of 02:31" (another day: "as of 7 Dec, 02:31"). */
 export function offlineChatNotice(asOf: number | undefined, now = Date.now(), timeZone?: string): string {
   if (asOf === undefined) return t("shell.offlineChatSaved");

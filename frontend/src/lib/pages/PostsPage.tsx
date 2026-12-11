@@ -38,7 +38,7 @@ import { isBlocked } from "#lib/blocks";
 import AiMediaToggle from "#lib/components/AiMediaToggle";
 import SharedVisitPost from "#lib/components/SharedVisitPost";
 import { OfflineBanner } from "../components/OfflineBanner";
-import { connectivity, OFFLINE_FEED } from "../offline";
+import { connectivity, offlineFeed } from "../offline";
 import { t } from "../i18n";
 import type { PlainKey } from "../moderation-copy";
 
@@ -231,7 +231,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
   );
   return (
     <>
-      {connectivity.offline && <OfflineBanner text={OFFLINE_FEED} />}
+      {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
       <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + ownMedia.length : countable.length} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>
       {openPosts.length ? (
         <PostSheet

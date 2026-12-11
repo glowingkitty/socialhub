@@ -49,7 +49,7 @@ import type { SpaceItem } from "#lib/types";
 import { avatarSrc, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
 import { OfflineBanner } from "../components/OfflineBanner";
-import { connectivity, OFFLINE_FEED } from "../offline";
+import { connectivity, offlineFeed } from "../offline";
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -136,7 +136,7 @@ export default function SpacesPage({
 
   return (
     <>
-      {connectivity.offline && <OfflineBanner text={OFFLINE_FEED} />}
+      {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
       <div
         className={[
           "sc-spacespage",

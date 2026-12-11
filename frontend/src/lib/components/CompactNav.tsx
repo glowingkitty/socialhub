@@ -18,6 +18,7 @@ import { openPanel } from "#lib/panels";
 import Icon from "./Icon";
 import NavBadge from "./NavBadge";
 import { t } from "#lib/i18n";
+import { formatTime } from "#lib/i18n/format";
 interface Props {
   active: Section;
   palette?: string;
@@ -31,11 +32,7 @@ export default function CompactNav(props: Props) {
   const { active, palette = "terracotta", onMenu, onShare } = props;
   let openRef = useLocalValue(false);
   const items = ["people", "posts", "events", "spaces", "chats"] as const;
-  const time = new Intl.DateTimeFormat("en-GB", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "Europe/Berlin",
-  }).format(new Date());
+  const time = formatTime(Date.now(), { hour: "numeric", minute: "2-digit" });
   return (
     <>
       <div

@@ -6,7 +6,7 @@
  */
 import { observable } from "./store";
 
-export { OFFLINE_FEED, offlineFeed, offlineChatNotice } from "./offline-copy";
+export { offlineFeed, offlineChatNotice } from "./offline-copy";
 
 export const connectivity = observable({
   offline: typeof navigator !== "undefined" && navigator.onLine === false,
