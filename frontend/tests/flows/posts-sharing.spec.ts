@@ -44,11 +44,12 @@ test('the author changes who can see a post in both directions and is told peopl
   await expect(audience).toHaveAttribute('data-audience', 'met');
 });
 
-test('other people never see a post’s audience; the author’s icons match the composer picker', async ({ page }) => {
+test('other people see the audience; its icon matches the composer picker', async ({ page }) => {
   await page.goto('/#posts');
   const other = page.locator('#main-content [data-post-id="craft-night"]');
   await expect(other).toBeVisible();
-  await expect(other.locator('.post-own-icons, [data-audience-icon]')).toHaveCount(0);
+  await expect(other.locator('[data-audience=met] [data-audience-icon=people]')).toBeVisible();
+  await expect(other.locator('[data-post-action=audience]')).toHaveCount(0);
   await expect(other.getByText(/Close friends|People you have met|Public/)).toHaveCount(0);
   // One icon language: the composer picker and the post icons use the same icon per audience.
   const composer = page.getByRole('form', { name: 'Create a post' });
@@ -152,7 +153,8 @@ test('others never get a link for an encrypted post but can share public posts',
   const met = page.locator('#main-content [data-post-id="craft-night"]');
   await met.locator('[data-post-action="share"]').click();
   const panel = met.getByRole('region', { name: 'Share post' });
-  await expect(panel.getByText('Only the author can share a link to this post.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Lena', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Friday Makers, group' })).toHaveCount(0);
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: /Create share link|Make a new link/ })).toHaveCount(0);
   await met.getByRole('button', { name: 'Post options' }).click();

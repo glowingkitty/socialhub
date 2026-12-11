@@ -308,9 +308,10 @@ export default function ProfilePage({
 
   const realEvents = REAL_BACKEND && !guestSample;
   const personEvents = demo.events.filter((event) => {
-    if (realEvents && (event.dummy || !event.body)) return false;
-    return own && realEvents && !publicProfile ||
-      event.attendees.includes(person.id) || event.hostId === person.id || (own && event.going);
+    if ((realEvents && (event.dummy || !event.body)) || (publicProfile && event.audience !== "public")) return false;
+    return event.hostId === person.id || (own
+      ? event.going && event.rsvp?.approval !== "pending" && event.rsvp?.approval !== "declined"
+      : event.attendees.includes(person.id) || event.rsvp?.connectionsGoing.some(({ id }) => id === person.id));
   });
 
   function follow() {
@@ -758,7 +759,7 @@ export default function ProfilePage({
                     <>
                       {state.tab === "Events" ? (
                         <>
-                          <EventsPage profile={{ personId: person.id, items: personEvents, nearby: own && realEvents && !publicProfile,
+                          <EventsPage profile={{ personId: person.id, items: personEvents,
                             empty: ownEditable ? "You haven’t added any events yet. Tap + to create one." : "No events yet." }} />
                           {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label="Create event" onClick={() => setComposingEvent(true)}>+</button> : null}
                           {composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}

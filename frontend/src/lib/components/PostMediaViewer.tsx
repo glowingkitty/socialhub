@@ -25,6 +25,9 @@ import Icon from "./Icon";
 import { AiLabel } from "./MediaBadges";
 import { mediaIsAi } from "#lib/post-ai";
 import PostComments from "./PostComments";
+import PostShare from "./PostShare";
+import ActionsMenu from "./ActionsMenu";
+import PostReport from "./PostReport";
 import { animateLike, HEART_PATH } from "./like-motion";
 import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
@@ -203,9 +206,13 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   const caption = post.text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [panel, setPanel] = useState<"comments" | "share" | null>(null);
+  const drawerOpen = panel !== null;
+  const [options, setOptions] = useState<{ x: number; y: number; opener: HTMLElement }>();
+  const [report, setReport] = useState(false);
+  const own = post.authorId === demo.me.id;
   // The comments drawer stays mounted while it slides out (owner, 29 Nov 2026: ease in and out).
-  const [drawerShown, setDrawerShown] = useState(false);
+  const [drawerShown, setDrawerShown] = useState<typeof panel>(null);
   const drawer = useRef<HTMLElement>(null);
   const [captionOpen, setCaptionOpen] = useState(false);
   // "Show full text" only when the caption is really cut after two lines (measured, also on resize).
@@ -224,7 +231,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
     previous: onPrevious,
     next: onNext,
     end: onEnd ? () => dismiss(onEnd) : undefined,
-    navigationAllowed: !captionOpen && !commentsOpen,
+    navigationAllowed: !captionOpen && !drawerOpen,
     scroll,
     // Past the first or the last post, or from left to right: the viewer follows the finger and
     // closes (owner, 3 Dec 2026). "Around you" stays: past the last post of the feed the list
@@ -259,23 +266,25 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
     const side = matchMedia("(min-width: 900px)").matches;
     return [{ transform: side ? "translateX(100%)" : "translateY(100%)" }, { transform: "none" }];
   }
-  function openComments() {
+  function toggleDrawer(next: NonNullable<typeof panel>) {
+    if (panel === next) { closeDrawer(); return; }
+    drawer.current?.getAnimations().forEach((animation) => animation.cancel());
     setCaptionOpen(false);
-    setCommentsOpen(true);
-    setDrawerShown(true);
+    setPanel(next);
+    setDrawerShown(next);
   }
-  function closeComments() {
-    setCommentsOpen(false);
+  function closeDrawer() {
+    setPanel(null);
     const element = drawer.current;
-    if (!element) { setDrawerShown(false); return; }
+    if (!element) { setDrawerShown(null); return; }
     const animation = element.animate([...drawerFrames()].reverse(),
       { duration: reducedMotion() ? fadeDuration : smallDuration, easing: easeInOut, fill: "forwards" });
-    animation.finished.then(() => setDrawerShown(false), () => setDrawerShown(false));
+    animation.finished.then(() => setDrawerShown(null), () => {});
   }
   useLayoutEffect(() => {
-    if (!commentsOpen || !drawer.current) return;
+    if (!drawerOpen || !drawer.current) return;
     drawer.current.animate(drawerFrames(), { duration: reducedMotion() ? fadeDuration : smallDuration, easing: easeInOut });
-  }, [commentsOpen]);
+  }, [drawerOpen]);
 
   useEffect(() => {
     const element = video.current;
@@ -363,7 +372,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
       toggleFocus();
     } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       if (gesture.navigate(event.key === "ArrowUp" ? -1 : 1)) event.preventDefault();
-    } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !captionOpen && !commentsOpen) {
+    } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !captionOpen && !drawerOpen) {
       const delta = event.key === "ArrowLeft" ? -1 : 1;
       // Left and Right only seek videos; moving between items is Up and Down only.
       if (clip) {
@@ -484,9 +493,17 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
             </span>
             <small ref={likeCount}>{post.likes}</small>
           </button>
-          <button type="button" aria-label="Show comments" aria-expanded={commentsOpen} onClick={() => (commentsOpen ? closeComments() : openComments())}>
+          <button type="button" aria-label="Show comments" aria-expanded={panel === "comments"} onClick={() => toggleDrawer("comments")}>
             <Icon name="comment" /><small>{post.comments.length}</small>
           </button>
+          {!dummy && (!post.status || post.status === "published") && <button type="button" aria-label="Share" aria-expanded={panel === "share"} onClick={() => toggleDrawer("share")}>
+            <Icon name="share" /><small>Share</small>
+          </button>}
+          {!dummy && !own && !!backend().posts.report && !guestPublic && <button type="button" aria-label="Post options" aria-haspopup="menu" aria-expanded={!!options}
+            onClick={({ currentTarget }) => {
+              const { right, bottom } = currentTarget.getBoundingClientRect();
+              setOptions({ x: right, y: bottom + 6, opener: currentTarget });
+            }}>⋯</button>}
         </aside>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
@@ -539,7 +556,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 >
                   <p><Highlight text={caption} query={query} /></p>
                 </section>
-                {(truncated || captionOpen) && !commentsOpen && !drawerShown ? <button
+                {(truncated || captionOpen) && !drawerOpen && !drawerShown ? <button
                   className="viewer-caption-toggle"
                   type="button"
                   aria-label={captionOpen ? "Collapse caption" : "Expand caption"}
@@ -556,17 +573,22 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
                 <span>
                   <strong><Highlight text={postAuthorName(author, post, false, post.authorId === demo.me.id)} query={query} /></strong>
-                  <small>{created === undefined ? post.time : formatPostTime(created, now)}{post.authorId === demo.me.id ? <> · <AudienceIcon kind={post.audience} size={14} /></> : null}</small>
+                  <small>{created === undefined ? post.time : formatPostTime(created, now)} · <AudienceIcon kind={post.audience} size={14} /></small>
                 </span>
               </button>
               {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>View post</button>}
             </div>
           </footer>}
         </div>
+        {options && <ActionsMenu label="Post options" anchor={options} opener={options.opener} onClose={() => setOptions(undefined)}
+          actions={[{ id: "report", label: "Report post", danger: true, run: () => setReport(true) }]} />}
+        {report && <PostReport post={post} authorName={postAuthorName(author, post, false, own)}
+          onClose={(gone) => { setReport(false); if (gone) dismiss(); }} />}
         {drawerShown && !draft && (
-          <section ref={drawer} className="comment-drawer" data-component="PostMediaViewer" data-closing={!commentsOpen || undefined}>
-            <button className="drawer-close" type="button" aria-label="Close comments" onClick={closeComments}>×</button>
-            <PostComments post={post} guestPublic={guestPublic} />
+          <section ref={drawer} className="comment-drawer" data-component="PostMediaViewer" data-panel={drawerShown} data-closing={!drawerOpen || undefined} inert={!drawerOpen}>
+            <button className="drawer-close" type="button" aria-label={drawerShown === "share" ? "Close sharing" : "Close comments"} onClick={closeDrawer}>×</button>
+            {drawerShown === "share" ? <PostShare post={post} own={own} publicVisitor={guestPublic} />
+              : <PostComments post={post} guestPublic={guestPublic} dummy={dummy} />}
           </section>
         )}
       </div>

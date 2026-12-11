@@ -3,16 +3,16 @@ use crate::{
     error::{ApiError, Result},
     limits::ClientIp,
     security::*,
-    state::{paid, public, Account, AppState},
+    state::{Account, AppState, paid, public},
 };
 use axum::{
+    Json, Router,
     extract::{Path, State},
     http::HeaderMap,
     routing::{delete, get, post, put},
-    Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sqlx::{FromRow, PgConnection, Row};
 use std::collections::{HashMap, HashSet};
 #[derive(Deserialize, Serialize)]
@@ -547,6 +547,21 @@ pub(crate) async fn projection(
             if p.visibility == "private" && p.kind == "post" && p.parent_id.is_none() {
                 view["shared_by_link"] = json!(crate::share_links::active(c, &p.id).await?);
             }
+        }
+        if p.author_id != reader
+            && p.visibility == "public"
+            && p.kind == "post"
+            && p.parent_id.is_none()
+            && published(p)
+        {
+            let links: Value = sqlx::query_scalar(&format!(
+                "SELECT ({}) FROM posts p WHERE p.id=$1",
+                crate::crosspost::PUBLIC_LINKS
+            ))
+            .bind(&p.id)
+            .fetch_one(&mut *c)
+            .await?;
+            view["crosspost_links"] = links;
         }
         Ok(view)
     } else if notice_only {
@@ -1162,10 +1177,12 @@ async fn own(
             .bind(&a.id)
             .fetch_all(&mut *c)
             .await?;
-        body["missing"] = json!(missing
-            .into_iter()
-            .map(|(e, p)| json!({"epoch_id":e,"recipient_id":p}))
-            .collect::<Vec<_>>());
+        body["missing"] = json!(
+            missing
+                .into_iter()
+                .map(|(e, p)| json!({"epoch_id":e,"recipient_id":p}))
+                .collect::<Vec<_>>()
+        );
     }
     Ok(Json(body))
 }
@@ -2372,7 +2389,7 @@ async fn post_edit(
             "blocked" => {
                 return Ok(Json(
                     json!({"id":id,"status":"blocked","applied":false,"revision":old.revision,"moderation":moderation}),
-                ))
+                ));
             }
             _ => {
                 // Held for review or not checked at all: the previous version stays.

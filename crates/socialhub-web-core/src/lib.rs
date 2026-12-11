@@ -9,9 +9,9 @@
 //!
 //! The boundary is one JSON call: `call(op, args, bytes)`. Ops are listed in [`Session::call`]
 //! and typed on the TypeScript side in `frontend/src/lib/backend/types.ts`.
-use anyhow::{bail, ensure, Context, Result};
-use serde_json::{json, Value};
-use socialhub_client_core::{pairing::Pairing, Client, Journal, Transport};
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
+use socialhub_client_core::{Client, Journal, Transport, pairing::Pairing};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
@@ -28,7 +28,7 @@ fn clean_media(data: &[u8], ai: bool) -> Result<Vec<u8>> {
 /// Sticker parts: pictures are cleaned; WebM animations lose their title, tags and
 /// attachments in place; Telegram's TGS animations (gzip-compressed Lottie) pass as they are.
 fn clean_sticker(data: Vec<u8>) -> Result<Vec<u8>> {
-    use socialhub_client_core::media_meta::{kind, Kind};
+    use socialhub_client_core::media_meta::{Kind, kind};
     match kind(&data) {
         Some(Kind::Jpeg | Kind::Png | Kind::Webp | Kind::Gif) => clean_media(&data, false),
         _ if data.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) => {
@@ -1822,6 +1822,13 @@ impl<T: Transport + Clone> Session<T> {
                 })?
             }
             // Posts
+            "post_get" => {
+                let id = arg(args, "id")?;
+                let mut r = self.authed(|c| c.post_get(id))?;
+                self.client.persist()?;
+                strip_media(&mut self.post_media, &mut r);
+                r
+            }
             "feed_page" => {
                 let before = args["before"].as_i64();
                 let limit = args["limit"].as_u64().unwrap_or(30) as u32;
@@ -2514,8 +2521,10 @@ mod offline_tests {
     #[test]
     fn network_read_still_fails_offline_so_the_app_keeps_the_local_one() {
         let mut session = signed_in_offline();
-        assert!(session
-            .call("chat_messages", &json!({"id":"chat","archive":true}), None)
-            .is_err());
+        assert!(
+            session
+                .call("chat_messages", &json!({"id":"chat","archive":true}), None)
+                .is_err()
+        );
     }
 }

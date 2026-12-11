@@ -8,7 +8,7 @@ import type { Section } from "#lib/types";
 import EventsPage from "./EventsPage";
 import PeoplePage from "./PeoplePage";
 import PostsPage from "./PostsPage";
-import { registerPublicPostMedia, type PublicPost } from "#lib/backend/public-posts";
+import { type PublicPost } from "#lib/backend/public-posts";
 import SpacesPage from "./SpacesPage";
 import ProfilePage from "./ProfilePage";
 import "./GuestBrowse.css";
@@ -31,7 +31,6 @@ export default function GuestBrowse({ section, onSignup }: { section: Section; o
         if (!response.ok) throw new Error("preview_unavailable");
         const data = await response.json() as Preview;
         if (controller.signal.aborted) return;
-        data.posts.forEach(registerPublicPostMedia);
         setPreview(data);
         setError(false);
       })

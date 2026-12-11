@@ -4,9 +4,9 @@
 //! The steps are public on their own (`fetch_feed_page` → `open_posts`) so a client can show
 //! network and decrypt time separately; `feed_page` composes them. One unreadable post (a
 //! missing grant, a bad signature) never fails the page: it becomes an `"unreadable"` entry.
-use crate::{text, Client, Transport};
-use anyhow::{ensure, Context, Result};
-use serde_json::{json, Value};
+use crate::{Client, Transport, text};
+use anyhow::{Context, Result, ensure};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// The server's maximum page size for `/feed` and `/posts/{id}/replies`.
@@ -72,6 +72,13 @@ impl<T: Transport> Client<T> {
         Ok(list.iter().map(|r| self.post_view(r)).collect())
     }
 
+    /// Resolve a reference without loading the entire feed. The server checks its audience.
+    pub fn post_get(&mut self, id: &str) -> Result<Value> {
+        let record = self.get(&format!("/posts/{id}"))?;
+        let posts = self.open_posts(&json!([record]))?;
+        Ok(json!({"posts": posts}))
+    }
+
     /// One readable post in the shape every client renders:
     /// `{id, author, author_id, text, body_access, visibility, epoch_id, parent_id, root_id,
     ///   location|null, created_at}` (`notice` instead of `text` for restricted replies).
@@ -111,6 +118,9 @@ impl<T: Transport> Client<T> {
                 // Own public posts: where they were cross-posted through Buffer (author only).
                 if !record["crossposts"].is_null() {
                     view["crossposts"] = record["crossposts"].clone();
+                }
+                if !record["crosspost_links"].is_null() {
+                    view["crosspost_links"] = record["crosspost_links"].clone();
                 }
                 // Own met or close-friends posts: whether share links are active.
                 if !record["shared_by_link"].is_null() {

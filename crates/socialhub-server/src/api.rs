@@ -1,16 +1,16 @@
 use crate::{
     error::{ApiError, Result},
     security::*,
-    state::{paid, public, Account, AppState},
+    state::{Account, AppState, paid, public},
 };
 use axum::{
+    Json, Router,
     extract::{FromRequest, FromRequestParts, Path, State},
     http::HeaderMap,
     routing::{get, post, put},
-    Json, Router,
 };
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
 use sqlx::Row;
 /// Preserve the API's stable validation response, including malformed JSON and unknown fields.
 pub struct ApiJson<T>(pub T);
@@ -86,6 +86,7 @@ pub fn router() -> Router<AppState> {
         .route("/health", get(health))
         .route("/health/providers", get(provider_health))
         .route("/public/preview", get(public_preview))
+        .route("/public/posts/{id}", get(public_post))
         .route("/public/posts/{id}/replies", get(public_replies))
         // A post opened by share link shows its author's profile: guests see the public posts.
         .route("/public/authors/{id}/posts", get(public_author_posts))
@@ -160,6 +161,7 @@ struct PublicPostRow {
     signing_public_key: String,
     photo_version: Option<i64>,
     labels: Option<Value>,
+    crosspost_links: Value,
 }
 
 fn public_post_view(row: PublicPostRow) -> Value {
@@ -181,15 +183,16 @@ fn public_post_view(row: PublicPostRow) -> Value {
         "text": row.payload["text"], "created_at": row.created_at,
         "signing_public_key": row.signing_public_key, "photo_version": row.photo_version,
         "location": row.payload["location"], "media": media, "labels": row.labels,
+        "crosspost_links": row.crosspost_links,
     })
 }
 
 const PUBLIC_POST_SELECT: &str =
     "SELECT p.id, p.author_id, a.username, p.payload, p.created_at, a.signing_public_key,
-            image.version AS photo_version, p.labels
+            image.version AS photo_version, p.labels, ({links}) AS crosspost_links
      FROM posts p JOIN accounts a ON a.id = p.author_id
      LEFT JOIN profile_images image ON image.account_id=a.id AND image.kind='public'
-     WHERE p.parent_id IS NULL AND p.visibility = 'public' AND p.status = 'published'
+     WHERE p.kind = 'post' AND p.parent_id IS NULL AND p.visibility = 'public' AND p.status = 'published'
        AND a.username IS NOT NULL AND NOT a.synthetic AND p.payload->>'text' IS NOT NULL";
 
 async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
@@ -203,7 +206,8 @@ async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
          ORDER BY a.created_at DESC, a.id LIMIT 20",
     ).fetch_all(&s.pool).await?;
     let posts: Vec<PublicPostRow> = sqlx::query_as(&format!(
-        "{PUBLIC_POST_SELECT} ORDER BY p.sequence DESC LIMIT 20"
+        "{} ORDER BY p.sequence DESC LIMIT 20",
+        public_post_select()
     ))
     .fetch_all(&s.pool)
     .await?;
@@ -227,7 +231,8 @@ async fn public_author_posts(
 ) -> Result<Json<Value>> {
     opaque_id(&id)?;
     let posts: Vec<PublicPostRow> = sqlx::query_as(&format!(
-        "{PUBLIC_POST_SELECT} AND p.author_id=$1 ORDER BY p.sequence DESC LIMIT 50"
+        "{} AND p.author_id=$1 ORDER BY p.sequence DESC LIMIT 50",
+        public_post_select()
     ))
     .bind(&id)
     .fetch_all(&s.pool)
@@ -235,6 +240,20 @@ async fn public_author_posts(
     Ok(Json(
         json!({"posts": posts.into_iter().map(public_post_view).collect::<Vec<_>>()}),
     ))
+}
+
+fn public_post_select() -> String {
+    PUBLIC_POST_SELECT.replace("{links}", crate::crosspost::PUBLIC_LINKS)
+}
+
+async fn public_post(State(s): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>> {
+    opaque_id(&id)?;
+    let post = sqlx::query_as(&format!("{} AND p.id=$1", public_post_select()))
+        .bind(&id)
+        .fetch_optional(&s.pool)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    Ok(Json(public_post_view(post)))
 }
 
 async fn public_post_media(
@@ -460,8 +479,8 @@ pub(crate) async fn deliver_email(
             })?;
     } else if let Some(host) = &s.settings.smtp_host {
         use lettre::{
-            transport::smtp::authentication::Credentials, AsyncSmtpTransport, AsyncTransport,
-            Message, Tokio1Executor,
+            AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
+            transport::smtp::authentication::Credentials,
         };
         let message = Message::builder()
             .from(

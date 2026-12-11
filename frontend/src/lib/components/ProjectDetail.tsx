@@ -11,6 +11,7 @@ import { AudienceBadge } from "./EventDetailParts";
 import { canViewPost } from "#lib/circles";
 import { avatarSrc, pictureSrc } from "#lib/media";
 import { useStore } from "#lib/store";
+import GatheringShare from "./GatheringShare";
 import GatheringCard from "./GatheringCard";
 import Icon from "./Icon";
 import "./ProjectDetail.css";
@@ -84,6 +85,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
               {project.following ? "Following project" : "Follow project"}
             </button>)}
           </header>
+          <GatheringShare kind="project" id={project.id} audience={project.audience} authorId={project.ownerId} own={project.own || project.ownerId === demo.me.id} />
           <p className="project-description">{project.description}</p>
           {media.length > 1 ? (
             <ul className="project-media" aria-label="Photos and videos">

@@ -14,6 +14,7 @@ export interface PublicPost {
   location?: CorePost["location"];
   media?: RemoteMediaItem[];
   labels?: CorePost["labels"];
+  crosspost_links?: CorePost["crosspost_links"];
 }
 
 export function publicPhotoUrl(id?: string, version?: number | null): string {
@@ -36,7 +37,7 @@ export function publicPostView(post: PublicPost, authorId: string): Post {
   const aiMedia = (post.media ?? []).flatMap((item, index) => labels.has(item.index) ? [index] : []);
   return {
     id: post.id, authorId, text: post.text, createdAt: post.created_at, time: "",
-    audience: "public", likes: 0, liked: false, comments: [],
+    audience: "public", likes: 0, liked: false, comments: [], crosspostLinks: post.crosspost_links,
     ...(location ? { location: { precision: location.precision, label: location.label, latitude: location.lat_e6 / 1e6, longitude: location.lon_e6 / 1e6 } } : {}),
     ...(aiMedia.length ? { ai: true, aiMedia } : {}),
   };
