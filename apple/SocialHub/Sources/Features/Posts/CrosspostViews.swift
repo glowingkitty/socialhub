@@ -13,19 +13,31 @@ struct PublicCrosspostLinks: View {
     let links: [PublicCrosspostLink]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("Also posted on").font(.lexend(14, .semibold))
-            ForEach(links.indices, id: \.self) { index in
-                let link = links[index]
-                if let url = URL(string: link.url), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-                    Link(Crosspost.serviceName(link.service), destination: url)
-                        .font(.lexend(14)).foregroundStyle(theme.accent)
+        let destinations = links.compactMap { link -> (String, URL)? in
+            guard let url = URL(string: link.url), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+            return (link.service, url)
+        }
+        if !destinations.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Also posted on").font(.lexend(13.6, .semibold))
+                ForEach(destinations.indices, id: \.self) { index in
+                    let (service, url) = destinations[index]
+                    HStack(spacing: 10) {
+                        ServiceBadge(service: service)
+                        Link(Crosspost.serviceName(service), destination: url)
+                            .font(.lexend(13.6)).underline()
+                    }
+                    .frame(minHeight: 40)
                 }
             }
+            .foregroundStyle(theme.ink)
+            .padding(.vertical, 10).padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14))
+            .padding(.vertical, 8)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("public-crosspost-links")
         }
-        .padding(.horizontal, 19)
-        .padding(.top, 8)
-        .accessibilityIdentifier("public-crosspost-links")
     }
 }
 
