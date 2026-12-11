@@ -13,14 +13,22 @@ extension L10n {
         public static var a11yAddManually: String { L10n.string("addContact.a11yAddManually", "Add a contact manually") }
         /// Live camera QR preview
         public static var a11yCameraPreview: String { L10n.string("addContact.a11yCameraPreview", "Live camera QR preview") }
+        /// Import summary
+        public static var a11yImportSummary: String { L10n.string("addContact.a11yImportSummary", "Import summary") }
+        /// Search imported contacts
+        public static var a11ySearchImported: String { L10n.string("addContact.a11ySearchImported", "Search imported contacts") }
         /// People search results
         public static var a11ySearchResults: String { L10n.string("addContact.a11ySearchResults", "People search results") }
+        /// {source} contacts
+        public static func a11ySourceContacts(source: String) -> String { L10n.format("addContact.a11ySourceContacts", "%1$@ contacts", [L10n.Arg.string(source)]) }
         /// Which app is this username or number for?
         public static var a11yWhichApp: String { L10n.string("addContact.a11yWhichApp", "Which app is this username or number for?") }
         /// Add {platform} {account}
         public static func addAccount(platform: String, account: String) -> String { L10n.format("addContact.addAccount", "Add %1$@ %2$@", [L10n.Arg.string(platform), L10n.Arg.string(account)]) }
         /// Add another contact
         public static var addAnother: String { L10n.string("addContact.addAnother", "Add another contact") }
+        /// Already added
+        public static var alreadyAdded: String { L10n.string("addContact.alreadyAdded", "Already added") }
         /// This {platform} account is already linked.
         public static func alreadyLinked(platform: String) -> String { L10n.format("addContact.alreadyLinked", "This %1$@ account is already linked.", [L10n.Arg.string(platform)]) }
         /// Already saved as {name}.
@@ -39,6 +47,10 @@ extension L10n {
         public static var backToPeople: String { L10n.string("addContact.backToPeople", "Back to people") }
         /// Back to scanner
         public static var backToScanner: String { L10n.string("addContact.backToScanner", "Back to scanner") }
+        /// With a calling code, numbers without + or 00 are treated as national.
+        public static var callingCodeHint: String { L10n.string("addContact.callingCodeHint", "With a calling code, numbers without + or 00 are treated as national.") }
+        /// Calling code for national numbers (optional)
+        public static var callingCodeLabel: String { L10n.string("addContact.callingCodeLabel", "Calling code for national numbers (optional)") }
         /// Camera is off.
         public static var cameraOff: String { L10n.string("addContact.cameraOff", "Camera is off.") }
         /// Opening camera…
@@ -47,8 +59,18 @@ extension L10n {
         public static var cameraRetry: String { L10n.string("addContact.cameraRetry", "Try camera again") }
         /// The camera is unavailable. You can scan a QR from a photo below.
         public static var cameraUnavailablePhoto: String { L10n.string("addContact.cameraUnavailablePhoto", "The camera is unavailable. You can scan a QR from a photo below.") }
+        /// Change source
+        public static var changeSource: String { L10n.string("addContact.changeSource", "Change source") }
+        /// Choose another file
+        public static var chooseAnotherFile: String { L10n.string("addContact.chooseAnotherFile", "Choose another file") }
         /// Choose the app this username or number belongs to.
         public static var chooseAppError: String { L10n.string("addContact.chooseAppError", "Choose the app this username or number belongs to.") }
+        /// Choose export folder
+        public static var chooseExportFolder: String { L10n.string("addContact.chooseExportFolder", "Choose export folder") }
+        /// Choose file
+        public static var chooseFile: String { L10n.string("addContact.chooseFile", "Choose file") }
+        /// Choose file or folder
+        public static var chooseFileOrFolder: String { L10n.string("addContact.chooseFileOrFolder", "Choose file or folder") }
         /// Click
         public static var click: String { L10n.string("addContact.click", "Click") }
         /// Click to scan QR code
@@ -59,10 +81,104 @@ extension L10n {
         public static var demoNothingSent: String { L10n.string("addContact.demoNothingSent", "Demo only · Nothing was sent to a server.") }
         /// Contact saved and connection request sent in this demo.
         public static var demoSavedAndSent: String { L10n.string("addContact.demoSavedAndSent", "Contact saved and connection request sent in this demo.") }
+        /// Drop {file} here
+        public static func dropFile(file: String) -> String { L10n.format("addContact.dropFile", "Drop %1$@ here", [L10n.Arg.string(file)]) }
         /// Enter the {platform} username
         public static func enterPlatformUsername(platform: String) -> String { L10n.format("addContact.enterPlatformUsername", "Enter the %1$@ username", [L10n.Arg.string(platform)]) }
+        /// Existing contact · Add {source} link
+        public static func existingAddLink(source: String) -> String { L10n.format("addContact.existingAddLink", "Existing contact · Add %1$@ link", [L10n.Arg.string(source)]) }
+        /// {count, plural, one {Added {source} to # existing contact.} other {Added {source} to # existing contacts.}}
+        public static func importAddedToExisting(count: Int, source: String) -> String { L10n.plural("addContact.importAddedToExisting", count: count, english: L10n.Forms(one: "Added %2$@ to %1$lld existing contact.", other: "Added %2$@ to %1$lld existing contacts."), [L10n.Arg.int(count), L10n.Arg.string(source)], countIndex: 0) }
+        /// Enter a country calling code such as +49, or leave it empty.
+        public static var importCallingCodeInvalid: String { L10n.string("addContact.importCallingCodeInvalid", "Enter a country calling code such as +49, or leave it empty.") }
+        /// Choose main.jsonl or an export folder containing it.
+        public static var importChooseSignalFile: String { L10n.string("addContact.importChooseSignalFile", "Choose main.jsonl or an export folder containing it.") }
+        /// Choose where to import contacts from.
+        public static var importChooseSource: String { L10n.string("addContact.importChooseSource", "Choose where to import contacts from.") }
+        /// Choose result.json.
+        public static var importChooseTelegramFile: String { L10n.string("addContact.importChooseTelegramFile", "Choose result.json.") }
+        /// Import contacts
+        public static var importContacts: String { L10n.string("addContact.importContacts", "Import contacts") }
+        /// Could not read contacts.list. Choose result.json exported with Contacts list selected.
+        public static var importContactsListFailed: String { L10n.string("addContact.importContactsListFailed", "Could not read contacts.list. Choose result.json exported with Contacts list selected.") }
+        /// {count, plural, one {# contact added.} other {# contacts added.}}
+        public static func importDoneAdded(count: Int) -> String { L10n.plural("addContact.importDoneAdded", count: count, english: L10n.Forms(one: "%1$lld contact added.", other: "%1$lld contacts added."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# contact imported.} other {# contacts imported.}}
+        public static func importDoneImported(count: Int) -> String { L10n.plural("addContact.importDoneImported", count: count, english: L10n.Forms(one: "%1$lld contact imported.", other: "%1$lld contacts imported."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# contact found} other {# contacts found}}
+        public static func importFound(count: Int) -> String { L10n.plural("addContact.importFound", count: count, english: L10n.Forms(one: "%1$lld contact found", other: "%1$lld contacts found"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Import from {source}
+        public static func importFrom(source: String) -> String { L10n.format("addContact.importFrom", "Import from %1$@", [L10n.Arg.string(source)]) }
         /// Import instead
         public static var importInstead: String { L10n.string("addContact.importInstead", "Import instead") }
+        /// {count, plural, one {# invalid number} other {# invalid numbers}}
+        public static func importInvalidNumbers(count: Int) -> String { L10n.plural("addContact.importInvalidNumbers", count: count, english: L10n.Forms(one: "%1$lld invalid number", other: "%1$lld invalid numbers"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// This is an HTML export. In Telegram Desktop, export again with Contacts list selected and choose JSON, then select result.json.
+        public static var importIsHtml: String { L10n.string("addContact.importIsHtml", "This is an HTML export. In Telegram Desktop, export again with Contacts list selected and choose JSON, then select result.json.") }
+        /// This is a Signal export. Choose Signal to import main.jsonl.
+        public static var importIsSignal: String { L10n.string("addContact.importIsSignal", "This is a Signal export. Choose Signal to import main.jsonl.") }
+        /// This is a Telegram export. Choose Telegram to import result.json.
+        public static var importIsTelegram: String { L10n.string("addContact.importIsTelegram", "This is a Telegram export. Choose Telegram to import result.json.") }
+        /// Processed only on this device. Nothing is uploaded.
+        public static var importLocalOnly: String { L10n.string("addContact.importLocalOnly", "Processed only on this device. Nothing is uploaded.") }
+        /// {count} missing a name
+        public static func importMissingName(count: String) -> String { L10n.format("addContact.importMissingName", "%1$@ missing a name", [L10n.Arg.string(count)]) }
+        /// {missing} missing a name or valid phone · {noChat} without a direct chat
+        public static func importMissingNameOrPhone(missing: String, noChat: String) -> String { L10n.format("addContact.importMissingNameOrPhone", "%1$@ missing a name or valid phone · %2$@ without a direct chat", [L10n.Arg.string(missing), L10n.Arg.string(noChat)]) }
+        /// {count, plural, one {# new contact} other {# new contacts}}
+        public static func importNewCount(count: Int) -> String { L10n.plural("addContact.importNewCount", count: count, english: L10n.Forms(one: "%1$lld new contact", other: "%1$lld new contacts"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count} ignored without a number
+        public static func importNoNumber(count: String) -> String { L10n.format("addContact.importNoNumber", "%1$@ ignored without a number", [L10n.Arg.string(count)]) }
+        /// No Telegram contacts list found. In Telegram Desktop, select Contacts list and export as JSON.
+        public static var importNoTelegramList: String { L10n.string("addContact.importNoTelegramList", "No Telegram contacts list found. In Telegram Desktop, select Contacts list and export as JSON.") }
+        /// Choose an export available on this device.
+        public static var importNotLocal: String { L10n.string("addContact.importNotLocal", "Choose an export available on this device.") }
+        /// Last contact on Signal: {date}
+        public static func importNote(date: String) -> String { L10n.format("addContact.importNote", "Last contact on Signal: %1$@", [L10n.Arg.string(date)]) }
+        /// Could not read the contact export.
+        public static var importReadFailed: String { L10n.string("addContact.importReadFailed", "Could not read the contact export.") }
+        /// {records} recipient records · {ignored} ignored
+        public static func importRecipients(records: String, ignored: String) -> String { L10n.format("addContact.importRecipients", "%1$@ recipient records · %2$@ ignored", [L10n.Arg.string(records), L10n.Arg.string(ignored)]) }
+        /// {new} new · {update} existing to update · {added} already added
+        public static func importReview(new: String, update: String, added: String) -> String { L10n.format("addContact.importReview", "%1$@ new · %2$@ existing to update · %3$@ already added", [L10n.Arg.string(new), L10n.Arg.string(update), L10n.Arg.string(added)]) }
+        /// Could not save the selected contacts. Try again.
+        public static var importSaveFailed: String { L10n.string("addContact.importSaveFailed", "Could not save the selected contacts. Try again.") }
+        /// Import selected ({count})
+        public static func importSelected(count: String) -> String { L10n.format("addContact.importSelected", "Import selected (%1$@)", [L10n.Arg.string(count)]) }
+        /// In Signal, open <b>Settings → Chats → Export chat history</b> where available. Select <b>main.jsonl</b> or its export folder. Selected contacts keep their names, phone numbers and last-contact dates.
+        public static var importSignalHowTo: String { L10n.string("addContact.importSignalHowTo", "In Signal, open <b>Settings → Chats → Export chat history</b> where available. Select <b>main.jsonl</b> or its export folder. Selected contacts keep their names, phone numbers and last-contact dates.") }
+        /// Choose a Signal export containing recipient or chat records.
+        public static var importSignalNoRecords: String { L10n.string("addContact.importSignalNoRecords", "Choose a Signal export containing recipient or chat records.") }
+        /// Could not read the Signal export.
+        public static var importSignalReadFailed: String { L10n.string("addContact.importSignalReadFailed", "Could not read the Signal export.") }
+        /// Signal export exceeds 512 MiB.
+        public static var importSignalTooLarge: String { L10n.string("addContact.importSignalTooLarge", "Signal export exceeds 512 MiB.") }
+        /// Signal export contains too many recipients or chats.
+        public static var importSignalTooMany: String { L10n.string("addContact.importSignalTooMany", "Signal export contains too many recipients or chats.") }
+        /// Could not start the offline importer.
+        public static var importStartFailed: String { L10n.string("addContact.importStartFailed", "Could not start the offline importer.") }
+        /// On a computer, open <b>Telegram Desktop → Settings → Advanced → Export Telegram data</b>. Tick only <b>Contacts list</b>, choose <b>JSON</b> and select the exported <b>result.json</b>.
+        public static var importTelegramHowTo: String { L10n.string("addContact.importTelegramHowTo", "On a computer, open <b>Telegram Desktop → Settings → Advanced → Export Telegram data</b>. Tick only <b>Contacts list</b>, choose <b>JSON</b> and select the exported <b>result.json</b>.") }
+        /// Could not read the Telegram export.
+        public static var importTelegramReadFailed: String { L10n.string("addContact.importTelegramReadFailed", "Could not read the Telegram export.") }
+        /// Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.
+        public static var importTelegramSkipped: String { L10n.string("addContact.importTelegramSkipped", "Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.") }
+        /// Telegram export exceeds 512 MiB.
+        public static var importTelegramTooLarge: String { L10n.string("addContact.importTelegramTooLarge", "Telegram export exceeds 512 MiB.") }
+        /// Telegram export contains too many contacts.
+        public static var importTelegramTooMany: String { L10n.string("addContact.importTelegramTooMany", "Telegram export contains too many contacts.") }
+        /// Export exceeds 512 MiB.
+        public static var importTooLarge: String { L10n.string("addContact.importTooLarge", "Export exceeds 512 MiB.") }
+        /// {count} unreadable lines
+        public static func importUnreadableLines(count: String) -> String { L10n.format("addContact.importUnreadableLines", "%1$@ unreadable lines", [L10n.Arg.string(count)]) }
+        /// {count, plural, one {# person with a number} other {# people with a number}}
+        public static func importWithNumber(count: Int) -> String { L10n.plural("addContact.importWithNumber", count: count, english: L10n.Forms(one: "%1$lld person with a number", other: "%1$lld people with a number"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Last message {date}
+        public static func lastMessage(date: String) -> String { L10n.format("addContact.lastMessage", "Last message %1$@", [L10n.Arg.string(date)]) }
+        /// No contacts match your search.
+        public static var noMatches: String { L10n.string("addContact.noMatches", "No contacts match your search.") }
+        /// No messages
+        public static var noMessages: String { L10n.string("addContact.noMessages", "No messages") }
         /// No SocialHub people match. Enter a contact below.
         public static var noResults: String { L10n.string("addContact.noResults", "No SocialHub people match. Enter a contact below.") }
         /// Open {name}
@@ -85,12 +201,16 @@ extension L10n {
         public static var qrConnectFailed: String { L10n.string("addContact.qrConnectFailed", "Couldn’t connect from that QR code. Ask them to show a fresh one.") }
         /// That QR code expired. Your contact is saved; ask them to show it again and scan once more.
         public static var qrExpiredSaved: String { L10n.string("addContact.qrExpiredSaved", "That QR code expired. Your contact is saved; ask them to show it again and scan once more.") }
+        /// Reading {source} export
+        public static func readingExport(source: String) -> String { L10n.format("addContact.readingExport", "Reading %1$@ export", [L10n.Arg.string(source)]) }
         /// Connection request sent.
         public static var requestSent: String { L10n.string("addContact.requestSent", "Connection request sent.") }
         /// ONE MORE CONNECTION
         public static var requestedEyebrow: String { L10n.string("addContact.requestedEyebrow", "ONE MORE CONNECTION") }
         /// Waiting for {name} to accept. Personal details stay private until then.
         public static func requestedWaiting(name: String) -> String { L10n.format("addContact.requestedWaiting", "Waiting for %1$@ to accept. Personal details stay private until then.", [L10n.Arg.string(name)]) }
+        /// Could not open the sample export.
+        public static var sampleOpenFailed: String { L10n.string("addContact.sampleOpenFailed", "Could not open the sample export.") }
         /// Save and send request
         public static var saveAndSend: String { L10n.string("addContact.saveAndSend", "Save and send request") }
         /// Couldn’t save this contact ({error}).
@@ -109,12 +229,22 @@ extension L10n {
         public static var scanTitle: String { L10n.string("addContact.scanTitle", "Scan a QR code") }
         /// Tap via NFC or scan QR code
         public static var scanTitleNfc: String { L10n.string("addContact.scanTitleNfc", "Tap via NFC or scan QR code") }
+        /// Search name or number
+        public static var searchNameOrNumber: String { L10n.string("addContact.searchNameOrNumber", "Search name or number") }
         /// Search SocialHub username
         public static var searchUsername: String { L10n.string("addContact.searchUsername", "Search SocialHub username") }
+        /// Select all
+        public static var selectAll: String { L10n.string("addContact.selectAll", "Select all") }
+        /// Select all matches
+        public static var selectAllMatches: String { L10n.string("addContact.selectAllMatches", "Select all matches") }
+        /// Select {file}
+        public static func selectFile(file: String) -> String { L10n.format("addContact.selectFile", "Select %1$@", [L10n.Arg.string(file)]) }
         /// Swipe up
         public static var swipeUp: String { L10n.string("addContact.swipeUp", "Swipe up") }
         /// to enter a contact
         public static var toEnterContact: String { L10n.string("addContact.toEnterContact", "to enter a contact") }
+        /// Try with a sample file
+        public static var trySample: String { L10n.string("addContact.trySample", "Try with a sample file") }
         /// Contact updated to your account.
         public static var updatedAccount: String { L10n.string("addContact.updatedAccount", "Contact updated to your account.") }
         /// Contact updated in this browser.

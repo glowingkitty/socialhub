@@ -7,5 +7,10 @@
   "addAccount": "Button: add a linked account, e.g. 'Add Instagram @maria'",
   "or": "Separator between the scanner and manual entry",
   "openedFromQr": "Note stored with a demo connection request",
-  "requestedEyebrow": "Small all-caps label above 'Connection request sent.'"
+  "requestedEyebrow": "Small all-caps label above 'Connection request sent.'",
+  "importSignalHowTo": "Signal's own menu names (Settings → Chats → Export chat history) stay as the Signal app shows them in English unless Signal's localized names are known",
+  "importTelegramHowTo": "Telegram Desktop menu names stay in English (the app's own labels); file names stay as they are",
+  "importNote": "Saved into the imported contact's notes; {date} is YYYY-MM-DD",
+  "lastMessage": "{date} is YYYY-MM-DD",
+  "importReview": "Import review counts: new contacts, existing contacts that get a link, contacts already added"
 }

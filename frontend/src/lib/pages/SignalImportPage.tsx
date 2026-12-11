@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import { backend } from "#lib/backend";
 import SignalImport, { signalDate } from "#lib/components/SignalImport";
 import { parseContactLink } from "#lib/contact-links";
@@ -99,7 +100,7 @@ async function save(contacts: ImportContact[], countryCode: number): Promise<Imp
         name: contact.name,
         importSource: signal ? "signal" : "telegram",
         phone: contact.phones[0],
-        notes: date ? `Last contact on Signal: ${date}` : "",
+        notes: date ? t("addContact.importNote", { date }) : "",
         accounts: accountsFor(signal ? contact.signalLinks : contact.telegramLinks),
       });
       index.insert(saved);
