@@ -18,5 +18,8 @@
   "filterSaved": "Saved",
   "loadingSpace": "Loading the space…",
   "unavailableTitle": "This space isn’t available",
-  "unavailableBody": "It may have been removed, or it isn’t listed for you."
+  "unavailableBody": "It may have been removed, or it isn’t listed for you.",
+  "emptySaved": "You haven’t saved any matching spaces yet.",
+  "emptyNoMatch": "No spaces match your search.",
+  "emptyNone": "There are no spaces yet."
 }

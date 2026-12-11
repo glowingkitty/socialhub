@@ -18,5 +18,8 @@
   "filterSaved": "Guardados",
   "loadingSpace": "Cargando el espacio…",
   "unavailableTitle": "Este espacio no está disponible",
-  "unavailableBody": "Puede que se haya eliminado o que no esté visible para ti."
+  "unavailableBody": "Puede que se haya eliminado o que no esté visible para ti.",
+  "emptySaved": "Todavía no has guardado ningún espacio que coincida.",
+  "emptyNoMatch": "Ningún espacio coincide con tu búsqueda.",
+  "emptyNone": "Todavía no hay espacios."
 }

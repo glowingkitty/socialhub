@@ -206,6 +206,12 @@ extension L10n {
         public static var editEvent: String { L10n.string("events.editEvent", "Edit event") }
         /// Edit project
         public static var editProject: String { L10n.string("events.editProject", "Edit project") }
+        /// You haven’t joined any matching events yet.
+        public static var emptyGoing: String { L10n.string("events.emptyGoing", "You haven’t joined any matching events yet.") }
+        /// No events match your search.
+        public static var emptyNoMatch: String { L10n.string("events.emptyNoMatch", "No events match your search.") }
+        /// There are no events yet.
+        public static var emptyNone: String { L10n.string("events.emptyNone", "There are no events yet.") }
         /// End date
         public static var endDate: String { L10n.string("events.endDate", "End date") }
         /// End time
@@ -739,6 +745,12 @@ extension L10n {
         public static var comeSayHello: String { L10n.string("spaces.comeSayHello", "Come say hello") }
         /// Community spaces
         public static var communitySpaces: String { L10n.string("spaces.communitySpaces", "Community spaces") }
+        /// No spaces match your search.
+        public static var emptyNoMatch: String { L10n.string("spaces.emptyNoMatch", "No spaces match your search.") }
+        /// There are no spaces yet.
+        public static var emptyNone: String { L10n.string("spaces.emptyNone", "There are no spaces yet.") }
+        /// You haven’t saved any matching spaces yet.
+        public static var emptySaved: String { L10n.string("spaces.emptySaved", "You haven’t saved any matching spaces yet.") }
         /// Familiar faces
         public static var familiarFaces: String { L10n.string("spaces.familiarFaces", "Familiar faces") }
         /// Saved

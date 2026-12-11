@@ -241,5 +241,8 @@
   "unavailableTitle": "This event isn’t available",
   "unavailableBody": "It may be private, cancelled or deleted, or it isn’t shared with you.",
   "viewProject": "View project {title}",
-  "peopleMakingCount": "{count, plural, other {# people making together}}"
+  "peopleMakingCount": "{count, plural, other {# people making together}}",
+  "emptyGoing": "You haven’t joined any matching events yet.",
+  "emptyNoMatch": "No events match your search.",
+  "emptyNone": "There are no events yet."
 }

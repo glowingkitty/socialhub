@@ -18,5 +18,8 @@
   "filterSaved": "Gespeichert",
   "loadingSpace": "Space wird geladen …",
   "unavailableTitle": "Dieser Space ist nicht verfügbar",
-  "unavailableBody": "Vielleicht wurde er entfernt oder ist für dich nicht gelistet."
+  "unavailableBody": "Vielleicht wurde er entfernt oder ist für dich nicht gelistet.",
+  "emptySaved": "Du hast noch keine passenden Spaces gespeichert.",
+  "emptyNoMatch": "Keine Spaces passen zu deiner Suche.",
+  "emptyNone": "Es gibt noch keine Spaces."
 }

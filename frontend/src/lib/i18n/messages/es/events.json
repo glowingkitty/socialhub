@@ -241,5 +241,8 @@
   "unavailableTitle": "Este evento no está disponible",
   "unavailableBody": "Puede que sea privado, se haya cancelado o eliminado, o no se haya compartido contigo.",
   "viewProject": "Ver el proyecto {title}",
-  "peopleMakingCount": "{count, plural, one {# persona creando} many {# personas creando juntas} other {# personas creando juntas}}"
+  "peopleMakingCount": "{count, plural, one {# persona creando} many {# personas creando juntas} other {# personas creando juntas}}",
+  "emptyGoing": "Todavía no te has unido a ningún evento que coincida.",
+  "emptyNoMatch": "Ningún evento coincide con tu búsqueda.",
+  "emptyNone": "Todavía no hay eventos."
 }

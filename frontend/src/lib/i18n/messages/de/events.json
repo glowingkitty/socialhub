@@ -241,5 +241,8 @@
   "unavailableTitle": "Dieses Event ist nicht verfügbar",
   "unavailableBody": "Vielleicht ist es privat, abgesagt oder gelöscht, oder es wurde nicht mit dir geteilt.",
   "viewProject": "Projekt {title} ansehen",
-  "peopleMakingCount": "{count, plural, one {# Person macht mit} other {# Leute machen gemeinsam etwas}}"
+  "peopleMakingCount": "{count, plural, one {# Person macht mit} other {# Leute machen gemeinsam etwas}}",
+  "emptyGoing": "Du bist noch bei keinem passenden Event dabei.",
+  "emptyNoMatch": "Keine Events passen zu deiner Suche.",
+  "emptyNone": "Es gibt noch keine Events."
 }

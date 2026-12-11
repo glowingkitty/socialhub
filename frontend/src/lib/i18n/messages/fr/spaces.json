@@ -18,5 +18,8 @@
   "filterSaved": "Enregistrés",
   "loadingSpace": "Chargement de l’espace…",
   "unavailableTitle": "Cet espace n’est pas disponible",
-  "unavailableBody": "Il a peut-être été retiré ou n’est pas listé pour toi."
+  "unavailableBody": "Il a peut-être été retiré ou n’est pas listé pour toi.",
+  "emptySaved": "Tu n’as encore enregistré aucun espace correspondant.",
+  "emptyNoMatch": "Aucun espace ne correspond à ta recherche.",
+  "emptyNone": "Il n’y a pas encore d’espaces."
 }

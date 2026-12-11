@@ -100,6 +100,9 @@ export interface MessageParams {
   "events.deleteProjectTitle": undefined;
   "events.editEvent": undefined;
   "events.editProject": undefined;
+  "events.emptyGoing": undefined;
+  "events.emptyNoMatch": undefined;
+  "events.emptyNone": undefined;
   "events.endDate": undefined;
   "events.endTime": undefined;
   "events.errorAccountRequired": undefined;
@@ -362,6 +365,9 @@ export interface MessageParams {
   "spaces.allSpaces": undefined;
   "spaces.comeSayHello": undefined;
   "spaces.communitySpaces": undefined;
+  "spaces.emptyNoMatch": undefined;
+  "spaces.emptyNone": undefined;
+  "spaces.emptySaved": undefined;
   "spaces.familiarFaces": undefined;
   "spaces.filterSaved": undefined;
   "spaces.filterSpaces": undefined;
