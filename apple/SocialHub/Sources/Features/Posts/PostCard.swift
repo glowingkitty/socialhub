@@ -229,6 +229,8 @@ struct PostCard: View {
                     .padding(.top, 6)
             }
             if !shared, model.isOwnPost(item) { ownStatus(item) }
+            let gatherings = SharedPostLink.gatheringReferences(in: item.text)
+            let reference = SharedPostLink.reference(in: gatherings.text)
             let postText = VStack(alignment: .leading, spacing: 3) {
                 let text = reference?.text ?? gatherings.text
                 if !text.isEmpty { Text(SearchHighlight.text(text, query: query, theme: theme)) }
