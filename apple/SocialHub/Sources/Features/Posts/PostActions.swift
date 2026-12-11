@@ -412,6 +412,8 @@ struct PostActionsMenu: View {
     @Environment(\.theme) private var theme
     let items: [PostMenuItem]
     var label = L10n.Posts.a11yPostOptions
+    var menuIdentifier = "post-actions-menu"
+    var itemPrefix = "post-menu-"
     let choose: (PostMenuItem) -> Void
 
     static let width: CGFloat = 220
@@ -436,7 +438,7 @@ struct PostActionsMenu: View {
                 }
                 .buttonStyle(.pressableFlat)
                 .accessibilityLabel(item.title)
-                .accessibilityIdentifier("post-menu-\(item.id)")
+                .accessibilityIdentifier(itemPrefix + item.id)
             }
         }
         .padding(6)
@@ -446,7 +448,46 @@ struct PostActionsMenu: View {
         .shadow(color: theme.ink.opacity(0.22), radius: 20, x: 0, y: 12)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
-        .accessibilityIdentifier("post-actions-menu")
+        .accessibilityIdentifier(menuIdentifier)
+    }
+}
+
+/// A compact action menu attached to the button that opened it (web ActionsMenu).
+struct AnchoredActionsMenu: View {
+    let buttonFrame: CGRect
+    let label: String
+    let identifier: String
+    let items: [PostMenuItem]
+    var above = false
+    let close: () -> Void
+    let choose: (PostMenuItem) -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            let origin = proxy.frame(in: .global).origin
+            let button = buttonFrame.offsetBy(dx: -origin.x, dy: -origin.y)
+            let width = PostActionsMenu.width
+            let height = PostActionsMenu.height(items.count)
+            let x = max(8, min(button.maxX - width, proxy.size.width - width - 8))
+            let below = button.maxY + 6
+            let above = button.minY - height - 6
+            let preferred = self.above || below + height > proxy.size.height - 8 ? above : below
+            let y = max(8, min(preferred, proxy.size.height - height - 8))
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill(.ultraThinMaterial).overlay(Color.black.opacity(0.27))
+                    .ignoresSafeArea().contentShape(Rectangle())
+                    .onTapGesture(perform: close).accessibilityHidden(true)
+                PostActionsMenu(items: items, label: label, menuIdentifier: identifier, itemPrefix: "", choose: choose)
+                    .offset(x: x, y: y)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+        }
+        .onKeyPress(.escape) {
+            close()
+            return .handled
+        }
+        .accessibilityAction(.escape, close)
+        .accessibilityAddTraits(.isModal)
     }
 }
 
