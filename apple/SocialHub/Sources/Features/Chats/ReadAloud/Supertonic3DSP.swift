@@ -526,7 +526,7 @@ class ST3TextToSpeech {
             duration[i] /= speed
         }
 
-        guard !duration.isEmpty, duration.allSatisfy({ $0.isFinite && $0 > 0 && $0 <= 120 }) else { throw LocalSpeechRuntimeError.invalidOutput }
+        guard !duration.isEmpty, duration.allSatisfy({ $0.isFinite && $0 > 0 && $0 <= 120 }) else { throw ReadAloudModel.ModelError.incomplete }
         try Task.checkCancellation()
         // Encode text
         let textEncOutputs = try textEncOrt.run(withInputs: ["text_ids": textIdsValue, "style_ttl": style.ttl, "text_mask": textMaskValue],

@@ -92,8 +92,8 @@ struct VoiceSummaryView: View {
         }
     }
 
-    private func status(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(.lexend(11.2)).foregroundStyle(theme.muted)
+    private func status(_ text: String) -> some View {
+        Text(verbatim: text).font(.lexend(11.2)).foregroundStyle(theme.muted)
     }
 }
 
