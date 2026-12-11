@@ -94,6 +94,8 @@ import InviteSheet from "./InviteSheet";
 import ProfileLinkSheet from "./ProfileLinkSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
+import ReportProblem, { DiagnosticSettings } from "./Diagnostics";
+import { sendDiagnosticReport } from "#lib/diagnostics/submit";
 import StorageAndData from "./StorageAndData";
 import ChatHistorySettings from "./ChatHistorySettings";
 import BufferSettings from "./BufferSettings";
@@ -846,6 +848,7 @@ export default function AppShell({
               initialOpen={state.moderationStatus ? "account" : state.settingsGroup}
               onClose={() => (state.menuOpen = false)}
               groups={[
+                { id: "report-problem", label: t("settings.reportProblem"), icon: "removal", content: <ReportProblem send={sendDiagnosticReport} /> },
                 {
                   id: "account", label: t("settings.groupAccount"), icon: "account",
                   content: <SettingsSubpage initial={state.moderationStatus} onShown={() => { state.moderationStatus = false; }}>{(moderation, setModeration) => moderation
@@ -878,7 +881,12 @@ export default function AppShell({
                 },
                 {
                   id: "privacy", label: t("settings.groupPrivacy"), icon: "privacy",
-                  content: <>
+                  content: <SettingsSubpage>{(diagnostics, setDiagnostics) => diagnostics ? <>
+                    <button type="button" className="sc-appshell menu-item" onClick={() => setDiagnostics(false)}>{t("settings.groupPrivacy")}</button>
+                    <h3>{t("settings.diagnostics")}</h3>
+                    <DiagnosticSettings />
+                  </> : <>
+                    <button type="button" className="sc-appshell menu-item" onClick={() => setDiagnostics(true)}>{t("settings.diagnostics")}</button>
                     {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
                       {t("settings.passkeysDevices")}</button> : null}
                     <p className="sc-appshell">{t("settings.encryptedNote")}</p>
@@ -890,7 +898,7 @@ export default function AppShell({
                     <MessageRequestSettings />
                     <ReadReceiptSettings />
                     {signedIn ? <ContactDiscoverySettings /> : null}
-                  </>,
+                  </>}</SettingsSubpage>,
                 },
                 {
                   id: "security", label: t("settings.groupSecurity"), icon: "security",

@@ -42,6 +42,17 @@ enum Command {
         port: u16,
     },
     Maintain,
+    /// Read encrypted problem reports using operator credentials.
+    Diagnostics {
+        #[arg(long)]
+        operator: Option<String>,
+        #[arg(long, conflicts_with = "search")]
+        id: Option<String>,
+        #[arg(long)]
+        search: Option<String>,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
     /// Send the "Send test notification" push to every Apple device of an account (operator check
     /// after an APNs change; docs/specs/push-notifications.md). Prints each device's APNs answer.
     PushTest {
@@ -319,6 +330,23 @@ async fn main() -> anyhow::Result<()> {
     }
     let state = AppState::connect(settings).await?;
     match args.command {
+        Command::Diagnostics {
+            operator,
+            id,
+            search,
+            limit,
+        } => {
+            let operator =
+                socialhub_server::audit::Operator::from_flag_or_env(operator.as_deref())?;
+            socialhub_server::diagnostic_reports::read(
+                &state,
+                &operator,
+                id.as_deref(),
+                search.as_deref(),
+                limit,
+            )
+            .await?;
+        }
         Command::InitDb => {
             state.migrate().await?;
             state

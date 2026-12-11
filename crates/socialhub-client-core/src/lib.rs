@@ -503,6 +503,25 @@ impl<T: Transport> Client<T> {
     pub fn get(&mut self, path: &str) -> Result<Value> {
         self.call("GET", path, None, BTreeMap::new())
     }
+    /// User-reviewed reports work even when account state or sync cannot be opened.
+    pub fn submit_diagnostic_report(&mut self, report: &Value) -> Result<Value> {
+        let response = self.transport.request(Request {
+            method: "POST".into(),
+            path: "/diagnostic-reports".into(),
+            json: Some(report.clone()),
+            ..Default::default()
+        })?;
+        anyhow::ensure!(
+            (200..300).contains(&response.status),
+            "diagnostic_report_rejected"
+        );
+        let receipt = response.json.context("diagnostic_receipt_invalid")?;
+        anyhow::ensure!(
+            report["id"].as_str().is_some() && receipt["id"] == report["id"],
+            "diagnostic_receipt_invalid"
+        );
+        Ok(receipt)
+    }
     pub fn post_json(&mut self, path: &str, body: Value) -> Result<Value> {
         self.call("POST", path, Some(body), BTreeMap::new())
     }

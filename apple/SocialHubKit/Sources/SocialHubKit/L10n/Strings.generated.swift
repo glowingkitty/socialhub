@@ -9151,6 +9151,42 @@ extension L10n {
         public static func deviceSignedIn(day: String) -> String { L10n.format("settings.deviceSignedIn", "Signed in %1$@", [L10n.Arg.string(day)]) }
         /// Couldn’t load your devices.
         public static var devicesLoadFailed: String { L10n.string("settings.devicesLoadFailed", "Couldn’t load your devices.") }
+        /// Diagnostics
+        public static var diagnostics: String { L10n.string("settings.diagnostics", "Diagnostics") }
+        /// Delete logs
+        public static var diagnosticsDelete: String { L10n.string("settings.diagnosticsDelete", "Delete logs") }
+        /// Logs deleted.
+        public static var diagnosticsDeleted: String { L10n.string("settings.diagnosticsDeleted", "Logs deleted.") }
+        /// Describe the problem
+        public static var diagnosticsDescription: String { L10n.string("settings.diagnosticsDescription", "Describe the problem") }
+        /// Messages and files are never collected in diagnostics. Review the description, optional screenshot and recent device logs before sending. Only attach a screenshot you want to share.
+        public static var diagnosticsDisclosure: String { L10n.string("settings.diagnosticsDisclosure", "Messages and files are never collected in diagnostics. Review the description, optional screenshot and recent device logs before sending. Only attach a screenshot you want to share.") }
+        /// Edit report
+        public static var diagnosticsEdit: String { L10n.string("settings.diagnosticsEdit", "Edit report") }
+        /// No recent logs.
+        public static var diagnosticsEmpty: String { L10n.string("settings.diagnosticsEmpty", "No recent logs.") }
+        /// Couldn’t confirm receipt. Try sending again.
+        public static var diagnosticsFailed: String { L10n.string("settings.diagnosticsFailed", "Couldn’t confirm receipt. Try sending again.") }
+        /// Choose a PNG or JPEG screenshot up to 2 MB.
+        public static var diagnosticsInvalidImage: String { L10n.string("settings.diagnosticsInvalidImage", "Choose a PNG or JPEG screenshot up to 2 MB.") }
+        /// {option} minutes
+        public static func diagnosticsMinutes(option: String) -> String { L10n.format("settings.diagnosticsMinutes", "%1$@ minutes", [L10n.Arg.string(option)]) }
+        /// Report received. Reference: {receipt}
+        public static func diagnosticsReceived(receipt: String) -> String { L10n.format("settings.diagnosticsReceived", "Report received. Reference: %1$@", [L10n.Arg.string(receipt)]) }
+        /// Remove screenshot
+        public static var diagnosticsRemove: String { L10n.string("settings.diagnosticsRemove", "Remove screenshot") }
+        /// Keep logs on this device
+        public static var diagnosticsRetention: String { L10n.string("settings.diagnosticsRetention", "Keep logs on this device") }
+        /// Review report
+        public static var diagnosticsReview: String { L10n.string("settings.diagnosticsReview", "Review report") }
+        /// Screenshot (optional)
+        public static var diagnosticsScreenshot: String { L10n.string("settings.diagnosticsScreenshot", "Screenshot (optional)") }
+        /// Send report
+        public static var diagnosticsSend: String { L10n.string("settings.diagnosticsSend", "Send report") }
+        /// Couldn’t update local diagnostics storage.
+        public static var diagnosticsStorageFailed: String { L10n.string("settings.diagnosticsStorageFailed", "Couldn’t update local diagnostics storage.") }
+        /// View logs
+        public static var diagnosticsView: String { L10n.string("settings.diagnosticsView", "View logs") }
         /// Earlier chat
         public static var earlierChat: String { L10n.string("settings.earlierChat", "Earlier chat") }
         /// Edit profile
@@ -9297,6 +9333,8 @@ extension L10n {
         public static func removalNote(address: String) -> String { L10n.format("settings.removalNote", "Anyone can also use this form without an account at <link>%1$@</link>.", [L10n.Arg.string(address)]) }
         /// Repeat PIN
         public static var repeatPin: String { L10n.string("settings.repeatPin", "Repeat PIN") }
+        /// Report a problem
+        public static var reportProblem: String { L10n.string("settings.reportProblem", "Report a problem") }
         /// Reset demo data
         public static var resetDemo: String { L10n.string("settings.resetDemo", "Reset demo data") }
         /// Demo data has been reset.

@@ -1,3 +1,4 @@
+import { events, record } from "#lib/diagnostics/log";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
 import { applyPublicProfile, forgetDirectory, ownPublic, type DirectoryPage } from "../public-directory";
 import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
@@ -1848,6 +1849,7 @@ export async function syncNow() {
     session.lastSync = new Date().toISOString();
     if (r.pulled || r.pushed || r.pending !== session.pending) await refreshContacts();
   } catch (error) {
+    record(events.sync, 1);
     session.error = String((error as Error).message ?? error);
   } finally {
     syncing = false;
@@ -3038,7 +3040,11 @@ async function initializeRealBackend() {
     return new Blob([buffer]);
   });
   worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module", name: "socialhub-core" });
-  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string }>) => {
+  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string; fields?: number[] }>) => {
+    if (event.data.event === "diagnostic-request") {
+      if (event.data.fields) record(events.request, ...event.data.fields);
+      return;
+    }
     if (event.data.event === "owner") return void (holdsLock = true);
     if (event.data.event === "passive") return becomePassive();
     const w = waiting.get(event.data.id);

@@ -80,7 +80,16 @@ const latestOwnRowMeasure = [latestOwnHeading, ".latest-own-row", ".latest-own-a
 const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-own-post-open] article.post-card" };
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
+const openDiagnosticsSettings = { click: 'button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible' };
+const openReportProblem = { click: '[data-settings-group="report-problem"]' };
+const describeProblem = { fill: '.diagnostics textarea', value: "Synthetic call connected without audio." };
 export const STATES = [
+  { id: "diagnostics-report", hash: "people", devices: composerDevices, explicit: true, steps: [openDiagnosticsSettings, openReportProblem] },
+  { id: "diagnostics-review", hash: "people", devices: composerDevices, explicit: true,
+    steps: [openDiagnosticsSettings, openReportProblem, describeProblem, { click: 'role=button[name="Review report"]', waitFor: 'role=button[name="Send report"]' }] },
+  { id: "diagnostics-privacy", hash: "people", devices: composerDevices, explicit: true, steps: [
+    openDiagnosticsSettings, { click: '[data-settings-group="privacy"]' }, { click: 'role=button[name="Diagnostics"]' },
+  ] },
   { id: "post-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "post" }, measure: [".message-schedule", ".message-schedule input"] },
   { id: "message-schedule-list", path: "/dev/preview/MessageSchedule", query: { chrome: "0" }, measure: [".message-schedule", ".message-schedule-actions"] },
   { id: "message-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "date" }, measure: [".message-schedule", ".message-schedule input"] },
