@@ -8,6 +8,17 @@ test("recorded post audio survives reload and is published through the encrypted
   test.setTimeout(180_000);
   test.skip(process.env.SOCIALHUB_E2B_CALL_BUDGET !== "1", "Requires the isolated database and worker");
   await page.addInitScript(() => {
+    const coreErrors: string[] = [];
+    Object.assign(window, { __postAudioCoreErrors: coreErrors });
+    const OriginalWorker = window.Worker;
+    window.Worker = class extends OriginalWorker {
+      constructor(...args: ConstructorParameters<typeof Worker>) {
+        super(...args);
+        this.addEventListener("message", ({ data }) => {
+          if (data?.ok === false && typeof data.error === "string") coreErrors.push(data.error);
+        });
+      }
+    };
     const nativeMic = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       if (!constraints?.audio) return nativeMic(constraints);
@@ -56,11 +67,16 @@ test("recorded post audio survives reload and is published through the encrypted
   const caption = "An update from the garden.";
   await composer.getByRole("textbox", { name: "Your post" }).fill(caption);
   const bodies: Buffer[] = [];
+  const requests: string[] = [];
   page.on("request", (request) => {
     const body = request.postDataBuffer();
     if (body && request.url().includes("/api/")) bodies.push(body);
   });
   const postButton = composer.getByRole("button", { name: "Post", exact: true });
+  page.on("response", (response) => {
+    if (!response.url().startsWith(API_URL)) return;
+    requests.push(`${response.request().method()} ${new URL(response.url()).pathname} ${response.status()}`);
+  });
   await postButton.hover();
   await page.mouse.down();
   const schedule = page.getByRole("dialog", { name: "Schedule post" });
@@ -69,7 +85,10 @@ test("recorded post audio survives reload and is published through the encrypted
   const request = page.waitForResponse((response) =>
     response.url() === API_URL + "/posts" && response.request().method() === "POST");
   await schedule.getByRole("button", { name: "Schedule", exact: true }).click();
-  const result = await (await request).json();
+  const result = await (await request.catch(async (cause) => {
+    const coreErrors = await page.evaluate(() => (window as Window & { __postAudioCoreErrors?: string[] }).__postAudioCoreErrors);
+    throw new Error(`Schedule request missing. Core errors: ${JSON.stringify(coreErrors)}. Responses: ${requests.join(", ")}`, { cause });
+  })).json();
   expect(result.status).toBe("scheduled");
   expect(result.id).toMatch(/^[a-f0-9-]{36}$/);
   await expect(page.getByRole("dialog", { name: "Scheduled posts" }).getByText(caption)).toBeVisible();
