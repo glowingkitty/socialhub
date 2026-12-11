@@ -24,9 +24,21 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveMessageData data: Data, replyHandler: @escaping (Data) -> Void) {
         let command = try? JSONDecoder().decode(WatchCommand.self, from: data)
         Task { @MainActor in
+            if case .history(let id, let account) = command {
+                replyHandler(self.history(id, account: account))
+                return
+            }
             let note = self.handle(command)
             replyHandler(Data(note.utf8))
         }
+    }
+
+    /// The watch reads a chat's earlier messages from this phone (docs/specs/chat-history.md):
+    /// JSON `[WatchChatMessage]`, empty when signed out or the chat isn't here.
+    private func history(_ id: String, account: String) -> Data {
+        guard let live = model?.guest.live, live.isSignedIn else { return Data("[]".utf8) }
+        let messages = WatchPhoneHistory.messages(live.chat(id), phoneAccount: live.status?.accountId, watchAccount: account)
+        return (try? JSONEncoder().encode(messages)) ?? Data("[]".utf8)
     }
 
     private func handle(_ command: WatchCommand?) -> String {
@@ -45,6 +57,8 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
             model.openCallChat(id)
             model.startCall(id, media: .audio)
             return "Continue the voice call on your iPhone."
+        case .history:
+            return ""
         case nil:
             return "Update SocialHub on your iPhone."
         }

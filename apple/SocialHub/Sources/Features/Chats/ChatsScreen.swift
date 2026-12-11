@@ -61,6 +61,8 @@ struct ChatsScreen: View {
                     listHeading
                     // "Notifications are off" after the permission card (NotificationAskCard.swift).
                     NotificationsOffBanner()
+                    // Signed in on a new device: bring the chat history (Features/Settings).
+                    if model.historyBannerDue, model.history != nil, !showArchived { HistoryBannerView() }
                     filteredHint
                     archiveBar
                     rows(recent, now: now)
@@ -101,6 +103,15 @@ struct ChatsScreen: View {
                 dialogView(dialog.kind, chat: chat, now: now)
                     .transition(.opacity)
                     .zIndex(3)
+            }
+        }
+        .coverPresentation(isPresented: Binding(get: { model.historySetupOpen && model.history != nil },
+                                                set: { model.historySetupOpen = $0 })) {
+            if let history = model.history {
+                HistorySetupView(history: history, close: { model.historySetupOpen = false })
+                    .environment(model)
+                    .environment(\.theme, theme)
+                    .presentationBackground(.clear)
             }
         }
         .onAppear { ChatReminders.shared.start(model) }

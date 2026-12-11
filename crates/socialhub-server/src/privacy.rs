@@ -179,6 +179,12 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("message_requests", "SELECT id, sender_id, recipient_id, CASE WHEN state='declined' AND sender_id=$1 THEN 'pending' ELSE state END AS state, chat_id, created_at, CASE WHEN state='declined' AND sender_id=$1 THEN NULL ELSE decided_at END AS decided_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction, CASE WHEN sender_id=$1 THEN sender_copy ELSE message END AS sealed_message FROM message_requests WHERE sender_id=$1 OR recipient_id=$1"),
         ("blocks", "SELECT blocked_id, created_at FROM account_blocks WHERE blocker_id=$1"),
         ("chat_messages_on_server", "SELECT conversation_id, kind, created_at, expires_at, length(packet::text) AS bytes FROM chat_messages WHERE sender_id=$1 ORDER BY created_at"),
+        // Device-owned history (docs/specs/chat-history.md): metadata only; backups stay sealed.
+        ("chat_send_log", "SELECT conversation_id, kind, sequence, created_at, expires_at FROM chat_send_log WHERE sender_id=$1 ORDER BY created_at"),
+        ("chat_deliveries_pending", "SELECT d.message_id, d.device_id, m.created_at FROM chat_deliveries d JOIN chat_messages m ON m.id=d.message_id WHERE d.account_id=$1 AND d.acked_at IS NULL"),
+        ("chat_backup", "SELECT b.published_at, b.covered_through, x.size AS bytes, x.with_media, cardinality(b.media_blob_ids) AS media_files, (SELECT coalesce(sum(m.size),0)::bigint FROM chat_blobs m WHERE m.id = ANY(b.media_blob_ids)) AS media_bytes FROM chat_backups b JOIN chat_blobs x ON x.id=b.blob_id WHERE b.account_id=$1"),
+        ("chat_backup_local_confirmation", "SELECT covered_through, updated_at FROM chat_backup_coverage WHERE account_id=$1"),
+        ("history_transfers", "SELECT id, platform, status, created_at, expires_at FROM history_transfers WHERE account_id=$1"),
         ("reports_filed", "SELECT id, target_kind, target_id, reason, category, note, status, decision, review_requested_at, created_at, decided_at FROM reports WHERE reporter_id=$1"),
         // Reports about you: never who reported or their note (Art. 15(4): rights of others).
         ("reports_about_you", "SELECT id, target_kind, target_id, reason, status, decision, created_at, decided_at FROM reports WHERE subject_id=$1"),
@@ -446,6 +452,16 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
          UNION
          SELECT a.id FROM attachments a
           WHERE a.status <> 'expired' AND (a.owner_id=$1 OR a.conversation_id IN (SELECT id FROM conversations WHERE owner_id=$1))
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(id)
+    .execute(&mut *c)
+    .await?;
+    // Cloud backups and history transfers (docs/specs/chat-history.md): every chunk object.
+    sqlx::query(
+        "INSERT INTO object_deletions(key)
+         SELECT 'history-' || b.id || '-' || i FROM chat_blobs b, generate_series(0, cardinality(b.chunk_digests) - 1) i
+          WHERE b.owner_id=$1
          ON CONFLICT DO NOTHING",
     )
     .bind(id)

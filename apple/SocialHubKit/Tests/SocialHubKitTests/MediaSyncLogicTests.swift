@@ -106,6 +106,8 @@ final class MediaSyncLogicTests: XCTestCase {
         XCTAssertEqual(Logic.Copy.transfer(percent: 34), "Transferring chats and media from your other device · 34 %")
         XCTAssertEqual(MediaTransferStatus(active: true, total: 49, received: 16, history: "requested").percent, 32)
         XCTAssertEqual(MediaTransferStatus(active: false, total: 3, received: 3, history: "received").percent, 100)
+        XCTAssertEqual(MediaTransferStatus(active: true, total: 4, received: 1, history: "transfer").percent, 40,
+                       "history comes through an approved transfer, not as a step of the media bar")
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertEqual(Logic.moreDays(until: now.addingTimeInterval(3 * 86_400 - 60), now: now), 3)
         XCTAssertEqual(Logic.moreDays(until: now.addingTimeInterval(-1), now: now), 0)
@@ -191,9 +193,6 @@ final class LiveMediaSyncTests: XCTestCase {
         XCTAssertEqual(bridge.args(of: "media_transfer_start")?["have"], ["c1/m1/0"])
         XCTAssertEqual(status.text, "Transferring chats and media from your other device · 20 %")
 
-        bridge.stubs["history_requests"] = [["request": "h1", "from_device": "d3"]]
-        let history = try await session.historyRequests()
-        XCTAssertEqual(history.first?.fromDevice, "d3")
         bridge.stubs["history_import"] = ["merged": 4, "done": true]
         let merged = try await session.historyImport()
         XCTAssertEqual(merged, 4)

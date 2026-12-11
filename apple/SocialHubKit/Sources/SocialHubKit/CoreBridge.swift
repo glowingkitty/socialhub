@@ -201,12 +201,19 @@ public protocol CoreBridge: Sendable {
     /// A part of a received own-pack sticker (`sh_core_chat_sticker`, the web worker's
     /// `chat_sticker` op): `part` "media", "still" or "anim".
     func chatSticker(chat: String, message: String, part: String) async throws -> Data
+    /// An encrypted backup file of this device's chat history (`sh_core_chat_backup_file`, the web
+    /// worker's `chat_backup_file` op; docs/specs/chat-history.md). Records when it was made.
+    func chatBackupFile() async throws -> Data
+    /// Packets stored in the journal wait for an acknowledgement (`relay_ack_pending`).
+    func relayAckPending() async -> Bool
 }
 
 public extension CoreBridge {
     func stickerBytes(id: String, part: String) async throws -> Data { throw CoreError("sticker_part_missing") }
     func telegramStickerFile(fileId: String, ticket: String) async throws -> Data { throw CoreError("telegram_import_unavailable") }
     func chatSticker(chat: String, message: String, part: String) async throws -> Data { throw CoreError("404: sticker_part_missing") }
+    func chatBackupFile() async throws -> Data { throw CoreError("chat_backup_unavailable") }
+    func relayAckPending() async -> Bool { false }
 }
 
 /// Where the encrypted journal record lives (a protected file in the app).
@@ -290,10 +297,35 @@ public actor CoreClient {
             try? masterStore.clear()
             storedMaster = nil
             _ = await bridge.takeJournal()
-        } else {
+            return result
+        }
+        try await commit()
+        return try await afterCommit(op, result)
+    }
+
+    /// Device-owned history (docs/specs/chat-history.md; web core.worker.ts `afterCommit`): only
+    /// now, with the journal holding the packets or the import stored, may the server learn that
+    /// they are kept here, or that an imported transfer can be deleted. Each step commits what it
+    /// changed; a failed step stays pending in the journal and runs after a later call.
+    private func afterCommit(_ op: String, _ result: JSONValue) async throws -> JSONValue {
+        var result = result
+        if op == "history_transfer_import", result["status"].string == "imported" {
+            if let done = try? await bridge.call("history_transfer_complete", [:], bytes: nil) { result = done }
+            try await commit()
+        }
+        if op != "relay_ack", await bridge.relayAckPending() {
+            _ = try? await bridge.call("relay_ack", [:], bytes: nil)
             try await commit()
         }
         return result
+    }
+
+    /// The encrypted chat backup file; the time it was made is committed before it is handed out.
+    public func chatBackupFile() async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.chatBackupFile()
+        try await commit()
+        return bytes
     }
 
     /// Remove the journal and the master key (account deleted).

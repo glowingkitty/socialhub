@@ -44,6 +44,13 @@ public struct WatchChatMessage: Codable, Hashable, Sendable, Identifiable {
     public var text: String
     public var time: String
     public var outgoing: Bool
+    /// "me" or "acct:<core id>", as on the phone and the watch alike (older phones leave it out).
+    public var authorId: String? = nil
+    public var sentAt: Date? = nil
+
+    public init(id: String, text: String, time: String, outgoing: Bool, authorId: String? = nil, sentAt: Date? = nil) {
+        self.id = id; self.text = text; self.time = time; self.outgoing = outgoing; self.authorId = authorId; self.sentAt = sentAt
+    }
 
     public init?(message: LiveMessage) {
         guard message.details?.expiry == nil else { return nil }
@@ -53,10 +60,43 @@ public struct WatchChatMessage: Codable, Hashable, Sendable, Identifiable {
         self.text = text
         time = ListGrouper.postDate(message.createdAt).map { ChatMessages.clock($0) } ?? ""
         outgoing = message.call?.outgoing ?? (message.authorId == "me")
+        authorId = message.authorId
+        sentAt = message.sentDate
+    }
+}
+
+/// Device-owned history on the watch (docs/specs/chat-history.md "New device"): the watch reads a
+/// chat's earlier messages from the iPhone over WatchConnectivity, not from the server, which in
+/// relay-only mode only queues packets for the devices that existed when they were sent.
+public enum WatchPhoneHistory {
+    /// The newest messages the phone sends for one chat.
+    public static let limit = 200
+
+    /// What the phone answers for a chat (no disappearing messages, no media or keys): nothing
+    /// unless the watch is signed in to the phone's own account.
+    public static func messages(_ chat: LiveChat?, phoneAccount: String?, watchAccount: String) -> [WatchChatMessage] {
+        guard let chat, let phoneAccount, phoneAccount == watchAccount else { return [] }
+        return Array(chat.messages.compactMap(WatchChatMessage.init(message:)).suffix(limit))
+    }
+
+    /// The watch's own messages plus the phone's it doesn't have, in time order; the watch's
+    /// copies win, and messages still sending (no time yet) stay last.
+    public static func merge(_ local: [Message], phone: [WatchChatMessage]) -> [Message] {
+        let known = Set(local.map(\.id))
+        let added = phone.filter { !known.contains($0.id) }.map {
+            Message(id: $0.id, authorId: $0.authorId ?? ($0.outgoing ? "me" : ""), text: $0.text, time: $0.time, sentAt: $0.sentAt)
+        }
+        guard !added.isEmpty else { return local }
+        return (local + added).enumerated()
+            .sorted { ($0.element.sentAt ?? .distantFuture, $0.offset) < ($1.element.sentAt ?? .distantFuture, $1.offset) }
+            .map(\.element)
     }
 }
 
 public enum WatchCommand: Codable, Sendable {
     case pair(String)
     case callOnPhone(String)
+    /// A chat's messages from the phone's history (`WatchPhoneHistory`), for the watch's
+    /// account; answered as JSON.
+    case history(String, account: String)
 }

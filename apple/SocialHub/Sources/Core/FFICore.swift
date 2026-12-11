@@ -136,6 +136,22 @@ final class FFICore: CoreBridge, @unchecked Sendable {
         }
     }
 
+    func chatBackupFile() async throws -> Data {
+        try await run { handle in
+            var length = 0
+            var error: UnsafeMutablePointer<CChar>?
+            guard let bytes = sh_core_chat_backup_file(handle, &length, &error) else {
+                throw CoreError(Self.take(error) ?? "chat_backup_failed")
+            }
+            defer { sh_bytes_free(bytes, length) }
+            return Data(bytes: bytes, count: length)
+        }
+    }
+
+    func relayAckPending() async -> Bool {
+        (try? await call("relay_ack_pending", [:], bytes: nil))?.bool == true
+    }
+
     func contactPhoto(id: String) async throws -> Data {
         try await run { handle in
             try id.withCString { id in

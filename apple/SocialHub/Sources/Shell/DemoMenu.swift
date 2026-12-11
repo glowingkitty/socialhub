@@ -342,6 +342,9 @@ struct DemoMenu: View {
         case .storage:
             // Auto-download and the media kept on this device (docs/specs/media-sync.md).
             StorageSettingsView()
+        case .backups:
+            // Chat history backups, restores and new devices (docs/specs/chat-history.md).
+            ChatHistorySettingsView()
         case .legal:
             VStack(spacing: 0) {
                 ForEach(LegalDoc.allCases) { doc in
