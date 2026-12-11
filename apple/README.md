@@ -205,6 +205,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- User-testing follow-up. DrawingTests.testNearClosedCircleAfterRectangle,
+  DrawingUITests.testMultipleSketchesOnOnePost, AddContactUITests,
+  LatestOwnPostUITests.testTextRowHeadingAndOpenInPlace, and PostSharingUITests
+  cover the repeated shape snap, compact toolbar, People menu, feed continuation,
+  and fullscreen QR. The Foundation-only kit builds on Linux. Simulator and
+  TestFlight verification are pending.
+
 - Localization: `LocalizationTests` checks supported-language selection and fallback.
   `LocalizationUITests` checks manual German selection, the matching
   `settings-language-german` web reference state, and persistence after relaunch.
@@ -3611,6 +3618,14 @@ Translation (11 Dec 2026): all of it is in the `pictures` namespace (web `t("pic
 locale formatters. Apple's Reply button now shows its word next to the icon, like the web.
 
 ## Pending web changes
+
+- User-testing follow-up. Reviewed phone and desktop web captures against the shared
+  SwiftUI views for the composer, People import, post details, feed sequence and QR.
+  System camera, Contacts permission, file pickers and macOS presentation are allowed
+  platform differences. The native source uses a centered dialog for the People and
+  composer menus. Comparing its placement with the web trigger-anchored menus,
+  confirming iPhone, iPad and Mac runtime parity, and measuring Watch launch on the
+  simulator are pending. Composer audio clips remain with the post-audio follow-up.
 
 - Localization. The `settings-language-german` web references and SwiftUI Appearance source use
   wrap-capable choice buttons. Confirm the named German state in the iPhone and iPad simulators

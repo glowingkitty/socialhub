@@ -1030,6 +1030,10 @@ struct PostComposer: View {
     /// inline camera preview. iOS/iPadOS: UIImagePickerController; macOS: the inline camera.
     private func openCamera() {
         #if os(iOS)
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            composer.error = L10n.Composer.cameraError
+            return
+        }
         composer.picker = nil
         systemCamera = true
         #else

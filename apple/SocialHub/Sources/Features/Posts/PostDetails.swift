@@ -43,6 +43,14 @@ struct PostDetailsDialog: View {
     let post: Post
     let close: () -> Void
 
+    private func audienceHint(_ audience: AudienceKind) -> String {
+        switch audience {
+        case .public: L10n.Posts.audiencePublicHint
+        case .met: L10n.Posts.audienceMetHint
+        case .close: L10n.Posts.audienceCloseHint
+        }
+    }
+
     var body: some View {
         let audience = AudienceKind(audience: post.audience) ?? .met
         let own = model.isOwnPost(post)
@@ -54,6 +62,7 @@ struct PostDetailsDialog: View {
                 Text(audience.postLabel).font(.lexend(15, .semibold))
             }
             .foregroundStyle(theme.ink)
+            Text(audienceHint(audience)).font(.lexend(14)).foregroundStyle(theme.muted)
             if !rows.isEmpty { CrosspostStatusView(postId: post.id, rows: rows) }
             if let links = post.crosspostLinks, !links.isEmpty { PublicCrosspostLinks(links: links) }
         } actions: {
