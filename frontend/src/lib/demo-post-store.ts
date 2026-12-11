@@ -30,6 +30,7 @@ export interface DocumentAttachment {
   filename: string;
   size: number;
   mime: string;
+  pages?: number | null;
   download: () => Promise<Blob>;
 }
 
@@ -75,7 +76,7 @@ function register({ post, media }: LocalPost) {
       height,
       duration,
       ...(document ? { document: {
-        filename: document.filename, size: document.file.size, mime: document.file.type,
+        filename: document.filename, size: document.file.size, mime: document.file.type, pages: document.pages,
         download: async () => new Blob([document.file], { type: "application/octet-stream" }),
       } } : {}),
     };

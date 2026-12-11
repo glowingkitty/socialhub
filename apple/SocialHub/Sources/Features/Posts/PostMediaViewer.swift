@@ -790,7 +790,8 @@ struct PostMediaViewer: View {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(document.filename).font(.lexend(14, .semibold)).lineLimit(1).truncationMode(.middle)
-                            Text(ChatFilesLogic.format(document.size)).font(.lexend(12))
+                            Text([ChatFilesLogic.format(document.size), document.pages.map { "\($0) \($0 == 1 ? "page" : "pages")" }]
+                                 .compactMap { $0 }.joined(separator: " · ")).font(.lexend(12))
                         }
                         Spacer(minLength: 0)
                         Button("Download document") {

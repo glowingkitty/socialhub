@@ -719,7 +719,10 @@ impl<T: Transport> Client<T> {
                 },
                 &mut NoCache,
             )?;
-            let document = self.upload_post_document(filename, &bytes)?;
+            let mut document = self.upload_post_document(filename, &bytes)?;
+            if manifest["document"]["pages"].is_u64() {
+                document["pages"] = manifest["document"]["pages"].clone();
+            }
             uploaded.push(document.clone());
             out["document"] = document;
         }

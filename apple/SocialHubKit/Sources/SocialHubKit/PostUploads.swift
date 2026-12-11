@@ -27,11 +27,13 @@ public struct PostDocument: Codable, Hashable, Sendable {
     public var filename: String
     public var size: Int
     public var mime: String
+    public var pages: Int?
 
-    public init(filename: String, size: Int, mime: String) {
+    public init(filename: String, size: Int, mime: String, pages: Int? = nil) {
         self.filename = filename
         self.size = size
         self.mime = mime
+        self.pages = pages
     }
 
     public static let publicError = "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files."
@@ -266,7 +268,8 @@ public final class PostUploadQueue {
                 _ = try await core("media_preview", args, try await read(item, .thumb))
                 if files.exists(item, .feed) { _ = try await core("media_feed", args, try await read(item, .feed)) }
                 if let document = item.document {
-                    _ = try await core("media_document", ["handle": .string(handle), "filename": .string(document.filename)],
+                    _ = try await core("media_document", ["handle": .string(handle), "filename": .string(document.filename),
+                                                         "pages": document.pages.map { .number(Double($0)) } ?? .null],
                                        try await read(item, .document))
                 }
                 if item.hasPoster { _ = try await core("media_poster", args, try await read(item, .poster)) }

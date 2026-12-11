@@ -20,7 +20,7 @@ export { VideoCanceled } from "./post-video";
 export interface PreparedPostMedia {
   id: string;
   kind: "image" | "video";
-  document?: { filename: string; file: Blob };
+  document?: { filename: string; file: Blob; pages?: number };
   /** Photos: the full variant (2560 px). Videos: the processed MP4. */
   file: Blob;
   /** Grid size (480 px): photo, or the video's poster. */

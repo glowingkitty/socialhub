@@ -572,7 +572,8 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
             )}
             {attachment?.document ? (
               <div className="viewer-document">
-                <span><strong>{attachment.document.filename}</strong><small>{formatBytes(attachment.document.size)}</small></span>
+                <span><strong>{attachment.document.filename}</strong><small>{formatBytes(attachment.document.size)}{attachment.document.pages
+                  ? ` · ${attachment.document.pages} ${attachment.document.pages === 1 ? "page" : "pages"}` : ""}</small></span>
                 <button type="button" className="viewer-post-link" onClick={async () => {
                   const document = attachment.document;
                   if (!document) return;

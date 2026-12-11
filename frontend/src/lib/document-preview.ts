@@ -145,7 +145,7 @@ export async function preparePostDocument(file: File, id: string): Promise<impor
   const thumbnail = preview?.thumbnail ?? await documentCard(filename);
   const image = await createImageBitmap(thumbnail);
   try {
-    return { id, kind: "image", file: thumbnail, thumbnail, width: image.width, height: image.height, document: { filename, file } };
+    return { id, kind: "image", file: thumbnail, thumbnail, width: image.width, height: image.height, document: { filename, file, pages: preview?.pages } };
   } finally { image.close(); }
 }
 

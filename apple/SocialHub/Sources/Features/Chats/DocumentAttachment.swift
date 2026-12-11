@@ -45,7 +45,7 @@ enum DocumentAttachment {
         let attachment = await prepare(ChatFileUpload(kind: .file, data: data, filename: name, mime: type))
         guard let preview = attachment.thumbnail ?? fallbackJPEG(name) else { throw PostMediaError.unreadableImage }
         var media = try PostMediaProcessing.photo(preview, id: id, files: files)
-        media.document = PostDocument(filename: name, size: data.count, mime: type)
+        media.document = PostDocument(filename: name, size: data.count, mime: type, pages: attachment.pages)
         try files.write(data, media, .document)
         return media
     }

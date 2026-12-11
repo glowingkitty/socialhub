@@ -7,7 +7,7 @@ export type StoredPostMedia = Omit<PreparedPostMedia, "file" | "thumbnail" | "fe
   feed?: StoredBlob;
   poster?: StoredBlob;
   keyframes?: StoredBlob[];
-  document?: { filename: string; file: StoredBlob };
+  document?: { filename: string; file: StoredBlob; pages?: number };
 };
 
 const packed = new WeakMap<Blob, Promise<{ bytes: ArrayBuffer; type: string }>>();
@@ -31,7 +31,7 @@ export async function packPostMedia(item: PreparedPostMedia): Promise<StoredPost
     feed: feed && await bytes(feed),
     poster: poster && await bytes(poster),
     keyframes: keyframes && await Promise.all(keyframes.map(bytes)),
-    document: document && { filename: document.filename, file: await bytes(document.file) },
+    document: document && { ...document, file: await bytes(document.file) },
   };
 }
 
@@ -44,6 +44,6 @@ export function unpackPostMedia(item: StoredPostMedia): PreparedPostMedia {
     feed: feed && blob(feed),
     poster: poster && blob(poster),
     keyframes: keyframes?.map(blob),
-    document: document && { filename: document.filename, file: blob(document.file) },
+    document: document && { ...document, file: blob(document.file) },
   };
 }

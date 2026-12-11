@@ -176,7 +176,7 @@ fn public_post_view(row: PublicPostRow) -> Value {
                 "preview": item["preview"].is_object(), "feed": item["feed"].is_object(),
                 "poster": item["poster"].is_object(),
                 "document": if item["document"].is_object() {
-                    json!({"filename":item["document"]["filename"],"size":item["document"]["size"],"mime":item["document"]["mime"]})
+                    json!({"filename":item["document"]["filename"],"size":item["document"]["size"],"mime":item["document"]["mime"],"pages":item["document"]["pages"]})
                 } else { Value::Null },
             })
         })

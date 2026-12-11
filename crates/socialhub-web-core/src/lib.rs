@@ -115,7 +115,7 @@ fn document_descriptor(manifest: &Value) -> Value {
     if document.is_null() {
         return Value::Null;
     }
-    json!({"filename":document["filename"],"size":document["size"],"mime":document["mime"]})
+    json!({"filename":document["filename"],"size":document["size"],"mime":document["mime"],"pages":document["pages"]})
 }
 
 fn text_of(v: &Value) -> Result<String> {
@@ -1901,6 +1901,9 @@ impl<T: Transport + Clone> Session<T> {
                 let manifest = self.authed(|client| {
                     let mut manifest = base.clone();
                     client.add_post_document(&mut manifest, filename, data)?;
+                    if let Some(pages) = args["pages"].as_u64().filter(|n| (1..=1_000_000).contains(n)) {
+                        manifest["document"]["pages"] = json!(pages);
+                    }
                     Ok(manifest)
                 })?;
                 self.pending_media.insert(handle, manifest);

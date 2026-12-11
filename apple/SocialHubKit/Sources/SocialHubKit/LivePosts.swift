@@ -371,7 +371,7 @@ public enum LivePosts {
             return LivePostMedia(index: index, mime: item["mime"].string ?? "", size: item["size"].int ?? 0,
                                  preview: item["preview"].bool ?? false, feed: item["feed"].bool ?? false,
                                  poster: item["poster"].bool ?? false, document: item["document"]["filename"].text.map {
-                                     PostDocument(filename: $0, size: item["document"]["size"].int ?? 0, mime: item["document"]["mime"].text ?? "")
+                                     PostDocument(filename: $0, size: item["document"]["size"].int ?? 0, mime: item["document"]["mime"].text ?? "", pages: item["document"]["pages"].int)
                                  })
         }
     }
