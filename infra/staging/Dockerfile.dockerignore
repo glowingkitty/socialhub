@@ -8,6 +8,8 @@
 !scripts/cargo.sh
 !scripts/build-web-core.sh
 !scripts/build-signal-import.sh
+!catalog/
+!catalog/congress-40c3.json
 !frontend/
 !frontend/package.json
 !frontend/pnpm-lock.yaml
