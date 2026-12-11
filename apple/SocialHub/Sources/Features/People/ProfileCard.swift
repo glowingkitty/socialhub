@@ -4,7 +4,7 @@
 //   bottom-left corner, white 50% ring) and reveals the cover photo behind it.
 // - "Background with portrait": the cover photo in black and white (colour while pressed)
 //   with the round bottom-left avatar.
-// The name sits at the bottom left in white (12pt bold; 16.8pt on cards ≥ 240pt).
+// The name sits at the bottom left in white (larger bold first name on People cards).
 // Saved contacts show their stored photo (portrait and cover, like the web), else the web's
 // initials placeholder. The card's accessibility value is "photo" or "initials".
 // Behind the card: the background this viewer sees with its card crop (real accounts; demo
@@ -22,6 +22,8 @@ struct ProfileCardButton: View {
     @State private var hovered = false
     let person: Person
     let portraitReveal: Bool
+    var firstNameOnly = false
+    var compact = false
     let action: () -> Void
 
     var body: some View {
@@ -29,11 +31,11 @@ struct ProfileCardButton: View {
         let dummy = GuestPreviewLabel.enabled &&
             (DemoFiller.isDemoFiller(person) || model.fixtures.people.contains { $0.id == person.id })
         Button(action: action) { Color.clear }
-            .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal, hovered: hovered))
+            .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal, hovered: hovered, firstNameOnly: firstNameOnly, compact: compact))
             .overlay(alignment: .topLeading) {
                 if dummy { GuestPreviewLabel(overlay: true).padding(8).allowsHitTesting(false) }
             }
-            .onPinchOpen(action)
+            .onPinchOpen(enabled: !compact, action)
             .onHover { hovered = $0 }
             .accessibilityLabel("View \(person.name)'s profile" + (person.avatarAi == true ? ProfileImageCopy.cardAiSuffix : "")
                                 + (ProfileBackgrounds.shown(for: person)?.ai == true ? ProfileImageCopy.cardBackgroundAiSuffix : "")
@@ -50,9 +52,11 @@ struct ProfileCardStyle: ButtonStyle {
     let portraitReveal: Bool
 
     let hovered: Bool
+    var firstNameOnly = false
+    var compact = false
 
     func makeBody(configuration: Configuration) -> some View {
-        ProfileCardFace(person: person, portraitReveal: portraitReveal, revealed: configuration.isPressed || hovered)
+        ProfileCardFace(person: person, portraitReveal: portraitReveal, revealed: configuration.isPressed || hovered, firstNameOnly: firstNameOnly, compact: compact)
             .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
             .animation(reduced ? nil : Motion.press, value: configuration.isPressed)
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -70,6 +74,8 @@ struct ProfileCardFace: View {
     /// background from the shared resolver (`CardCover`). Touch keeps the large picture.
     private var showsLargePortrait: Bool { portraitReveal }
     let revealed: Bool
+    var firstNameOnly = false
+    var compact = false
 
     private static let shadeColor = Color.hex(0x171717, alpha: 0xaa)
 
@@ -127,8 +133,8 @@ struct ProfileCardFace: View {
                         .padding(.leading, max(0, pictureCentre - 14 - inset))
                         .accessibilityIdentifier("profile-card-portrait-ai")
                 }
-                Text(SearchHighlight.text(person.name, query: query, theme: theme))
-                    .font(.lexend(large ? 16.8 : 12, .bold))
+                Text(SearchHighlight.text(firstNameOnly ? ProfileInfo.firstName(person.name) : person.name, query: query, theme: theme))
+                    .font(.lexend(nameSize(side: side), .bold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -139,6 +145,12 @@ struct ProfileCardFace: View {
             .accessibilityHidden(true)
         }
         .frame(width: side, height: side)
+    }
+
+    private func nameSize(side: CGFloat) -> CGFloat {
+        if compact { return min(20, max(12.8, side * 0.13)) }
+        if firstNameOnly { return min(32, max(18, side * 0.11)) }
+        return side >= 240 ? 16.8 : 12
     }
 
     private func shade(from start: CGFloat) -> some View {

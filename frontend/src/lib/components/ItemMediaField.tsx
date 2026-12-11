@@ -1,3 +1,4 @@
+import { UploadIcon } from "./ImageUpload";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
@@ -98,7 +99,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
       ) : null}
       {value.length < max ? (
         <button type="button" className="button outline item-media-add" disabled={disabled} onClick={() => input.current?.click()}>
-          {label}
+          <UploadIcon /> {label}
         </button>
       ) : null}
       <input ref={input} type="file" hidden accept={POST_MEDIA_ACCEPT} multiple={max > 1}

@@ -79,6 +79,23 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "people-bars-top-restored", hash: "people", fresh: true, devices: ["iphone", "ipad"],
+    steps: [{ wheel: ".people-grid .profile-card", deltaY: 220, waitFor: ".app-shell[data-chrome-hidden]" },
+      { top: ".app-shell", waitFor: ".app-shell:not([data-chrome-hidden])" }],
+    measure: [...shell, ".people-grid"] },
+
+  { id: "people-compact", hash: "people", fresh: true, devices: composerDevices,
+    steps: [{ scroll: ".people-grid .profile-card" }, { pinch: ".people-grid .profile-card", waitFor: '[data-people-density="compact"]' }],
+    measure: [".people-grid", ".profile-card", ".profile-card .identity strong"] },
+  ...[["year-only", "yearOnly"], ["month-and-year", "monthAndYear"]].map(([id, variant]) => ({
+    id: `contact-meeting-${id}`, path: "/dev/preview/ContactForm", query: { chrome: "0", variant },
+    devices: composerDevices, explicit: true, steps: [{ scroll: ".meeting-date-fields" }],
+    measure: [".meeting-date-fields", ".home-address"] })),
+  { id: "contact-crop", hash: "add_contact", fresh: true, devices: composerDevices,
+    steps: [{ click: ".manual-entry button" },
+      { upload: 'input[aria-label="Take or choose a photo of you two"]', waitFor: "dialog.contact-image-crop" }],
+    measure: ["dialog.contact-image-crop", ".contact-image-crop-actions"] },
+
   { id: "community-listing-source", path: "/dev/preview/CommunityListingSource", query: { chrome: "0" },
     devices: composerDevices, measure: ["[data-component=CommunityListingSource]", "[data-component=CommunityListingSource] a"] },
   { id: "post-author-profile", hash: "posts", fresh: true, devices: composerDevices,
@@ -359,6 +376,7 @@ export const STATES = [
   // from a new group's link) has the guest card with "Guest".
   { id: "group-member-profile", hash: "chats", fresh: true,
     click: ['.chat-item[aria-label*="Friday Makers"]', 'role=button[name=/^Open christopher’s profile$/i] >> nth=0'],
+    steps: [{ click: profileTab("About me") }, { scroll: ".profile-safety" }],
     measure: [".profile-header h1", ".profile-safety", ".profile-safety .text-button"] },
   { id: "group-guest-profile", hash: "chats", fresh: true, click: 'role=button[name="Start a new chat"]', steps: [
     { click: 'role=button[name=/New group/]' }, { fill: 'role=textbox[name="Group name"]', value: "Board games" },
@@ -588,8 +606,8 @@ export const STATES = [
   { id: "contact-profile", hash: "add_contact", fresh: true, steps: [
     { click: ".manual-entry button" },
     { fill: 'input[placeholder="Name"]', value: "Robin Example" },
-    { fill: 'input[placeholder="Home cities"]', value: "Berlin", wait: 2000 },
-    { press: 'input[placeholder="Home cities"]', key: "Enter" },
+    { fill: 'input[aria-label="Home address"]', value: "Berlin", wait: 2000 },
+    { press: 'input[aria-label="Home address"]', key: "Enter" },
     { click: ".place-add" },
     { fill: 'input[aria-label="Where did you meet?"]', value: "Café Kranzler", wait: 3000 },
     { click: ".place-picker-results button" },
@@ -599,10 +617,11 @@ export const STATES = [
   // -SHTestContactPhoto), back in the People grid: its card shows the photo, not initials.
   { id: "people-contact-photo", hash: "add_contact", fresh: true, steps: [
     { click: ".manual-entry button" },
-    { upload: 'input[type="file"][aria-label="Take or choose a photo of you two"]', wait: 1000 },
+    { upload: 'input[type="file"][aria-label="Take or choose a photo of you two"]', waitFor: ".contact-image-crop" },
+    { click: 'role=button[name="Use this photo"]' },
     { fill: 'input[placeholder="Name"]', value: "Robin Example" },
-    { fill: 'input[placeholder="Home cities"]', value: "Berlin", wait: 2000 },
-    { press: 'input[placeholder="Home cities"]', key: "Enter" },
+    { fill: 'input[aria-label="Home address"]', value: "Berlin", wait: 2000 },
+    { press: 'input[aria-label="Home address"]', key: "Enter" },
     { click: ".save", wait: 2000 },
     { click: "button[aria-label='Back to people']", wait: 1500 },
     { scroll: "button[aria-label=\"View Robin Example's profile\"]", wait: 1000 },
@@ -1220,7 +1239,7 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.followLink ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               // Open the link a field shows in this tab (share links: the key rides in the fragment).
               else if (step.followLink) {
@@ -1229,6 +1248,12 @@ async function main() {
                 await page.evaluate(() => sessionStorage.setItem("apple-reference-keep-storage", "1"));
                 await page.goto(next.href);
               }
+              else if (step.top) await page.evaluate(() => window.scrollTo(0, 0));
+              else if (step.wheel) {
+                await target.hover();
+                await page.mouse.wheel(0, step.deltaY);
+              }
+              else if (step.pinch) await target.dispatchEvent("wheel", { ctrlKey: true, deltaY: 60, bubbles: true, cancelable: true });
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
               else if (step.upload && step.generatedPost) await target.setInputFiles(await generatedPostPhoto(page));
               else if (step.upload) {

@@ -618,7 +618,7 @@ struct PostComposer: View {
     private func toolbar(wide: Bool) -> some View {
         HStack(spacing: 4) {
             Button(action: pickMedia) {
-                chip(icon: "paperclip", active: !composer.media.isEmpty)
+                chip(icon: "arrow.up.to.line", active: !composer.media.isEmpty)
             }
             .buttonStyle(.pressable)
             .disabled(composer.working || composer.suspended)

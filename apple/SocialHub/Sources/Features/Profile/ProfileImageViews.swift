@@ -103,9 +103,13 @@ private struct PickerButton: View {
     @Environment(\.theme) private var theme
     let title: String
     var primary = false
+    var upload = false
 
     var body: some View {
-        Text(title)
+        HStack(spacing: 8) {
+            if upload { UploadGlyph() }
+            Text(title)
+        }
             .font(.lexend(14.4, .medium))
             .foregroundStyle(primary ? theme.inverse : theme.ink)
             .lineLimit(1)
@@ -309,7 +313,7 @@ struct ProfileImagePickerView: View {
                     .accessibilityIdentifier("profile-image-retry-\(kind.rawValue)")
             }
             PhotosPicker(selection: $item, matching: .images) {
-                PickerButton(title: state.chooseLabel, primary: state.choosePrimary)
+                PickerButton(title: state.chooseLabel, primary: state.choosePrimary, upload: true)
             }
             .buttonStyle(.pressable)
             .disabled(state.busy)

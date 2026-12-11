@@ -205,6 +205,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- User-testing fixes. `MeetingDateTests` and `ScrollTopTests` cover partial dates and menu
+  restoration. `PeopleUITests` captures the compact grid, `WideningCirclesUITests` captures the
+  restored controls, `GroupProfilesUITests` captures safety actions in About me, and
+  `ContactPhotoUITests` and `ContactProfileUITests` capture crop and date precision.
+  Apple reference state names match the web runner.
+
 - December 11 user testing: `PeopleTests.testMapCameraSpanStaysWithinWorldBounds`,
   `PeopleUITests.testMapToggleShowsPeopleMap`,
   `LandscapeUITests.testWideTabSwitchKeepsOpenChat`,
@@ -3398,6 +3404,13 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- User-testing fixes. Compared the web references for People density, profile safety, contact crop
+  and meeting dates to the corresponding SwiftUI views. Allowed differences are the system photo
+  and exact date/time pickers, MapKit address suggestions and maps, and send haptics.
+  The date precision dropdown uses an inline SwiftUI disclosure. Native rendered parity and
+  the new UI test results remain open until the Apple build and simulator checks are available.
+
 
 - December 11 user testing: compare the new Simulator captures with the web references
   `landscape-chat-pane-across-tabs`, `post-composer-scrolled`, and `people-map` when the Mac

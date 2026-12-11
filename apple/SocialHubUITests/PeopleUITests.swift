@@ -32,6 +32,23 @@ final class PeopleUITests: SocialHubUITestCase {
         waitFor(card(app, "lena"))
     }
 
+    func testPinchChangesPeopleCardDensity() {
+        #if os(iOS)
+        let app = launch()
+        let lena = card(app, "lena")
+        waitFor(lena)
+        let list = app.scrollViews["people-list"]
+        for _ in 0..<4 where !lena.isHittable { list.swipeUp(velocity: .slow) }
+        let regularWidth = lena.frame.width
+        list.pinch(withScale: 0.6, velocity: -1)
+        XCTAssertLessThan(lena.frame.width, regularWidth * 0.58)
+        XCTAssertEqual(lena.frame.width, lena.frame.height, accuracy: 1)
+        snapshot(app, "\(device)-light-people-compact")
+        list.pinch(withScale: 1.6, velocity: 1)
+        XCTAssertEqual(lena.frame.width, regularWidth, accuracy: 2)
+        #endif
+    }
+
     func testMapToggleShowsPeopleMap() {
         let app = launch()
         waitFor(app.buttons["toggle-map"])

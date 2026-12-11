@@ -198,12 +198,13 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
   const form = page.getByRole('region', { name: 'Enter a contact' });
   if (c.photo) {
     await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer(`photo of ${c.name}`, { width: 300 }) });
+    await page.getByRole('button', { name: 'Use this photo' }).click();
     await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
   }
   await form.getByLabel('Name', { exact: true }).fill(c.name);
   if (c.city) {
-    await form.getByLabel(/home cit(y|ies)/i).first().fill(c.city.slice(0, 4));
-    await form.getByRole('list', { name: 'City suggestions' }).getByRole('button', { name: c.city }).click();
+    await form.getByRole('textbox', { name: 'Home address' }).fill(c.city.slice(0, 4));
+    await form.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: c.city }).click();
   }
   if (c.phone) await form.getByLabel('Phone number').fill(c.phone);
   if (c.email) await form.getByLabel('Email', { exact: true }).fill(c.email);

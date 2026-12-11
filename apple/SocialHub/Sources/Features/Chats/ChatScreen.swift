@@ -710,7 +710,7 @@ struct ChatMessageLog: View {
                                 .padding(.vertical, 3.2)
                                 .blur(radius: focusedMessage == nil || focusedMessage == message.id ? 0 : 7)
                                 .accessibilityHidden(focusedMessage != nil && focusedMessage != message.id)
-                                .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                                .transition(message.authorId == "me" ? .identity : reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
                     }
                     if notice != nil && firstAfterNotice == nil { voiceTranscriptionNote }
@@ -721,7 +721,6 @@ struct ChatMessageLog: View {
             }
             // No scroll-hide in a chat (AppRoute.allowsScrollChrome); movement still restarts the
             // shell's idle timer like every scroller.
-            .collapsesViewOptions(onCollapse: nil)
             .defaultScrollAnchor(.top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .onChange(of: jumpCount) { _, _ in
@@ -840,6 +839,7 @@ struct ChatMessageLog: View {
                               expire: { expireMedia(message.id) },
                               onAuthor: groupSender ? { openAuthor(message.authorId) } : nil,
                               onMention: { openMention($0) })
+                    .modifier(OutgoingMessageMotion(id: message.id))
                     .allowsHitTesting(selection == nil)
                 if !own { selectionCheck(message) }
             }
@@ -962,6 +962,26 @@ func chatSenderColors(_ chat: Conversation) -> [String: Int] {
     guard GroupChats.isGroup(chat) else { return [:] }
     let authors = chat.messages.filter { $0.system == nil && $0.call == nil }.map(\.authorId)
     return ChatMessages.senderColorSlots((chat.personIds + authors).filter { $0 != "me" })
+}
+
+private struct OutgoingMessageMotion: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
+    let id: String
+    @State private var trigger = false
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: 1.0, trigger: trigger) { bubble, scale in
+                bubble.scaleEffect(scale, anchor: .bottomTrailing)
+            } keyframes: { _ in
+                MoveKeyframe(0.94)
+                CubicKeyframe(1.0, duration: 0.21)
+            }
+            .task(id: id) {
+                if model.takeOutgoingMessageAnimation(id), !reduced { trigger.toggle() }
+            }
+    }
 }
 
 struct ChatSenderAvatar: View {

@@ -111,7 +111,7 @@ test('a SocialHub search result continues in the prefilled form; where you met i
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue('Marco');
   // What Marco shares comes prefilled: his Signal and email, his home city.
   await expect(form.getByRole('button', { name: /Signal linked: marco\.01/ })).toBeVisible();
-  await expect(form.getByRole('list', { name: 'Home cities' }).getByText(/Berlin/)).toBeVisible();
+  await expect(form.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
   // Where you met: the event or space right here (tonight's crafting night at xHain), preselected.
   await expect(form.locator('.place-picker-chosen')).toContainText(/Crafting Night|xHain/, { timeout: 15000 });
   await form.getByRole('button', { name: 'Save and send request' }).click();

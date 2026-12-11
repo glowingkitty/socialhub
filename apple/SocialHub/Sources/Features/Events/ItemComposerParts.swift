@@ -224,11 +224,15 @@ struct ItemButton: View {
     let title: String
     var kind: Kind = .outline
     var identifier: String
+    var upload = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            HStack(spacing: 8) {
+                if upload { UploadGlyph() }
+                Text(title)
+            }
                 .font(.lexend(14.4, .medium))
                 .foregroundStyle(foreground)
                 .padding(.horizontal, 16)
@@ -316,7 +320,7 @@ struct ItemMediaField: View {
                 .scrollIndicators(.hidden)
             }
             if entries.count + preparing < max {
-                ItemButton(title: label, kind: .outline, identifier: "item-media-add") { pick() }
+                ItemButton(title: label, kind: .outline, identifier: "item-media-add", upload: true) { pick() }
             }
             if !error.isEmpty { ItemError(text: error) }
         }

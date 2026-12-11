@@ -5,7 +5,6 @@
 // Web counterparts: frontend/src/lib/components/NewGroupDialog.tsx (+ .css, GroupMemberPicker),
 // frontend/src/lib/components/GroupInfo.tsx (+ .css), frontend/src/lib/group-chats.ts
 // (groupAvatar); tests: frontend/tests/flows/group-chats.spec.ts
-import PhotosUI
 import SwiftUI
 import SocialHubKit
 
@@ -88,8 +87,13 @@ struct GroupButtonLabel: View {
     let title: String
     var primary = false
     var danger = false
+    var upload = false
     var body: some View {
-        Text(title).font(.lexend(14.4, .medium))
+        HStack(spacing: 8) {
+            if upload { UploadGlyph() }
+            Text(title)
+        }
+            .font(.lexend(14.4, .medium))
             .foregroundStyle(primary || danger ? theme.inverse : theme.ink)
             .padding(.horizontal, 18).frame(minHeight: 42)
             .background(Capsule().fill(danger ? Color.hex(0xa52a2a) : primary ? theme.accent : theme.page))
@@ -208,7 +212,7 @@ struct NewGroupView: View {
     @State private var name = ""
     @State private var nameMissing = false
     @State private var photo: PreparedProfilePhoto?
-    @State private var item: PhotosPickerItem?
+    @State private var choosingPhoto = false
     @State private var busy = false
     @State private var error = ""
 
@@ -225,7 +229,10 @@ struct NewGroupView: View {
             if name.isEmpty { name = initialName }
         }
         .onDisappear { model.sectionModalOpen = false }
-        .onChange(of: item) { _, next in load(next) }
+        .modifier(ImageCropUpload(choosing: $choosingPhoto, cropLabel: "Crop group photo") { cropped in
+            photo = try await ProfileImageProcessing.prepare(cropped)
+            error = ""
+        })
     }
 
     private var backAction: (() -> Void)? {
@@ -267,8 +274,8 @@ struct NewGroupView: View {
                     }
                 }
                 .frame(width: 72, height: 72).clipShape(Circle())
-                PhotosPicker(selection: $item, matching: .images) {
-                    GroupButtonLabel(title: photo == nil ? "Add a photo" : "Change photo")
+                Button { choosingPhoto = true } label: {
+                    GroupButtonLabel(title: photo == nil ? "Add a photo" : "Change photo", upload: true)
                 }
                 .buttonStyle(.pressable)
                 .disabled(busy)
@@ -326,20 +333,6 @@ struct NewGroupView: View {
         step = 1
     }
 
-    private func load(_ item: PhotosPickerItem?) {
-        guard let item else { return }
-        Task { @MainActor in
-            defer { self.item = nil }
-            do {
-                guard let data = try await item.loadTransferable(type: Data.self) else { return }
-                photo = try await ProfileImageProcessing.prepare(data)
-                error = ""
-            } catch {
-                self.error = "This picture couldn’t be prepared. Try another one."
-            }
-        }
-    }
-
     private func create(_ ids: [String]) {
         guard !busy, !trimmed.isEmpty else { return }
         busy = true
@@ -381,7 +374,7 @@ struct GroupInfoView: View {
     @State private var busy = ""
     @State private var error = ""
     @State private var menu = ""
-    @State private var item: PhotosPickerItem?
+    @State private var choosingPhoto = false
 
     private var chat: Conversation? { model.conversation(conversationId) }
 
@@ -400,7 +393,11 @@ struct GroupInfoView: View {
         }
         .onAppear { model.sectionModalOpen = true; view = initialView }
         .onDisappear { model.sectionModalOpen = false }
-        .onChange(of: item) { _, next in loadPhoto(next) }
+        .modifier(ImageCropUpload(choosing: $choosingPhoto, cropLabel: "Crop group photo") { cropped in
+            guard let chat else { return }
+            let prepared = try await ProfileImageProcessing.prepare(cropped)
+            try await model.setGroupPhoto(chat.id, photo: prepared)
+        })
     }
 
     private var backAction: (() -> Void)? {
@@ -472,8 +469,8 @@ struct GroupInfoView: View {
                         HStack(spacing: 8) {
                             Button { name = chat.title; renaming = true } label: { GroupButtonLabel(title: "Rename") }
                                 .buttonStyle(.pressable).accessibilityIdentifier("group-rename")
-                            PhotosPicker(selection: $item, matching: .images) {
-                                GroupButtonLabel(title: busy == "photo" ? "Checking…" : chat.group?.photo == nil ? "Add photo" : "Change photo")
+                            Button { choosingPhoto = true } label: {
+                                GroupButtonLabel(title: chat.group?.photo == nil ? "Add photo" : "Change photo", upload: true)
                             }
                             .buttonStyle(.pressable).disabled(!busy.isEmpty)
                             .accessibilityLabel("Choose a group photo").accessibilityIdentifier("group-photo")
@@ -637,14 +634,5 @@ struct GroupInfoView: View {
                 }
             }
         }
-    }
-
-    private func loadPhoto(_ item: PhotosPickerItem?) {
-        guard let item, let chat else { return }
-        run("photo", fallback: "The photo couldn’t be saved.") {
-            guard let data = try await item.loadTransferable(type: Data.self) else { return }
-            let prepared = try await ProfileImageProcessing.prepare(data)
-            try await model.setGroupPhoto(chat.id, photo: prepared)
-        } then: { self.item = nil }
     }
 }

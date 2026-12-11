@@ -130,3 +130,8 @@
   grid-column: 1 / -1;
   min-width: 0;
 }
+
+.people-grid[data-compact] { --collection-columns: 4; }
+@container (min-width: 48rem) {
+  .people-grid[data-compact] { --collection-columns: 6; }
+}
