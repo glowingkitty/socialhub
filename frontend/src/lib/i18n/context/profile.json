@@ -22,5 +22,14 @@
   "consentWatch": "Apple Watch: no checkbox, continuing is the acceptance",
   "consentLabel": "consent checkbox next to the name field; <terms> and <privacy> become links to the legal pages",
   "linkSheetNameFallback": "stands in for {name} in “Message {name}” and “How {name} sees you” when the person has no name",
-  "localStaysOnDevice": "follows the note in the guest name sheet; “it” is the name"
+  "localStaysOnDevice": "follows the note in the guest name sheet; “it” is the name",
+  "photoNotePrivate": "under a private photo or background picker",
+  "photoNotePublic": "under a public photo or background picker",
+  "a11yZoomOf": "accessibility name of the zoom slider; {label} names the crop (e.g. “Crop your public photo”, “Profile header”)",
+  "addShort": "compact button in the own picture/background sheet",
+  "shapeHeader": "caption of the crop frame that becomes the profile header",
+  "shapeCard": "caption of the crop frame that becomes the card in People",
+  "a11yPictureAiSuffix": "appended to a card’s accessibility label",
+  "a11yBackgroundAiSuffix": "appended to a card’s accessibility label",
+  "a11yDummySuffix": "appended to a card’s accessibility label for demo filler people"
 }
