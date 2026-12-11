@@ -8,7 +8,7 @@
 // fixed per-visit seed (crypto.randomUUID) so people appear in the same order as in the native
 // UI tests (launch argument -SHSeed apple-reference), reduced motion, and the light palette.
 import { chromium } from "@playwright/test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
@@ -485,6 +485,15 @@ export const STATES = [
     ],
     measure: [".cf-file", ".cf-document-thumb", ...viewerMeasure, ".cmv-pdf", ".cmv-pdf-controls"],
   })),
+  { id: "chat-video-loop", hash: "chats", devices: composerDevices, fresh: true,
+    steps: [
+      { click: 'role=button[name=/^Open conversation with Christopher/]', waitFor: 'role=log[name="Messages"]' },
+      { upload: 'input[aria-label="Choose an attachment"]', chatVideo: true, waitFor: 'dialog.chat-media-composer' },
+      { fill: 'role=textbox[name="Caption"]', value: "A short video from the walk." },
+      { click: 'dialog.chat-media-composer button:text-is("Send")', waitFor: ".cm-tile[data-state=ready]" },
+      { click: 'role=button[name=/^Open video/]', waitFor: '.chat-media-viewer video[data-ready]' },
+    ],
+    measure: [".chat-media-viewer", ".viewer-media video", ".viewer-playback", ".viewer-playback .sound"] },
   { id: "chat-media-composer", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [
@@ -919,7 +928,13 @@ const editDialogMeasure = [".post-edit-dialog", ".post-edit-dialog h2", ".post-e
   ".post-edit-place .button", ".report-disclosure", ".report-actions .button"];
 const statementMeasure = [".statement", ".statement-decision", ".statement dt", ".statement dd", ".statement a", ".statement-appeal"];
 STATES.push(
-  ...["encrypted", "removed", "allowed", "stored"].map((variant) => ({
+  { id: "profile-post-pinned", path: "/profile", devices: composerDevices, explicit: true, steps: [
+    { click: 'role=tab[name="Posts"]' },
+    { click: '[data-post-id="my-workbench-update"] button[aria-label="Post options"]' },
+    { click: 'role=menuitem[name="Pin to profile"]', waitFor: ".profile-pinned-posts" },
+    { scroll: ".profile-pinned-posts" },
+  ], measure: [".profile-pinned-posts", ".profile-pinned-posts h2", ".profile-pinned-posts .post-card"] },
+  ...["encrypted", "removed", "allowed", "stored", "receipt"].map((variant) => ({
     id: `post-report-sheet-${variant}`, path: "/dev/preview/ReportSheet", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true, measure: reportSheetMeasure,
   })),
@@ -1279,7 +1294,7 @@ async function main() {
           isMobile: device === "iphone",
         });
         await context.addInitScript((seed) => {
-          try { Object.defineProperty(crypto, "randomUUID", { value: () => seed }); } catch {}
+          try { Object.defineProperty(crypto, "randomUUID", { value: () => seed, configurable: true }); } catch {}
           // Every page starts from fresh demo data, except the one `followLink` opens (it keeps
           // the demo post the link was made for).
           try {
@@ -1363,6 +1378,11 @@ async function main() {
               else if (step.pinch) await target.dispatchEvent("wheel", { ctrlKey: true, deltaY: 60, bubbles: true, cancelable: true });
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
               else if (step.upload && step.documents) await target.setInputFiles([...documentFiles, svgFile]);
+              else if (step.upload && step.chatVideo) {
+                await page.evaluate(() => Reflect.deleteProperty(crypto, "randomUUID"));
+                const buffer = await readFile(new URL("../tests/fixtures/video/h264.mp4", import.meta.url));
+                await target.setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer });
+              }
               else if (step.upload && step.generatedPost) await target.setInputFiles(await generatedPostPhoto(page));
               else if (step.upload) {
                 const photo = await page.evaluate(() => {

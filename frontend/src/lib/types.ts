@@ -41,6 +41,7 @@ export interface Post { /** Demo filler (demo-filler.ts): display only, never se
   crosspostLinks?: CrosspostLink[];
   /** Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited. */
   revision?: number; editedAt?: string;
+  profilePinnedAt?: string;
   /** "Paid partnership" label under the author row. */
   paidPartnership?: boolean;
   /** Own posts: the statement of reasons for a removal or hold, and the appeal against it. */

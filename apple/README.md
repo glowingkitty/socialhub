@@ -207,6 +207,18 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 - `CongressScheduleTests` checks the Hamburg time conversion, unscheduled room handling and legacy place identity.
 - `CongressScheduleUITests` searches the schedule, opens a session and saves the named `congress-schedule` and `congress-session` screenshots.
+- Profile pins. `ProfileUITests.testPinAndUnpinOwnPost` checks the owner’s menu and the pinned
+  profile section. Its `profile-post-pinned` screenshot has a matching web reference.
+
+- Report receipts. `ModerationTests` checks the stable report ID and timestamp, and
+  `PostActionsUITests.testReportPostSendsAndHidesThePost` reopens the report before hiding its post.
+  The named `post-report-sheet-receipt` reference shows the date, result and follow-up actions.
+
+- Video playback. `ChatMediaUITests.testChatVideoStartsMutedAndResetsBetweenItems` exercises
+  a newly sent video, the sound control and the mute reset after browsing to another item and
+  back. The `chat-video-loop` screenshots match the corresponding web reference state.
+
+
 - Spoken words during playback. `ChatFilesLogicTests.testSpokenWordRangesPreserveSpacingAndRejectDifferentText`
   covers alignment against the displayed text. `TranscriptionUITests.testTimedTranscriptFollowsVoicePlayback`
   and `PostMediaViewerUITests.testVideoOffersOnDeviceSubtitles` capture the chat and post playback controls.
@@ -3485,6 +3497,12 @@ UI cases are listed under "Written but unrun".
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.
 - Follow-up parity work: Apple still needs native keyboard navigation for the post mention picker, full project mention discovery beyond the current account and locally loaded items, and verification of multi-place Communities on the native map. Watch shows project mentions as readable chips.
+- Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
+  playback muted, repeat the clip and reset sound on navigation. Both expose play and pause,
+  elapsed time, seeking, duration and a sound toggle above the caption. The native slider
+  appearance and side navigation on phone still need comparison in the simulator. The system
+  share sheet is an allowed platform difference.
+
 - Spoken words during playback. Chat transcripts follow the player when the local engine supplies
   timing for the displayed words. The fullscreen post player generates subtitles on request.
   The web uses Whistle, and Apple uses the installed Voz or WhisperKit engine. Availability and

@@ -354,6 +354,7 @@ public enum LivePosts {
         // Edits, paid partnership, the statement of reasons and the appeal (posting.md "Editing", "Strikes").
         if let revision = json["revision"].int, revision > 0 { post.revision = revision }
         post.editedAt = json["edited_at"].string.flatMap(date)
+        post.profilePinnedAt = json["profile_pinned_at"].string.flatMap(date)
         if json["paid_partnership"].bool == true { post.paidPartnership = true }
         post.statement = ModerationStatement(json["moderation"]["statement"])
         if let status = json["appeal"]["status"].string {
@@ -530,9 +531,21 @@ extension LiveSession {
             : personId.hasPrefix(LiveMirror.personPrefix) ? String(personId.dropFirst(LiveMirror.personPrefix.count)) : nil
         guard let author else { return [] }
         let page = try await call("author_page", ["id": .string(author), "limit": .number(Double(LivePosts.authorLimit))])
-        let found = mapPosts(page["posts"].array ?? [])
+        let rows = (page["pinned_posts"].array ?? []) + (page["posts"].array ?? [])
+        var seen = Set<String>()
+        let found = mapPosts(rows).filter { seen.insert($0.id).inserted }
         onChange?()
         return found
+    }
+
+    public func setProfilePin(_ id: String, pinned: Bool) async throws -> Date? {
+        let reply = try await call("post_profile_pin", ["id": .string(id), "pinned": .bool(pinned)])
+        let at = reply["profile_pinned_at"].string.flatMap(SharedFormatters.parseISO)
+        if let index = posts?.firstIndex(where: { $0.id == id }) {
+            posts?[index].profilePinnedAt = at
+            onChange?()
+        }
+        return at
     }
 
     /// Decrypted bytes of a post's media item ("full" or "preview").

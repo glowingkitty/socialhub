@@ -82,7 +82,17 @@ test('photos and a video in one message: device sizes, fixed shapes, grid, viewe
   await expect(viewer.getByText(/2 of 3/)).toBeVisible();
   await viewer.getByRole('button', { name: 'Next media' }).click();
   await expect(viewer.getByText(/3 of 3/)).toBeVisible();
-  await expect(viewer.locator('video')).toBeVisible();
+  const video = viewer.locator('video');
+  await expect(video).toBeVisible();
+  await expect(video).toHaveAttribute('data-ready', 'true');
+  await expect(video).toHaveJSProperty('muted', true);
+  await expect(video).toHaveJSProperty('loop', true);
+  await expect.poll(() => video.evaluate((element) => (element as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+  await viewer.getByRole('button', { name: 'Unmute video' }).click();
+  await expect(video).toHaveJSProperty('muted', false);
+  await viewer.getByRole('button', { name: 'Previous media' }).click();
+  await viewer.getByRole('button', { name: 'Next media' }).click();
+  await expect(video).toHaveJSProperty('muted', true);
   await page.keyboard.press('Escape');
   await expect(viewer).toHaveCount(0);
 

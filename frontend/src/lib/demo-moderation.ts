@@ -64,7 +64,7 @@ const KEY = "socialhub-demo-moderation-v1";
 const DAY = 24 * 3600 * 1000;
 interface DemoModeration {
   /** Report answers per post version (`id:revision`), as the server stores them. */
-  answers: Record<string, Omit<ReportAnswer, "id" | "stored" | "hidden">>;
+  answers: Record<string, Omit<ReportAnswer, "stored" | "hidden"> & { priority?: boolean }>;
   strikes: ModerationStrike[];
   /** Report ids sent for human review. */
   reviews: string[];
@@ -85,22 +85,32 @@ function save(data: DemoModeration) {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* this visit only */ }
 }
 
+function savedReport(data: DemoModeration, key: string): ReportAnswer | null {
+  const known = data.answers[key];
+  if (!known) return null;
+  const { priority, ...answer } = known;
+  return { ...answer, id: answer.id ?? `demo-report-${key}`,
+    result: priority && answer.result !== "removed" ? "review" : answer.result, stored: true };
+}
+
+export function demoReportReceipt(target: { id: string; revision?: number }): ReportAnswer | null {
+  return savedReport(load(), `${target.id}:${target.revision ?? 0}`);
+}
+
 /** Report a post or comment: the stored answer for this version, or a fresh demo check. */
 export function demoReport(target: { id: string; text: string; revision?: number }, category: ReportCategory): ReportAnswer {
   const data = load();
   const key = `${target.id}:${target.revision ?? 0}`;
-  const id = `demo-report-${crypto.randomUUID()}`;
-  // Priority reasons (intimate images, fake images, child safety): never dismissed by the check;
-  // a person decides unless the post is removed (like the server).
+  const known = savedReport(data, key);
+  if (known) return known;
   const priority = PRIORITY_REASONS.some(([value]) => value === category);
-  const known = data.answers[key];
-  if (known) return { ...known, ...(priority && known.result !== "removed" ? { result: "review" as const } : {}), id, stored: true };
   const check = demoCheck(target.text);
   const result: ReportAnswer["result"] = check.breaks ? "removed" : category === "other" ? "review" : "allowed";
-  const answer = { result, category: check.breaks ? check.category : category, reason: check.reason };
-  data.answers[key] = answer;
+  const answer = { id: `demo-report-${crypto.randomUUID()}`, result,
+    category: check.breaks ? check.category : category, reason: check.reason, reported_at: new Date().toISOString() };
+  data.answers[key] = { ...answer, priority };
   save(data);
-  return { ...answer, ...(priority && result !== "removed" ? { result: "review" as const } : {}), id, stored: false };
+  return { ...answer, result: priority && result !== "removed" ? "review" : result, stored: false };
 }
 export function demoHumanReview(reportId: string) {
   const data = load();

@@ -39,6 +39,31 @@ final class ProfileUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["Close friends nearby"])
     }
 
+    func testPinAndUnpinOwnPost() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance)
+            waitFor(app.buttons["my-profile"])
+            app.buttons["my-profile"].tap()
+            waitFor(app.buttons["profile-tab-Posts"])
+            app.buttons["profile-tab-Posts"].tap()
+            let options = app.buttons["post-options-my-workbench-update"]
+            for _ in 0..<8 where !options.isHittable { app.swipeUp() }
+            waitFor(options)
+            options.tap()
+            app.buttons["post-menu-profile-pin"].tap()
+            let pinned = element(app, "profile-pinned-posts")
+            waitFor(pinned)
+            for _ in 0..<8 where !pinned.isHittable { app.swipeDown() }
+            snapshot(app, "\(device)-\(appearance)-profile-post-pinned")
+            options.tap()
+            let unpin = app.buttons["post-menu-profile-pin"]
+            XCTAssertEqual(unpin.label, "Unpin from profile")
+            unpin.tap()
+            XCTAssertTrue(pinned.waitForNonExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
     /// The own profile shows the private name large with @username small below (web
     /// tests/flows/post-names.spec.ts; reference state "profile" measures `.profile-handle`).
     func testOwnProfileShowsThePrivateNameWithTheUsernameBelow() {
