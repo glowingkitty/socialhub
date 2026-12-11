@@ -12,7 +12,9 @@ async fn list(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let mut conn = s.pool.acquire().await?;
     let rows: Vec<Post> = sqlx::query_as(
         "SELECT * FROM posts WHERE author_id=$1 AND scheduled_at IS NOT NULL
-            AND status <> 'deleted' ORDER BY scheduled_at, id LIMIT 50",
+            AND status <> 'deleted'
+         ORDER BY (status IN ('scheduled','pending_moderation','awaiting_paid_answer')) DESC,
+                  scheduled_at, id LIMIT 50",
     )
     .bind(&a.id)
     .fetch_all(&mut *conn)

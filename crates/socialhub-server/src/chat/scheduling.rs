@@ -63,7 +63,7 @@ async fn list(
             'status',status,'sender_copy',sender_copy,'message_id',message_id)
          FROM scheduled_messages WHERE sender_id=$1 AND ($2::text IS NULL OR chat_id=$2)
             AND expires_at>$3 AND status <> 'cancelled'
-         ORDER BY due_at,id LIMIT 400",
+         ORDER BY (status IN ('scheduled','waiting_for_sender')) DESC,due_at,id LIMIT 400",
     )
     .bind(&a.id)
     .bind(q.chat_id)
