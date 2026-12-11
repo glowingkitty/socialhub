@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 
 export default async function record(page, { caption, checkpoint }) {
-  await page.goto(new URL("/dev/preview/ContactDiscoveryConsent?chrome=0", page.url()));
+  await page.goto(new URL("/dev/preview/ContactDiscoveryConsent?chrome=0", page.url()).href);
   const consent = page.getByRole("checkbox", { name: "Let people who have my handle/number find me" });
   await expect(consent).not.toBeChecked();
   caption("Contact discovery starts off.");
@@ -12,7 +12,7 @@ export default async function record(page, { caption, checkpoint }) {
   await checkpoint("consent-on");
   await consent.uncheck();
   await expect(consent).not.toBeChecked();
-  await page.goto(new URL("/dev/preview/ContactDiscoveryMatch?chrome=0&variant=failed", page.url()));
+  await page.goto(new URL("/dev/preview/ContactDiscoveryMatch?chrome=0&variant=failed", page.url()).href);
   await expect(page.getByText("Anna is now on SocialHub")).toBeVisible();
   caption("A synthetic match uses the contact’s saved name and offers Connect.");
   await checkpoint("match");
