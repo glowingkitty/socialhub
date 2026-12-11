@@ -139,8 +139,7 @@ struct SchedulePanel: View {
                     if let text = item.text, !text.isEmpty {
                         Text(text).font(.lexend(15)).fixedSize(horizontal: false, vertical: true)
                     }
-                    let due = L10nFormat.date(item.due, template: "yMMMd jm")
-                    Text(due)
+                    Text(L10nFormat.date(item.due, template: "yMMMdjjmm"))
                         .font(.lexend(14)).foregroundStyle(theme.muted)
                     if let label = statusLabel(item.status) {
                         Text(label).font(.lexend(13)).foregroundStyle(theme.muted)
