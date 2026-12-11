@@ -3,7 +3,7 @@
  * gestures and controls (`PostMediaViewer.css`, `useViewerGestures`: pinch and double-tap zoom,
  * swipe up and down between every photo and video of this chat, yours and theirs, in chat order
  * from the tapped one; past either end or a swipe from left to right closes it, like the post
- * viewer; Escape closes too), videos autoplay with sound,
+ * viewer; Escape closes too), videos autoplay muted and loop,
  * video playback, and Download (the decrypted file with a sensible name) plus Share where the
  * browser can share files (Save to Photos/Files on phones). It uses the post viewer's surface
  * styles (`data-component="PostMediaViewer"` on the dialog and stage). Apple: `ChatMediaViewer` in
@@ -103,6 +103,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const item = message.media![index];
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [time, setTime] = useState({ time: 0, duration: item.duration ?? 0 });
   const [busy, setBusy] = useState("");
   const [warning, setWarning] = useState<"download" | "share">();
@@ -139,16 +140,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   useEffect(() => {
     const element = video.current;
     if (!element || !full.url) return;
-    // Videos play at once with sound (owner, 5 Dec 2026); a browser that refuses sound without
-    // a tap gets them muted, with "Sound off" to turn it on.
-    element.muted = false;
-    void element.play().catch((failure) => {
-      if (failure instanceof DOMException && failure.name === "NotAllowedError") {
-        element.muted = true;
-        setPlaying((p) => p);
-        void element.play().catch(() => {});
-      }
-    });
+    void element.play().catch(() => undefined);
     return () => element.pause();
   }, [full.url]);
 
@@ -210,6 +202,8 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
                 src={full.url}
                 poster={backdrop}
                 playsInline
+                muted={muted}
+                loop
                 controls={false}
                 disablePictureInPicture={!!message.expiry}
                 onContextMenu={message.expiry ? (event) => event.preventDefault() : undefined}
@@ -250,9 +244,9 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               <input aria-label="Video progress" type="range" min={0} max={time.duration || 1} step={0.01} value={time.time}
                 disabled={!time.duration} onChange={(event) => { if (video.current) video.current.currentTime = event.currentTarget.valueAsNumber; }} />
               <span className="viewer-time" aria-hidden="true">{mediaClock(time.duration)}</span>
-              <button className="sound" type="button" aria-label={video.current?.muted === false ? "Mute video" : "Unmute video"}
-                onClick={() => { if (video.current) video.current.muted = !video.current.muted; setPlaying((p) => p); }}>
-                {video.current?.muted === false ? "Sound on" : "Sound off"}
+              <button className="sound" type="button" aria-label={muted ? "Unmute video" : "Mute video"}
+                onClick={() => { if (video.current) video.current.muted = !muted; setMuted(!muted); }}>
+                {muted ? "Sound off" : "Sound on"}
               </button>
             </div>
           ) : null}

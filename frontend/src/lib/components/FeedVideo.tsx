@@ -8,6 +8,7 @@ let current: HTMLVideoElement | undefined;
 export default function FeedVideo({ post, enabled }: { post: Post; enabled: boolean }) {
   const box = useRef<HTMLSpanElement>(null);
   const player = useRef<HTMLVideoElement>(null);
+  const [nearby, setNearby] = useState(false);
   const [visible, setVisible] = useState(false);
   const [playing, setPlaying] = useState(false);
   const source = postMedia(post)[0]?.source || post.video;
@@ -16,32 +17,44 @@ export default function FeedVideo({ post, enabled }: { post: Post; enabled: bool
     const node = box.current;
     const reducedData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (!node || !enabled || reducedData) {
+      setNearby(false);
       setVisible(false);
       return;
     }
     let inView = false;
-    const update = () => setVisible(inView && document.visibilityState === "visible");
+    let inPreloadRange = false;
+    const update = () => {
+      const active = document.visibilityState === "visible";
+      setNearby(active && (inPreloadRange || inView));
+      setVisible(active && inView);
+    };
     const observer = new IntersectionObserver(([entry]) => {
       inView = !!entry?.isIntersecting;
       update();
     }, { rootMargin: "-18% 0px -24% 0px", threshold: 0 });
+    const preloader = new IntersectionObserver(([entry]) => {
+      inPreloadRange = !!entry?.isIntersecting;
+      update();
+    }, { rootMargin: "350px 0px", threshold: 0 });
     observer.observe(node);
+    preloader.observe(node);
     document.addEventListener("visibilitychange", update);
     return () => {
       observer.disconnect();
+      preloader.disconnect();
       document.removeEventListener("visibilitychange", update);
     };
   }, [enabled]);
 
   useEffect(() => {
-    if (!visible || source) return;
+    if (!nearby || source) return;
     const timer = window.setTimeout(() => { void loadFullMedia(post.id); }, 180);
     return () => clearTimeout(timer);
-  }, [visible, source, post.id]);
+  }, [nearby, source, post.id]);
 
   useEffect(() => {
     const video = player.current;
-    if (!visible || !source || !video) return;
+    if (!enabled || !visible || !source || !video) return;
     current?.pause();
     current = video;
     void video.play().catch(() => undefined);
@@ -49,10 +62,10 @@ export default function FeedVideo({ post, enabled }: { post: Post; enabled: bool
       video.pause();
       if (current === video) current = undefined;
     };
-  }, [visible, source]);
+  }, [enabled, visible, source]);
 
   return <span ref={box} className="feed-video" aria-hidden="true">
-    {visible && source ? <video ref={player} src={source} muted playsInline loop preload="none"
+    {enabled && nearby && source ? <video ref={player} src={source} muted playsInline loop preload="auto"
       onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} className={playing ? "playing" : ""} /> : null}
   </span>;
 }
