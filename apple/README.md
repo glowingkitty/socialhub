@@ -205,6 +205,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Image protection. `ProfileCropTests.testNormalizedFaceBoundsDetermineTheSquareCrop` covers the
+  shared face geometry. `ProfileImagesUITests` includes the `faceCrop` picker state.
+  `SettingsMenuUITests.testStrangerPhotoProtectionIsOnByDefault` covers the local privacy setting.
+
+
 - Private profile photos. `ProfilePhotoConfirmationTests` checks the native licence allowlist and
   keeps peer status independent of Apple attestation. The browser references are
   `profile-photo-question`, `profile-photo-owner-not-confirmed` and `profile-photo-owner-attested`.

@@ -7,6 +7,10 @@ export default async function (page, { caption, checkpoint }) {
   await page.goto(new URL("/dev/preview/ChatMediaGrid?chrome=0&variant=stranger", page.url()).href);
   const reveal = page.getByRole("button", { name: "Tap to reveal" });
   await reveal.waitFor();
+  await page.waitForFunction(() => {
+    const image = document.querySelector(".chat-photo-covered img");
+    return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+  });
   caption("The sensitive verdict fixture shows a covered photo.");
   await checkpoint("covered");
   await reveal.click();
