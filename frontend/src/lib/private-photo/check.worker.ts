@@ -1,10 +1,8 @@
-/// <reference lib="webworker" />
-
 import type { PhotoAction } from "./check";
 import { photoLicenseStore } from "./license-store";
 import { photoModelFetch } from "./network";
 
-const worker = self as DedicatedWorkerGlobalScope;
+const worker = self;
 const apiKey = import.meta.env.VITE_DESERT_ANT_API_KEY?.trim() || "";
 
 async function initialize() {
@@ -32,17 +30,16 @@ async function initialize() {
     Object.defineProperty(worker, transport, { value: undefined });
   }
 
-  const [{ FaceDetector }, { Moderator, DesertAnt }, litert] = await Promise.all([
+  const [{ FaceDetector }, { Moderator, DesertAnt }] = await Promise.all([
     import("@desert-ant-labs/face"),
     import("@desert-ant-labs/moderator"),
-    import("@litertjs/core"),
   ]);
   if (apiKey) DesertAnt.configure({ apiKey });
   const modelBaseUrl = new URL("/models/private-photo/", worker.location.origin).href;
   const moduleUrl = `${modelBaseUrl}litert/litert_wasm_compat_internal.js`;
   const wasmUrl = `${modelBaseUrl}litert/litert_wasm_compat_internal.wasm`;
   const runtime = await import(/* @vite-ignore */ moduleUrl);
-  const globals = worker as DedicatedWorkerGlobalScope & { ModuleFactory?: unknown };
+  const globals = worker as typeof self & { ModuleFactory?: unknown };
   // LiteRT normally calls importScripts, which is unavailable in a module worker.
   // Its loader still runs, but it can only select this already imported factory.
   Object.defineProperty(worker, "importScripts", {
@@ -51,7 +48,7 @@ async function initialize() {
       globals.ModuleFactory = () => runtime.default({ locateFile: () => wasmUrl });
     },
   });
-  const options = { modelBaseUrl, litert, litertWasmDir: moduleUrl, accelerator: "wasm" as const };
+  const options = { modelBaseUrl, litertWasmDir: moduleUrl, accelerator: "wasm" as const };
   return { detector: () => FaceDetector.load(options), moderator: () => Moderator.load(options) };
 }
 
