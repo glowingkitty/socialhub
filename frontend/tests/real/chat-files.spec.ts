@@ -259,7 +259,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     const composer = page.getByRole('dialog', { name: /^Send to/ });
     await expect(composer.getByRole('img', { name: 'Photo preview' })).toBeVisible();
     await composer.getByRole('button', { name: 'Send', exact: true }).click();
-    caption('Send files with previews generated on the sending device.');
+    caption.endStep('Send files with previews generated on the sending device.');
     await recipient.goto('/#chats');
     await opened(recipient);
     await recipient.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
@@ -289,6 +289,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     expect((await download).suggestedFilename()).toMatch(/Workshop sign\.(webp|png)$/);
     expect(requests.some((value) => /svg-preview-marker|synthetic test marker|Workshop agenda\.docx|Workshop supplies\.xlsx|%PDF-1\.4/.test(value))).toBe(false);
   } finally {
+    await caption.save();
     await other.close();
   }
 });
