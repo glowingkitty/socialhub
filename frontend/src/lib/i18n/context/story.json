@@ -34,5 +34,9 @@
   "promptStartingSoon": "dynamic: About me story prompt from story-prompts.json (id starting_soon); the person completes the sentence",
   "promptPerfectEvening": "dynamic: About me story prompt from story-prompts.json (id perfect_evening); the person completes the sentence",
   "promptSayHiAnd": "dynamic: About me story prompt from story-prompts.json (id say_hi_and); the person completes the sentence",
-  "promptMadeWithHands": "dynamic: About me story prompt from story-prompts.json (id made_with_hands); the person completes the sentence"
+  "promptMadeWithHands": "dynamic: About me story prompt from story-prompts.json (id made_with_hands); the person completes the sentence",
+  "audienceMet": "About me version switch (tab); also the audience of a card",
+  "audienceEveryone": "About me version switch (tab): the public profile",
+  "addPrompt": "button: add a prompt card (a sentence starter the person completes)",
+  "postSheetLabel": "noun: the sheet that shows one post"
 }

@@ -25,6 +25,7 @@ import InterestsEditor from "./InterestsEditor";
 import InterestChips from "./InterestChips";
 import { ownMatchKeys, visibleInterests } from "#lib/interests";
 import { privateNameProblem } from "./PrivateNameField";
+import { t, useLanguage } from "#lib/i18n";
 
 interface Props {
   /** A signed-up account (public variants); guests and the demo profile without one don't. */
@@ -33,15 +34,11 @@ interface Props {
   nameEditor?: (start: () => void) => void;
 }
 
-const MET = "People you’ve met";
-const EVERYONE = "Everyone";
-const NOTE_MET = "End-to-end encrypted. Only people you’ve met can read it.";
-const NOTE_EVERYONE = "Shown on your public profile. Checked against the community guidelines.";
-const NOTE_GUEST = "End-to-end encrypted. Only people you meet can read it.";
 const e6 = (value: number) => Math.round(value * 1e6);
 
 export default function OwnAbout({ account, nameEditor }: Props) {
   useStore();
+  useLanguage();
   const api = useMemo(() => ownProfileApi(account), [account]);
   const [privateCityLabel, setPrivateCityLabel] = useState<string | null>(null);
   const [publicFields, setPublicFields] = useState<PublicProfileFields | null>(null);
@@ -89,49 +86,49 @@ export default function OwnAbout({ account, nameEditor }: Props) {
     <div className="own-about" data-component="OwnAbout">
       {api.updatePublic ? (
         <div className="own-about-audience" data-component="OwnAbout">
-          <div className="audience-switch" role="tablist" aria-label="Who sees this version" data-testid="about-audience" data-component="OwnAbout">
+          <div className="audience-switch" role="tablist" aria-label={t("story.a11yAudienceSwitch")} data-testid="about-audience" data-component="OwnAbout">
             {(["met", "public"] as const).map((value) => (
               <button key={value} type="button" role="tab" aria-selected={audience === value} data-testid={`about-audience-${value}`}
                 onClick={() => setAudience(value)} data-component="OwnAbout">
-                {value === "public" ? <GlobeIcon /> : <LockIcon />}{value === "public" ? EVERYONE : MET}
+                {value === "public" ? <GlobeIcon /> : <LockIcon />}{value === "public" ? t("story.audienceEveryone") : t("story.audienceMet")}
               </button>
             ))}
           </div>
           <p className="own-about-note" data-testid="about-audience-note" data-component="OwnAbout">
-            {everyone ? NOTE_EVERYONE : NOTE_MET}
+            {everyone ? t("story.audienceNotePublic") : t("story.audienceNoteMet")}
           </p>
         </div>
       ) : (
-        <p className="own-about-note" data-testid="about-audience-note" data-component="OwnAbout">{NOTE_GUEST}</p>
+        <p className="own-about-note" data-testid="about-audience-note" data-component="OwnAbout">{t("story.audienceNoteGuest")}</p>
       )}
 
       <OwnSharedProfile api={api} everyone={everyone} />
 
-      <section className="own-about-group sc-profilepage panel stack" aria-label="A little about me" data-component="OwnAbout">
-        <h2>A little about me</h2>
+      <section className="own-about-group sc-profilepage panel stack" aria-label={t("story.aboutHeading")} data-component="OwnAbout">
+        <h2>{t("story.aboutHeading")}</h2>
         {everyone ? (
-          <AboutField key="about-public" label="A little about me, for everyone" hideLabel testId="about-public" multiline maxLength={PUBLIC_ABOUT_MAX}
-            value={publicAbout} placeholder="Write something for everyone"
+          <AboutField key="about-public" label={t("story.aboutPublicLabel")} hideLabel testId="about-public" multiline maxLength={PUBLIC_ABOUT_MAX}
+            value={publicAbout} placeholder={t("story.aboutPublicPlaceholder")}
             onSave={(text) => savePublic({ about: text || null })} />
         ) : (
-          <AboutField key="about-private" label="A little about me, for people you’ve met" hideLabel testId="about-private" multiline maxLength={PRIVATE_ABOUT_MAX}
-            value={me.privateAbout ?? ""} placeholder="Write something about yourself"
+          <AboutField key="about-private" label={t("story.aboutPrivateLabel")} hideLabel testId="about-private" multiline maxLength={PRIVATE_ABOUT_MAX}
+            value={me.privateAbout ?? ""} placeholder={t("story.aboutPrivatePlaceholder")}
             onSave={async (text) => { await api.updateShared((shared) => ({ ...shared, note: text || null })); }} />
         )}
       </section>
 
-      <section className="own-about-group sc-profilepage panel stack" aria-label="Home city" data-component="OwnAbout">
-        <h2>Home city</h2>
+      <section className="own-about-group sc-profilepage panel stack" aria-label={t("story.cityHeading")} data-component="OwnAbout">
+        <h2>{t("story.cityHeading")}</h2>
         {everyone ? (
-          <AboutField key="city-public" label="Home city, for everyone" hideLabel testId="city-public" city maxLength={CITY_MAX}
-            value={publicCity} placeholder="Add a public city (only the city, never your address)"
+          <AboutField key="city-public" label={t("story.cityPublicLabel")} hideLabel testId="city-public" city maxLength={CITY_MAX}
+            value={publicCity} placeholder={t("story.cityPublicPlaceholder")}
             onSave={async (label, picked) => {
               const point = await placeOf(label, picked);
               await savePublic({ city: label || null, city_point: point ? [point.latitude, point.longitude] : null });
             }} />
         ) : (
-          <AboutField key="city-private" label="Home city, for people you’ve met" hideLabel testId="city-private" city maxLength={CITY_MAX}
-            value={privateCityLabel ?? me.privateHomeCity ?? ""} placeholder="Add your home city"
+          <AboutField key="city-private" label={t("story.cityPrivateLabel")} hideLabel testId="city-private" city maxLength={CITY_MAX}
+            value={privateCityLabel ?? me.privateHomeCity ?? ""} placeholder={t("story.cityPrivatePlaceholder")}
             onSave={async (label, picked) => {
               const point = await placeOf(label, picked);
               const place: CorePlace | null = label ? { name: label, ...(point ? { lat_e6: e6(point.latitude), lon_e6: e6(point.longitude) } : {}) } as CorePlace : null;
@@ -144,15 +141,15 @@ export default function OwnAbout({ account, nameEditor }: Props) {
 
       <OwnStory api={api} everyone={everyone} />
 
-      <section className="own-about-group sc-profilepage panel stack" aria-label="Your name" data-component="OwnAbout">
-        <h2>Your name</h2>
+      <section className="own-about-group sc-profilepage panel stack" aria-label={t("story.nameHeading")} data-component="OwnAbout">
+        <h2>{t("story.nameHeading")}</h2>
         {everyone ? (
-          <AboutField key="name-public" label="Your name, for everyone" hideLabel testId="name-public" maxLength={40}
-            value={publicName} placeholder="Public display name (else your username)"
+          <AboutField key="name-public" label={t("story.namePublicLabel")} hideLabel testId="name-public" maxLength={40}
+            value={publicName} placeholder={t("story.namePublicPlaceholder")}
             onSave={(name) => savePublic({ name: name || null })} />
         ) : (
-          <AboutField key="name-private" label="Your name, for people you’ve met" hideLabel testId="name-private" maxLength={80} editRef={(start) => { startName.current = start; }}
-            value={me.privateName ?? (REAL_BACKEND ? "" : me.name)} placeholder="How people you meet know you"
+          <AboutField key="name-private" label={t("story.namePrivateLabel")} hideLabel testId="name-private" maxLength={80} editRef={(start) => { startName.current = start; }}
+            value={me.privateName ?? (REAL_BACKEND ? "" : me.name)} placeholder={t("story.namePrivatePlaceholder")}
             onSave={async (name) => {
               const problem = privateNameProblem(name, !account);
               if (problem) throw new Error(problem);
@@ -160,7 +157,7 @@ export default function OwnAbout({ account, nameEditor }: Props) {
             }} />
         )}
         {account && usernameOf(me) ? (
-          <p className="own-about-username" data-component="OwnAbout">Username @{usernameOf(me)} · in Settings → Account and profile</p>
+          <p className="own-about-username" data-component="OwnAbout">{t("story.usernameLine", { username: usernameOf(me) })}</p>
         ) : null}
       </section>
 
@@ -169,14 +166,14 @@ export default function OwnAbout({ account, nameEditor }: Props) {
       <div className="own-about-group sc-profilepage panel stack" data-component="OwnAbout">
         {editingInterests ? (
           <InterestsEditor>
-            <button type="button" className="button" onClick={() => setEditingInterests(false)}>Done</button>
+            <button type="button" className="button" onClick={() => setEditingInterests(false)}>{t("common.done")}</button>
           </InterestsEditor>
         ) : (
           <>
-            <h2>Interests</h2>
+            <h2>{t("interests.title")}</h2>
             <InterestChips items={visibleInterests(me, everyone ? { own: true, publicView: true, met: false } : { own: true, publicView: false, met: true })} mine={ownMatchKeys(me)} own />
             <button type="button" className="button own-about-edit" onClick={() => setEditingInterests(true)}>
-              {(me.interests.length || me.privateInterests?.length) ? "Edit interests" : "Add interests"}
+              {(me.interests.length || me.privateInterests?.length) ? t("story.editInterests") : t("story.addInterests")}
             </button>
           </>
         )}
@@ -195,21 +192,22 @@ function DemoHomeAddress() {
   const [draft, setDraft] = useState<HomeAddress | null>(demo.me.homeAddress ? { ...demo.me.homeAddress } : null);
   const [visibility, setVisibility] = useState<HomeVisibility>(demo.me.homeAddressVisibility ?? "close_friends");
   const [saved, setSaved] = useState(false);
-  const hint = visibility === "met" ? "Visible to everyone you’ve met" : "Visible to close friends only";
+  useLanguage();
+  const hint = visibility === "met" ? t("story.addressHintMet") : t("story.addressHintClose");
   return (
-    <section className="own-about-group sc-profilepage panel stack own-address" aria-label="Home address" data-component="OwnAbout">
-      <h2>Home address</h2>
+    <section className="own-about-group sc-profilepage panel stack own-address" aria-label={t("story.addressHeading")} data-component="OwnAbout">
+      <h2>{t("story.addressHeading")}</h2>
       <HomeAddressInput value={draft} onChange={(address) => { setDraft(address); setSaved(false); }} hint={hint} />
       <fieldset className="own-address-visibility sc-profilepage">
-        <legend>Who sees it</legend>
-        {([["close_friends", "Close friends only"], ["met", "Everyone I’ve met"]] as const).map(([value, label]) => (
+        <legend>{t("story.addressWhoSees")}</legend>
+        {([["close_friends", t("story.addressCloseFriends")], ["met", t("story.addressEveryoneMet")]] as const).map(([value, label]) => (
           <label key={value}>
             <input type="radio" name="home-visibility" value={value} checked={visibility === value}
               onChange={() => { setVisibility(value); setSaved(false); }} />
             <span>{label}</span>
           </label>
         ))}
-        <p className="own-address-note">Never public and never in your share link. Shown on the map as a house.</p>
+        <p className="own-address-note">{t("story.addressNote")}</p>
       </fieldset>
       <button type="button" className="button" onClick={() => {
         if (draft) {
@@ -221,8 +219,8 @@ function DemoHomeAddress() {
         }
         saveDemo();
         setSaved(true);
-      }}>Save address</button>
-      <p className="own-about-username" role="status">{saved ? "✓ Saved" : ""}</p>
+      }}>{t("story.addressSave")}</button>
+      <p className="own-about-username" role="status">{saved ? t("story.savedCheck") : ""}</p>
     </section>
   );
 }

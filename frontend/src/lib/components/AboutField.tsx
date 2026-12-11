@@ -6,6 +6,7 @@
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { friendlyError } from "#lib/backend/errors";
+import { t } from "#lib/i18n";
 import { searchCities, type CityOption } from "#lib/places";
 import "./AboutField.css";
 
@@ -85,7 +86,7 @@ export default function AboutField({ label, icon, value, placeholder, maxLength,
     } catch (failure) {
       setStatus("");
       const message = friendlyError(failure, "");
-      setError(message || (failure instanceof Error && !/^\d{3}:|_/.test(failure.message) ? failure.message : "Couldn’t save. Try again."));
+      setError(message || (failure instanceof Error && !/^\d{3}:|_/.test(failure.message) ? failure.message : t("story.saveFailed")));
     } finally {
       saving.current = false;
     }
@@ -130,21 +131,21 @@ export default function AboutField({ label, icon, value, placeholder, maxLength,
           ) : null}
           <div className="about-field-actions" data-about-actions={id} data-component="AboutField">
             <span id={`${id}-count`} className="about-field-count" aria-live="off" data-component="AboutField">{draft.length}/{maxLength}</span>
-            <button type="button" className="about-field-cancel" onMouseDown={() => { cancelling.current = true; }} onClick={cancel} data-component="AboutField">Cancel</button>
-            <button type="button" className="about-field-save" aria-label={`Save ${label}`} disabled={status === "saving"} onClick={() => void save()} data-component="AboutField">
-              <Check /> {status === "saving" ? "Saving…" : "Save"}
+            <button type="button" className="about-field-cancel" onMouseDown={() => { cancelling.current = true; }} onClick={cancel} data-component="AboutField">{t("common.cancel")}</button>
+            <button type="button" className="about-field-save" aria-label={t("story.a11ySaveField", { label })} disabled={status === "saving"} onClick={() => void save()} data-component="AboutField">
+              <Check /> {status === "saving" ? t("story.saving") : t("common.save")}
             </button>
           </div>
         </>
       ) : (
         <button type="button" className={["about-field-value", value ? "" : "empty"].filter(Boolean).join(" ")} aria-describedby={`${id}-label`}
-          aria-label={value ? `${label}: ${value}. Edit` : `${placeholder}. ${label}`} onClick={start} data-component="AboutField">
+          aria-label={value ? t("story.a11yFieldValue", { label, value }) : t("story.a11yFieldEmpty", { placeholder: placeholder ?? "", label })} onClick={start} data-component="AboutField">
           {value || placeholder}
         </button>
       )}
       {hint && !editing ? <small className="about-field-hint" data-component="AboutField">{hint}</small> : null}
       <p className="about-field-status" role={error ? "alert" : "status"} data-component="AboutField">
-        {error ? error : status === "saved" ? <><Check /> Saved</> : null}
+        {error ? error : status === "saved" ? <><Check /> {t("story.saved")}</> : null}
       </p>
     </div>
   );

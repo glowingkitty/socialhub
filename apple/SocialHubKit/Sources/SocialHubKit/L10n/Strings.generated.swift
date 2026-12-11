@@ -1157,7 +1157,214 @@ extension L10n {
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
     }
 
+    public enum Profile {
+        /// Add a way to reach you
+        public static var a11yAddMessenger: String { L10n.string("profile.a11yAddMessenger", "Add a way to reach you") }
+        /// Copy Signal username {value}
+        public static func a11yCopySignal(value: String) -> String { L10n.format("profile.a11yCopySignal", "Copy Signal username %1$@", [L10n.Arg.string(value)]) }
+        /// Edit {name}
+        public static func a11yEditMessenger(name: String) -> String { L10n.format("profile.a11yEditMessenger", "Edit %1$@", [L10n.Arg.string(name)]) }
+        /// Hide {field} {value} from everyone
+        public static func a11yHideMessenger(field: String, value: String) -> String { L10n.format("profile.a11yHideMessenger", "Hide %1$@ %2$@ from everyone", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
+        /// Shared with people who scan your QR
+        public static var a11yMessengers: String { L10n.string("profile.a11yMessengers", "Shared with people who scan your QR") }
+        /// Open {name}
+        public static func a11yOpenMessenger(name: String) -> String { L10n.format("profile.a11yOpenMessenger", "Open %1$@", [L10n.Arg.string(name)]) }
+        /// Remove {field} {value}
+        public static func a11yRemoveMessenger(field: String, value: String) -> String { L10n.format("profile.a11yRemoveMessenger", "Remove %1$@ %2$@", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
+        /// Show {field} {value} to everyone
+        public static func a11yShowExisting(field: String, value: String) -> String { L10n.format("profile.a11yShowExisting", "Show %1$@ %2$@ to everyone", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
+        /// Everyone can see this
+        public static var everyoneCanSee: String { L10n.string("profile.everyoneCanSee", "Everyone can see this") }
+        /// {field} {value}
+        public static func linkName(field: String, value: String) -> String { L10n.format("profile.linkName", "%1$@ %2$@", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
+        /// {field} {value}, public
+        public static func linkNamePublic(field: String, value: String) -> String { L10n.format("profile.linkNamePublic", "%1$@ %2$@, public", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
+        /// {field} hidden from everyone.
+        public static func messengerHidden(field: String) -> String { L10n.format("profile.messengerHidden", "%1$@ hidden from everyone.", [L10n.Arg.string(field)]) }
+        /// {field} removed.
+        public static func messengerRemoved(field: String) -> String { L10n.format("profile.messengerRemoved", "%1$@ removed.", [L10n.Arg.string(field)]) }
+        /// Saved. People you’ve met can see it, end-to-end encrypted.
+        public static var messengerSavedPrivate: String { L10n.string("profile.messengerSavedPrivate", "Saved. People you’ve met can see it, end-to-end encrypted.") }
+        /// Saved. Everyone can see it on your public profile.
+        public static var messengerSavedPublic: String { L10n.string("profile.messengerSavedPublic", "Saved. Everyone can see it on your public profile.") }
+        /// Type
+        public static var messengerType: String { L10n.string("profile.messengerType", "Type") }
+        /// Add how people you’ve met can reach you.
+        public static var messengersEmptyMet: String { L10n.string("profile.messengersEmptyMet", "Add how people you’ve met can reach you.") }
+        /// Add a link everyone can see on your public profile.
+        public static var messengersEmptyPublic: String { L10n.string("profile.messengersEmptyPublic", "Add a link everyone can see on your public profile.") }
+        /// Ways to reach me
+        public static var messengersHeading: String { L10n.string("profile.messengersHeading", "Ways to reach me") }
+        /// · everyone can find you by it; it can’t be changed.
+        public static var settingsUsernameNote: String { L10n.string("profile.settingsUsernameNote", "· everyone can find you by it; it can’t be changed.") }
+        /// Or show one you already have
+        public static var showExisting: String { L10n.string("profile.showExisting", "Or show one you already have") }
+        /// Signal username copied.
+        public static var signalCopied: String { L10n.string("profile.signalCopied", "Signal username copied.") }
+        /// Couldn’t copy the Signal username.
+        public static var signalCopyFailed: String { L10n.string("profile.signalCopyFailed", "Couldn’t copy the Signal username.") }
+    }
+
     public enum Story {
+        /// Add to your story
+        public static var a11yAddToStory: String { L10n.string("story.a11yAddToStory", "Add to your story") }
+        /// Your answer to {prompt}
+        public static func a11yAnswerTo(prompt: String) -> String { L10n.format("story.a11yAnswerTo", "Your answer to %1$@", [L10n.Arg.string(prompt)]) }
+        /// Who sees this version
+        public static var a11yAudienceSwitch: String { L10n.string("story.a11yAudienceSwitch", "Who sees this version") }
+        /// {count, number} of {max, number} characters
+        public static func a11yCharCount(count: Int, max: Int) -> String { L10n.format("story.a11yCharCount", "%1$lld of %2$lld characters", [L10n.Arg.int(count), L10n.Arg.int(max)]) }
+        /// City suggestions
+        public static var a11yCitySuggestions: String { L10n.string("story.a11yCitySuggestions", "City suggestions") }
+        /// Delete {title}
+        public static func a11yDelete(title: String) -> String { L10n.format("story.a11yDelete", "Delete %1$@", [L10n.Arg.string(title)]) }
+        /// Drag to reorder {title}
+        public static func a11yDrag(title: String) -> String { L10n.format("story.a11yDrag", "Drag to reorder %1$@", [L10n.Arg.string(title)]) }
+        /// Edit {title}
+        public static func a11yEdit(title: String) -> String { L10n.format("story.a11yEdit", "Edit %1$@", [L10n.Arg.string(title)]) }
+        /// {placeholder}. {label}
+        public static func a11yFieldEmpty(placeholder: String, label: String) -> String { L10n.format("story.a11yFieldEmpty", "%1$@. %2$@", [L10n.Arg.string(placeholder), L10n.Arg.string(label)]) }
+        /// {label}: saved
+        public static func a11yFieldSaved(label: String) -> String { L10n.format("story.a11yFieldSaved", "%1$@: saved", [L10n.Arg.string(label)]) }
+        /// {label}: {value}. Edit
+        public static func a11yFieldValue(label: String, value: String) -> String { L10n.format("story.a11yFieldValue", "%1$@: %2$@. Edit", [L10n.Arg.string(label), L10n.Arg.string(value)]) }
+        /// Move down {title}
+        public static func a11yMoveDown(title: String) -> String { L10n.format("story.a11yMoveDown", "Move down %1$@", [L10n.Arg.string(title)]) }
+        /// Move up {title}
+        public static func a11yMoveUp(title: String) -> String { L10n.format("story.a11yMoveUp", "Move up %1$@", [L10n.Arg.string(title)]) }
+        /// Open photo post
+        public static var a11yOpenPhotoPost: String { L10n.string("story.a11yOpenPhotoPost", "Open photo post") }
+        /// Open photo post: {text}
+        public static func a11yOpenPhotoPostText(text: String) -> String { L10n.format("story.a11yOpenPhotoPostText", "Open photo post: %1$@", [L10n.Arg.string(text)]) }
+        /// Open project {title}
+        public static func a11yOpenProject(title: String) -> String { L10n.format("story.a11yOpenProject", "Open project %1$@", [L10n.Arg.string(title)]) }
+        /// Photo post
+        public static var a11yPhotoPost: String { L10n.string("story.a11yPhotoPost", "Photo post") }
+        /// Photo post: {text}
+        public static func a11yPhotoPostText(text: String) -> String { L10n.format("story.a11yPhotoPostText", "Photo post: %1$@", [L10n.Arg.string(text)]) }
+        /// Save {label}
+        public static func a11ySaveField(label: String) -> String { L10n.format("story.a11ySaveField", "Save %1$@", [L10n.Arg.string(label)]) }
+        /// Your photo posts
+        public static var a11yYourPhotoPosts: String { L10n.string("story.a11yYourPhotoPosts", "Your photo posts") }
+        /// Your projects
+        public static var a11yYourProjects: String { L10n.string("story.a11yYourProjects", "Your projects") }
+        /// A little about me
+        public static var aboutHeading: String { L10n.string("story.aboutHeading", "A little about me") }
+        /// A little about me, for people you’ve met
+        public static var aboutPrivateLabel: String { L10n.string("story.aboutPrivateLabel", "A little about me, for people you’ve met") }
+        /// Write something about yourself
+        public static var aboutPrivatePlaceholder: String { L10n.string("story.aboutPrivatePlaceholder", "Write something about yourself") }
+        /// A little about me, for everyone
+        public static var aboutPublicLabel: String { L10n.string("story.aboutPublicLabel", "A little about me, for everyone") }
+        /// Write something for everyone
+        public static var aboutPublicPlaceholder: String { L10n.string("story.aboutPublicPlaceholder", "Write something for everyone") }
+        /// Add interests
+        public static var addInterests: String { L10n.string("story.addInterests", "Add interests") }
+        /// + Photos
+        public static var addPhotos: String { L10n.string("story.addPhotos", "+ Photos") }
+        /// + Project
+        public static var addProject: String { L10n.string("story.addProject", "+ Project") }
+        /// + Prompt
+        public static var addPrompt: String { L10n.string("story.addPrompt", "+ Prompt") }
+        /// Close friends only
+        public static var addressCloseFriends: String { L10n.string("story.addressCloseFriends", "Close friends only") }
+        /// Everyone I’ve met
+        public static var addressEveryoneMet: String { L10n.string("story.addressEveryoneMet", "Everyone I’ve met") }
+        /// Home address
+        public static var addressHeading: String { L10n.string("story.addressHeading", "Home address") }
+        /// Visible to close friends only
+        public static var addressHintClose: String { L10n.string("story.addressHintClose", "Visible to close friends only") }
+        /// Visible to everyone you’ve met
+        public static var addressHintMet: String { L10n.string("story.addressHintMet", "Visible to everyone you’ve met") }
+        /// Never public and never in your share link. Shown on the map as a house.
+        public static var addressNote: String { L10n.string("story.addressNote", "Never public and never in your share link. Shown on the map as a house.") }
+        /// Save address
+        public static var addressSave: String { L10n.string("story.addressSave", "Save address") }
+        /// Who sees it
+        public static var addressWhoSees: String { L10n.string("story.addressWhoSees", "Who sees it") }
+        /// Your answer
+        public static var answerPlaceholder: String { L10n.string("story.answerPlaceholder", "Your answer") }
+        /// Everyone
+        public static var audienceEveryone: String { L10n.string("story.audienceEveryone", "Everyone") }
+        /// People you’ve met
+        public static var audienceMet: String { L10n.string("story.audienceMet", "People you’ve met") }
+        /// End-to-end encrypted. Only people you meet can read it.
+        public static var audienceNoteGuest: String { L10n.string("story.audienceNoteGuest", "End-to-end encrypted. Only people you meet can read it.") }
+        /// End-to-end encrypted. Only people you’ve met can read it.
+        public static var audienceNoteMet: String { L10n.string("story.audienceNoteMet", "End-to-end encrypted. Only people you’ve met can read it.") }
+        /// Shown on your public profile. Checked against the community guidelines.
+        public static var audienceNotePublic: String { L10n.string("story.audienceNotePublic", "Shown on your public profile. Checked against the community guidelines.") }
+        /// Change
+        public static var change: String { L10n.string("story.change", "Change") }
+        /// Home city
+        public static var cityHeading: String { L10n.string("story.cityHeading", "Home city") }
+        /// Home city, for people you’ve met
+        public static var cityPrivateLabel: String { L10n.string("story.cityPrivateLabel", "Home city, for people you’ve met") }
+        /// Add your home city
+        public static var cityPrivatePlaceholder: String { L10n.string("story.cityPrivatePlaceholder", "Add your home city") }
+        /// Home city, for everyone
+        public static var cityPublicLabel: String { L10n.string("story.cityPublicLabel", "Home city, for everyone") }
+        /// Add a public city (only the city, never your address)
+        public static var cityPublicPlaceholder: String { L10n.string("story.cityPublicPlaceholder", "Add a public city (only the city, never your address)") }
+        /// Add a public city
+        public static var cityPublicPlaceholderShort: String { L10n.string("story.cityPublicPlaceholderShort", "Add a public city") }
+        /// Drag to reorder (or use ↑ ↓)
+        public static var dragTitle: String { L10n.string("story.dragTitle", "Drag to reorder (or use ↑ ↓)") }
+        /// Edit interests
+        public static var editInterests: String { L10n.string("story.editInterests", "Edit interests") }
+        /// {name} hasn’t written anything yet.
+        public static func emptyOther(name: String) -> String { L10n.format("story.emptyOther", "%1$@ hasn’t written anything yet.", [L10n.Arg.string(name)]) }
+        /// Nothing here yet.
+        public static var emptyOwn: String { L10n.string("story.emptyOwn", "Nothing here yet.") }
+        /// Everyone can see this card
+        public static var everyoneCanSeeCard: String { L10n.string("story.everyoneCanSeeCard", "Everyone can see this card") }
+        /// Add photos
+        public static var formAddPhotos: String { L10n.string("story.formAddPhotos", "Add photos") }
+        /// Add a prompt
+        public static var formAddPrompt: String { L10n.string("story.formAddPrompt", "Add a prompt") }
+        /// Link a project
+        public static var formLinkProject: String { L10n.string("story.formLinkProject", "Link a project") }
+        /// From {city}
+        public static func fromCity(city: String) -> String { L10n.format("story.fromCity", "From %1$@", [L10n.Arg.string(city)]) }
+        /// From {city}, {country}
+        public static func fromCityCountry(city: String, country: String) -> String { L10n.format("story.fromCityCountry", "From %1$@, %2$@", [L10n.Arg.string(city), L10n.Arg.string(country)]) }
+        /// {count, plural, one {# photo} other {# photos}}
+        public static func itemPhotos(count: Int) -> String { L10n.plural("story.itemPhotos", count: count, english: L10n.Forms(one: "%1$lld photo", other: "%1$lld photos"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Project {title}
+        public static func itemProject(title: String) -> String { L10n.format("story.itemProject", "Project %1$@", [L10n.Arg.string(title)]) }
+        /// Project
+        public static var itemProjectUntitled: String { L10n.string("story.itemProjectUntitled", "Project") }
+        /// Loading your photos…
+        public static var loadingPhotos: String { L10n.string("story.loadingPhotos", "Loading your photos…") }
+        /// Loading your projects…
+        public static var loadingProjects: String { L10n.string("story.loadingProjects", "Loading your projects…") }
+        /// Your name
+        public static var nameHeading: String { L10n.string("story.nameHeading", "Your name") }
+        /// Your name, for people you’ve met
+        public static var namePrivateLabel: String { L10n.string("story.namePrivateLabel", "Your name, for people you’ve met") }
+        /// How people you meet know you
+        public static var namePrivatePlaceholder: String { L10n.string("story.namePrivatePlaceholder", "How people you meet know you") }
+        /// Your name, for everyone
+        public static var namePublicLabel: String { L10n.string("story.namePublicLabel", "Your name, for everyone") }
+        /// Public display name (else your username)
+        public static var namePublicPlaceholder: String { L10n.string("story.namePublicPlaceholder", "Public display name (else your username)") }
+        /// Post a photo first, then pick it here.
+        public static var noPhotos: String { L10n.string("story.noPhotos", "Post a photo first, then pick it here.") }
+        /// You aren’t part of any project yet. Create one in the Projects tab.
+        public static var noProjects: String { L10n.string("story.noProjects", "You aren’t part of any project yet. Create one in the Projects tab.") }
+        /// These photos aren’t available any more.
+        public static var photosGone: String { L10n.string("story.photosGone", "These photos aren’t available any more.") }
+        /// Pick up to {max, number} of your photo posts ({count, number}/{max, number})
+        public static func photosPick(max: Int, count: Int) -> String { L10n.format("story.photosPick", "Pick up to %1$lld of your photo posts (%2$lld/%1$lld)", [L10n.Arg.int(max), L10n.Arg.int(count)]) }
+        /// Pick a starting phrase
+        public static var pickPrompt: String { L10n.string("story.pickPrompt", "Pick a starting phrase") }
+        /// Post
+        public static var postSheetLabel: String { L10n.string("story.postSheetLabel", "Post") }
+        /// This project isn’t available any more.
+        public static var projectGone: String { L10n.string("story.projectGone", "This project isn’t available any more.") }
+        /// A project I’m part of
+        public static var projectLabel: String { L10n.string("story.projectLabel", "A project I’m part of") }
         /// I’m always up for…
         public static var promptAlwaysUpFor: String { L10n.string("story.promptAlwaysUpFor", "I’m always up for…") }
         /// Ask me about…
@@ -1230,5 +1437,29 @@ extension L10n {
         public static var promptWantToTry: String { L10n.string("story.promptWantToTry", "Something I’ve never tried but want to…") }
         /// Where I grew up…
         public static var promptWhereIGrewUp: String { L10n.string("story.promptWhereIGrewUp", "Where I grew up…") }
+        /// Couldn’t save. Try again.
+        public static var saveFailed: String { L10n.string("story.saveFailed", "Couldn’t save. Try again.") }
+        /// Saved
+        public static var saved: String { L10n.string("story.saved", "Saved") }
+        /// ✓ Saved
+        public static var savedCheck: String { L10n.string("story.savedCheck", "✓ Saved") }
+        /// Saving…
+        public static var saving: String { L10n.string("story.saving", "Saving…") }
+        /// Your story has {count, number} items, the most it can hold.
+        public static func storyFull(count: Int) -> String { L10n.format("story.storyFull", "Your story has %1$lld items, the most it can hold.", [L10n.Arg.int(count)]) }
+        /// My story
+        public static var storyHeading: String { L10n.string("story.storyHeading", "My story") }
+        /// A few cards about you: answer a prompt, link a project or show some of your photos. Drag to put them in order.
+        public static var storyHint: String { L10n.string("story.storyHint", "A few cards about you: answer a prompt, link a project or show some of your photos. Drag to put them in order.") }
+        /// Username @{username} · in Settings → Account and profile
+        public static func usernameLine(username: String) -> String { L10n.format("story.usernameLine", "Username @%1$@ · in Settings → Account and profile", [L10n.Arg.string(username)]) }
+        /// End-to-end encrypted. Only people you’ve met can see it.
+        public static var visibilityMet: String { L10n.string("story.visibilityMet", "End-to-end encrypted. Only people you’ve met can see it.") }
+        /// On your public profile. Only public projects and posts can be shown to everyone.
+        public static var visibilityPublicOther: String { L10n.string("story.visibilityPublicOther", "On your public profile. Only public projects and posts can be shown to everyone.") }
+        /// On your public profile. Checked against the community guidelines before it’s saved.
+        public static var visibilityPublicPrompt: String { L10n.string("story.visibilityPublicPrompt", "On your public profile. Checked against the community guidelines before it’s saved.") }
+        /// Who can see this
+        public static var whoCanSee: String { L10n.string("story.whoCanSee", "Who can see this") }
     }
 }
