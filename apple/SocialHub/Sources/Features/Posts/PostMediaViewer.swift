@@ -33,6 +33,7 @@ struct PostMediaViewer: View {
     var onPost: ((String) -> Void)? = nil
     /// Composer attachments that are not posted yet (web `DraftViewerMedia`).
     var draft: DraftViewerMedia? = nil
+    var openingAttachment = 0
     /// Past the last post the viewer closes (eased) and the list shows what follows (web `onEnd`).
     var closesPastEnd = false
     /// Closing (not by the author or "View post"): the post last viewed, and whether it closed
@@ -160,7 +161,7 @@ struct PostMediaViewer: View {
             return .handled
         }
         .onAppear {
-            if let draft { attachmentIndex = min(max(0, draft.index), max(0, draft.items.count - 1)) }
+            attachmentIndex = min(max(0, draft?.index ?? openingAttachment), max(0, attachmentCount(post) - 1))
             loadMedia()
             DispatchQueue.main.async {
                 keyboardFocused = true
@@ -784,7 +785,7 @@ struct PostMediaViewer: View {
             if let draft {
                 draftRow(draft)
             } else {
-                if !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if !SharedPostLink.gatheringReferences(in: item.text).text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     caption(item, height: height)
                 }
                 if let document = local?.document {
@@ -928,7 +929,7 @@ struct PostMediaViewer: View {
 
     @ViewBuilder
     private func caption(_ item: Post, height: CGFloat) -> some View {
-        let text = SearchHighlight.text(item.text, query: query, theme: theme)
+        let text = SearchHighlight.text(SharedPostLink.gatheringReferences(in: item.text).text, query: query, theme: theme)
         let toggle = PostViewerCaption.showsToggle(truncated: captionCut[item.id] ?? false, captionOpen: captionOpen,
                                                    commentsOpen: commentsOpen, commentsClosing: commentsClosing)
         if captionOpen {

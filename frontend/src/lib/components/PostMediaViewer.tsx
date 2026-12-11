@@ -1,3 +1,4 @@
+import { postGatherings } from "#lib/post-gatherings";
 import { savePostFile } from "#lib/post-download";
 import { formatBytes } from "#lib/chat-files";
 import DummyLabel from "./DummyLabel";
@@ -53,6 +54,7 @@ export interface DraftViewerMedia {
 interface Props {
   dummy?: boolean;
   draft?: DraftViewerMedia;
+  initialAttachment?: number;
   post: Post;
   author?: Person;
   guestPublic?: boolean;
@@ -102,7 +104,7 @@ export default function PostMediaViewer(props: Props) {
   const direction = useRef(0);
   const scroll = useRef({ time: -Infinity, delta: 0, used: false }).current;
   const opener = useRef(document.activeElement);
-  const [selection, select] = useState({ postId: props.post.id, index: props.draft?.index ?? 0 });
+  const [selection, select] = useState({ postId: props.post.id, index: props.draft?.index ?? props.initialAttachment ?? 0 });
   // Hidden controls stay hidden while moving to the next or previous item, until a tap shows them.
   const [chromeHidden, setChromeHidden] = useState(false);
   const attachments = props.draft?.items ?? postMedia(props.post);
@@ -207,7 +209,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   const clip = attachment?.kind === "video" ? attachment.source || undefined : post.video && !videoOff(post.video) ? post.video : undefined;
   // The full photo or the video loads only now; the feed size stays underneath until it is ready.
   useEffect(() => { if (attachment && !draft) void loadFullMedia(post.id); }, [post.id, attachment, draft]);
-  const caption = post.text.trim();
+  const caption = postGatherings(post.text).text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
   const [panel, setPanel] = useState<"comments" | "share" | null>(null);

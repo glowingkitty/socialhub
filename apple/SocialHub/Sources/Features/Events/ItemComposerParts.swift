@@ -17,6 +17,7 @@ struct ItemComposerCard<Content: View>: View {
     let label: String
     let identifier: String
     let close: () -> Void
+    var bottomSheet = false
     @ViewBuilder let content: () -> Content
     @State private var shown = false
 
@@ -46,9 +47,10 @@ struct ItemComposerCard<Content: View>: View {
                     }
                     .shadow(color: .black.opacity(0.2), radius: 40, x: 0, y: 25)
                     .frame(maxWidth: 560)
-                    .padding(14)
+                    .padding(bottomSheet ? 0 : 14)
                     .frame(maxWidth: .infinity)
             }
+            .defaultScrollAnchor(bottomSheet ? .bottom : .top, for: .alignment)
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .opacity(shown ? 1 : 0)

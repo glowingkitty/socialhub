@@ -8,7 +8,7 @@ const chips = (page: Page) => page.locator('.interest-chip-row').first();
 
 async function openFilter(page: Page, section: string) {
   await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
-  return page.getByRole('dialog', { name: `Filter ${section}`, exact: true });
+  return page.getByRole('dialog', { name: `Filter ${section === 'spaces' ? 'communities' : section}`, exact: true });
 }
 
 test('own profile: pick by synonym, add own tags (checked, at most five), save as public or private', async ({ page }) => {
@@ -146,20 +146,16 @@ test('Events and Spaces carry interest tags and filter by them, with the count b
   await expect(page.getByRole('button', { name: 'View The Open Studio', exact: true })).toHaveCount(0);
 });
 
-test('creating an event with interest tags: curated only, at most five, then filterable', async ({ page }) => {
+test('creating an event suggests shared tags that can filter events', async ({ page }) => {
   await page.goto('/#events');
   await page.getByRole('button', { name: 'Add event', exact: true }).first().click();
   const form = page.getByRole('form', { name: 'Create event' });
   await form.getByLabel('Event name').fill('Bouldering meetup');
+  await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await form.getByLabel('Address', { exact: true }).fill('Ostbahnhof, Berlin');
-  const group = form.getByRole('group', { name: 'Interests (optional)' });
-  const search = group.getByRole('searchbox', { name: 'Search interests' });
-  await search.fill('bouldering');
-  await group.getByRole('button', { name: /^Climbing matches “bouldering”/ }).click();
-  // Events take curated interests only: no own tags.
-  await search.fill('Sourdough baking');
-  await expect(group.getByRole('button', { name: /as your own tag/ })).toHaveCount(0);
-  await expect(group.getByText('1 of 5 interests')).toBeVisible();
+  const group = form.getByRole('group', { name: 'Tags' });
+  await expect(group.getByRole('button', { name: 'Remove tag Climbing' })).toBeVisible();
+  await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await form.getByRole('button', { name: 'Create event', exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Event details', exact: true }).locator('.interest-chip-row li')).toHaveText([/^Climbing/]);

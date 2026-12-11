@@ -41,10 +41,10 @@ const encodePanel = (panel: Panel) => panel.kind === "share" ? "share" : `${pane
  */
 type HistoryState = { appDepth?: number; backLabel?: string };
 const SECTION_LABELS: Record<string, string> = {
-  people: "People", posts: "Posts", events: "Events", spaces: "Spaces", chats: "Chats", add_contact: "Add contact", profile: "Profile",
+  people: "People", posts: "Posts", events: "Events", spaces: "Communities", chats: "Chats", add_contact: "Add contact", profile: "Profile",
 };
 const KIND_LABELS: Record<Panel["kind"], string> = {
-  share: "Share", profile: "Profile", event: "Event", space: "Space", chat: "Chat", contact: "Contact", post: "Post", project: "Projects",
+  share: "Share", profile: "Profile", event: "Event", space: "Community", chat: "Chat", contact: "Contact", post: "Post", project: "Projects",
 };
 let nameOf: (panel: Panel) => string | undefined = () => undefined;
 /** The shell names people (and anything else it knows) for back labels. */

@@ -1,3 +1,5 @@
+import { communityPlaceId } from "#lib/community-places";
+import { congressEvents } from "#lib/conference-schedule";
 import ConnectionScanSheet from "./ConnectionScanSheet";
 import { sectionHasItems } from "#lib/section-items";
 import InterestPicker from "./InterestPicker";
@@ -175,6 +177,7 @@ export default function AppShell({
     newHours: "",
     newInterests: [] as OwnInterest[],
     savingNew: false,
+    newMeetingPlaces: "",
     newLocation: REAL_BACKEND ? "" : "xHain Hack & Makespace",
     desktop: true,
     chromeHidden: false,
@@ -280,7 +283,7 @@ export default function AppShell({
   const selectedPanel = panels.selected;
   const guestSampleProfile = selectedPanel?.kind === "profile" &&
     (samplePeople.some(({ id }) => id === selectedPanel.id) || isPopulationPersonId(selectedPanel.id));
-  const guestSampleEvent = selectedPanel?.kind === "event" && sampleEvents.some(({ id }) => id === selectedPanel.id);
+  const guestSampleEvent = selectedPanel?.kind === "event" && [...sampleEvents, ...congressEvents].some(({ id }) => id === selectedPanel.id);
   const guestSampleSpace = selectedPanel?.kind === "space" && sampleSpaces.some(({ id }) => id === selectedPanel.id);
   const guestPublicEvent = REAL_BACKEND && selectedPanel?.kind === "event" &&
     demo.events.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
@@ -310,7 +313,7 @@ export default function AppShell({
     : parentRoute?.startsWith("profile:")
       ? personById(parentRoute.slice("profile:".length)).name
       : section === "profile" ? "Profile" : undefined);
-  const sectionBackLabel = section[0].toUpperCase() + section.slice(1);
+  const sectionBackLabel = section === "spaces" ? "Communities" : section[0].toUpperCase() + section.slice(1);
   const contactPanel =
     panel?.kind === "contact"
       ? demo.contacts.find((contact) => contact.id === panel.id)
@@ -628,6 +631,7 @@ export default function AppShell({
   function saveNew(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!state.newTitle.trim()) return;
+    const meetingPlaces = [...new Set(state.newMeetingPlaces.split("\n").map((address) => address.trim()).filter(Boolean))].slice(0, 9);
     if (REAL_BACKEND) {
       if (state.savingNew) return;
       const data = backend();
@@ -636,17 +640,18 @@ export default function AppShell({
       const description = state.newDescription.trim();
       const interests = state.newInterests.map((item) => item.key);
       const create = async () => {
-        await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests });
+        await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests, meeting_places: meetingPlaces.map((address) => ({ address })) });
         state.adding = false;
         state.newTitle = "";
         state.newDescription = "";
         state.newLocation = "";
+        state.newMeetingPlaces = "";
         state.newExternalUrl = "";
         state.newCity = "";
         state.newCategory = "";
         state.newHours = "";
         state.newInterests = [];
-        notify(isEvent ? "Event added." : "Space added.");
+        notify(isEvent ? "Event added." : "Community added.");
       };
       state.savingNew = true;
       void create().catch((error: Error) => notify(error.message)).finally(() => { state.savingNew = false; });
@@ -681,6 +686,9 @@ export default function AppShell({
         hostId: demo.me.id,
         title: state.newTitle.trim(),
         address: state.newLocation,
+        meetingPlaces: [...new Set([state.newLocation.trim(), ...meetingPlaces])].filter(Boolean).map((address) => ({
+          id: communityPlaceId(address, state.newCity.trim()), address, city: state.newCity.trim() || undefined,
+        })),
         visitors: [],
         interests: state.newInterests.map((item) => item.key),
         description:
@@ -692,10 +700,11 @@ export default function AppShell({
     state.adding = false;
     state.newTitle = "";
     state.newInterests = [];
+    state.newMeetingPlaces = "";
     notify(
       section === "events"
         ? "Your event has been added to the demo."
-        : "Your space has been added to the demo.",
+        : "Your community has been added to the demo.",
     );
   }
 
@@ -1254,7 +1263,7 @@ export default function AppShell({
               : section === "events"
                 ? "Add event"
                 : section === "spaces"
-                  ? "Add space"
+                  ? "Add community"
                   : section === "chats"
                     ? "Start a new chat"
                     : "Add contact"
@@ -1461,7 +1470,7 @@ export default function AppShell({
       {state.adding ? (
         <>
           <Modal
-            aria-label={section === "events" ? "Add event" : "Add space"}
+            aria-label={section === "events" ? "Add event" : "Add community"}
             onClose={() => (state.adding = false)}
             className={["sc-appshell", "modal"].filter(Boolean).join(" ")}
           >
@@ -1482,7 +1491,7 @@ export default function AppShell({
               className={["sc-appshell", "form-grid"].filter(Boolean).join(" ")}
             >
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {section === "events" ? "Event name" : "Space name"}
+                {section === "events" ? "Event name" : "Community name"}
                 <input
                   required
                   maxLength={120}
@@ -1507,6 +1516,12 @@ export default function AppShell({
                 />
               </label>
               ) : null}
+              {section === "spaces" && (
+                <label>Other meeting places (optional)
+                  <textarea rows={2} placeholder="One address per line" maxLength={2700} value={state.newMeetingPlaces}
+                    onChange={(event) => { state.newMeetingPlaces = event.currentTarget.value; }} />
+                </label>
+              )}
               {section === "events" ? (
                 <>
                   <label className={["sc-appshell"].filter(Boolean).join(" ")}>
@@ -1562,7 +1577,7 @@ export default function AppShell({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {section === "events" ? "Add event" : "Add space"}
+                {section === "events" ? "Add event" : "Add community"}
               </button>
               <small className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {REAL_BACKEND ? "Visible to signed-in users." : "Added only to this browser demo."}

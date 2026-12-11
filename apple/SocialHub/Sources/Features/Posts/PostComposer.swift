@@ -172,11 +172,33 @@ struct PostComposer: View {
         Binding(get: { picker == .audience }, set: { if !$0 && picker == .audience { composer.picker = nil } })
     }
 
+    @State private var choosingProject = false
+    private var postMentions: some View {
+        Group {
+            if textFocused,
+               let match = ChatMentions.query(in: composer.text, picked: composer.pickedMentions.map(\.name)) {
+                let rows = ChatMentions.candidates(match.query, spaces: model.catalogSpaces, events: model.catalogEvents,
+                                                   projects: model.projects(of: "me"), meId: model.state.me.id)
+                MentionPicker(query: match.query, spaces: rows.spaces, events: rows.events, active: 0) { candidate in
+                    composer.pickedMentions.append(candidate.mention)
+                    composer.text = ChatMentions.insert(candidate.mention.name, prefix: match.prefix)
+                }
+            }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !composer.restriction.isEmpty { restrictionNotice }
             if composer.restored { restoredRow }
             textArea
+            postMentions
+            if let project = composer.projectReference {
+                ItemButton(title: "\(project.name) ×", identifier: "post-remove-project") {
+                    composer.projectReference = nil
+                }
+                .disabled(composer.locked)
+            }
             if composer.textFlagged, let flag = composer.flaggedText {
                 flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
             }
@@ -186,6 +208,16 @@ struct PostComposer: View {
                          identifier: "post-media-flag")
             }
             toolRow
+            if choosingProject {
+                let projects = model.projects(of: "me")
+                if projects.isEmpty { ItemHint(text: "No projects yet.") }
+                ForEach(projects) { project in
+                    ItemButton(title: project.title, identifier: "post-project-\(project.id)") {
+                        composer.projectReference = ChatMention(kind: .project, id: project.id, name: project.title)
+                        choosingProject = false
+                    }
+                }
+            }
             if chooseAttachment {
                 HStack(spacing: 8) {
                     Button("Photos and videos") {
@@ -683,6 +715,14 @@ struct PostComposer: View {
                 .disabled(composer.working || composer.suspended || composer.media.count >= PostMediaLimits.maxImages || composer.media.contains(where: \.isVideo))
                 .accessibilityLabel("Add a sketch")
                 .accessibilityIdentifier("post-add-sketch")
+            Button {
+                choosingProject.toggle()
+                if choosingProject { model.loadProjects(of: "me") }
+            } label: { chip(project: true, active: composer.projectReference != nil || choosingProject) }
+                .buttonStyle(.pressable)
+                .disabled(composer.locked)
+                .accessibilityLabel("Reference a project")
+                .accessibilityIdentifier("post-projects")
             Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
                 .buttonStyle(.pressable)
                 .disabled(composer.locked)
@@ -766,9 +806,10 @@ struct PostComposer: View {
         }
     }
 
-    private func chip(icon: String? = nil, audience: AudienceKind? = nil, title: String? = nil, active: Bool = false) -> some View {
+    private func chip(icon: String? = nil, project: Bool = false, audience: AudienceKind? = nil, title: String? = nil, active: Bool = false) -> some View {
         HStack(spacing: 6) {
             if let icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)) }
+            if project { ProjectRocketGlyph() }
             if let audience { AudienceIconView(kind: audience) }
             if let title { Text(title).font(.lexend(13)).lineLimit(1).fixedSize() }
         }

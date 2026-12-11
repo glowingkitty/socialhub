@@ -453,6 +453,7 @@ public enum ItemViews {
         item.moderationReason = item.status == nil ? nil : view["moderation"]["reason"].text
         item.interests = body.interests ?? []
         item.live = true
+        item.parentEventId = body.parentEventId
         return item
     }
 
@@ -566,6 +567,7 @@ public enum ItemFixtures {
         item.cover = cover ?? (keepCover ? existing?.cover : nil)
         item.interests = body.interests ?? []
         if let index { state.events[index] = item } else { state.events.insert(item, at: 0) }
+        item.parentEventId = body.parentEventId
         return item.id
     }
 

@@ -237,7 +237,7 @@ export default function App() {
     if (legal) document.title = `${LEGAL_TITLE[legal]} · SocialHub`;
     else if (removalPage(page.url.pathname)) document.title = "Request removal of content · SocialHub";
     else if (!page.url.pathname.startsWith("/dev/"))
-      document.title = `${section[0].toUpperCase() + section.slice(1).replace("_", " ")} · MySocialHub demo`;
+      document.title = `${section === "spaces" ? "Communities" : section[0].toUpperCase() + section.slice(1).replace("_", " ")} · MySocialHub demo`;
   }, [section, page.url.pathname]);
   let content: ReactNode;
   const legalDoc = legalDocFromPath(page.url.pathname);

@@ -68,18 +68,28 @@ export interface SignupQuestion { id: string; text: string; required: boolean }
 export interface EventSignup { approval?: boolean; questions?: SignupQuestion[] }
 /** The body of an event as the core stores it (encrypted for private audiences). A place only
  * attendees see comes back as `{visibility: "attendees", hidden: true, area}` for everyone else. */
-export interface EventBody { title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number; visibility?: AddressVisibility; hidden?: boolean; area?: EventArea }; online?: { url: string }; external?: { url: string }; interests?: string[]; signup?: EventSignup; }
+export interface EventBody { parent_event_id?: string; title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number; visibility?: AddressVisibility; hidden?: boolean; area?: EventArea }; online?: { url: string }; external?: { url: string }; interests?: string[]; signup?: EventSignup; }
 /** A community listing's source; open-directory listings also name the licence and every
  * contributing source (docs/reports/community-spaces-europe.md). */
 export interface ListingSource { name: string; url: string; licence?: string; sources?: { name: string; url: string; licence: string }[]; }
-export interface EventItem { live?: boolean; /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; listingSource?: ListingSource; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
+export interface EventItem { parentEventId?: string; live?: boolean; /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; listingSource?: ListingSource; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
   /** Real or composed events (not the sample fixtures): the stored body, for detail and editing. */
   body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number;
   /** The address is shown only to people who signed up and this reader doesn't see it: the map shows `area` instead. */
   addressHidden?: boolean; area?: { latitude: number; longitude: number; radiusM: number };
   /** Cover media kind (the cover itself is in the post media store under the event id). */
   cover?: 'image' | 'video'; ai?: boolean; status?: PostStatus; moderationReason?: string; interests?: string[]; }
+export interface CommunityPlace {
+  id: string;
+  address: string;
+  city?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
 export interface SpaceItem {
+  meetingPlaces?: CommunityPlace[];
+
   listingSource?: ListingSource;
   /** The official website of a community listing. */ website?: string;
   live?: boolean; /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; /** Curated interest ids (lib/interests.ts). */ interests?: string[]; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
@@ -161,7 +171,7 @@ export type MessageAction =
  * A space or event named in a chat message with "@" (docs/specs/chat-mentions.md): a snapshot
  * taken when it was sent, carried only inside the encrypted message.
  */
-export interface MessageMention { kind: "space" | "event"; id: string; name: string; /** Events: ISO start. */ startsAt?: string; /** Spaces: city or district; events: the venue. */ area?: string; }
+export interface MessageMention { kind: "space" | "event" | "project"; id: string; name: string; /** Events: ISO start. */ startsAt?: string; /** Spaces: city or district; events: the venue. */ area?: string; }
 export interface Message { /** Spaces and events named with "@". */ mentions?: MessageMention[]; id: string; /** The first message of an accepted message request (docs/specs/message-requests.md). */ messageRequest?: boolean; sequence?: number; replyTo?: string; linkPreview?: LinkPreview; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** A call's transcript sections (shown instead of the text). */ callTranscript?: CallTranscriptRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; /** Disappearing messages (docs/specs/disappearing-messages.md): when this message vanishes on every device (ISO). */ expiresAt?: string; }
 /**
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
@@ -262,7 +272,7 @@ export interface Project {
   status?: PostStatus;
   moderationReason?: string;
 }
-export interface ProjectBody { title: string; text: string; links?: { url: string; label?: string }[]; interests?: string[]; }
+export interface ProjectBody { starts_at?: string; location?: string; title: string; text: string; links?: { url: string; label?: string }[]; interests?: string[]; }
 
 export type ContactPlatform = 'instagram' | 'whatsapp' | 'signal' | 'telegram' | 'linkedin' | 'tiktok' | 'bluesky' | 'mastodon' | 'link' | 'text';
 /** How an account was added; `shared` = the person shared it in their encrypted private profile (QR scan). */

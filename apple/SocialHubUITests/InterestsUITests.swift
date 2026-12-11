@@ -239,19 +239,13 @@ final class InterestsUITests: SocialHubUITestCase {
         app.buttons["add-fab"].tap()
         waitFor(any(app, "event-composer"))
         typeText(into: app.textFields["event-title"], "Bouldering meetup")
-        typeText(into: app.textFields["event-address"], "Ostbahnhof, Berlin")
-        let field = app.textFields["interest-search"]
-        for _ in 0..<8 where !(field.exists && field.isHittable) { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
-        search(app, "bouldering")
-        let climbing = app.buttons["interest-option-climbing"]
-        waitFor(climbing)
-        XCTAssertEqual(climbing.label, "Climbing matches “bouldering”")
-        climbing.tap()
-        // Events take curated interests only: no own tags.
-        search(app, "Sourdough baking")
-        XCTAssertFalse(app.buttons["interest-add-custom"].exists)
-        XCTAssertEqual(any(app, "interest-count").label, "1 of 5 interests")
         let save = app.buttons["event-save"]
+        reveal(save, in: app.scrollViews.firstMatch)
+        save.tap()
+        typeText(into: app.textFields["event-address"], "Ostbahnhof, Berlin")
+        reveal(app.buttons["item-tag-climbing"], in: app.scrollViews.firstMatch)
+        reveal(save, in: app.scrollViews.firstMatch)
+        save.tap()
         reveal(save, in: app.scrollViews.firstMatch)
         save.tap()
         waitFor(app.staticTexts["Event created."])

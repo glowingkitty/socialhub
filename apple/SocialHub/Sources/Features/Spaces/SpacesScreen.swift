@@ -63,7 +63,7 @@ struct SpacesScreen: View {
                               emptyText: GatheringEmpty.text(.space, search: model.searches[.spaces] ?? "",
                                                              filter: savedOnly ? .saved : .all,
                                                              interests: model.sectionInterests[.spaces] ?? []),
-                              filterLabels: (all: "All spaces", mine: "Saved"),
+                              filterLabels: (all: "All communities", mine: "Saved"),
                               onlyMine: model.onlyMineBinding(for: .spaces), sort: $sort,
                               interestOptions: list.interestOptions,
                               interests: model.interestsBinding(for: .spaces))

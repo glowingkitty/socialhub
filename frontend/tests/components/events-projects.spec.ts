@@ -2,10 +2,14 @@ import { expect, test } from '@playwright/test';
 import { events, listen, preview } from '../helpers';
 
 test('a community listing has a map card and an accessible source link', async ({ page }) => {
+  await page.route('**/public/map-images/event/crafting', route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="white"/></svg>',
+  }));
   await preview(page, 'GatheringCard', 'community');
   const card = page.getByRole('button', { name: /^View / });
   await expect(card).toContainText('Community listing');
-  await expect(card.locator('.map-preview')).toBeVisible();
+  await expect(card.getByRole('img', { name: 'Map of the location' })).toBeVisible();
   await expect(card).not.toContainText('Be the first to go');
 
   await preview(page, 'CommunityListingSource');
@@ -25,11 +29,15 @@ test('a community listing has a map card and an accessible source link', async (
 test('event composer: address by default, online nudge, external link, invited picker', async ({ page }) => {
   await preview(page, 'EventComposer');
   const form = page.getByRole('form', { name: 'Create event' });
-  await expect(form.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
-  await expect(form.getByLabel('Address', { exact: true })).toBeVisible();
   await expect(form.getByText(/^Times are in /)).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled();
+  await form.getByLabel('Event name').fill('Community repair night');
+  await form.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(form.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
+  await form.getByLabel('Address', { exact: true }).fill('5 Workshop Street');
+  await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(form.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
-  await expect(form.getByRole('button', { name: 'Create event', exact: true })).toBeDisabled();
+  await expect(form.getByRole('radio', { name: /Only people who sign up/ })).toBeChecked();
 
   await preview(page, 'EventComposer', 'online');
   const note = page.getByRole('note', { name: 'Events work noticeably better in person' });
@@ -54,10 +62,13 @@ test('event composer: address by default, online nudge, external link, invited p
 test('project composer: links and audiences without an invited option', async ({ page }) => {
   await preview(page, 'ProjectComposer');
   const form = page.getByRole('form', { name: 'Create project' });
-  await expect(form.getByRole('radio')).toHaveCount(3);
-  await expect(form.getByRole('radio', { name: /^Only people I invite/ })).toHaveCount(0);
+  await form.getByLabel('Project name').fill('Community garden');
+  await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await form.getByRole('button', { name: 'Add a link' }).click();
   await expect(form.getByLabel('Link 1', { exact: true })).toBeVisible();
+  await form.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(form.getByRole('radio')).toHaveCount(3);
+  await expect(form.getByRole('radio', { name: /^Only people I invite/ })).toHaveCount(0);
   await preview(page, 'ProjectComposer', 'error');
   await expect(page.getByRole('alert')).toHaveText('Links have to start with https://.');
 });

@@ -109,6 +109,18 @@ final class PostComposerModel {
     }
 
     var text = ""
+    var projectReference: ChatMention?
+    var pickedMentions: [ChatMention] = []
+    private var textWithReferences: String {
+        var references = ChatMentions.inText(text, pickedMentions)
+        if let projectReference, !references.contains(where: { $0.key == projectReference.key }) {
+            references.insert(projectReference, at: 0)
+        }
+        let links = references.prefix(10).map {
+            SharedPostLink.gathering(kind: $0.kind.rawValue, id: $0.id).absoluteString
+        }
+        return ([trimmed] + links).filter { !$0.isEmpty }.joined(separator: "\n")
+    }
     var audience = "met"
     /// The place picked in the shared place picker (a venue, a spot on the map, or a search result).
     var place: MeetingPlace?
@@ -186,7 +198,7 @@ final class PostComposerModel {
 
     var live: Bool { !isPreview && app?.livePostsActive == true }
     var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var hasDraft: Bool { !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty }
+    var hasDraft: Bool { !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil }
     var suspended: Bool { standing?.suspended() ?? false }
     var paused: Bool { standing?.publicPaused() ?? false }
     var working: Bool { publishing || !preparing.isEmpty }
@@ -397,6 +409,8 @@ final class PostComposerModel {
         for task in edits.values { task.cancel() }
         edits = [:]
         text = ""
+        projectReference = nil
+        pickedMentions = []
         media = []
         originals = [:]
         photoPositions = [:]
@@ -792,7 +806,12 @@ final class PostComposerModel {
         viewing = nil
         editing = nil
         let location = self.location
-        let text = trimmed
+        let text = textWithReferences
+        if PostTextLimit.isOver(text) {
+            error = "Shorten your post to leave room for its links."
+            if live { background.finish(shared: false, notify: false) }
+            return
+        }
         let media = self.media
         // Attachments finished preparing meanwhile: check them against the quota (and the flagged
         // items: one attached meanwhile is never sent) too.
@@ -994,7 +1013,7 @@ final class PostComposerModel {
             finished(live: false, media: media, onPublished: onPublished)
             return
         }
-        guard addDemoPost(text: trimmed, location: location, media: media, paidPartnership: paid) else { return }
+        guard addDemoPost(text: textWithReferences, location: location, media: media, paidPartnership: paid) else { return }
         paidQuestion = nil
         finished(live: false, media: media, onPublished: onPublished)
     }

@@ -218,6 +218,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   media cap chips). Compiled on Linux (`swift build --build-tests`); the Linux runner still crashes
   in test discovery, so not run.
 
+- `CongressScheduleTests` checks the Hamburg time conversion, unscheduled room handling and legacy place identity.
+- `CongressScheduleUITests` searches the schedule, opens a session and saves the named `congress-schedule` and `congress-session` screenshots.
+
 - Public and private post documents. `PostComposerUITests.testDocumentPostShowsPreviewAndDownload`
   covers selecting the synthetic PDF, publishing it, and reaching its preview and download.
   `ChatFilesLogicTests.testDocumentLimitAndPublicFormatPolicy` covers the 10 MiB limit and
@@ -3510,6 +3513,9 @@ UI cases are listed under "Written but unrun".
 
 ## Pending web changes
 
+- 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
+- Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.
+- Follow-up parity work: Apple still needs native keyboard navigation for the post mention picker, full project mention discovery beyond the current account and locally loaded items, and verification of multi-place Communities on the native map. Watch shows project mentions as readable chips.
 - Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
   playback muted, repeat the clip and reset sound on navigation. Both expose play and pause,
   elapsed time, seeking, duration and a sound toggle above the caption. The native slider

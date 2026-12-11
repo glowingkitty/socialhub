@@ -74,6 +74,11 @@ targets:
       - path: SocialHub/Resources/FaceModels
         type: folder
         buildPhase: resources
+      - path: ../frontend/src/lib/interests
+        type: folder
+        buildPhase: resources
+      - path: ../catalog/congress-40c3.json
+        buildPhase: resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
         buildPhase: resources
       - path: ../frontend/src/lib/signal-import/telegram-sample.json
@@ -293,6 +298,11 @@ targets:
       # (run by build-core.sh), bundled as FaceModels/ (packed SFace and YuNet).
       - path: SocialHub/Resources/FaceModels
         type: folder
+        buildPhase: resources
+      - path: ../frontend/src/lib/interests
+        type: folder
+        buildPhase: resources
+      - path: ../catalog/congress-40c3.json
         buildPhase: resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
         buildPhase: resources

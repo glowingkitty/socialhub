@@ -806,6 +806,7 @@ type SpaceRow = {
   id: string; title: string; category: string; description: string; address: string | null;
   hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
   listing_source?: ListingSource | null; website?: string | null;
+  meeting_places?: { id: string; address: string; city: string | null; latitude: number | null; longitude: number | null }[];
 };
 function toSpace(space: SpaceRow): SpaceItem {
   return {
@@ -816,6 +817,9 @@ function toSpace(space: SpaceRow): SpaceItem {
     interests: fromWire({ ids: space.interests }),
     listingSource: space.listing_source ?? undefined,
     website: space.website ?? undefined,
+    meetingPlaces: space.meeting_places?.map(({ id, address, city, latitude, longitude }) => ({
+      id, address, city: city ?? undefined, latitude: latitude ?? undefined, longitude: longitude ?? undefined,
+    })),
   };
 }
 
@@ -906,7 +910,7 @@ type ChatMessage = {
   sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
   /** Spaces and events named with "@" (core snapshot, snake_case). */
-  mentions?: { kind: "space" | "event"; id: string; name: string; starts_at?: string; area?: string }[] | null;
+  mentions?: { kind: "space" | "event" | "project"; id: string; name: string; starts_at?: string; area?: string }[] | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */

@@ -55,7 +55,7 @@ export interface ListGroup<T> {
   items: T[];
 }
 
-const NOUN: Record<ListSection, string> = { people: "People", posts: "Posts", events: "Events", spaces: "Spaces" };
+const NOUN: Record<ListSection, string> = { people: "People", posts: "Posts", events: "Events", spaces: "Communities" };
 
 export function distanceKm(a: GeoPoint, b: GeoPoint) {
   const radians = Math.PI / 180;

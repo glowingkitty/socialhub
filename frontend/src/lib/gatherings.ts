@@ -97,6 +97,7 @@ const ITEM_ERRORS: [RegExp, string][] = [
   [/address_required/, "Add the address where you’ll meet. Events are about meeting in person."],
   [/online_link_required/, "Add the link people use to join online (starting with https://)."],
   [/invalid_event_place/, "Choose either an address or an online link."],
+  [/invalid_parent_event/, "Choose one of your events as the conference."],
   [/invalid_event_time/, "Check the times: the event has to end after it starts, and it can’t be over already."],
   [/invalid_external_link|invalid_link/, "Links have to start with https://."],
   [/title_required/, "Give it a title."],
@@ -219,6 +220,7 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
   const own = !!view.author_id && view.author_id === ownId;
   return {
     id: view.id,
+    parentEventId: body.parent_event_id,
     live: true,
     title: body.title,
     description: body.text,
