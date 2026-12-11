@@ -192,8 +192,8 @@ final class GroupCallsTests: XCTestCase {
         XCTAssertNotNil(media.keys["bob:bb"])
 
         let originalLink = try XCTUnwrap(media.links["bob:bb"])
-        core.poll = ["cursor": 1, "calls": [], "signals": [
-            ["seq": 1, "call_id": "gc-1", "conversation_id": "crew", "epoch_id": "e1", "sender_id": "bob",
+        core.poll = ["cursor": 2, "calls": [], "signals": [
+            ["seq": 2, "call_id": "gc-1", "conversation_id": "crew", "epoch_id": "e1", "sender_id": "bob",
              "signal": ["kind": "hello", "from": "bob:bb", "to": "alice:aa"]],
         ]]
         await engine.poll()
@@ -202,8 +202,8 @@ final class GroupCallsTests: XCTestCase {
         XCTAssertFalse(originalLink.closed)
 
         // Bob answers; the connection comes up: active, the starter writes "started", same code.
-        core.poll = ["cursor": 2, "calls": [], "signals": [
-            ["seq": 2, "call_id": "gc-1", "conversation_id": "crew", "epoch_id": "e1", "sender_id": "bob",
+        core.poll = ["cursor": 3, "calls": [], "signals": [
+            ["seq": 3, "call_id": "gc-1", "conversation_id": "crew", "epoch_id": "e1", "sender_id": "bob",
              "signal": ["kind": "answer", "from": "bob:bb", "to": "alice:aa", "sdp": "v=0\r\na=fingerprint:sha-256 BB:BB\r\n"]],
         ]]
         await engine.poll()
