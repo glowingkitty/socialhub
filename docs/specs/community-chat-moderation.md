@@ -1,0 +1,25 @@
+# Community chats and private moderation
+
+A community appears once in Chats. Opening it lists channels such as General, Woodworking and Sewing. Each channel is a separate encrypted conversation, with its own membership, history and unread state. Channel records reference the stable community ID kept by the Spaces → Communities migration. Saving a public listing confers no chat access. Community ownership claims are outside this work.
+
+## Message checks
+
+Moderation starts enabled and community admins can turn it off. Native recipients classify incoming messages after decryption and before rendering, notifications, search, shared history, previews or unread counts. Evaluate Shieldstral 3B for the native offline text model using the existing [offline evaluation](../reports/moderation-and-csam.md#offline-moderation-model). Include German, quoted abuse, reclaimed language, explicit threats, scams and spam in validation. Unsupported content, missing weights and inference failures stay pending.
+
+A clean message can be shown after the required verdict, with native recipients still running their own check. A high-confidence violation causes a silent ban. Ambiguous results go to admin review. Web-origin sends remain in quarantine until a different member’s eligible native device approves them. After 24 hours without approval, move them to the admin review queue. Expiry never releases them. Display a neutral pending state to the sender. Verdicts bind the conversation, epoch, immutable message ID and ciphertext digest. Validate reviewer authority independently of a platform label or a sender-controlled setting. Final moderation decisions and tombstones take precedence over stale clean approvals.
+
+Persist only ciphertext while a message is pending. A recipient can decrypt it transiently for classification and submit an end-to-end-encrypted evidence envelope for current admin devices. The envelope contains the triggering content and authenticated message reference. Keep general chat ciphertext and evidence under separate access and retention rules. The delivery service sees routing and enforcement metadata. It has no evidence keys. Delete rejected items and their attachments from supported clients, local indexes and managed delivery storage, and sync tombstones to offline clients. Earlier copies and plaintext exported by a recipient cannot be recalled.
+
+## Silent bans and MLS
+
+Apply a community-wide delivery block first. Exclude the account from all message fan-out, previews, receipts, attachment access, reconnect and history sync after the block boundary. Route its later sends to a sender-only echo with ordinary acknowledgment and its own cursor. The echo stays outside live channel sequences, counters and notification outboxes. Keep the affected UI on its last visible state. A modified client can infer removal by inspecting protocol state or comparing with an active member.
+
+Rotate every affected channel before delivering new messages. Use the existing group removal path to remove all of the account’s device leaves and issue a fresh archive epoch without grants for that account. The server serializes the authorized MLS Commit, updated ACL and archive metadata for each channel. Keep an affected channel paused if a removal Commit cannot be made yet. Accepted ciphertext for an old epoch cannot be sent in the new one. Unban clears the community block through an explicit admin action and admits the account with fresh device packages and MLS Welcomes. Grant no history from the ban interval. [MLS protocol, RFC 9420](https://www.rfc-editor.org/rfc/rfc9420.html#section-12.1.3) · [MLS architecture, RFC 9750](https://www.rfc-editor.org/rfc/rfc9750.html)
+
+## Admin controls
+
+Show active bans with triggering evidence, an unban action, and a pending review queue with approve, remove and ban actions. Show a weekly summary with counts and no message content in the digest. Individual cases generate no admin notifications. Limit each account across the community to 20 accepted messages per rolling minute by default, configurable by admins, plus the service’s existing abuse limits. Apply the rate limit before fan-out, across devices and channels, and count idempotent retries once. Rate exceedance throttles the send. Repeated flooding can feed the moderation classifier.
+
+## Reviewer authority
+
+The existing device key authenticates a device identity. A member can register their own key and sign an arbitrary verdict, including approval for an accomplice or a false ban. A deployment therefore needs a defined trust root for automatic approval, bans and removal commits. The recommended starting point is admin-enrolled native reviewers. Every native recipient still screens locally. Eligible reviewers can release web messages and initiate automatic enforcement even while admins are offline. A channel can hold messages until an eligible device returns. A portable attestation design would be needed to treat every native installation as eligible without admin enrollment.
