@@ -29,10 +29,9 @@ async function loadModels() {
     Object.defineProperty(worker, transport, { value: undefined });
   }
 
-  const [{ FaceDetector }, { Moderator, DesertAnt }, litert] = await Promise.all([
+  const [{ FaceDetector }, { Moderator, DesertAnt }] = await Promise.all([
     import("@desert-ant-labs/face"),
     import("@desert-ant-labs/moderator"),
-    import("@litertjs/core"),
   ]);
   if (apiKey) DesertAnt.configure({ apiKey });
   const modelBaseUrl = new URL("/models/private-photo/", worker.location.origin).href;
@@ -48,7 +47,7 @@ async function loadModels() {
       globals.ModuleFactory = () => runtime.default({ locateFile: () => wasmUrl });
     },
   });
-  const options = { modelBaseUrl, litert, litertWasmDir: moduleUrl, accelerator: "wasm" as const };
+  const options = { modelBaseUrl, litertWasmDir: moduleUrl, accelerator: "wasm" as const };
   const detector = await FaceDetector.load(options);
   const moderator = await Moderator.load(options);
   return { detector, moderator };

@@ -139,6 +139,7 @@ fn private_photo_check_invites_qr_contacts_once_per_revision() {
         .set_private_profile_image_checked(&small, &medium, &large)
         .unwrap();
     connect(&mut alice, &mut bob);
+    alice.sync_peer_cards().unwrap();
     bob.sync_peer_cards().unwrap();
     let where_clause = format!("WHERE subject_id='{me}' AND voter_id='{bob_id}'");
     let query = format!("SELECT to_json(check_id) FROM profile_photo_questions {where_clause}");
