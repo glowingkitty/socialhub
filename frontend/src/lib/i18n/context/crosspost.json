@@ -1,0 +1,22 @@
+{
+  "errorKeyScope": "posts, assets and account are Buffer's permission names",
+  "statusQueuedFor": "{date} is a day and time, e.g. \"6 Dec, 09:00\"",
+  "statusFailedReason": "{reason} comes from Buffer",
+  "notice": "<strong> marks the word \"public\" in bold; keep the tags",
+  "noticePlain": "Apple: same text as \"notice\" without the bold tags",
+  "title": "Product name, do not translate",
+  "step1": "<link> is Buffer's own (English) menu path; keep it as is",
+  "step1Plain": "\"Settings → API\" is Buffer's own (English) menu path",
+  "step1Before": "Apple: text before the \"Settings → API\" link",
+  "step1After": "Apple: text after the \"Settings → API\" link",
+  "step2": "posts, assets and account are Buffer's permission names",
+  "keyEnding": "{hint} is the key's last four characters",
+  "detailReminder": "Channel detail after \"Instagram · \"",
+  "detailPaused": "Channel detail after \"Mastodon · \"",
+  "detailUnsupported": "Channel detail after \"Pinterest · \"",
+  "detailDisconnected": "Channel detail",
+  "detailLocked": "Channel detail",
+  "turnedOffVideo": "{service} is a platform name, {problem} comes from the platform check",
+  "turnedOffPhoto": "{service} is a platform name, {problem} comes from the platform check",
+  "a11yChannel": "Accessibility label of a channel row"
+}

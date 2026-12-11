@@ -40,7 +40,7 @@ struct BufferSettingsView: View {
         .task(id: model.bufferSession != nil) {
             guard let live = model.bufferSession else { return }
             do { model.buffer = try await live.bufferConnection() } catch {
-                self.error = Crosspost.errorText(error, fallback: "Couldn’t load your Buffer connection.")
+                self.error = Crosspost.errorText(error, fallback: L10n.Crosspost.loadError)
             }
         }
     }
@@ -56,8 +56,9 @@ struct BufferSettingsView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("\(index + 1).").font(.lexend(13.6, .semibold))
                         if index == 0 {
-                            (Text("In Buffer, open ") + Text("[Settings → API](https://publish.buffer.com/settings/api)").underline()
-                             + Text(" and create a new key."))
+                            (Text(L10n.Crosspost.step1Before + " ")
+                             + Text("[Settings → API](https://publish.buffer.com/settings/api)").underline() // i18n-ignore: Buffer's own menu path
+                             + Text(" " + L10n.Crosspost.step1After))
                         } else {
                             Text(step)
                         }
@@ -69,8 +70,8 @@ struct BufferSettingsView: View {
                 }
             }
             noticeBox
-            Text("Buffer API key").font(.lexend(13.6)).foregroundStyle(theme.muted)
-            SecureField("Paste your key", text: $key)
+            Text(L10n.Crosspost.keyLabel).font(.lexend(13.6)).foregroundStyle(theme.muted)
+            SecureField(L10n.Crosspost.keyPlaceholder, text: $key)
                 .font(.lexend(16))
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
@@ -84,7 +85,7 @@ struct BufferSettingsView: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(error.isEmpty ? theme.line : theme.accent, lineWidth: 1))
                 .onChange(of: key) { _, value in if value != pasted { error = ""; status = "" } }
                 .onSubmit { submit(Crosspost.cleanKey(key)) }
-                .accessibilityLabel("Buffer API key")
+                .accessibilityLabel(L10n.Crosspost.keyLabel)
                 .accessibilityIdentifier("buffer-key")
             HStack(spacing: 8) {
                 // The system paste button (web "Paste from clipboard"): one tap, no paste prompt.
@@ -99,7 +100,7 @@ struct BufferSettingsView: View {
                 .accessibilityIdentifier("buffer-paste")
                 Spacer(minLength: 0)
                 Button { submit(Crosspost.cleanKey(key)) } label: {
-                    Text(working ? "Checking…" : "Connect")
+                    Text(working ? L10n.Crosspost.checking : L10n.Crosspost.connect)
                         .font(.lexend(14.4, .semibold))
                         .foregroundStyle(theme.accent)
                         .padding(.horizontal, 18)
@@ -135,7 +136,7 @@ struct BufferSettingsView: View {
         guard !trimmed.isEmpty, busy.isEmpty else { return }
         let problem = Crosspost.keyProblem(trimmed)
         guard problem.isEmpty else { error = problem; return }
-        if Self.formPreview, model.bufferSession == nil { status = "Key format OK."; return }
+        if Self.formPreview, model.bufferSession == nil { status = "Key format OK."; return } // i18n-ignore: form preview only
         guard let live = model.bufferSession else { return }
         run("connect", done: "Buffer connected.") { try await live.connectBuffer(key: trimmed) } after: { ok in
             if ok { key = "" }
@@ -149,13 +150,13 @@ struct BufferSettingsView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Circle().fill(theme.success).frame(width: 8, height: 8)
-                Text("Connected").font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
-                Text("· key ending \(buffer.keyHint)").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                Text(L10n.Crosspost.connectedLabel).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
+                Text(L10n.Crosspost.keyEnding(hint: buffer.keyHint)).font(.lexend(12.8)).foregroundStyle(theme.muted)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("buffer-connected")
             noticeBox
-            Text("Default channels").font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
+            Text(L10n.Crosspost.defaultChannels).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
             note(Crosspost.defaultsHint)
             if buffer.choosable.isEmpty {
@@ -186,10 +187,10 @@ struct BufferSettingsView: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Channels SocialHub can’t post to")
+                .accessibilityLabel(L10n.Crosspost.a11yUnsupportedChannels)
                 .accessibilityIdentifier("buffer-other")
             }
-            Text("Send to Buffer").font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
+            Text(L10n.Crosspost.sendTo).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
                 .padding(.top, 4)
                 .accessibilityAddTraits(.isHeader)
             ForEach(CrosspostMode.allCases, id: \.self) { value in
@@ -212,8 +213,8 @@ struct BufferSettingsView: View {
             HStack(spacing: 8) {
                 Button {
                     guard let live = model.bufferSession else { return }
-                    run("refresh", done: "Channels updated.") { try await live.refreshBuffer() }
-                } label: { CrosspostPill(title: busy == "refresh" ? "Refreshing…" : "Refresh channels") }
+                    run("refresh", done: L10n.Crosspost.channelsUpdated) { try await live.refreshBuffer() }
+                } label: { CrosspostPill(title: busy == "refresh" ? L10n.Crosspost.refreshing : L10n.Crosspost.refreshChannels) }
                     .buttonStyle(.pressable)
                     .disabled(!busy.isEmpty)
                     .accessibilityIdentifier("buffer-refresh")
@@ -222,18 +223,18 @@ struct BufferSettingsView: View {
                         guard let live = model.bufferSession else { return }
                         run("disconnect", done: Crosspost.disconnected) { try await live.disconnectBuffer() } after: { _ in confirm = false }
                     } label: {
-                        Text("Disconnect Buffer").font(.lexend(13.6, .semibold)).foregroundStyle(.white)
+                        Text(L10n.Crosspost.disconnectBuffer).font(.lexend(13.6, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 14).frame(minHeight: 40)
                             .background(Capsule().fill(Color.hex(0xB3261E)))
                     }
                     .buttonStyle(.pressable)
                     .disabled(!busy.isEmpty)
                     .accessibilityIdentifier("buffer-disconnect-confirm")
-                    Button { confirm = false } label: { CrosspostPill(title: "Cancel") }
+                    Button { confirm = false } label: { CrosspostPill(title: L10n.Common.cancel) }
                         .buttonStyle(.pressable)
                         .disabled(!busy.isEmpty)
                 } else {
-                    Button { confirm = true } label: { CrosspostPill(title: "Disconnect…") }
+                    Button { confirm = true } label: { CrosspostPill(title: L10n.Crosspost.disconnectEllipsis) }
                         .buttonStyle(.pressable)
                         .disabled(!busy.isEmpty)
                         .accessibilityIdentifier("buffer-disconnect")
@@ -255,7 +256,7 @@ struct BufferSettingsView: View {
         if let defaults { next.defaults = defaults }
         if let mode { next.mode = mode }
         model.buffer = next
-        run("save", done: "Saved.") { try await live.chooseBuffer(defaults: defaults, mode: mode) } after: { ok in
+        run("save", done: L10n.Crosspost.saved) { try await live.chooseBuffer(defaults: defaults, mode: mode) } after: { ok in
             if !ok { model.buffer = before }
         }
     }

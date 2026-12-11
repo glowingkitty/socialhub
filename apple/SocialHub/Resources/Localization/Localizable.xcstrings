@@ -1191,7 +1191,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Visibilité : %1$@"
+            "value": "Visibilité : %1$@"
           }
         }
       }
@@ -1249,7 +1249,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifier le lieu : %1$@"
+            "value": "Modifier le lieu : %1$@"
           }
         }
       }
@@ -1278,7 +1278,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vérification : est-ce généré par IA ?"
+            "value": "Vérification : est-ce généré par IA ?"
           }
         }
       }
@@ -1570,7 +1570,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retirer le lieu : %1$@"
+            "value": "Retirer le lieu : %1$@"
           }
         }
       }
@@ -3499,19 +3499,19 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "L’image marquée enfreint les règles de la communauté : %2$@."
+                      "value": "L’image marquée enfreint les règles de la communauté : %2$@."
                     }
                   },
                   "many": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "Les images marquées enfreignent les règles de la communauté : %2$@."
+                      "value": "Les images marquées enfreignent les règles de la communauté : %2$@."
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "Les images marquées enfreignent les règles de la communauté : %2$@."
+                      "value": "Les images marquées enfreignent les règles de la communauté : %2$@."
                     }
                   }
                 }
@@ -3818,7 +3818,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si quelqu’un t’a payé ou t’a offert quelque chose pour cette publication, elle reçoit un petit label « Partenariat rémunéré ». Répondre ne compte jamais contre toi."
+            "value": "Si quelqu’un t’a payé ou t’a offert quelque chose pour cette publication, elle reçoit un petit label « Partenariat rémunéré ». Répondre ne compte jamais contre toi."
           }
         }
       },
@@ -3848,7 +3848,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Est-ce un partenariat rémunéré ou une publicité ?"
+            "value": "Est-ce un partenariat rémunéré ou une publicité ?"
           }
         }
       },
@@ -3966,7 +3966,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À quoi tu penses ?"
+            "value": "À quoi tu penses ?"
           }
         }
       }
@@ -4467,7 +4467,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publication partagée avec le label « Partenariat rémunéré »."
+            "value": "Publication partagée avec le label « Partenariat rémunéré »."
           }
         }
       }
@@ -4555,7 +4555,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce texte enfreint les règles de la communauté : %1$@."
+            "value": "Ce texte enfreint les règles de la communauté : %1$@."
           }
         }
       },
@@ -4850,7 +4850,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette publication enfreint les règles de la communauté : %1$@"
+            "value": "Cette publication enfreint les règles de la communauté : %1$@"
           }
         }
       },
@@ -4881,6 +4881,3063 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ce que cela signifie"
+          }
+        }
+      }
+    },
+    "crosspost.a11yChannel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        }
+      },
+      "comment": "Accessibility label of a channel row"
+    },
+    "crosspost.a11yRetry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ erneut versuchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer %1$@"
+          }
+        }
+      }
+    },
+    "crosspost.a11yStatus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also posted through Buffer (only you see this)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch über Buffer gepostet (nur du siehst das)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También publicado con Buffer (solo tú lo ves)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aussi publié via Buffer (toi seul le vois)"
+          }
+        }
+      }
+    },
+    "crosspost.a11yUnsupportedChannels": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Channels SocialHub can’t post to"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanäle, auf denen SocialHub nicht posten kann"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canales en los que SocialHub no puede publicar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canaux sur lesquels SocialHub ne peut pas publier"
+          }
+        }
+      }
+    },
+    "crosspost.alsoPostedOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also posted on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch gepostet auf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También publicado en"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aussi publié sur"
+          }
+        }
+      }
+    },
+    "crosspost.buttonCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Also post to: %1$lld Buffer channel"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Also post to: %1$lld Buffer channels"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auch posten auf: %1$lld Buffer-Kanal"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auch posten auf: %1$lld Buffer-Kanälen"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Publicar también en: %1$lld canal de Buffer"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Publicar también en: %1$lld canales de Buffer"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Publicar también en: %1$lld canales de Buffer"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Publier aussi sur : %1$lld canal Buffer"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Publier aussi sur : %1$lld canaux Buffer"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Publier aussi sur : %1$lld canaux Buffer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "crosspost.buttonLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also post to…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch posten auf…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar también en…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publier aussi sur…"
+          }
+        }
+      }
+    },
+    "crosspost.channelsUpdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Channels updated."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanäle aktualisiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canales actualizados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canaux mis à jour."
+          }
+        }
+      }
+    },
+    "crosspost.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird geprüft…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobando…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification…"
+          }
+        }
+      }
+    },
+    "crosspost.clipboardDenied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This browser didn’t let SocialHub read the clipboard. Paste into the field instead (long-press, or Ctrl+V / ⌘V)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Browser hat SocialHub die Zwischenablage nicht lesen lassen. Füge den Schlüssel stattdessen ins Feld ein (lange drücken oder Strg+V / ⌘V)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este navegador no dejó que SocialHub leyera el portapapeles. Pégala en el campo (mantén pulsado, o Ctrl+V / ⌘V)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce navigateur n’a pas laissé SocialHub lire le presse-papiers. Colle-la plutôt dans le champ (appui long, ou Ctrl+V / ⌘V)."
+          }
+        }
+      }
+    },
+    "crosspost.clipboardEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The clipboard is empty. Copy the key in Buffer first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Zwischenablage ist leer. Kopiere zuerst den Schlüssel in Buffer."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El portapapeles está vacío. Copia primero la clave en Buffer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le presse-papiers est vide. Copie d’abord la clé dans Buffer."
+          }
+        }
+      }
+    },
+    "crosspost.connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecter"
+          }
+        }
+      }
+    },
+    "crosspost.connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer connected."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer verbunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer conectado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer connecté."
+          }
+        }
+      }
+    },
+    "crosspost.connectedLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbunden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecté"
+          }
+        }
+      }
+    },
+    "crosspost.defaultChannels": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default channels"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardkanäle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canales predeterminados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canaux par défaut"
+          }
+        }
+      }
+    },
+    "crosspost.defaultsHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chosen for every new public post. The composer remembers your last choice here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für jeden neuen öffentlichen Beitrag ausgewählt. Der Editor merkt sich hier deine letzte Auswahl."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se eligen para cada nueva publicación pública. El editor recuerda aquí tu última elección."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis pour chaque nouvelle publication publique. L’éditeur retient ici ton dernier choix."
+          }
+        }
+      }
+    },
+    "crosspost.detailDisconnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnected in Buffer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in Buffer getrennt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "desconectado en Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "déconnecté dans Buffer"
+          }
+        }
+      },
+      "comment": "Channel detail"
+    },
+    "crosspost.detailLocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "locked in Buffer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in Buffer gesperrt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bloqueado en Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "verrouillé dans Buffer"
+          }
+        }
+      },
+      "comment": "Channel detail"
+    },
+    "crosspost.detailPaused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "queue paused"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warteschlange pausiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cola en pausa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "file en pause"
+          }
+        }
+      },
+      "comment": "Channel detail after \"Mastodon · \""
+    },
+    "crosspost.detailReminder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reminder in the Buffer app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnerung in der Buffer-App"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "recordatorio en la app de Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rappel dans l’app Buffer"
+          }
+        }
+      },
+      "comment": "Channel detail after \"Instagram · \""
+    },
+    "crosspost.detailUnsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not supported yet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "noch nicht unterstützt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aún no compatible"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pas encore pris en charge"
+          }
+        }
+      },
+      "comment": "Channel detail after \"Pinterest · \""
+    },
+    "crosspost.disconnectBuffer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect Buffer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer trennen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déconnecter Buffer"
+          }
+        }
+      }
+    },
+    "crosspost.disconnectEllipsis": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trennen…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déconnecter…"
+          }
+        }
+      }
+    },
+    "crosspost.disconnectNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnecting removes the key from all your devices. Posts already sent stay on the other platforms; delete them there if you want."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Trennen wird der Schlüssel von all deinen Geräten entfernt. Bereits gesendete Beiträge bleiben auf den anderen Plattformen; lösche sie dort, wenn du willst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al desconectar, la clave se elimina de todos tus dispositivos. Las publicaciones ya enviadas se quedan en las otras plataformas; bórralas allí si quieres."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La déconnexion supprime la clé de tous tes appareils. Les publications déjà envoyées restent sur les autres plateformes ; supprime-les là-bas si tu veux."
+          }
+        }
+      }
+    },
+    "crosspost.disconnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer disconnected. Your key was removed from all your devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer getrennt. Dein Schlüssel wurde von all deinen Geräten entfernt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer desconectado. Tu clave se eliminó de todos tus dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer déconnecté. Ta clé a été supprimée de tous tes appareils."
+          }
+        }
+      }
+    },
+    "crosspost.errorAccountRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer needs a SocialHub account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer braucht ein SocialHub-Konto."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer necesita una cuenta de SocialHub."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer nécessite un compte SocialHub."
+          }
+        }
+      }
+    },
+    "crosspost.errorKeyInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer didn’t accept this API key. Check that you copied the whole key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer hat diesen API-Schlüssel nicht akzeptiert. Prüfe, ob du den ganzen Schlüssel kopiert hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer no aceptó esta clave de API. Comprueba que copiaste la clave completa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer n’a pas accepté cette clé d’API. Vérifie que tu as copié la clé entière."
+          }
+        }
+      }
+    },
+    "crosspost.errorKeyScope": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This key lacks a permission. Create a key with the posts, assets and account permissions."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesem Schlüssel fehlt eine Berechtigung. Erstelle einen Schlüssel mit den Berechtigungen für Posts, Assets und Account."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A esta clave le falta un permiso. Crea una clave con los permisos de posts, assets y account."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il manque une autorisation à cette clé. Crée une clé avec les autorisations posts, assets et account."
+          }
+        }
+      },
+      "comment": "posts, assets and account are Buffer's permission names"
+    },
+    "crosspost.errorNotConnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect Buffer in Settings → Connected accounts first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinde zuerst Buffer unter Einstellungen → Verbundene Konten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero conecta Buffer en Ajustes → Cuentas conectadas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecte d’abord Buffer dans Réglages → Comptes connectés."
+          }
+        }
+      }
+    },
+    "crosspost.errorPublicOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only public posts can be sent to Buffer."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur öffentliche Beiträge können an Buffer gesendet werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo las publicaciones públicas se pueden enviar a Buffer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seules les publications publiques peuvent être envoyées à Buffer."
+          }
+        }
+      }
+    },
+    "crosspost.errorRateLimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many requests. Try again in a minute."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu viele Anfragen. Versuch es in einer Minute noch mal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas solicitudes. Inténtalo de nuevo en un minuto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trop de requêtes. Réessaie dans une minute."
+          }
+        }
+      }
+    },
+    "crosspost.errorRateLimitedBuffer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer’s request limit is reached. Try again in a few minutes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Anfragelimit von Buffer ist erreicht. Versuch es in ein paar Minuten noch mal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se alcanzó el límite de solicitudes de Buffer. Inténtalo de nuevo en unos minutos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La limite de requêtes de Buffer est atteinte. Réessaie dans quelques minutes."
+          }
+        }
+      }
+    },
+    "crosspost.errorReach": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t reach Buffer. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer ist nicht erreichbar. Versuch es noch mal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo conectar con Buffer. Inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de joindre Buffer. Réessaie."
+          }
+        }
+      }
+    },
+    "crosspost.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also post your public posts to your other social media through your own Buffer account (Instagram, Mastodon, Bluesky, LinkedIn, X, Threads, Facebook)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile deine öffentlichen Beiträge über dein eigenes Buffer-Konto auch in deinen anderen sozialen Medien (Instagram, Mastodon, Bluesky, LinkedIn, X, Threads, Facebook)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publica también tus publicaciones públicas en tus otras redes sociales con tu propia cuenta de Buffer (Instagram, Mastodon, Bluesky, LinkedIn, X, Threads, Facebook)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publie aussi tes publications publiques sur tes autres réseaux sociaux avec ton propre compte Buffer (Instagram, Mastodon, Bluesky, LinkedIn, X, Threads, Facebook)."
+          }
+        }
+      }
+    },
+    "crosspost.keyBadChars": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This doesn’t look like a Buffer API key: it has characters a key doesn’t use. Copy just the key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das sieht nicht nach einem Buffer-API-Schlüssel aus: Er enthält Zeichen, die ein Schlüssel nicht verwendet. Kopiere nur den Schlüssel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto no parece una clave de API de Buffer: tiene caracteres que una clave no usa. Copia solo la clave."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cela ne ressemble pas à une clé d’API Buffer : elle contient des caractères qu’une clé n’utilise pas. Copie seulement la clé."
+          }
+        }
+      }
+    },
+    "crosspost.keyEnding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· key ending %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· Schlüssel endet auf %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· clave que termina en %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· clé se terminant par %1$@"
+          }
+        }
+      },
+      "comment": "{hint} is the key's last four characters"
+    },
+    "crosspost.keyHasSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This doesn’t look like a Buffer API key: it has spaces or line breaks in it. Copy just the key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das sieht nicht nach einem Buffer-API-Schlüssel aus: Er enthält Leerzeichen oder Zeilenumbrüche. Kopiere nur den Schlüssel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto no parece una clave de API de Buffer: tiene espacios o saltos de línea. Copia solo la clave."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cela ne ressemble pas à une clé d’API Buffer : elle contient des espaces ou des retours à la ligne. Copie seulement la clé."
+          }
+        }
+      }
+    },
+    "crosspost.keyLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer API key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer-API-Schlüssel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clave de API de Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clé d’API Buffer"
+          }
+        }
+      }
+    },
+    "crosspost.keyPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste your key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlüssel einfügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega tu clave"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colle ta clé"
+          }
+        }
+      }
+    },
+    "crosspost.keyTooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is too long for a Buffer API key. Copy just the key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist zu lang für einen Buffer-API-Schlüssel. Kopiere nur den Schlüssel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es demasiado largo para una clave de API de Buffer. Copia solo la clave."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C’est trop long pour une clé d’API Buffer. Copie seulement la clé."
+          }
+        }
+      }
+    },
+    "crosspost.keyTooShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This key is too short. Copy the whole key from Buffer."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Schlüssel ist zu kurz. Kopiere den ganzen Schlüssel aus Buffer."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta clave es demasiado corta. Copia la clave completa desde Buffer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette clé est trop courte. Copie la clé entière depuis Buffer."
+          }
+        }
+      }
+    },
+    "crosspost.loadError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load your Buffer connection."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Buffer-Verbindung konnte nicht geladen werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cargar tu conexión con Buffer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger ta connexion Buffer."
+          }
+        }
+      }
+    },
+    "crosspost.modeNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post immediately"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sofort posten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar de inmediato"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publier immédiatement"
+          }
+        }
+      }
+    },
+    "crosspost.modeQueue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to Buffer queue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zur Buffer-Warteschlange hinzufügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir a la cola de Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter à la file Buffer"
+          }
+        }
+      }
+    },
+    "crosspost.needsAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer needs a SocialHub account. Log in or create one first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer braucht ein SocialHub-Konto. Melde dich an oder erstelle zuerst eins."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer necesita una cuenta de SocialHub. Inicia sesión o crea una primero."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer nécessite un compte SocialHub. Connecte-toi ou crée-en un d’abord."
+          }
+        }
+      }
+    },
+    "crosspost.noChannels": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No channels SocialHub can post to yet. Connect Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook in Buffer, then refresh."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Kanäle, auf denen SocialHub posten kann. Verbinde Instagram, Mastodon, Bluesky, LinkedIn, X, Threads oder Facebook in Buffer und aktualisiere dann."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay canales en los que SocialHub pueda publicar. Conecta Instagram, Mastodon, Bluesky, LinkedIn, X, Threads o Facebook en Buffer y luego actualiza."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun canal sur lequel SocialHub peut publier pour l’instant. Connecte Instagram, Mastodon, Bluesky, LinkedIn, X, Threads ou Facebook dans Buffer, puis actualise."
+          }
+        }
+      }
+    },
+    "crosspost.notInDemo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available in this demo: public posts and Buffer need a SocialHub account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser Demo nicht verfügbar: Öffentliche Beiträge und Buffer brauchen ein SocialHub-Konto."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No disponible en esta demo: las publicaciones públicas y Buffer necesitan una cuenta de SocialHub."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponible dans cette démo : les publications publiques et Buffer nécessitent un compte SocialHub."
+          }
+        }
+      }
+    },
+    "crosspost.notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you choose Buffer channels for a <strong>public</strong> post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never stores it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du Buffer-Kanäle für einen <strong>öffentlichen</strong> Beitrag auswählst, sendet SocialHub den Text des Beitrags und seine Fotos oder sein Video (volle Qualität, ohne Metadaten wie den Ort) an Buffer, das sie auf den gewählten Plattformen nach deren eigenen Regeln veröffentlicht. Beiträge für Getroffen und enge Freunde werden nie gesendet. Dein Schlüssel wird Ende-zu-Ende-verschlüsselt mit deinen Einstellungen gespeichert; der Server von SocialHub gibt ihn für jede Anfrage an Buffer weiter und speichert ihn nie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando eliges canales de Buffer para una publicación <strong>pública</strong>, SocialHub envía el texto de la publicación y sus fotos o vídeo (calidad completa, sin metadatos como la ubicación) a Buffer, que los publica en las plataformas que elegiste según sus propias normas. Las publicaciones para Conocidos y amigos cercanos nunca se envían. Tu clave se guarda con cifrado de extremo a extremo junto con tus ajustes; el servidor de SocialHub se la pasa a Buffer en cada solicitud y nunca la guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand tu choisis des canaux Buffer pour une publication <strong>publique</strong>, SocialHub envoie le texte de la publication et ses photos ou sa vidéo (qualité maximale, sans métadonnées comme le lieu) à Buffer, qui les publie sur les plateformes choisies selon leurs propres règles. Les publications pour Rencontrés et amis proches ne sont jamais envoyées. Ta clé est stockée chiffrée de bout en bout avec tes réglages ; le serveur de SocialHub la transmet à Buffer pour chaque requête et ne la stocke jamais."
+          }
+        }
+      },
+      "comment": "<strong> marks the word \"public\" in bold; keep the tags"
+    },
+    "crosspost.noticePlain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you choose Buffer channels for a public post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never stores it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du Buffer-Kanäle für einen öffentlichen Beitrag auswählst, sendet SocialHub den Text des Beitrags und seine Fotos oder sein Video (volle Qualität, ohne Metadaten wie den Ort) an Buffer, das sie auf den gewählten Plattformen nach deren eigenen Regeln veröffentlicht. Beiträge für Getroffen und enge Freunde werden nie gesendet. Dein Schlüssel wird Ende-zu-Ende-verschlüsselt mit deinen Einstellungen gespeichert; der Server von SocialHub gibt ihn für jede Anfrage an Buffer weiter und speichert ihn nie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando eliges canales de Buffer para una publicación pública, SocialHub envía el texto de la publicación y sus fotos o vídeo (calidad completa, sin metadatos como la ubicación) a Buffer, que los publica en las plataformas que elegiste según sus propias normas. Las publicaciones para Conocidos y amigos cercanos nunca se envían. Tu clave se guarda con cifrado de extremo a extremo junto con tus ajustes; el servidor de SocialHub se la pasa a Buffer en cada solicitud y nunca la guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand tu choisis des canaux Buffer pour une publication publique, SocialHub envoie le texte de la publication et ses photos ou sa vidéo (qualité maximale, sans métadonnées comme le lieu) à Buffer, qui les publie sur les plateformes choisies selon leurs propres règles. Les publications pour Rencontrés et amis proches ne sont jamais envoyées. Ta clé est stockée chiffrée de bout en bout avec tes réglages ; le serveur de SocialHub la transmet à Buffer pour chaque requête et ne la stocke jamais."
+          }
+        }
+      },
+      "comment": "Apple: same text as \"notice\" without the bold tags"
+    },
+    "crosspost.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir"
+          }
+        }
+      }
+    },
+    "crosspost.pasteFromClipboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste from clipboard"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Zwischenablage einfügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pegar desde el portapapeles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coller depuis le presse-papiers"
+          }
+        }
+      }
+    },
+    "crosspost.pickerEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Buffer channels SocialHub can post to. Add them in Buffer, then refresh in Settings → Connected accounts."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Buffer-Kanäle, auf denen SocialHub posten kann. Füge sie in Buffer hinzu und aktualisiere dann unter Einstellungen → Verbundene Konten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay canales de Buffer en los que SocialHub pueda publicar. Añádelos en Buffer y luego actualiza en Ajustes → Cuentas conectadas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun canal Buffer sur lequel SocialHub peut publier. Ajoute-les dans Buffer, puis actualise dans Réglages → Comptes connectés."
+          }
+        }
+      }
+    },
+    "crosspost.pickerHeading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also post to your connected accounts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch auf deinen verbundenen Konten posten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar también en tus cuentas conectadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publier aussi sur tes comptes connectés"
+          }
+        }
+      }
+    },
+    "crosspost.pickerNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer gets the post’s text and its photos or video and publishes them under each platform’s rules."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer erhält den Text des Beitrags und seine Fotos oder sein Video und veröffentlicht sie nach den Regeln jeder Plattform."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer recibe el texto de la publicación y sus fotos o vídeo, y los publica según las normas de cada plataforma."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer reçoit le texte de la publication et ses photos ou sa vidéo, et les publie selon les règles de chaque plateforme."
+          }
+        }
+      }
+    },
+    "crosspost.pickerTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also post to, through Buffer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch posten auf, über Buffer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar también en, con Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publier aussi sur, via Buffer"
+          }
+        }
+      }
+    },
+    "crosspost.privateReason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also post to… is for public posts only: it would make this post public."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Auch posten auf…“ gibt es nur für öffentliche Beiträge: Es würde diesen Beitrag öffentlich machen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Publicar también en…» es solo para publicaciones públicas: haría pública esta publicación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Publier aussi sur… » est réservé aux publications publiques : cela rendrait cette publication publique."
+          }
+        }
+      }
+    },
+    "crosspost.refreshChannels": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh channels"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanäle aktualisieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar canales"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiser les canaux"
+          }
+        }
+      }
+    },
+    "crosspost.refreshing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refreshing…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird aktualisiert…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizando…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualisation…"
+          }
+        }
+      }
+    },
+    "crosspost.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut versuchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer"
+          }
+        }
+      }
+    },
+    "crosspost.retryAllFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry all failed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle fehlgeschlagenen erneut versuchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar todos los fallidos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer tous les échecs"
+          }
+        }
+      }
+    },
+    "crosspost.retryError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t retry. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneuter Versuch fehlgeschlagen. Versuch es noch mal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo reintentar. Inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de réessayer. Réessaie."
+          }
+        }
+      }
+    },
+    "crosspost.retrying": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrying…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Versuch…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentando…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle tentative…"
+          }
+        }
+      }
+    },
+    "crosspost.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré."
+          }
+        }
+      }
+    },
+    "crosspost.sendError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t send to Buffer. You can retry from your post."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senden an Buffer fehlgeschlagen. Du kannst es bei deinem Beitrag erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo enviar a Buffer. Puedes reintentarlo desde tu publicación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’envoyer à Buffer. Tu peux réessayer depuis ta publication."
+          }
+        }
+      }
+    },
+    "crosspost.sendFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@total@"
+          },
+          "substitutions": {
+            "total": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer: %2$@ of %arg channel failed. See your post to retry."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer: %2$@ of %arg channels failed. See your post to retry."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@total@"
+          },
+          "substitutions": {
+            "total": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer: %2$@ von %arg Kanal fehlgeschlagen. Öffne deinen Beitrag, um es erneut zu versuchen."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer: %2$@ von %arg Kanälen fehlgeschlagen. Öffne deinen Beitrag, um es erneut zu versuchen."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@total@"
+          },
+          "substitutions": {
+            "total": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer: falló %2$@ de %arg canal. Abre tu publicación para reintentarlo."
+                    }
+                  },
+                  "many": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer: fallaron %2$@ de %arg canales. Abre tu publicación para reintentarlo."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer: fallaron %2$@ de %arg canales. Abre tu publicación para reintentarlo."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@total@"
+          },
+          "substitutions": {
+            "total": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer : %2$@ sur %arg canal a échoué. Ouvre ta publication pour réessayer."
+                    }
+                  },
+                  "many": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer : %2$@ sur %arg canaux ont échoué. Ouvre ta publication pour réessayer."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Buffer : %2$@ sur %arg canaux ont échoué. Ouvre ta publication pour réessayer."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "crosspost.sendPublishing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer is publishing your post. See your post for the result."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer veröffentlicht deinen Beitrag. Das Ergebnis siehst du bei deinem Beitrag."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer está publicando tu publicación. Mira tu publicación para ver el resultado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer publie ta publication. Le résultat s’affiche sur ta publication."
+          }
+        }
+      }
+    },
+    "crosspost.sendQueued": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Added to your Buffer queue for %1$lld channel."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Added to your Buffer queue for %1$lld channels."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Für %1$lld Kanal zu deiner Buffer-Warteschlange hinzugefügt."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Für %1$lld Kanäle zu deiner Buffer-Warteschlange hinzugefügt."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Añadido a tu cola de Buffer para %1$lld canal."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Añadido a tu cola de Buffer para %1$lld canales."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Añadido a tu cola de Buffer para %1$lld canales."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ajouté à ta file Buffer pour %1$lld canal."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ajouté à ta file Buffer pour %1$lld canaux."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ajouté à ta file Buffer pour %1$lld canaux."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "crosspost.sendSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sent to Buffer for %1$lld channel."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sent to Buffer for %1$lld channels."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Für %1$lld Kanal an Buffer gesendet."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Für %1$lld Kanäle an Buffer gesendet."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Enviado a Buffer para %1$lld canal."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Enviado a Buffer para %1$lld canales."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Enviado a Buffer para %1$lld canales."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Envoyé à Buffer pour %1$lld canal."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Envoyé à Buffer pour %1$lld canaux."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Envoyé à Buffer pour %1$lld canaux."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "crosspost.sendTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to Buffer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An Buffer senden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar a Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer à Buffer"
+          }
+        }
+      }
+    },
+    "crosspost.sendWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your post goes to Buffer once it’s published."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Beitrag geht an Buffer, sobald er veröffentlicht ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu publicación irá a Buffer en cuanto se publique."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta publication part vers Buffer dès qu’elle est publiée."
+          }
+        }
+      }
+    },
+    "crosspost.skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld channel will be skipped: see Also post to."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld channels will be skipped: see Also post to."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Kanal wird übersprungen: siehe „Auch posten auf“."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Kanäle werden übersprungen: siehe „Auch posten auf“."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se omitirá %1$lld canal: mira «Publicar también en»."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se omitirán %1$lld canales: mira «Publicar también en»."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se omitirán %1$lld canales: mira «Publicar también en»."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld canal sera ignoré : voir « Publier aussi sur »."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld canaux seront ignorés : voir « Publier aussi sur »."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld canaux seront ignorés : voir « Publier aussi sur »."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "crosspost.statusFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlgeschlagen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falló"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échec"
+          }
+        }
+      }
+    },
+    "crosspost.statusFailedReason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlgeschlagen: %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falló: %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échec : %1$@"
+          }
+        }
+      },
+      "comment": "{reason} comes from Buffer"
+    },
+    "crosspost.statusOnlyYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "only you see this"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nur du siehst das"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "solo tú lo ves"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "toi seul le vois"
+          }
+        }
+      }
+    },
+    "crosspost.statusOnlyYouSmall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· only you see this"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· nur du siehst das"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· solo tú lo ves"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· toi seul le vois"
+          }
+        }
+      }
+    },
+    "crosspost.statusPublishing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer is publishing this post…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer veröffentlicht diesen Beitrag…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer está publicando esta publicación…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer publie cette publication…"
+          }
+        }
+      }
+    },
+    "crosspost.statusQueued": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In your Buffer queue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In deiner Buffer-Warteschlange"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tu cola de Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans ta file Buffer"
+          }
+        }
+      }
+    },
+    "crosspost.statusQueuedFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In your Buffer queue for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In deiner Buffer-Warteschlange für %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tu cola de Buffer para el %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans ta file Buffer pour le %1$@"
+          }
+        }
+      },
+      "comment": "{date} is a day and time, e.g. \"6 Dec, 09:00\""
+    },
+    "crosspost.statusSending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gesendet…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoi…"
+          }
+        }
+      }
+    },
+    "crosspost.statusSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesendet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyé"
+          }
+        }
+      }
+    },
+    "crosspost.statusSentNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to Buffer to post now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An Buffer gesendet, wird jetzt gepostet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado a Buffer para publicar ahora"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyé à Buffer pour publication immédiate"
+          }
+        }
+      }
+    },
+    "crosspost.statusTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also posted through Buffer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch über Buffer gepostet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También publicado con Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aussi publié via Buffer"
+          }
+        }
+      }
+    },
+    "crosspost.statusWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting until your post is published"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartet, bis dein Beitrag veröffentlicht ist"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando a que se publique tu publicación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente de la publication de ta publication"
+          }
+        }
+      }
+    },
+    "crosspost.step1": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Buffer, open <link>Settings → API</link> and create a new key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne in Buffer <link>Settings → API</link> und erstelle einen neuen Schlüssel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En Buffer, abre <link>Settings → API</link> y crea una clave nueva."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans Buffer, ouvre <link>Settings → API</link> et crée une nouvelle clé."
+          }
+        }
+      },
+      "comment": "<link> is Buffer's own (English) menu path; keep it as is"
+    },
+    "crosspost.step1After": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "and create a new key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "und erstelle einen neuen Schlüssel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "y crea una clave nueva."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "et crée une nouvelle clé."
+          }
+        }
+      },
+      "comment": "Apple: text after the \"Settings → API\" link"
+    },
+    "crosspost.step1Before": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Buffer, open"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne in Buffer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En Buffer, abre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans Buffer, ouvre"
+          }
+        }
+      },
+      "comment": "Apple: text before the \"Settings → API\" link"
+    },
+    "crosspost.step1Plain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Buffer, open Settings → API and create a new key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne in Buffer Settings → API und erstelle einen neuen Schlüssel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En Buffer, abre Settings → API y crea una clave nueva."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans Buffer, ouvre Settings → API et crée une nouvelle clé."
+          }
+        }
+      },
+      "comment": "\"Settings → API\" is Buffer's own (English) menu path"
+    },
+    "crosspost.step2": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give it the permissions for posts, assets (media) and account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib ihm die Berechtigungen für Posts, Assets (Medien) und Account."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dale los permisos de posts, assets (archivos) y account."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Donne-lui les autorisations posts, assets (médias) et account."
+          }
+        }
+      },
+      "comment": "posts, assets and account are Buffer's permission names"
+    },
+    "crosspost.step3": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the key here. Buffer shows it only once."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge den Schlüssel hier ein. Buffer zeigt ihn nur einmal an."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega la clave aquí. Buffer solo la muestra una vez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colle la clé ici. Buffer ne l’affiche qu’une fois."
+          }
+        }
+      }
+    },
+    "crosspost.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer"
+          }
+        }
+      },
+      "comment": "Product name, do not translate"
+    },
+    "crosspost.turnedOffPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ turned off: %2$@. Remove photo %3$@ to post there too."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ deaktiviert: %2$@. Entferne Foto %3$@, um auch dort zu posten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ desactivado: %2$@. Quita la foto %3$@ para publicar también allí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ désactivé : %2$@. Retire la photo %3$@ pour y publier aussi."
+          }
+        }
+      },
+      "comment": "{service} is a platform name, {problem} comes from the platform check"
+    },
+    "crosspost.turnedOffVideo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ turned off: %2$@. Remove the video to post there too."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ deaktiviert: %2$@. Entferne das Video, um auch dort zu posten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ desactivado: %2$@. Quita el vídeo para publicar también allí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ désactivé : %2$@. Retire la vidéo pour y publier aussi."
+          }
+        }
+      },
+      "comment": "{service} is a platform name, {problem} comes from the platform check"
+    },
+    "crosspost.unavailableIntro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cross-post your public posts to Instagram, Mastodon, Bluesky, LinkedIn, X, Threads and Facebook through your own Buffer account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile deine öffentlichen Beiträge über dein eigenes Buffer-Konto auch auf Instagram, Mastodon, Bluesky, LinkedIn, X, Threads und Facebook."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publica también tus publicaciones públicas en Instagram, Mastodon, Bluesky, LinkedIn, X, Threads y Facebook con tu propia cuenta de Buffer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publie aussi tes publications publiques sur Instagram, Mastodon, Bluesky, LinkedIn, X, Threads et Facebook avec ton propre compte Buffer."
           }
         }
       }
@@ -5741,7 +8798,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bloquer %1$@ ? |"
+            "value": "Bloquer %1$@ ? |"
           }
         }
       }
@@ -6818,7 +9875,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton compte a atteint trois avertissements : il est donc suspendu jusqu’à ce qu’une personne l’examine."
+            "value": "Ton compte a atteint trois avertissements : il est donc suspendu jusqu’à ce qu’une personne l’examine."
           }
         }
       },
@@ -7118,7 +10175,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Masquée : une personne chargée de la vérification a constaté que cette publication enfreint les règles de la communauté"
+            "value": "Masquée : une personne chargée de la vérification a constaté que cette publication enfreint les règles de la communauté"
           }
         }
       },
@@ -7148,7 +10205,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Masquée : une personne chargée de la vérification a constaté que cette publication enfreint les règles de la communauté : %1$@"
+            "value": "Masquée : une personne chargée de la vérification a constaté que cette publication enfreint les règles de la communauté : %1$@"
           }
         }
       },
@@ -7178,7 +10235,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Masquée : cette publication a été signalée et enfreint les règles de la communauté"
+            "value": "Masquée : cette publication a été signalée et enfreint les règles de la communauté"
           }
         }
       },
@@ -7208,7 +10265,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Masquée : cette publication a été signalée et enfreint les règles de la communauté : %1$@"
+            "value": "Masquée : cette publication a été signalée et enfreint les règles de la communauté : %1$@"
           }
         }
       },
@@ -7926,7 +10983,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "C’est ton premier avertissement. Il compte pendant 30 jours. Un deuxième avertissement dans ce délai signifie 7 jours sans publication publique. Un troisième suspend ton compte jusqu’à ce qu’une personne l’examine ; il n’est pas supprimé."
+            "value": "C’est ton premier avertissement. Il compte pendant 30 jours. Un deuxième avertissement dans ce délai signifie 7 jours sans publication publique. Un troisième suspend ton compte jusqu’à ce qu’une personne l’examine ; il n’est pas supprimé."
           }
         }
       },
@@ -7956,7 +11013,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "C’est ton deuxième avertissement : 7 jours sans publication publique. Un troisième avertissement dans les 30 jours suspend ton compte jusqu’à ce qu’une personne l’examine ; il n’est pas supprimé."
+            "value": "C’est ton deuxième avertissement : 7 jours sans publication publique. Un troisième avertissement dans les 30 jours suspend ton compte jusqu’à ce qu’une personne l’examine ; il n’est pas supprimé."
           }
         }
       },
@@ -7986,7 +11043,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton compte est suspendu jusqu’à ce qu’une personne l’examine. Il n’est pas supprimé ; seule une personne peut décider de ton compte."
+            "value": "Ton compte est suspendu jusqu’à ce qu’une personne l’examine. Il n’est pas supprimé ; seule une personne peut décider de ton compte."
           }
         }
       },
@@ -8106,7 +11163,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce contenu a été signalé et enfreint les règles de la communauté : %1$@."
+            "value": "Ce contenu a été signalé et enfreint les règles de la communauté : %1$@."
           }
         }
       },
@@ -8284,7 +11341,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lire la règle : %1$@"
+            "value": "Lire la règle : %1$@"
           }
         }
       },
@@ -9031,7 +12088,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quel est le problème avec ce commentaire ? Touche un motif pour envoyer le signalement."
+            "value": "Quel est le problème avec ce commentaire ? Touche un motif pour envoyer le signalement."
           }
         }
       }
@@ -9060,7 +12117,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quel est le problème avec cette publication ? Touche un motif pour envoyer le signalement."
+            "value": "Quel est le problème avec cette publication ? Touche un motif pour envoyer le signalement."
           }
         }
       }
@@ -9177,7 +12234,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autre chose à nous dire ? (facultatif)"
+            "value": "Autre chose à nous dire ? (facultatif)"
           }
         }
       }
@@ -9412,7 +12469,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retiré : enfreint les règles de la communauté"
+            "value": "Retiré : enfreint les règles de la communauté"
           }
         }
       },
@@ -9796,7 +12853,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une publication bloquée par la vérification avant sa publication ne donne pas d’avertissement à elle seule. Trois publications bloquées en 7 jours comptent comme un avertissement ; une menace de violence crédible compte immédiatement."
+            "value": "Une publication bloquée par la vérification avant sa publication ne donne pas d’avertissement à elle seule. Trois publications bloquées en 7 jours comptent comme un avertissement ; une menace de violence crédible compte immédiatement."
           }
         }
       },
@@ -10387,7 +13444,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quel est le problème ?"
+            "value": "Quel est le problème ?"
           }
         }
       }
@@ -10565,7 +13622,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Options du commentaire : %1$@"
+            "value": "Options du commentaire : %1$@"
           }
         }
       }
@@ -10883,7 +13940,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrir ta dernière publication : %1$@"
+            "value": "Ouvrir ta dernière publication : %1$@"
           }
         }
       },
@@ -11438,7 +14495,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rien ne change : elle enfreint les règles de la communauté."
+            "value": "Rien ne change : elle enfreint les règles de la communauté."
           }
         }
       },
@@ -11468,7 +14525,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rien ne change : %1$@"
+            "value": "Rien ne change : %1$@"
           }
         }
       },
@@ -11586,7 +14643,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qui peut voir cette publication ?"
+            "value": "Qui peut voir cette publication ?"
           }
         }
       }
@@ -11821,7 +14878,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public : tout le monde peut le voir"
+            "value": "Public : tout le monde peut le voir"
           }
         }
       },
@@ -11940,7 +14997,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les personnes qui pouvaient la voir avant l’ont peut-être déjà vue ou en ont gardé une copie. Désormais, seuls tes amis proches peuvent la voir ; la copie publique est supprimée."
+            "value": "Les personnes qui pouvaient la voir avant l’ont peut-être déjà vue ou en ont gardé une copie. Désormais, seuls tes amis proches peuvent la voir ; la copie publique est supprimée."
           }
         }
       }
@@ -11969,7 +15026,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les personnes qui pouvaient la voir avant l’ont peut-être déjà vue ou en ont gardé une copie. Désormais, seules les personnes que tu as rencontrées peuvent la voir ; la copie publique est supprimée."
+            "value": "Les personnes qui pouvaient la voir avant l’ont peut-être déjà vue ou en ont gardé une copie. Désormais, seules les personnes que tu as rencontrées peuvent la voir ; la copie publique est supprimée."
           }
         }
       }
@@ -12854,7 +15911,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton compte est suspendu : tu ne peux pas commenter pour le moment."
+            "value": "Ton compte est suspendu : tu ne peux pas commenter pour le moment."
           }
         }
       },
@@ -13146,7 +16203,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer ce commentaire ?"
+            "value": "Supprimer ce commentaire ?"
           }
         }
       }
@@ -13262,7 +16319,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer cette publication ?"
+            "value": "Supprimer cette publication ?"
           }
         }
       }
@@ -13466,7 +16523,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les photos et vidéos restent telles quelles. Ta publication affiche la mention « modifié »."
+            "value": "Les photos et vidéos restent telles quelles. Ta publication affiche la mention « modifié »."
           }
         }
       }
@@ -13729,7 +16786,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton compte est suspendu : tu ne peux pas modifier de publications pour le moment."
+            "value": "Ton compte est suspendu : tu ne peux pas modifier de publications pour le moment."
           }
         }
       },
@@ -14770,7 +17827,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partagé depuis : %1$@"
+            "value": "Partagé depuis : %1$@"
           }
         }
       },
@@ -15008,7 +18065,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tous les liens vers cette publication cessent de fonctionner. Ta publication est de nouveau chiffrée avec une nouvelle clé : les personnes qui peuvent la voir la gardent, mais personne ne peut l’ouvrir depuis un ancien lien. Les personnes qui l’ont ouverte avant en ont peut-être gardé une copie."
+            "value": "Tous les liens vers cette publication cessent de fonctionner. Ta publication est de nouveau chiffrée avec une nouvelle clé : les personnes qui peuvent la voir la gardent, mais personne ne peut l’ouvrir depuis un ancien lien. Les personnes qui l’ont ouverte avant en ont peut-être gardé une copie."
           }
         }
       }
@@ -15095,7 +18152,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrêter de partager cette publication par lien ?"
+            "value": "Arrêter de partager cette publication par lien ?"
           }
         }
       }

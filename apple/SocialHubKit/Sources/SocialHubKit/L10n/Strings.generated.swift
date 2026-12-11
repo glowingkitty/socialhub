@@ -330,6 +330,195 @@ extension L10n {
         public static var whatThisMeans: String { L10n.string("composer.whatThisMeans", "What this means") }
     }
 
+    public enum Crosspost {
+        /// {channel}, {detail}
+        public static func a11yChannel(channel: String, detail: String) -> String { L10n.format("crosspost.a11yChannel", "%1$@, %2$@", [L10n.Arg.string(channel), L10n.Arg.string(detail)]) }
+        /// Retry {channel}
+        public static func a11yRetry(channel: String) -> String { L10n.format("crosspost.a11yRetry", "Retry %1$@", [L10n.Arg.string(channel)]) }
+        /// Also posted through Buffer (only you see this)
+        public static var a11yStatus: String { L10n.string("crosspost.a11yStatus", "Also posted through Buffer (only you see this)") }
+        /// Channels SocialHub can’t post to
+        public static var a11yUnsupportedChannels: String { L10n.string("crosspost.a11yUnsupportedChannels", "Channels SocialHub can’t post to") }
+        /// Also posted on
+        public static var alsoPostedOn: String { L10n.string("crosspost.alsoPostedOn", "Also posted on") }
+        /// {count, plural, one {Also post to: # Buffer channel} other {Also post to: # Buffer channels}}
+        public static func buttonCount(count: Int) -> String { L10n.plural("crosspost.buttonCount", count: count, english: L10n.Forms(one: "Also post to: %1$lld Buffer channel", other: "Also post to: %1$lld Buffer channels"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Also post to…
+        public static var buttonLabel: String { L10n.string("crosspost.buttonLabel", "Also post to…") }
+        /// Channels updated.
+        public static var channelsUpdated: String { L10n.string("crosspost.channelsUpdated", "Channels updated.") }
+        /// Checking…
+        public static var checking: String { L10n.string("crosspost.checking", "Checking…") }
+        /// This browser didn’t let SocialHub read the clipboard. Paste into the field instead (long-press, or Ctrl+V / ⌘V).
+        public static var clipboardDenied: String { L10n.string("crosspost.clipboardDenied", "This browser didn’t let SocialHub read the clipboard. Paste into the field instead (long-press, or Ctrl+V / ⌘V).") }
+        /// The clipboard is empty. Copy the key in Buffer first.
+        public static var clipboardEmpty: String { L10n.string("crosspost.clipboardEmpty", "The clipboard is empty. Copy the key in Buffer first.") }
+        /// Connect
+        public static var connect: String { L10n.string("crosspost.connect", "Connect") }
+        /// Buffer connected.
+        public static var connected: String { L10n.string("crosspost.connected", "Buffer connected.") }
+        /// Connected
+        public static var connectedLabel: String { L10n.string("crosspost.connectedLabel", "Connected") }
+        /// Default channels
+        public static var defaultChannels: String { L10n.string("crosspost.defaultChannels", "Default channels") }
+        /// Chosen for every new public post. The composer remembers your last choice here.
+        public static var defaultsHint: String { L10n.string("crosspost.defaultsHint", "Chosen for every new public post. The composer remembers your last choice here.") }
+        /// disconnected in Buffer
+        public static var detailDisconnected: String { L10n.string("crosspost.detailDisconnected", "disconnected in Buffer") }
+        /// locked in Buffer
+        public static var detailLocked: String { L10n.string("crosspost.detailLocked", "locked in Buffer") }
+        /// queue paused
+        public static var detailPaused: String { L10n.string("crosspost.detailPaused", "queue paused") }
+        /// reminder in the Buffer app
+        public static var detailReminder: String { L10n.string("crosspost.detailReminder", "reminder in the Buffer app") }
+        /// not supported yet
+        public static var detailUnsupported: String { L10n.string("crosspost.detailUnsupported", "not supported yet") }
+        /// Disconnect Buffer
+        public static var disconnectBuffer: String { L10n.string("crosspost.disconnectBuffer", "Disconnect Buffer") }
+        /// Disconnect…
+        public static var disconnectEllipsis: String { L10n.string("crosspost.disconnectEllipsis", "Disconnect…") }
+        /// Disconnecting removes the key from all your devices. Posts already sent stay on the other platforms; delete them there if you want.
+        public static var disconnectNote: String { L10n.string("crosspost.disconnectNote", "Disconnecting removes the key from all your devices. Posts already sent stay on the other platforms; delete them there if you want.") }
+        /// Buffer disconnected. Your key was removed from all your devices.
+        public static var disconnected: String { L10n.string("crosspost.disconnected", "Buffer disconnected. Your key was removed from all your devices.") }
+        /// Buffer needs a SocialHub account.
+        public static var errorAccountRequired: String { L10n.string("crosspost.errorAccountRequired", "Buffer needs a SocialHub account.") }
+        /// Buffer didn’t accept this API key. Check that you copied the whole key.
+        public static var errorKeyInvalid: String { L10n.string("crosspost.errorKeyInvalid", "Buffer didn’t accept this API key. Check that you copied the whole key.") }
+        /// This key lacks a permission. Create a key with the posts, assets and account permissions.
+        public static var errorKeyScope: String { L10n.string("crosspost.errorKeyScope", "This key lacks a permission. Create a key with the posts, assets and account permissions.") }
+        /// Connect Buffer in Settings → Connected accounts first.
+        public static var errorNotConnected: String { L10n.string("crosspost.errorNotConnected", "Connect Buffer in Settings → Connected accounts first.") }
+        /// Only public posts can be sent to Buffer.
+        public static var errorPublicOnly: String { L10n.string("crosspost.errorPublicOnly", "Only public posts can be sent to Buffer.") }
+        /// Too many requests. Try again in a minute.
+        public static var errorRateLimited: String { L10n.string("crosspost.errorRateLimited", "Too many requests. Try again in a minute.") }
+        /// Buffer’s request limit is reached. Try again in a few minutes.
+        public static var errorRateLimitedBuffer: String { L10n.string("crosspost.errorRateLimitedBuffer", "Buffer’s request limit is reached. Try again in a few minutes.") }
+        /// Couldn’t reach Buffer. Try again.
+        public static var errorReach: String { L10n.string("crosspost.errorReach", "Couldn’t reach Buffer. Try again.") }
+        /// Also post your public posts to your other social media through your own Buffer account (Instagram, Mastodon, Bluesky, LinkedIn, X, Threads, Facebook).
+        public static var intro: String { L10n.string("crosspost.intro", "Also post your public posts to your other social media through your own Buffer account (Instagram, Mastodon, Bluesky, LinkedIn, X, Threads, Facebook).") }
+        /// This doesn’t look like a Buffer API key: it has characters a key doesn’t use. Copy just the key.
+        public static var keyBadChars: String { L10n.string("crosspost.keyBadChars", "This doesn’t look like a Buffer API key: it has characters a key doesn’t use. Copy just the key.") }
+        /// · key ending {hint}
+        public static func keyEnding(hint: String) -> String { L10n.format("crosspost.keyEnding", "· key ending %1$@", [L10n.Arg.string(hint)]) }
+        /// This doesn’t look like a Buffer API key: it has spaces or line breaks in it. Copy just the key.
+        public static var keyHasSpaces: String { L10n.string("crosspost.keyHasSpaces", "This doesn’t look like a Buffer API key: it has spaces or line breaks in it. Copy just the key.") }
+        /// Buffer API key
+        public static var keyLabel: String { L10n.string("crosspost.keyLabel", "Buffer API key") }
+        /// Paste your key
+        public static var keyPlaceholder: String { L10n.string("crosspost.keyPlaceholder", "Paste your key") }
+        /// This is too long for a Buffer API key. Copy just the key.
+        public static var keyTooLong: String { L10n.string("crosspost.keyTooLong", "This is too long for a Buffer API key. Copy just the key.") }
+        /// This key is too short. Copy the whole key from Buffer.
+        public static var keyTooShort: String { L10n.string("crosspost.keyTooShort", "This key is too short. Copy the whole key from Buffer.") }
+        /// Couldn’t load your Buffer connection.
+        public static var loadError: String { L10n.string("crosspost.loadError", "Couldn’t load your Buffer connection.") }
+        /// Post immediately
+        public static var modeNow: String { L10n.string("crosspost.modeNow", "Post immediately") }
+        /// Add to Buffer queue
+        public static var modeQueue: String { L10n.string("crosspost.modeQueue", "Add to Buffer queue") }
+        /// Buffer needs a SocialHub account. Log in or create one first.
+        public static var needsAccount: String { L10n.string("crosspost.needsAccount", "Buffer needs a SocialHub account. Log in or create one first.") }
+        /// No channels SocialHub can post to yet. Connect Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook in Buffer, then refresh.
+        public static var noChannels: String { L10n.string("crosspost.noChannels", "No channels SocialHub can post to yet. Connect Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook in Buffer, then refresh.") }
+        /// Not available in this demo: public posts and Buffer need a SocialHub account.
+        public static var notInDemo: String { L10n.string("crosspost.notInDemo", "Not available in this demo: public posts and Buffer need a SocialHub account.") }
+        /// When you choose Buffer channels for a <strong>public</strong> post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never stores it.
+        public static var notice: String { L10n.string("crosspost.notice", "When you choose Buffer channels for a <strong>public</strong> post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never stores it.") }
+        /// When you choose Buffer channels for a public post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never stores it.
+        public static var noticePlain: String { L10n.string("crosspost.noticePlain", "When you choose Buffer channels for a public post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never stores it.") }
+        /// Open
+        public static var `open`: String { L10n.string("crosspost.open", "Open") }
+        /// Paste from clipboard
+        public static var pasteFromClipboard: String { L10n.string("crosspost.pasteFromClipboard", "Paste from clipboard") }
+        /// No Buffer channels SocialHub can post to. Add them in Buffer, then refresh in Settings → Connected accounts.
+        public static var pickerEmpty: String { L10n.string("crosspost.pickerEmpty", "No Buffer channels SocialHub can post to. Add them in Buffer, then refresh in Settings → Connected accounts.") }
+        /// Also post to your connected accounts
+        public static var pickerHeading: String { L10n.string("crosspost.pickerHeading", "Also post to your connected accounts") }
+        /// Buffer gets the post’s text and its photos or video and publishes them under each platform’s rules.
+        public static var pickerNote: String { L10n.string("crosspost.pickerNote", "Buffer gets the post’s text and its photos or video and publishes them under each platform’s rules.") }
+        /// Also post to, through Buffer
+        public static var pickerTitle: String { L10n.string("crosspost.pickerTitle", "Also post to, through Buffer") }
+        /// Also post to… is for public posts only: it would make this post public.
+        public static var privateReason: String { L10n.string("crosspost.privateReason", "Also post to… is for public posts only: it would make this post public.") }
+        /// Refresh channels
+        public static var refreshChannels: String { L10n.string("crosspost.refreshChannels", "Refresh channels") }
+        /// Refreshing…
+        public static var refreshing: String { L10n.string("crosspost.refreshing", "Refreshing…") }
+        /// Retry
+        public static var retry: String { L10n.string("crosspost.retry", "Retry") }
+        /// Retry all failed
+        public static var retryAllFailed: String { L10n.string("crosspost.retryAllFailed", "Retry all failed") }
+        /// Couldn’t retry. Try again.
+        public static var retryError: String { L10n.string("crosspost.retryError", "Couldn’t retry. Try again.") }
+        /// Retrying…
+        public static var retrying: String { L10n.string("crosspost.retrying", "Retrying…") }
+        /// Saved.
+        public static var saved: String { L10n.string("crosspost.saved", "Saved.") }
+        /// Couldn’t send to Buffer. You can retry from your post.
+        public static var sendError: String { L10n.string("crosspost.sendError", "Couldn’t send to Buffer. You can retry from your post.") }
+        /// {total, plural, one {Buffer: {failed} of # channel failed. See your post to retry.} other {Buffer: {failed} of # channels failed. See your post to retry.}}
+        public static func sendFailed(total: Int, failed: String) -> String { L10n.plural("crosspost.sendFailed", count: total, english: L10n.Forms(one: "Buffer: %2$@ of %1$lld channel failed. See your post to retry.", other: "Buffer: %2$@ of %1$lld channels failed. See your post to retry."), [L10n.Arg.int(total), L10n.Arg.string(failed)], countIndex: 0) }
+        /// Buffer is publishing your post. See your post for the result.
+        public static var sendPublishing: String { L10n.string("crosspost.sendPublishing", "Buffer is publishing your post. See your post for the result.") }
+        /// {count, plural, one {Added to your Buffer queue for # channel.} other {Added to your Buffer queue for # channels.}}
+        public static func sendQueued(count: Int) -> String { L10n.plural("crosspost.sendQueued", count: count, english: L10n.Forms(one: "Added to your Buffer queue for %1$lld channel.", other: "Added to your Buffer queue for %1$lld channels."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {Sent to Buffer for # channel.} other {Sent to Buffer for # channels.}}
+        public static func sendSent(count: Int) -> String { L10n.plural("crosspost.sendSent", count: count, english: L10n.Forms(one: "Sent to Buffer for %1$lld channel.", other: "Sent to Buffer for %1$lld channels."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Send to Buffer
+        public static var sendTo: String { L10n.string("crosspost.sendTo", "Send to Buffer") }
+        /// Your post goes to Buffer once it’s published.
+        public static var sendWaiting: String { L10n.string("crosspost.sendWaiting", "Your post goes to Buffer once it’s published.") }
+        /// {count, plural, one {# channel will be skipped: see Also post to.} other {# channels will be skipped: see Also post to.}}
+        public static func skipped(count: Int) -> String { L10n.plural("crosspost.skipped", count: count, english: L10n.Forms(one: "%1$lld channel will be skipped: see Also post to.", other: "%1$lld channels will be skipped: see Also post to."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Failed
+        public static var statusFailed: String { L10n.string("crosspost.statusFailed", "Failed") }
+        /// Failed: {reason}
+        public static func statusFailedReason(reason: String) -> String { L10n.format("crosspost.statusFailedReason", "Failed: %1$@", [L10n.Arg.string(reason)]) }
+        /// only you see this
+        public static var statusOnlyYou: String { L10n.string("crosspost.statusOnlyYou", "only you see this") }
+        /// · only you see this
+        public static var statusOnlyYouSmall: String { L10n.string("crosspost.statusOnlyYouSmall", "· only you see this") }
+        /// Buffer is publishing this post…
+        public static var statusPublishing: String { L10n.string("crosspost.statusPublishing", "Buffer is publishing this post…") }
+        /// In your Buffer queue
+        public static var statusQueued: String { L10n.string("crosspost.statusQueued", "In your Buffer queue") }
+        /// In your Buffer queue for {date}
+        public static func statusQueuedFor(date: String) -> String { L10n.format("crosspost.statusQueuedFor", "In your Buffer queue for %1$@", [L10n.Arg.string(date)]) }
+        /// Sending…
+        public static var statusSending: String { L10n.string("crosspost.statusSending", "Sending…") }
+        /// Sent
+        public static var statusSent: String { L10n.string("crosspost.statusSent", "Sent") }
+        /// Sent to Buffer to post now
+        public static var statusSentNow: String { L10n.string("crosspost.statusSentNow", "Sent to Buffer to post now") }
+        /// Also posted through Buffer
+        public static var statusTitle: String { L10n.string("crosspost.statusTitle", "Also posted through Buffer") }
+        /// Waiting until your post is published
+        public static var statusWaiting: String { L10n.string("crosspost.statusWaiting", "Waiting until your post is published") }
+        /// In Buffer, open <link>Settings → API</link> and create a new key.
+        public static var step1: String { L10n.string("crosspost.step1", "In Buffer, open <link>Settings → API</link> and create a new key.") }
+        /// and create a new key.
+        public static var step1After: String { L10n.string("crosspost.step1After", "and create a new key.") }
+        /// In Buffer, open
+        public static var step1Before: String { L10n.string("crosspost.step1Before", "In Buffer, open") }
+        /// In Buffer, open Settings → API and create a new key.
+        public static var step1Plain: String { L10n.string("crosspost.step1Plain", "In Buffer, open Settings → API and create a new key.") }
+        /// Give it the permissions for posts, assets (media) and account.
+        public static var step2: String { L10n.string("crosspost.step2", "Give it the permissions for posts, assets (media) and account.") }
+        /// Paste the key here. Buffer shows it only once.
+        public static var step3: String { L10n.string("crosspost.step3", "Paste the key here. Buffer shows it only once.") }
+        /// Buffer
+        public static var title: String { L10n.string("crosspost.title", "Buffer") }
+        /// {service} turned off: {problem}. Remove photo {number} to post there too.
+        public static func turnedOffPhoto(service: String, problem: String, number: String) -> String { L10n.format("crosspost.turnedOffPhoto", "%1$@ turned off: %2$@. Remove photo %3$@ to post there too.", [L10n.Arg.string(service), L10n.Arg.string(problem), L10n.Arg.string(number)]) }
+        /// {service} turned off: {problem}. Remove the video to post there too.
+        public static func turnedOffVideo(service: String, problem: String) -> String { L10n.format("crosspost.turnedOffVideo", "%1$@ turned off: %2$@. Remove the video to post there too.", [L10n.Arg.string(service), L10n.Arg.string(problem)]) }
+        /// Cross-post your public posts to Instagram, Mastodon, Bluesky, LinkedIn, X, Threads and Facebook through your own Buffer account.
+        public static var unavailableIntro: String { L10n.string("crosspost.unavailableIntro", "Cross-post your public posts to Instagram, Mastodon, Bluesky, LinkedIn, X, Threads and Facebook through your own Buffer account.") }
+    }
+
     public enum Language {
         /// Changes the app’s menus and buttons. Posts and chats stay as people wrote them.
         public static var hint: String { L10n.string("language.hint", "Changes the app’s menus and buttons. Posts and chats stay as people wrote them.") }
