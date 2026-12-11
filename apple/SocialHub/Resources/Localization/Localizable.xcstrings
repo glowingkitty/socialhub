@@ -68411,6 +68411,91 @@
         }
       }
     },
+    "privacy.contactDiscoveryConnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinden"
+          }
+        }
+      }
+    },
+    "privacy.contactDiscoveryConnectFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t open the connection. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Verbindung konnte nicht geöffnet werden. Versuch es erneut."
+          }
+        }
+      }
+    },
+    "privacy.contactDiscoveryJoined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is now on SocialHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ist jetzt auf SocialHub"
+          }
+        }
+      }
+    },
+    "privacy.contactDiscoveryNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People who already saved your handle or number can find you once you verify it. This is off by default."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personen, die deinen Nutzernamen oder deine Nummer gespeichert haben, können dich nach der Bestätigung finden. Diese Einstellung ist standardmäßig aus."
+          }
+        }
+      }
+    },
+    "privacy.contactDiscoveryToggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let people who have my handle/number find me"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personen mit meinem Nutzernamen oder meiner Nummer dürfen mich finden"
+          }
+        }
+      }
+    },
     "privacy.deleteAccount": {
       "extractionState": "manual",
       "localizations": {

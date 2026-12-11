@@ -220,6 +220,7 @@ impl<T: Transport> Client<T> {
         remove_photo: bool,
     ) -> Result<String> {
         let id = self.contact_edit_unsaved(id, edit, photo, remove_photo, true)?;
+        self.state["contact_discovery"]["import_pending"] = json!(true);
         self.persist()?;
         Ok(id)
     }

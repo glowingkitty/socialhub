@@ -117,7 +117,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
             "created_at": a.created_at.to_rfc3339(), "plan": a.plan, "profile_status": a.profile_status,
             "public_profile": a.public_profile, "share_met_history": a.share_met_history,
             "listed_in_people": a.discovery_listed, "message_requests_open": a.message_requests_open,
-            "language": a.language,
+            "language": a.language, "contact_discovery": a.contact_discovery,
             "public_keys": {"auth": a.auth_public_key, "signing": a.signing_public_key, "receiving": a.receiving_public_key, "pq": a.pq_identity},
             "key_bundle": a.bundle}),
     );

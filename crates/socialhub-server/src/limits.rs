@@ -210,6 +210,7 @@ pub struct Limits {
     /// Contact invites (single-use signup links for a saved contact) created per account.
     #[serde(default = "default_contact_invites")]
     pub contact_invites: Window,
+    pub contact_discovery: ContactDiscoveryLimits,
     /// Profile links (docs/specs/profile-links.md): resets, opens and new chats.
     #[serde(default)]
     pub profile_links: ProfileLinkLimits,
@@ -449,6 +450,24 @@ impl Default for StickerLimits {
         }
     }
 }
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct ContactDiscoveryLimits {
+    pub account: Window,
+    pub device: Window,
+    pub global: Window,
+}
+
+impl Default for ContactDiscoveryLimits {
+    fn default() -> Self {
+        Self {
+            account: Window::new(Some(512), Some(2_048), Some(8_192)),
+            device: Window::new(Some(256), Some(1_024), Some(4_096)),
+            global: Window::new(Some(20_000), None, None),
+        }
+    }
+}
+
 impl Default for Limits {
     fn default() -> Self {
         Self {
@@ -510,6 +529,7 @@ impl Default for Limits {
             transcripts: default_transcripts(),
             history: HistoryLimits::default(),
             calls: crate::calls::CallLimits::default(),
+            contact_discovery: ContactDiscoveryLimits::default(),
             contact_invites: default_contact_invites(),
             profile_links: ProfileLinkLimits::default(),
             message_requests: default_message_requests(),
@@ -891,6 +911,113 @@ pub async fn check_strict(
         Some(retry) => Err(ApiError::new(429, code).retry_after(retry)),
         None => Ok(()),
     }
+}
+
+/// Charge a whole discovery batch to the authenticated account and device plus the shared
+/// service quota. Redis sees counts and scope identifiers. It receives no lookup inputs.
+/// Fail closed on a cache outage so parallel instances cannot exceed the global budget.
+pub async fn check_contact_discovery(
+    s: &AppState,
+    account_id: &str,
+    device_id: &str,
+    units: u32,
+) -> Result<()> {
+    if !(1..=64).contains(&units) {
+        return Err(ApiError::invalid("invalid_discovery_batch"));
+    }
+    let quota = &s.settings.limits.contact_discovery;
+    let device = format!("{account_id}:{device_id}");
+    let keys = keys_of(
+        s,
+        &[
+            Subject {
+                scope: "contact-discovery-account",
+                who: account_id,
+                window: &quota.account,
+            },
+            Subject {
+                scope: "contact-discovery-device",
+                who: &device,
+                window: &quota.device,
+            },
+            Subject {
+                scope: "contact-discovery-global",
+                who: "all",
+                window: &quota.global,
+            },
+        ],
+        now(),
+    );
+    charge_discovery(s, &keys, units).await
+}
+
+/// Bound anonymous work before doing any permit cryptography. Window-specific keys prevent
+/// the counters from becoming cross-window address identifiers.
+pub(crate) async fn check_discovery_ingress(s: &AppState, ip: &ClientIp) -> Result<()> {
+    let now = now();
+    let who = crate::security::keyed(
+        "contact-discovery-ingress",
+        &format!("{}:{}", now / MINUTE, ip.0),
+    );
+    let keys = keys_of(
+        s,
+        &[
+            Subject {
+                scope: "contact-discovery-ingress-source",
+                who: &who,
+                window: &Window::new(Some(256), None, None),
+            },
+            Subject {
+                scope: "contact-discovery-ingress-global",
+                who: "all",
+                window: &Window::new(Some(20_000), None, None),
+            },
+        ],
+        now,
+    );
+    charge_discovery(s, &keys, 1).await
+}
+
+async fn charge_discovery(s: &AppState, keys: &[(String, u32, u64)], units: u32) -> Result<()> {
+    if keys.is_empty() {
+        return Ok(());
+    }
+
+    let script = redis::Script::new(
+        r#"
+        local units = tonumber(ARGV[1])
+        local retry = 0
+        for i, key in ipairs(KEYS) do
+            local used = tonumber(redis.call('GET', key) or '0')
+            if used + units > tonumber(ARGV[i * 2]) then
+                retry = math.max(retry, tonumber(ARGV[i * 2 + 1]))
+            end
+        end
+        if retry > 0 then return retry end
+        for i, key in ipairs(KEYS) do
+            redis.call('INCRBY', key, units)
+            redis.call('EXPIRE', key, tonumber(ARGV[i * 2 + 1]) + 5)
+        end
+        return 0
+    "#,
+    );
+    let mut invocation = script.prepare_invoke();
+    invocation.arg(units);
+    for (key, limit, reset) in keys {
+        invocation.key(key).arg(limit).arg(reset);
+    }
+    let retry: u64 = tokio::time::timeout(std::time::Duration::from_millis(600), async {
+        let mut connection = s.cache.get_multiplexed_async_connection().await?;
+        invocation.invoke_async(&mut connection).await
+    })
+    .await
+    .ok()
+    .and_then(std::result::Result::ok)
+    .ok_or_else(|| ApiError::new(503, "contact_discovery_unavailable"))?;
+    if retry > 0 {
+        return Err(ApiError::new(429, "contact_discovery_rate_limited").retry_after(retry));
+    }
+    Ok(())
 }
 
 /// Most keys the fallback counter holds. When it is full of live windows (a cache outage under

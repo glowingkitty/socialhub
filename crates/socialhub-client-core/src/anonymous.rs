@@ -122,6 +122,17 @@ impl<T: Transport> Client<T> {
         verification_id: &str,
         code: &str,
     ) -> Result<Value> {
+        self.upgrade_with_contact_discovery(email, username, verification_id, code, false)
+    }
+
+    pub fn upgrade_with_contact_discovery(
+        &mut self,
+        email: &str,
+        username: &str,
+        verification_id: &str,
+        code: &str,
+        contact_discovery: bool,
+    ) -> Result<Value> {
         ensure!(self.is_anonymous(), "anonymous_identity_required");
         let mut signup = json!({
             "email":email, "username":username, "verification_id":verification_id,
@@ -129,6 +140,9 @@ impl<T: Transport> Client<T> {
         });
         if let Some(proof) = &self.password_proof {
             signup["password_verifier"] = json!(proof);
+        }
+        if contact_discovery {
+            signup["contact_discovery"] = json!(true);
         }
         let signature = self.sign(&json!({"purpose":"device-upgrade","signup":signup}), true)?;
         let result = self.post_json(
