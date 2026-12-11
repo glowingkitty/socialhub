@@ -1,4 +1,3 @@
-import { version } from "../../../package.json";
 
 export const retentionOptions = [0, 15, 30, 60] as const;
 export type Retention = typeof retentionOptions[number];
@@ -217,7 +216,7 @@ export async function collectStorage() {
   ]);
 }
 
-export function startDiagnostics(apiOrigin: string) {
+export function startDiagnostics(apiOrigin: string, version: string) {
   const online = () => record(events.network, navigator.onLine ? 1 : 0);
   const connectivity = (navigator as Navigator & { connection?: EventTarget }).connection;
   connectivity?.addEventListener("change", online);
