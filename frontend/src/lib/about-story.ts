@@ -11,6 +11,11 @@
  * normal access path, so only what that viewer may see appears. Native: SocialHubKit/AboutStory.swift.
  */
 import catalog from "./story-prompts.json" with { type: "json" };
+import { t, type MessageKey, type MessageParams } from "./i18n";
+
+/** A message key without placeholders (keys built from data are cast to it). */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
 
 export type StoryVisibility = "met" | "public";
 export type StoryContent =
@@ -31,8 +36,13 @@ interface Prompt { id: string; text: string; retired?: boolean }
 const ALL = (catalog as { prompts: Prompt[] }).prompts;
 /** The prompts offered when adding a card (retired ones still show on old cards). */
 export const STORY_PROMPTS: Prompt[] = ALL.filter((prompt) => !prompt.retired);
+/** The message key of a prompt (`story.prompt<Id>`; the Apple kit uses the same keys). */
+export const promptMessageKey = (id: string) =>
+  `story.prompt${id.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("")}` as PlainKey;
+/** A prompt in the UI language; the English in story-prompts.json is the source and the fallback. */
 export function promptText(id: string): string {
-  return ALL.find((prompt) => prompt.id === id)?.text ?? "";
+  const english = ALL.find((prompt) => prompt.id === id)?.text ?? "";
+  return english && (t(promptMessageKey(id)) || english);
 }
 
 /** A new item id: 12 characters of `[a-z0-9]`. */

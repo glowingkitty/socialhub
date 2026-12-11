@@ -8,6 +8,7 @@
  * `frontend/tests/unit/interests.spec.ts`.
  */
 import catalogData from "./interests/catalog.json" with { type: "json" };
+import { t, type MessageKey, type MessageParams } from "./i18n";
 import type { Person } from "./types";
 
 export interface InterestCategory { id: string; label: Record<string, string> }
@@ -29,13 +30,23 @@ export const MAX_CUSTOM_TAGS = 5;
 export const MAX_GATHERING_INTERESTS = 5;
 export const CUSTOM_PREFIX = "custom:";
 
-/** The UI language for labels (English until more locales are added to the catalog). */
-let locale = "en";
-export function setInterestLocale(value: string) {
-  locale = catalog.locales.includes(value) ? value : "en";
-}
-const text = (values: Record<string, string>) => values[locale] ?? values.en ?? "";
-const words = (values: Record<string, string[]>) => [...(values[locale] ?? []), ...(locale === "en" ? [] : values.en ?? [])];
+/**
+ * Labels come from the message catalog (`interests.name<Id>`, `interests.category<Id>`, docs/i18n.md);
+ * the English in catalog.json is the source and the fallback while the namespace loads. The Apple
+ * app looks up the same keys (`Interests.swift`).
+ */
+/** A message key without placeholders (keys built from data are cast to it). */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+const pascal = (id: string) => id.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
+export const interestMessageKey = (id: string) => `interests.name${pascal(id)}` as PlainKey;
+export const categoryMessageKey = (id: string) => `interests.category${pascal(id)}` as PlainKey;
+const localized = (key: PlainKey, values: Record<string, string>) => t(key) || values.en || "";
+const entryLabel = (entry: CatalogInterest) => localized(interestMessageKey(entry.id), entry.label);
+/** Search words: English synonyms, plus the English label when the UI shows a translation. */
+const words = (entry: CatalogInterest) => {
+  const label = entryLabel(entry);
+  return [...(entry.synonyms.en ?? []), ...(entry.label.en && entry.label.en !== label ? [entry.label.en] : [])];
+};
 
 /** Lowercase, accents removed, whitespace collapsed: how labels, synonyms and tags are compared. */
 export function fold(value: string): string {
@@ -63,17 +74,17 @@ export const curatedEntry = (id: string) => byId.get(id);
 export function interestLabel(key: string): string {
   if (isCustom(key)) return customText(key);
   const entry = byId.get(key);
-  return entry ? text(entry.label) : "";
+  return entry ? entryLabel(entry) : "";
 }
 export function categoryLabel(id: string): string {
   const category = categoryById.get(id);
-  return category ? text(category.label) : "";
+  return category ? localized(categoryMessageKey(category.id), category.label) : "";
 }
-export const interestCategories = () => catalog.categories.map((category) => ({ id: category.id, label: text(category.label) }));
+export const interestCategories = () => catalog.categories.map((category) => ({ id: category.id, label: categoryLabel(category.id) }));
 /** The pickable entries of one category, A–Z. */
 export function categoryInterests(category: string): string[] {
   return catalog.interests.filter((entry) => entry.category === category && !entry.retired)
-    .sort((a, b) => text(a.label).localeCompare(text(b.label))).map((entry) => entry.id);
+    .sort((a, b) => entryLabel(a).localeCompare(entryLabel(b))).map((entry) => entry.id);
 }
 
 /** The comparison key: curated ids as they are, custom tags by folded text. */
@@ -97,9 +108,9 @@ export function searchInterests(query: string, limit = 12): InterestMatch[] {
   const scored: { id: string; score: number; via?: string; label: string }[] = [];
   for (const entry of catalog.interests) {
     if (entry.retired) continue;
-    const label = text(entry.label);
+    const label = entryLabel(entry);
     let best: { score: number; via?: string } | null = null;
-    for (const [name, synonym] of [[label, false] as const, ...words(entry.synonyms).map((s) => [s, true] as const)]) {
+    for (const [name, synonym] of [[label, false] as const, ...words(entry).map((s) => [s, true] as const)]) {
       const folded = fold(name);
       const score = folded === q ? 0
         : folded.startsWith(q) ? 1
@@ -119,7 +130,11 @@ export function searchInterests(query: string, limit = 12): InterestMatch[] {
 
 /** A typed text that is a curated label or synonym (case- and accent-insensitive). */
 export function curatedFor(value: string): string | undefined {
-  return exact.get(fold(value));
+  const folded = fold(value);
+  const found = exact.get(folded);
+  if (found) return found;
+  // A translated label typed in the UI language.
+  return catalog.interests.find((entry) => !entry.retired && fold(entryLabel(entry)) === folded)?.id;
 }
 
 /** Trim and collapse spaces; the shape every client and the server use for a custom tag. */
@@ -127,12 +142,14 @@ export function normalizeTag(value: string): string {
   return value.normalize("NFC").replace(/\s+/g, " ").trim();
 }
 /** Why a custom tag can't be used as typed (before the guidelines check), or "" when it can. */
+// A problem is never "" (which means valid), also while its namespace is still loading.
+const problemText = (key: PlainKey) => t(key) || key;
 export function tagProblem(value: string): string {
   const tag = normalizeTag(value);
   const length = [...tag].length;
-  if (length < 2) return "Use at least 2 characters.";
-  if (length > 40) return "Use at most 40 characters.";
-  if (!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} &'’\-+.#/]*$/u.test(tag)) return "Use letters, numbers, spaces and & ' - + . # / only.";
+  if (length < 2) return problemText("interests.tagTooShort");
+  if (length > 40) return problemText("interests.tagTooLong");
+  if (!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} &'’\-+.#/]*$/u.test(tag)) return problemText("interests.tagInvalidCharacters");
   return "";
 }
 
@@ -219,9 +236,9 @@ export function bySharedInterests<T>(items: T[], score: (item: T) => number): T[
 export function addInterest(list: OwnInterest[], key: string, visibility: OwnInterest["visibility"]): { list: OwnInterest[]; problem?: string } {
   if (list.some((item) => matchKey(item.key) === matchKey(key))) return { list };
   if (isCustom(key) && list.filter((item) => isCustom(item.key)).length >= MAX_CUSTOM_TAGS)
-    return { list, problem: `You can add up to ${MAX_CUSTOM_TAGS} of your own tags.` };
+    return { list, problem: t("interests.tooManyCustomTags", { count: MAX_CUSTOM_TAGS }) || "interests.tooManyCustomTags" };
   if (!isCustom(key) && list.filter((item) => !isCustom(item.key)).length >= MAX_INTERESTS)
-    return { list, problem: `You can pick up to ${MAX_INTERESTS} interests.` };
+    return { list, problem: t("interests.tooManyInterests", { count: MAX_INTERESTS }) || "interests.tooManyInterests" };
   return { list: [...list, { key, visibility }] };
 }
 
@@ -241,15 +258,15 @@ export function fromWire(value: { ids?: unknown; custom?: unknown } | null | und
  * build asks the server, which asks Jev). Only for the fixtures build; it rejects a few test
  * phrases so the flow can be tried and tested without a network.
  */
-const DEMO_BLOCKED: [RegExp, string][] = [
-  [/\b(kill|murder|shoot(ing)? people|beat(ing)? up|gore|beheading)\b/i, "it looks like it promotes violence"],
-  [/\b(nazi|white power|subhuman|exterminat)/i, "it looks like hate against people for who they are"],
-  [/\b(child|minor|teen|underage)s?\b.*\b(sex|nude|porn)|\b(sex|nude|porn)\b.*\b(child|minor|teen|underage)s?\b/i, "it may sexualize minors"],
-  [/\b(porn|xxx|nude pics|fetish)\b/i, "it looks like explicit sexual content"],
-  [/\b(selling|buy|dealing)\b.*\b(drugs|cocaine|meth|guns)\b/i, "it looks like illegal trade"],
+const DEMO_BLOCKED: [RegExp, PlainKey][] = [
+  [/\b(kill|murder|shoot(ing)? people|beat(ing)? up|gore|beheading)\b/i, "interests.tagRejectedViolence"],
+  [/\b(nazi|white power|subhuman|exterminat)/i, "interests.tagRejectedHate"],
+  [/\b(child|minor|teen|underage)s?\b.*\b(sex|nude|porn)|\b(sex|nude|porn)\b.*\b(child|minor|teen|underage)s?\b/i, "interests.tagRejectedMinors"],
+  [/\b(porn|xxx|nude pics|fetish)\b/i, "interests.tagRejectedSexual"],
+  [/\b(selling|buy|dealing)\b.*\b(drugs|cocaine|meth|guns)\b/i, "interests.tagRejectedTrade"],
 ];
 export function demoTagCheck(tag: string): { ok: true } | { ok: false; reason: string } {
   for (const [pattern, why] of DEMO_BLOCKED)
-    if (pattern.test(tag)) return { ok: false, reason: `This tag can’t be used on SocialHub: ${why}.` };
+    if (pattern.test(tag)) return { ok: false, reason: t(why) };
   return { ok: true };
 }

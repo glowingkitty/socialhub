@@ -13,6 +13,7 @@ import { demo, personById } from "#lib/demo";
 import { postMedia } from "#lib/demo-post-store";
 import { pictureSrc } from "#lib/media";
 import { openPanel } from "#lib/panels";
+import { t } from "#lib/i18n";
 import { useStore } from "#lib/store";
 import { promptText, type StoryItem } from "#lib/about-story";
 import type { Post, Project } from "#lib/types";
@@ -84,11 +85,11 @@ export function projectCover(project: Project): string | undefined {
 export function StoryProject({ project }: { project: Project }) {
   const cover = projectCover(project);
   return (
-    <button type="button" className="story-card story-project" aria-label={`Open project ${project.title}`}
+    <button type="button" className="story-card story-project" aria-label={t("story.a11yOpenProject", { title: project.title })}
       onClick={() => void openPanel({ kind: "project", id: project.id }, { preserveParent: true })} data-component="StoryView">
       {cover ? <img src={cover} alt="" width={64} height={64} data-component="StoryView" /> : <span className="story-project-blank" aria-hidden="true" data-component="StoryView" />}
       <span className="story-project-text" data-component="StoryView">
-        <small data-component="StoryView">A project I’m part of</small>
+        <small data-component="StoryView">{t("story.projectLabel")}</small>
         <strong data-component="StoryView">{project.title}</strong>
         {project.description ? <span className="story-project-description" data-component="StoryView">{project.description}</span> : null}
       </span>
@@ -103,12 +104,12 @@ export function StoryPhotos({ posts }: { posts: Post[] }) {
     <div className={`story-photos count-${Math.min(posts.length, 3)}`} data-component="StoryView">
       {posts.map((post) => (
         <button key={post.id} type="button" className="story-photo" data-post-id={post.id}
-          aria-label={`Open photo post${post.text ? `: ${post.text}` : ""}`} onClick={() => setOpen(post)} data-component="StoryView">
+          aria-label={post.text ? t("story.a11yOpenPhotoPostText", { text: post.text }) : t("story.a11yOpenPhotoPost")} onClick={() => setOpen(post)} data-component="StoryView">
           <img src={gridImageSrc(post)} alt={post.imageAlt || ""} loading="lazy" decoding="async" width={300} height={300} data-component="StoryView" />
         </button>
       ))}
       {open ? (
-        <PostSheet label="Post" onClose={() => setOpen(null)}>
+        <PostSheet label={t("story.postSheetLabel")} onClose={() => setOpen(null)}>
           <PostCard post={open} onAuthor={(id) => { setOpen(null); void openPanel({ kind: "profile", id }); }} />
         </PostSheet>
       ) : null}

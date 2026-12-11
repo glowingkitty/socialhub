@@ -104,7 +104,7 @@ struct StoryProjectCard: View {
                     if (project.mediaCount ?? 0) > 0, let cover = model.itemAttachments(project.id).first {
                         LocalPostImage(attachment: cover, thumbnail: true)
                     } else if !project.image.isEmpty {
-                        WebPhoto(path: project.image, placeholderKey: "project/\(project.id)", shape: .square)
+                        WebPhoto(path: project.image, placeholderKey: "project/\(project.id)", shape: .square) // i18n-ignore: media key
                     } else {
                         LinearGradient(colors: [theme.accent, theme.accentSoft], startPoint: .topLeading, endPoint: .bottomTrailing)
                             .opacity(0.75)
@@ -126,7 +126,7 @@ struct StoryProjectCard: View {
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("Open project \(project.title)")
+        .accessibilityLabel(L10n.Story.a11yOpenProject(title: project.title))
         .accessibilityIdentifier("story-project")
     }
 }
@@ -152,20 +152,20 @@ struct StoryPhotosView: View {
                             if let first = post.attachments?.first {
                                 LocalPostImage(attachment: first, part: .thumb)
                             } else {
-                                WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+                                WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square) // i18n-ignore: media key
                             }
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(post.text.isEmpty ? "Open photo post" : "Open photo post: \(post.text)")
+                .accessibilityLabel(post.text.isEmpty ? L10n.Story.a11yOpenPhotoPost : L10n.Story.a11yOpenPhotoPostText(text: post.text))
                 .accessibilityIdentifier("story-photo-\(post.id)")
             }
         }
         .frame(maxWidth: posts.count == 1 ? 260 : .infinity, alignment: .leading)
         .coverPresentation(item: $open) { selection in
             if case let .posts(ids) = selection {
-                PostsMapDialog(ids: ids, label: "Post", close: { open = nil })
+                PostsMapDialog(ids: ids, label: L10n.Story.postSheetLabel, close: { open = nil })
                     .environment(model)
                     .environment(\.theme, theme)
                     .environment(\.reducedMotion, reduced)
@@ -268,7 +268,7 @@ struct OwnStoryView: View {
                         }
                     }
                     .accessibilityElement(children: .contain)
-                    .accessibilityLabel("Add to your story")
+                    .accessibilityLabel(L10n.Story.a11yAddToStory)
                 }
                 if items.count >= AboutStory.maxItems {
                     Text(AboutStory.full()).font(.lexend(13)).foregroundStyle(theme.muted)
@@ -331,10 +331,10 @@ struct OwnStoryView: View {
                     }
                     HStack(spacing: 6) {
                         handle(item, index: index, title: title)
-                        tool(.up, label: "Move up \(title)", id: "story-up-\(item.id)", disabled: index == 0) { move(index, index - 1) }
-                        tool(.down, label: "Move down \(title)", id: "story-down-\(item.id)", disabled: index == count - 1) { move(index, index + 1) }
-                        tool(.pencil, label: "Edit \(title)", id: "story-edit-\(item.id)") { form = Form(kind: item.content.kind, item: item) }
-                        tool(.trash, label: "Delete \(title)", id: "story-delete-\(item.id)", danger: true) { remove(item.id) }
+                        tool(.up, label: L10n.Story.a11yMoveUp(title: title), id: "story-up-\(item.id)", disabled: index == 0) { move(index, index - 1) }
+                        tool(.down, label: L10n.Story.a11yMoveDown(title: title), id: "story-down-\(item.id)", disabled: index == count - 1) { move(index, index + 1) }
+                        tool(.pencil, label: L10n.Story.a11yEdit(title: title), id: "story-edit-\(item.id)") { form = Form(kind: item.content.kind, item: item) }
+                        tool(.trash, label: L10n.Story.a11yDelete(title: title), id: "story-delete-\(item.id)", danger: true) { remove(item.id) }
                     }
                 }
             }
@@ -388,9 +388,9 @@ struct OwnStoryView: View {
                     drag = nil
                     move(current.from, current.over)
                 })
-            .accessibilityLabel("Drag to reorder \(title)")
-            .accessibilityAction(named: "Move up") { move(index, index - 1) }
-            .accessibilityAction(named: "Move down") { move(index, index + 1) }
+            .accessibilityLabel(L10n.Story.a11yDrag(title: title))
+            .accessibilityAction(named: Text(L10n.Story.a11yActionMoveUp)) { move(index, index - 1) }
+            .accessibilityAction(named: Text(L10n.Story.a11yActionMoveDown)) { move(index, index + 1) }
             .accessibilityIdentifier("story-handle-\(item.id)")
     }
 
@@ -410,7 +410,7 @@ struct OwnStoryView: View {
         } else if status != .idle {
             HStack(spacing: 4) {
                 if status == .saved { ProfileGlyph(kind: .check, size: 12) }
-                Text(status == .saved ? OwnAbout.saved : "Saving…")
+                Text(status == .saved ? OwnAbout.saved : L10n.Story.saving)
             }
             .font(.lexend(12)).foregroundStyle(theme.muted)
             .accessibilityIdentifier("story-status")
@@ -516,12 +516,12 @@ struct StoryFormView: View {
             }
             HStack(spacing: 8) {
                 if kind == "prompt" && !choosing {
-                    Text("\(answer.count)/\(AboutStory.answerMax)").font(.lexend(12).monospacedDigit()).foregroundStyle(theme.muted)
+                    Text(verbatim: "\(answer.count)/\(AboutStory.answerMax)").font(.lexend(12).monospacedDigit()).foregroundStyle(theme.muted) // i18n-ignore: character count
                         .accessibilityIdentifier("story-answer-count")
                 }
                 Spacer(minLength: 0)
                 Button(action: cancel) {
-                    Text("Cancel").font(.lexend(14)).foregroundStyle(theme.ink)
+                    Text(L10n.Common.cancel).font(.lexend(14)).foregroundStyle(theme.ink)
                         .padding(.horizontal, 12).frame(minHeight: 32)
                         .background(Capsule().fill(theme.surface))
                         .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
@@ -564,7 +564,7 @@ struct StoryFormView: View {
             ScrollView {
                 ChipFlow(spacing: 8, lineSpacing: 8) {
                     ForEach(AboutStory.prompts, id: \.id) { option in
-                        choice(option.text, selected: option.id == prompt, id: "story-prompt-\(option.id)") {
+                        choice(AboutStory.promptText(option.id) ?? option.text, selected: option.id == prompt, id: "story-prompt-\(option.id)") {
                             prompt = option.id
                             choosing = false
                             answerFocused = true
@@ -579,8 +579,8 @@ struct StoryFormView: View {
                 Text(AboutStory.promptText(prompt) ?? "").font(.lexend(16, .semibold))
                 choice("Change", selected: false, id: "story-prompt-change") { choosing = true }
             }
-            TextField("Your answer", text: Binding(get: { answer }, set: { answer = String($0.prefix(AboutStory.answerMax)); error = "" }),
-                      prompt: fieldPrompt("Your answer", theme), axis: .vertical)
+            TextField(L10n.Story.answerPlaceholder, text: Binding(get: { answer }, set: { answer = String($0.prefix(AboutStory.answerMax)); error = "" }),
+                      prompt: fieldPrompt(L10n.Story.answerPlaceholder, theme), axis: .vertical)
                 .lineLimit(3...8)
                 .font(.lexend(16))
                 .textFieldStyle(.plain)
@@ -588,7 +588,7 @@ struct StoryFormView: View {
                 .padding(.horizontal, 10).padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(theme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(answerFocused ? theme.accent : theme.line, lineWidth: 1.5))
-                .accessibilityLabel("Your answer to \(AboutStory.promptText(prompt) ?? "")")
+                .accessibilityLabel(L10n.Story.a11yAnswerTo(prompt: AboutStory.promptText(prompt) ?? ""))
                 .accessibilityIdentifier("story-answer")
         }
     }
@@ -605,7 +605,7 @@ struct StoryFormView: View {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Your projects")
+            .accessibilityLabel(L10n.Story.a11yYourProjects)
         }
     }
 
@@ -626,7 +626,7 @@ struct StoryFormView: View {
                                 if let first = post.attachments?.first {
                                     LocalPostImage(attachment: first, part: .thumb)
                                 } else {
-                                    WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+                                    WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square) // i18n-ignore: media key
                                 }
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -641,7 +641,7 @@ struct StoryFormView: View {
                     .buttonStyle(.pressable)
                     .disabled(blocked)
                     .opacity(blocked ? 0.35 : 1)
-                    .accessibilityLabel(post.text.isEmpty ? "Photo post" : "Photo post: \(post.text)")
+                    .accessibilityLabel(post.text.isEmpty ? L10n.Story.a11yPhotoPost : L10n.Story.a11yPhotoPostText(text: post.text))
                     .accessibilityAddTraits(picked ? .isSelected : [])
                     .accessibilityIdentifier("story-pick-photo-\(post.id)")
                 }

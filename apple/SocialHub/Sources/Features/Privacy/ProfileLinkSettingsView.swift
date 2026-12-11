@@ -46,7 +46,7 @@ struct ProfileLinkSettingsView: View {
             .accessibilityIdentifier("profile-link-settings")
             .confirmationDialog(ProfileLinks.Settings.resetTitle, isPresented: $confirming, titleVisibility: .visible) {
                 Button(ProfileLinks.Settings.reset, role: .destructive) { Task { await reset() } }
-                Button("Cancel", role: .cancel) {}
+                Button(L10n.Common.cancel, role: .cancel) {}
             } message: {
                 Text(ProfileLinks.Settings.resetBody)
             }
@@ -61,7 +61,7 @@ struct ProfileLinkSettingsView: View {
             Haptics.success()
             status = ProfileLinks.Settings.copied
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t copy your profile link. Try again.")
+            status = CoreErrors.message(error, fallback: L10n.Profile.profileLinkCopyFailed)
         }
         AccessibilityNotification.Announcement(status).post()
     }
@@ -75,7 +75,7 @@ struct ProfileLinkSettingsView: View {
             Haptics.success()
             status = ProfileLinks.Settings.resetDone
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t reset your profile link. Try again.")
+            status = CoreErrors.message(error, fallback: L10n.Profile.resetFailed)
         }
         AccessibilityNotification.Announcement(status).post()
     }
