@@ -1,3 +1,5 @@
+import { shortPostId } from "./post-share-route";
+import { ownPostTarget } from "./own-post-route";
 import type {Section} from './types';
 
 export const sections:readonly Section[]=['people','posts','events','spaces','chats','add_contact','profile'];
@@ -12,6 +14,12 @@ export function sectionFromPath(path:string):Section|null {
  const value=path.replace(/^\/+|\/+$/g,'');
  return isSection(value)?value:null;
 }
+/** Resolve both legacy paths and modern hash routes, including direct links to a post. */
+export function sectionForUrl(url: URL): Section {
+  const postHash = ownPostTarget(url) || shortPostId(url.pathname) ? "#posts" : "";
+  return sectionFromPath(url.pathname) ?? currentSection(url.hash || postHash);
+}
+
 interface SectionLinkOptions {
  url?:URL|string|{readonly href:string};
  palette?:string;

@@ -23,6 +23,7 @@
 import { IntlMessageFormat } from "intl-messageformat";
 import { createElement, Fragment, useSyncExternalStore, type ReactNode } from "react";
 import manifest from "./manifest.generated";
+import { sectionForUrl } from "../navigation";
 import { CORE_NAMESPACES, SECTION_NAMESPACES } from "./namespaces";
 import { pseudoText, PSEUDO_LOCALES } from "./pseudo";
 import type { MessageKey, MessageParams } from "./keys.generated";
@@ -154,7 +155,7 @@ export function sectionNamespaces(section: string | null | undefined): readonly 
 }
 function sectionFromUrl(): string | null {
   if (typeof location === "undefined") return null;
-  return location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || null;
+  return sectionForUrl(new URL(location.href));
 }
 
 function allNamespaces(lang: Language) {

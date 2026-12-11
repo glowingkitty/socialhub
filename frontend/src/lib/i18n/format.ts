@@ -8,10 +8,11 @@ import { language } from "./index";
 
 const cache = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat | Intl.RelativeTimeFormat | Intl.ListFormat>();
 function cached<T extends Intl.DateTimeFormat | Intl.NumberFormat | Intl.RelativeTimeFormat | Intl.ListFormat>(kind: string, options: object, make: (locale: string) => T): T {
-  const key = `${language()}|${kind}|${JSON.stringify(options)}`;
+  const tag = locale();
+  const key = `${tag}|${kind}|${JSON.stringify(options)}`;
   let value = cache.get(key) as T | undefined;
   if (!value) {
-    value = make(locale());
+    value = make(tag);
     cache.set(key, value);
   }
   return value;

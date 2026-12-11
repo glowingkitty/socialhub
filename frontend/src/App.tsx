@@ -1,6 +1,5 @@
 import AppLockScreen from "#lib/components/AppLockScreen";
 import { startAppLock } from "#lib/app-lock";
-import { shortPostId } from "#lib/post-share-route";
 import {
   lazy,
   Suspense,
@@ -22,8 +21,7 @@ import ContactRecovery from "#lib/components/ContactRecovery";
 import SignalImportPage from "#lib/pages/SignalImportPage";
 import AddContactPage from "#lib/pages/AddContactPage";
 import ProfilePage from "#lib/pages/ProfilePage";
-import { ownPostTarget } from "#lib/own-post-route";
-import { currentSection, sectionFromPath, sectionHref } from "#lib/navigation";
+import { sectionForUrl, sectionFromPath, sectionHref } from "#lib/navigation";
 import { easeInOut, fadeDuration, pageDuration, peekMotionHint, sectionDirection, sectionDuration, sectionShift, reducedMotion } from "#lib/motion";
 import { animateMatchingCards } from "#lib/layout-motion";
 import { initAppearance, syncAppearanceUrl } from "#lib/appearance";
@@ -38,7 +36,7 @@ import { LegalPage, LEGAL_TITLE, legalDocFromPath } from "#lib/legal/LegalDocume
 import { RemovalRequestPage } from "#lib/components/RemovalRequestForm";
 import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
 import { backend } from "#lib/backend";
-import { t } from "#lib/i18n";
+import { t, useLanguage } from "#lib/i18n";
 import "./App.css";
 const removalPage = (pathname: string) => pathname.replace(/\/$/, "") === REMOVAL_REQUEST_PATH;
 const Preview = lazy(() => import("./Preview"));
@@ -192,11 +190,12 @@ function AnimatedSections({ section }: { section: Section }) {
   );
 }
 export default function App() {
+  const uiLanguage = useLanguage();
   useStore();
   const page = usePage(),
     href = page.url.href;
   const legacy = sectionFromPath(page.url.pathname),
-    section = legacy ?? currentSection(page.url.hash || ((ownPostTarget(page.url) || shortPostId(page.url.pathname)) ? "#posts" : ""));
+    section = sectionForUrl(page.url);
   useEffect(installNavigation, []);
   useEffect(() => {
     startAppLock();
@@ -238,8 +237,8 @@ export default function App() {
     if (legal) document.title = `${LEGAL_TITLE[legal]} · SocialHub`;
     else if (removalPage(page.url.pathname)) document.title = `${t("settings.groupRemoval")} · SocialHub`; // i18n-ignore: product name
     else if (!page.url.pathname.startsWith("/dev/"))
-      document.title = `${section[0].toUpperCase() + section.slice(1).replace("_", " ")} · MySocialHub demo`;
-  }, [section, page.url.pathname]);
+      document.title = `${section === "add_contact" ? t("shell.sectionAddContact") : t(`common.${section}`)} · SocialHub`;
+  }, [section, page.url.pathname, uiLanguage]);
   let content: ReactNode;
   const legalDoc = legalDocFromPath(page.url.pathname);
   // A post shared by link opens in the Posts feed (lib/shared-visit.ts); the address is already /#posts.
