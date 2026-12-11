@@ -82,6 +82,7 @@ const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-vie
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
   { id: "people-combined", hash: "people", fresh: true, devices: composerDevices,
+    steps: [{ scroll: '[data-group="connections"] .group-title' }],
     measure: ['[data-group="connections"] .group-title', '.people-grid', '.profile-card'] },
   { id: "people-combined-map", hash: "people", fresh: true, devices: composerDevices, click: ".map-fab",
     measure: [".people-map", ".people-map-legend", "[data-badge=current]"] },

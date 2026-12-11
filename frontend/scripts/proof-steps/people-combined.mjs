@@ -2,7 +2,15 @@ import { expect } from "@playwright/test";
 
 export default async function steps(page, { caption, checkpoint }) {
   const section = page.getByRole("region", { name: "Close friends & people you met" });
-  await expect(section.getByRole("heading")).toBeVisible();
+  const heading = section.getByRole("heading");
+  await expect(heading).toBeVisible();
+  await heading.evaluate((node) => {
+    node.scrollIntoView({ block: "start" });
+    let container = node.parentElement;
+    while (container && container.scrollHeight <= container.clientHeight) container = container.parentElement;
+    container?.scrollBy(0, -110);
+  });
+  await expect(heading).toBeInViewport();
   const ids = await section.locator("[data-person-id]").evaluateAll((cards) => cards.map((card) => card.dataset.personId));
   expect(ids.slice(0, 5).sort()).toEqual(["ava", "lena", "marco", "mira", "ravi"]);
   caption("Close friends appear first in one section with the people you met.");

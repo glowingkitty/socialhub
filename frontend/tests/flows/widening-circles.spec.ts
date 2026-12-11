@@ -7,7 +7,6 @@ import * as fixtures from '../../src/lib/fixtures';
 // Follow for people you've met, real mutual connections only, private messengers per contact,
 // and bars that come back when scrolling stops.
 
-const KICKER = /^(Close friends nearby|People you've met nearby|Close friends in other cities|Close friends|People you've met in other cities|People you've met|Other people nearby|Other people)$/;
 
 async function sections(page: Page, item: '[data-person-id]' | '[data-post-id]') {
   return page.locator('#main-content .section-group').evaluateAll((nodes, item) => nodes.map((node) => ({
@@ -59,7 +58,9 @@ test('close-friend status is never sent anywhere while sorting or changing it', 
   // Christopher now sorts into the close-friend cards (on this device only).
   await page.goto('/#people');
   const connections = page.locator('[data-group="connections"] [data-person-id]');
+  await expect(connections.filter({ has: page.getByRole('button', { name: /view christopher/i }) })).toBeVisible();
   const ids = await connections.evaluateAll((cards) => cards.map((card) => card.getAttribute('data-person-id')));
+  expect(ids).toContain('ben');
   expect(ids.indexOf('christopher')).toBeLessThan(ids.indexOf('ben'));
   await page.goto('/#posts');
   await expect(page.locator('#main-content .section-group').first()).toBeVisible();

@@ -192,24 +192,25 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
       if (props.cluster) {
         const leaves = clusters.getLeaves(props.cluster_id!, 3).map((leaf) => leaf.properties.pin);
         const count = props.point_count!;
+        const expansion = clusters.getClusterExpansionZoom(props.cluster_id!);
         // Count at the bottom left; the house keeps the bottom right, a handshake goes there
         // alone or at the top right next to the house.
         const kinds = props as Partial<ClusterKinds>;
         const home = (kinds.home ?? 0) > 0;
         const met = (kinds.met ?? 0) > 0;
+        const action = expansion > 17 && kinds.current ? "View people" : "Zoom in";
         const badges = `${home ? badge("home") : ""}${met ? badge("met", home ? "top" : "") : ""}${kinds.current ? badge("current", "top-left") : ""}`;
         const marker = L.marker([latitude, longitude], {
           icon: L.divIcon({
             className: "people-map-marker",
             iconSize: [56, 56],
             iconAnchor: [28, 28],
-            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${badges}<span class="sr-only">${count} ${nounRef.current} here. Zoom in</span></span>`,
+            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${badges}<span class="sr-only">${count} ${nounRef.current} here. ${action}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
         });
         marker.on("click", () => {
-          const expansion = clusters.getClusterExpansionZoom(props.cluster_id!);
           if (expansion > 17) {
             const members = clusters.getLeaves(props.cluster_id!, Infinity).map((leaf) => leaf.properties.pin);
             if (openMany.current) {
