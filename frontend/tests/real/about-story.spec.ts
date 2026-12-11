@@ -56,7 +56,6 @@ async function publishPhoto(page: Page, text: string, audience: 'public' | 'met'
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await openPostAttachmentChooser(composer);
   await (await chooser).setFiles({ name: 'story.png', mimeType: 'image/png', buffer: photo });
