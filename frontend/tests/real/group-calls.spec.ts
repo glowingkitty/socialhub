@@ -121,7 +121,6 @@ test('three browsers: a relayed mesh voice call, frames encrypted per sender, sa
       await expect(sheet(p)).toBeVisible(LONG);
       await expect(sheet(p)).toContainText(`${alice.username} is calling the group`);
     }
-    await hook(b, (h) => h.tap(60));
     await sheet(b).getByRole('button', { name: `Join the call in ${NAME}` }).click();
     await expect(tiles(a)).toHaveCount(2, LONG);
     await sheet(c).getByRole('button', { name: `Join the call in ${NAME}` }).click();
@@ -160,12 +159,14 @@ test('three browsers: a relayed mesh voice call, frames encrypted per sender, sa
     expect(new Set(codes).size).toBe(1);
     captions.endStep('All three see the same security code; every connection goes through the relay.');
 
-    // Bob's worker saw frames from Alice and Carol; each opens with its sender's key only.
+    // Bob's worker saw frames from Alice and Carol; each opens with its sender's key only. The tap
+    // starts now, with all three connected (before, Alice's frames alone would fill it).
+    await hook(b, (h) => { h.taps.length = 0; h.tap(120); });
     await expect.poll(async () => new Set(await hook(b, (h) => h.taps.map((t) => t.participant))).size, LONG).toBe(2);
     const keys = (await hook(b, (h) => h.groupKeys()))!;
     const taps = await hook(b, (h) => h.taps);
     const senders = new Set<string>();
-    for (const tap of taps.slice(0, 40)) {
+    for (const tap of taps) {
       expect(tap.participant).not.toBe(keys.me);
       senders.add(tap.participant);
       const opened = openFrame(keys.media[tap.participant], tap.frame);
