@@ -1561,6 +1561,9 @@ async function main() {
             }
           }
           if (failed) continue;
+          if (state.id === "voice-paused" || state.id === "voice-locked") {
+            await page.locator(".mic-hint").waitFor({ state: "hidden" });
+          }
           if (state.drag) {
             // A slow pointer drag across the row, released partway (like the flow spec's drag).
             const box = await page.locator(state.drag.target).first().boundingBox();
