@@ -1835,6 +1835,13 @@ const realBackend: Backend = {
       void syncNow();
       return demo.contacts.find((c) => c.id === saved.id) ?? toSavedContact(saved);
     },
+    async importLocal(draft, id) {
+      if (session.phase === "signed_out") throw new Error("Local identity required");
+      const existing = id ? demo.contacts.find((contact) => contact.id === id) : undefined;
+      const saved = await core<CoreContact>("contact_import", { id, form: toCoreForm(draft, existing) }, await draft.photo?.arrayBuffer());
+      await refreshContacts();
+      return demo.contacts.find((contact) => contact.id === saved.id) ?? toSavedContact(saved);
+    },
     async remove(id: string) {
       await core("contact_delete", { id });
       demo.contacts = demo.contacts.filter((c) => c.id !== id);

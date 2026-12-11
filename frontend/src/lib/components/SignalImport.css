@@ -98,3 +98,67 @@
 .signal-country { display: grid; gap: .35rem; }
 .signal-country input { max-width: 8rem; }
 .signal-country small { color: var(--muted); }
+
+.contact-import {
+  gap: 1.15rem;
+  padding: clamp(1.25rem, 5vw, 2.5rem) clamp(1rem, 4vw, 2rem) 2rem;
+  width: min(100%, 42rem);
+}
+.contact-import header { flex-wrap: nowrap; align-items: start; }
+.contact-import header button { flex-shrink: 0; }
+.contact-import h1 { font-size: clamp(1.6rem, 4.5vw, 2.15rem); letter-spacing: -.035em; }
+.contact-import h1:focus { outline: none; }
+.contact-import-source-name { color: var(--muted); font-size: .85rem; margin-bottom: .15rem !important; }
+.contact-import-lead { color: var(--muted); max-width: 33rem; }
+.contact-import .signal-sources { display: grid; gap: .75rem; }
+.contact-import .signal-sources button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .85rem;
+  min-height: 5.2rem;
+  padding: .8rem 1rem;
+  border-radius: 1rem;
+  text-align: left;
+}
+.signal-sources strong, .signal-sources small { display: block; }
+.signal-sources strong { font-size: 1rem; margin-bottom: .2rem; }
+.contact-import-chevron { color: var(--muted); font-size: 1.55rem; }
+.contact-import-privacy {
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  padding: .9rem 1rem;
+  background: var(--surface-soft);
+  font-size: .85rem;
+}
+.contact-import-privacy p { margin-top: .25rem; color: var(--muted); }
+.contact-import .signal-results {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  padding-inline: .85rem;
+}
+.contact-import .signal-results li:last-child { border-bottom: 0; }
+.contact-import .signal-results label { align-items: center; padding: .8rem 0; }
+.contact-import .signal-results label > .contact-import-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.6rem;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+.contact-import .signal-results input { flex-shrink: 0; }
+.contact-import .signal-summary { border: 1px solid var(--line); }
+.contact-import .signal-primary { background: var(--ink); color: var(--page); }
+.contact-import .signal-primary:hover:not(:disabled) { background: var(--ink); filter: brightness(.9); }
+.contact-import-success {
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--accent-soft);
+  font-weight: 600;
+}

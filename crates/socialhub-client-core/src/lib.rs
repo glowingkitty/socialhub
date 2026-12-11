@@ -2873,6 +2873,30 @@ mod tests {
         c
     }
     #[test]
+    fn imports_and_later_edits_stay_out_of_the_sync_queue() {
+        let mut c = unlocked();
+        let imported = c
+            .contact_import_form(None, &json!({"name":"Private person","phone":"+12025550101"}), None)
+            .unwrap();
+        assert_eq!(c.contact_show(&imported).unwrap()["relationship"], "contact");
+        assert_eq!(c.contacts_pending(), 0);
+
+        let existing = c
+            .contact_save_form(None, &json!({"name":"Existing person"}), None, false)
+            .unwrap();
+        c.contact_import_form(Some(&existing), &json!({"phone":"+12025550102"}), None)
+            .unwrap();
+        c.contact_save_form(Some(&existing), &json!({"notes":"Private edit"}), None, false)
+            .unwrap();
+        assert_eq!(c.contact_show(&existing).unwrap()["phone"], "+12025550102");
+        assert_eq!(c.contact_show(&existing).unwrap()["notes"], "Private edit");
+        let pending = c.contacts()["pending"].to_string();
+        assert!(!pending.contains("+1202555010"));
+        assert!(!pending.contains("Private edit"));
+        assert_eq!(c.contacts_pending(), 1);
+    }
+
+    #[test]
     fn encrypted_journal_roundtrip_preserves_device_and_ratchets() {
         let mut c = unlocked();
         c.state["groups"]["retained"] = json!({"sensitive":"sending state"});

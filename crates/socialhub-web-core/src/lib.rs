@@ -751,6 +751,16 @@ impl<T: Transport + Clone> Session<T> {
                 let id = self.client.contact_set_background(arg(args, "id")?, bytes)?;
                 self.client.contact_show(&id)?
             }
+            "contact_import" => {
+                self.signed_in()?;
+                let photo = bytes.map(|b| clean_media(b, false)).transpose()?;
+                let id = self.client.contact_import_form(
+                    opt(args, "id"),
+                    &args["form"],
+                    photo.as_deref(),
+                )?;
+                self.client.contact_show(&id)?
+            }
             "contact_save" => {
                 self.signed_in()?;
                 let photo = bytes.map(|b| clean_media(b, false)).transpose()?;

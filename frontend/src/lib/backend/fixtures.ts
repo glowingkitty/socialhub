@@ -101,6 +101,9 @@ export const fixtureBackend: Backend = {
       const photoId = draft.photo ? await putPhoto(draft.photo) : draft.photoId;
       return saveContact({ ...draft, photo: undefined, photoId }, id);
     },
+    async importLocal(draft, id) {
+      return this.save(draft, id);
+    },
     async remove(id) {
       deleteContact(id);
     },

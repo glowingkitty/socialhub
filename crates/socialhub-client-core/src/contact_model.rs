@@ -25,7 +25,7 @@ pub const FIELDS: [&str; 10] = [
     "met",
     "created_at",
 ];
-pub const RELATIONSHIPS: [&str; 2] = ["met", "close_friend"];
+pub const RELATIONSHIPS: [&str; 3] = ["met", "close_friend", "contact"];
 const MAX_ACCOUNTS: usize = 50;
 const MAX_CITIES: usize = 20;
 

@@ -135,3 +135,6 @@
 @container (min-width: 48rem) {
   .people-grid[data-compact] { --collection-columns: 6; }
 }
+
+.people-import-link { width: fit-content; margin-block: .75rem; box-shadow: var(--shadow-sm, var(--shadow)); }
+.people-import-link:active { transform: scale(.97); }
