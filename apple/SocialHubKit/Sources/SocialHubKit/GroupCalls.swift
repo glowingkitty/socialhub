@@ -131,38 +131,47 @@ public enum GroupCallText {
     public static func inCall(_ names: [String]) -> String {
         switch names.count {
         case 0: return ""
-        case 1: return "\(names[0]) is in the call"
-        case 2: return "\(names[0]) and \(names[1]) are in the call"
-        case 3: return "\(names[0]), \(names[1]) and \(names[2]) are in the call"
-        default: return "\(names[0]), \(names[1]) and \(names.count - 2) others are in the call"
+        case 1: return L10n.Calls.groupOneInCall(name: names[0])
+        case 2...3: return L10n.Calls.groupListInCall(names: L10nFormat.list(names))
+        default: return L10n.Calls.groupMoreInCall(first: names[0], second: names[1], count: names.count - 2)
         }
     }
-    /// "Post-quantum end-to-end encrypted group video call".
+
     public static func kind(_ call: CallView) -> String {
-        "\(EncryptionLabel.label(postQuantum: call.postQuantum)) group \(call.media == .video ? "video" : "voice") call"
+        let encryption = EncryptionLabel.label(postQuantum: call.postQuantum)
+        return call.media == .video ? L10n.Calls.groupKindVideoEncrypted(encryption: encryption)
+            : L10n.Calls.groupKindVoiceEncrypted(encryption: encryption)
     }
-    public static func videoFull(_ seats: Int) -> String {
-        "The video is full: up to \(seats) people can share video in a group call. You can join with audio."
-    }
+
+    public static func videoFull(_ seats: Int) -> String { L10n.Calls.groupVideoSeatsFull(count: seats) }
+
     public static func seatNote(_ seats: Int, audioOnly: Bool) -> String {
-        "\(audioOnly ? "You’re in with audio. " : "")Up to \(seats) people can share video in a group call."
+        audioOnly ? L10n.Calls.groupVideoSeatsAudio(count: seats) : L10n.Calls.groupVideoSeats(count: seats)
     }
-    public static func cameraFull(_ seats: Int) -> String { "Video is full: up to \(seats) people can share video in a group call." }
-    public static let compare = "Everyone in the call sees the same four. Compare them with the others: if they match, nobody else can listen in."
-    public static let relayed = "Relayed for people you haven’t met · your IP address is hidden from them"
-    public static func screenLabel(_ title: String) -> String { "Group call in \(title)" }
+
+    public static func cameraFull(_ seats: Int) -> String { L10n.Calls.groupCameraFull(count: seats) }
+    public static var compare: String { L10n.Calls.groupCompare }
+    public static var relayed: String { L10n.Calls.groupRelayed }
+    public static func screenLabel(_ title: String) -> String { L10n.Notifications.callingGroupOnly(group: title) }
+
     public static func joinLabel(_ title: String, video: Bool, audioOnly: Bool) -> String {
-        audioOnly ? "Join the call in \(title) with audio" : "Join the \(video ? "video " : "")call in \(title)"
+        if audioOnly { return L10n.Calls.groupJoinAudioA11y(title: title) }
+        return video ? L10n.Calls.groupJoinVideoA11y(title: title) : L10n.Calls.groupJoinA11y(title: title)
     }
-    public static func declineLabel(_ title: String) -> String { "Decline the call in \(title)" }
+
+    public static func declineLabel(_ title: String) -> String { L10n.Calls.groupDecline(title: title) }
+
     /// The chat header's Join button.
     public static func joinButtonLabel(_ call: RunningGroupCall, title: String) -> String {
-        "Join the \(call.media == .video ? "video call" : "voice call") in \(title), \(call.count) \(call.count == 1 ? "person" : "people") in it"
+        let media = call.media == .video ? L10n.Notifications.callMediaVideo : L10n.Notifications.callMediaVoice
+        return L10n.Calls.groupJoinPillA11y(count: call.count, media: media, title: title)
     }
-    /// A tile's accessibility label: "Lena, muted, Connecting…, speaking".
+
     public static func tileLabel(_ p: CallParticipant) -> String {
-        let state: String? = p.state == .connecting ? "Connecting…" : p.state == .reconnecting ? "Reconnecting…" : nil
-        return [p.isSelf ? "You" : p.name, p.muted ? "muted" : nil, state, p.speaking ? "speaking" : nil].compactMap { $0 }.joined(separator: ", ")
+        let state: String? = p.state == .connecting ? L10n.Calls.statusConnecting
+            : p.state == .reconnecting ? L10n.Calls.groupReconnecting : nil
+        return [p.isSelf ? L10n.Calls.groupSelf : p.name, p.muted ? L10n.Calls.groupMuted : nil,
+                state, p.speaking ? L10n.Calls.groupSpeaking : nil].compactMap { $0 }.joined(separator: ", ")
     }
 }
 
