@@ -5,7 +5,7 @@
  * polls it while the page is visible and turns changes into presentation state.
  */
 import { observable } from "./store";
-import { pushBanner } from "./notifications";
+import { clearBanners, pushBanner } from "./notifications";
 import { sectionHref } from "./navigation";
 import { panels } from "./panels";
 import { t } from "./i18n";
@@ -64,6 +64,7 @@ export const social = observable({
 export interface SocialSource {
   requests(): Promise<{ incoming: PendingRequest[]; outgoing: PendingRequest[] }>;
   acceptanceNotices(): Promise<(PendingRequest & { automatic: boolean })[]>;
+  claimAcceptanceNotice(id: string): Promise<boolean>;
   names(): Promise<Record<string, string>>;
   chats(): Promise<{ id: string; sequence: number }[]>;
   /** Newest message of a chat (sender name, text, own?) for the banner. */
@@ -107,10 +108,12 @@ export async function pollSocial() {
     }
     social.incoming = incoming;
     social.outgoing = outgoing;
+    const claimAcceptance = source.claimAcceptanceNotice;
     const acceptances = await source.acceptanceNotices().catch(() => []);
     for (const connection of acceptances) {
       pushBanner({
         id: `accepted-${connection.id}`, kind: "accepted",
+        claim: () => claimAcceptance(connection.id),
         title: t(connection.automatic ? "requests.bannerConnected" : "requests.bannerAccepted", { name: connection.name }),
         body: t("requests.bannerCanChat"), avatar: connection.avatar,
         href: sectionHref("people", { preservePanel: false, query: { panel: `profile:${connection.personId}` } }),
@@ -177,6 +180,7 @@ export function stopSocial(reset = true) {
   navigator.serviceWorker?.removeEventListener("message", onWorkerMessage);
   if (reset) {
     source = null;
+    clearBanners();
     social.incoming = [];
     social.outgoing = [];
     social.messageIncoming = [];

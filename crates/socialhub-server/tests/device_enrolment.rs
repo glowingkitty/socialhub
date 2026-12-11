@@ -336,9 +336,20 @@ fn qr_acceptance_notice_is_delivered_once_across_devices_and_relaunch() {
     assert_eq!(delivered.as_array().unwrap().len(), 1);
     assert_eq!(delivered[0]["id"], connected["id"]);
     assert_eq!(delivered[0]["direction"], "incoming");
+    // Reading the queue does not consume anything: the banner could still be behind
+    // another banner when the app closes. Claim as it reaches the front.
+    assert_eq!(
+        ok(&mut second_device, notices, json!({}))[0]["id"],
+        connected["id"]
+    );
+    let claim = "connection_acceptance_notice_claim";
+    let args = json!({"id":connected["id"]});
+    assert_eq!(ok(&mut scanner, claim, args.clone()), false);
+    assert_eq!(ok(&mut issuer, claim, args.clone()), true);
+    assert_eq!(ok(&mut second_device, claim, args), false);
     assert_eq!(ok(&mut second_device, notices, json!({})), json!([]));
 
-    // Restore the pre-delivery journal: the receipt lives on the account, not the device.
+    // Restore the pre-delivery journal: the receipt lives on the account.
     let mut relaunched = AppleCore::new(&s.base).unwrap();
     relaunched.restore(&journal, &master).unwrap();
     assert_eq!(ok(&mut relaunched, notices, json!({})), json!([]));

@@ -889,14 +889,12 @@ impl<T: Transport + Clone> Session<T> {
                     requests.push(item);
                 }
                 self.client.persist()?;
-                if notices && !requests.is_empty() {
-                    let ids: Vec<_> = requests.iter().map(|row| &row["id"]).collect();
-                    let claimed = self.authed(|c| c.post_json(path, json!({"ids":ids})))?;
-                    let ids: std::collections::HashSet<_> = claimed["ids"].as_array()
-                        .context("invalid_acceptance_notice_receipt")?.iter().filter_map(Value::as_str).collect();
-                    requests.retain(|row| row["id"].as_str().is_some_and(|id| ids.contains(id)));
-                }
                 json!(requests)
+            }
+            "connection_acceptance_notice_claim" => {
+                let path = format!("/connections/{}/acceptance-notice/seen", arg(args, "id")?);
+                let receipt = self.authed(|c| c.post_json(&path, json!({})))?;
+                receipt["claimed"].clone()
             }
             "connection_decline" => self.authed(|c| c.decline_connection(arg(args, "id")?))?,
             // Invite links and silent rejects (docs/specs/invite-links.md).

@@ -295,9 +295,10 @@ pub fn router() -> Router<AppState> {
         .merge(scheduling::router())
         .route("/connections/request", post(request))
         .route("/connections/requests", get(requests))
+        .route("/connections/acceptance-notices", get(acceptance_notices))
         .route(
-            "/connections/acceptance-notices",
-            get(acceptance_notices).post(claim_acceptance_notices),
+            "/connections/{id}/acceptance-notice/seen",
+            post(claim_acceptance_notice),
         )
         .route("/connections/{id}/accept", post(accept))
         .route("/connections/{id}/decline", post(decline))
@@ -723,32 +724,23 @@ async fn acceptance_notices(State(s): State<AppState>, h: HeaderMap) -> Result<J
     Ok(Json(json!({"requests":rows})))
 }
 
-#[derive(Deserialize)]
-struct AcceptanceNoticeClaim {
-    ids: Vec<String>,
-}
-
-async fn claim_acceptance_notices(
+async fn claim_acceptance_notice(
     State(s): State<AppState>,
     h: HeaderMap,
-    ApiJson(input): ApiJson<AcceptanceNoticeClaim>,
+    Path(id): Path<String>,
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
-    if input.ids.len() > 100 {
-        return Err(ApiError::invalid("too_many_acceptance_notices"));
-    }
-    // Concurrent polls on two devices may read the same candidates. Only the device that
-    // updates each row may enqueue it. A retry or a poll after relaunch claims nothing.
-    let ids: Vec<String> = sqlx::query_scalar(
+    // Two devices may queue the same notice. Only the device that updates the row
+    // can show it at the front of its stack.
+    let updated = sqlx::query(
         "UPDATE connection_requests SET acceptance_notice_seen=true
-         WHERE NOT acceptance_notice_seen AND acceptance_notice_owner=$1 AND id=ANY($2)
-         RETURNING id",
+         WHERE NOT acceptance_notice_seen AND acceptance_notice_owner=$1 AND id=$2",
     )
     .bind(a.id)
-    .bind(input.ids)
-    .fetch_all(&s.pool)
+    .bind(id)
+    .execute(&s.pool)
     .await?;
-    Ok(Json(json!({"ids":ids})))
+    Ok(Json(json!({"claimed":updated.rows_affected() == 1})))
 }
 
 async fn accept(

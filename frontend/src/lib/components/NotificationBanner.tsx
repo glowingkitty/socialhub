@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 import { useStore } from "#lib/store";
 import { goto } from "#lib/router";
 import { reducedMotion } from "#lib/motion";
@@ -141,6 +141,43 @@ function Item({ banner, count, onOpen, onDismiss }: ItemProps) {
   );
 }
 
+function Front(props: ItemProps) {
+  const { banner, onDismiss } = props;
+  const [claimed, setClaimed] = useState(!banner.claim);
+  const pending = useRef<Promise<boolean> | undefined>(undefined);
+
+  useEffect(() => {
+    const claim = banner.claim;
+    if (!claim || claimed) return;
+    let active = true;
+    let retry: ReturnType<typeof setTimeout>;
+    function check(claim: () => Promise<boolean>) {
+      pending.current ??= claim();
+      void pending.current.then((success) => {
+        if (!active) return;
+        if (success) setClaimed(true);
+        else onDismiss(banner.id);
+      }, () => {
+        if (!active) return;
+        pending.current = undefined;
+        retry = setTimeout(() => check(claim), 3000);
+      });
+    }
+    check(claim);
+    return () => {
+      active = false;
+      clearTimeout(retry);
+    };
+  }, [banner, claimed, onDismiss]);
+
+  if (!claimed) return null;
+  return <>
+    {props.count > 2 && <div className="notification-peek" data-depth="2" aria-hidden="true" />}
+    {props.count > 1 && <div className="notification-peek" data-depth="1" aria-hidden="true" />}
+    <Item {...props} />
+  </>;
+}
+
 /** The top banner stack. One polite live region announces each banner once. */
 export default function NotificationBanners({ list }: { list?: Banner[] }) {
   useStore();
@@ -149,10 +186,11 @@ export default function NotificationBanners({ list }: { list?: Banner[] }) {
   const shown = preview ?? banners.list;
   const front = shown[0];
 
-  function dismiss(id: string) {
-    if (preview) setPreview((current) => current?.filter((banner) => banner.id !== id));
+  const isPreview = preview !== undefined;
+  const dismiss = useCallback((id: string) => {
+    if (isPreview) setPreview((current) => current?.filter((banner) => banner.id !== id));
     else dismissBanner(id);
-  }
+  }, [isPreview]);
 
   function open(banner: Banner) {
     dismiss(banner.id);
@@ -162,11 +200,7 @@ export default function NotificationBanners({ list }: { list?: Banner[] }) {
 
   return (
     <div className="notification-stack" aria-live="polite" aria-relevant="additions" role="region" aria-label={t("notifications.a11yRegion")} data-component="NotificationBanner">
-      {front && <>
-        {shown.length > 2 && <div className="notification-peek" data-depth="2" aria-hidden="true" />}
-        {shown.length > 1 && <div className="notification-peek" data-depth="1" aria-hidden="true" />}
-        <Item key={front.id} banner={front} count={shown.length} onOpen={open} onDismiss={dismiss} />
-      </>}
+      {front && <Front key={front.id} banner={front} count={shown.length} onOpen={open} onDismiss={dismiss} />}
     </div>
   );
 }

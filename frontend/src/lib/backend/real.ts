@@ -1712,6 +1712,9 @@ const socialSource = {
     if (session.phase !== "signed_in") return { incoming: [], outgoing: [] };
     return messageRequestList();
   },
+  claimAcceptanceNotice(id: string) {
+    return core<boolean>("connection_acceptance_notice_claim", { id });
+  },
   async acceptanceNotices() {
     const rows = await core<CoreRequest[]>("connection_acceptance_notices");
     if (rows.length) await refreshConnections().catch(() => {});

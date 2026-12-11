@@ -15,6 +15,8 @@ export interface Banner {
   /** Where tapping the banner leads. */
   href?: string;
   onOpen?: () => void;
+  /** Account-wide receipt, claimed only when the banner reaches the front. */
+  claim?: () => Promise<boolean>;
 }
 
 /** Visible time before a banner leaves by itself (paused while hovered, touched or focused). */
