@@ -1,3 +1,4 @@
+import { drawingOf, paintInk, type DrawingVectors, type InkStroke } from "./drawing";
 /**
  * Post attachments are prepared on this device as soon as they are attached, before any upload:
  * - Photos: orientation applied, re-encoded through a canvas (which drops EXIF/GPS) in three
@@ -11,7 +12,7 @@ import {
 } from "./post-media-limits";
 import { VIDEO_TOO_LONG, VideoCanceled, processPostVideo } from "./post-video";
 import { PROFILE_PICTURE_MAX_BYTES, profilePictureSize, type ProfilePictureSize } from "./profile-picture-sizes";
-import { cropRect, croppedSize, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint, type CropRect, type CropShape } from "./profile-crop";
+import { cropInk, cropRect, croppedSize, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint, type CropRect, type CropShape } from "./profile-crop";
 
 export { MAX_POST_FILE_BYTES, MAX_POST_IMAGES, MAX_POST_VIDEO_SECONDS } from "./post-media-limits";
 export { VideoCanceled } from "./post-video";
@@ -32,6 +33,7 @@ export interface PreparedPostMedia {
   duration?: number;
   /** Videos: still frames (JPEG) so a public video can be checked without decoding video. */
   keyframes?: Blob[];
+  drawing?: DrawingVectors;
 }
 
 export const POST_MEDIA_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.m4v";
@@ -56,7 +58,7 @@ function renderFrame(source: CanvasImageSource, width: number, height: number, m
  * Draw `source` (or only its `rect`, in source pixels) at exactly `size` and encode it; retries
  * lower quality above `maxBytes`.
  */
-async function renderSized(source: CanvasImageSource, size: { width: number; height: number }, type: string, maxBytes = Infinity, rect?: CropRect) {
+async function renderSized(source: CanvasImageSource, size: { width: number; height: number }, type: string, maxBytes = Infinity, rect?: CropRect, ink?: InkStroke[]) {
   const canvas = document.createElement("canvas");
   Object.assign(canvas, size);
   const context = canvas.getContext("2d");
@@ -68,6 +70,7 @@ async function renderSized(source: CanvasImageSource, size: { width: number; hei
   }
   if (rect) context.drawImage(source, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, canvas.height);
   else context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  if (ink?.length) paintInk(context, ink, canvas.width, canvas.height);
   let quality = PHOTO_QUALITY;
   let blob = await encode(canvas, type, quality);
   while (blob.size > maxBytes && quality > 0.4) {
@@ -333,7 +336,7 @@ export async function preparePostMedia(file: File, { id = crypto.randomUUID(), o
   if (!isVideo && !isImage) throw new Error("Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file.");
   if (!isVideo) {
     if (file.size > MAX_POST_FILE_BYTES) throw new Error("Each photo can be up to 40 MB.");
-    return { id, ...(await prepareImage(file, photoType)) };
+    return { id, ...(await prepareImage(file, photoType)), drawing: drawingOf(file) };
   }
   if (file.size > MAX_POST_VIDEO_SOURCE_BYTES) throw new Error("This video is too large.");
   const processed = await processPostVideo(file, { signal, keepWebm, onProgress: (share) => onProgress?.(share * 0.92) });
@@ -414,11 +417,11 @@ export async function openCropSource(file: Blob, { check = true }: { check?: boo
  * never upscaled. Drawn from the crop only and re-encoded as JPEG through a canvas, so nothing
  * outside the crop and no EXIF or location leaves the device.
  */
-export async function prepareProfilePictureCrop(picture: CropSource, point: CropPoint): Promise<ProfilePicture> {
+export async function prepareProfilePictureCrop(picture: CropSource, point: CropPoint, strokes?: InkStroke[]): Promise<ProfilePicture> {
   const rect = cropRect(picture.width, picture.height, PICTURE_ASPECT, point);
   const side = Math.max(1, Math.round(Math.min(rect.width, rect.height)));
   const render = (size: ProfilePictureSize) =>
-    renderSized(picture.source, profilePictureSize(side, side, size), "image/jpeg", PROFILE_PICTURE_MAX_BYTES[size], rect);
+    renderSized(picture.source, profilePictureSize(side, side, size), "image/jpeg", PROFILE_PICTURE_MAX_BYTES[size], rect, strokes && cropInk(strokes, picture.width, picture.height, rect));
   const [small, medium, large] = await Promise.all([render("small"), render("medium"), render("large")]);
   return { small, medium, large, ...profilePictureSize(side, side, "large") };
 }
@@ -436,13 +439,14 @@ const BACKGROUND_MAX_BYTES = 3_500_000;
  * A profile background from its header crop: only the cropped pixels, in the card and header
  * sizes, re-encoded as JPEG (no EXIF or location). Never upscaled.
  */
-export async function prepareProfileBackgroundCrop(picture: CropSource, point: CropPoint): Promise<{ card: Blob; header: Blob; width: number; height: number }> {
+export async function prepareProfileBackgroundCrop(picture: CropSource, point: CropPoint, strokes?: InkStroke[]): Promise<{ card: Blob; header: Blob; width: number; height: number }> {
   const rect = cropRect(picture.width, picture.height, HEADER_ASPECT, point);
   const headerSize = croppedSize(rect, BACKGROUND_HEADER_EDGE);
   const cardSize = croppedSize(rect, Math.round(BACKGROUND_CARD_EDGE * HEADER_ASPECT));
+  const ink = strokes && cropInk(strokes, picture.width, picture.height, rect);
   const [header, card] = await Promise.all([
-    renderSized(picture.source, headerSize, "image/jpeg", BACKGROUND_MAX_BYTES, rect),
-    renderSized(picture.source, cardSize, "image/jpeg", THUMB_MAX_BYTES, rect),
+    renderSized(picture.source, headerSize, "image/jpeg", BACKGROUND_MAX_BYTES, rect, ink),
+    renderSized(picture.source, cardSize, "image/jpeg", THUMB_MAX_BYTES, rect, ink),
   ]);
   return { card, header, ...headerSize };
 }

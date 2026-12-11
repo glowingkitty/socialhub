@@ -1188,6 +1188,10 @@ impl<T: Transport> Client<T> {
             payload["text"].as_str().map_or(0, |t| t.chars().count()) <= MAX_POST_TEXT,
             "post_text_too_long"
         );
+        let mut payload = payload;
+        if audience == "public" {
+            media::remove_drawings(&mut payload);
+        }
         let media_owned: Vec<Value> = payload["media"].as_array().cloned().unwrap_or_default();
         let media = media_owned.as_slice();
         for m in media {
@@ -1209,7 +1213,6 @@ impl<T: Transport> Client<T> {
         let epoch = self.current_epoch(audience)?;
         // A public post's paid partnership label is shown by the server; a private post keeps
         // it inside its encrypted body.
-        let mut payload = payload;
         let paid = if epoch.is_none() {
             payload
                 .as_object_mut()

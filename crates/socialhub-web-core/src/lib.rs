@@ -1367,11 +1367,14 @@ impl<T: Transport + Clone> Session<T> {
                 let mut used = vec![];
                 for m in args["media"].as_array().context("invalid_chat_media")? {
                     let handle = m["handle"].as_str().context("unknown_media")?;
-                    let file = self
+                    let mut file = self
                         .pending_media
                         .get(handle)
                         .cloned()
                         .context("unknown_media")?;
+                    if m["kind"] == "image" {
+                        socialhub_client_core::media::attach_drawing(&mut file, &m["drawing"])?;
+                    }
                     // Signed canonical JSON holds integers only: whole pixels, milliseconds.
                     let whole = |v: &Value| v.as_f64().map(|n| n.round().max(1.0) as u64);
                     let duration_ms = m["duration"].as_f64().map(|d| (d * 1000.0).round() as u64);
@@ -2095,14 +2098,13 @@ impl<T: Transport + Clone> Session<T> {
                 // Paid partnership label (public: shown by the server; private: in the body).
                 let paid = args["paid_partnership"].as_bool();
                 let mut media = vec![];
-                for h in args["media"].as_array().into_iter().flatten() {
+                for (index, h) in args["media"].as_array().into_iter().flatten().enumerate() {
                     let h = h.as_str().context("unknown_media")?;
-                    media.push(
-                        self.pending_media
-                            .get(h)
-                            .cloned()
-                            .context("unknown_media")?,
-                    );
+                    let mut manifest = self.pending_media.get(h).cloned().context("unknown_media")?;
+                    if audience != "public" {
+                        socialhub_client_core::media::attach_drawing(&mut manifest, &args["drawings"][index])?;
+                    }
+                    media.push(manifest);
                 }
                 let r = self.authed(|c| {
                     let mut payload = json!({"text":text});

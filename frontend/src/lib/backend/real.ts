@@ -1968,7 +1968,7 @@ const realBackend: Backend = {
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress, audience === "public");
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, video_minutes: videoMinutes(items), ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: items.map((item) => item.drawing && JSON.stringify(item.drawing)), video_minutes: videoMinutes(items), ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
       const status = (result.status as PostStatus | undefined) ?? "published";
@@ -2486,6 +2486,7 @@ const realBackend: Backend = {
           : ((visual: import("../chat-media").PreparedChatMedia) => ({
             handle: handles[index], kind: visual.kind, width: visual.width, height: visual.height,
             duration: visual.duration ?? null, blur: visual.blur, filename: visual.filename,
+            drawing: visual.drawing && JSON.stringify(visual.drawing),
           }))(item as import("../chat-media").PreparedChatMedia)),
       }, undefined, { signal: options?.signal, onStart: options?.onSubmit });
       uploads.consumed(items.map((item) => item.id));

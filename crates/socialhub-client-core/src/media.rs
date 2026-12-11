@@ -91,6 +91,34 @@ fn stream_key(manifest: &Value) -> Result<StreamKey> {
     let prefix = decoded(&manifest["prefix"])?;
     StreamKey::new(&key, &prefix, &manifest["context"])
 }
+/// Drawing JSON stays inside the encrypted message or private post manifest.
+pub fn attach_drawing(manifest: &mut Value, drawing: &Value) -> Result<()> {
+    if drawing.is_null() {
+        return Ok(());
+    }
+    let encoded = drawing.as_str().context("invalid_drawing")?;
+    ensure!(
+        encoded.len() <= 192 * 1024
+            && manifest["mime"].as_str().is_some_and(|mime| mime.starts_with("image/")),
+        "invalid_drawing"
+    );
+    let vectors: Value = serde_json::from_str(encoded).context("invalid_drawing")?;
+    ensure!(
+        vectors["version"] == 1 && vectors["strokes"].as_array().is_some_and(|v| !v.is_empty()),
+        "invalid_drawing"
+    );
+    manifest["drawing"] = drawing.clone();
+    Ok(())
+}
+
+pub(crate) fn remove_drawings(body: &mut Value) {
+    for item in body["media"].as_array_mut().into_iter().flatten() {
+        if let Some(fields) = item.as_object_mut() {
+            fields.remove("drawing");
+        }
+    }
+}
+
 /// Check a manifest received from another person before using it.
 pub fn validate_manifest(m: &Value) -> Result<()> {
     ensure!(
@@ -551,6 +579,10 @@ impl<T: Transport> Client<T> {
     pub fn media_ai_check(&mut self, manifest: &Value) -> Result<Value> {
         validate_manifest(manifest)?;
         ensure!(manifest["scope"] == "post", "invalid_media_scope");
+        let mut manifest = manifest.clone();
+        if let Some(fields) = manifest.as_object_mut() {
+            fields.remove("drawing");
+        }
         self.post_json("/media/ai-check", json!({ "manifest": manifest }))
     }
     /// `download_media` from another route (a post opened by share link: posting.rs).

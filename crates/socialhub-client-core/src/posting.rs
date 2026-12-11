@@ -518,6 +518,9 @@ impl<T: Transport> Client<T> {
         if paid && audience != "public" {
             body["paid_partnership"] = json!(true);
         }
+        if audience == "public" {
+            crate::media::remove_drawings(&mut body);
+        }
         let revision = record["header"]["revision"].as_u64().unwrap_or(0);
         let result = self.replace_post(&id, &body, audience, revision, paid);
         if result.is_err() {

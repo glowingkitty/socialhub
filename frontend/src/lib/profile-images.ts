@@ -1,3 +1,4 @@
+import type { InkStroke } from "./drawing";
 /**
  * Profile image picking (signed-up accounts only): presentation state for the picker in the
  * signup photo steps, Edit profile and the own picture sheet. The photo is cropped to a square on
@@ -121,14 +122,14 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     }
   }
   /** Prepare the square crop (only those pixels) and check and save it; without a crop, try the prepared one again. */
-  async function save(point?: CropPoint) {
+  async function save(point?: CropPoint, strokes?: InkStroke[]) {
     if (!images) return;
     if (state.step === "cropping") {
       if (!source.current) return;
       const at = cleanCrop(point ?? state.point);
       setState({ step: "checking", preview: state.preview });
       try {
-        prepared.current = await prepareProfilePictureCrop(source.current, at);
+        prepared.current = await prepareProfilePictureCrop(source.current, at, kind === "public" ? strokes : undefined);
       } catch {
         setState({ step: "rejected", reason: "invalid" });
         return;
