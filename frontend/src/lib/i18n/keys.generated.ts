@@ -3855,6 +3855,11 @@ export interface MessageParams {
   "privacy.consequenceGuestServer": undefined;
   "privacy.consequenceMessages": { "b": RichTag };
   "privacy.consequenceRetention": undefined;
+  "privacy.contactDiscoveryConnect": undefined;
+  "privacy.contactDiscoveryConnectFailed": undefined;
+  "privacy.contactDiscoveryJoined": { "name": string | number };
+  "privacy.contactDiscoveryNote": undefined;
+  "privacy.contactDiscoveryToggle": undefined;
   "privacy.deleteAccount": undefined;
   "privacy.deleteAccountTitle": undefined;
   "privacy.deleteDataTitle": undefined;

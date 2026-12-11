@@ -53,6 +53,8 @@ pub(crate) struct Signup {
     /// Base64 login proof of the password (docs/specs/login.md); the server keeps its hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password_verifier: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact_discovery: Option<bool>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -722,7 +724,7 @@ async fn signup(
         .as_deref()
         .map(crate::login::verifier)
         .transpose()?;
-    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic,pq_identity,password_verifier)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(crate::test_accounts::at_creation(&s, &headers, Some(&email))).bind(d.bundle.get("pq").filter(|v| v.is_object())).bind(verifier).fetch_one(&mut *tx).await?;
+    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic,pq_identity,password_verifier,contact_discovery)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(crate::test_accounts::at_creation(&s, &headers, Some(&email))).bind(d.bundle.get("pq").filter(|v| v.is_object())).bind(verifier).bind(d.contact_discovery.unwrap_or(false)).fetch_one(&mut *tx).await?;
     // The email was just verified: the launch promo goes to the first signups.
     crate::quota::grant_launch_promo(&mut tx, &s, &a.id).await?;
     let token = crate::account_security::issue(

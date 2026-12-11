@@ -49,6 +49,7 @@ hmac = "0.12"
 sha2 = "0.10"
 tls_codec = "0.5"
 zeroize = { version = "1", features = ["derive"] }
+voprf = { version = "=0.5.0", features = ["std"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2", features = ["js"] }

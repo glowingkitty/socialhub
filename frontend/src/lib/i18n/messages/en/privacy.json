@@ -123,5 +123,10 @@
   "protectSignOutBody": "Your account has no passkey or recovery key. If you forget your password, you can’t get back to your chats.",
   "protectSignOutAnyway": "Sign out anyway",
   "signedOut": "Signed out.",
-  "a11ySelected": "Selected"
+  "a11ySelected": "Selected",
+  "contactDiscoveryToggle": "Let people who have my handle/number find me",
+  "contactDiscoveryNote": "People who already saved your handle or number can find you once you verify it. This is off by default.",
+  "contactDiscoveryJoined": "{name} is now on SocialHub",
+  "contactDiscoveryConnect": "Connect",
+  "contactDiscoveryConnectFailed": "Couldn’t open the connection. Try again."
 }

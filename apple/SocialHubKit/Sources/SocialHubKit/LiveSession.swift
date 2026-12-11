@@ -1793,7 +1793,7 @@ public final class LiveSession {
     }
 
     /// Creates the account (a guest upgrades in place and keeps its connections and chats).
-    public func signUp(email: String, username name: String, password: String, verificationId: String, code: String) async throws {
+    public func signUp(email: String, username name: String, password: String, verificationId: String, code: String, contactDiscovery: Bool = false) async throws {
         await start()
         if phase == .guest {
             let prepared = CoreStatus(try await call("signup_prepare", ["password": .string(password)]))
@@ -1805,6 +1805,7 @@ public final class LiveSession {
         let next = CoreStatus(try await call("signup", [
             "email": .string(email), "username": .string(name), "password": .string(password),
             "verification_id": .string(verificationId), "code": .string(code.trimmingCharacters(in: .whitespaces)),
+            "contact_discovery": .bool(contactDiscovery),
         ]))
         // A new account: the steps after "Create account" (SignupSteps), private photo first.
         if next.signedIn, !next.anonymous, SignupSteps.next(after: .account) == .privateProfile { signupPhotoStep = .private }

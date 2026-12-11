@@ -94,18 +94,18 @@ const TELEGRAM_RESERVED: [&str; 25] = [
     "addstickers",
 ];
 
-fn instagram_username(v: &str) -> bool {
+pub(crate) fn instagram_username(v: &str) -> bool {
     (1..=30).contains(&v.len())
         && v.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_')
 }
-fn telegram_username(v: &str) -> bool {
+pub(crate) fn telegram_username(v: &str) -> bool {
     let b = v.as_bytes();
     (4..=32).contains(&b.len())
         && b[0].is_ascii_alphabetic()
         && b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_')
 }
-fn signal_username(v: &str) -> bool {
+pub(crate) fn signal_username(v: &str) -> bool {
     let Some((name, digits)) = v.rsplit_once('.') else {
         return false;
     };

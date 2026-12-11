@@ -123,5 +123,10 @@
   "protectSignOutBody": "Dein Konto hat weder Passkey noch Wiederherstellungsschlüssel. Wenn du dein Passwort vergisst, kommst du nicht mehr an deine Chats.",
   "protectSignOutAnyway": "Trotzdem abmelden",
   "signedOut": "Abgemeldet.",
-  "a11ySelected": "Ausgewählt"
+  "a11ySelected": "Ausgewählt",
+  "contactDiscoveryToggle": "Personen mit meinem Nutzernamen oder meiner Nummer dürfen mich finden",
+  "contactDiscoveryNote": "Personen, die deinen Nutzernamen oder deine Nummer gespeichert haben, können dich nach der Bestätigung finden. Diese Einstellung ist standardmäßig aus.",
+  "contactDiscoveryJoined": "{name} ist jetzt auf SocialHub",
+  "contactDiscoveryConnect": "Verbinden",
+  "contactDiscoveryConnectFailed": "Die Verbindung konnte nicht geöffnet werden. Versuch es erneut."
 }
