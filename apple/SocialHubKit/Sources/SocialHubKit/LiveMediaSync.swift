@@ -1,5 +1,5 @@
-// Media sync through the shared core (docs/specs/media-sync.md): the `media_*` and `history_*`
-// ops of crates/socialhub-web-core `Session::call`, with the same JSON as the web worker. The app
+// Media sync through the shared core (docs/specs/media-sync.md): the `media_*` ops (and the legacy
+// `history_import`) of crates/socialhub-web-core `Session::call`, with the same JSON as the web worker. The app
 // (AppModel+MediaSync.swift) runs the background pass on top of these; nothing here decides
 // policy or touches files.
 //
@@ -58,7 +58,8 @@ public struct MediaTransferStatus: Sendable, Equatable {
     public var active: Bool
     public var total: Int
     public var received: Int
-    /// "requested" or "received".
+    /// "transfer" (history comes through an approved transfer, LiveHistory.swift), or from older
+    /// cores "requested" or "received".
     public var history: String?
     public init(active: Bool, total: Int = 0, received: Int = 0, history: String? = nil) {
         self.active = active; self.total = total; self.received = received; self.history = history
@@ -67,9 +68,10 @@ public struct MediaTransferStatus: Sendable, Equatable {
         self.init(active: json["active"].bool ?? false, total: json["total"].int ?? 0,
                   received: json["received"].int ?? 0, history: json["history"].text)
     }
-    /// The whole bar: media items plus the history as one more step.
+    /// The whole bar: media items plus the history as one more step (done unless an older core
+    /// still waits for it; core `media_transfer_status`).
     public var percent: Int {
-        let historyDone = history == "received" ? 1 : 0
+        let historyDone = history == "requested" ? 0 : 1
         return MediaSyncLogic.percent(received: received + historyDone, total: total + 1)
     }
     public var text: String { MediaSyncLogic.Copy.transfer(percent: percent) }
@@ -146,19 +148,9 @@ public extension LiveSession {
         }
     }
 
-    /// History transfer requests from the account's other devices: `(request, from device)`.
-    func historyRequests() async throws -> [(request: String, fromDevice: String)] {
-        (try await call("history_requests").array ?? []).compactMap { json in
-            guard let request = json["request"].text, let from = json["from_device"].text else { return nil }
-            return (request, from)
-        }
-    }
-
-    func historyExport(request: String, to device: String) async throws {
-        try await call("history_export", ["request": .string(request), "to_device": .string(device)])
-    }
-
-    /// Merges history sent by another device; returns how many messages were added.
+    /// Merges history an older version of the app sent here before transfers needed an approval
+    /// (docs/specs/chat-history.md "Transfer"); returns how many messages were added. New devices
+    /// get history only through an approved transfer (LiveHistory.swift).
     @discardableResult
     func historyImport() async throws -> Int {
         try await call("history_import")["merged"].int ?? 0

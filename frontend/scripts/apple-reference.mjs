@@ -708,6 +708,33 @@ STATES.push(
     measure: ['[role="dialog"][aria-label="Settings"]', 'role=list[name="Storage by chat"]', 'role=list[name="Largest files"]'] },
 );
 
+// Device-owned chat history (docs/specs/chat-history.md, 11 Dec 2026): Settings → Storage & data →
+// Chat history, the backup key shown once, "Bring your chat history" and its code, and the chat
+// list banner after signing in on a new device (`seed` keeps the web's prompt flag; Apple
+// `-SHHistorySetupDue`). Native: ChatHistoryUITests (same state names).
+const openHistorySettings = [
+  { click: 'button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible' },
+  { click: 'role=button[name="Storage & data"]', waitFor: '[data-component="ChatHistorySettings"]' },
+];
+STATES.push(
+  { id: "settings-chat-history", path: "/", hash: "people", devices: composerDevices, fresh: true, explicit: true,
+    steps: openHistorySettings,
+    measure: ['[data-component="ChatHistorySettings"]', '.history-browser', 'role=switch[name="Keep an encrypted backup on our server"]'] },
+  { id: "chat-history-key", path: "/", hash: "people", devices: composerDevices, fresh: true, explicit: true,
+    steps: [...openHistorySettings, { click: 'role=button[name="Save a backup file"]', waitFor: 'role=dialog[name="Your backup key"]' }],
+    measure: ['role=dialog[name="Your backup key"]', '.history-key code'] },
+  { id: "chat-history-setup", path: "/", hash: "people", devices: composerDevices, fresh: true, explicit: true,
+    steps: [...openHistorySettings, { click: 'role=button[name="Bring history to this browser"]', waitFor: 'role=dialog[name="Bring your chat history"]' }],
+    measure: ['role=dialog[name="Bring your chat history"]', '.history-choice'] },
+  { id: "chat-history-code", path: "/", hash: "people", devices: composerDevices, fresh: true, explicit: true,
+    steps: [...openHistorySettings, { click: 'role=button[name="Bring history to this browser"]', waitFor: 'role=dialog[name="Bring your chat history"]' },
+      { click: 'role=button[name=/From another device/]', waitFor: 'role=dialog[name="Approve on your other device"]' }],
+    measure: ['role=dialog[name="Approve on your other device"]', '.history-code.big'] },
+  { id: "chats-history-banner", path: "/", hash: "chats", devices: composerDevices, fresh: true, explicit: true,
+    seed: { "socialhub-history-setup": "due" },
+    measure: ['role=region[name="Chat history"]'] },
+);
+
 // GDPR (28 Nov 2026): the imprint page, the settings menu with the four legal links and "Your
 // data", and the export and delete dialogs. Native: PrivacyUITests (same state names).
 const openSettings = { click: 'button[aria-label="Open menu"]:visible, button[aria-label="Open settings"]:visible', waitFor: ".settings-groups" };
@@ -1175,6 +1202,15 @@ async function main() {
           await page.waitForLoadState("networkidle").catch(() => {});
           if (state.forget?.length) {
             await page.evaluate((keys) => { for (const key of keys) localStorage.removeItem(key); }, state.forget);
+          }
+          // Keys the state needs in localStorage (kept through one reload despite the fresh start).
+          if (state.seed) {
+            await page.evaluate((seed) => {
+              for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value);
+              sessionStorage.setItem("apple-reference-keep-storage", "1");
+            }, state.seed);
+            await page.reload();
+            await page.waitForLoadState("networkidle").catch(() => {});
           }
           for (const target of [state.click ?? []].flat()) {
             await page.locator(target).first().click({ timeout: 8000 });

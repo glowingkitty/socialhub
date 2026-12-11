@@ -189,6 +189,14 @@ final class ChatMediaStore: @unchecked Sendable {
         }.keys)
     }
 
+    /// Every stored size with when it was written here (the media cap, MediaCacheCap).
+    func allEntries() -> [(file: MediaSyncLogic.StoredFile, stored: Date)] {
+        lock.withLock {
+            loadIfNeeded()
+            return index.entries.values.map { ($0.file, $0.stored) }
+        }
+    }
+
     func allFiles() -> [MediaSyncLogic.StoredFile] {
         lock.withLock {
             loadIfNeeded()

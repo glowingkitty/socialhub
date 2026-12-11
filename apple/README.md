@@ -205,6 +205,18 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md). Kit `HistoryLogicTests.swift`:
+  `HistoryCopyTests` (web wording, platform names, errors, key confirmation, lines, the core's
+  JSON, the `socialhub-history-setup` prompt and `newDeviceOps`), `DemoHistoryTests` (backup key
+  once, file, wrong/right key, cloud on/off, approving the iPad, own transfer approved on the
+  second look), `LiveHistoryTests` (ops and arguments, the prompt after a log in, no
+  `history_requests`/`history_export`), `HistoryCommitOrderTests` (import → commit → complete →
+  commit → ack → commit; nothing to ack; a failed ack stays pending; the backup file's time is
+  committed first) and `MediaCacheCapTests`. UI: `ChatHistoryUITests` (settings with key, cloud
+  and the iPad; bringing history by code; the chat list banner with `-SHHistorySetupDue`; the
+  media cap chips). Compiled on Linux (`swift build --build-tests`); the Linux runner still crashes
+  in test discovery, so not run.
+
 - Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
   and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
   The simulator tests measure app memory and scroll deceleration and capture the matching
@@ -3878,3 +3890,33 @@ UI cases are listed under "Written but unrun".
   `NWPathMonitor` here and `navigator.onLine` on the web (platform API); the sealed record lives in
   the Keychain-keyed file here and IndexedDB on the web (browser storage). Kit and kit tests compiled
   on Linux (`swift build`); app files compile only on the Mac (TestFlight batch).
+
+## Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md)
+
+- Messages live on the account's devices; the server only relays them. Same flows and copy as the
+  web (`HistoryCopy` in `SocialHubKit/LiveHistory.swift`): Settings → Storage & data → Chat history
+  (`Features/Settings/ChatHistorySettingsView.swift`) with a backup file (recommended; the backup
+  key is shown once, confirmed by its last 4 characters, never leaves the device), opt-in cloud
+  backup (100 MB of messages, "Turn off and delete"), restore from a file or the cloud backup,
+  "Bring history to this device", and new devices asking with their code ("Send history" /
+  "Decline"). "Bring your chat history" (`HistorySetupView.swift`) and the chat list banner
+  (`HistoryBannerView.swift`) after a log in, passkey, device link or recovery here.
+- Ordering: `CoreClient.call` commits the journal first, then completes an imported transfer
+  (`history_transfer_complete`) and acknowledges stored packets (`relay_ack_pending` →
+  `relay_ack`), each followed by its own commit (web core.worker.ts `afterCommit`). The backup
+  file comes from `sh_core_chat_backup_file` and its time is committed before it is handed out.
+- Removed: the media pass no longer sends history to any device that asks (`history_requests` →
+  `history_export`); only an approved transfer does. History an older version sent here is still
+  merged (`history_import`).
+- Native media cap (`MediaCacheCap`): "Keep media up to" 1, 2, 5, 10 (start), 20 or 50 GB, bounded
+  by free space; after each media pass the oldest media (by message date) leaves this device first,
+  never something stored in the last 10 minutes; messages are never removed for space.
+- Parity pass against the web states `settings-chat-history`, `chat-history-key`,
+  `chat-history-setup`, `chat-history-code` and `chats-history-banner` (apple-reference.mjs).
+  Allowed differences: the web's "Keep history in this browser" (persistent storage request) is
+  browser storage only, natively "This device keeps your history"; "Bring history to this
+  browser" reads "this device"; the backup file and key file go to the share sheet (Finder on the
+  Mac) where the web downloads them, and the restore file comes from the system file picker; the
+  media cap is native only (the browser keeps photo previews only); a haptic on "Send history" and
+  on a finished transfer. No open defects. App files compile only on the Mac (TestFlight batch);
+  kit and kit tests compiled on Linux, app and UI test files syntax-checked.
