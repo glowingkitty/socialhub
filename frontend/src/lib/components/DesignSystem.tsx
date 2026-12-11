@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Catalog from "../../design-system/Catalog";
 import tokens from "#lib/design/generated/catalog.json";
+import source from "#lib/design/tokens.json";
 import BottomNav from "./BottomNav";
 import InterestChips from "./InterestChips";
 import MessageBubble from "./MessageBubble";
@@ -47,7 +48,7 @@ const typography = tokens.groups.find(({ name }) => name === "typography")!.toke
 export default function DesignSystem({ initialTheme }: Props) {
   const [active, setActive] = useState<Section>("people");
   const [chip, setChip] = useState(false);
-  return <Catalog {...tokens} title="SocialHub" initialTheme={initialTheme} typography={<><p className="design-font-family">{tokens.groups.find(({ name }) => name === "typography")?.tokens.find(({ id }) => id === "font-family")?.css.split(",")[0].replaceAll('"', "")}</p>{typography}</>} sections={[
+  return <Catalog {...tokens} title="SocialHub" initialTheme={initialTheme} typography={<><p className="design-font-family">{source.tokens.typography["font-family"].value}</p>{typography}</>} sections={[
     { title: "Atoms", specimens: [
       { title: "Buttons", states: "Default, hover, pressed, disabled, loading and error", children:
         <div className="design-sample-row">

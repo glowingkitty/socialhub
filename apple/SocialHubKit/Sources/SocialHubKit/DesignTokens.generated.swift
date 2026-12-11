@@ -16,6 +16,8 @@ public enum DesignTokens {
         public let navBorder: UInt32
         public let error: UInt32
         public let shadowInk: UInt32
+        public let navShadowInk: UInt32
+        public let focusRing: UInt32
     }
     public struct Palette: Sendable {
         public let id: String
@@ -108,7 +110,9 @@ public enum DesignTokens {
             Sample(id: "button-label-weight", css: "500", type: "weight"),
             Sample(id: "panel-padding", css: "var(--space-24)", type: "alias"),
             Sample(id: "nav-inset", css: "var(--space-4)", type: "alias"),
-            Sample(id: "bubble-padding-inline", css: "0.8rem", type: "relativeLength")
+            Sample(id: "bubble-padding-inline", css: "0.8rem", type: "relativeLength"),
+            Sample(id: "sheet-radius", css: "24px", type: "length"),
+            Sample(id: "nav-shadow", css: "0px 8px 35px var(--nav-shadow-ink)", type: "shadow")
         ])
     ]
     public static let catalogRules: [Rule] = [
@@ -138,7 +142,9 @@ public enum DesignTokens {
             ("nav-bg", values.navBg),
             ("nav-border", values.navBorder),
             ("error", values.error),
-            ("shadow-ink", values.shadowInk)
+            ("shadow-ink", values.shadowInk),
+            ("nav-shadow-ink", values.navShadowInk),
+            ("focus-ring", values.focusRing)
         ]
     }
     public static let palettes = [
@@ -149,12 +155,12 @@ public enum DesignTokens {
 
     public static func colors(palette: String, dark: Bool) -> Colors {
         switch (palette, dark) {
-        case ("terracotta", false): return Colors(page: 0xfcf8f1ff, surface: 0xfffdf8ff, surfaceStrong: 0xeee6d9ff, surfaceSoft: 0xf3ede3ff, ink: 0x253b32ff, muted: 0x74796eff, line: 0xe6ddceff, inverse: 0xfffdf8ff, accent: 0xae5136ff, accentSoft: 0xf2dfd2ff, success: 0x527d58ff, navBg: 0xfffdf2eb, navBorder: 0xe4dbcbff, error: 0xa52a2aff, shadowInk: 0x4838200d)
-        case ("terracotta", true): return Colors(page: 0x15100eff, surface: 0x241b17ff, surfaceStrong: 0x35271fff, surfaceSoft: 0x201814ff, ink: 0xfff1e7ff, muted: 0xd4bfb0ff, line: 0x8c7464ff, inverse: 0x24130aff, accent: 0xf6b18eff, accentSoft: 0x4a2c20ff, success: 0x9bd5a9ff, navBg: 0x241b17f5, navBorder: 0x8c7464ff, error: 0xffb3acff, shadowInk: 0x00000055)
-        case ("lagoon", false): return Colors(page: 0xf2f9f8ff, surface: 0xfdffffff, surfaceStrong: 0xdbeceeff, surfaceSoft: 0xe7f2f1ff, ink: 0x173c44ff, muted: 0x648087ff, line: 0xd4e5e5ff, inverse: 0xffffffff, accent: 0x167b80ff, accentSoft: 0xd0ece8ff, success: 0x197b68ff, navBg: 0xf7ffffe8, navBorder: 0xcce3e2ff, error: 0xa52a2aff, shadowInk: 0x21454b0e)
-        case ("lagoon", true): return Colors(page: 0x0b1719ff, surface: 0x14272bff, surfaceStrong: 0x203b40ff, surfaceSoft: 0x102125ff, ink: 0xe4fcf8ff, muted: 0xb0d3d2ff, line: 0x628f94ff, inverse: 0x082225ff, accent: 0x74d8cfff, accentSoft: 0x174b4dff, success: 0x9bdabbff, navBg: 0x14272bf5, navBorder: 0x628f94ff, error: 0xffb3acff, shadowInk: 0x00000055)
-        case ("orchid", false): return Colors(page: 0xfaf5fcff, surface: 0xfffcffff, surfaceStrong: 0xe9dfefff, surfaceSoft: 0xf2eaf6ff, ink: 0x44334dff, muted: 0x8c7895ff, line: 0xe8dbefff, inverse: 0xffffffff, accent: 0x8253a3ff, accentSoft: 0xeddbf4ff, success: 0x607e68ff, navBg: 0xfffaffe8, navBorder: 0xe7d6efff, error: 0xa52a2aff, shadowInk: 0x5b37690e)
-        case ("orchid", true): return Colors(page: 0x17101fff, surface: 0x281d32ff, surfaceStrong: 0x3a2948ff, surfaceSoft: 0x211729ff, ink: 0xfaf0ffff, muted: 0xd4bedfff, line: 0x9276a5ff, inverse: 0x241332ff, accent: 0xd8b3f5ff, accentSoft: 0x4b2e60ff, success: 0xbbd7b2ff, navBg: 0x281d32f5, navBorder: 0x9276a5ff, error: 0xffb3acff, shadowInk: 0x00000055)
+        case ("terracotta", false): return Colors(page: 0xfcf8f1ff, surface: 0xfffdf8ff, surfaceStrong: 0xeee6d9ff, surfaceSoft: 0xf3ede3ff, ink: 0x253b32ff, muted: 0x74796eff, line: 0xe6ddceff, inverse: 0xfffdf8ff, accent: 0xae5136ff, accentSoft: 0xf2dfd2ff, success: 0x527d58ff, navBg: 0xfffdf2eb, navBorder: 0xe4dbcbff, error: 0xa52a2aff, shadowInk: 0x4838200d, navShadowInk: 0x242e2526, focusRing: 0x5080b7ff)
+        case ("terracotta", true): return Colors(page: 0x15100eff, surface: 0x241b17ff, surfaceStrong: 0x35271fff, surfaceSoft: 0x201814ff, ink: 0xfff1e7ff, muted: 0xd4bfb0ff, line: 0x8c7464ff, inverse: 0x24130aff, accent: 0xf6b18eff, accentSoft: 0x4a2c20ff, success: 0x9bd5a9ff, navBg: 0x241b17f5, navBorder: 0x8c7464ff, error: 0xffb3acff, shadowInk: 0x00000055, navShadowInk: 0x242e2526, focusRing: 0x9bc7faff)
+        case ("lagoon", false): return Colors(page: 0xf2f9f8ff, surface: 0xfdffffff, surfaceStrong: 0xdbeceeff, surfaceSoft: 0xe7f2f1ff, ink: 0x173c44ff, muted: 0x648087ff, line: 0xd4e5e5ff, inverse: 0xffffffff, accent: 0x167b80ff, accentSoft: 0xd0ece8ff, success: 0x197b68ff, navBg: 0xf7ffffe8, navBorder: 0xcce3e2ff, error: 0xa52a2aff, shadowInk: 0x21454b0e, navShadowInk: 0x242e2526, focusRing: 0x5080b7ff)
+        case ("lagoon", true): return Colors(page: 0x0b1719ff, surface: 0x14272bff, surfaceStrong: 0x203b40ff, surfaceSoft: 0x102125ff, ink: 0xe4fcf8ff, muted: 0xb0d3d2ff, line: 0x628f94ff, inverse: 0x082225ff, accent: 0x74d8cfff, accentSoft: 0x174b4dff, success: 0x9bdabbff, navBg: 0x14272bf5, navBorder: 0x628f94ff, error: 0xffb3acff, shadowInk: 0x00000055, navShadowInk: 0x242e2526, focusRing: 0x9bc7faff)
+        case ("orchid", false): return Colors(page: 0xfaf5fcff, surface: 0xfffcffff, surfaceStrong: 0xe9dfefff, surfaceSoft: 0xf2eaf6ff, ink: 0x44334dff, muted: 0x8c7895ff, line: 0xe8dbefff, inverse: 0xffffffff, accent: 0x8253a3ff, accentSoft: 0xeddbf4ff, success: 0x607e68ff, navBg: 0xfffaffe8, navBorder: 0xe7d6efff, error: 0xa52a2aff, shadowInk: 0x5b37690e, navShadowInk: 0x242e2526, focusRing: 0x5080b7ff)
+        case ("orchid", true): return Colors(page: 0x17101fff, surface: 0x281d32ff, surfaceStrong: 0x3a2948ff, surfaceSoft: 0x211729ff, ink: 0xfaf0ffff, muted: 0xd4bedfff, line: 0x9276a5ff, inverse: 0x241332ff, accent: 0xd8b3f5ff, accentSoft: 0x4b2e60ff, success: 0xbbd7b2ff, navBg: 0x281d32f5, navBorder: 0x9276a5ff, error: 0xffb3acff, shadowInk: 0x00000055, navShadowInk: 0x242e2526, focusRing: 0x9bc7faff)
         default: return colors(palette: defaultPalette, dark: dark)
         }
     }
@@ -212,4 +218,6 @@ public enum DesignTokens {
     public static let panelPadding = space24
     public static let navInset = space4
     public static let bubblePaddingInline: Double = 12.8
+    public static let sheetRadius: Double = 24
+    public static let navShadow = Shadow(x: 0, y: 8, blur: 35, color: "nav-shadow-ink", opacity: 1)
 }

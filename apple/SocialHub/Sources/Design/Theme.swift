@@ -20,6 +20,7 @@ struct Theme: Equatable {
     var navBg: Color
     var navBorder: Color
     var error: Color
+    var navShadow: Color
     /// `--shadow` (0 5px 18px <shadow>)
     var shadow: Color
     var isDark: Bool
@@ -51,6 +52,7 @@ struct Theme: Equatable {
             navBg: .rgba(tokens.navBg),
             navBorder: .rgba(tokens.navBorder),
             error: .rgba(tokens.error),
+            navShadow: .rgba(tokens.navShadowInk),
             shadow: .rgba(tokens.shadowInk),
             isDark: dark
         )

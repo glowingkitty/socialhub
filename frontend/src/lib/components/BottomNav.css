@@ -13,7 +13,7 @@
   background: var(--nav-bg);
   border: 1px solid var(--nav-border);
   border-radius: var(--radius-pill);
-  box-shadow: 0 8px 35px #242e2526;
+  box-shadow: var(--nav-shadow);
   backdrop-filter: blur(18px);
 }
 a[data-component="BottomNav"] {

@@ -27,7 +27,7 @@
 :is(:root, [data-token-scope])[data-palette] button:disabled { background:var(--surface-soft); }
 :is(:root, [data-token-scope])[data-palette] .button.primary:disabled { color:var(--disabled-ink);--control-ink:var(--disabled-ink);--control-muted:var(--disabled-ink); }
 :is(:root, [data-token-scope])[data-palette] button:disabled .icon { opacity:.65; }
-:root[data-theme=dark] :is(input,textarea)::placeholder { color:var(--muted); opacity:1; }
+[data-theme=dark] :is(input,textarea)::placeholder { color:var(--muted); opacity:1; }
 :root[data-theme=dark] .media-viewer :is(.media-actions button,.viewer-close,.sound),
 :root[data-theme=dark] :is(.media-ai,.ai-badge) { background:var(--surface-strong); }
 

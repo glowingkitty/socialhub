@@ -62,7 +62,7 @@ struct BottomNav: View {
         .frame(height: Self.height)
         .background(Capsule().fill(theme.navBg).background(.ultraThinMaterial, in: Capsule()))
         .overlay(Capsule().strokeBorder(theme.navBorder, lineWidth: 1))
-        .shadow(color: Color.hex(0x242e25, alpha: 0x26), radius: 17, x: 0, y: 8)
+        .shadow(color: theme.navShadow, radius: DesignTokens.navShadow.blur / 2, x: DesignTokens.navShadow.x, y: DesignTokens.navShadow.y)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Main navigation")
     }
