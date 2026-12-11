@@ -28,11 +28,14 @@ async function connectByQr(owner: Page, friend: Page, friendName: string) {
 
 test('a new browser brings its history from a signed-in browser after comparing the code', async ({ page: laptop, browser }, info) => {
   test.setTimeout(300_000);
-  const captions = proofCaptions(info);
+  // Two clips: the signed-in browser (`video`, the test page) and the new browser (`receiver`).
+  const sender = proofCaptions(info);
+  const receiver = proofCaptions(info, 'receiver');
+  const proof = process.env.SOCIALHUB_EXPORT_PROOF === '1';
   const a = account('history');
   const friendName = guestName('history');
   const friend = await browser.newPage();
-  const secondContext = await browser.newContext();
+  const secondContext = await browser.newContext(proof ? { recordVideo: { dir: info.outputPath('receiver-raw'), size: { width: 1440, height: 900 } } } : {});
   const second = await secondContext.newPage();
   // Every look for the approval (the worker's GET /me/history-transfers/{id}).
   let looks = 0;
@@ -57,12 +60,16 @@ test('a new browser brings its history from a signed-in browser after comparing 
   await opened(laptop);
   await laptop.getByRole('button', { name: new RegExp(`^Open conversation with ${friendName}`) }).click({ timeout: 45_000 });
   await expect(messages(laptop).getByText('Bring the big basket')).toBeVisible(SYNC);
-  captions.endStep('A friend writes; the signed-in browser stores the messages.');
+  // Footage starts here: sign-up and authenticator setup stay out of the shared clip.
+  sender.begin();
+  await laptop.waitForTimeout(1500);
+  sender.endStep('Signed-in browser: the friend’s messages are stored here.');
 
   // A second browser logs in: the chat list offers to bring history, never over the list.
   await logIn(second, a, secret);
   await signedIn(second, a);
   await second.goto('/#chats');
+  receiver.begin();
   const banner = second.getByRole('region', { name: 'Chat history' });
   await expect(banner).toBeVisible(SYNC);
   await banner.getByRole('button', { name: 'Choose' }).click();
@@ -73,7 +80,7 @@ test('a new browser brings its history from a signed-in browser after comparing 
   const code = codeLabel!.replace('Code ', '');
   // It keeps looking while it waits (the app re-renders every second; that must not reset it).
   await expect.poll(() => looks, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
-  captions.endStep(`The new browser asks for history and shows code ${code}.`);
+  receiver.endStep(`New browser: it asks for history and shows code ${code}.`);
 
   // The signed-in browser shows the same code and sends the history.
   await openSettings(laptop, 'Backups');
@@ -81,13 +88,20 @@ test('a new browser brings its history from a signed-in browser after comparing 
   await expect(requests.getByText(code)).toBeVisible({ timeout: 30_000 });
   await laptop.getByRole('button', { name: `Send history to the Browser, code ${code}` }).click();
   await expect(laptop.getByText('History sent to the Browser.')).toBeVisible(SYNC);
-  captions.endStep('The signed-in browser compares the code and sends the history.');
+  await laptop.waitForTimeout(1500);
+  sender.endStep(`Signed-in browser: Settings → Backups shows code ${code}; Send history.`);
 
   await expect(second.getByText(/\d+ messages? moved to this device\./)).toBeVisible({ timeout: 60_000 });
   await expect(waiting).toHaveCount(0);
   await expect(banner).toHaveCount(0);
   await second.getByRole('button', { name: new RegExp(`^Open conversation with ${friendName}`) }).click(SYNC);
   await expect(messages(second).getByText('Saturday market at nine?')).toBeVisible(SYNC);
-  captions.endStep('The new browser imports the history; the chat opens with the earlier messages.');
-  await captions.save();
+  await second.waitForTimeout(1500);
+  receiver.endStep('New browser: the history arrives; the chat opens with the earlier messages.');
+  await sender.save();
+  await receiver.save();
+  if (proof) {
+    await secondContext.close();
+    await second.video()?.saveAs(info.outputPath('receiver.webm'));
+  }
 });
