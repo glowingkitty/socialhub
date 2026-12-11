@@ -372,11 +372,13 @@ final class AppModel: DemoStateHolder {
         restoreChatListCache()
         if testing && ProcessInfo.processInfo.arguments.contains("-SHTestCommunityChannels") {
             let community = ChatCommunity(id: "workshop-collective", title: "Workshop Collective")
-            let channels = ["Woodworking", "Sewing"].enumerated().map { index, title in
-                Conversation(id: "workshop-\(index)", personIds: [], title: title, unread: index, messages: [],
-                             group: GroupMeta(name: title, admins: ["me"], creatorId: "me"), community: community)
+            for (index, title) in ["Woodworking", "Sewing"].enumerated().reversed() {
+                guard (try? state.createGroup(name: title, personIds: [])) != nil else { continue }
+                state.conversations[0].id = "workshop-\(index)"
+                state.conversations[0].community = community
+                state.conversations[0].messages = []
+                state.conversations[0].unread = index
             }
-            state.conversations.insert(contentsOf: channels, at: 0)
         }
         // Offline banner and the refresh when the network comes back (docs/specs/offline.md).
         startConnectivity()
