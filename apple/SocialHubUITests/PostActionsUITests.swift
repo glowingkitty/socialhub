@@ -45,7 +45,7 @@ final class PostActionsUITests: SocialHubUITestCase {
 
             // The report sheet (ReportSheet.swift): the categories (priority reasons too), picking one sends it.
             waitFor(element(app, "report-sheet"))
-            waitFor(app.staticTexts["Report post"])
+            waitFor(app.buttons["report-category-spam"])
             for label in ["Harassment", "Hate", "Violence", "Sexual content", "Intimate image shared without consent",
                           "Threatening to share intimate images (sextortion)", "Fake or AI image of me", "Child safety", "Spam or ads", "Other"] {
                 XCTAssertTrue(app.buttons[label].exists, "Missing category \(label)")
@@ -55,6 +55,17 @@ final class PostActionsUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-post-report-sheet-encrypted")
             app.buttons["report-category-spam"].tap()
             waitFor(app.staticTexts["This post doesn’t break the community guidelines"])
+            let reportedAt = app.staticTexts["report-sheet-reported-at"]
+            waitFor(reportedAt)
+            let original = reportedAt.label
+            app.buttons["report-sheet-done"].tap()
+            XCTAssertTrue(element(app, "report-sheet").waitForNonExistence(timeout: 5))
+            options.tap()
+            app.buttons["post-menu-report"].tap()
+            waitFor(reportedAt)
+            XCTAssertEqual(reportedAt.label, original)
+            XCTAssertFalse(app.buttons["report-category-spam"].exists)
+            snapshot(app, "\(device)-\(appearance)-post-report-sheet-receipt")
             app.buttons["report-sheet-hide"].tap()
             waitFor(app.buttons["Post hidden"])
             app.buttons["report-sheet-done"].tap()

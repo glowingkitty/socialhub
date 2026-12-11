@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 import { backend } from "#lib/backend";
 import { blockPerson } from "#lib/blocks";
 import { demo, notify, saveDemo } from "#lib/demo";
@@ -10,8 +10,11 @@ export default function PostReport({ post, authorName, onClose }:
   { post: Post; authorName: string; onClose: (gone?: boolean) => void }) {
   const blockOnClose = useRef(false);
   const posts = backend().posts;
+  const lookup = useCallback(() => posts.postReportReceipt!({ id: post.id, revision: post.revision }),
+    [posts, post.id, post.revision]);
   if (posts.reportPost) return (
-    <ReportSheet noun="post" encrypted={post.audience !== "public"} authorName={authorName}
+    <ReportSheet key={post.revision ?? 0} noun="post" encrypted={post.audience !== "public"} authorName={authorName}
+      lookup={posts.postReportReceipt ? lookup : undefined}
       report={(category) => posts.reportPost!({ id: post.id, text: post.text, revision: post.revision }, category, false)}
       humanReview={(id) => posts.requestHumanReview!(id)}
       hide={() => posts.hide!({ id: post.id })}

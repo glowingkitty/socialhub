@@ -374,8 +374,9 @@ other. That category is stored with the report (the DSA reason). Older clients m
 
 See [report-evidence.md](report-evidence.md) for the rule and the key commitment.
 
-**The answer comes at once.** The content is checked right away, with the reporter's category as
-a hint ("Reported as: …"), and the response says within seconds:
+Reports apply every community guideline. The category the reporter picks provides context.
+Private reported media, material that cannot be checked, and unresolved questions about consent
+or legality go to a person.
 
 | `result` | What happens |
 | --- | --- |
@@ -384,20 +385,30 @@ a hint ("Reported as: …"), and the response says within seconds:
 | `review` | Unclear: a person decides. It stays up meanwhile. |
 | `unavailable` | The check could not run: a person decides. |
 
-`POST /reports` takes `{id, target_kind, target_id, category, note?, evidence, hide?}` and answers
-`{id, result, category, reason, message, hidden, restricted, stored, human_review}`. Either way the
-post is hidden for the reporter, unless they choose `hide: false`.
+`POST /reports` takes `{id, target_kind, target_id, category, note?, evidence, hide?, post_revision?}`.
+The receipt includes the outcome and the original `reported_at` timestamp. The report sheet sends
+`hide: false`. It offers Hide and Block after the result. Hiding uses `PUT /posts/{id}/hide`.
 
-**Same version, same answer.** The answer is stored per post version
-(`post_version_checks`): the key is a keyed hash (HMAC with the server key) of the post id, its
-revision and the digest of its signed body, and the row holds only the result, category, generic
-reason and score, never content. Reporting an unchanged version again, by anyone, returns that
-answer without a new check (`stored: true`) and never another strike. An edited post is checked
-fresh. A person's decision (`decide`) replaces the stored answer.
+There is one report per reporter and post revision. `GET /posts/{id}/report` returns the signed-in
+reader’s receipt for the current revision, or null. It does not disclose a post key. Reopening the
+sheet shows that receipt, and an edit opens a fresh report form. A retry of a filed report returns
+the original ID and timestamp.
+
+`post_version_checks` keeps a reusable moderation result keyed by an HMAC of the post ID, revision,
+and signed body digest. The row contains the result, category, generic reason and score. Reports
+on the same inspected content reuse the result. A reviewer’s decision applies to the reported
+revision.
 
 **Human review.** A reporter who disagrees asks for a person (`POST /reports/{id}/human-review`,
 the DSA notifier complaint). The report opens again and goes to the queue. Evidence is erased with
 the report after the complaint window.
+
+## Profile pins
+
+Authors can pin or unpin any of their published root posts with `PUT /posts/{id}/profile-pin`.
+Signed-in readers receive the pins in the first author page according to the same audience and
+hide rules as the chronological posts. Signed-out readers see public pins. Profiles put pinned
+cards first, newest pin first, and show each post once. The general feed stays chronological.
 
 ## Editing
 

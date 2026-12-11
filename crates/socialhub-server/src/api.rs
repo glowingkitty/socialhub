@@ -162,6 +162,7 @@ struct PublicPostRow {
     photo_version: Option<i64>,
     labels: Option<Value>,
     crosspost_links: Value,
+    profile_pinned_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 fn public_post_view(row: PublicPostRow) -> Value {
@@ -186,13 +187,13 @@ fn public_post_view(row: PublicPostRow) -> Value {
         "text": row.payload["text"], "created_at": row.created_at,
         "signing_public_key": row.signing_public_key, "photo_version": row.photo_version,
         "location": row.payload["location"], "media": media, "labels": row.labels,
-        "crosspost_links": row.crosspost_links,
+        "crosspost_links": row.crosspost_links, "profile_pinned_at": row.profile_pinned_at,
     })
 }
 
 const PUBLIC_POST_SELECT: &str =
     "SELECT p.id, p.author_id, a.username, p.payload, p.created_at, a.signing_public_key,
-            image.version AS photo_version, p.labels, ({links}) AS crosspost_links
+            image.version AS photo_version, p.labels, p.profile_pinned_at, ({links}) AS crosspost_links
      FROM posts p JOIN accounts a ON a.id = p.author_id
      LEFT JOIN profile_images image ON image.account_id=a.id AND image.kind='public'
      WHERE p.kind = 'post' AND p.parent_id IS NULL AND p.visibility = 'public' AND p.status = 'published'
@@ -234,7 +235,7 @@ async fn public_author_posts(
 ) -> Result<Json<Value>> {
     opaque_id(&id)?;
     let posts: Vec<PublicPostRow> = sqlx::query_as(&format!(
-        "{} AND p.author_id=$1 ORDER BY p.sequence DESC LIMIT 50",
+        "{} AND p.author_id=$1 ORDER BY p.profile_pinned_at DESC NULLS LAST, p.sequence DESC LIMIT 50",
         public_post_select()
     ))
     .bind(&id)

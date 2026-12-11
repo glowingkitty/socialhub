@@ -210,6 +210,18 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ChatFilesLogicTests.testDocumentLimitAndPublicFormatPolicy` covers the 10 MiB limit and
   destination format policy. The corresponding web state is `post-document-viewer`.
 
+- Profile pins. `ProfileUITests.testPinAndUnpinOwnPost` checks the owner’s menu and the pinned
+  profile section. Its `profile-post-pinned` screenshot has a matching web reference.
+
+- Report receipts. `ModerationTests` checks the stable report ID and timestamp, and
+  `PostActionsUITests.testReportPostSendsAndHidesThePost` reopens the report before hiding its post.
+  The named `post-report-sheet-receipt` reference shows the date, result and follow-up actions.
+
+- Video playback. `ChatMediaUITests.testChatVideoStartsMutedAndResetsBetweenItems` exercises
+  a newly sent video, the sound control and the mute reset after browsing to another item and
+  back. The `chat-video-loop` screenshots match the corresponding web reference state.
+
+
 - Spoken words during playback. `ChatFilesLogicTests.testSpokenWordRangesPreserveSpacingAndRejectDifferentText`
   covers alignment against the displayed text. `TranscriptionUITests.testTimedTranscriptFollowsVoicePlayback`
   and `PostMediaViewerUITests.testVideoOffersOnDeviceSubtitles` capture the chat and post playback controls.
@@ -3484,6 +3496,12 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
+  playback muted, repeat the clip and reset sound on navigation. Both expose play and pause,
+  elapsed time, seeking, duration and a sound toggle above the caption. The native slider
+  appearance and side navigation on phone still need comparison in the simulator. The system
+  share sheet is an allowed platform difference.
 
 - Spoken words during playback. Chat transcripts follow the player when the local engine supplies
   timing for the displayed words. The fullscreen post player generates subtitles on request.

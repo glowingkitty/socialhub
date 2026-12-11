@@ -28,7 +28,7 @@ async function photo(page, name, width, height, from, to) {
 export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
   await page.getByRole("log", { name: "Messages" }).waitFor();
-  caption("Attach photos and a video: the device makes every size and encrypts each");
+  caption("Attach photos and a video from the device.");
   const files = [
     await photo(page, "harbour.jpg", 1600, 1200, "#ae5136", "#f2dfd2"),
     await photo(page, "tower.jpg", 900, 1600, "#167b80", "#d0ece8"),
@@ -36,10 +36,10 @@ export default async function steps(page, { caption, checkpoint }) {
   ];
   await page.getByLabel("Choose an attachment").setInputFiles(files);
   const composer = page.getByRole("dialog", { name: "Send to Christopher" });
-  await composer.getByText("Kept for 7 days").waitFor();
+  await composer.getByText("Kept in the chat", { exact: true }).waitFor();
   await composer.getByRole("button", { name: "Preview attachment 2" }).click();
   await composer.getByRole("textbox", { name: "Caption" }).pressSequentially("From the harbour walk", { delay: 40 });
-  caption("The full-screen composer shows the selected photo, caption and seven-day retention");
+  caption("The selected photo and caption are ready to send.");
   await checkpoint?.("composer");
   await composer.getByRole("button", { name: "Send", exact: true }).click();
   const grid = page.getByRole("log", { name: "Messages" }).locator(".cm-grid").last();
@@ -55,9 +55,19 @@ export default async function steps(page, { caption, checkpoint }) {
   await viewer.getByRole("button", { name: "Next media" }).click();
   await pause(page, 1200);
   await viewer.getByRole("button", { name: "Next media" }).click();
-  caption("The video plays in the viewer");
+  const player = viewer.locator("video");
+  await viewer.getByRole("button", { name: "Pause video" }).waitFor();
+  await viewer.locator("video[data-ready]").waitFor();
+  await page.waitForFunction(() => {
+    const video = document.querySelector(".chat-media-viewer video");
+    return video?.loop && video.muted && video.currentTime > 0;
+  });
+  caption("The video starts muted and loops.");
   await pause(page, 1800);
   await checkpoint?.("video");
+  await viewer.getByRole("button", { name: "Unmute video" }).click();
+  if (await player.evaluate((video) => video.muted)) throw new Error("Chat video is still muted.");
+  await viewer.getByRole("button", { name: "Mute video" }).click();
   await page.keyboard.press("Escape");
   await pause(page, 900);
 }

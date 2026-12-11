@@ -113,3 +113,14 @@
 /* A hidden post opened from its notice: pinned on top of the own Posts tab (only the author sees it). */
 .hidden-post-pin { display: grid; gap: 8px; margin: 0 0 16px; padding: 12px; border: 1px solid var(--accent); border-radius: 20px; background: var(--surface-soft); scroll-margin-top: 96px; }
 .hidden-post-next { margin: 0; font-size: 0.875rem; color: var(--ink); }
+
+.profile-pinned-posts {
+  display: grid;
+  gap: var(--post-feed-gap, 1.25rem);
+  margin-bottom: var(--post-feed-gap, 1.25rem);
+}
+.profile-pinned-posts h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}

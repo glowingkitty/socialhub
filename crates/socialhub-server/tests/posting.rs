@@ -841,3 +841,29 @@ fn a_public_post_whose_check_keeps_failing_goes_to_a_person() {
     let replies = alice.get(&format!("/posts/{id}/replies?limit=20")).unwrap();
     assert_eq!(replies["closed"], "held");
 }
+
+#[test]
+fn profile_pins_are_visible_only_to_the_existing_audience() {
+    let s = system();
+    let mut alice = s.user("pin_alice", true);
+    let mut bob = s.user("pin_bob", true);
+    let mut other = s.user("pin_other", true);
+    connect(&mut alice, &mut bob);
+    let author = id(&alice.account);
+    let private = id(&alice.post("Older pin for people met", "met", None).unwrap());
+    let latest = id(&alice.post("Newest chronological post", "public", None).unwrap());
+
+    assert!(alice.set_profile_pin(&private, true).unwrap()["profile_pinned_at"].is_string());
+    assert!(bob.set_profile_pin(&private, false).is_err());
+    let first = bob.author_page(&author, None, 1).unwrap();
+    assert_eq!(first["posts"][0]["id"], latest);
+    assert_eq!(first["pinned_posts"][0]["id"], private);
+    assert_eq!(first["pinned_posts"][0]["text"], "Older pin for people met");
+    let other_page = other.author_page(&author, None, 10).unwrap();
+    assert_eq!(other_page["pinned_posts"], json!([]));
+    let feed = bob.feed_page(None, 1).unwrap();
+    assert_eq!(feed["posts"][0]["id"], latest);
+    let unpin = alice.set_profile_pin(&private, false).unwrap();
+    assert!(unpin["profile_pinned_at"].is_null());
+    assert_eq!(bob.author_page(&author, None, 1).unwrap()["pinned_posts"], json!([]));
+}
