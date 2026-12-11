@@ -4363,3 +4363,15 @@ viewer. Remaining differences:
 - Defect / follow-up (both platforms alike): existing backgrounds' card variant is not
   regenerated (the public one could be on the server, the private one only on the owner's device);
   they keep ≈640 px until replaced.
+
+### Voice composer, 11 December 2026
+
+The shared iPhone, iPad and Mac composer provides tap-to-record, slide-to-lock,
+pause, playback, resume, trash and send. Web and Apple both retain the recorded
+duration across pauses. Watch keeps its compact locked recording bar and adds
+tap-to-record. Native microphone permissions and hold haptics use platform APIs.
+
+The web reference states are `voice-tap-hint`, `voice-paused` and `voice-locked`.
+The corresponding XCUITest coverage is in `VoiceHoldUITests`, with background
+recording also covered by `VoiceBackgroundUITests`. The simulator uses a synthetic
+audio source.

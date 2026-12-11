@@ -34,6 +34,7 @@ final class VoiceSession {
     }
 
     private(set) var live: Live?
+    private(set) var pausedPlayback: ChatFileUpload?
     private(set) var previews: [String: Preview] = [:]
     /// The "finish your voice message first" dialog.
     var blocked: VoiceSessionLogic.Block?
@@ -41,6 +42,8 @@ final class VoiceSession {
     private(set) var shown: [String] = []
 
     @ObservationIgnored private var source: VoiceSource?
+    @ObservationIgnored private var transition: Task<Void, Never>?
+    @ObservationIgnored private var previewTask: Task<Void, Never>?
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var interruption: NSObjectProtocol?
     @ObservationIgnored private var restoring: Set<String> = []
@@ -77,6 +80,7 @@ final class VoiceSession {
     }
     private func dropDraft(_ chatId: String) {
         try? FileManager.default.removeItem(at: audioURL(chatId))
+        try? FileManager.default.removeItem(at: VoiceRecorder.segmentsFolder(audioURL(chatId)))
         try? FileManager.default.removeItem(at: metaURL(chatId))
     }
 
@@ -92,12 +96,12 @@ final class VoiceSession {
         dropDraft(chatId)
         let source: VoiceSource = synthetic ? SyntheticVoiceSource() : VoiceRecorder(url: audioURL(chatId))
         self.source = source
-        Task { @MainActor in
+        transition = Task { @MainActor in
             do {
                 try await source.start()
             } catch {
-                self.source = nil
-                self.live = nil
+                guard self.source === source else { return }
+                endLive()
                 notify((error as? LocalizedError)?.errorDescription ?? L10n.Voice.startFailed)
                 return
             }
@@ -138,36 +142,59 @@ final class VoiceSession {
         live = current
     }
 
-    func pause() {
+    func pause() { pause(interrupted: false) }
+
+    private func pause(interrupted: Bool) {
         guard let source, var current = live, current.phase == .recording else { return }
         source.pause()
         current.phase = .paused
+        current.interrupted = interrupted
+        current.elapsed = source.elapsed
         live = current
+        previewTask = Task { @MainActor in
+            do {
+                let upload = try await source.playback()
+                guard !Task.isCancelled, self.source === source, live?.phase == .paused else { return }
+                pausedPlayback = upload
+            } catch {
+                if !Task.isCancelled, self.source === source, live?.phase == .paused {
+                    notify(L10n.Voice.prepareFailed)
+                }
+            }
+        }
     }
+
     func resume() {
         guard let source, var current = live, current.phase == .paused else { return }
-        // Optimistic: the strip shows recording at once; the session wakes off the main thread.
-        current.phase = .recording
-        current.interrupted = false
+        previewTask?.cancel()
+        current.phase = .starting
         live = current
-        Task { @MainActor in
+        transition = Task { @MainActor in
             do {
                 try await source.resume()
+                guard self.source === source, var again = live else { return }
+                pausedPlayback = nil
+                again.phase = .recording
+                again.interrupted = false
+                live = again
             } catch {
-                if var again = live, self.source === source { again.phase = .paused; live = again }
+                guard self.source === source, let again = live else { return }
+                current = again
+                current.phase = .paused
+                live = current
                 notify((error as? LocalizedError)?.errorDescription ?? L10n.Voice.continueFailed)
             }
         }
     }
-    private func interrupted() {
-        guard var current = live, current.phase == .recording else { return }
-        source?.pause()
-        current.phase = .paused
-        current.interrupted = true
-        live = current
-    }
+
+    private func interrupted() { pause(interrupted: true) }
 
     private func endLive() {
+        transition?.cancel()
+        transition = nil
+        previewTask?.cancel()
+        previewTask = nil
+        pausedPlayback = nil
         ticker?.cancel()
         ticker = nil
         source = nil
@@ -179,10 +206,14 @@ final class VoiceSession {
     @discardableResult
     func stop() async -> Preview? {
         guard var current = live, let source, current.phase == .recording || current.phase == .paused else { return nil }
+        let prepared = pausedPlayback
+        previewTask?.cancel()
         current.phase = .finishing
         live = current
         do {
-            let upload = try await source.stop()
+            let upload: ChatFileUpload
+            if let prepared { upload = prepared } else { upload = try await source.stop() }
+            guard self.source === source else { return nil }
             endLive()
             let preview = Preview(upload: upload, recovered: false)
             previews[current.chatId] = preview
@@ -190,7 +221,8 @@ final class VoiceSession {
             writeMeta(.init(chatId: current.chatId, title: current.title, complete: true, elapsed: upload.duration ?? current.elapsed))
             return preview
         } catch {
-            // The CAF file stays as the draft.
+            guard self.source === source else { return nil }
+            // The CAF files stay as the draft.
             endLive()
             notify(L10n.Voice.prepareFailed)
             return nil

@@ -25,7 +25,7 @@ final class ChatFilesUITests: SocialHubUITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["voice-timer"].waitForNonExistence(timeout: 2))
         recordHandsFree(app)
         waitFor(app.descendants(matching: .any)["voice-timer"])
-        app.buttons["voice-stop"].tap()
+        app.buttons["voice-pause"].tap()
         waitFor(app.buttons["voice-preview-play"])
         app.buttons["send-message"].tap()
         let play = app.buttons.matching(identifier: "voice-play").firstMatch

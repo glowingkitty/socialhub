@@ -1,7 +1,7 @@
 // Chats on the watch: frame 11 (list) and frame 12 (open chat with keyboard, sticker and
 // microphone). Sending goes through the same paths as iOS (`WatchModel.send…`); the microphone
 // uses the iOS hold model (`VoiceHold`): hold to record, release to send, slide left to cancel,
-// slide up to lock; a short tap shows "Hold to record".
+// slide up or tap to lock hands-free.
 import AVFoundation
 import SocialHubKit
 import SwiftUI
@@ -623,7 +623,7 @@ final class WatchVoiceRecorder {
 }
 
 /// Press and hold to record, release to send (iOS `VoiceHold`): slide left to cancel, up to lock
-/// (then tap to send, the bin discards). A tap alone shows the hint. The first press asks for the
+/// (then tap to send, the bin discards). A short tap also starts hands-free. The first press asks for the
 /// microphone instead of recording, so the system prompt never cuts a hold short.
 struct MicButton: View {
     @Environment(WatchModel.self) private var model
@@ -632,6 +632,8 @@ struct MicButton: View {
     @State private var pressedAt: Date?
     @State private var starting: Task<Bool, Never>?
     @State private var cancelled = false
+    @State private var lockRequested = false
+    @AppStorage("voice-tap-hint-seen") private var hintSeen = false
 
     var body: some View {
         let locked = recorder.recording && recorder.locked
@@ -650,6 +652,7 @@ struct MicButton: View {
                         if pressedAt == nil {
                             pressedAt = Date()
                             cancelled = false
+                            lockRequested = false
                             guard WatchVoiceRecorder.permissionDecided || WatchModel.testing else {
                                 Task { if !(await WatchVoiceRecorder.permission()) { model.notice = L10n.Watch.micAllow } }
                                 cancelled = true
@@ -658,30 +661,37 @@ struct MicButton: View {
                             WKInterfaceDevice.current().play(.start)
                             starting = Task { await recorder.start() }
                         }
-                        guard !cancelled else { return }
+                        guard !cancelled, !lockRequested else { return }
                         switch VoiceHold.outcome(dx: value.translation.width, dy: value.translation.height) {
                         case .cancel:
                             cancelled = true
                             Task { _ = await starting?.value; recorder.cancel(); WKInterfaceDevice.current().play(.failure) }
                         case .lock:
-                            recorder.lock(); WKInterfaceDevice.current().play(.click)
+                            lockRequested = true
+                            if recorder.recording { recorder.lock() }
+                            WKInterfaceDevice.current().play(.click)
                         case nil: break
                         }
                     }
                     .onEnded { _ in
-                        if locked { finish(); return }
-                        guard let pressed = pressedAt else { return }
+                        guard let pressed = pressedAt else {
+                            if locked { finish() }
+                            return
+                        }
                         pressedAt = nil
                         let task = starting
                         starting = nil
                         if cancelled { return }
+                        let handsFree = lockRequested || VoiceHold.isTap(held: Date().timeIntervalSince(pressed))
                         Task {
                             let ok = await task?.value ?? false
                             guard ok else { if let failure = recorder.failure { model.notice = failure }; return }
-                            if recorder.locked { return }
-                            if VoiceHold.isTap(held: Date().timeIntervalSince(pressed)) {
-                                recorder.cancel()
-                                model.notice = VoiceHold.hint
+                            if !hintSeen {
+                                hintSeen = true
+                                model.notice = L10n.Chats.holdToRecord
+                            }
+                            if handsFree {
+                                recorder.lock()
                                 return
                             }
                             finish()
@@ -689,7 +699,7 @@ struct MicButton: View {
                     }
             )
             .accessibilityLabel(locked ? L10n.Watch.a11ySendVoice : L10n.Watch.a11yVoiceMessage)
-            .accessibilityHint(VoiceHold.hint)
+            .accessibilityHint(L10n.Chats.holdToRecord)
             .accessibilityIdentifier("watch-mic")
             .accessibilityAction(named: L10n.Watch.actionRecord) { Task { if await recorder.start() { recorder.lock() } else if let f = recorder.failure { model.notice = f } } }
     }

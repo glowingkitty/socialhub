@@ -51,6 +51,9 @@ struct SocialHubApp: App {
     #endif
 
     init() {
+        if ProcessInfo.processInfo.arguments.contains("-SHResetVoiceTapHint") {
+            UserDefaults.standard.removeObject(forKey: "voice-tap-hint-seen")
+        }
         // The first date formatter loads ICU data: do that off the main thread.
         Task.detached(priority: .userInitiated) { SharedFormatters.prewarm() }
         HangMonitor.startIfRequested()

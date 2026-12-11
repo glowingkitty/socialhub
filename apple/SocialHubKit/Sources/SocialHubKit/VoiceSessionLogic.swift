@@ -78,7 +78,7 @@ public enum VoiceSessionLogic {
 
 /// Press and hold the microphone (docs/specs/chat-files.md "Recording"; web
 /// `frontend/src/lib/voice-hold.ts`, same thresholds): release sends, slide left cancels, slide up
-/// locks (hands-free), a quick tap only shows "Hold to record".
+/// locks (hands-free), and a quick tap records hands-free.
 public enum VoiceHold {
     /// Slide this far left (points) to cancel.
     public static let cancelDistance = 110.0

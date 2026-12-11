@@ -83,7 +83,18 @@ const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".prof
 const openDiagnosticsSettings = { click: 'button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible' };
 const openReportProblem = { click: '[data-settings-group="report-problem"]' };
 const describeProblem = { fill: '.diagnostics textarea', value: "Synthetic call connected without audio." };
+const openVoiceChat = { click: 'role=button[name=/^Open conversation with Christopher/]' };
+const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitFor: 'role=button[name="Pause recording"]' };
+const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
 export const STATES = [
+  { id: "voice-tap-hint", hash: "chats", devices: composerDevices, explicit: true, steps: [openVoiceChat, tapVoiceMic],
+    measure: [...voiceComposer, ".mic-hint"] },
+  { id: "voice-paused", hash: "chats", devices: composerDevices, explicit: true,
+    click: [openVoiceChat.click, tapVoiceMic.click], steps: [{ click: 'role=button[name="Pause recording"]', waitFor: ".voice-play:enabled" }],
+    measure: voiceComposer },
+  { id: "voice-locked", hash: "chats", devices: composerDevices, explicit: true,
+    steps: [openVoiceChat, { press: 'role=button[name="Record a voice message"]', value: "Enter", waitFor: ".voice-pause" }],
+    measure: voiceComposer },
   { id: "diagnostics-report", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics"], steps: [openDiagnosticsSettings, openReportProblem] },
   { id: "diagnostics-review", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics", ".diagnostic-entries"],
     steps: [openDiagnosticsSettings, openReportProblem, describeProblem, { click: 'role=button[name="Review report"]', waitFor: 'role=button[name="Send report"]' }] },
@@ -1405,6 +1416,18 @@ async function main() {
             else localStorage.clear();
           } catch {}
         }, SEED);
+        if (only?.some((id) => ["voice-tap-hint", "voice-paused", "voice-locked"].includes(id))) {
+          await context.addInitScript(() => {
+            navigator.mediaDevices.getUserMedia = async () => {
+              const context = new AudioContext();
+              const tone = context.createOscillator();
+              const output = context.createMediaStreamDestination();
+              tone.connect(output);
+              tone.start();
+              return output.stream;
+            };
+          });
+        }
         const page = await context.newPage();
         if (size.insets) {
           const cdp = await context.newCDPSession(page);

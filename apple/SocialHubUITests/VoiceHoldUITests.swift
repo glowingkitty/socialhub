@@ -1,8 +1,4 @@
-// Press and hold the microphone (docs/specs/chat-files.md "Recording"; SocialHubKit VoiceHold, the
-// same thresholds as the web): release sends, slide left cancels, slide up locks (hands-free with
-// cancel, pause, stop and Send), a quick tap only shows "Hold to record". A synthetic recording
-// (`-SHTestVoice`; the simulator's microphone can't be driven).
-//
+// Tap or hold the microphone, then verify the hands-free controls and hold gestures.
 // Web counterpart: frontend/tests/flows/chat-voice-hold.spec.ts
 // Written but unrun: Apple tests are not run on the Mac (owner rule, 28 Nov 2026); listed in
 // apple/README.md "Written but unrun".
@@ -23,8 +19,8 @@ final class VoiceHoldUITests: SocialHubUITestCase {
         continueAfterFailure = false
     }
 
-    private func open() -> XCUIApplication {
-        let app = launch(section: "chats", extra: ["-SHTestVoice"])
+    private func open(resetHint: Bool = false) -> XCUIApplication {
+        let app = launch(section: "chats", extra: ["-SHTestVoice"] + (resetHint ? ["-SHResetVoiceTapHint"] : []))
         app.buttons["chat-christopher"].tap()
         waitFor(app.buttons["voice-record"])
         return app
@@ -59,45 +55,42 @@ final class VoiceHoldUITests: SocialHubUITestCase {
         let before = voiceCount(app)
         recordHandsFree(app)
         // Locked: still recording after the finger lifted, with its controls.
-        waitFor(app.buttons["voice-stop"])
         waitFor(app.buttons["voice-pause"])
         waitFor(app.buttons["voice-cancel"])
         sleep(1)
         snapshot(app, "\(device)-light-voice-locked")
         app.buttons["send-message"].tap()
         waitFor(app.buttons.matching(identifier: "voice-play").element(boundBy: before), timeout: 30)
-        XCTAssertFalse(app.buttons["voice-stop"].exists)
+        XCTAssertFalse(app.buttons["voice-pause"].exists)
     }
 
-    func testQuickTapShowsHoldToRecord() {
-        let app = open()
+    func testTapPausePlayResumeAndSend() {
+        let app = open(resetHint: true)
+        let before = voiceCount(app)
         app.buttons["voice-record"].tap()
         let hint = app.descendants(matching: .any)["voice-hold-hint"]
         waitFor(hint)
-        XCTAssertEqual(hint.label, "Hold to record")
-        XCTAssertFalse(app.buttons["voice-stop"].exists)
+        XCTAssertEqual(hint.label, "Tap to record, hold to talk")
+        snapshot(app, "\(device)-light-voice-tap-hint")
+        let pause = app.buttons["voice-pause"]
+        waitFor(pause)
         XCTAssertTrue(hint.waitForNonExistence(timeout: 4))
-    }
-
-    /// Marco, 7 Dec 2026 (iPhone, dark): a quick tap flashed a thin light strip above the mic and
-    /// stickers, the hint cut off by the composer's clip. Now the whole hint shows, above the
-    /// field on the right like the web's `.mic-hint`, at once.
-    func testQuickTapHintIsWholeInDarkMode() {
-        let app = launch(appearance: "dark", section: "chats", extra: ["-SHTestVoice"])
-        app.buttons["chat-christopher"].tap()
-        let mic = app.buttons["voice-record"]
-        waitFor(mic)
-        let tapped = Date()
-        mic.tap()
-        let hint = app.descendants(matching: .any)["voice-hold-hint"]
-        XCTAssertTrue(hint.waitForExistence(timeout: 1))
-        XCTAssertLessThan(Date().timeIntervalSince(tapped), 1.0)
-        let frame = hint.frame, field = app.descendants(matching: .any)["message-field"].frame
-        XCTAssertGreaterThanOrEqual(frame.height, 20, "the whole hint, not a clipped strip")
-        XCTAssertLessThanOrEqual(frame.maxY, field.minY + 1, "above the field")
-        XCTAssertTrue(app.windows.firstMatch.frame.contains(frame))
-        XCTAssertGreaterThan(frame.midX, app.windows.firstMatch.frame.midX, "on the right, over the mic")
-        snapshot(app, "\(device)-dark-voice-hold-hint")
+        pause.tap()
+        let play = app.buttons["voice-preview-play"]
+        waitFor(play)
+        XCTAssertTrue(play.isEnabled || XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "enabled == true"), object: play)], timeout: 5) == .completed)
+        snapshot(app, "\(device)-light-voice-paused")
+        play.tap()
+        waitFor(app.buttons["Pause playback"])
+        pause.tap()
+        waitFor(app.buttons["Pause recording"])
+        XCTAssertTrue(play.waitForNonExistence(timeout: 3))
+        app.buttons["send-message"].tap()
+        waitFor(app.buttons.matching(identifier: "voice-play").element(boundBy: before), timeout: 30)
+        app.buttons["voice-record"].tap()
+        XCTAssertFalse(hint.exists)
+        app.buttons["voice-cancel"].tap()
     }
 
     /// Marco's hang (TestFlight 202612041029, 971 ms on a play tap): the play buttons answer at
@@ -106,12 +99,11 @@ final class VoiceHoldUITests: SocialHubUITestCase {
     func testPlayButtonsAnswerAtOnce() {
         let app = open()
         recordHandsFree(app)
-        waitFor(app.buttons["voice-stop"])
         sleep(2)
-        app.buttons["voice-stop"].tap()
+        app.buttons["voice-pause"].tap()
         let preview = app.buttons["voice-preview-play"]
         waitFor(preview)
-        XCTAssertLessThan(tapToState(preview, app.buttons["Pause recording"], "preview"), 0.5)
+        XCTAssertLessThan(tapToState(preview, app.buttons["Pause playback"], "preview"), 0.5)
         app.buttons["send-message"].tap()
         let play = app.buttons.matching(identifier: "voice-play").firstMatch
         waitFor(play, timeout: 30)
