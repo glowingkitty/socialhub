@@ -155,8 +155,11 @@ cmd_migrate() {
   say "copying $src into the image"
   /usr/bin/ditto "$src" "$mountpoint"
   local a b
-  a="$(find "$src" | wc -l)"; b="$(find "$mountpoint" -mindepth 0 | wc -l)"
-  say "entries: source $a, image $b"
+  # Device folders only: the volume root also has system folders (.fseventsd) we may not read.
+  a="$( { find "$src" -maxdepth 1 -name '*-*-*-*-*' 2>/dev/null || true; } | wc -l | tr -d ' ')"
+  b="$( { find "$mountpoint" -maxdepth 1 -name '*-*-*-*-*' 2>/dev/null || true; } | wc -l | tr -d ' ')"
+  [[ "$a" == "$b" ]] || die "device folders differ after the copy (source $a, image $b); nothing switched"
+  say "device folders: source $a, image $b"
   rm -f "$devices" 2>/dev/null || true
   [[ ! -e "$devices" ]] || die "$devices still exists; not replacing a real folder"
   ln -s "$mountpoint" "$devices"
