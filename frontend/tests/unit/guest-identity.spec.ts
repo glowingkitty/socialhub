@@ -64,6 +64,7 @@ test('a guest from before private names keeps the username as the name until edi
 });
 
 test('the signup steps are ordered in one place, with room for a later subscription step', () => {
+  // The optional contact import follows the interests (f2b92855).
   expect(SIGNUP_STEPS).toEqual(['account', 'private', 'public', 'background', 'interests', 'people']);
   expect(nextSignupStep('account')).toBe('private');
   expect(nextSignupStep('private')).toBe('public');
