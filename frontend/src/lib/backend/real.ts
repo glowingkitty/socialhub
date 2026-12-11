@@ -41,7 +41,7 @@ import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } fro
 import { createMediaUploads } from "./post-uploads";
 import { clearChatList, loadChatList, saveChatList, type CachedChat, type CachedPerson } from "./chat-list-cache";
 import { chatReadAt, onReconnect } from "../offline";
-import { cachedMediaLoader, clearFeed, forgetFeedMedia, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
+import { cachedMediaLoader, clearFeed, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
 import { subscribeStore } from "../store";
 import { discardPostDraft } from "../post-draft-store";
@@ -387,16 +387,24 @@ function refreshPeerImages(): Promise<void> {
       try {
         const status = await core<ImageStatus>("profile_image_status", { person: id });
         const kind: ProfileImageKind | null = status.private ? "private" : status.public ? "public" : null;
-        const key = `${kind}:${kind === "private" ? privateImageVersions[id] ?? "" : status.public?.version ?? ""}`;
+        const version = kind === "private" ? privateImageVersions[id] : status.public?.version;
+        const key = `${kind}:${version ?? ""}`;
         let entry = known;
-        if (!known || known.key !== key || (kind === "private" && Date.now() - known.at > PEER_IMAGE_MS)) {
-          const url = kind ? await imageUrl(id, kind).catch(() => null) : null;
+        if (!known || known.key !== key || (kind === "private" && !version && Date.now() - known.at > PEER_IMAGE_MS)) {
+          // A failed download must stay retryable. The old picture is still valid only
+          // while the server and encrypted peer card report the same revision.
+          let url: string | null = null;
+          if (kind) {
+            try { url = await imageUrl(id, kind); }
+            catch { if (known?.key === key) continue; }
+          }
           if (known?.url) {
             URL.revokeObjectURL(known.url);
             dropSized(known.url);
           }
           entry = { key, url, ai: kind === "public" && !!status.public?.ai, at: Date.now(), kind };
-          peerImages.set(id, entry);
+          if (kind && !url) peerImages.delete(id);
+          else peerImages.set(id, entry);
         }
         const current = demo.people.find((p) => p.id === person.id);
         if (!current || !entry) continue;
@@ -574,6 +582,7 @@ function saveFeedSoon() {
 /** The core opened this account: the feed of the last visit, while the network answers (or offline). */
 async function restoreFeedCache(account: string) {
   const snapshot = await loadFeed() as FeedSnapshot<CorePost, CoreItemView, SpaceRow> | null;
+  if (session.status?.account?.id !== account || session.phase !== "signed_in") return;
   if (!snapshot) return;
   if (snapshot.account !== account) return void clearFeed();
   restoreFeedMedia(snapshot);
@@ -1579,6 +1588,7 @@ export async function signOut() {
   stopSyncLoop();
   stopSocial();
   saverStop?.();
+  await clearFeed().catch(() => {});
   forgetDirectory();
   void import("../crosspost").then(({ bufferState }) => { bufferState.view = null; }).catch(() => {});
   Object.assign(ownPublic, { name: null, city: null, point: null, loaded: false });
@@ -2783,7 +2793,6 @@ function checkCachedAccount(started: Started) {
     if (!started.signed_in && !started.locked_elsewhere) {
       void clearChatList();
       void clearFeed();
-      forgetFeedMedia();
     }
     return;
   }
