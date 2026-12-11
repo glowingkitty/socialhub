@@ -287,13 +287,11 @@ pub async fn collect(state: &AppState, media: &Value) -> Option<Collected> {
 /// on its own (text without images, each media item without text); only blocked posts pay for
 /// these extra calls. When no part is blocked on its own (only the combination is), the text is
 /// named if there is any, else every media item. A provider error names the text and all media.
-pub async fn flagged_parts(
+async fn flagged_parts(
     state: &AppState,
     context: &'static str,
     text: &str,
     items: &[Vec<Image>],
-    ai_items: &[(usize, Vec<Image>)],
-    verdict: &Verdict,
 ) -> Value {
     let everything =
         || json!({"text": !text.trim().is_empty(), "media": (0..items.len()).collect::<Vec<_>>()});
@@ -301,21 +299,7 @@ pub async fn flagged_parts(
         return json!({"text": true, "media": []});
     }
     let blocked = |v: Result<Verdict>| v.map(|v| v.outcome == Outcome::Block);
-    // The explicit-image detector, not the model, blocked it: ask it per item.
-    if verdict.provider == "sightengine" {
-        let mut media = vec![];
-        for (index, images) in ai_items {
-            if crate::ai_detect::explicit(&state.settings.ai_detection, images).await == Some(true)
-            {
-                media.push(*index);
-            }
-        }
-        return if media.is_empty() {
-            everything()
-        } else {
-            json!({"text": false, "media": media})
-        };
-    }
+
     let text_blocked = if text.trim().is_empty() {
         Ok(false)
     } else {
@@ -566,7 +550,7 @@ pub async fn moderate_post_nudged(
             .await;
             let explicit_by = if beta {
                 beta_explicit.then_some("jev")
-            } else if pass.explicit {
+            } else if !pass.explicit_items.is_empty() {
                 Some("sightengine")
             } else if pass.nudity_missing {
                 match jev_explicit(state, &ai_items).await {
@@ -619,7 +603,12 @@ pub async fn moderate_post_nudged(
         // Never published: the post leaves the feed tables for the admin-only record. It is a
         // rejected attempt: no strike for one (three within 7 days, or a threat, give one).
         // Which parts to change: the text and/or which media items (checked one by one).
-        let flagged = flagged_parts(state, context, text, &item_images, &ai_items, &v).await;
+        let flagged = match &media_pass {
+            Some(pass) if v.provider == "sightengine" => {
+                json!({"text": false, "media": pass.explicit_items})
+            }
+            _ => flagged_parts(state, context, text, &item_images).await,
+        };
         let (standing, strike) = crate::strikes::reject_post(state, id, &v).await?;
         let mut value = v.value();
         value["flagged"] = flagged;
@@ -946,7 +935,7 @@ struct MediaPass {
     /// `[{index, ai_generated, ai}]` (`Null` without an AI-detection provider).
     labels: Value,
     calls: u32,
-    explicit: bool,
+    explicit_items: Vec<usize>,
     nudity_missing: bool,
     /// Sightengine could not answer: its problem, and the items whose AI check is queued.
     deferred: Option<(String, Vec<usize>)>,
@@ -984,7 +973,8 @@ async fn media_pass_of(
             fresh.push(*index);
         }
     }
-    let (mut calls, mut explicit, mut nudity_missing) = (0, false, false);
+    let (mut calls, mut nudity_missing) = (0, false);
+    let mut explicit_items = vec![];
     let mut asked = false;
     let mut unanswered = false;
     let policy = sightengine_safety_policy(s);
@@ -994,6 +984,7 @@ async fn media_pass_of(
     for (index, images) in items {
         let label = fresh.contains(index);
         let mut best: Option<f64> = None;
+        let mut explicit = false;
         for image in images {
             let key =
                 (!ai_only).then(|| safety_cache_key(owner, &policy, std::slice::from_ref(image)));
@@ -1032,6 +1023,9 @@ async fn media_pass_of(
                 }
             }
         }
+        if explicit {
+            explicit_items.push(*index);
+        }
         if let (true, Some(p)) = (label && failure.is_none(), best) {
             labels.push(json!({"index":index,"ai_generated":(p * 1000.0).round() / 1000.0,"ai":p >= s.threshold}));
             fresh.retain(|i| i != index);
@@ -1056,7 +1050,7 @@ async fn media_pass_of(
     MediaPass {
         labels: json!(labels),
         calls,
-        explicit,
+        explicit_items,
         nudity_missing,
         deferred,
     }
@@ -1266,22 +1260,27 @@ pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<O
     if collected.mismatch {
         return Err(crate::error::ApiError::invalid("media_variants_mismatch"));
     }
-    if beta {
-        let _ = jev_beta_safety(state, owner, &collected.ai).await;
-    }
+    let beta_check = async {
+        if beta {
+            let _ = jev_beta_safety(state, owner, &collected.ai).await;
+        }
+    };
+    let known_ai = cached_ai(state, m).await;
+    let manifest = json!([m]);
+    let (pass, ()) = tokio::join!(
+        media_pass_of(
+            state,
+            owner,
+            &manifest,
+            &collected.ai,
+            &collected.declared,
+            beta
+        ),
+        beta_check,
+    );
     if s.provider == "none" {
         return Ok(Some(json!({"ai":false,"checked":false})));
     }
-    let known_ai = cached_ai(state, m).await;
-    let pass = media_pass_of(
-        state,
-        owner,
-        &json!([m]),
-        &collected.ai,
-        &collected.declared,
-        beta,
-    )
-    .await;
     if let Some((score, ai)) = known_ai {
         return Ok(Some(
             json!({"ai":ai,"ai_generated":(score * 1000.0).round() / 1000.0,"cached":true}),
