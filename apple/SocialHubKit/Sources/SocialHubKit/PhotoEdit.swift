@@ -21,10 +21,10 @@ public enum PhotoAspect: String, Codable, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .free: return "Free"
-        case .square: return "Square"
-        case .fourFive: return "4:5"
-        case .sixteenNine: return "16:9"
+        case .free: return L10n.Composer.photoAspectFree
+        case .square: return L10n.Composer.photoAspectSquare
+        case .fourFive: return L10n.Composer.photoAspect45
+        case .sixteenNine: return L10n.Composer.photoAspect169
         }
     }
 
@@ -42,14 +42,30 @@ public enum PhotoAspect: String, Codable, CaseIterable, Sendable {
 public enum PhotoFilter: String, Codable, CaseIterable, Sendable {
     case vivid, warm, cool, faded, mono, vintage
 
-    public var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    public var label: String {
+        switch self {
+        case .vivid: L10n.Composer.photoFilterVivid
+        case .warm: L10n.Composer.photoFilterWarm
+        case .cool: L10n.Composer.photoFilterCool
+        case .faded: L10n.Composer.photoFilterFaded
+        case .mono: L10n.Composer.photoFilterMono
+        case .vintage: L10n.Composer.photoFilterVintage
+        }
+    }
 }
 
 /// The four sliders of the Adjust tab (web `ADJUSTMENTS`).
 public enum PhotoAdjustment: String, CaseIterable, Sendable {
     case brightness, contrast, saturation, warmth
 
-    public var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    public var label: String {
+        switch self {
+        case .brightness: L10n.Composer.photoBrightness
+        case .contrast: L10n.Composer.photoContrast
+        case .saturation: L10n.Composer.photoSaturation
+        case .warmth: L10n.Composer.photoWarmth
+        }
+    }
 }
 
 /// A crop in the turned frame, as shares of its width and height (0…1).

@@ -80,34 +80,36 @@ public enum StatementNoun: String, Sendable { case post, comment, edit, account 
 /// The statement of reasons' wording (web StatementOfReasons.tsx), exact strings.
 public enum StatementCopy {
     /// Guideline categories in plain words (web `CATEGORY_LABELS`).
-    public static let categoryLabels: [String: String] = [
-        "harassment": "Harassment or bullying",
-        "hate": "Hate",
-        "violence": "Violence",
-        "threat": "Threat of violence",
-        "sexual": "Sexual content",
-        "child_safety": "Endangering a child",
-        "sextortion": "Threatening to share intimate images",
-        "intimate_image": "Intimate image shared without consent",
-        "fake_image": "Fake or AI image of a real person",
-        "impersonation": "Impersonation",
-        "self_harm": "Encouraging self-harm",
-        "disinformation": "False conspiracy claims",
-        "toxic": "Insulting or abusive content",
-        "illegal": "Illegal content or trade",
-        "spam": "Spam or ads",
-        "other": "Something else",
-    ]
-    public static let fallbackCategory = "Our community guidelines"
-    public static let region = "Why this happened"
-    public static let why = "Why"
-    public static let howDecided = "How it was decided"
-    public static let mistake = "If you think this is a mistake"
-    public static let appeal = "Appeal"
-    public static let sending = "Sending…"
-    public static let sent = "Appeal sent. A person will review it."
-    public static let automatedFallback = "This decision was made automatically by our moderation system."
-    public static let personDecided = "A person made this decision."
+    public static var categoryLabels: [String: String] {
+        [
+            "harassment": L10n.Moderation.labelHarassment,
+            "hate": L10n.Moderation.labelHate,
+            "violence": L10n.Moderation.labelViolence,
+            "threat": L10n.Moderation.labelThreat,
+            "sexual": L10n.Moderation.labelSexual,
+            "child_safety": L10n.Moderation.labelChildSafety,
+            "sextortion": L10n.Moderation.labelSextortion,
+            "intimate_image": L10n.Moderation.labelIntimateImage,
+            "fake_image": L10n.Moderation.labelFakeImage,
+            "impersonation": L10n.Moderation.labelImpersonation,
+            "self_harm": L10n.Moderation.labelSelfHarm,
+            "disinformation": L10n.Moderation.labelDisinformation,
+            "toxic": L10n.Moderation.labelToxic,
+            "illegal": L10n.Moderation.labelIllegal,
+            "spam": L10n.Moderation.labelSpam,
+            "other": L10n.Moderation.labelOther,
+        ]
+    }
+    public static var fallbackCategory: String { L10n.Moderation.labelGuidelines }
+    public static var region: String { L10n.Moderation.a11yWhy }
+    public static var why: String { L10n.Moderation.why }
+    public static var howDecided: String { L10n.Moderation.howDecided }
+    public static var mistake: String { L10n.Moderation.ifMistake }
+    public static var appeal: String { L10n.Moderation.appeal }
+    public static var sending: String { L10n.Moderation.sending }
+    public static var sent: String { L10n.Moderation.appealSent }
+    public static var automatedFallback: String { L10n.Moderation.decidedAutomatically }
+    public static var personDecided: String { L10n.Moderation.decidedByPerson }
 
     public static func categoryLabel(_ category: String?) -> String {
         guard let category, let label = categoryLabels[category] else { return fallbackCategory }
@@ -117,18 +119,17 @@ public enum StatementCopy {
     /// The bold first line (web `decided`).
     public static func decided(_ statement: ModerationStatement, noun: StatementNoun) -> String {
         switch statement.decision {
-        case "removed": return noun == .comment ? "Your comment was removed. Only you can see it." : "Your post was removed. Only you can see it."
+        case "removed": return noun == .comment ? L10n.Moderation.decidedRemovedComment : L10n.Moderation.decidedRemovedPost
         case "not_published":
-            return noun == .edit ? "Your edit wasn’t published. Your post shows the previous version."
-                : noun == .comment ? "Your comment wasn’t published. Only you can see it."
-                : "Your post wasn’t published."
+            return noun == .edit ? L10n.Moderation.decidedEditNotPublished
+                : noun == .comment ? L10n.Moderation.decidedCommentNotPublished
+                : L10n.Moderation.decidedPostNotPublished
         case "held":
-            return noun == .edit ? "Your edit is waiting for review. Your post shows the previous version until then."
-                : "Waiting for review. Only you can see it until then."
-        case "strike": return "A strike was added to your account."
-        case "public_pause": return "Public posting is paused for your account."
-        case "suspended": return "Your account is suspended."
-        default: return "A moderation decision was made."
+            return noun == .edit ? L10n.Moderation.decidedEditHeld : L10n.Moderation.decidedHeld
+        case "strike": return L10n.Moderation.decidedStrike
+        case "public_pause": return L10n.Moderation.decidedPublicPause
+        case "suspended": return L10n.Moderation.decidedSuspended
+        default: return L10n.Moderation.decidedOther
         }
     }
 
@@ -136,8 +137,8 @@ public enum StatementCopy {
     public static func why(_ statement: ModerationStatement) -> String {
         let category = statement.shownCategory
         var text = ""
-        if !category.isEmpty { text += "\(categoryLabel(category)). " }
-        if !statement.reason.isEmpty { text += "\(statement.reason) " }
+        if !category.isEmpty { text += L10n.Moderation.categorySentence(category: categoryLabel(category)) + " " }
+        if !statement.reason.isEmpty { text += statement.reason + " " }
         return text
     }
 
@@ -149,7 +150,7 @@ public enum StatementCopy {
     /// "Read the guideline: Harassment or bullying" (or just "Read the guideline").
     public static func guidelineLink(_ statement: ModerationStatement) -> String {
         let category = statement.shownCategory
-        return category.isEmpty ? "Read the guideline" : "Read the guideline: \(categoryLabel(category))"
+        return category.isEmpty ? L10n.Moderation.readGuideline : L10n.Moderation.readGuidelineNamed(category: categoryLabel(category))
     }
 
     /// The guideline section the link opens (a category, or "rules").
@@ -164,21 +165,17 @@ public enum StatementCopy {
     /// The appeal's state in words (web `appealState`); with the decision date, "A person
     /// reviewed your appeal on 7 December 2026 …" (never who decided).
     public static func appealState(_ status: String, decidedAt: Date? = nil) -> String {
-        let on = decidedAt.map { " on \(appealDate($0))" } ?? ""
+        let date = decidedAt.map { appealDate($0) }
         switch status {
-        case "upheld": return on.isEmpty ? "Your appeal was accepted." : "A person reviewed your appeal\(on) and accepted it."
-        case "rejected": return "A person reviewed your appeal\(on) and kept the decision."
-        default: return "You appealed. A person is reviewing it."
+        case "upheld": return date.map { L10n.Moderation.appealAcceptedOn(date: $0) } ?? L10n.Moderation.appealAccepted
+        case "rejected": return date.map { L10n.Moderation.appealRejectedOn(date: $0) } ?? L10n.Moderation.appealRejected
+        default: return L10n.Moderation.appealPending
         }
     }
 
-    /// "7 December 2026" (web `toLocaleDateString("en-GB", { day, month: "long", year })`).
+    /// "7 December 2026" in the UI language (web `longDate`).
     public static func appealDate(_ date: Date, timeZone: TimeZone = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "d MMMM yyyy"
-        return formatter.string(from: date)
+        ComposerCopy.date(date, timeZone: timeZone)
     }
 
     /// The Appeal button is offered (the app can send it, nothing sent yet).
@@ -188,7 +185,7 @@ public enum StatementCopy {
 
     public static func appealFailure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
-        return raw.contains("429") || raw.contains("rate") ? "You sent many appeals recently. Try again later." : "Couldn’t send your appeal. Try again."
+        return raw.contains("429") || raw.contains("rate") ? L10n.Moderation.appealRateLimited : L10n.Moderation.appealError
     }
 }
 
@@ -209,16 +206,16 @@ public enum ReportCategory: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .harassment: "Harassment"
-        case .hate: "Hate"
-        case .violence: "Violence"
-        case .sexual: "Sexual content"
-        case .intimateImage: PriorityReasons.intimateImage
-        case .sextortion: PriorityReasons.sextortion
-        case .fakeImage: PriorityReasons.fakeImage
-        case .childSafety: PriorityReasons.childSafety
-        case .spam: "Spam or ads"
-        case .other: "Other"
+        case .harassment: L10n.Moderation.categoryHarassmentShort
+        case .hate: L10n.Moderation.categoryHateShort
+        case .violence: L10n.Moderation.categoryViolenceShort
+        case .sexual: L10n.Moderation.categorySexualShort
+        case .intimateImage: L10n.Moderation.reasonIntimateImage
+        case .sextortion: L10n.Moderation.reasonSextortion
+        case .fakeImage: L10n.Moderation.reasonFakeImage
+        case .childSafety: L10n.Moderation.reasonChildSafety
+        case .spam: L10n.Moderation.categorySpamShort
+        case .other: L10n.Moderation.categoryOtherShort
         }
     }
 }
@@ -251,71 +248,78 @@ public struct ReportAnswer: Codable, Hashable, Sendable {
 
 public enum ReportNoun: String, Sendable {
     case post, comment
-    public var capitalized: String { self == .post ? "Post" : "Comment" }
+    public var capitalized: String { self == .post ? "Post" : "Comment" } // i18n-ignore: identifier-style name, not shown
 }
 
 /// The report sheet's wording (web ReportSheet.tsx), exact strings.
 public enum ReportSheetCopy {
-    public static let checking = "Checking…"
-    public static let guidelines = "Community Guidelines"
-    public static let close = "Close"
-    public static let done = "Done"
-    public static let cancel = "Cancel"
-    public static let block = "Block"
-    public static let requestReview = "Request human review"
-    public static let reviewRequested = "Human review requested"
-    public static let sending = "Sending…"
-    public static let reviewSent = "Sent. A person will look at it and decide."
-    public static let reviewFailed = "Couldn’t send it. Try again."
-    public static let actionsLabel = "What you can do"
+    public static var checking: String { L10n.Moderation.checking }
+    public static var guidelines: String { L10n.Composer.communityGuidelines }
+    public static var close: String { L10n.Common.close }
+    public static var done: String { L10n.Common.done }
+    public static var cancel: String { L10n.Common.cancel }
+    public static var block: String { L10n.Moderation.block }
+    public static var requestReview: String { L10n.Moderation.requestReview }
+    public static var reviewRequested: String { L10n.Moderation.reviewRequested }
+    public static var sending: String { L10n.Moderation.sending }
+    public static var reviewSent: String { L10n.Moderation.reviewSent }
+    public static var reviewFailed: String { L10n.Moderation.reviewFailed }
+    public static var actionsLabel: String { L10n.Moderation.a11yWhatYouCanDo }
 
-    public static func label(_ noun: ReportNoun) -> String { "Report \(noun.rawValue)" }
+    public static func label(_ noun: ReportNoun) -> String { noun == .post ? L10n.Moderation.reportPost : L10n.Moderation.reportComment }
 
     public static func title(_ answer: ReportAnswer?, noun: ReportNoun) -> String {
         guard let answer else { return label(noun) }
         switch answer.result {
-        case .removed: return "Removed — it breaks the community guidelines"
-        case .allowed: return "This \(noun.rawValue) doesn’t break the community guidelines"
-        default: return "We’ll have a person look at it"
+        case .removed: return L10n.Moderation.reportRemovedTitle
+        case .allowed: return noun == .post ? L10n.Moderation.reportAllowedPost : L10n.Moderation.reportAllowedComment
+        default: return L10n.Moderation.reportReviewTitle
         }
     }
 
-    public static func hint(_ noun: ReportNoun) -> String { "What’s wrong with this \(noun.rawValue)? Tap one to send the report." }
+    public static func hint(_ noun: ReportNoun) -> String { noun == .post ? L10n.Moderation.reportHintPost : L10n.Moderation.reportHintComment }
 
     /// The note under the categories, before the "Community Guidelines" link.
     public static func note(encrypted: Bool, noun: ReportNoun, author: String) -> String {
         let first = encrypted
-            ? "This \(noun.rawValue) is end-to-end encrypted. Reporting it sends this \(noun.rawValue)’s text and photos to SocialHub to check it. Nothing else is shared. "
+            ? (noun == .post ? L10n.Moderation.reportEncryptedPostSheet : L10n.Moderation.reportEncryptedCommentSheet) + " "
             : ""
-        return "\(first)\(author) isn’t told who reported it. "
+        return first + L10n.Moderation.reportNotTold(name: author) + " "
     }
+
+    /// A category label inside a sentence: lowercase, except in German (web `inSentence`).
+    public static func inSentence(_ label: String) -> String { L10n.language == "de" ? label : label.lowercased() }
 
     public static func answer(_ answer: ReportAnswer) -> String {
         switch answer.result {
         case .removed:
-            let category = answer.category.map { $0.isEmpty ? "" : " (\(StatementCopy.categoryLabel($0).lowercased()))" } ?? ""
-            return "Thanks for reporting. It’s hidden for everyone now\(category)."
-        case .allowed: return "Thanks for reporting. We checked it and it stays up."
-        default: return "Thanks for reporting. It stays up while a person decides."
+            guard let category = answer.category, !category.isEmpty else { return L10n.Moderation.reportRemoved }
+            let label = inSentence(StatementCopy.categoryLabel(category))
+            return L10n.Moderation.reportRemovedCategory(category: label)
+        case .allowed: return L10n.Moderation.reportAllowed
+        default: return L10n.Moderation.reportPending
         }
     }
 
-    public static func stored(_ noun: ReportNoun) -> String { "This \(noun.rawValue) was checked before. This is the same answer." }
+    public static func stored(_ noun: ReportNoun) -> String { noun == .post ? L10n.Moderation.reportStoredPost : L10n.Moderation.reportStoredComment }
 
     /// "Hide this post" / "Post hidden": offered unless it was removed.
-    public static func hide(_ noun: ReportNoun, hidden: Bool) -> String { hidden ? "\(noun.capitalized) hidden" : "Hide this \(noun.rawValue)" }
+    public static func hide(_ noun: ReportNoun, hidden: Bool) -> String {
+        hidden ? (noun == .post ? L10n.Moderation.postHidden : L10n.Moderation.commentHidden)
+            : (noun == .post ? L10n.Moderation.hidePost : L10n.Moderation.hideComment)
+    }
     public static func offersHide(_ answer: ReportAnswer) -> Bool { answer.result != .removed }
     /// Human review: offered when the check decided (removed or allowed), not when a person already will.
     public static func offersReview(_ answer: ReportAnswer) -> Bool { answer.result == .removed || answer.result == .allowed }
 
-    public static func blockButton(_ author: String, blocked: Bool) -> String { blocked ? "\(author) blocked" : "Block \(author)" }
-    public static func blockQuestion(_ author: String) -> String { "Block \(author)?" }
-    public static func blockConfirm(_ author: String) -> String { "You won’t see posts or comments from \(author) anymore. They aren’t told." }
-    public static func blockedStatus(_ author: String) -> String { "\(author) is blocked." }
+    public static func blockButton(_ author: String, blocked: Bool) -> String { blocked ? L10n.Moderation.personBlocked(name: author) : L10n.Moderation.blockPerson(name: author) }
+    public static func blockQuestion(_ author: String) -> String { L10n.Moderation.blockQuestion(name: author) }
+    public static func blockConfirm(_ author: String) -> String { L10n.Moderation.blockConfirm(name: author) }
+    public static func blockedStatus(_ author: String) -> String { L10n.Moderation.personIsBlocked(name: author) }
 
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
-        return raw.contains("429") || raw.contains("rate") ? "You sent many reports recently. Try again later." : "Couldn’t send the report. Try again."
+        return raw.contains("429") || raw.contains("rate") ? L10n.Moderation.reportRateLimited : L10n.Moderation.reportError
     }
 
     /// The reported item leaves this account's lists when the sheet closes (hidden, removed or blocked).
@@ -349,48 +353,39 @@ public struct EditResult: Hashable, Sendable {
 
 /// Edit post's wording (web PostEditDialog.tsx), exact strings.
 public enum EditCopy {
-    public static let title = "Edit post"
-    public static let textLabel = "Post text"
-    public static let menuItem = "Edit post"
-    public static let noPlace = "No place"
-    public static let addPlace = "Add place"
-    public static let changePlace = "Change place"
-    public static let removePlace = "Remove place"
-    public static let placeGroup = "Place"
-    public static let cancel = "Cancel"
-    public static let save = "Save"
-    public static let saving = "Saving…"
-    public static let checking = "Checking…"
-    public static let held = "Waiting for review. Your post shows the previous version until a person has looked at it."
-    public static let notPublished = "Your edit wasn’t published. Your post shows the previous version."
-    public static let updated = "Post updated."
+    public static var title: String { L10n.Posts.editTitle }
+    public static var textLabel: String { L10n.Posts.editTextLabel }
+    public static var menuItem: String { L10n.Posts.editTitle }
+    public static var noPlace: String { L10n.Posts.editNoPlace }
+    public static var addPlace: String { L10n.Posts.editAddPlace }
+    public static var changePlace: String { L10n.Posts.editChangePlace }
+    public static var removePlace: String { L10n.Posts.editRemovePlace }
+    public static var placeGroup: String { L10n.Posts.editPlaceGroup }
+    public static var cancel: String { L10n.Common.cancel }
+    public static var save: String { L10n.Common.save }
+    public static var saving: String { L10n.Posts.saving }
+    public static var checking: String { L10n.Posts.checking }
+    public static var held: String { L10n.Posts.editHeld }
+    public static var notPublished: String { L10n.Posts.editNotPublished }
+    public static var updated: String { L10n.Posts.editUpdated }
 
     public static func disclosure(public isPublic: Bool) -> String {
-        isPublic ? "Photos and videos stay as they are. Public edits are checked before anyone sees them."
-            : "Photos and videos stay as they are. Your post shows an “edited” mark."
+        isPublic ? L10n.Posts.editDisclosurePublic : L10n.Posts.editDisclosurePrivate
     }
 
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
-        if raw.contains("moderation_unavailable") || raw.contains("503") { return "Your edit couldn’t be checked right now. Nothing changed. Try again later." }
-        if raw.contains("rate_limited") || raw.contains("429") { return "You’re editing a lot right now. Try again in a few minutes." }
-        if raw.contains("account_suspended") { return "Your account is suspended, so you can’t edit posts right now." }
-        return "Couldn’t save your edit. Try again."
+        if raw.contains("moderation_unavailable") || raw.contains("503") { return L10n.Posts.editUnavailable }
+        if raw.contains("rate_limited") || raw.contains("429") { return L10n.Posts.editRateLimited }
+        if raw.contains("account_suspended") { return L10n.Posts.editSuspended }
+        return L10n.Posts.editError
     }
-
-    private nonisolated(unsafe) static let countFormatter: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "en_US")
-        formatter.numberStyle = .decimal
-        return formatter
-    }()
 
     /// "2,050 / 2,200" past 2,000 characters (web `post-edit-count`), nil below.
     public static func count(_ text: String) -> String? {
         let count = PostTextLimit.characters(text)
         guard count > PostTextLimit.limit - 200 else { return nil }
-        func format(_ value: Int) -> String { countFormatter.string(from: NSNumber(value: value)) ?? "\(value)" }
-        return "\(format(count)) / \(format(PostTextLimit.limit))"
+        return L10n.Posts.editCount(count: L10nFormat.number(count), limit: L10nFormat.number(PostTextLimit.limit))
     }
 
     /// Save is possible: something changed, not empty (media count), within the limit.
@@ -405,15 +400,24 @@ public enum EditCopy {
 /// "· edited" with its tooltip (web PostCard `post-edited` title, en-GB with day, short month,
 /// year, hour and minute: "Edited 30 Nov 2026, 09:12").
 public enum EditedMark {
-    public static let text = "· edited"
+    public static var text: String { L10n.Posts.editedMark }
 
-    public static func title(_ date: Date, timeZone: TimeZone = .current) -> String {
-        return "Edited \(SharedFormatters.string(date, .format("d MMM yyyy, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone))"
+    /// A date in the UI language; English keeps British day-month order (web `dayFirstDate`).
+    static func dayFirst(_ date: Date, template: String, timeZone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = L10n.language == "en" ? Locale(identifier: "en_GB") : L10n.locale
+        formatter.timeZone = timeZone
+        formatter.setLocalizedDateFormatFromTemplate(template)
+        return formatter.string(from: date)
     }
 
-    /// Comments (web `toLocaleString("en-GB")`: "30/11/2026, 09:12:00").
+    public static func title(_ date: Date, timeZone: TimeZone = .current) -> String {
+        L10n.Posts.editedAt(date: dayFirst(date, template: "dMMMyyyyHHmm", timeZone: timeZone))
+    }
+
+    /// Comments (web `dayFirstDate` with 2-digit day/month and seconds: "30/11/2026, 09:12:00").
     public static func commentTitle(_ date: Date, timeZone: TimeZone = .current) -> String {
-        return "Edited \(SharedFormatters.string(date, .format("dd/MM/yyyy, HH:mm:ss"), locale: Locale(identifier: "en_GB"), timeZone: timeZone))"
+        L10n.Posts.commentEditedAt(date: dayFirst(date, template: "ddMMyyyyHHmmss", timeZone: timeZone))
     }
 }
 
@@ -473,29 +477,29 @@ public struct LocalComment: Hashable, Identifiable, Sendable {
 
 /// The comments' wording (web PostComments.tsx), exact strings.
 public enum CommentCopy {
-    public static let report = "Report comment"
-    public static let delete = "Delete comment"
-    public static let deleteTitle = "Delete this comment?"
-    public static let keep = "Keep comment"
-    public static let deleting = "Deleting…"
-    public static let deleted = "Comment deleted."
-    public static let deleteFailed = "Couldn’t delete the comment. Try again."
-    public static let checking = "Checking…"
-    public static let held = "Waiting for review. Only you can see it until then."
-    public static let notPublished = "Your comment wasn’t published."
-    public static let dismiss = "Dismiss"
-    public static let plainLinkHint = "Links from people who haven’t met the author aren’t clickable"
+    public static var report: String { L10n.Posts.reportComment }
+    public static var delete: String { L10n.Posts.deleteComment }
+    public static var deleteTitle: String { L10n.Posts.deleteCommentTitle }
+    public static var keep: String { L10n.Posts.keepComment }
+    public static var deleting: String { L10n.Posts.deleting }
+    public static var deleted: String { L10n.Posts.commentDeleted }
+    public static var deleteFailed: String { L10n.Posts.commentDeleteError }
+    public static var checking: String { L10n.Posts.commentChecking }
+    public static var held: String { L10n.Posts.commentHeld }
+    public static var notPublished: String { L10n.Posts.commentNotPublished }
+    public static var dismiss: String { L10n.Posts.dismiss }
+    public static var plainLinkHint: String { L10n.Posts.commentPlainLinkHint }
 
-    public static func options(_ author: String) -> String { "Comment options: \(author)" }
+    public static func options(_ author: String) -> String { L10n.Posts.a11yCommentOptions(name: author) }
 
     public static func deleteBody(own: Bool, author: String) -> String {
-        own ? "It’s removed for everyone." : "\(author)’s comment is removed from your post for everyone."
+        own ? L10n.Posts.deleteCommentOwn : L10n.Posts.deleteCommentOther(name: author)
     }
 
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
-        if raw.contains("rate_limited") || raw.contains("429") { return "You’re commenting a lot right now. Try again in a few minutes." }
-        if raw.contains("account_suspended") { return "Your account is suspended, so you can’t comment right now." }
+        if raw.contains("rate_limited") || raw.contains("429") { return L10n.Posts.commentRateLimited }
+        if raw.contains("account_suspended") { return L10n.Posts.commentSuspended }
         return CoreErrors.message(error)
     }
 
@@ -556,21 +560,21 @@ public enum CommentLinks {
 
 /// Paid partnership wording (web PostCard.tsx and PostComposer.tsx), exact strings.
 public enum PaidPartnershipCopy {
-    public static let label = "Paid partnership"
-    public static let mark = "Mark as paid partnership"
-    public static let remove = "Remove paid partnership label"
-    public static let marked = "Marked as a paid partnership."
-    public static let removed = "Paid partnership label removed."
-    public static let changeFailed = "Couldn’t change the label. Try again."
-    public static let question = "Is this a paid partnership or ad?"
-    public static let cardNote = "Only you can see this post until you answer."
-    public static let composerNote = "If someone paid you or gave you something for this post, it gets a small “Paid partnership” label. Answering never counts against you."
-    public static let yes = "Yes, add the label"
-    public static let no = "No"
-    public static let answerFailed = "Couldn’t send your answer. Try again."
-    public static let heldThanks = "Thanks. Your post is waiting for review."
-    public static let shared = "Post shared."
-    public static let sharedLabelled = "Post shared with the Paid partnership label."
+    public static var label: String { L10n.Posts.paidLabel }
+    public static var mark: String { L10n.Posts.paidMark }
+    public static var remove: String { L10n.Posts.paidRemove }
+    public static var marked: String { L10n.Posts.paidMarked }
+    public static var removed: String { L10n.Posts.paidRemoved }
+    public static var changeFailed: String { L10n.Posts.paidChangeError }
+    public static var question: String { L10n.Composer.paidQuestion }
+    public static var cardNote: String { L10n.Posts.paidCardNote }
+    public static var composerNote: String { L10n.Composer.paidExplain }
+    public static var yes: String { L10n.Composer.paidYes }
+    public static var no: String { L10n.Common.no }
+    public static var answerFailed: String { L10n.Composer.answerError }
+    public static var heldThanks: String { L10n.Posts.paidHeldThanks }
+    public static var shared: String { L10n.Composer.shared }
+    public static var sharedLabelled: String { L10n.Composer.sharedPaid }
 
     public static func menuItem(paid: Bool) -> String { paid ? remove : mark }
 }
@@ -584,7 +588,7 @@ public enum StrikesCopy {
     public static func plain(_ strike: ModerationStrike) -> String { strike.reason }
 
     /// The title of a rejected post's statement of reasons in the composer.
-    public static let blockedTitle = "What this means"
+    public static var blockedTitle: String { L10n.Composer.whatThisMeans }
 }
 
 // MARK: Blocked people
@@ -677,24 +681,24 @@ public enum DemoModeration {
     public static let rules: [(String, [String])] = [
         ("harassment", ["idiot", "moron", "loser"]),
         ("hate", ["subhuman"]),
-        ("threat", ["i know where you live", "i will hurt you", "watch your back"]),
-        ("violence", ["watch him bleed"]),
-        ("sexual", ["nude pics", "explicit sex"]),
-        ("spam", ["buy now", "limited offer", "free followers", "click this link", "dm me for crypto"]),
+        ("threat", ["i know where you live", "i will hurt you", "watch your back"]), // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        ("violence", ["watch him bleed"]), // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        ("sexual", ["nude pics", "explicit sex"]), // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        ("spam", ["buy now", "limited offer", "free followers", "click this link", "dm me for crypto"]), // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
     ]
     /// Comments have stricter spam rules: no self-promotion.
-    public static let selfPromotion = ["follow me", "check out my", "my shop", "use my code"]
+    public static let selfPromotion = ["follow me", "check out my", "my shop", "use my code"] // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
     /// Looks like paid promotion: a nudge to label the post, never a block.
-    public static let promotion = ["sponsored by", "use my code", "#ad ", "paid partnership with"]
+    public static let promotion = ["sponsored by", "use my code", "#ad ", "paid partnership with"] // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
     /// The same generic reasons the server gives (moderation.rs `reason`).
     public static let reasons: [String: String] = [
-        "harassment": "It looks like harassment or bullying of a person.",
-        "hate": "It looks like hate or discrimination against people for who they are.",
-        "violence": "It shows or glorifies graphic violence.",
-        "threat": "It looks like a threat of violence.",
-        "sexual": "Public posts can't contain sexual content.",
-        "spam": "It looks like ad spam, or self-promotion in a comment.",
-        "toxic": "It is insulting or abusive.",
+        "harassment": "It looks like harassment or bullying of a person.", // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        "hate": "It looks like hate or discrimination against people for who they are.", // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        "violence": "It shows or glorifies graphic violence.", // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        "threat": "It looks like a threat of violence.", // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        "sexual": "Public posts can't contain sexual content.", // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        "spam": "It looks like ad spam, or self-promotion in a comment.", // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        "toxic": "It is insulting or abusive.", // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
     ]
     /// The demo's check takes a moment, like the real one (so "Checking…" can be seen).
     public static let checkDelay: Duration = .milliseconds(350)
@@ -732,11 +736,11 @@ public enum DemoModeration {
             guideline: "/legal/guidelines#\(!category.isEmpty && category != "none" ? category : "rules")",
             automated: automated,
             automatedNote: automated
-                ? "This decision was made automatically by our moderation system. A person reviews it if you appeal."
-                : "A person made this decision.",
+                ? "This decision was made automatically by our moderation system. A person reviews it if you appeal." // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+                : "A person made this decision.", // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
             appeal: postId.map {
-                ModerationAppealInfo(route: "/posts/\($0)/appeal", how: "Tap Appeal and tell us why you think this is a mistake. A person will review it.")
-            } ?? ModerationAppealInfo(how: "Appeal the strikes that led to this, or reply to the email from the moderation team. A person will review it."))
+                ModerationAppealInfo(route: "/posts/\($0)/appeal", how: "Tap Appeal and tell us why you think this is a mistake. A person will review it.") // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+            } ?? ModerationAppealInfo(how: "Appeal the strikes that led to this, or reply to the email from the moderation team. A person will review it.")) // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
     }
 }
 
@@ -783,8 +787,8 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
 
     /// Report a post or comment: the stored answer for this version, or a fresh demo check.
     public mutating func report(id target: String, text: String, revision: Int?, category: ReportCategory,
-                                reportId: String = "demo-report-\(UUID().uuidString)") -> ReportAnswer {
-        let key = "\(target):\(revision ?? 0)"
+                                reportId: String = "demo-report-\(UUID().uuidString)") -> ReportAnswer { // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
+        let key = "\(target):\(revision ?? 0)" // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
         // Priority reasons are never dismissed by the check: a person decides unless it is removed.
         func shown(_ result: ReportAnswer.Result) -> ReportAnswer.Result {
             category.isPriority && result != .removed ? .review : result
@@ -837,7 +841,7 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
 
     /// A report confirmed that one of your posts breaks the guidelines: a strike at once and a notice.
     public mutating func hiddenByReport(postId: String, category: String, reason: String, kind: String = "post_hidden",
-                                        now: Date = Date(), noticeId: String = "demo-notice-\(UUID().uuidString)") {
+                                        now: Date = Date(), noticeId: String = "demo-notice-\(UUID().uuidString)") { // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
         addStrike(postId: postId, category: category, reason: reason, source: "report", now: now)
         let encoded = postId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? postId
         notices.append(ModerationNotice(id: noticeId, kind: kind, postId: postId, category: category, reason: reason,
@@ -862,8 +866,8 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
         let suspended = count >= 3
         let pauseUntil = count == 2 ? active.last?.createdAt.map { $0.addingTimeInterval(7 * Self.day) } : nil
         let restrictions: [ModerationStatement] = suspended
-            ? [DemoModeration.statement("suspended", category: "", reason: "Your account reached three strikes, so it is suspended until a person has reviewed it.")]
-            : pauseUntil != nil ? [DemoModeration.statement("public_pause", category: "", reason: "Two active strikes pause public posting for a while.")] : []
+            ? [DemoModeration.statement("suspended", category: "", reason: L10n.Moderation.demoReasonSuspended)]
+            : pauseUntil != nil ? [DemoModeration.statement("public_pause", category: "", reason: L10n.Moderation.demoReasonPaused)] : []
         return ModerationStanding(activeStrikes: count, strikes: active,
                                   publicPostsUntil: suspended ? nil : pauseUntil,
                                   suspendedUntil: suspended ? now.addingTimeInterval(30 * Self.day) : nil,

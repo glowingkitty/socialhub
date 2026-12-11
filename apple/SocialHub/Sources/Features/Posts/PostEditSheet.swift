@@ -104,7 +104,7 @@ struct PostEditSheet: View {
                     picking.toggle()
                 }
                 .disabled(saving)
-                .accessibilityValue(picking ? "Expanded" : "Collapsed")
+                .accessibilityValue(picking ? L10n.Posts.a11yExpanded : L10n.Posts.a11yCollapsed)
                 if location != nil {
                     ChatDialogButton(title: EditCopy.removePlace, identifier: "post-edit-remove-place") {
                         location = nil

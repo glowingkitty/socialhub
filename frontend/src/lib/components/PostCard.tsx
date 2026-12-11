@@ -39,6 +39,9 @@ import { locationText } from "#lib/post-location";
 import { PostListScopeContext, PostsAsPublicContext, showPostOnMap } from "#lib/post-place";
 import { easeInOut, reducedMotion } from "#lib/motion";
 import { avatarSrc, picturePlaceholder, pictureSrc, videoOff } from "#lib/media";
+import { t } from "#lib/i18n";
+import { formatList } from "#lib/i18n/format";
+import { dayFirstDate, type PlainKey } from "#lib/moderation-copy";
 interface Props {
   post: Post & {
     video?: string;
@@ -104,9 +107,9 @@ export default function PostCard(props: Props) {
       await posts.setPaidPartnership!(post.id, next);
       post.paidPartnership = next;
       saveDemo();
-      notify(next ? "Marked as a paid partnership." : "Paid partnership label removed.");
+      notify(t(next ? "posts.paidMarked" : "posts.paidRemoved"));
     } catch {
-      notify("Couldn’t change the label. Try again.");
+      notify(t("posts.paidChangeError"));
     }
   }
   /** The answer a post waiting on "Is this a paid partnership?" needs; then it is published. */
@@ -118,9 +121,9 @@ export default function PostCard(props: Props) {
       post.status = (result.status && result.status !== "published" ? result.status : undefined) as Post["status"];
       if (!post.status) delete post.status;
       saveDemo();
-      notify(result.status === "held" ? "Thanks. Your post is waiting for review." : "Post shared.");
+      notify(t(result.status === "held" ? "posts.paidHeldThanks" : "composer.shared"));
     } catch {
-      notify("Couldn’t send your answer. Try again.");
+      notify(t("composer.answerError"));
     } finally {
       setAnswering(false);
     }
@@ -150,10 +153,10 @@ export default function PostCard(props: Props) {
   const open = panel !== null;
   const names = [...new Set(post.comments.map(({ author }) => author))];
   const visibleNames = names.slice(0, 2);
-  if (names.length > 2) visibleNames.push(`${names.length - 2} more`);
+  if (names.length > 2) visibleNames.push(t("posts.moreNames", { count: names.length - 2 }));
   const commentLabel = post.comments.length
-    ? `${post.comments.length} · ${new Intl.ListFormat(undefined, { type: "conjunction" }).format(visibleNames)}`
-    : "Comment";
+    ? t("posts.commentSummary", { count: post.comments.length, names: formatList(visibleNames) })
+    : t("posts.comment");
 
   function toggle(next: "comments" | "share") {
     centerOnOpen.current = panel !== next;
@@ -206,7 +209,7 @@ export default function PostCard(props: Props) {
           <Author
             onClick={props.guestPublic ? undefined : () => onAuthor(author.id)}
             className={["author"].filter(Boolean).join(" ")}
-            aria-label={props.guestPublic ? undefined : own ? "Open your profile" : `Open ${postAuthorName(author, post, shared, own)}’s profile`}
+            aria-label={props.guestPublic ? undefined : own ? t("posts.a11yOpenYourProfile") : t("posts.a11yOpenProfile", { name: postAuthorName(author, post, shared, own) })}
             aria-describedby={props.guestPublic ? undefined : authorMetaId}
             data-component="PostCard"
           >
@@ -222,10 +225,10 @@ export default function PostCard(props: Props) {
               <strong data-component="PostCard"><Highlight text={postAuthorName(author, post, shared, own)} query={query} /></strong>
               <small id={authorMetaId} data-component="PostCard">
                 {created === undefined ? post.time : <time dateTime={new Date(created).toISOString()}>{formatPostTime(created, now)}</time>}{" "}
-                {post.editedAt ? <span className="post-edited" data-edited title={`Edited ${new Date(post.editedAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`}
-                  data-component="PostCard">· edited </span> : null}
+                {post.editedAt ? <span className="post-edited" data-edited title={t("posts.editedAt", { date: dayFirstDate(post.editedAt, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) })}
+                  data-component="PostCard">{t("posts.editedMark")} </span> : null}
                 {post.location ? (
-                  <span className="post-location" title={shared ? `Shared from: ${locationText(post.location)}` : `Show ${locationText(post.location)} on the map`}
+                  <span className="post-location" title={shared ? t("posts.sharedFrom", { place: locationText(post.location) }) : t("posts.showOnMap", { place: locationText(post.location) })}
                     data-post-action={shared ? undefined : "location"} data-component="PostCard"
                     onClick={shared ? undefined : (event) => { event.stopPropagation(); event.preventDefault(); openLocation(); }}>
                     <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
@@ -242,32 +245,32 @@ export default function PostCard(props: Props) {
             // own tap target, never part of the name's tap area.
             <span className="post-own-icons" data-component="PostCard">
               <button type="button" className="post-audience-icon" data-audience={post.audience} data-post-action="audience"
-                aria-label={`${AUDIENCE_LABEL[post.audience]}${posts.changeAudience ? ". Change who can see this" : ""}`}
-                title={AUDIENCE_LABEL[post.audience]} data-component="PostCard"
+                aria-label={posts.changeAudience ? t("posts.a11yAudienceChange", { audience: t(AUDIENCE_LABEL[post.audience]) }) : t(AUDIENCE_LABEL[post.audience])}
+                title={t(AUDIENCE_LABEL[post.audience])} data-component="PostCard"
                 onClick={posts.changeAudience ? () => setDialog("audience") : undefined}>
                 <AudienceIcon kind={post.audience} />
               </button>
               {post.sharedByLink && post.audience !== "public" ? (
                 <button type="button" className="post-link-icon" data-shared-by-link data-post-action="link"
-                  aria-label="Shared by link. Manage the link" title="Anyone with the link can read this post" data-component="PostCard"
+                  aria-label={t("posts.a11ySharedByLink")} title={t("posts.sharedByLinkHint")} data-component="PostCard"
                   onClick={() => { if (panel !== "share") toggle("share"); }}>
                   <LinkIcon />
                 </button>
               ) : null}
             </span>
           ) : !shared ? <span className="post-audience-icon" data-audience={post.audience} role="img"
-            aria-label={AUDIENCE_LABEL[post.audience]} title={AUDIENCE_LABEL[post.audience]}><AudienceIcon kind={post.audience} /></span> : null}
+            aria-label={t(AUDIENCE_LABEL[post.audience])} title={t(AUDIENCE_LABEL[post.audience])}><AudienceIcon kind={post.audience} /></span> : null}
           </div>
-          {post.paidPartnership ? <p className="post-paid-label" data-paid-partnership data-component="PostCard">Paid partnership</p> : null}
+          {post.paidPartnership ? <p className="post-paid-label" data-paid-partnership data-component="PostCard">{t("posts.paidLabel")}</p> : null}
           {post.location && !shared ? (
             // The place inside the author button opens the map by pointer; this is the same for keyboards and screen readers.
             <button type="button" className="post-location-button" data-component="PostCard" onClick={openLocation}>
-              Show {locationText(post.location)} on the map
+              {t("posts.showOnMap", { place: locationText(post.location) })}
             </button>
           ) : null}
           {dummy ? <DummyLabel /> : null}
           {canManage ? (
-            <button type="button" className="post-options" aria-label="Post options" aria-haspopup="menu" aria-expanded={!!menu}
+            <button type="button" className="post-options" aria-label={t("posts.a11yPostOptions")} aria-haspopup="menu" aria-expanded={!!menu}
               data-post-action="options" data-component="PostCard"
               onClick={(event) => {
                 const box = event.currentTarget.getBoundingClientRect();
@@ -279,11 +282,11 @@ export default function PostCard(props: Props) {
         </header>
         {own && post.status === "awaiting_paid_answer" ? (
           // The check found it looks like paid promotion: a nudge, never a block (posting.md "Paid partnership").
-          <div className="post-status post-paid-question" role="group" aria-label="Is this a paid partnership or ad?" data-component="PostCard">
-            <p><strong>Is this a paid partnership or ad?</strong> Only you can see this post until you answer.</p>
+          <div className="post-status post-paid-question" role="group" aria-label={t("composer.paidQuestion")} data-component="PostCard">
+            <p><strong>{t("composer.paidQuestion")}</strong> {t("posts.paidCardNote")}</p>
             <div className="post-status-actions">
-              <button type="button" className="button" disabled={answering} onClick={() => void answerPaid(true)}>Yes, add the label</button>
-              <button type="button" className="button" disabled={answering} onClick={() => void answerPaid(false)}>No</button>
+              <button type="button" className="button" disabled={answering} onClick={() => void answerPaid(true)}>{t("composer.paidYes")}</button>
+              <button type="button" className="button" disabled={answering} onClick={() => void answerPaid(false)}>{t("common.no")}</button>
             </div>
           </div>
         ) : own && post.status && post.status !== "published" ? (
@@ -291,7 +294,9 @@ export default function PostCard(props: Props) {
             {post.statement && (post.status === "restricted" || post.status === "removed") ? <>
               {/* Only the author sees this; it never says who reported it (owner decision, 30 Nov 2026). */}
               <p className="post-hidden-notice" data-hidden-notice>
-                <strong>{post.status === "removed" ? "Hidden: a reviewer found that this post breaks the community guidelines" : "Hidden: this post was reported and breaks the community guidelines"}{post.statement.category && post.statement.category !== "none" ? `: ${categoryLabel(post.statement.category)}` : ""}</strong>
+                <strong>{post.statement.category && post.statement.category !== "none"
+                  ? t(post.status === "removed" ? "moderation.hiddenRemovedCategory" : "moderation.hiddenReportedCategory", { category: categoryLabel(post.statement.category) })
+                  : t(post.status === "removed" ? "moderation.hiddenRemoved" : "moderation.hiddenReported")}</strong>
               </p>
               <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status} appealDecidedAt={post.appeal?.decided_at}
                 onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined} />
@@ -299,10 +304,10 @@ export default function PostCard(props: Props) {
               <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status} appealDecidedAt={post.appeal?.decided_at}
                 onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined} />
             ) : <p>
-              <strong>{post.status === "blocked" ? "Not published." : post.status === "restricted" ? "Hidden while a person reviews a report." : post.status === "removed" ? "Removed by a reviewer." : post.status === "pending_moderation" ? "Being checked." : "Waiting for a person to review it."}</strong>{" "}
-              {post.moderationReason && post.status !== "held" && post.status !== "pending_moderation" ? `${post.moderationReason} ` : ""}
-              {post.status === "held" || post.status === "pending_moderation" ? "Only you can see it until then. " : "Only you can see it. "}
-              <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setDialog("guidelines"); }}>Community Guidelines</a>
+              <strong>{t(post.status === "blocked" ? "posts.statusNotPublished" : post.status === "restricted" ? "posts.statusRestricted" : post.status === "removed" ? "posts.statusRemoved" : post.status === "pending_moderation" ? "posts.statusChecking" : "posts.statusHeld")}</strong>{" "}
+              {post.moderationReason && post.status !== "held" && post.status !== "pending_moderation" ? <>{post.moderationReason}{" "}</> : null}
+              {t(post.status === "held" || post.status === "pending_moderation" ? "posts.onlyYouUntilThen" : "posts.onlyYou")}{" "}
+              <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setDialog("guidelines"); }}>{t("composer.communityGuidelines")}</a>
             </p>}
           </div>
         ) : null}
@@ -315,16 +320,16 @@ export default function PostCard(props: Props) {
           data-component="PostCard"
         >
           <Highlight text={reference?.text ?? post.text} query={query} />
-          {reference && <a className="post-reference" href={reference.url}>Open original</a>}
+          {reference && <a className="post-reference" href={reference.url}>{t("posts.openOriginal")}</a>}
         </p>
         {pending ? (
-          <div className="media-button post-media-pending" role="img" aria-label="Loading media" data-component="PostCard">
+          <div className="media-button post-media-pending" role="img" aria-label={t("posts.a11yLoadingMedia")} data-component="PostCard">
             <span className="post-media" data-component="PostCard" />
           </div>
         ) : null}
         {image || isVideo ? (
           <MediaThumbnail
-            aria-label={`${isVideo ? "Open video fullscreen" : "Open photo fullscreen"}${ai ? ", AI generated" : ""}`}
+            aria-label={t(isVideo ? (ai ? "posts.a11yOpenVideoFullscreenAi" : "posts.a11yOpenVideoFullscreen") : (ai ? "posts.a11yOpenPhotoFullscreenAi" : "posts.a11yOpenPhotoFullscreen"))}
             // A post opened by share link shows its media in the card only (no viewer with actions).
             onOpen={shared ? () => {} : onMediaOpen ?? (() => (fullscreenRef.current = true))}
             className="media-button"
@@ -333,7 +338,7 @@ export default function PostCard(props: Props) {
           >
             <img
               src={feedImageSrc(post)}
-              alt={post.imageAlt || (isVideo ? "Video shared with the post" : "Photo shared with the post")}
+              alt={post.imageAlt || t(isVideo ? "posts.altVideo" : "posts.altPhoto")}
               loading="lazy"
               decoding="async"
               data-media-placeholder={videoPlaceholderVisible ? "video" : undefined}
@@ -345,19 +350,19 @@ export default function PostCard(props: Props) {
             {isVideo && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
             <MediaBadges ai={ai}>
               {first?.duration !== undefined ? <span className="post-attachment-badge">{mediaDuration(first.duration)}</span> : null}
-              {attachments.length > 1 ? <span className="post-attachment-badge">{attachments.length} photos</span> : null}
+              {attachments.length > 1 ? <span className="post-attachment-badge">{t("posts.photoCount", { count: attachments.length })}</span> : null}
             </MediaBadges>
           </MediaThumbnail>
         ) : null}
         {ai ? (
           <p className="ai" data-component="PostCard">
             <Icon name="ai" />{aiDisclosure(post, attachments.length, isVideo)}{" "}
-            <span title="This media is labelled as generated with AI." className="info" data-component="PostCard">?</span>
+            <span title={t("posts.aiInfo")} className="info" data-component="PostCard">?</span>
           </p>
         ) : null}
         {shared ? null : <footer data-component="PostCard">
           <button
-            aria-label={post.liked ? "Unlike post" : "Like post"}
+            aria-label={t(post.liked ? "posts.a11yUnlike" : "posts.a11yLike")}
             aria-pressed={post.liked}
             data-post-action="like"
             onClick={like}
@@ -385,7 +390,7 @@ export default function PostCard(props: Props) {
           {shareable ? (
             <button type="button" aria-expanded={panel === "share"} aria-controls={panel === "share" ? panelId : undefined}
               data-post-action="share" onClick={() => toggle("share")} className="icon-action post-share-action" data-component="PostCard">
-              <Icon name="share" width={18} height={18} /> Share
+              <Icon name="share" width={18} height={18} /> {t("posts.share")}
             </button>
           ) : null}
         </footer>}
@@ -398,18 +403,18 @@ export default function PostCard(props: Props) {
         )}
       </article>
       {menu ? (
-        <ActionsMenu label="Post options" anchor={menu} opener={menu.opener} onClose={() => setMenu(null)}
+        <ActionsMenu label={t("posts.a11yPostOptions")} anchor={menu} opener={menu.opener} onClose={() => setMenu(null)}
           actions={own
             ? [
-              ...(posts.edit ? [{ id: "edit", label: "Edit post", run: () => setDialog("edit") }] : []),
+              ...(posts.edit ? [{ id: "edit", label: t("posts.editTitle"), run: () => setDialog("edit") }] : []),
               // The stored photos and videos (no metadata but the AI marker); only the author.
-              ...(attachments.length ? [{ id: "download", label: downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify("Couldn’t download. Try again.")) }] : []),
-              ...(posts.setPaidPartnership ? [{ id: "paid", label: post.paidPartnership ? "Remove paid partnership label" : "Mark as paid partnership", run: () => void togglePaid() }] : []),
-              ...(posts.changeAudience ? [{ id: "audience", label: "Change who can see this", run: () => setDialog("audience") }] : []),
-              ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: "Stop sharing link", run: () => setDialog("stop") }] : []),
-              { id: "delete", label: "Delete post", danger: true, run: () => setDialog("delete") },
+              ...(attachments.length ? [{ id: "download", label: downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify(t("posts.downloadError"))) }] : []),
+              ...(posts.setPaidPartnership ? [{ id: "paid", label: t(post.paidPartnership ? "posts.paidRemove" : "posts.paidMark"), run: () => void togglePaid() }] : []),
+              ...(posts.changeAudience ? [{ id: "audience", label: t("posts.changeAudience"), run: () => setDialog("audience") }] : []),
+              ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: t("posts.stopSharingLink"), run: () => setDialog("stop") }] : []),
+              { id: "delete", label: t("posts.deletePost"), danger: true, run: () => setDialog("delete") },
             ]
-            : [{ id: "report", label: "Report post", danger: true, run: () => setDialog("report") }]} />
+            : [{ id: "report", label: t("posts.reportPost"), danger: true, run: () => setDialog("report") }]} />
       ) : null}
       {dialog === "report" && <PostReport post={post} authorName={postAuthorName(author, post, shared, own)}
         onClose={() => setDialog("")} />}
@@ -418,28 +423,28 @@ export default function PostCard(props: Props) {
           onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined}
           onSave={async (changes) => {
             const result = await posts.edit!(post, changes);
-            if (result.applied) notify("Post updated.");
+            if (result.applied) notify(t("posts.editUpdated"));
             return result;
           }} />
       ) : null}
       {dialog === "delete" ? (
-        <Modal className="report-dialog" aria-label="Delete post" onClose={() => setDialog("")} data-component="ReportDialog">
-          <h2>Delete this post?</h2>
-          <p className="report-disclosure">It’s removed for everyone, with its photos and videos. People who already saw it may have kept a copy.</p>
+        <Modal className="report-dialog" aria-label={t("posts.deletePost")} onClose={() => setDialog("")} data-component="ReportDialog">
+          <h2>{t("posts.deletePostTitle")}</h2>
+          <p className="report-disclosure">{t("posts.deletePostBody")}</p>
           <div className="report-actions">
-            <button type="button" className="button" onClick={() => setDialog("")} disabled={deleting}>Keep post</button>
+            <button type="button" className="button" onClick={() => setDialog("")} disabled={deleting}>{t("posts.keepPost")}</button>
             <button type="button" className="button primary" disabled={deleting} onClick={async () => {
               setDeleting(true);
               try {
                 await posts.remove!(post);
                 setDialog("");
-                notify("Post deleted.");
+                notify(t("posts.postDeleted"));
               } catch {
-                notify("Couldn’t delete the post. Try again.");
+                notify(t("posts.deletePostError"));
               } finally {
                 setDeleting(false);
               }
-            }}>{deleting ? "Deleting…" : "Delete post"}</button>
+            }}>{t(deleting ? "posts.deleting" : "posts.deletePost")}</button>
           </div>
         </Modal>
       ) : null}
@@ -479,11 +484,11 @@ export default function PostCard(props: Props) {
 export function StopSharingDialog({ post, onClose, onStopped }: { post: Post; onClose: () => void; onStopped?: () => void }) {
   const [stopping, setStopping] = useState(false);
   return (
-    <Modal className="report-dialog" aria-label="Stop sharing link" onClose={onClose} data-component="ReportDialog">
-      <h2>Stop sharing this post by link?</h2>
-      <p className="report-disclosure">Every link to this post stops working. Your post is encrypted again with a new key: the people who can see it keep it, but nobody can open it from an old link. People who opened it before may have kept a copy.</p>
+    <Modal className="report-dialog" aria-label={t("posts.stopSharingLink")} onClose={onClose} data-component="ReportDialog">
+      <h2>{t("posts.stopSharingTitle")}</h2>
+      <p className="report-disclosure">{t("posts.stopSharingBody")}</p>
       <div className="report-actions">
-        <button type="button" className="button" onClick={onClose} disabled={stopping}>Keep sharing</button>
+        <button type="button" className="button" onClick={onClose} disabled={stopping}>{t("posts.keepSharing")}</button>
         <button type="button" className="button primary" disabled={stopping} onClick={async () => {
           setStopping(true);
           try {
@@ -493,12 +498,12 @@ export function StopSharingDialog({ post, onClose, onStopped }: { post: Post; on
             saveDemo();
             onStopped?.();
             onClose();
-            notify("Stopped sharing. Old links no longer work.");
+            notify(t("posts.stoppedSharing"));
           } catch {
-            notify("Couldn’t stop sharing. Try again.");
+            notify(t("posts.stopSharingError"));
             setStopping(false);
           }
-        }}>{stopping ? "Stopping…" : "Stop sharing"}</button>
+        }}>{t(stopping ? "posts.stopping" : "posts.stopSharing")}</button>
       </div>
     </Modal>
   );
@@ -539,10 +544,10 @@ function centerPostPanel(element: HTMLElement) {
   });
 }
 
-const AUDIENCE_LABEL: Record<Post["audience"], string> = {
-  public: "Public: anyone can see it",
-  met: "People you have met",
-  close: "Close friends",
+const AUDIENCE_LABEL: Record<Post["audience"], PlainKey> = {
+  public: "posts.audienceLabelPublic",
+  met: "posts.audienceLabelMet",
+  close: "posts.audienceLabelClose",
 };
 
 function LinkIcon() {

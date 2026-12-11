@@ -9,6 +9,7 @@ import { ui } from "#lib/demo";
 import { picturePlaceholder, pictureSrc } from "#lib/media";
 import type { Windowing } from "#lib/windowing";
 import "./PostGrid.css";
+import { t } from "#lib/i18n";
 
 interface Props {
   posts: Post[];
@@ -53,7 +54,7 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
               data-author-id={post.authorId}
               data-windowed={shown ? undefined : "placeholder"}
               data-post-highlight={post.id === ui.publishedPostId || undefined}
-              aria-label={`Open ${isVideo ? "video" : media ? "photo" : "text"} post${post.text ? `: ${post.text}` : ""}${ai ? ", AI generated" : ""}${dummy || post.dummy ? ", dummy post" : ""}`}
+              aria-label={tileLabel(t(isVideo ? "posts.a11yOpenVideoPost" : media ? "posts.a11yOpenPhotoPost" : "posts.a11yOpenTextPost"), post.text, ai, !!(dummy || post.dummy))}
               onOpen={() => onOpen(post)}
             >
               {!shown ? null : <>
@@ -66,7 +67,7 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
                   height={400}
                 /> : <span className="post-grid-text">{post.text}</span>}
                 {dummy || post.dummy ? <DummyLabel overlay /> : null}
-                {latest && <span className={`post-grid-latest${ai || isVideo || attachments.length > 1 ? " beside-badges" : ""}`}>Your latest post</span>}
+                {latest && <span className={`post-grid-latest${ai || isVideo || attachments.length > 1 ? " beside-badges" : ""}`}>{t("posts.yourLatestPost")}</span>}
                 <MediaBadges ai={ai} compact>
                   {isVideo ? (
                     <span className="post-grid-play" data-duration={first?.duration !== undefined || undefined} aria-hidden={first?.duration === undefined}>
@@ -74,7 +75,7 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
                       {first?.duration !== undefined && mediaDuration(first.duration)}
                     </span>
                   ) : null}
-                  {attachments.length > 1 ? <span className="post-attachment-badge">{attachments.length} photos</span> : null}
+                  {attachments.length > 1 ? <span className="post-attachment-badge">{t("posts.photoCount", { count: attachments.length })}</span> : null}
                 </MediaBadges>
               </>}
             </MediaThumbnail>
@@ -83,4 +84,11 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
       </div>
     </div>
   );
+}
+
+/** "Open photo post: text, AI generated, dummy post" (each part translated on its own). */
+function tileLabel(open: string, text: string, ai: boolean, dummy: boolean): string {
+  let label = text ? t("posts.a11yTileText", { label: open, text }) : open;
+  if (ai) label = t("posts.a11yTileAi", { label });
+  return dummy ? t("posts.a11yTileDummy", { label }) : label;
 }

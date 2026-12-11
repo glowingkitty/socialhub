@@ -20,8 +20,8 @@ struct SharedPostLink {
 
     static func gathering(kind: String, id: String) -> URL {
         var components = URLComponents(url: origin, resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "panel", value: "\(kind):\(id)")]
-        if kind != "project" { components.fragment = "\(kind)s" }
+        components.queryItems = [URLQueryItem(name: "panel", value: "\(kind):\(id)")] // i18n-ignore: url
+        if kind != "project" { components.fragment = "\(kind)s" } // i18n-ignore: url
         return components.url!
     }
 
@@ -80,7 +80,7 @@ struct PostShare: View {
         let chats = model.recentShareChats(audience: ItemAudience(rawValue: post.audience) ?? .met,
                                            authorId: post.authorId, own: own)
         VStack(alignment: .leading, spacing: 8) {
-            Text("Share post").font(.lexend(14, .bold)).accessibilityAddTraits(.isHeader)
+            Text(L10n.Posts.sharePost).font(.lexend(14, .bold)).accessibilityAddTraits(.isHeader)
             if canLink, !shown.isEmpty { linkRow(shown) }
             if canLink, encrypted, link.isEmpty { createCard }
             if warning, !link.isEmpty { warningCard }
@@ -89,7 +89,7 @@ struct PostShare: View {
             if !chats.isEmpty {
                 RecentShareChats(chats: chats, link: reference)
             } else if !own && post.audience == "met" {
-                Text("Only people you and the author have both met can receive this post in chat. No eligible recent chats are available.")
+                Text(L10n.Posts.shareMetNote)
                     .font(.lexend(14.4)).foregroundStyle(theme.muted)
                     .accessibilityIdentifier("post-share-no-mutuals")
             } else if !canLink {
@@ -130,17 +130,17 @@ struct PostShare: View {
                 .padding(.vertical, 6)
                 .background(theme.page, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
-                .accessibilityLabel("Post link")
+                .accessibilityLabel(L10n.Posts.a11yPostLink)
                 .accessibilityValue(url)
                 .accessibilityIdentifier("post-share-link")
                 HStack(spacing: 6) {
                     Button {
-                        copyStatus = Pasteboard.copy(url) ? "Copied" : "Couldn’t copy"
-                    } label: { actionLabel(copyStatus.isEmpty ? "Copy" : copyStatus) }
+                        copyStatus = Pasteboard.copy(url) ? L10n.Posts.copied : L10n.Posts.copyFailedShort
+                    } label: { actionLabel(copyStatus.isEmpty ? L10n.Posts.copy : copyStatus) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("post-share-copy")
                     if let shareURL = URL(string: url) {
-                        ShareLink(item: shareURL) { actionLabel("Share via…") }
+                        ShareLink(item: shareURL) { actionLabel(L10n.Posts.shareVia) }
                             .buttonStyle(.pressable)
                             .accessibilityIdentifier("post-share-system")
                     }
@@ -149,7 +149,7 @@ struct PostShare: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 4).fill(.white)
                 if let qr {
-                    Image(qr, scale: 1, label: Text("QR code for this post"))
+                    Image(qr, scale: 1, label: Text(L10n.Posts.a11yQr))
                         .interpolation(.none).resizable().scaledToFit()
                         .padding(qrSize * 0.1)
                         .accessibilityIdentifier("post-share-qr")

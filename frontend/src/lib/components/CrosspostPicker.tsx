@@ -1,5 +1,6 @@
 /** Buffer destinations inside the public audience selector. */
 import { channelName, serviceName, usable, type BufferChannel, type CrosspostProblem } from "#lib/crosspost";
+import { t } from "#lib/i18n";
 import { ServiceBadge } from "./BufferSettings";
 import "./CrosspostPicker.css";
 
@@ -16,7 +17,7 @@ export default function CrosspostPicker({ id, channels, selected, kinds, problem
   const choosable = channels.filter(usable);
   return (
     <div id={id} className="crosspost-picker" role="group" aria-labelledby={`${id}-title`} data-component="CrosspostPicker">
-      <h3 id={`${id}-title`}>Also post to your connected accounts</h3>
+      <h3 id={`${id}-title`}>{t("crosspost.pickerHeading")}</h3>
       {choosable.length ? <ul>
         {choosable.map((channel) => {
           const on = selected.includes(channel.id);
@@ -42,7 +43,7 @@ export default function CrosspostPicker({ id, channels, selected, kinds, problem
             </li>
           );
         })}
-      </ul> : <p className="crosspost-empty" role="status">No Buffer channels SocialHub can post to. Add them in Buffer, then refresh in Settings → Connected accounts.</p>}
+      </ul> : <p className="crosspost-empty" role="status">{t("crosspost.pickerEmpty")}</p>}
     </div>
   );
 }
@@ -63,6 +64,8 @@ export function attachmentNotes(
 
 function incompatibility(channel: BufferChannel, issue: CrosspostProblem, kinds: string[]): string {
   const index = issue.attachment!;
-  const attachment = kinds[index] === "video" ? "the video" : `photo ${index + 1}`;
-  return `${serviceName(channel.service)} turned off: ${issue.text}. Remove ${attachment} to post there too.`;
+  const service = serviceName(channel.service);
+  return kinds[index] === "video"
+    ? t("crosspost.turnedOffVideo", { service, problem: issue.text })
+    : t("crosspost.turnedOffPhoto", { service, problem: issue.text, number: index + 1 });
 }

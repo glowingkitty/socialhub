@@ -9,6 +9,8 @@ import { downscale, drawEdit, openPhoto, projectInk, type OpenPhoto } from "#lib
 import DrawingSurface, { DrawingTools, useDrawing } from "./DrawingSurface";
 import type { InkStroke } from "#lib/drawing";
 import "./PhotoEditor.css";
+import { t } from "#lib/i18n";
+import type { PlainKey } from "#lib/moderation-copy";
 
 export interface PhotoEditorProps {
   /** The original photo (never the edited copy): every edit starts from it. */
@@ -24,7 +26,7 @@ export interface PhotoEditorProps {
 }
 
 type Tab = "crop" | "adjust" | "filters" | "draw";
-const TABS: readonly [Tab, string, EditorIcon][] = [["crop", "Crop and rotate", "crop"], ["adjust", "Adjust", "adjust"], ["filters", "Filters", "filters"], ["draw", "Draw", "draw"]];
+const TABS: readonly [Tab, PlainKey, EditorIcon][] = [["crop", "composer.photoToolCrop", "crop"], ["adjust", "composer.photoToolAdjust", "adjust"], ["filters", "composer.photoToolFilters", "filters"], ["draw", "composer.photoToolDraw", "draw"]];
 const ADJUST_ICON: Record<string, EditorIcon> = { brightness: "brightness", contrast: "contrast", saturation: "saturation", warmth: "warmth" };
 /** Live previews are drawn from a copy at most this long (the result uses the original). */
 const PREVIEW_EDGE = 1200;
@@ -138,14 +140,14 @@ export default function PhotoEditor({ source, initial, fallbackSize, initialTab 
 
   const crop = edit.crop;
   return (
-    <Modal aria-label="Edit photo" className="photo-editor" data-component="PhotoEditor" onClose={onCancel}>
+    <Modal aria-label={t("composer.photoEditTitle")} className="photo-editor" data-component="PhotoEditor" onClose={onCancel}>
       <header className="photo-editor-bar">
-        <button type="button" className="photo-editor-icon" aria-label="Cancel" title="Cancel" onClick={onCancel}><EditorIconSvg name="cancel" /></button>
-        <h2 className="sr-only">Edit photo</h2>
+        <button type="button" className="photo-editor-icon" aria-label={t("common.cancel")} title={t("common.cancel")} onClick={onCancel}><EditorIconSvg name="cancel" /></button>
+        <h2 className="sr-only">{t("composer.photoEditTitle")}</h2>
         <span className="photo-editor-spacer" />
-        <button type="button" className="photo-editor-icon" aria-label="Reset" title="Reset to the original" disabled={isOriginal(edit)}
+        <button type="button" className="photo-editor-icon" aria-label={t("composer.photoReset")} title={t("composer.photoResetHint")} disabled={isOriginal(edit)}
           onClick={() => { setEdit(ORIGINAL_EDIT); drawing.reset(); }}><EditorIconSvg name="reset" /></button>
-        <button type="button" className="photo-editor-icon photo-editor-done" aria-label="Done" title="Done" disabled={!photo}
+        <button type="button" className="photo-editor-icon photo-editor-done" aria-label={t("common.done")} title={t("common.done")} disabled={!photo}
           onClick={() => onDone(isOriginal(edit) ? null : edit)}><EditorIconSvg name="done" /></button>
       </header>
       <div className="photo-editor-stage">
@@ -153,11 +155,11 @@ export default function PhotoEditor({ source, initial, fallbackSize, initialTab 
           <div ref={area} className="photo-editor-area" style={{ "--photo-ratio": shownRatio } as CSSProperties} data-ready={!!photo || undefined}>
             {tab === "draw" && geometry ? (
               <DrawingSurface strokes={visibleStrokes} tools={drawing} width={geometry.width} height={geometry.height} zoomable>
-                <canvas ref={canvas} role="img" aria-label="Edited photo preview" />
+                <canvas ref={canvas} role="img" aria-label={t("composer.photoPreview")} />
               </DrawingSurface>
-            ) : <canvas ref={canvas} role="img" aria-label="Edited photo preview" />}
+            ) : <canvas ref={canvas} role="img" aria-label={t("composer.photoPreview")} />}
             {tab === "crop" && photo && <div className="photo-editor-crop" role="group" tabIndex={0}
-              aria-label="Crop area. Arrow keys move it; Shift and arrow keys resize it."
+              aria-label={t("composer.photoCropAreaKeys")}
               aria-describedby={`${id}-crop-size`}
               style={{ left: `${crop.x * 100}%`, top: `${crop.y * 100}%`, width: `${crop.width * 100}%`, height: `${crop.height * 100}%` }}
               onKeyDown={cropKeys} onPointerDown={(event) => startDrag(event, null)}
@@ -166,44 +168,44 @@ export default function PhotoEditor({ source, initial, fallbackSize, initialTab 
                 aria-hidden="true" onPointerDown={(event) => startDrag(event, corner)}
                 onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} />)}
               <span id={`${id}-crop-size`} className="sr-only">
-                {Math.round(crop.width * frame.width)} by {Math.round(crop.height * frame.height)} pixels
+                {t("composer.photoPixels", { width: Math.round(crop.width * frame.width), height: Math.round(crop.height * frame.height) })}
               </span>
             </div>}
           </div>
         )}
       </div>
       <div className="photo-editor-controls">
-        <div role="tablist" aria-label="Editing tools" className="photo-editor-tabs" onKeyDown={tabKeys}>
+        <div role="tablist" aria-label={t("composer.photoTools")} className="photo-editor-tabs" onKeyDown={tabKeys}>
           {TABS.map(([value, label, icon], index) => <button key={value} ref={(node) => { tabs.current[index] = node; }}
             type="button" role="tab" id={`${id}-tab-${value}`} aria-controls={`${id}-panel`} aria-selected={tab === value}
-            aria-label={label} title={label}
+            aria-label={t(label)} title={t(label)}
             tabIndex={tab === value ? 0 : -1} onClick={() => { if (tab !== "draw" && value === "draw") drawing.reset(); setTab(value); }}><EditorIconSvg name={icon} /></button>)}
         </div>
         <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="photo-editor-panel">
           {tab === "crop" && <>
-            <div className="photo-editor-chips" role="group" aria-label="Crop shape">
+            <div className="photo-editor-chips" role="group" aria-label={t("composer.photoCropShape")}>
               {ASPECTS.map(({ id: aspect, label }) => <button key={aspect} type="button" aria-pressed={edit.aspect === aspect}
-                aria-label={label} title={aspect === "free" ? "Free crop" : `Crop ${label}`}
+                aria-label={t(label)} title={aspect === "free" ? t("composer.photoFreeCrop") : t("composer.photoCropTo", { shape: t(label) })}
                 disabled={!photo} onClick={() => photo && setEdit(withAspect(edit, aspect, photo.width, photo.height))}><AspectIcon aspect={aspect} /></button>)}
-              <button type="button" aria-label="Rotate 90°" title="Rotate 90°" disabled={!photo}
+              <button type="button" aria-label={t("composer.photoRotate")} title={t("composer.photoRotate")} disabled={!photo}
                 onClick={() => photo && setEdit(turnClockwise(edit, photo.width, photo.height))}><EditorIconSvg name="rotate" /></button>
             </div>
-            <Slider label="Straighten" icon="straighten" min={-STRAIGHTEN_LIMIT} max={STRAIGHTEN_LIMIT} step={0.5} value={edit.straighten}
+            <Slider label={t("composer.photoStraighten")} icon="straighten" min={-STRAIGHTEN_LIMIT} max={STRAIGHTEN_LIMIT} step={0.5} value={edit.straighten}
               text={`${edit.straighten}°`} onChange={(straighten) => update({ straighten })} />
           </>}
           {tab === "draw" && <DrawingTools tools={drawing} />}
-          {tab === "adjust" && ADJUSTMENTS.map(({ id: key, label }) => <Slider key={key} label={label} icon={ADJUST_ICON[key]} min={-100} max={100} step={1}
+          {tab === "adjust" && ADJUSTMENTS.map(({ id: key, label }) => <Slider key={key} label={t(label)} icon={ADJUST_ICON[key]} min={-100} max={100} step={1}
             value={Math.round(edit[key] * 100)} text={String(Math.round(edit[key] * 100))}
             onChange={(value) => update({ [key]: value / 100 })} />)}
           {tab === "filters" && <>
-            <div className="photo-editor-filters" role="group" aria-label="Filters">
-              {[{ id: null, label: "None" }, ...FILTERS].map(({ id: filter, label }) => <button key={filter ?? "none"} type="button"
+            <div className="photo-editor-filters" role="group" aria-label={t("composer.photoToolFilters")}>
+              {[{ id: null, label: "composer.photoFilterNone" as PlainKey }, ...FILTERS].map(({ id: filter, label }) => <button key={filter ?? "none"} type="button"
                 aria-pressed={edit.filter === filter} onClick={() => update({ filter, filterStrength: filter === edit.filter ? edit.filterStrength : 1 })}>
                 {swatches[filter ?? "none"] ? <img src={swatches[filter ?? "none"]} alt="" /> : <span className="photo-editor-swatch" />}
-                <span>{label}</span>
+                <span>{t(label)}</span>
               </button>)}
             </div>
-            {edit.filter && <Slider label={`${FILTERS.find(({ id: filter }) => filter === edit.filter)?.label} strength`} min={0} max={100} step={1}
+            {edit.filter && <Slider label={t("composer.photoFilterStrength", { filter: t(FILTERS.find(({ id: filter }) => filter === edit.filter)?.label ?? "composer.photoFilterNone") })} min={0} max={100} step={1}
               value={Math.round(edit.filterStrength * 100)} text={`${Math.round(edit.filterStrength * 100)}%`}
               onChange={(value) => update({ filterStrength: value / 100 })} />}
           </>}

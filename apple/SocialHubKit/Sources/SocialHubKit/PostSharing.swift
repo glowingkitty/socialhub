@@ -25,50 +25,50 @@ public struct AudienceChoice: Equatable, Sendable, Identifiable {
 }
 
 public enum PostAudienceCopy {
-    public static let menuItem = "Change who can see this"
-    public static let title = "Who can see this post?"
-    public static let label = "Who can see this post"
-    public static let legend = "Audience"
-    public static let cancel = "Cancel"
-    public static let change = "Change"
-    public static let checking = "Checking…"
-    public static let saving = "Saving…"
+    public static var menuItem: String { L10n.Posts.changeAudience }
+    public static var title: String { L10n.Posts.audienceDialogTitle }
+    public static var label: String { L10n.Posts.audienceDialogLabel }
+    public static var legend: String { L10n.Posts.audienceLegend }
+    public static var cancel: String { L10n.Common.cancel }
+    public static var change: String { L10n.Posts.change }
+    public static var checking: String { L10n.Posts.checking }
+    public static var saving: String { L10n.Posts.saving }
 
-    public static let choices: [AudienceChoice] = [
-        AudienceChoice(value: "public", label: "Public", hint: "Anyone can see it, also without an account."),
-        AudienceChoice(value: "met", label: "People you’ve met", hint: "End-to-end encrypted for the people you’ve met."),
-        AudienceChoice(value: "close", label: "Close friends", hint: "End-to-end encrypted for your close friends only."),
-    ]
-
-    private static func only(_ to: String) -> String { to == "close" ? "your close friends" : "the people you’ve met" }
+    public static var choices: [AudienceChoice] {
+        [
+            AudienceChoice(value: "public", label: L10n.Posts.audiencePublic, hint: L10n.Posts.audiencePublicHint),
+            AudienceChoice(value: "met", label: L10n.Posts.audienceMet, hint: L10n.Posts.audienceMetHint),
+            AudienceChoice(value: "close", label: L10n.Posts.audienceClose, hint: L10n.Posts.audienceCloseHint),
+        ]
+    }
 
     /// What the author is told before changing who can see a post (web `audienceChangeNote`).
     public static func note(from: String, to: String) -> String {
-        let seen = "People who could see it before may already have seen it or kept a copy."
-        if to == "public" { return "\(seen) Once it’s public, anyone can see it, also without an account." }
-        if from == "public" { return "\(seen) From now on only \(only(to)) can see it; the public copy is removed." }
-        return "\(seen) From now on only \(only(to)) can see it."
+        if to == "public" { return L10n.Posts.audienceNoteToPublic }
+        if from == "public" { return to == "close" ? L10n.Posts.audienceNotePublicToClose : L10n.Posts.audienceNotePublicToMet }
+        return to == "close" ? L10n.Posts.audienceNoteToClose : L10n.Posts.audienceNoteToMet
     }
 
     /// The toast after a change, or why it didn't happen (web `audienceChangeResult`).
     public static func result(_ outcome: PublishOutcome, to: String) -> String {
         if outcome.blocked {
-            return "It stays as it was: \(outcome.reason.flatMap { $0.isEmpty ? nil : $0 } ?? "it breaks the community guidelines.")"
+            guard let reason = outcome.reason, !reason.isEmpty else { return L10n.Posts.audienceBlocked }
+            return L10n.Posts.audienceBlockedReason(reason: reason)
         }
         if outcome.status == PostStatus.held.rawValue || outcome.status == PostStatus.pendingModeration.rawValue {
-            return "It’s public once a person has reviewed it. Until then only you can see it."
+            return L10n.Posts.audienceHeld
         }
-        return to == "public" ? "Your post is public now."
-            : to == "close" ? "Only your close friends can see your post now." : "Only people you’ve met can see your post now."
+        return to == "public" ? L10n.Posts.audienceNowPublic
+            : to == "close" ? L10n.Posts.audienceNowClose : L10n.Posts.audienceNowMet
     }
 
     /// The dialog's error when the change failed (web PostAudienceDialog `setError`).
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
-        if raw.contains("503") { return "The check isn’t available right now. Try again in a few minutes." }
-        if raw.contains("429") { return "You changed posts often recently. Try again later." }
-        if raw.contains("quota") { return "You’ve reached this month’s public posts." }
-        return "Couldn’t change who can see it. Try again."
+        if raw.contains("503") { return L10n.Posts.audienceErrorUnavailable }
+        if raw.contains("429") { return L10n.Posts.audienceErrorRate }
+        if raw.contains("quota") { return L10n.Posts.audienceErrorQuota }
+        return L10n.Posts.audienceErrorGeneric
     }
 }
 
@@ -77,36 +77,36 @@ public enum PostAudienceCopy {
 /// The wording of the share panel, the stop dialog and the link viewer (exact web strings).
 public enum ShareLinkCopy {
     // Share panel (web PostShare.tsx)
-    public static let warningLead = "Anyone with the link can read this post"
-    public static let warningRest = ", including whoever it’s forwarded to, until you stop sharing. They don’t need an account."
+    public static var warningLead: String { L10n.Posts.linkWarningLead }
+    public static var warningRest: String { L10n.Posts.linkWarningRest }
     public static var warning: String { warningLead + warningRest }
     /// Closes the one-time warning beside the link (web "Got it").
-    public static let gotIt = "Got it"
+    public static var gotIt: String { L10n.Posts.gotIt }
     /// After Stop sharing: one tap makes a new link (web PostShare).
-    public static let makeNew = "Make a new link"
-    public static let making = "Making a link…"
-    public static let makeFailed = "Couldn’t make a link. Check your connection and try again."
-    public static let tryAgain = "Try again"
-    public static let active = "Shared by link: anyone with it can read this post."
-    public static let stop = "Stop sharing"
-    public static let onlyAuthor = "Only the author can share a link to this post."
+    public static var makeNew: String { L10n.Posts.makeLink }
+    public static var making: String { L10n.Posts.makingLink }
+    public static var makeFailed: String { L10n.Posts.linkError }
+    public static var tryAgain: String { L10n.Common.retry }
+    public static var active: String { L10n.Posts.sharedByLinkActive }
+    public static var stop: String { L10n.Posts.stopSharing }
+    public static var onlyAuthor: String { L10n.Posts.shareAuthorOnly }
     // Post card (web PostCard.tsx)
-    public static let menuItem = "Stop sharing link"
+    public static var menuItem: String { L10n.Posts.stopSharingLink }
     // Stop dialog (web StopSharingDialog)
-    public static let stopLabel = "Stop sharing link"
-    public static let stopTitle = "Stop sharing this post by link?"
-    public static let stopBody = "Every link to this post stops working. Your post is encrypted again with a new key: the people who can see it keep it, but nobody can open it from an old link. People who opened it before may have kept a copy."
-    public static let keep = "Keep sharing"
-    public static let stopping = "Stopping…"
-    public static let stopped = "Stopped sharing. Old links no longer work."
-    public static let stopFailed = "Couldn’t stop sharing. Try again."
+    public static var stopLabel: String { L10n.Posts.stopSharingLink }
+    public static var stopTitle: String { L10n.Posts.stopSharingTitle }
+    public static var stopBody: String { L10n.Posts.stopSharingBody }
+    public static var keep: String { L10n.Posts.keepSharing }
+    public static var stopping: String { L10n.Posts.stopping }
+    public static var stopped: String { L10n.Posts.stoppedSharing }
+    public static var stopFailed: String { L10n.Posts.stopSharingError }
     // A post opened by share link: pinned on its author's profile; while it opens, and when the
     // link no longer works, a note at the top of the Posts feed (web SharedVisitPost.tsx).
-    public static let opening = "Opening the shared post…"
-    public static let sharedWithYou = "Shared with you via link"
-    public static let expiredTitle = "This link doesn’t work anymore"
-    public static let expiredBody = "The person who shared it may have stopped sharing, or the link was cut off. Ask them for a new link."
-    public static let dismiss = "Dismiss"
+    public static var opening: String { L10n.Posts.openingShared }
+    public static var sharedWithYou: String { L10n.Posts.sharedWithYou }
+    public static var expiredTitle: String { L10n.Posts.expiredTitle }
+    public static var expiredBody: String { L10n.Posts.expiredBody }
+    public static var dismiss: String { L10n.Posts.dismiss }
 }
 
 /// A share link as it arrived: the token and the post's content key from the fragment (nil when
@@ -186,7 +186,7 @@ public enum ShareLinks {
         let base = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
         let url = base + (path.hasPrefix("/") ? path : "/" + path)
         guard let key, !key.isEmpty else { return url }
-        return "\(url)#k=\(encodeComponent(key))"
+        return "\(url)#k=\(encodeComponent(key))" // i18n-ignore: id
     }
 
     // MARK: Fixture demo
@@ -194,7 +194,7 @@ public enum ShareLinks {
     /// Demo share links name the sample post (there is no server to issue a token; web
     /// `demoShareToken`).
     public static func demoToken(postId: String) -> String {
-        let token = "demo_\(demoClean(postId))"
+        let token = "demo_\(demoClean(postId))" // i18n-ignore: id
         return token.count >= 16 ? token : token + String(repeating: "_", count: 16 - token.count)
     }
 
@@ -344,7 +344,7 @@ public struct SharedVisit: Equatable, Sendable, CustomStringConvertible {
 
     public init() {}
 
-    public var description: String { "SharedVisit(\(phase == .none ? "none" : "open"), visit \(visit))" }
+    public var description: String { "SharedVisit(\(phase == .none ? "none" : "open"), visit \(visit))" } // i18n-ignore: id
 
     public var post: SharedVisitPost? {
         if case .ready(let shown) = phase { return shown }
@@ -459,7 +459,7 @@ extension LivePosts {
         row["body_access"] = .string("available")
         if row["text"].string == nil { row["text"] = .string("") }
         guard var post = post(row, authorId: "shared") else { return nil }
-        post.id = "shared-\(id)"
+        post.id = "shared-\(id)" // i18n-ignore: id
         post.audience = "public"
         post.liked = false
         post.likes = 0

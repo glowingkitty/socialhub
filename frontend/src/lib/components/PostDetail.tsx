@@ -7,6 +7,7 @@ import { me } from "#lib/fixtures";
 import type { Person, Post } from "#lib/types";
 import PostCard from "./PostCard";
 import Icon from "./Icon";
+import { t } from "#lib/i18n";
 
 interface Props {
   post?: Post;
@@ -42,12 +43,12 @@ export default function PostDetail({ post, id, backLabel, onBack, onAuthor }: Pr
   const shown = post ?? remote?.post;
   return (
     <div className="post-detail page-content narrow">
-      <button className="back detail-back" type="button" aria-label={`Back to ${backLabel ?? "posts"}`} onClick={onBack}>
+      <button className="back detail-back" type="button" aria-label={t("posts.a11yBackTo", { label: backLabel ?? t("posts.backPosts") })} onClick={onBack}>
         <Icon name="memberBack" width={14} height={24} />
-        {backLabel ?? "Posts"}
+        {backLabel ?? t("posts.heading")}
       </button>
       {shown ? <PostCard post={shown} dummy={shown.dummy} guestPublic={!!remote?.author} author={remote?.author} onAuthor={onAuthor} />
-        : <p className="empty" role="status">{REAL_BACKEND && id && !remote ? "Loading post…" : "This post is unavailable."}</p>}
+        : <p className="empty" role="status">{t(REAL_BACKEND && id && !remote ? "posts.loadingPost" : "posts.postUnavailable")}</p>}
     </div>
   );
 }
