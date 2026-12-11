@@ -15,6 +15,7 @@ import {
 import { closeVerification, formatDate, refreshVerification, setVerified, verification } from "#lib/verification/state";
 import { notify } from "#lib/demo";
 import VerifiedBadge from "./VerifiedBadge";
+import { t, type MessageKey } from "#lib/i18n";
 import "./VerificationFlow.css";
 
 export type FlowStep =
@@ -26,56 +27,59 @@ export type FlowStep =
   | { step: "done"; verifiedAt: number; expiresAt: number; demo: boolean }
   | { step: "error"; error: VerifyError };
 
-export const PROMPT_TEXT: Record<Direction, string> = {
-  left: "Turn your head to your left",
-  right: "Turn your head to your right",
-  up: "Look up",
-  down: "Look down",
+export const PROMPT_TEXT: Record<Direction, MessageKey> = {
+  left: "verification.promptLeft",
+  right: "verification.promptRight",
+  up: "verification.promptUp",
+  down: "verification.promptDown",
 };
 /** Arrows as seen in the mirrored preview: your left is on the left of the screen. */
 const ARROW: Record<Direction, string> = { left: "←", right: "→", up: "↑", down: "↓" };
 
-export const HINT_TEXT: Record<Exclude<Hint, null>, string> = {
-  no_face: "We can’t see your face. Move into the oval.",
-  multiple_faces: "Only you should be in view.",
-  too_dark: "It’s too dark. Face a window or a lamp.",
-  too_bright: "Too much light. Avoid bright light behind or on you.",
-  too_far: "Come a little closer.",
-  too_close: "Move back a little.",
+export const HINT_TEXT: Record<Exclude<Hint, null>, MessageKey> = {
+  no_face: "verification.hintNoFace",
+  multiple_faces: "verification.hintMultipleFaces",
+  too_dark: "verification.hintTooDark",
+  too_bright: "verification.hintTooBright",
+  too_far: "verification.hintTooFar",
+  too_close: "verification.hintTooClose",
 };
 
-export const ERROR_TEXT: Record<VerifyError, string> = {
-  warmup_timeout: "We couldn’t see enough movement. Move your head slowly around at the start.",
-  timeout: "That took too long. Follow each prompt within a few seconds.",
-  wrong_direction: "That was the other direction. Try again and follow the arrow.",
-  lost_face: "We lost sight of your face. Stay inside the oval.",
-  multiple_faces: "Another face was in view. Make sure only you are in the picture.",
-  no_match: "Your face didn’t match your private photo. Use a recent, clear photo of yourself, then try again.",
-  inconsistent: "The check saw more than one person. Try again on your own.",
-  match: "",
-  camera_denied: "Camera access is blocked. Allow the camera for SocialHub in your browser settings, then try again.",
-  camera_missing: "No camera found on this device.",
-  camera_failed: "The camera couldn’t start. Close other apps using it and try again.",
-  models_unavailable: "The face check couldn’t load. Check your connection and try again.",
-  no_private_photo: "Add a private photo of yourself first: verification compares your face with it.",
-  photo_no_face: "We couldn’t find one clear face in your private photo. Choose a clearer photo first.",
-  photo_many_faces: "Your private photo shows more than one face. Choose a photo of only you first.",
-  picture_changed: "Your private photo changed during the check. Try again.",
-  face_unclear: "We couldn’t see enough detail of your face. Find better light and try again.",
-  submit_failed: "The result couldn’t be saved. Check your connection and try again.",
+export const ERROR_TEXT: Record<Exclude<VerifyError, "match">, MessageKey> = {
+  warmup_timeout: "verification.errorWarmupTimeout",
+  timeout: "verification.errorTimeout",
+  wrong_direction: "verification.errorWrongDirection",
+  lost_face: "verification.errorLostFace",
+  multiple_faces: "verification.errorMultipleFaces",
+  no_match: "verification.errorNoMatch",
+  inconsistent: "verification.errorInconsistent",
+  camera_denied: "verification.errorCameraDenied",
+  camera_missing: "verification.errorCameraMissing",
+  camera_failed: "verification.errorCameraFailed",
+  models_unavailable: "verification.errorModelsUnavailable",
+  no_private_photo: "verification.errorNoPrivatePhoto",
+  photo_no_face: "verification.errorPhotoNoFace",
+  photo_many_faces: "verification.errorPhotoManyFaces",
+  picture_changed: "verification.errorPictureChanged",
+  face_unclear: "verification.errorFaceUnclear",
+  submit_failed: "verification.errorSubmitFailed",
 };
+/** The error message for a failed check ("match" has none). */
+export function errorText(error: VerifyError): string {
+  return error === "match" ? "" : t(ERROR_TEXT[error]);
+}
 
 function instruction(l: Liveness | null): { text: string; arrow?: string } {
-  if (!l) return { text: "Starting the camera…" };
+  if (!l) return { text: t("verification.startingCamera") };
   const s = l.state;
-  if (s.phase === "warmup") return { text: "Move your head slowly around, like drawing a circle with your nose" };
-  if (s.phase === "center") return { text: s.index >= l.challenges.length ? "Look straight at the camera to finish" : "Look straight at the camera" };
-  if (s.phase === "waiting") return { text: "Hold still…" };
+  if (s.phase === "warmup") return { text: t("verification.warmup") };
+  if (s.phase === "center") return { text: s.index >= l.challenges.length ? t("verification.lookStraightFinish") : t("verification.lookStraight") };
+  if (s.phase === "waiting") return { text: t("verification.holdStill") };
   if (s.phase === "prompt") {
     const d = l.challenges[s.index].direction;
-    return { text: PROMPT_TEXT[d], arrow: ARROW[d] };
+    return { text: t(PROMPT_TEXT[d]), arrow: ARROW[d] };
   }
-  return { text: s.phase === "passed" ? "Done" : "" };
+  return { text: s.phase === "passed" ? t("common.done") : "" };
 }
 
 export interface VerificationFlowProps {
@@ -98,7 +102,7 @@ export default function VerificationFlow({ onClose, initial }: VerificationFlowP
   function stopCamera() {
     abort.current?.abort();
     abort.current = null;
-    for (const t of stream.current?.getTracks() ?? []) t.stop();
+    for (const track of stream.current?.getTracks() ?? []) track.stop();
     stream.current = null;
   }
   useEffect(() => stopCamera, []);
@@ -162,7 +166,7 @@ export default function VerificationFlow({ onClose, initial }: VerificationFlowP
     if (!b) return;
     await b.remove();
     setVerified({ state: "none" });
-    notify("Verification removed.");
+    notify(t("verification.removed"));
     onClose();
   }
 
@@ -174,54 +178,54 @@ export default function VerificationFlow({ onClose, initial }: VerificationFlowP
 
   return (
     <Modal className="verify-flow" aria-labelledby="verify-title" onClose={cancel} data-component="VerificationFlow" data-step={flow.step}>
-      <button type="button" className="verify-close" aria-label="Close verification" onClick={cancel}>×</button>
+      <button type="button" className="verify-close" aria-label={t("verification.a11yClose")} onClick={cancel}>×</button>
       {flow.step === "intro" ? (
         <form className="verify-intro" onSubmit={(e) => { e.preventDefault(); if (consent) void start(); }}>
-          <h2 id="verify-title">Verify your profile</h2>
-          <p>Show people you’ve met that your private photo is really you, and recent.</p>
+          <h2 id="verify-title">{t("verification.introTitle")}</h2>
+          <p>{t("verification.introBody")}</p>
           <ul className="verify-points">
-            <li>Your camera opens and asks you to move your head a few times, in a random order.</li>
-            <li>{demo ? "In this demo, only the movement check runs." : "Your face is compared with your private photo, on this device."}</li>
-            <li>No video, photos or face data are saved or sent. SocialHub only stores that you verified, when, and which photo it was.</li>
-            <li>The badge ends when you change your private photo, or after 12 months. You can remove it any time.</li>
+            <li>{t("verification.pointCamera")}</li>
+            <li>{demo ? t("verification.pointDemo") : t("verification.pointCompare")}</li>
+            <li>{t("verification.pointNothingSaved")}</li>
+            <li>{t("verification.pointExpiry")}</li>
           </ul>
           <label className="verify-consent">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />
-            <span>I agree that SocialHub uses my camera image to check that I’m live{demo ? "" : " and match my private photo"}, on this device only.</span>
+            <span>{demo ? t("verification.consentDemo") : t("verification.consent")}</span>
           </label>
-          <p className="verify-small">Verification is optional. If moving your head is hard for you, you can skip it; nothing else depends on it.</p>
+          <p className="verify-small">{t("verification.optional")}</p>
           <div className="verify-actions">
-            <button type="button" className="button outline" onClick={cancel}>Cancel</button>
-            <button type="submit" className="button primary" disabled={!consent}>Start camera</button>
+            <button type="button" className="button outline" onClick={cancel}>{t("common.cancel")}</button>
+            <button type="submit" className="button primary" disabled={!consent}>{t("verification.startCamera")}</button>
           </div>
         </form>
       ) : null}
 
       {flow.step === "status" ? (
         <div className="verify-result">
-          <h2 id="verify-title">Your profile is verified <VerifiedBadge /></h2>
+          <h2 id="verify-title">{t("verification.verifiedTitle")} <VerifiedBadge /></h2>
           {status?.verifiedAt && status.expiresAt ? (
-            <p>Verified on {formatDate(status.verifiedAt)}. People you’ve met see the badge until {formatDate(status.expiresAt)} or until you change your private photo.</p>
+            <p>{t("verification.statusBody", { date: formatDate(status.verifiedAt), until: formatDate(status.expiresAt) })}</p>
           ) : null}
           <div className="verify-actions">
-            <button type="button" className="button outline" onClick={() => void remove()}>Remove verification</button>
-            <button type="button" className="button primary" onClick={() => setFlow({ step: "intro" })}>Verify again</button>
+            <button type="button" className="button outline" onClick={() => void remove()}>{t("verification.remove")}</button>
+            <button type="button" className="button primary" onClick={() => setFlow({ step: "intro" })}>{t("verification.verifyAgain")}</button>
           </div>
         </div>
       ) : null}
 
       {flow.step === "preparing" ? (
         <div className="verify-busy" role="status">
-          <h2 id="verify-title">Getting ready…</h2>
-          <p>Loading the face check on this device.</p>
+          <h2 id="verify-title">{t("verification.preparingTitle")}</h2>
+          <p>{t("verification.preparingBody")}</p>
           <span className="verify-spinner" aria-hidden="true" />
-          <div className="verify-actions"><button type="button" className="button outline" onClick={cancel}>Cancel</button></div>
+          <div className="verify-actions"><button type="button" className="button outline" onClick={cancel}>{t("common.cancel")}</button></div>
         </div>
       ) : null}
 
       {flow.step === "camera" ? (
         <div className="verify-camera">
-          <h2 id="verify-title" className="sr-only">Face check</h2>
+          <h2 id="verify-title" className="sr-only">{t("verification.faceCheck")}</h2>
           <div className="verify-stage">
             <video ref={video} className="verify-video" playsInline muted aria-hidden="true" />
             <svg className="verify-overlay" viewBox="0 0 300 400" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
@@ -239,39 +243,39 @@ export default function VerificationFlow({ onClose, initial }: VerificationFlowP
             {say.arrow ? <span className="verify-arrow" data-direction={l && l.state.phase === "prompt" ? l.challenges[l.state.index].direction : undefined} aria-hidden="true">{say.arrow}</span> : null}
           </div>
           <p className="verify-say" aria-live="assertive">{say.text}</p>
-          <p className="verify-hint" aria-live="polite">{hint ? HINT_TEXT[hint] : " "}</p>
-          <div className="verify-meter" role="progressbar" aria-label="Face check progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+          <p className="verify-hint" aria-live="polite">{hint ? t(HINT_TEXT[hint]) : " "}</p>
+          <div className="verify-meter" role="progressbar" aria-label={t("verification.a11yProgress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
             <span style={{ width: `${progress * 100}%` }} />
           </div>
-          <div className="verify-actions"><button type="button" className="button outline" onClick={cancel}>Cancel</button></div>
+          <div className="verify-actions"><button type="button" className="button outline" onClick={cancel}>{t("common.cancel")}</button></div>
         </div>
       ) : null}
 
       {flow.step === "matching" ? (
         <div className="verify-busy" role="status">
-          <h2 id="verify-title">Comparing with your private photo…</h2>
-          <p>This happens on this device and takes a few seconds.</p>
+          <h2 id="verify-title">{t("verification.matchingTitle")}</h2>
+          <p>{t("verification.matchingBody")}</p>
           <span className="verify-spinner" aria-hidden="true" />
         </div>
       ) : null}
 
       {flow.step === "done" ? (
         <div className="verify-result">
-          <h2 id="verify-title">Your profile is verified <VerifiedBadge /></h2>
-          <p>People you’ve met now see the badge next to your name, until {formatDate(flow.expiresAt)} or until you change your private photo.</p>
-          {flow.demo ? <p className="verify-small">Demo: saved in this browser only. With an account, your face is also compared with your private photo.</p> : null}
-          <div className="verify-actions"><button type="button" className="button primary" onClick={onClose}>Done</button></div>
+          <h2 id="verify-title">{t("verification.verifiedTitle")} <VerifiedBadge /></h2>
+          <p>{t("verification.doneBody", { until: formatDate(flow.expiresAt) })}</p>
+          {flow.demo ? <p className="verify-small">{t("verification.doneDemo")}</p> : null}
+          <div className="verify-actions"><button type="button" className="button primary" onClick={onClose}>{t("common.done")}</button></div>
         </div>
       ) : null}
 
       {flow.step === "error" ? (
         <div className="verify-result" role="alert">
-          <h2 id="verify-title">{flow.error === "no_match" ? "No match" : "Not verified yet"}</h2>
-          <p>{ERROR_TEXT[flow.error]}</p>
+          <h2 id="verify-title">{flow.error === "no_match" ? t("verification.noMatchTitle") : t("verification.notVerifiedTitle")}</h2>
+          <p>{errorText(flow.error)}</p>
           <div className="verify-actions">
-            <button type="button" className="button outline" onClick={cancel}>Close</button>
+            <button type="button" className="button outline" onClick={cancel}>{t("common.close")}</button>
             {flow.error !== "no_private_photo" && flow.error !== "camera_missing" ? (
-              <button type="button" className="button primary" onClick={() => setFlow({ step: "intro" })}>Try again</button>
+              <button type="button" className="button primary" onClick={() => setFlow({ step: "intro" })}>{t("common.retry")}</button>
             ) : null}
           </div>
         </div>

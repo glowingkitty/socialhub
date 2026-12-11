@@ -338,4 +338,169 @@ extension L10n {
         /// System default ({language})
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
     }
+
+    public enum Verification {
+        /// checked
+        public static var a11yChecked: String { L10n.string("verification.a11yChecked", "checked") }
+        /// Close verification
+        public static var a11yClose: String { L10n.string("verification.a11yClose", "Close verification") }
+        /// Hide verification suggestion
+        public static var a11yHideCard: String { L10n.string("verification.a11yHideCard", "Hide verification suggestion") }
+        /// {percent} percent
+        public static func a11yPercent(percent: String) -> String { L10n.format("verification.a11yPercent", "%1$@ percent", [L10n.Arg.string(percent)]) }
+        /// Face check progress
+        public static var a11yProgress: String { L10n.string("verification.a11yProgress", "Face check progress") }
+        /// unchecked
+        public static var a11yUnchecked: String { L10n.string("verification.a11yUnchecked", "unchecked") }
+        /// Verified profile
+        public static var badge: String { L10n.string("verification.badge", "Verified profile") }
+        /// Verified profile: private photo confirmed on {date}
+        public static func badgeConfirmedOn(date: String) -> String { L10n.format("verification.badgeConfirmedOn", "Verified profile: private photo confirmed on %1$@", [L10n.Arg.string(date)]) }
+        /// This is how you get the check mark that shows people you’ve met it’s really you. A short face check runs on this device; no video or face data is saved.
+        public static var cardBody: String { L10n.string("verification.cardBody", "This is how you get the check mark that shows people you’ve met it’s really you. A short face check runs on this device; no video or face data is saved.") }
+        /// Your check mark ended after 12 months. A short face check shows people you’ve met that your private photo is still you.
+        public static var cardExpiredBody: String { L10n.string("verification.cardExpiredBody", "Your check mark ended after 12 months. A short face check shows people you’ve met that your private photo is still you.") }
+        /// Renew your verification
+        public static var cardExpiredTitle: String { L10n.string("verification.cardExpiredTitle", "Renew your verification") }
+        /// Your check mark was removed because this device couldn’t confirm your new private picture shows you. Verify again with a short face check, or restore your previous picture.
+        public static var cardReplacedBody: String { L10n.string("verification.cardReplacedBody", "Your check mark was removed because this device couldn’t confirm your new private picture shows you. Verify again with a short face check, or restore your previous picture.") }
+        /// Verify your new picture
+        public static var cardReplacedTitle: String { L10n.string("verification.cardReplacedTitle", "Verify your new picture") }
+        /// I agree that SocialHub uses my camera image to check that I’m live and match my private photo, on this device only.
+        public static var consent: String { L10n.string("verification.consent", "I agree that SocialHub uses my camera image to check that I’m live and match my private photo, on this device only.") }
+        /// I agree that SocialHub uses my camera image to check that I’m live, on this device only.
+        public static var consentDemo: String { L10n.string("verification.consentDemo", "I agree that SocialHub uses my camera image to check that I’m live, on this device only.") }
+        /// People you’ve met now see the badge next to your name, until {until} or until you change your private photo.
+        public static func doneBody(until: String) -> String { L10n.format("verification.doneBody", "People you’ve met now see the badge next to your name, until %1$@ or until you change your private photo.", [L10n.Arg.string(until)]) }
+        /// Demo: saved in this browser only. With an account, your face is also compared with your private photo.
+        public static var doneDemo: String { L10n.string("verification.doneDemo", "Demo: saved in this browser only. With an account, your face is also compared with your private photo.") }
+        /// Demo: saved on this device only. With an account, your face is also compared with your private photo.
+        public static var doneDemoDevice: String { L10n.string("verification.doneDemoDevice", "Demo: saved on this device only. With an account, your face is also compared with your private photo.") }
+        /// Camera access is blocked. Allow the camera for SocialHub in your browser settings, then try again.
+        public static var errorCameraDenied: String { L10n.string("verification.errorCameraDenied", "Camera access is blocked. Allow the camera for SocialHub in your browser settings, then try again.") }
+        /// Camera access is blocked. Allow the camera for SocialHub in Settings, then try again.
+        public static var errorCameraDeniedApple: String { L10n.string("verification.errorCameraDeniedApple", "Camera access is blocked. Allow the camera for SocialHub in Settings, then try again.") }
+        /// The camera couldn’t start. Close other apps using it and try again.
+        public static var errorCameraFailed: String { L10n.string("verification.errorCameraFailed", "The camera couldn’t start. Close other apps using it and try again.") }
+        /// No camera found on this device.
+        public static var errorCameraMissing: String { L10n.string("verification.errorCameraMissing", "No camera found on this device.") }
+        /// We couldn’t see enough detail of your face. Find better light and try again.
+        public static var errorFaceUnclear: String { L10n.string("verification.errorFaceUnclear", "We couldn’t see enough detail of your face. Find better light and try again.") }
+        /// The check saw more than one person. Try again on your own.
+        public static var errorInconsistent: String { L10n.string("verification.errorInconsistent", "The check saw more than one person. Try again on your own.") }
+        /// We lost sight of your face. Stay inside the oval.
+        public static var errorLostFace: String { L10n.string("verification.errorLostFace", "We lost sight of your face. Stay inside the oval.") }
+        /// The face check couldn’t load. Check your connection and try again.
+        public static var errorModelsUnavailable: String { L10n.string("verification.errorModelsUnavailable", "The face check couldn’t load. Check your connection and try again.") }
+        /// The face check couldn’t load. Try again.
+        public static var errorModelsUnavailableApple: String { L10n.string("verification.errorModelsUnavailableApple", "The face check couldn’t load. Try again.") }
+        /// Another face was in view. Make sure only you are in the picture.
+        public static var errorMultipleFaces: String { L10n.string("verification.errorMultipleFaces", "Another face was in view. Make sure only you are in the picture.") }
+        /// Your face didn’t match your private photo. Use a recent, clear photo of yourself, then try again.
+        public static var errorNoMatch: String { L10n.string("verification.errorNoMatch", "Your face didn’t match your private photo. Use a recent, clear photo of yourself, then try again.") }
+        /// Add a private photo of yourself first: verification compares your face with it.
+        public static var errorNoPrivatePhoto: String { L10n.string("verification.errorNoPrivatePhoto", "Add a private photo of yourself first: verification compares your face with it.") }
+        /// Your private photo shows more than one face. Choose a photo of only you first.
+        public static var errorPhotoManyFaces: String { L10n.string("verification.errorPhotoManyFaces", "Your private photo shows more than one face. Choose a photo of only you first.") }
+        /// We couldn’t find one clear face in your private photo. Choose a clearer photo first.
+        public static var errorPhotoNoFace: String { L10n.string("verification.errorPhotoNoFace", "We couldn’t find one clear face in your private photo. Choose a clearer photo first.") }
+        /// Your private photo changed during the check. Try again.
+        public static var errorPictureChanged: String { L10n.string("verification.errorPictureChanged", "Your private photo changed during the check. Try again.") }
+        /// The result couldn’t be saved. Check your connection and try again.
+        public static var errorSubmitFailed: String { L10n.string("verification.errorSubmitFailed", "The result couldn’t be saved. Check your connection and try again.") }
+        /// That took too long. Follow each prompt within a few seconds.
+        public static var errorTimeout: String { L10n.string("verification.errorTimeout", "That took too long. Follow each prompt within a few seconds.") }
+        /// We couldn’t see enough movement. Move your head slowly around at the start.
+        public static var errorWarmupTimeout: String { L10n.string("verification.errorWarmupTimeout", "We couldn’t see enough movement. Move your head slowly around at the start.") }
+        /// That was the other direction. Try again and follow the arrow.
+        public static var errorWrongDirection: String { L10n.string("verification.errorWrongDirection", "That was the other direction. Try again and follow the arrow.") }
+        /// Face check
+        public static var faceCheck: String { L10n.string("verification.faceCheck", "Face check") }
+        /// You can verify your profile any time from the settings menu.
+        public static var hiddenHint: String { L10n.string("verification.hiddenHint", "You can verify your profile any time from the settings menu.") }
+        /// Only you should be in view.
+        public static var hintMultipleFaces: String { L10n.string("verification.hintMultipleFaces", "Only you should be in view.") }
+        /// We can’t see your face. Move into the oval.
+        public static var hintNoFace: String { L10n.string("verification.hintNoFace", "We can’t see your face. Move into the oval.") }
+        /// Too much light. Avoid bright light behind or on you.
+        public static var hintTooBright: String { L10n.string("verification.hintTooBright", "Too much light. Avoid bright light behind or on you.") }
+        /// Move back a little.
+        public static var hintTooClose: String { L10n.string("verification.hintTooClose", "Move back a little.") }
+        /// It’s too dark. Face a window or a lamp.
+        public static var hintTooDark: String { L10n.string("verification.hintTooDark", "It’s too dark. Face a window or a lamp.") }
+        /// Come a little closer.
+        public static var hintTooFar: String { L10n.string("verification.hintTooFar", "Come a little closer.") }
+        /// Hold still…
+        public static var holdStill: String { L10n.string("verification.holdStill", "Hold still…") }
+        /// Show people you’ve met that your private photo is really you, and recent.
+        public static var introBody: String { L10n.string("verification.introBody", "Show people you’ve met that your private photo is really you, and recent.") }
+        /// Verify your profile
+        public static var introTitle: String { L10n.string("verification.introTitle", "Verify your profile") }
+        /// Look straight at the camera
+        public static var lookStraight: String { L10n.string("verification.lookStraight", "Look straight at the camera") }
+        /// Look straight at the camera to finish
+        public static var lookStraightFinish: String { L10n.string("verification.lookStraightFinish", "Look straight at the camera to finish") }
+        /// This happens on this device and takes a few seconds.
+        public static var matchingBody: String { L10n.string("verification.matchingBody", "This happens on this device and takes a few seconds.") }
+        /// Comparing with your private photo…
+        public static var matchingTitle: String { L10n.string("verification.matchingTitle", "Comparing with your private photo…") }
+        /// No match
+        public static var noMatchTitle: String { L10n.string("verification.noMatchTitle", "No match") }
+        /// Not now
+        public static var notNow: String { L10n.string("verification.notNow", "Not now") }
+        /// Not verified yet
+        public static var notVerifiedTitle: String { L10n.string("verification.notVerifiedTitle", "Not verified yet") }
+        /// Verification is optional. If moving your head is hard for you, you can skip it; nothing else depends on it.
+        public static var optional: String { L10n.string("verification.optional", "Verification is optional. If moving your head is hard for you, you can skip it; nothing else depends on it.") }
+        /// Your camera opens and asks you to move your head a few times, in a random order.
+        public static var pointCamera: String { L10n.string("verification.pointCamera", "Your camera opens and asks you to move your head a few times, in a random order.") }
+        /// Your face is compared with your private photo, on this device.
+        public static var pointCompare: String { L10n.string("verification.pointCompare", "Your face is compared with your private photo, on this device.") }
+        /// In this demo, only the movement check runs.
+        public static var pointDemo: String { L10n.string("verification.pointDemo", "In this demo, only the movement check runs.") }
+        /// The badge ends when you change your private photo, or after 12 months. You can remove it any time.
+        public static var pointExpiry: String { L10n.string("verification.pointExpiry", "The badge ends when you change your private photo, or after 12 months. You can remove it any time.") }
+        /// No video, photos or face data are saved or sent. SocialHub only stores that you verified, when, and which photo it was.
+        public static var pointNothingSaved: String { L10n.string("verification.pointNothingSaved", "No video, photos or face data are saved or sent. SocialHub only stores that you verified, when, and which photo it was.") }
+        /// Loading the face check on this device.
+        public static var preparingBody: String { L10n.string("verification.preparingBody", "Loading the face check on this device.") }
+        /// Getting ready…
+        public static var preparingTitle: String { L10n.string("verification.preparingTitle", "Getting ready…") }
+        /// Look down
+        public static var promptDown: String { L10n.string("verification.promptDown", "Look down") }
+        /// Turn your head to your left
+        public static var promptLeft: String { L10n.string("verification.promptLeft", "Turn your head to your left") }
+        /// Turn your head to your right
+        public static var promptRight: String { L10n.string("verification.promptRight", "Turn your head to your right") }
+        /// Look up
+        public static var promptUp: String { L10n.string("verification.promptUp", "Look up") }
+        /// Remove verification
+        public static var remove: String { L10n.string("verification.remove", "Remove verification") }
+        /// Verification removed.
+        public static var removed: String { L10n.string("verification.removed", "Verification removed.") }
+        /// Couldn’t restore your previous picture. Try again.
+        public static var restoreFailed: String { L10n.string("verification.restoreFailed", "Couldn’t restore your previous picture. Try again.") }
+        /// Restore previous picture
+        public static var restorePrevious: String { L10n.string("verification.restorePrevious", "Restore previous picture") }
+        /// Your previous picture is back.
+        public static var restored: String { L10n.string("verification.restored", "Your previous picture is back.") }
+        /// Your previous picture and its check mark are back.
+        public static var restoredWithBadge: String { L10n.string("verification.restoredWithBadge", "Your previous picture and its check mark are back.") }
+        /// Restoring…
+        public static var restoring: String { L10n.string("verification.restoring", "Restoring…") }
+        /// Start camera
+        public static var startCamera: String { L10n.string("verification.startCamera", "Start camera") }
+        /// Starting the camera…
+        public static var startingCamera: String { L10n.string("verification.startingCamera", "Starting the camera…") }
+        /// Verified on {date}. People you’ve met see the badge until {until} or until you change your private photo.
+        public static func statusBody(date: String, until: String) -> String { L10n.format("verification.statusBody", "Verified on %1$@. People you’ve met see the badge until %2$@ or until you change your private photo.", [L10n.Arg.string(date), L10n.Arg.string(until)]) }
+        /// Your profile is verified
+        public static var verifiedTitle: String { L10n.string("verification.verifiedTitle", "Your profile is verified") }
+        /// Verify
+        public static var verify: String { L10n.string("verification.verify", "Verify") }
+        /// Verify again
+        public static var verifyAgain: String { L10n.string("verification.verifyAgain", "Verify again") }
+        /// Move your head slowly around, like drawing a circle with your nose
+        public static var warmup: String { L10n.string("verification.warmup", "Move your head slowly around, like drawing a circle with your nose") }
+    }
 }

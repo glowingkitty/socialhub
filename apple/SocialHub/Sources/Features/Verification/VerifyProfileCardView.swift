@@ -35,14 +35,14 @@ struct VerifyProfileCardView: View {
             }
             .padding(.trailing, 28)
             HStack(spacing: 8) {
-                ProfileButton(title: replaced ? "Verify again" : "Verify", kind: .primary, identifier: "verify-card-verify", action: verify)
+                ProfileButton(title: replaced ? L10n.Verification.verifyAgain : L10n.Verification.verify, kind: .primary, identifier: "verify-card-verify", action: verify)
                 if replaced && canRestore {
-                    ProfileButton(title: restoring ? "Restoring…" : "Restore previous picture", kind: .outline,
+                    ProfileButton(title: restoring ? L10n.Verification.restoring : L10n.Verification.restorePrevious, kind: .outline,
                                   identifier: "verify-card-restore", action: restore)
                         .disabled(restoring)
                 }
                 if !replaced {
-                    ProfileButton(title: "Not now", kind: .outline, identifier: "verify-card-hide", action: hide)
+                    ProfileButton(title: L10n.Verification.notNow, kind: .outline, identifier: "verify-card-hide", action: hide)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -56,7 +56,7 @@ struct VerifyProfileCardView: View {
             }
             .buttonStyle(.pressableFlat)
             .padding(8)
-            .accessibilityLabel("Hide verification suggestion")
+            .accessibilityLabel(L10n.Verification.a11yHideCard)
             .accessibilityIdentifier("verify-card-close")
         }
         .accessibilityElement(children: .contain)

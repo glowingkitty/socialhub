@@ -7,6 +7,7 @@
  *   (Apple: UserDefaults); verification stays reachable from the settings menu.
  */
 import { backend } from "../backend";
+import { formatDate as formatInLanguage } from "../i18n/format";
 import type { VerificationStatus } from "../backend/types";
 import { demo } from "../demo";
 import { observable } from "../store";
@@ -103,5 +104,5 @@ export function showVerifyCard(): boolean {
 }
 
 export function formatDate(ms: number) {
-  return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  return formatInLanguage(ms, { day: "numeric", month: "long", year: "numeric" });
 }
