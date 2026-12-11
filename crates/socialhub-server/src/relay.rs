@@ -34,6 +34,12 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, Row};
 
+// Row shapes of single-row queries below (clippy::type_complexity).
+type BlobUploadRow = (String, i64, i32, Vec<String>, String, DateTime<Utc>);
+type BlobReadRow = (String, String, String, Vec<String>, DateTime<Utc>);
+type ChatBackupRow = (String, DateTime<Utc>, DateTime<Utc>, Vec<String>);
+type HistoryTransferRow = (String, Value, String, DateTime<Utc>, Option<Value>);
+
 /// Most message ids in one acknowledgement.
 const MAX_ACKS: usize = 500;
 /// Devices not seen for this long neither receive a snapshot nor hold back a deletion.
@@ -480,7 +486,7 @@ async fn chunk_upload(
     let a = security::current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut tx = s.pool.begin().await?;
-    let row: Option<(String, i64, i32, Vec<String>, String, DateTime<Utc>)> = sqlx::query_as(
+    let row: Option<BlobUploadRow> = sqlx::query_as(
         "SELECT owner_id,size,chunk_size,chunk_digests,status,expires_at FROM chat_blobs WHERE id=$1 FOR UPDATE",
     )
     .bind(&id)
@@ -543,7 +549,7 @@ async fn chunk_download(
     let a = security::current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut conn = s.pool.acquire().await?;
-    let row: Option<(String, String, String, Vec<String>, DateTime<Utc>)> = sqlx::query_as(
+    let row: Option<BlobReadRow> = sqlx::query_as(
         "SELECT owner_id,purpose,status,chunk_digests,expires_at FROM chat_blobs WHERE id=$1",
     )
     .bind(&id)
@@ -582,7 +588,7 @@ async fn chunk_download(
 // ---- cloud backup ----------------------------------------------------------------------------
 
 async fn backup_json(conn: &mut PgConnection, s: &AppState, account: &str) -> Result<Json<Value>> {
-    let current: Option<(String, DateTime<Utc>, DateTime<Utc>, Vec<String>)> = sqlx::query_as(
+    let current: Option<ChatBackupRow> = sqlx::query_as(
         "SELECT blob_id, covered_through, published_at, media_blob_ids FROM chat_backups WHERE account_id=$1",
     )
     .bind(account)
@@ -1062,7 +1068,7 @@ async fn transfer_offer(
     let blob = opaque_id(string(m, "blob_id")?)?.to_owned();
     verify(&a.signing_public_key, m, &d.packet.signature)?;
     let mut tx = s.pool.begin().await?;
-    let row: Option<(String, Value, String, DateTime<Utc>, Option<Value>)> = sqlx::query_as(
+    let row: Option<HistoryTransferRow> = sqlx::query_as(
         "SELECT to_device, request, status, expires_at, offer FROM history_transfers WHERE id=$1 AND account_id=$2 FOR UPDATE",
     )
     .bind(&id)

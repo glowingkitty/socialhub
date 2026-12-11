@@ -316,6 +316,30 @@ fn verify_attestation(
     key.public_key_to_der().map_err(|_| invalid())
 }
 
+fn verify_assertion(
+    object: &[u8],
+    client_hash: &[u8],
+    rp: &[u8; 32],
+    public: &[u8],
+    previous: i64,
+) -> Result<i64> {
+    let assertion: Cbor = serde_cbor_2::from_slice(object).map_err(|_| invalid())?;
+    let auth = cbor_bytes(cbor_field(&assertion, "authenticatorData")?)?;
+    let signature = cbor_bytes(cbor_field(&assertion, "signature")?)?;
+    let counter = counter(auth, rp)?;
+    if counter <= previous {
+        return Err(invalid());
+    }
+    let key = PKey::public_key_from_der(public).map_err(|_| invalid())?;
+    let mut verifier = Verifier::new(MessageDigest::sha256(), &key).map_err(|_| invalid())?;
+    verifier.update(auth).map_err(|_| invalid())?;
+    verifier.update(client_hash).map_err(|_| invalid())?;
+    if !verifier.verify(signature).map_err(|_| invalid())? {
+        return Err(invalid());
+    }
+    Ok(counter)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -355,28 +379,4 @@ mod tests {
         assert!(verify_assertion(&assertion, &hash, &[0; 32], &public, 1).is_err());
         assert!(verify_assertion(&assertion, &[0; 32], &rp, &public, 1).is_err());
     }
-}
-
-fn verify_assertion(
-    object: &[u8],
-    client_hash: &[u8],
-    rp: &[u8; 32],
-    public: &[u8],
-    previous: i64,
-) -> Result<i64> {
-    let assertion: Cbor = serde_cbor_2::from_slice(object).map_err(|_| invalid())?;
-    let auth = cbor_bytes(cbor_field(&assertion, "authenticatorData")?)?;
-    let signature = cbor_bytes(cbor_field(&assertion, "signature")?)?;
-    let counter = counter(auth, rp)?;
-    if counter <= previous {
-        return Err(invalid());
-    }
-    let key = PKey::public_key_from_der(public).map_err(|_| invalid())?;
-    let mut verifier = Verifier::new(MessageDigest::sha256(), &key).map_err(|_| invalid())?;
-    verifier.update(auth).map_err(|_| invalid())?;
-    verifier.update(client_hash).map_err(|_| invalid())?;
-    if !verifier.verify(signature).map_err(|_| invalid())? {
-        return Err(invalid());
-    }
-    Ok(counter)
 }

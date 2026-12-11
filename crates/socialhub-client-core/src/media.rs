@@ -923,7 +923,7 @@ mod tests {
     use super::*;
     #[test]
     fn public_drawings_are_recoverable_only_for_the_author_and_original_post() {
-        let master = json!(encoded(&[17; 32]));
+        let master = json!(encoded([17; 32]));
         let author = json!("author");
         let drawing = json!(
             r##"{"version":1,"strokes":[{"color":"#e32f49","width":0.012,"points":[{"x":0.2,"y":0.3}]}]}"##

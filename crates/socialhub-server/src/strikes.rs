@@ -37,6 +37,16 @@ use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 use sqlx::PgConnection;
 
+// Row shape of the single-row query below (clippy::type_complexity).
+type StrikeRow = (
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+);
+
 type When = Option<DateTime<Utc>>;
 
 /// Rejected attempts within [`ATTEMPT_WINDOW_DAYS`] that make one strike.
@@ -747,7 +757,7 @@ pub async fn notify_author(s: &AppState, notice: &str) {
 }
 
 async fn deliver_notice(s: &AppState, notice: &str) -> anyhow::Result<()> {
-    let row: Option<(String, String, String, String, Option<String>, Option<String>)> = sqlx::query_as(
+    let row: Option<StrikeRow> = sqlx::query_as(
         "SELECT n.account_id,n.kind,n.post_id,n.category,a.email,a.language FROM moderation_notices n JOIN accounts a ON a.id=n.account_id WHERE n.id=$1",
     )
     .bind(notice)
