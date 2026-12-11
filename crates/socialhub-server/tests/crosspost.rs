@@ -222,6 +222,20 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
     let mut bob = s.user("bob", true);
     connect(&mut alice, &mut bob);
 
+    // An older route must never receive a direct credential for forwarding to Buffer.
+    let outbound = api.seen("/").len();
+    for (path, provider) in [
+        ("/crosspost/buffer/channels", "discord"),
+        ("/crosspost/buffer/channels", "telegram"),
+        ("/crosspost/direct/channels", "buffer"),
+    ] {
+        fail(
+            alice.call("POST", path, Some(json!({"buffer_key": KEY, "provider": provider})), Default::default()),
+            "crosspost_destination_invalid",
+        );
+    }
+    assert_eq!(api.seen("/").len(), outbound);
+
     // A wrong key is refused and nothing is saved.
     fail(
         alice.buffer_connect("buf_wrong_key_000000"),
