@@ -125,8 +125,9 @@ struct ProjectComposer: View {
             ItemLegend(text: L10n.Events.linksOptional)
             ForEach(Array(links.enumerated()), id: \.element.id) { entry in
                 let index = entry.offset
+                let number = L10nFormat.number(index + 1)
                 HStack(alignment: .bottom, spacing: 8) {
-                    ItemTextField(label: L10n.Events.linkNumber(number: index + 1), identifier: "project-link-\(index + 1)",
+                    ItemTextField(label: L10n.Events.linkNumber(number: number), identifier: "project-link-\(index + 1)",
                                   text: Binding(get: { links[safe: index]?.url ?? "" }, set: { if links.indices.contains(index) { links[index].url = $0 } }),
                                   limit: 2000, url: true)
                     ItemTextField(label: L10n.Events.linkLabel, identifier: "project-link-label-\(index + 1)",
@@ -137,7 +138,7 @@ struct ProjectComposer: View {
                             .background(Circle().fill(theme.surfaceSoft))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(L10n.Events.removeLink(number: index + 1))
+                    .accessibilityLabel(L10n.Events.removeLink(number: number))
                     .accessibilityIdentifier("project-link-remove-\(index + 1)")
                 }
             }
