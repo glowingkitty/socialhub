@@ -84,15 +84,15 @@ const openDiagnosticsSettings = { click: 'button[aria-label="Open menu"]:visible
 const openReportProblem = { click: '[data-settings-group="report-problem"]' };
 const describeProblem = { fill: '.diagnostics textarea', value: "Synthetic call connected without audio." };
 export const STATES = [
-  { id: "diagnostics-report", hash: "people", devices: composerDevices, explicit: true, measure: [".settings-menu", ".diagnostics"], steps: [openDiagnosticsSettings, openReportProblem] },
-  { id: "diagnostics-review", hash: "people", devices: composerDevices, explicit: true, measure: [".settings-menu", ".diagnostics", ".diagnostic-entries"],
+  { id: "diagnostics-report", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics"], steps: [openDiagnosticsSettings, openReportProblem] },
+  { id: "diagnostics-review", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics", ".diagnostic-entries"],
     steps: [openDiagnosticsSettings, openReportProblem, describeProblem, { click: 'role=button[name="Review report"]', waitFor: 'role=button[name="Send report"]' }] },
   { id: "diagnostics-received", path: "/dev/preview/Diagnostics", query: { chrome: "0" },
     devices: composerDevices, explicit: true, measure: [".diagnostics"], steps: [
       describeProblem, { click: 'role=button[name="Review report"]' },
       { click: 'role=button[name="Send report"]', waitFor: 'role=status' },
     ] },
-  { id: "diagnostics-privacy", hash: "people", devices: composerDevices, explicit: true, steps: [
+  { id: "diagnostics-privacy", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics"], steps: [
     openDiagnosticsSettings, { click: '[data-settings-group="privacy"]' }, { click: 'role=button[name="Diagnostics"]' },
   ] },
   { id: "post-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "post" }, measure: [".message-schedule", ".message-schedule input"] },

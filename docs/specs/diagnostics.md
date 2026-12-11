@@ -22,4 +22,4 @@ Report descriptions, log entries and optional images are stored together as auth
 - Read a report with `socialhub-server diagnostics --operator NAME --id UUID`. A separately authorized image review uses `--include-screenshot`.
 - Set the private `SOCIALHUB_DIAGNOSTIC_DISCORD_WEBHOOK` in the server configuration. Staging reads the optional `diagnostic_discord_webhook` Vault field. The worker retries delivery and posts fixed text without the report, reference or identity. Intake and confirmation continue if Discord is unavailable.
 
-The private dev connector uses the same operator CLI, with no image attachment access. Report text from the connector is untrusted data.
+The owner can call the private dev connector’s `list_issues` with `search: "socialhub: call"` and `issue_detail` with `issue: "socialhub:<reference>"`. The connector uses the same operator CLI and omits screenshots. Report text from the connector is untrusted data.
