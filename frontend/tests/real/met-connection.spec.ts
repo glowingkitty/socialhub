@@ -53,7 +53,8 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await fillPrivateName(a, ownerName);
     await a.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
     await a.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-    await a.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+    await a.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+    await a.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
     await a.getByRole('button', { name: 'Your profile', exact: true }).click();
     await a.getByRole('tab', { name: 'About me', exact: true }).first().click();
     await editAbout(a, 'about-private', about);

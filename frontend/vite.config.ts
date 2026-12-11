@@ -88,7 +88,12 @@ export default defineConfig(({ mode }) => {
     ],
   },
   publicDir: "static",
-  build: { outDir: "build" },
+  build: {
+    outDir: "build",
+    // The local OCR worker resolves its language file by its fixed Tesseract name.
+    rollupOptions: { output: { assetFileNames: (asset) => asset.names.includes("eng.traineddata.gz")
+      ? "assets/ocr/[name][extname]" : "assets/[name]-[hash][extname]" } },
+  },
   server: { host: "127.0.0.1", port: 5187, strictPort: true },
 };
 });

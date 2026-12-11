@@ -211,6 +211,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   The source parity pass covers the section title and order, pin badges, and layer switches.
   Apple Maps tiles are the allowed platform difference from OpenStreetMap. Simulator screenshots
   and macOS UI execution are pending.
+- Contact import. `SignalImportUITests` covers the People entry, the synthetic Contacts review,
+  duplicate detection, and the profile screenshot chooser. `ProfileScreenshotTests` covers
+  suggestion parsing and the relationship state before and after a meeting. Named captures include
+  `contact-import-people`, `device-contacts-review` and `profile-screenshot-import`.
 
 - Design system. `DesignTokensTests` checks palette fallback, appearance values and aliases.
   `DesignCatalogUITests` covers both appearances on iPhone, iPad and Mac and the report error on
@@ -3439,6 +3443,12 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
+  and system file and permission pickers are allowed platform differences. Verify the native
+  review layouts and real Contacts authorization on iPhone and iPad simulators. The Apple
+  screenshot crop uses Vision, and the browser uses the existing local YuNet detector when
+  available. Both allow correcting the square crop manually and retain only the selected crop.
 
 - Design system parity review. The hidden native catalog opens with `socialhub://design` and
   uses the same palette roles, typography scale, fixtures and report states as `/design`. The

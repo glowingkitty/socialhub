@@ -89,7 +89,8 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await first.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
     await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-    await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+    await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+    await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
 
     // The connection still sees the name, not the new username.
     await other.goto('/#people');

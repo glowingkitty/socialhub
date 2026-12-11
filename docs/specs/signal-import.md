@@ -1,8 +1,33 @@
 # Offline contact import
 
-From People, open **+** and select **Import instead**, or open **Import contacts**
-from settings. Choose Signal or Telegram. The demo offers synthetic sample
-files for both sources.
+Open **Add your people** from People or as the optional final onboarding step.
+Choose Signal, Telegram or a profile screenshot. On iPhone, iPad and Mac the
+picker also offers **Contacts**. People can preview the results and select the
+records to add. The Signal and Telegram sources offer synthetic sample files.
+
+## Device Contacts
+
+Apple asks for Contacts access when the user chooses **Read contacts**. When
+access is limited, only the contacts the user authorized appear. The review
+shows the available name, numbers and addresses. It uses the saved thumbnail
+when available. Exact phone and email matches can receive missing details
+without replacing an existing name or photo.
+
+## Profile screenshots
+
+Choose Instagram or TikTok and select a screenshot of a profile page. The
+browser uses Tesseract.js with the English language model shipped on the app's
+origin. Apple uses Vision. Both suggest editable profile details, show the
+recognized text, and offer matches based on an existing profile link or
+matching display name. The user confirms a match before merging.
+
+The browser uses the existing local YuNet detector when available. Apple uses
+Vision face detection. The square crop is adjustable and optional. The
+original screenshot is discarded after review. Desert Ant Face has an
+on-device detection API that can return a crop region. Its detector requires
+a separate 7.6 MB Apple or 15 MB web download and separate licence terms. This
+flow uses the existing detectors and keeps the original pixels inside the
+square crop. [Desert Ant Face](https://desertant.com/models/face/)
 
 ## Signal export
 
@@ -101,10 +126,9 @@ from linked accounts. The row remains selectable when the chosen messenger's
 phone link is missing. A matching link for that messenger counts as **Already
 added** even if it is on another saved record with the same number. Other
 messenger links and contact details stay on the existing record when adding
-a link. If numbers from one row belong to different contacts, each number
-stays with its owner and new numbers attach to the first matching contact.
-Review shows new contacts, existing contacts to update, and entries already
-added. Confirmation counts the contacts created and the distinct existing
+a link. If a row would update more than one possible owner, review flags
+the conflict and leaves those records untouched. Review shows new contacts,
+existing contacts to update, and entries already added. Confirmation counts the contacts created and the distinct existing
 contacts updated.
 
 The Telegram reader uses up to 4 KiB for each projected JSON token and accepts
@@ -134,8 +158,12 @@ emoji sequences and combining marks remain intact.
 The reader accepts CRLF and a final line without a newline. It counts malformed
 record envelopes. Unused payloads are opaque and aren't validated. The demo
 stores confirmed contact metadata through the existing browser-local fixture
-store (localStorage) and uses IndexedDB for contact photos. Apple uses its
-existing local contact repository.
+store and uses IndexedDB for contact photos. Live builds save imported
+details into a device-only layer in the encrypted Rust journal. That layer
+and its photos never enter the contact sync queue. Merging adds a local
+overlay to an existing record. Later edits to that record stay on the device.
+New imports appear in People as contacts. Recording a meeting makes the
+contact eligible for the Connected people filter.
 
 The CLI prints counts by default. Signal also accepts the export directory.
 
@@ -160,7 +188,7 @@ The browser repairs invalid strings and skips unreadable contact records on load
 Contact metadata lives in localStorage. IndexedDB stores photo blobs, and the
 photo loader removes unreadable records. The settings menu has **Contact data
 recovery**, and the browser's render fallback offers the same repair controls.
-Confirming **Reset imported contacts** removes records marked as Signal or Telegram imports.
+Confirming **Reset imported contacts** removes records marked as created by an import.
 An older record is marked when it has the legacy import date note and matching
 Signal link. Older imports without that marker are kept because they may be
 manually added contacts. Local diagnostics report counts only.

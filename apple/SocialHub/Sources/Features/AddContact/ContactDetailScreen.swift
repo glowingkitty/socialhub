@@ -132,8 +132,10 @@ struct ContactDetailScreen: View {
                 model.contactMessage(contact.id)
             }
             .accessibilityHint(hint)
-            ProfileRelationTrigger(relation: relation(contact), open: menuOpen) {
-                menuOpen.toggle()
+            if !ContactBook.importedWithoutMeeting(contact) {
+                ProfileRelationTrigger(relation: relation(contact), open: menuOpen) {
+                    menuOpen.toggle()
+                }
             }
         }
         .frame(maxWidth: 360)

@@ -192,7 +192,7 @@ public enum PeopleDirectory {
         return Person(id: "\(contactPrefix)\(contact.id)", name: name, handle: handle,
                       location: city ?? contact.meetingPlace?.city ?? "", tagline: tagline, about: "",
                       avatar: ContactBook.photoPath(contact.photoId), cover: ContactBook.photoPath(contact.backgroundId),
-                      connected: true, following: false, mutual: 0, interests: [],
+                      connected: !ContactBook.importedWithoutMeeting(contact), following: false, mutual: 0, interests: [],
                       currentCity: known, homeCity: city, country: nil, closeFriend: contact.closeFriend == true,
                       privateName: nil, contacts: nil, homeAddress: nil, meetingPlace: nil)
     }
@@ -355,10 +355,11 @@ public enum PeopleDirectory {
                 && Interests.matches(Interests.keys(of: person, met: CircleOrder.isMet(person)), query.interests)
                 && matchesSearch(search, person: person)
         }
-        // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
+        // Imports appear in All until a meeting is recorded.
         let contactsShown = (query.filter == .all || query.filter == .met) && query.interests.isEmpty
         // Private records linked to a SocialHub profile show on that person, not as their own card.
         let contactMatches: [SavedContact] = contactsShown ? PrivateMessengers.ownContacts(contacts, people: available + connections).filter { contact in
+            if query.filter == .met && ContactBook.importedWithoutMeeting(contact) { return false }
             let found = contactCities(contact)
             return SearchText.matches(search, displayName(contact), found.home.joined(separator: " "), found.met, contact.meetingPlace?.name)
         } : []

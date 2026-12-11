@@ -82,6 +82,7 @@ import ProfileMediaSheet, { type ProfileMediaKind } from "#lib/components/Profil
 import InterestChips from "#lib/components/InterestChips";
 import InterestPicker from "#lib/components/InterestPicker";
 import InterestsEditor from "#lib/components/InterestsEditor";
+import { ContactImportFlow } from "./SignalImportPage";
 import ProfileInterestsStep from "#lib/components/ProfileInterestsStep";
 import { ownInterests, ownMatchKeys, splitInterests, visibleInterests, type OwnInterest } from "#lib/interests";
 import ProfileNamesForm from "#lib/components/ProfileNamesForm";
@@ -146,6 +147,7 @@ export default function ProfilePage({
     signupEmail: "",
     /** Demo signup: the optional interests step after the profile is created. */
     signupInterests: false,
+    signupPeople: false,
     // Close-friend changes re-render (a preview's contact is a plain object).
     closeFriendTick: 0,
     closeFriendNote: "",
@@ -896,10 +898,15 @@ export default function ProfilePage({
             </Modal>
           </>
         ) : null}
+        {state.signupPeople && (
+          <Modal className="sc-profilepage modal" aria-labelledby="signal-import-title" onClose={() => (state.signupPeople = false)}>
+            <ContactImportFlow onboarding onClose={() => (state.signupPeople = false)} />
+          </Modal>
+        )}
         {state.signupInterests ? (
           <Modal className="sc-profilepage modal" aria-labelledby="profile-interests-title" onClose={() => (state.signupInterests = false)}>
             <button aria-label="Close interests" onClick={() => (state.signupInterests = false)} className="sc-profilepage close">×</button>
-            <ProfileInterestsStep onDone={() => (state.signupInterests = false)} />
+            <ProfileInterestsStep onDone={() => { state.signupInterests = false; state.signupPeople = true; }} />
           </Modal>
         ) : null}
       </div>
