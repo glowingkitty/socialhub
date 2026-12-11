@@ -93,5 +93,9 @@
   "goingRemoved": "Ya no figuras como asistente.",
   "spaceSaved": "Espacio guardado.",
   "spaceUnsaved": "Espacio quitado de guardados.",
-  "unnamedContact": "Contacto sin nombre"
+  "unnamedContact": "Contacto sin nombre",
+  "navContact": "Contacto",
+  "dummy": "Ejemplo",
+  "writePost": "Escribir una publicación",
+  "startChat": "Iniciar un chat"
 }

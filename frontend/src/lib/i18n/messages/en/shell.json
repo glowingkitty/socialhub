@@ -93,5 +93,9 @@
   "goingRemoved": "You’re no longer marked as going.",
   "spaceSaved": "Space saved.",
   "spaceUnsaved": "Space removed from saved.",
-  "unnamedContact": "Unnamed contact"
+  "unnamedContact": "Unnamed contact",
+  "navContact": "Contact",
+  "dummy": "Dummy",
+  "writePost": "Write a post",
+  "startChat": "Start a chat"
 }

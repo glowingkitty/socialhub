@@ -47,7 +47,7 @@ final class AppLockController {
         guard !unlocking else { return }
         unlocking = true
         defer { unlocking = false }
-        switch await Self.authenticate(reason: "Unlock SocialHub") {
+        switch await Self.authenticate(reason: L10n.Settings.unlockReason) {
         case .success:
             locked = false
             error = ""
@@ -60,7 +60,7 @@ final class AppLockController {
     func setEnabled(_ on: Bool) async {
         error = ""
         if on {
-            if case .failure(let failure) = await Self.authenticate(reason: "Turn on app lock") {
+            if case .failure(let failure) = await Self.authenticate(reason: L10n.Settings.turnOnAppLockReason) {
                 error = failure.message
                 return
             }
@@ -91,15 +91,15 @@ final class AppLockController {
         let context = LAContext()
         var problem: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) else {
-            return .failure(Failure(message: "Set a device passcode to use app lock."))
+            return .failure(Failure(message: L10n.Settings.setPasscodeFirst))
         }
         do {
             let ok = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
-            return ok ? .success(()) : .failure(Failure(message: "Couldn’t unlock. Try again."))
+            return ok ? .success(()) : .failure(Failure(message: L10n.Settings.unlockFailed))
         } catch let error as LAError where error.code == .userCancel || error.code == .appCancel || error.code == .systemCancel {
             return .failure(Failure(message: ""))
         } catch {
-            return .failure(Failure(message: "Couldn’t unlock. Try again."))
+            return .failure(Failure(message: L10n.Settings.unlockFailed))
         }
     }
 }

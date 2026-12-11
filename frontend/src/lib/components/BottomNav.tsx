@@ -16,10 +16,12 @@ import Icon from "./Icon";
 import NavBadge from "./NavBadge";
 import type { Section } from "#lib/types";
 import { sectionHref } from "#lib/navigation";
+import { t } from "#lib/i18n";
 interface Props {
   active: Section;
   palette?: string;
 }
+const SECTION_KEYS = { people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats" } as const;
 export default function BottomNav(props: Props) {
   useStore();
   const page = usePage();
@@ -28,7 +30,7 @@ export default function BottomNav(props: Props) {
   return (
     <>
       <nav
-        aria-label={"Main navigation"}
+        aria-label={t("a11y.mainNavigation")}
         data-node-id={"2:35"}
         className={["bottom-nav"].filter(Boolean).join(" ")}
         data-component="BottomNav"
@@ -49,7 +51,7 @@ export default function BottomNav(props: Props) {
               <Icon name={item} width={28} height={28}></Icon>
               <NavBadge section={item} />
               <span data-component="BottomNav">
-                {item[0].toUpperCase() + item.slice(1)}
+                {t(SECTION_KEYS[item])}
               </span>
             </a>
           </Fragment>

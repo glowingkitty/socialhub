@@ -17,12 +17,14 @@ import { sectionHref } from "#lib/navigation";
 import { openPanel } from "#lib/panels";
 import Icon from "./Icon";
 import NavBadge from "./NavBadge";
+import { t } from "#lib/i18n";
 interface Props {
   active: Section;
   palette?: string;
   onMenu: () => void;
   onShare: () => void;
 }
+const SECTION_KEYS = { people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats" } as const;
 export default function CompactNav(props: Props) {
   useStore();
   const page = usePage();
@@ -41,7 +43,7 @@ export default function CompactNav(props: Props) {
         data-component="CompactNav"
       >
         <button
-          aria-label={"Switch section"}
+          aria-label={t("a11y.switchSection")}
           aria-expanded={openRef.current}
           onClick={() => (openRef.current = !openRef.current)}
           className={["section-switch"].filter(Boolean).join(" ")}
@@ -65,7 +67,7 @@ export default function CompactNav(props: Props) {
       {openRef.current ? (
         <>
           <nav
-            aria-label={"Compact main navigation"}
+            aria-label={t("a11y.compactNavigation")}
             className={["switcher"].filter(Boolean).join(" ")}
             data-component="CompactNav"
           >
@@ -83,7 +85,7 @@ export default function CompactNav(props: Props) {
                   <Icon name={item}></Icon>
                   <NavBadge section={item} />
                   <span data-component="CompactNav">
-                    {item[0].toUpperCase() + item.slice(1)}
+                    {t(SECTION_KEYS[item])}
                   </span>
                 </a>
               </Fragment>
@@ -103,7 +105,7 @@ export default function CompactNav(props: Props) {
               >
                 +
               </span>
-              <span data-component="CompactNav">Contact</span>
+              <span data-component="CompactNav">{t("shell.navContact")}</span>
             </a>
             <a
               onClick={(e) => {
@@ -115,7 +117,7 @@ export default function CompactNav(props: Props) {
               data-component="CompactNav"
             >
               <Icon name={"people"}></Icon>
-              <span data-component="CompactNav">Profile</span>
+              <span data-component="CompactNav">{t("common.profile")}</span>
             </a>
             <button
               onClick={() => {
@@ -125,7 +127,7 @@ export default function CompactNav(props: Props) {
               data-component="CompactNav"
             >
               <Icon name={"share"}></Icon>
-              <span data-component="CompactNav">Share</span>
+              <span data-component="CompactNav">{t("common.share")}</span>
             </button>
             <button
               onClick={() => {
@@ -135,7 +137,7 @@ export default function CompactNav(props: Props) {
               data-component="CompactNav"
             >
               <Icon name={"more"}></Icon>
-              <span data-component="CompactNav">More</span>
+              <span data-component="CompactNav">{t("common.more")}</span>
             </button>
           </nav>
         </>

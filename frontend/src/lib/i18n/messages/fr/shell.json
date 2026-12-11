@@ -93,5 +93,9 @@
   "goingRemoved": "Tu n’es plus indiqué comme participant.",
   "spaceSaved": "Espace enregistré.",
   "spaceUnsaved": "Espace retiré des enregistrements.",
-  "unnamedContact": "Contact sans nom"
+  "unnamedContact": "Contact sans nom",
+  "navContact": "Contact",
+  "dummy": "Exemple",
+  "writePost": "Écrire une publication",
+  "startChat": "Démarrer une discussion"
 }

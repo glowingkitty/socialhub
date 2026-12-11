@@ -19,5 +19,7 @@
   "tierYou": "Small heading above a city name: your own profile card",
   "today": "List heading for items dated today",
   "filterAddContact": "Rarely shown: the filter panel's name on the Add contact screen",
-  "sort": "Heading of the sort options"
+  "sort": "Heading of the sort options",
+  "navContact": "Compact menu item: add a contact (after a + sign)",
+  "dummy": "Small tag on demo filler content that isn’t real"
 }

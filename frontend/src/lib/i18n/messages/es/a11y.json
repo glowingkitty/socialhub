@@ -15,5 +15,16 @@
   "postDetails": "Detalles de la publicación",
   "projectDetails": "Detalles del proyecto",
   "spaceDetails": "Detalles del espacio",
-  "closeNewItem": "Cerrar elemento nuevo"
+  "closeNewItem": "Cerrar elemento nuevo",
+  "mainNavigation": "Navegación principal",
+  "compactNavigation": "Navegación principal compacta",
+  "switchSection": "Cambiar de sección",
+  "connectionRequestsBadge": "{count, plural, one {# solicitud de contacto} many {# solicitudes de contacto} other {# solicitudes de contacto}}",
+  "showList": "Mostrar lista",
+  "showGrid": "Mostrar cuadrícula",
+  "showMap": "Mostrar mapa",
+  "hideMap": "Ocultar mapa",
+  "searchAndFilter": "Buscar y filtrar",
+  "activeFilters": "{count, plural, one {# filtro activo} many {# filtros activos} other {# filtros activos}}",
+  "showControls": "Mostrar controles"
 }

@@ -131,6 +131,33 @@ extension L10n {
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
     }
 
+    public enum MediaSync {
+        /// {count, plural, one {Available for # more day · Get the app to keep it} other {Available for # more days · Get the app to keep it}}
+        public static func availableDays(count: Int) -> String { L10n.plural("mediaSync.availableDays", count: count, english: L10n.Forms(one: "Available for %1$lld more day · Get the app to keep it", other: "Available for %1$lld more days · Get the app to keep it"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Available until today · Get the app to keep it
+        public static var availableUntilToday: String { L10n.string("mediaSync.availableUntilToday", "Available until today · Get the app to keep it") }
+        /// Download
+        public static var download: String { L10n.string("mediaSync.download", "Download") }
+        /// Downloading…
+        public static var downloading: String { L10n.string("mediaSync.downloading", "Downloading…") }
+        /// Kept in the chat
+        public static var keptDefault: String { L10n.string("mediaSync.keptDefault", "Kept in the chat") }
+        /// Not available on this device
+        public static var notAvailable: String { L10n.string("mediaSync.notAvailable", "Not available on this device") }
+        /// Request from your other device
+        public static var request: String { L10n.string("mediaSync.request", "Request from your other device") }
+        /// The request couldn’t be sent. Try again.
+        public static var requestFailed: String { L10n.string("mediaSync.requestFailed", "The request couldn’t be sent. Try again.") }
+        /// Requested · waiting for your other device
+        public static var requested: String { L10n.string("mediaSync.requested", "Requested · waiting for your other device") }
+        /// Tap to download
+        public static var tapToDownload: String { L10n.string("mediaSync.tapToDownload", "Tap to download") }
+        /// Transferring chats and media from your other device
+        public static var transferring: String { L10n.string("mediaSync.transferring", "Transferring chats and media from your other device") }
+        /// Transferring chats and media from your other device · {percent} %
+        public static func transferringPercent(percent: String) -> String { L10n.format("mediaSync.transferringPercent", "Transferring chats and media from your other device · %1$@ %%", [L10n.Arg.string(percent)]) }
+    }
+
     public enum Settings {
         /// SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.
         public static var aboutText: String { L10n.string("settings.aboutText", "SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.") }
@@ -140,6 +167,16 @@ extension L10n {
         public static var addContact: String { L10n.string("settings.addContact", "Add a contact") }
         /// Add a passkey
         public static var addPasskey: String { L10n.string("settings.addPasskey", "Add a passkey") }
+        /// Lock after
+        public static var appLockAfter: String { L10n.string("settings.appLockAfter", "Lock after") }
+        /// Unlock with Face ID, Touch ID or your device passcode.
+        public static var appLockAppleNote: String { L10n.string("settings.appLockAppleNote", "Unlock with Face ID, Touch ID or your device passcode.") }
+        /// Lock SocialHub
+        public static var appLockSwitch: String { L10n.string("settings.appLockSwitch", "Lock SocialHub") }
+        /// App lock
+        public static var appLockTitle: String { L10n.string("settings.appLockTitle", "App lock") }
+        /// Unlock with a PIN of 6 to 12 digits. The lock hides SocialHub in this browser after the chosen time. It adds no encryption: someone with this browser’s developer tools can get past it.
+        public static var appLockWebNote: String { L10n.string("settings.appLockWebNote", "Unlock with a PIN of 6 to 12 digits. The lock hides SocialHub in this browser after the chosen time. It adds no encryption: someone with this browser’s developer tools can get past it.") }
         /// Appearance
         public static var appearance: String { L10n.string("settings.appearance", "Appearance") }
         /// Dark
@@ -150,28 +187,100 @@ extension L10n {
         public static var appearanceSystem: String { L10n.string("settings.appearanceSystem", "System") }
         /// Artboard explorer
         public static var artboardExplorer: String { L10n.string("settings.artboardExplorer", "Artboard explorer") }
+        /// Auto-download
+        public static var autoDownload: String { L10n.string("settings.autoDownload", "Auto-download") }
+        /// {type} on mobile data
+        public static func autoDownloadOnCellular(type: String) -> String { L10n.format("settings.autoDownloadOnCellular", "%1$@ on mobile data", [L10n.Arg.string(type)]) }
+        /// {type} on Wi-Fi
+        public static func autoDownloadOnWifi(type: String) -> String { L10n.format("settings.autoDownloadOnWifi", "%1$@ on Wi-Fi", [L10n.Arg.string(type)]) }
+        /// Type
+        public static var autoDownloadType: String { L10n.string("settings.autoDownloadType", "Type") }
         /// ‹ Account and profile
         public static var backToAccount: String { L10n.string("settings.backToAccount", "‹ Account and profile") }
         /// Back to Settings
         public static var backToSettings: String { L10n.string("settings.backToSettings", "Back to Settings") }
+        /// Files over 100 MB always wait for a tap.
+        public static var bigFileNote: String { L10n.string("settings.bigFileNote", "Files over 100 MB always wait for a tap.") }
+        /// By chat
+        public static var byChat: String { L10n.string("settings.byChat", "By chat") }
         /// Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.
         public static var callsNotificationNote: String { L10n.string("settings.callsNotificationNote", "Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.") }
         /// Background with portrait
         public static var cardBackgroundPortrait: String { L10n.string("settings.cardBackgroundPortrait", "Background with portrait") }
         /// Full portrait · reveal background
         public static var cardFullPortrait: String { L10n.string("settings.cardFullPortrait", "Full portrait · reveal background") }
+        /// These choices are for this device.
+        public static var choicesNoteApple: String { L10n.string("settings.choicesNoteApple", "These choices are for this device.") }
+        /// These choices are for this browser.
+        public static var choicesNoteWeb: String { L10n.string("settings.choicesNoteWeb", "These choices are for this browser.") }
+        /// Choose a PIN
+        public static var choosePin: String { L10n.string("settings.choosePin", "Choose a PIN") }
         /// Close settings
         public static var closeSettings: String { L10n.string("settings.closeSettings", "Close settings") }
+        /// Code from your authenticator app
+        public static var codeFromAuthenticator: String { L10n.string("settings.codeFromAuthenticator", "Code from your authenticator app") }
+        /// Code from the email
+        public static var codeFromEmail: String { L10n.string("settings.codeFromEmail", "Code from the email") }
         /// Color palette
         public static var colorPalette: String { L10n.string("settings.colorPalette", "Color palette") }
         /// Component library
         public static var componentLibrary: String { L10n.string("settings.componentLibrary", "Component library") }
+        /// Confirm
+        public static var confirm: String { L10n.string("settings.confirm", "Confirm") }
+        /// Confirming…
+        public static var confirming: String { L10n.string("settings.confirming", "Confirming…") }
         /// Contact data recovery
         public static var contactRecovery: String { L10n.string("settings.contactRecovery", "Contact data recovery") }
+        /// Counting…
+        public static var counting: String { L10n.string("settings.counting", "Counting…") }
+        /// today
+        public static var dayToday: String { L10n.string("settings.dayToday", "today") }
+        /// yesterday
+        public static var dayYesterday: String { L10n.string("settings.dayYesterday", "yesterday") }
+        /// {files} ({size}) from {chat} leave this device. Messages stay, and other people and your other devices keep their copies.
+        public static func deleteChatBodyApple(files: String, size: String, chat: String) -> String { L10n.format("settings.deleteChatBodyApple", "%1$@ (%2$@) from %3$@ leave this device. Messages stay, and other people and your other devices keep their copies.", [L10n.Arg.string(files), L10n.Arg.string(size), L10n.Arg.string(chat)]) }
+        /// {files} ({size}) from {chat} leave this browser. Messages stay, and other people and your other devices keep their copies.
+        public static func deleteChatBodyWeb(files: String, size: String, chat: String) -> String { L10n.format("settings.deleteChatBodyWeb", "%1$@ (%2$@) from %3$@ leave this browser. Messages stay, and other people and your other devices keep their copies.", [L10n.Arg.string(files), L10n.Arg.string(size), L10n.Arg.string(chat)]) }
+        /// Delete media in this chat
+        public static var deleteChatMedia: String { L10n.string("settings.deleteChatMedia", "Delete media in this chat") }
+        /// Delete media in this chat: {chat}
+        public static func deleteChatMediaNamed(chat: String) -> String { L10n.format("settings.deleteChatMediaNamed", "Delete media in this chat: %1$@", [L10n.Arg.string(chat)]) }
+        /// Delete media in this chat?
+        public static var deleteChatTitle: String { L10n.string("settings.deleteChatTitle", "Delete media in this chat?") }
+        /// Delete {file} from {chat}, {size}
+        public static func deleteFileNamed(file: String, chat: String, size: String) -> String { L10n.format("settings.deleteFileNamed", "Delete %1$@ from %2$@, %3$@", [L10n.Arg.string(file), L10n.Arg.string(chat), L10n.Arg.string(size)]) }
+        /// Deleting only frees space on this device. It never affects other people or your other devices.
+        public static var deleteNoteApple: String { L10n.string("settings.deleteNoteApple", "Deleting only frees space on this device. It never affects other people or your other devices.") }
+        /// Deleting only frees space in this browser. It never affects other people or your other devices.
+        public static var deleteNoteWeb: String { L10n.string("settings.deleteNoteWeb", "Deleting only frees space in this browser. It never affects other people or your other devices.") }
+        /// Deleted from this device.
+        public static var deletedFromDevice: String { L10n.string("settings.deletedFromDevice", "Deleted from this device.") }
+        /// Active {day}
+        public static func deviceActive(day: String) -> String { L10n.format("settings.deviceActive", "Active %1$@", [L10n.Arg.string(day)]) }
+        /// Signed in {day}
+        public static func deviceSignedIn(day: String) -> String { L10n.format("settings.deviceSignedIn", "Signed in %1$@", [L10n.Arg.string(day)]) }
+        /// Couldn’t load your devices.
+        public static var devicesLoadFailed: String { L10n.string("settings.devicesLoadFailed", "Couldn’t load your devices.") }
+        /// Earlier chat
+        public static var earlierChat: String { L10n.string("settings.earlierChat", "Earlier chat") }
         /// Edit profile
         public static var editProfile: String { L10n.string("settings.editProfile", "Edit profile") }
         /// Your contacts, close friends and private profile are end-to-end encrypted.
         public static var encryptedNote: String { L10n.string("settings.encryptedNote", "Your contacts, close friends and private profile are end-to-end encrypted.") }
+        /// That authenticator code is wrong. Try the next one.
+        public static var errorAuthenticatorCode: String { L10n.string("settings.errorAuthenticatorCode", "That authenticator code is wrong. Try the next one.") }
+        /// Confirm it’s you first.
+        public static var errorConfirmFirst: String { L10n.string("settings.errorConfirmFirst", "Confirm it’s you first.") }
+        /// Use Log out for this device.
+        public static var errorCurrentDevice: String { L10n.string("settings.errorCurrentDevice", "Use Log out for this device.") }
+        /// That code is wrong or expired. Request a new one.
+        public static var errorInvalidCode: String { L10n.string("settings.errorInvalidCode", "That code is wrong or expired. Request a new one.") }
+        /// Passkey check cancelled.
+        public static var errorPasskeyCancelled: String { L10n.string("settings.errorPasskeyCancelled", "Passkey check cancelled.") }
+        /// Choose a PIN of 6 to 12 digits.
+        public static var errorPin: String { L10n.string("settings.errorPin", "Choose a PIN of 6 to 12 digits.") }
+        /// Too many attempts. Please wait and try again.
+        public static var errorTooManyAttempts: String { L10n.string("settings.errorTooManyAttempts", "Too many attempts. Please wait and try again.") }
         /// Export my data
         public static var exportMyData: String { L10n.string("settings.exportMyData", "Export my data") }
         /// About
@@ -198,18 +307,54 @@ extension L10n {
         public static var groupSecurity: String { L10n.string("settings.groupSecurity", "Security") }
         /// Storage & data
         public static var groupStorage: String { L10n.string("settings.groupStorage", "Storage & data") }
+        /// How to confirm
+        public static var howToConfirm: String { L10n.string("settings.howToConfirm", "How to confirm") }
         /// Import contacts
         public static var importContacts: String { L10n.string("settings.importContacts", "Import contacts") }
+        /// Keeping photos and videos
+        public static var keepNoteLabel: String { L10n.string("settings.keepNoteLabel", "Keeping photos and videos") }
+        /// Photos and videos are kept on the server for 30 days. Install the app on your phone to keep them for good.
+        public static var keepNoteText: String { L10n.string("settings.keepNoteText", "Photos and videos are kept on the server for 30 days. Install the app on your phone to keep them for good.") }
+        /// Largest files
+        public static var largestFiles: String { L10n.string("settings.largestFiles", "Largest files") }
         /// Link a device
         public static var linkDevice: String { L10n.string("settings.linkDevice", "Link a device") }
+        /// {count, plural, one {After # hour} other {After # hours}}
+        public static func lockAfterHours(count: Int) -> String { L10n.plural("settings.lockAfterHours", count: count, english: L10n.Forms(one: "After %1$lld hour", other: "After %1$lld hours"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {After # minute} other {After # minutes}}
+        public static func lockAfterMinutes(count: Int) -> String { L10n.plural("settings.lockAfterMinutes", count: count, english: L10n.Forms(one: "After %1$lld minute", other: "After %1$lld minutes"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Immediately
+        public static var lockImmediately: String { L10n.string("settings.lockImmediately", "Immediately") }
+        /// SocialHub is locked
+        public static var lockedTitle: String { L10n.string("settings.lockedTitle", "SocialHub is locked") }
         /// Log in
         public static var logIn: String { L10n.string("settings.logIn", "Log in") }
         /// Log out
         public static var logOut: String { L10n.string("settings.logOut", "Log out") }
         /// You’re logged out. This device has been cleared.
         public static var loggedOutCleared: String { L10n.string("settings.loggedOutCleared", "You’re logged out. This device has been cleared.") }
+        /// Files
+        public static var mediaFiles: String { L10n.string("settings.mediaFiles", "Files") }
+        /// photo
+        public static var mediaPhoto: String { L10n.string("settings.mediaPhoto", "photo") }
+        /// Photos
+        public static var mediaPhotos: String { L10n.string("settings.mediaPhotos", "Photos") }
+        /// Videos
+        public static var mediaVideos: String { L10n.string("settings.mediaVideos", "Videos") }
+        /// Voice messages
+        public static var mediaVoice: String { L10n.string("settings.mediaVoice", "Voice messages") }
+        /// Authenticator app
+        public static var methodAuthenticator: String { L10n.string("settings.methodAuthenticator", "Authenticator app") }
+        /// Code by email
+        public static var methodEmail: String { L10n.string("settings.methodEmail", "Code by email") }
+        /// Passkey
+        public static var methodPasskey: String { L10n.string("settings.methodPasskey", "Passkey") }
         /// Moderation status
         public static var moderationStatus: String { L10n.string("settings.moderationStatus", "Moderation status") }
+        /// Mobile data
+        public static var networkCellular: String { L10n.string("settings.networkCellular", "Mobile data") }
+        /// Wi-Fi
+        public static var networkWifi: String { L10n.string("settings.networkWifi", "Wi-Fi") }
         /// Notifications are blocked for SocialHub in this browser. To turn them on, open this site’s settings (the icon next to the address), allow Notifications, then reload SocialHub.
         public static var notificationsBlocked: String { L10n.string("settings.notificationsBlocked", "Notifications are blocked for SocialHub in this browser. To turn them on, open this site’s settings (the icon next to the address), allow Notifications, then reload SocialHub.") }
         /// Lagoon
@@ -224,18 +369,32 @@ extension L10n {
         public static var paletteTerracotta: String { L10n.string("settings.paletteTerracotta", "Terracotta") }
         /// Warm cream, forest green & burnt orange
         public static var paletteTerracottaDescription: String { L10n.string("settings.paletteTerracottaDescription", "Warm cream, forest green & burnt orange") }
+        /// Your browser asks for your passkey.
+        public static var passkeyBrowserNote: String { L10n.string("settings.passkeyBrowserNote", "Your browser asks for your passkey.") }
+        /// Your device asks for your passkey.
+        public static var passkeyDeviceNote: String { L10n.string("settings.passkeyDeviceNote", "Your device asks for your passkey.") }
         /// Passkeys, authenticator and devices
         public static var passkeysDevices: String { L10n.string("settings.passkeysDevices", "Passkeys, authenticator and devices") }
         /// People card style
         public static var peopleCardStyle: String { L10n.string("settings.peopleCardStyle", "People card style") }
+        /// PIN
+        public static var pin: String { L10n.string("settings.pin", "PIN") }
+        /// The PINs don’t match.
+        public static var pinsDiffer: String { L10n.string("settings.pinsDiffer", "The PINs don’t match.") }
         /// {count, plural, one {# person} other {# people}}
         public static func populationCount(count: Int) -> String { L10n.plural("settings.populationCount", count: count, english: L10n.Forms(one: "%1$lld person", other: "%1$lld people"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Profile verified
         public static var profileVerified: String { L10n.string("settings.profileVerified", "Profile verified") }
+        /// For your security, confirm it’s you before you change this.
+        public static var reauthNote: String { L10n.string("settings.reauthNote", "For your security, confirm it’s you before you change this.") }
+        /// Confirm it’s you
+        public static var reauthTitle: String { L10n.string("settings.reauthTitle", "Confirm it’s you") }
         /// Couldn’t save the reminder setting.
         public static var reminderSaveFailed: String { L10n.string("settings.reminderSaveFailed", "Couldn’t save the reminder setting.") }
         /// Anyone can also use this form without an account at <link>{address}</link>.
         public static func removalNote(address: String) -> String { L10n.format("settings.removalNote", "Anyone can also use this form without an account at <link>%1$@</link>.", [L10n.Arg.string(address)]) }
+        /// Repeat PIN
+        public static var repeatPin: String { L10n.string("settings.repeatPin", "Repeat PIN") }
         /// Reset demo data
         public static var resetDemo: String { L10n.string("settings.resetDemo", "Reset demo data") }
         /// Demo data has been reset.
@@ -248,8 +407,120 @@ extension L10n {
         public static var samplePopulation: String { L10n.string("settings.samplePopulation", "Sample population") }
         /// Could not save these demo changes.
         public static var saveFailed: String { L10n.string("settings.saveFailed", "Could not save these demo changes.") }
+        /// We email you and send a notification when a new device signs in, when your password, passkeys or recovery key change, and when your recovery key is used. These alerts can’t be turned off.
+        public static var securityAlertsNote: String { L10n.string("settings.securityAlertsNote", "We email you and send a notification when a new device signs in, when your password, passkeys or recovery key change, and when your recovery key is used. These alerts can’t be turned off.") }
+        /// Security alerts
+        public static var securityAlertsTitle: String { L10n.string("settings.securityAlertsTitle", "Security alerts") }
+        /// Change password
+        public static var securityChangePassword: String { L10n.string("settings.securityChangePassword", "Change password") }
+        /// Devices signed in to your account. Sign out any you don’t recognise.
+        public static var securityDevicesNote: String { L10n.string("settings.securityDevicesNote", "Devices signed in to your account. Sign out any you don’t recognise.") }
+        /// Devices
+        public static var securityDevicesTitle: String { L10n.string("settings.securityDevicesTitle", "Devices") }
+        /// Devices, password and recovery key are for accounts.
+        public static var securityGuestNote: String { L10n.string("settings.securityGuestNote", "Devices, password and recovery key are for accounts.") }
+        /// New password
+        public static var securityNewPassword: String { L10n.string("settings.securityNewPassword", "New password") }
+        /// Passkey added. You can log in with it now.
+        public static var securityPasskeyAdded: String { L10n.string("settings.securityPasskeyAdded", "Passkey added. You can log in with it now.") }
+        /// Password changed.
+        public static var securityPasswordChanged: String { L10n.string("settings.securityPasswordChanged", "Password changed.") }
+        /// Password and passkeys
+        public static var securityPasswordTitle: String { L10n.string("settings.securityPasswordTitle", "Password and passkeys") }
+        /// Choose a password with at least 12 characters.
+        public static var securityPasswordTooShort: String { L10n.string("settings.securityPasswordTooShort", "Choose a password with at least 12 characters.") }
+        /// The passwords don’t match.
+        public static var securityPasswordsDiffer: String { L10n.string("settings.securityPasswordsDiffer", "The passwords don’t match.") }
+        /// Create a recovery key
+        public static var securityRecoveryCreate: String { L10n.string("settings.securityRecoveryCreate", "Create a recovery key") }
+        /// You have a recovery key.
+        public static var securityRecoveryHave: String { L10n.string("settings.securityRecoveryHave", "You have a recovery key.") }
+        /// Store it offline. It is shown once. Anyone with it and your email address can unlock your account.
+        public static var securityRecoveryNewNote: String { L10n.string("settings.securityRecoveryNewNote", "Store it offline. It is shown once. Anyone with it and your email address can unlock your account.") }
+        /// Your new recovery key
+        public static var securityRecoveryNewTitle: String { L10n.string("settings.securityRecoveryNewTitle", "Your new recovery key") }
+        /// No recovery key yet. It lets you back in if you forget your password.
+        public static var securityRecoveryNone: String { L10n.string("settings.securityRecoveryNone", "No recovery key yet. It lets you back in if you forget your password.") }
+        /// Remove recovery key
+        public static var securityRecoveryRemove: String { L10n.string("settings.securityRecoveryRemove", "Remove recovery key") }
+        /// Recovery key removed.
+        public static var securityRecoveryRemoved: String { L10n.string("settings.securityRecoveryRemoved", "Recovery key removed.") }
+        /// Replace recovery key
+        public static var securityRecoveryReplace: String { L10n.string("settings.securityRecoveryReplace", "Replace recovery key") }
+        /// Recovery key
+        public static var securityRecoveryTitle: String { L10n.string("settings.securityRecoveryTitle", "Recovery key") }
+        /// Repeat new password
+        public static var securityRepeatPassword: String { L10n.string("settings.securityRepeatPassword", "Repeat new password") }
+        /// Sign out
+        public static var securitySignOut: String { L10n.string("settings.securitySignOut", "Sign out") }
+        /// Sign out {device}
+        public static func securitySignOutDevice(device: String) -> String { L10n.format("settings.securitySignOutDevice", "Sign out %1$@", [L10n.Arg.string(device)]) }
+        /// It loses access at once, and its data is cleared the next time it connects. To use it again, sign in with an email code, a passkey or a device link.
+        public static var securitySignOutExplain: String { L10n.string("settings.securitySignOutExplain", "It loses access at once, and its data is cleared the next time it connects. To use it again, sign in with an email code, a passkey or a device link.") }
+        /// Sign out of all other devices
+        public static var securitySignOutOthers: String { L10n.string("settings.securitySignOutOthers", "Sign out of all other devices") }
+        /// Sign out of all other devices?
+        public static var securitySignOutOthersQuestion: String { L10n.string("settings.securitySignOutOthersQuestion", "Sign out of all other devices?") }
+        /// Sign out {device}?
+        public static func securitySignOutQuestion(device: String) -> String { L10n.format("settings.securitySignOutQuestion", "Sign out %1$@?", [L10n.Arg.string(device)]) }
+        /// Signing out can’t take back data a device already downloaded.
+        public static var securitySignOutSmallPrint: String { L10n.string("settings.securitySignOutSmallPrint", "Signing out can’t take back data a device already downloaded.") }
+        /// Signed out.
+        public static var securitySignedOut: String { L10n.string("settings.securitySignedOut", "Signed out.") }
+        /// This device
+        public static var securityThisDevice: String { L10n.string("settings.securityThisDevice", "This device") }
+        /// Send the code first.
+        public static var sendCodeFirst: String { L10n.string("settings.sendCodeFirst", "Send the code first.") }
+        /// Send a code to {email}
+        public static func sendCodeTo(email: String) -> String { L10n.format("settings.sendCodeTo", "Send a code to %1$@", [L10n.Arg.string(email)]) }
+        /// Send a code to your email
+        public static var sendCodeToYourEmail: String { L10n.string("settings.sendCodeToYourEmail", "Send a code to your email") }
+        /// Send a new code
+        public static var sendNewCode: String { L10n.string("settings.sendNewCode", "Send a new code") }
+        /// Set a device passcode to use app lock.
+        public static var setPasscodeFirst: String { L10n.string("settings.setPasscodeFirst", "Set a device passcode to use app lock.") }
+        /// Signed-in devices
+        public static var signedInDevices: String { L10n.string("settings.signedInDevices", "Signed-in devices") }
+        /// Photos, videos, voice messages and files from your chats are kept on this device, so they open at once, also when the server’s copy is gone.
+        public static var storageAppleNote: String { L10n.string("settings.storageAppleNote", "Photos, videos, voice messages and files from your chats are kept on this device, so they open at once, also when the server’s copy is gone.") }
+        /// Storage on this device
+        public static var storageAppleTitle: String { L10n.string("settings.storageAppleTitle", "Storage on this device") }
+        /// Storage by chat
+        public static var storageByChat: String { L10n.string("settings.storageByChat", "Storage by chat") }
+        /// Nothing kept on this device yet.
+        public static var storageEmptyApple: String { L10n.string("settings.storageEmptyApple", "Nothing kept on this device yet.") }
+        /// Nothing kept in this browser yet.
+        public static var storageEmptyWeb: String { L10n.string("settings.storageEmptyWeb", "Nothing kept in this browser yet.") }
+        /// {count, plural, one {# file} other {# files}}
+        public static func storageFiles(count: Int) -> String { L10n.plural("settings.storageFiles", count: count, english: L10n.Forms(one: "%1$lld file", other: "%1$lld files"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// This browser doesn’t allow keeping media. Photos load from the server each time.
+        public static var storageUnavailable: String { L10n.string("settings.storageUnavailable", "This browser doesn’t allow keeping media. Photos load from the server each time.") }
+        /// {count, plural, one {<b>{size}</b> used by # file} other {<b>{size}</b> used by # files}}
+        public static func storageUsedBy(count: Int, size: String) -> String { L10n.plural("settings.storageUsedBy", count: count, english: L10n.Forms(one: "<b>%2$@</b> used by %1$lld file", other: "<b>%2$@</b> used by %1$lld files"), [L10n.Arg.int(count), L10n.Arg.string(size)], countIndex: 0) }
+        /// Photos are kept here, encrypted, so they open at once. Videos, voice messages and files aren’t kept: they load when you open them.
+        public static var storageWebNote: String { L10n.string("settings.storageWebNote", "Photos are kept here, encrypted, so they open at once. Videos, voice messages and files aren’t kept: they load when you open them.") }
+        /// Storage in this browser
+        public static var storageWebTitle: String { L10n.string("settings.storageWebTitle", "Storage in this browser") }
         /// Settings
         public static var title: String { L10n.string("settings.title", "Settings") }
+        /// Too many wrong PINs.
+        public static var tooManyPins: String { L10n.string("settings.tooManyPins", "Too many wrong PINs.") }
+        /// Try again in {seconds} s.
+        public static func tryAgainIn(seconds: String) -> String { L10n.format("settings.tryAgainIn", "Try again in %1$@ s.", [L10n.Arg.string(seconds)]) }
+        /// Turn on
+        public static var turnOn: String { L10n.string("settings.turnOn", "Turn on") }
+        /// Turn on app lock
+        public static var turnOnAppLockReason: String { L10n.string("settings.turnOnAppLockReason", "Turn on app lock") }
+        /// Unknown device
+        public static var unknownDevice: String { L10n.string("settings.unknownDevice", "Unknown device") }
+        /// Media from people you haven’t accepted never downloads by itself.
+        public static var unknownSenderNote: String { L10n.string("settings.unknownSenderNote", "Media from people you haven’t accepted never downloads by itself.") }
+        /// Unlock
+        public static var unlock: String { L10n.string("settings.unlock", "Unlock") }
+        /// Couldn’t unlock. Try again.
+        public static var unlockFailed: String { L10n.string("settings.unlockFailed", "Couldn’t unlock. Try again.") }
+        /// Unlock SocialHub
+        public static var unlockReason: String { L10n.string("settings.unlockReason", "Unlock SocialHub") }
         /// Use {name} palette
         public static func usePalette(name: String) -> String { L10n.format("settings.usePalette", "Use %1$@ palette", [L10n.Arg.string(name)]) }
         /// Username <b>{handle}</b><small> · everyone can find you by it; it can’t be changed.</small>
@@ -258,6 +529,8 @@ extension L10n {
         public static var verifyProfile: String { L10n.string("settings.verifyProfile", "Verify your profile") }
         /// Watch UI walkthroughs
         public static var watchWalkthroughs: String { L10n.string("settings.watchWalkthroughs", "Watch UI walkthroughs") }
+        /// Wrong PIN. Try again.
+        public static var wrongPin: String { L10n.string("settings.wrongPin", "Wrong PIN. Try again.") }
     }
 
     public enum Shell {

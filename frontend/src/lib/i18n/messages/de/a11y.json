@@ -15,5 +15,16 @@
   "postDetails": "Beitragsdetails",
   "projectDetails": "Projektdetails",
   "spaceDetails": "Space-Details",
-  "closeNewItem": "Neuen Eintrag schließen"
+  "closeNewItem": "Neuen Eintrag schließen",
+  "mainNavigation": "Hauptnavigation",
+  "compactNavigation": "Kompakte Hauptnavigation",
+  "switchSection": "Bereich wechseln",
+  "connectionRequestsBadge": "{count, plural, one {# Kontaktanfrage} other {# Kontaktanfragen}}",
+  "showList": "Liste zeigen",
+  "showGrid": "Raster zeigen",
+  "showMap": "Karte zeigen",
+  "hideMap": "Karte ausblenden",
+  "searchAndFilter": "Suchen und filtern",
+  "activeFilters": "{count, plural, one {# aktiver Filter} other {# aktive Filter}}",
+  "showControls": "Bedienelemente zeigen"
 }

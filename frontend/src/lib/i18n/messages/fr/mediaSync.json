@@ -1,0 +1,14 @@
+{
+  "notAvailable": "Non disponible sur cet appareil",
+  "request": "Demander à ton autre appareil",
+  "requested": "Demandé · en attente de ton autre appareil",
+  "tapToDownload": "Touche pour télécharger",
+  "download": "Télécharger",
+  "downloading": "Téléchargement…",
+  "requestFailed": "Impossible d’envoyer la demande. Réessaie.",
+  "keptDefault": "Gardé dans la discussion",
+  "transferring": "Transfert des discussions et médias depuis ton autre appareil",
+  "transferringPercent": "Transfert des discussions et médias depuis ton autre appareil · {percent} %",
+  "availableUntilToday": "Disponible jusqu’à aujourd’hui · Installe l’app pour le garder",
+  "availableDays": "{count, plural, one {Disponible encore # jour · Installe l’app pour le garder} many {Disponible encore # jours · Installe l’app pour le garder} other {Disponible encore # jours · Installe l’app pour le garder}}"
+}

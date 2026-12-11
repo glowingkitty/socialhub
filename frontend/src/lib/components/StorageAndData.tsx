@@ -13,9 +13,10 @@ import { deleteStoredChat, deleteStoredItem, getMedia, mediaStoreAvailable, medi
 import { effectiveSettings, loadAutoDownloadDefaults, mediaDemo, setAutoDownload } from "#lib/media-sync";
 import AutoDownloadSettings from "./AutoDownloadSettings";
 import StorageSettings, { type StorageView } from "./StorageSettings";
+import { t } from "#lib/i18n";
 
 const LARGEST = 10;
-const chatTitle = (id: string) => demo.conversations.find((chat) => chat.id === id)?.title ?? "Earlier chat";
+const chatTitle = (id: string) => demo.conversations.find((chat) => chat.id === id)?.title ?? t("settings.earlierChat");
 
 export default function StorageAndData() {
   useStore();
@@ -40,7 +41,7 @@ export default function StorageAndData() {
         chats: counted.chats.map((chat) => ({ id: chat.chat, title: chatTitle(chat.chat), bytes: chat.bytes, files: chat.files })),
         largest: largest.map((item, i) => ({
           id: `${item.chat}/${item.message}/${item.index}`, chat: item.chat, chatTitle: chatTitle(item.chat),
-          bytes: item.bytes, at: item.at, thumb: thumbs[i], label: "photo",
+          bytes: item.bytes, at: item.at, thumb: thumbs[i], label: t("settings.mediaPhoto"),
         })),
       });
     }

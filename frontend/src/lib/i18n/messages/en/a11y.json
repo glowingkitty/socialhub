@@ -15,5 +15,16 @@
   "postDetails": "Post details",
   "projectDetails": "Project details",
   "spaceDetails": "Space details",
-  "closeNewItem": "Close new item"
+  "closeNewItem": "Close new item",
+  "mainNavigation": "Main navigation",
+  "compactNavigation": "Compact main navigation",
+  "switchSection": "Switch section",
+  "connectionRequestsBadge": "{count, plural, one {# connection request} other {# connection requests}}",
+  "showList": "Show list",
+  "showGrid": "Show grid",
+  "showMap": "Show map",
+  "hideMap": "Hide map",
+  "searchAndFilter": "Search and filter",
+  "activeFilters": "{count, plural, one {# active filter} other {# active filters}}",
+  "showControls": "Show controls"
 }

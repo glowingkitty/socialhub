@@ -93,5 +93,9 @@
   "goingRemoved": "Du bist nicht mehr als Teilnehmer eingetragen.",
   "spaceSaved": "Space gespeichert.",
   "spaceUnsaved": "Space aus den gespeicherten entfernt.",
-  "unnamedContact": "Unbenannter Kontakt"
+  "unnamedContact": "Unbenannter Kontakt",
+  "navContact": "Kontakt",
+  "dummy": "Dummy",
+  "writePost": "Beitrag schreiben",
+  "startChat": "Chat starten"
 }
