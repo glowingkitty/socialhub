@@ -47,4 +47,4 @@ a[aria-current="page"][data-component="BottomNav"] {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.bottom-nav[data-component="BottomNav"] > a[data-section="spaces"] { flex-grow: 1.55; }
+.bottom-nav[data-component="BottomNav"] > a[data-section="spaces"] { flex-grow: 1.85; }

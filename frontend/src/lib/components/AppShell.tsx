@@ -312,7 +312,7 @@ export default function AppShell({
     : parentRoute?.startsWith("profile:")
       ? personById(parentRoute.slice("profile:".length)).name
       : section === "profile" ? "Profile" : undefined);
-  const sectionBackLabel = section[0].toUpperCase() + section.slice(1);
+  const sectionBackLabel = section === "spaces" ? "Communities" : section[0].toUpperCase() + section.slice(1);
   const contactPanel =
     panel?.kind === "contact"
       ? demo.contacts.find((contact) => contact.id === panel.id)
