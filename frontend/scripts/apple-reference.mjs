@@ -1206,6 +1206,19 @@ STATES.push(
   ] },
 );
 
+const designDevices = ["iphone", "ipad", "mac"];
+STATES.push(
+  { id: "design-foundations", path: "/design", devices: designDevices, explicit: true,
+    measure: [".design-header", ".design-type", ".design-swatches", ".design-index"] },
+  { id: "design-sheet", path: "/design", devices: ["iphone", "ipad"], explicit: true,
+    steps: [{ click: 'role=button[name="Try report error"]', waitFor: 'role=dialog[name="Report post"]' }],
+    measure: [".post-sheet", ".report-sheet-categories"] },
+  { id: "design-sheet-error", path: "/design", devices: ["iphone", "ipad"], explicit: true,
+    steps: [{ click: 'role=button[name="Try report error"]' },
+            { click: 'role=button[name="Harassment"]', waitFor: ".report-sheet-error" }],
+    measure: [".post-sheet", ".report-sheet-error"] },
+);
+
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
 
 async function main() {

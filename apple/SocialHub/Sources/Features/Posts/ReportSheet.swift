@@ -90,8 +90,8 @@ struct ReportSheet: View {
 
     private func sheet(wide: Bool, maxHeight: CGFloat) -> some View {
         let shape = wide
-            ? AnyShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            : AnyShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous))
+            ? AnyShape(RoundedRectangle(cornerRadius: DesignTokens.sheetRadius, style: .continuous))
+            : AnyShape(UnevenRoundedRectangle(topLeadingRadius: DesignTokens.sheetRadius, topTrailingRadius: DesignTokens.sheetRadius, style: .continuous))
         return ViewThatFits(in: .vertical) {
             content(wide: wide)
             ScrollView { content(wide: wide) }.scrollIndicators(.hidden)
@@ -170,7 +170,7 @@ struct ReportSheet: View {
                 .accessibilityIdentifier("report-sheet-checking")
         }
         if case .error(_, let message) = step {
-            Text(message).foregroundStyle(Color.hex(0xc62f2f))
+            Text(message).foregroundStyle(theme.error)
                 .accessibilityIdentifier("report-sheet-error")
         }
         Text(noteText)
@@ -282,7 +282,7 @@ struct ReportSheet: View {
             Text(ReportSheetCopy.reviewSent).foregroundStyle(theme.ink).accessibilityIdentifier("report-sheet-review-sent")
         }
         if review == .failed {
-            Text(ReportSheetCopy.reviewFailed).foregroundStyle(Color.hex(0xc62f2f)).accessibilityIdentifier("report-sheet-review-failed")
+            Text(ReportSheetCopy.reviewFailed).foregroundStyle(theme.error).accessibilityIdentifier("report-sheet-review-failed")
         }
         if blocked {
             Text(ReportSheetCopy.blockedStatus(authorName)).foregroundStyle(theme.ink).accessibilityIdentifier("report-sheet-blocked")

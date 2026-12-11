@@ -14,7 +14,7 @@ dialog.post-sheet[data-component="PostSheet"] {
   width: 100%;
   max-width: 100%;
   max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
   z-index: 100;
 }
 dialog.post-sheet[data-component="PostSheet"]::backdrop {
@@ -70,7 +70,7 @@ dialog.post-sheet[data-component="PostSheet"]::backdrop {
     height: fit-content;
     max-height: calc(100dvh - 48px);
     padding: 0 18px 20px;
-    border-radius: 24px;
+    border-radius: var(--sheet-radius);
     box-shadow: 0 25px 80px #0003;
   }
   .post-sheet-grip { display: none; }
