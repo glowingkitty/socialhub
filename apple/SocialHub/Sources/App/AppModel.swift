@@ -238,15 +238,6 @@ final class AppModel: DemoStateHolder {
     var publicEvents: [EventItem] = []
     var liveSpaces: [SpaceItem] = []
     var publicPreviewFailed = false
-    /// Profile verification (Features/Verification): the flow is open, the recommendation card was
-    /// hidden on this device, and the demo's own status (live accounts: `guest.live?.verification`).
-    var verificationOpen = false
-    var verifyCardHidden = UserDefaults.standard.bool(forKey: VerifyCard.hiddenKey)
-    var demoVerification: VerificationStatus?
-    /// The badge was just removed because a new private picture couldn't be confirmed (web
-    /// `verification.replaced`); a restore is running (web `verification.restoring`).
-    var verificationPictureReplaced = false
-    var restoringPreviousPicture = false
     var connectionScan: ConnectionQR.Code?
     var contactMedia: ContactMediaSelection?
     var visibleProfileMedia: VisibleProfileMedia?
@@ -352,9 +343,15 @@ final class AppModel: DemoStateHolder {
         guest.onError = { [weak self] message in self?.notify(message) }
         live?.onChange = { [weak self] in self?.mirrorLive() }
         live?.onContactsChanged = { [weak self] in Task { await self?.loadLiveContacts() } }
-        // Profile verification: a replaced private picture is compared on this device first.
-        live?.comparePictures = { old, new in await FaceMatch.comparePhotos(old: old, new: new) }
-        live?.onPictureReplaced = { [weak self] outcome in self?.pictureReplaced(outcome) }
+        live?.privatePhotoEvidence = { [weak live] photo in
+            guard let live else { throw CoreError("403: account_required") }
+            try await PrivatePhotoChecks.shared.check(photo.large)
+            do {
+                return try await PrivatePhotoAttest.evidence(for: photo, live: live)
+            } catch {
+                throw CoreError("503: image_check_unavailable")
+            }
+        }
         live?.isChatMuted = { [weak self] id in
             guard let chat = self?.state.conversations.first(where: { $0.id == id }) else { return false }
             return ChatActions.isMuted(chat, now: Date())

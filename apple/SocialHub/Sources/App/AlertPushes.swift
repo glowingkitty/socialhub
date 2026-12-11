@@ -220,6 +220,12 @@ final class AlertPushes: NSObject {
 
     fileprivate func route(_ payload: NotificationPayload, action: String = UNNotificationDefaultActionIdentifier) {
         guard let model else { pendingTap = (payload, action); return }
+        if payload.kind == "profile_photo_confirmation", let person = payload.person, UUID(uuidString: person) != nil {
+            if model.section != .people { model.select(.people) }
+            let profile = Route.person(LiveMirror.personPrefix + person)
+            if model.topRoute != profile { model.push(profile) }
+            return
+        }
         switch NotificationKind(rawValue: payload.kind) {
         // Connection requests and message requests: both open People, where their cards are.
         case .connectionRequest, .messageRequest:
@@ -276,7 +282,7 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let info = notification.request.content.userInfo
         let kind = info["kind"] as? String
         // The test push always shows, so "Send test notification" can be checked in the app.
-        if kind == "test" {
+        if kind == "test" || kind == "profile_photo_confirmation" {
             completionHandler([.banner, .list, .sound])
             return
         }

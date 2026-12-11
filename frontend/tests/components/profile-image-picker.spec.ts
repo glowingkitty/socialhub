@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { events, healthy, listen, preview } from '../helpers';
 
-const PRIVATE_NOTE = 'Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.';
+const PRIVATE_NOTE = 'Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.';
 const REJECTIONS: [string, string][] = [
   ['noFace', 'We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.'],
   ['aiGenerated', 'AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.'],
@@ -106,7 +106,7 @@ test('signup photo steps: continue with the private name, skip the public photo 
   await preview(page, 'ProfilePhotosStep', 'privateNamed');
   await listen(page);
   await expect(page.getByRole('heading', { name: 'Introduce yourself' })).toBeVisible();
-  await expect(page.getByText('Step 1 of 4 · photo optional')).toBeVisible();
+  await expect(page.getByText('Step 1 of 5 · photo optional')).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect.poll(() => events(page)).toEqual(['continue']);
 
@@ -115,7 +115,7 @@ test('signup photo steps: continue with the private name, skip the public photo 
 
   await preview(page, 'ProfilePhotosStep', 'public');
   await listen(page);
-  await expect(page.getByText('Step 2 of 4 · optional')).toBeVisible();
+  await expect(page.getByText('Step 2 of 5 · optional')).toBeVisible();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect.poll(() => events(page)).toEqual(['skip']);
 

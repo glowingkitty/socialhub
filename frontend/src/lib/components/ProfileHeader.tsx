@@ -37,6 +37,8 @@ interface Props {
   /** …or a manually saved contact. Both get the same header. */
   contact?: SavedContact;
   own?: boolean;
+  photoConfirmation?: ReactNode;
+  photoConfirmed?: boolean;
   /** A "We've met" request is waiting for their confirmation. */
   pending?: boolean;
   onFollow?: () => void;
@@ -421,11 +423,12 @@ export default function ProfileHeader(props: Props) {
         {onEditPicture && badges ? <span className="edit-badge portrait-badge" aria-hidden="true" data-edit-badge="picture" data-component="ProfileHeader"><UploadIcon /></span> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>
+      {props.photoConfirmation}
       <h1 id={contact ? "saved-contact-name" : undefined} aria-label={onEditName ? name : undefined} data-component="ProfileHeader">
         {onEditName ? (
           <button type="button" className="name-edit" onClick={onEditName} aria-label={t("profile.a11yEditYourName", { name })} data-component="ProfileHeader">{name}</button>
         ) : name}
-        {!contact && person?.verified && person.verified.expires > Date.now() ? <VerifiedBadge at={person.verified.at} /> : null}
+        {!contact && props.photoConfirmed ? <VerifiedBadge /> : null}
       </h1>
       {props.tag ? <p className="profile-tag" data-profile-tag data-component="ProfileHeader">{props.tag}</p> : null}
       {ownHandle && ownHandle !== name ? <p className="profile-handle" data-profile-handle data-component="ProfileHeader">@{ownHandle}</p> : null}

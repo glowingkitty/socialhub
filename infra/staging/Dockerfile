@@ -78,10 +78,11 @@ COPY --from=rust-build /src/frontend/src/lib/verification/generated/ ./src/lib/v
 COPY --from=rust-build /src/frontend/static/models/face/ ./static/models/face/
 # Rough browser transcripts: the Whistle WASM; its SHA-256 pinned model is fetched below.
 COPY --from=rust-build /src/frontend/src/lib/whistle/generated/ ./src/lib/whistle/generated/
-COPY frontend/scripts/fetch-face-models.mjs frontend/scripts/fetch-whistle-model.mjs scripts/
-RUN node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs
+COPY frontend/scripts/fetch-face-models.mjs frontend/scripts/fetch-whistle-model.mjs frontend/scripts/fetch-profile-photo-models.mjs scripts/
+RUN node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs && node scripts/fetch-profile-photo-models.mjs
 ARG SOCIALHUB_ORIGIN
 ARG SOCIALHUB_PUBLIC_API_URL
+ARG VITE_DESERT_ANT_API_KEY
 RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL="${SOCIALHUB_PUBLIC_API_URL:-${SOCIALHUB_ORIGIN}/api}" \
     corepack pnpm exec vite build --outDir build-real
 # Native app passkeys and universal links (apple/project.yml associated domains): the apps

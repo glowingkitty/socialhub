@@ -120,7 +120,7 @@ run_suite() {
       fi
       step "real-backend test build"
       (cd frontend && VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_SYNC_MS=1000 \
-        VITE_SOCIALHUB_API_URL=http://localhost:5188/api sh -c 'corepack pnpm check && node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs && corepack pnpm exec vite build --outDir build-real')
+        VITE_SOCIALHUB_API_URL=http://localhost:5188/api sh -c 'corepack pnpm check && node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs && node scripts/fetch-profile-photo-models.mjs && corepack pnpm exec vite build --outDir build-real')
       step "server and maintenance worker"
       source scripts/e2b/web-stack.sh
       start_web_stack

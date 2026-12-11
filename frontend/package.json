@@ -5,8 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@10.23.0",
   "scripts": {
-    "dev": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs --optional && vite dev --host 127.0.0.1 --port 5187",
-    "build": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs && vite build",
+    "dev": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs --optional && node scripts/fetch-profile-photo-models.mjs && vite dev --host 127.0.0.1 --port 5187",
+    "build": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs && node scripts/fetch-profile-photo-models.mjs && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5187",
     "check": "tsc --noEmit && node scripts/i18n.mjs check",
     "test:components": "playwright test tests/components",
@@ -17,8 +17,12 @@
     "i18n": "node scripts/i18n.mjs"
   },
   "dependencies": {
+    "@desert-ant-labs/core": "6.0.1",
+    "@desert-ant-labs/face": "6.0.1",
+    "@desert-ant-labs/moderator": "6.0.1",
     "@fontsource/inter": "5.3.0",
     "@fontsource/lexend-deca": "5.3.0",
+    "@litertjs/core": "2.6.0",
     "@tesseract.js-data/eng": "1.0.0",
     "barcode-detector": "3.2.3",
     "exifr": "7.1.3",

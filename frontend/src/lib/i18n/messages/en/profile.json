@@ -253,7 +253,7 @@
   "photoIntroPublic": "This is the picture everyone sees on your profile.",
   "photoAltPrivate": "Your private photo",
   "photoAltPublic": "Your public photo",
-  "photoNotePrivate": "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.",
+  "photoNotePrivate": "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.",
   "photoNotePublic": "Checked once when you upload it. Anyone can see it.",
   "a11yChoosePrivatePhoto": "Choose a private photo",
   "a11yChoosePublicPhoto": "Choose a public photo",
@@ -368,5 +368,14 @@
   "publicBannerMoreBody": "This interactive UI uses sample people and browser-local data. Create a demo profile to explore the connected screens.",
   "editYourName": "Edit your name",
   "opensConnectionMenu": "Opens the connection menu",
-  "closesConnectionMenu": "Closes the connection menu"
+  "closesConnectionMenu": "Closes the connection menu",
+  "photoConfirmationLabel": "Profile photo confirmation",
+  "photoConfirmationQuestion": "Does this photo look like them?",
+  "photoConfirmationFailed": "We couldn’t save your answer. Try again.",
+  "photoNotConfirmed": "Photo not confirmed",
+  "photoChooseRecent": "Choose a recent photo that clearly looks like you.",
+  "updatePhoto": "Update photo",
+  "photoCheckAttested": "On-device check attested",
+  "photoCheckUnverified": "On-device check unverified",
+  "backgroundNotePrivate": "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it."
 }

@@ -70521,6 +70521,23 @@
         }
       }
     },
+    "profile.backgroundNotePrivate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird beim Hochladen einmal geprüft und dann Ende-zu-Ende-verschlüsselt. Nur Leute, die du getroffen hast, können es sehen."
+          }
+        }
+      }
+    },
     "profile.backgroundStepLater": {
       "extractionState": "manual",
       "localizations": {
@@ -73159,6 +73176,108 @@
         }
       }
     },
+    "profile.photoCheckAttested": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-device check attested"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfung auf dem Gerät nachgewiesen"
+          }
+        }
+      }
+    },
+    "profile.photoCheckUnverified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-device check unverified"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfung auf dem Gerät ohne Nachweis"
+          }
+        }
+      }
+    },
+    "profile.photoChooseRecent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a recent photo that clearly looks like you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle ein aktuelles Foto, auf dem du gut zu erkennen bist."
+          }
+        }
+      }
+    },
+    "profile.photoConfirmationFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn’t save your answer. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Antwort konnte nicht gespeichert werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "profile.photoConfirmationLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile photo confirmation"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profilfoto bestätigen"
+          }
+        }
+      }
+    },
+    "profile.photoConfirmationQuestion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Does this photo look like them?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieht die Person auf diesem Foto so aus wie in echt?"
+          }
+        }
+      }
+    },
     "profile.photoIntroPrivate": {
       "extractionState": "manual",
       "localizations": {
@@ -73193,19 +73312,36 @@
         }
       }
     },
+    "profile.photoNotConfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo not confirmed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto nicht bestätigt"
+          }
+        }
+      }
+    },
     "profile.photoNotePrivate": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it."
+            "value": "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wird beim Hochladen einmal geprüft und dann Ende-zu-Ende-verschlüsselt. Nur Leute, die du getroffen hast, können es sehen."
+            "value": "Wird auf diesem Gerät geprüft und dann Ende-zu-Ende-verschlüsselt. Nur Leute, die du getroffen hast, können es sehen."
           }
         }
       },
@@ -75401,6 +75537,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kontakt ohne Namen"
+          }
+        }
+      }
+    },
+    "profile.updatePhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto aktualisieren"
           }
         }
       }

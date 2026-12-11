@@ -311,7 +311,7 @@ public enum ProfileBackgroundCopy {
         kind == .private ? L10n.Profile.audiencePrivate : L10n.Profile.audiencePublic
     }
     public static func note(_ kind: BackgroundKind) -> String {
-        kind == .private ? L10n.Profile.photoNotePrivate
+        kind == .private ? L10n.Profile.backgroundNotePrivate
             : L10n.Profile.photoNotePublic
     }
     public static func alt(_ kind: BackgroundKind) -> String { kind == .private ? L10n.Profile.backgroundAltPrivate : L10n.Profile.backgroundAltPublic }

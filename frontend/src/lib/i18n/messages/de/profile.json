@@ -253,7 +253,7 @@
   "photoIntroPublic": "Dieses Bild sehen alle auf deinem Profil.",
   "photoAltPrivate": "Dein privates Foto",
   "photoAltPublic": "Dein öffentliches Foto",
-  "photoNotePrivate": "Wird beim Hochladen einmal geprüft und dann Ende-zu-Ende-verschlüsselt. Nur Leute, die du getroffen hast, können es sehen.",
+  "photoNotePrivate": "Wird auf diesem Gerät geprüft und dann Ende-zu-Ende-verschlüsselt. Nur Leute, die du getroffen hast, können es sehen.",
   "photoNotePublic": "Wird beim Hochladen einmal geprüft. Alle können es sehen.",
   "a11yChoosePrivatePhoto": "Privates Foto auswählen",
   "a11yChoosePublicPhoto": "Öffentliches Foto auswählen",
@@ -368,5 +368,14 @@
   "publicBannerMoreBody": "Diese Demo zeigt Beispielprofile und speichert Daten in deinem Browser. Erstell ein Demoprofil, um die anderen Bereiche auszuprobieren.",
   "editYourName": "Deinen Namen bearbeiten",
   "opensConnectionMenu": "Öffnet das Verbindungsmenü",
-  "closesConnectionMenu": "Schließt das Verbindungsmenü"
+  "closesConnectionMenu": "Schließt das Verbindungsmenü",
+  "photoConfirmationLabel": "Profilfoto bestätigen",
+  "photoConfirmationQuestion": "Sieht die Person auf diesem Foto so aus wie in echt?",
+  "photoConfirmationFailed": "Deine Antwort konnte nicht gespeichert werden. Versuch es noch einmal.",
+  "photoNotConfirmed": "Foto nicht bestätigt",
+  "photoChooseRecent": "Wähle ein aktuelles Foto, auf dem du gut zu erkennen bist.",
+  "updatePhoto": "Foto aktualisieren",
+  "photoCheckAttested": "Prüfung auf dem Gerät nachgewiesen",
+  "photoCheckUnverified": "Prüfung auf dem Gerät ohne Nachweis",
+  "backgroundNotePrivate": "Wird beim Hochladen einmal geprüft und dann Ende-zu-Ende-verschlüsselt. Nur Leute, die du getroffen hast, können es sehen."
 }

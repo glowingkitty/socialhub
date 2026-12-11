@@ -11,7 +11,7 @@ import { shortPostLink } from "../post-share-route";
 import { demoShareToken } from "../shared-post";
 import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoReportReceipt, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
 import { t } from "#lib/i18n";
-import type { Backend, VerificationStatus } from "./types";
+import type { Backend } from "./types";
 import { testProfileBackgrounds, testProfileImages, testProfileMediaEnabled } from "./test-profile-media";
 import type { Comment } from "../types";
 
@@ -27,19 +27,6 @@ function hideTarget(id: string, parent?: string) {
   saveDemo();
 }
 
-/** Demo profile verification: the liveness check runs for real, the result stays in this browser. */
-const DEMO_VERIFICATION = "socialhub.demoVerification";
-const YEAR_MS = 365 * 24 * 3600 * 1000;
-function demoStatus(): VerificationStatus {
-  try {
-    const v = JSON.parse(localStorage.getItem(DEMO_VERIFICATION) ?? "null") as { verifiedAt: number } | null;
-    if (!v) return { state: "none" };
-    const expiresAt = v.verifiedAt + YEAR_MS;
-    return expiresAt > Date.now() ? { state: "verified", verifiedAt: v.verifiedAt, expiresAt } : { state: "expired", expiresAt };
-  } catch {
-    return { state: "none" };
-  }
-}
 import { fixtureEvents, fixtureProjects } from "../gatherings";
 import { demoAppLockPin, demoSecurity } from "../demo-security";
 import { demoHistory } from "../demo-history";
@@ -123,20 +110,6 @@ export const fixtureBackend: Backend = {
     async save(list) {
       Object.assign(demo.me, splitInterests(list));
       saveDemo();
-    },
-  },
-  verification: {
-    mode: "demo",
-    blocker: () => null,
-    async status() { return demoStatus(); },
-    // The demo has no private photo of you: there is nothing to compare the live face with.
-    async privatePhoto() { return null; },
-    async submit() {
-      try { localStorage.setItem(DEMO_VERIFICATION, JSON.stringify({ verifiedAt: Date.now() })); } catch { /* private mode */ }
-      return demoStatus();
-    },
-    async remove() {
-      try { localStorage.removeItem(DEMO_VERIFICATION); } catch { /* private mode */ }
     },
   },
   events: fixtureEvents,

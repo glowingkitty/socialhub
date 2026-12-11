@@ -88,6 +88,15 @@ export default defineConfig(({ mode }) => {
     ],
   },
   publicDir: "static",
+  worker: {
+    format: "es",
+    rollupOptions: {
+      output: {
+        entryFileNames: chunk => chunk.name === "check.worker"
+          ? "assets/private-photo-check-[hash].js" : "assets/[name]-[hash].js",
+      },
+    },
+  },
   build: {
     outDir: "build",
     // The local OCR worker resolves its language file by its fixed Tesseract name.

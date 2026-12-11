@@ -21,7 +21,7 @@ struct VerifiedBadgeView: View {
     }
 
     private var label: String {
-        at.map { L10n.Verification.badgeConfirmedOn(date: VerificationDates.format($0)) } ?? L10n.Verification.badge
+        at.map { L10n.Verification.badgeConfirmedOn(date: L10nFormat.date($0, style: .long)) } ?? L10n.Verification.badge
     }
 }
 

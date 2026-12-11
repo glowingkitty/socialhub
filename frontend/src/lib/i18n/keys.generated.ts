@@ -3980,6 +3980,7 @@ export interface MessageParams {
   "profile.backgroundAltOwn": undefined;
   "profile.backgroundAltPrivate": undefined;
   "profile.backgroundAltPublic": undefined;
+  "profile.backgroundNotePrivate": undefined;
   "profile.backgroundStepLater": undefined;
   "profile.backgroundStepLead": undefined;
   "profile.backgroundStepTitle": undefined;
@@ -4133,8 +4134,15 @@ export interface MessageParams {
   "profile.pendingMet": { "count": number };
   "profile.photoAltPrivate": undefined;
   "profile.photoAltPublic": undefined;
+  "profile.photoCheckAttested": undefined;
+  "profile.photoCheckUnverified": undefined;
+  "profile.photoChooseRecent": undefined;
+  "profile.photoConfirmationFailed": undefined;
+  "profile.photoConfirmationLabel": undefined;
+  "profile.photoConfirmationQuestion": undefined;
   "profile.photoIntroPrivate": undefined;
   "profile.photoIntroPublic": undefined;
+  "profile.photoNotConfirmed": undefined;
   "profile.photoNotePrivate": undefined;
   "profile.photoNotePublic": undefined;
   "profile.photoTitlePrivate": undefined;
@@ -4263,6 +4271,7 @@ export interface MessageParams {
   "profile.unblockFailed": undefined;
   "profile.unblocked": { "name": string | number };
   "profile.unnamedContact": undefined;
+  "profile.updatePhoto": undefined;
   "profile.useThisPhoto": undefined;
   "profile.useThisPicture": undefined;
   "profile.usernameCharacters": undefined;

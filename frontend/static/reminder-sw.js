@@ -123,6 +123,7 @@ async function onPush(event) {
   if (data && data.comment && typeof data.comment === "object") return onActivityPush("comment", data.comment);
   if (data && data.request === true) return onRequestPush();
   if (data && data.group_join_request === true) return onGroupJoinPush(data.chat);
+  if (data && data.profile_photo_confirmation === true) return onPhotoConfirmation(data.person);
   if (data && data.test === true) return onTestPush();
   if (data && data.security && typeof data.security === "object") return onSecurityPush(data.security);
   if (data && data.moderation && typeof data.moderation === "object") return onModerationPush(data.moderation);
@@ -313,6 +314,15 @@ async function onGroupJoinPush(chat) {
     body: tr("groupJoinBody", "Open the group to accept or decline."),
     tag: id ? `group-join-${id}` : "group-join",
     data: { chat: id },
+  });
+}
+
+async function onPhotoConfirmation(person) {
+  if (typeof person !== "string" || !/^[a-f0-9-]{36}$/i.test(person)) return;
+  await self.registration.showNotification("Does this photo look like them?", {
+    body: "Open their profile to answer privately.",
+    tag: `profile-photo-confirmation-${person}`,
+    data: { href: `/people?person=${encodeURIComponent(`acct:${person}`)}#people` },
   });
 }
 /**

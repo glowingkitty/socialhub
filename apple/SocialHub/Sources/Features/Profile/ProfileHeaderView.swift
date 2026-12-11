@@ -179,6 +179,8 @@ struct ProfileHeaderView<Actions: View>: View {
     var dummy = false
     /// Profile verification of the shown private photo (yourself and connections; never public).
     var badge: VerifiedBadge? = nil
+    var photoConfirmation: PhotoConfirmationView? = nil
+    var photoConfirmed = false
     /// The shown picture is a public profile image labelled AI generated (icon-only label).
     var photoAi = false
     var lives = ""
@@ -213,6 +215,7 @@ struct ProfileHeaderView<Actions: View>: View {
             portrait
                 .scaleEffect(compact ? 110.0 / 170.0 : 1)
                 .frame(width: compact ? 110 : 170, height: compact ? 110 : 170)
+            photoConfirmation
             HStack(alignment: .center, spacing: 6) {
                 if let onEditName {
                     Button(action: onEditName) { nameText.padding(.horizontal, 4) }
@@ -227,7 +230,7 @@ struct ProfileHeaderView<Actions: View>: View {
                         .accessibilityIdentifier("profile-name")
                 }
                 // Profile verification (web VerifiedBadge in ProfileHeader's h1).
-                if let badge { VerifiedBadgeView(at: badge.at, size: 21) }
+                if photoConfirmed { VerifiedBadgeView(size: 21) }
             }
             .padding(.top, wide ? 18 : 13)
             .padding(.horizontal, 14)

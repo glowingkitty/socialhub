@@ -7977,6 +7977,8 @@ extension L10n {
         public static var backgroundAltPrivate: String { L10n.string("profile.backgroundAltPrivate", "Your private background") }
         /// Your public background
         public static var backgroundAltPublic: String { L10n.string("profile.backgroundAltPublic", "Your public background") }
+        /// Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.
+        public static var backgroundNotePrivate: String { L10n.string("profile.backgroundNotePrivate", "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.") }
         /// You can change, reposition or remove them any time.
         public static var backgroundStepLater: String { L10n.string("profile.backgroundStepLater", "You can change, reposition or remove them any time.") }
         /// A picture behind your profile header and your card in People. No face needed.
@@ -8283,12 +8285,26 @@ extension L10n {
         public static var photoAltPrivate: String { L10n.string("profile.photoAltPrivate", "Your private photo") }
         /// Your public photo
         public static var photoAltPublic: String { L10n.string("profile.photoAltPublic", "Your public photo") }
+        /// On-device check attested
+        public static var photoCheckAttested: String { L10n.string("profile.photoCheckAttested", "On-device check attested") }
+        /// On-device check unverified
+        public static var photoCheckUnverified: String { L10n.string("profile.photoCheckUnverified", "On-device check unverified") }
+        /// Choose a recent photo that clearly looks like you.
+        public static var photoChooseRecent: String { L10n.string("profile.photoChooseRecent", "Choose a recent photo that clearly looks like you.") }
+        /// We couldn’t save your answer. Try again.
+        public static var photoConfirmationFailed: String { L10n.string("profile.photoConfirmationFailed", "We couldn’t save your answer. Try again.") }
+        /// Profile photo confirmation
+        public static var photoConfirmationLabel: String { L10n.string("profile.photoConfirmationLabel", "Profile photo confirmation") }
+        /// Does this photo look like them?
+        public static var photoConfirmationQuestion: String { L10n.string("profile.photoConfirmationQuestion", "Does this photo look like them?") }
         /// A clear photo of you helps people you’ve met recognise you.
         public static var photoIntroPrivate: String { L10n.string("profile.photoIntroPrivate", "A clear photo of you helps people you’ve met recognise you.") }
         /// This is the picture everyone sees on your profile.
         public static var photoIntroPublic: String { L10n.string("profile.photoIntroPublic", "This is the picture everyone sees on your profile.") }
-        /// Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.
-        public static var photoNotePrivate: String { L10n.string("profile.photoNotePrivate", "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.") }
+        /// Photo not confirmed
+        public static var photoNotConfirmed: String { L10n.string("profile.photoNotConfirmed", "Photo not confirmed") }
+        /// Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.
+        public static var photoNotePrivate: String { L10n.string("profile.photoNotePrivate", "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.") }
         /// Checked once when you upload it. Anyone can see it.
         public static var photoNotePublic: String { L10n.string("profile.photoNotePublic", "Checked once when you upload it. Anyone can see it.") }
         /// Private photo
@@ -8543,6 +8559,8 @@ extension L10n {
         public static func unblocked(name: String) -> String { L10n.format("profile.unblocked", "%1$@ is unblocked.", [L10n.Arg.string(name)]) }
         /// Unnamed contact
         public static var unnamedContact: String { L10n.string("profile.unnamedContact", "Unnamed contact") }
+        /// Update photo
+        public static var updatePhoto: String { L10n.string("profile.updatePhoto", "Update photo") }
         /// Use this photo
         public static var useThisPhoto: String { L10n.string("profile.useThisPhoto", "Use this photo") }
         /// Use this picture

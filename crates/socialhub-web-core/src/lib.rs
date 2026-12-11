@@ -2053,6 +2053,20 @@ impl<T: Transport + Clone> Session<T> {
             // large variant (≈2048 px), `small` (≈160) and `medium` (≈640) base64; all are
             // checked by the server before they are saved. Older apps send `thumb` (≈480) and a
             // ≈1280 px large one instead: that two-size picture is still saved.
+            "private_profile_image_set_checked" => {
+                let large = bytes.context("missing_bytes")?;
+                let small = socialhub_client_core::decoded(&args["small"])?;
+                let medium = socialhub_client_core::decoded(&args["medium"])?;
+                let result = self.authed(|client| client.set_private_profile_image_after_check(
+                    &small, &medium, large, args.get("evidence"),
+                ))?;
+                let _ = self.authed(|client| client.sync_peer_cards());
+                result
+            }
+            "private_photo_attest_challenge" => {
+                let key = arg(args, "key_id")?.to_owned();
+                self.authed(|client| client.private_photo_attest_challenge(&key))?
+            }
             "profile_image_set" => {
                 let kind = arg(args, "kind")?.to_owned();
                 let large = clean_media(bytes.context("missing_bytes")?, false)?;
@@ -2141,6 +2155,12 @@ impl<T: Transport + Clone> Session<T> {
             "profile_image_status" => {
                 let person = args["person"].as_str().unwrap_or("me").to_owned();
                 self.authed(|c| c.profile_image_status(&person))?
+            }
+            "profile_photo_confirm" => {
+                let person = arg(args, "person")?.to_owned();
+                let check = arg(args, "check_id")?.to_owned();
+                let answer = args["looks_like_them"].as_bool().context("missing_answer")?;
+                self.authed(|c| c.confirm_profile_photo(&person, &check, answer))?
             }
             // Interests (docs/specs/interests.md): check a custom tag before saving it, and
             // replace the public interests. Private interests are the shared field `interests`.

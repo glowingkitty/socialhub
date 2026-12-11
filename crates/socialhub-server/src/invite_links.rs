@@ -484,6 +484,14 @@ pub struct Notice {
     pub email_body: fn(&str, &str, &str) -> (String, String),
 }
 impl Notice {
+    pub const PHOTO_CONFIRMATION: Notice = Notice {
+        push_flag: "profile_photo_confirmation",
+        apns_kind: "profile_photo_confirmation",
+        subject: "Does this photo look like them?",
+        email_column: "",
+        email_body,
+    };
+
     pub const CONNECTION: Notice = Notice {
         push_flag: "request",
         apns_kind: "connection_request",

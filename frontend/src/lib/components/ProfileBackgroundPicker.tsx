@@ -25,7 +25,7 @@ interface Props {
 
 /** The wording of one background kind (translated when called). */
 export const BACKGROUND_COPY = (kind: BackgroundKind) => kind === "private"
-  ? { title: t("profile.backgroundTitlePrivate"), audience: t("profile.audiencePrivate"), note: t("profile.photoNotePrivate"),
+  ? { title: t("profile.backgroundTitlePrivate"), audience: t("profile.audiencePrivate"), note: t("profile.backgroundNotePrivate"),
     alt: t("profile.backgroundAltPrivate"), crop: t("profile.cropPrivateBackground"), choose: t("profile.a11yChoosePrivateBackground"),
     reposition: t("profile.a11yRepositionPrivateBackground"), remove: t("profile.a11yRemovePrivateBackground") }
   : { title: t("profile.backgroundTitlePublic"), audience: t("profile.audiencePublic"), note: t("profile.photoNotePublic"),

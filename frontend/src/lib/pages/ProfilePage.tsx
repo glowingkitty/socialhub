@@ -87,8 +87,8 @@ import { ContactImportFlow } from "./SignalImportPage";
 import ProfileInterestsStep from "#lib/components/ProfileInterestsStep";
 import { ownInterests, ownMatchKeys, splitInterests, visibleInterests, type OwnInterest } from "#lib/interests";
 import ProfileNamesForm from "#lib/components/ProfileNamesForm";
-import VerifyProfileCard from "#lib/components/VerifyProfileCard";
-import { hideVerifyCard, openVerification, refreshVerification, replacedPicture, restorePreviousPicture, showVerifyCard, verification } from "#lib/verification/state";
+import PhotoConfirmation from "#lib/components/PhotoConfirmation";
+import type { PhotoConfirmation as Confirmation } from "#lib/backend/types";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
@@ -168,10 +168,6 @@ export default function ProfilePage({
   const guestAccount = useGuestAccount();
   // This profile was opened through its owner's profile link (with the code).
   const viaLink = !!linkFor(personId);
-  // Own profile: the verification state for the recommendation card and the badge.
-  useEffect(() => {
-    if (personId === "me") void refreshVerification();
-  }, [personId]);
   const metHere = useRef<HTMLElement>(null);
   const scrollToMet = useRef(false);
   const pictureOrigin = useRef<HTMLElement | null>(null);
@@ -207,6 +203,17 @@ export default function ProfilePage({
   const connectedView = !publicProfile && !guestSample && relationOf(person) !== "other";
   // Someone else's profile (Block and Report); a guest gets the guest card instead of the tabs.
   const otherPerson = !own && !contact && !guestSample && !person.dummy;
+  const profileImages = backend().profileImages;
+  const [photoConfirmation, setPhotoConfirmation] = useState<{ person: string; value: Confirmation | null }>();
+  const shownConfirmation = photoConfirmation?.person === personId && !publicProfile ? photoConfirmation.value : null;
+  useEffect(() => {
+    if (publicProfile || contact || guestSample || (!own && !personId.startsWith("acct:"))) return;
+    let active = true;
+    void profileImages?.confirmation?.(personId).then(value => {
+      if (active) setPhotoConfirmation({ person: personId, value });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [profileImages, personId, publicProfile, contact, guestSample, own, displayPerson.avatar]);
   const guestPerson = otherPerson && !!person.guest;
   const blocked = otherPerson && isBlocked(person.id);
   const safetyActions = otherPerson ? (
@@ -535,6 +542,18 @@ export default function ProfilePage({
           person={contact ? undefined : displayPerson}
           contact={contact}
           own={own && !publicProfile && !contact}
+          photoConfirmed={shownConfirmation?.state === "verified"}
+          photoConfirmation={shownConfirmation ? <PhotoConfirmation
+            key={shownConfirmation.prompt ?? personId}
+            confirmation={shownConfirmation}
+            own={own}
+            onUpdate={own && ownMediaEditable ? () => { state.mediaSheet = "picture"; } : undefined}
+            onAnswer={profileImages?.confirmPhoto ? async (check, yes) => {
+              await profileImages.confirmPhoto?.(personId, check, yes);
+              const value = await profileImages.confirmation?.(personId).catch(() => null);
+              setPhotoConfirmation({ person: personId, value: value ?? null });
+            } : undefined}
+          /> : null}
           pending={requestSent}
           pendingMessage={social.messageOutgoing.some((request) => request.personId === person.id && request.state === "pending")}
           hideMeet={!!guestAccount || !!displayPerson.publicDirectory || guestPerson}
@@ -624,27 +643,6 @@ export default function ProfilePage({
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}
         </p>
-        {own && !publicProfile && !contact && !guestSample && showVerifyCard() ? (
-          <div className="sc-profilepage page-content narrow verify-card-wrap">
-            <VerifyProfileCard
-              expired={verification.status?.state === "expired"}
-              replaced={replacedPicture()}
-              canRestore={!!verification.status?.previous && !!backend().verification?.restorePrevious}
-              restoring={verification.restoring}
-              onRestore={() => {
-                void restorePreviousPicture().then(
-                  (s) => s && notify(s.state === "verified" ? t("profile.pictureRestoredVerified") : t("profile.pictureRestored")),
-                  () => notify(t("profile.pictureRestoreFailed")),
-                );
-              }}
-              onVerify={openVerification}
-              onHide={() => {
-                hideVerifyCard();
-                notify(t("profile.verifyLater"));
-              }}
-            />
-          </div>
-        ) : null}
         <div
           className={["sc-profilepage", "page-content narrow", !contact && state.tab === "Posts" && "profile-posts-tab"]
             .filter(Boolean)

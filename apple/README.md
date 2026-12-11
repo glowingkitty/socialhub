@@ -208,6 +208,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Localization: `LocalizationTests` checks supported-language selection and fallback.
   `LocalizationUITests` checks manual German selection, the matching
   `settings-language-german` web reference state, and persistence after relaunch.
+- Private profile photos. `ProfilePhotoConfirmationTests` checks the native licence allowlist and
+  keeps peer status independent of Apple attestation. The browser references are
+  `profile-photo-question`, `profile-photo-owner-not-confirmed` and `profile-photo-owner-attested`.
+  `PhotoConfirmationUITests` exercises the question and captures these three states.
+  A signed supported build is required to exercise Apple's App Attest grant. Simulator and older
+  macOS builds show an unverified local check.
 - Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). Added the Buffer account decoder and Spotlight route tests to the kit. Added the iOS settings and Buffer audience XCUITests, with named states `buffer-multi-account`, `buffer-multi-audience`, `crosspost-direct-settings`, `crosspost-direct-audience` and `spotlight-off`. Buffer reference images were captured from the matching web previews for iPhone, iPad and Mac sizes. The Foundation kit compiled on Linux. Simulator screenshots and Spotlight discovery, open and removal remain unverified.
 
 - Native read aloud. `ReadAloudTests` covers the unread boundary, expired text and long messages.
