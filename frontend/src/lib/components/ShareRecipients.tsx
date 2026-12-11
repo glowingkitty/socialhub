@@ -15,6 +15,7 @@ export default function ShareRecipients({ chats, link }: { chats: Conversation[]
   async function send() {
     if (busy || !recipients.length) return;
     setBusy(true);
+    setStatus("");
     const live = backend().chats;
     const results = await Promise.allSettled(recipients.map(async (chat) => {
       if (live) await live.send(chat.id, link);

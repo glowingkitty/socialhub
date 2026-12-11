@@ -96,7 +96,7 @@ export default function PostCard(props: Props) {
   const posts = backend().posts;
   // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
   const dummy = !!props.dummy || !!post.dummy;
-  const canManage = !shared && !dummy && !!(own ? posts.remove : posts.report);
+  const canManage = !shared && !props.guestPublic && !dummy && !!(own ? posts.remove : posts.report);
   const shareable = !dummy && (!post.status || post.status === "published");
   async function togglePaid() {
     const next = !post.paidPartnership;
@@ -361,7 +361,7 @@ export default function PostCard(props: Props) {
             aria-pressed={post.liked}
             data-post-action="like"
             onClick={like}
-            disabled={guest || liking}
+            disabled={guest || props.guestPublic || liking}
             className={["icon-action", post.liked ? "liked" : ""]
               .filter(Boolean)
               .join(" ")}

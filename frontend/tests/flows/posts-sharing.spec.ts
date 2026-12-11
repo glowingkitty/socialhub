@@ -194,3 +194,23 @@ test('a public quote opens the composer with the original reference', async ({ p
   const own = await openLatestOwnPost(page);
   await expect(own.getByRole('link', { name: 'Open original' })).toHaveAttribute('href', link);
 });
+
+test('profile Events lists joined events and excludes nearby catalog events', async ({ page }) => {
+  await page.goto('/?panel=profile%3Ame#people');
+  const profile = page.getByRole('region', { name: 'Profile details' });
+  await profile.getByRole('tab', { name: 'Events', exact: true }).click();
+  const events = profile.getByRole('region', { name: 'Profile events' });
+  await expect(events.getByText('Sunday Drawing Circle', { exact: true })).toBeVisible();
+  await expect(events.getByText('Neurodivergent Crafting Night', { exact: true })).toHaveCount(0);
+});
+
+for (const [kind, id] of [['event', 'crafting'], ['space', 'xhain']] as const) {
+  test(`sharing someone else’s ${kind} offers recent chats and repost or quote`, async ({ page }) => {
+    await page.goto(`/?panel=${kind}%3A${id}#${kind}s`);
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    const sharing = page.getByRole('dialog', { name: `Share ${kind}` });
+    await expect(sharing.getByRole('button', { name: 'Friday Makers, group' })).toBeVisible();
+    await expect(sharing.getByRole('button', { name: 'Repost' })).toBeEnabled();
+    await expect(sharing.getByRole('button', { name: 'Quote' })).toBeEnabled();
+  });
+}
