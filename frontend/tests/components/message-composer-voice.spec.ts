@@ -32,7 +32,7 @@ test('voice controls fit the bare composer and can be used from the keyboard', a
 });
 
 test.describe('touch', () => {
-  test.use({ hasTouch: true });
+  test.use({ hasTouch: true, isMobile: true });
 
   test('tapping the mic leaves recording active until the user taps Send', async ({ page }) => {
     await openComposer(page);

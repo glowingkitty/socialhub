@@ -1,7 +1,7 @@
 import { recordHandsFree } from "./voice-hold.mjs";
 
-export default async function steps(page, { caption, checkpoint, armAudio }) {
-  await page.addInitScript(() => {
+export default async function steps(page, { caption, checkpoint, armAudio, device }) {
+  await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       const context = new AudioContext();
       const tone = context.createOscillator();
@@ -14,7 +14,6 @@ export default async function steps(page, { caption, checkpoint, armAudio }) {
       return output.stream;
     };
   });
-  await page.reload();
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
   const button = (name) => page.getByRole("button", { name, exact: true });
   const dismiss = button("Not now");
@@ -22,7 +21,8 @@ export default async function steps(page, { caption, checkpoint, armAudio }) {
   const mic = button("Record a voice message");
   await mic.waitFor();
   await checkpoint("ready");
-  await mic.click();
+  if (device === "phone") await mic.tap();
+  else await mic.click();
   await page.getByText("Tap to record, hold to talk").waitFor();
   caption("Tap the mic once to record hands-free.");
   await checkpoint("tap-hint");
