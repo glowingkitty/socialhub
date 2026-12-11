@@ -54,6 +54,17 @@ for a test run himself (remotely: `SOCIALHUB_APPLE_MAC_TESTS=1 scripts/apple-rem
    `compare/summary.md`). Update "Verification status" below and clear the tests from
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
 
+### Simulator devices on the SSD (build Mac, 11 Dec 2026)
+
+The build Mac keeps its simulator devices in an APFS disk image on the external data SSD, mounted
+at `~/Library/Developer/CoreSimulator/DevicesVolume` (`Devices` links to it) by the login agent
+`dev.socialhub.simulator-volume`. A plain folder on the SSD does not work: macOS refuses the
+simulator service writes to an external drive, and that background service cannot be given Full
+Disk Access. While the image is not mounted, the mount folder is immutable and every build and test
+stops (`mac_check_xcode` runs `apple/scripts/mac-sim-volume.sh check`), so macOS never starts an
+empty device set on the internal disk. `apple/scripts/mac-sim-volume.sh status` shows the state;
+`mount` mounts it by hand.
+
 ### Landscape screenshots (simulator, build Mac)
 The landscape pass is a simulator check (owner rule, 5 Dec 2026: simulator only, under the Xcode
 lock; no real devices). From the dev server, after pushing:
