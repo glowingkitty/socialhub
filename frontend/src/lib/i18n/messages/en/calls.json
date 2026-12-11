@@ -127,5 +127,14 @@
   "endGuestMinutes": "Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account.",
   "detailOutgoing": "Outgoing · {time}",
   "detailIncoming": "Incoming · {time}",
-  "transcribeModelMissing": "Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready."
+  "transcribeModelMissing": "Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready.",
+  "a11ySharedScreenShort": "{name}’s shared screen, {percent, number} percent",
+  "videoCall": "Video call",
+  "a11yCallButtonHintTouch": "Tap for a voice call. Press and hold for a video call.",
+  "a11yNotAvailable": "Not available",
+  "a11yUnavailable": "Unavailable",
+  "a11yTranscribeExplainHint": "Explains why transcription is off on this device",
+  "a11yCollapseSection": "Collapses the section",
+  "a11yExpandSection": "Shows what was said",
+  "callKitFallbackTitle": "SocialHub call"
 }

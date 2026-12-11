@@ -79,8 +79,8 @@ struct CallTranscribeToggle: View {
         .accessibilityLabel(CallTranscribeText.toggleLabel(t, canTranscribe: call.canTranscribe))
         .accessibilityAddTraits(on || t.status == .asking ? [.isToggle, .isSelected] : [.isToggle])
         .accessibilityIdentifier("call-transcribe")
-        .accessibilityValue(on ? "On" : action == nil ? "Unavailable" : "Off")
-        .accessibilityHint(action == nil ? "Explains why transcription is off on this device" : "")
+        .accessibilityValue(on ? L10n.Common.on : action == nil ? L10n.Calls.a11yUnavailable : L10n.Common.off)
+        .accessibilityHint(action == nil ? L10n.Calls.a11yTranscribeExplainHint : "")
     }
     private func animate(_ on: Bool) {
         guard on, !reduced else { breathe = false; return }
@@ -97,7 +97,7 @@ struct CallTranscribeArea: View {
 
     var body: some View {
         if call.phase == .active, let t = call.transcribe {
-            let text = CallTranscribeText.status(t, me: call.me) { $0 == call.me ? "You" : call.title }
+            let text = CallTranscribeText.status(t, me: call.me) { $0 == call.me ? L10n.Calls.you : call.title }
             if t.status == .asked {
                 VStack(spacing: 6) {
                     Text(CallTranscribeText.prompt).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
@@ -174,9 +174,9 @@ struct CallTranscriptView: View {
                 } label: {
                     HStack(alignment: .firstTextBaseline) {
                         Image(systemName: open.contains(index) ? "chevron.down" : "chevron.right").font(.system(size: 11, weight: .semibold))
-                        Text("Section \(index + 1)").font(.lexend(14, .semibold))
+                        Text(L10n.Calls.transcriptSection(number: index + 1)).font(.lexend(14, .semibold))
                         Spacer(minLength: 12)
-                        Text("\(ChatMessages.clock(Date(timeIntervalSince1970: section.startedAt / 1000), timeZone: .current)) · \(CallText.historyDuration(section.seconds))")
+                        Text(sectionDetail(section))
                             .font(.lexend(12)).foregroundStyle(theme.muted)
                     }
                     .foregroundStyle(theme.ink)
@@ -185,11 +185,11 @@ struct CallTranscriptView: View {
                 }
                 .buttonStyle(.pressableFlat)
                 .accessibilityAddTraits(open.contains(index) ? [.isSelected] : [])
-                .accessibilityHint(open.contains(index) ? "Collapses the section" : "Shows what was said")
+                .accessibilityHint(open.contains(index) ? L10n.Calls.a11yCollapseSection : L10n.Calls.a11yExpandSection)
                 .accessibilityIdentifier("call-transcript-section")
                 if open.contains(index) {
                     if section.lines.isEmpty {
-                        Text("Nothing was said in this section.").font(.lexend(13)).foregroundStyle(theme.muted)
+                        Text(L10n.Calls.transcriptSectionEmpty).font(.lexend(13)).foregroundStyle(theme.muted)
                     } else {
                         ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in
                             (Text(speaker(line.speaker)).font(.lexend(14.5, .bold)) + Text("  " + line.text).font(.lexend(14.5)))
@@ -201,15 +201,19 @@ struct CallTranscriptView: View {
                 }
             }
             if transcript.truncated {
-                Text("The end of this transcript was too long to sync.").font(.lexend(12)).foregroundStyle(theme.muted)
+                Text(L10n.Calls.transcriptTruncated).font(.lexend(12)).foregroundStyle(theme.muted)
             }
         }
         .frame(minWidth: 220, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("call-transcript")
     }
+    private func sectionDetail(_ section: CallTranscriptSection) -> String {
+        let time = ChatMessages.clock(Date(timeIntervalSince1970: section.startedAt / 1000), timeZone: .current)
+        return L10n.Calls.transcriptSectionDetail(time: time, duration: CallText.historyDuration(section.seconds))
+    }
     private func speaker(_ id: String) -> String {
-        if id == "me" { return "You" }
+        if id == "me" { return L10n.Calls.you }
         return otherName ?? name(id)
     }
 }

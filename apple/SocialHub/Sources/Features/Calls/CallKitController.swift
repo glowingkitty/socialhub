@@ -177,7 +177,7 @@ extension CallKitController: PKPushRegistryDelegate {
             // Report at once (iOS requirement), then fetch and open the call's signals. The caller's
             // name comes from the preview sealed to this device, when it opens.
             let preview = info.sealed.flatMap(NotificationKeychain.open).flatMap { NotificationPreview(data: $0) }
-            let title = preview.map { $0.group ?? $0.from } ?? "SocialHub call"
+            let title = preview.map { $0.group ?? $0.from } ?? L10n.Calls.callKitFallbackTitle
             let placeholder = CallView(id: callId, chatId: payload.dictionaryPayload["k"] as? String ?? "",
                                        personId: "", title: title, incoming: true, phase: .incoming,
                                        media: info.video ? .video : .audio)

@@ -88,6 +88,35 @@
         }
       }
     },
+    "calls.a11yCallButtonHintTouch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap for a voice call. Press and hold for a video call."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippen für einen Sprachanruf. Gedrückt halten für einen Videoanruf."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca para una llamada de voz. Mantén pulsado para una videollamada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche pour un appel vocal. Maintiens appuyé pour un appel vidéo."
+          }
+        }
+      }
+    },
     "calls.a11yCallPerson": {
       "extractionState": "manual",
       "localizations": {
@@ -233,6 +262,35 @@
         }
       }
     },
+    "calls.a11yCollapseSection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapses the section"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klappt den Abschnitt zu"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrae la sección"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replie la partie"
+          }
+        }
+      }
+    },
     "calls.a11yDeclineFrom": {
       "extractionState": "manual",
       "localizations": {
@@ -291,6 +349,35 @@
         }
       }
     },
+    "calls.a11yExpandSection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows what was said"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt, was gesagt wurde"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra lo que se dijo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche ce qui a été dit"
+          }
+        }
+      }
+    },
     "calls.a11yMinimize": {
       "extractionState": "manual",
       "localizations": {
@@ -319,6 +406,36 @@
           }
         }
       }
+    },
+    "calls.a11yNotAvailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht verfügbar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No disponible"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponible"
+          }
+        }
+      },
+      "comment": "Accessibility value of the locked call button"
     },
     "calls.a11yOptions": {
       "extractionState": "manual",
@@ -582,6 +699,35 @@
         }
       }
     },
+    "calls.a11ySharedScreenShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@’s shared screen, %2$lld percent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geteilter Bildschirm von %1$@, %2$lld Prozent"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantalla compartida de %1$@, %2$lld por ciento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écran partagé de %1$@, %2$lld pour cent"
+          }
+        }
+      }
+    },
     "calls.a11yStopScreen": {
       "extractionState": "manual",
       "localizations": {
@@ -698,6 +844,35 @@
         }
       }
     },
+    "calls.a11yTranscribeExplainHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explains why transcription is off on this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erklärt, warum die Transkription auf diesem Gerät aus ist"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explica por qué la transcripción está desactivada en este dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explique pourquoi la transcription est désactivée sur cet appareil"
+          }
+        }
+      }
+    },
     "calls.a11yTranscribeUnavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -726,6 +901,36 @@
           }
         }
       }
+    },
+    "calls.a11yUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht verfügbar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No disponible"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponible"
+          }
+        }
+      },
+      "comment": "Accessibility value of the greyed-out Transcribe button"
     },
     "calls.a11yYourCamera": {
       "extractionState": "manual",
@@ -958,6 +1163,36 @@
           }
         }
       }
+    },
+    "calls.callKitFallbackTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub-Anruf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llamada de SocialHub"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appel SocialHub"
+          }
+        }
+      },
+      "comment": "Incoming call name in the system call screen before the caller’s name is known"
     },
     "calls.camera": {
       "extractionState": "manual",
@@ -3791,6 +4026,36 @@
           }
         }
       }
+    },
+    "calls.videoCall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videoanruf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videollamada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appel vidéo"
+          }
+        }
+      },
+      "comment": "Action: start a video call"
     },
     "calls.you": {
       "extractionState": "manual",

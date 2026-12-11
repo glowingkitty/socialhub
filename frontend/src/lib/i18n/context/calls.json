@@ -18,5 +18,9 @@
   "flip": "Short label: switches between the front and back camera.",
   "shareScreen": "Short label under the share-screen button (verb).",
   "transcriptSectionDetail": "A transcript section's start time and length.",
-  "detailOutgoing": "Under a call line in the chat: direction and the time of the call."
+  "detailOutgoing": "Under a call line in the chat: direction and the time of the call.",
+  "videoCall": "Action: start a video call",
+  "a11yNotAvailable": "Accessibility value of the locked call button",
+  "a11yUnavailable": "Accessibility value of the greyed-out Transcribe button",
+  "callKitFallbackTitle": "Incoming call name in the system call screen before the caller’s name is known"
 }

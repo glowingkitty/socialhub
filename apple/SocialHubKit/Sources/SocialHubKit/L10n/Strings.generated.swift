@@ -15,6 +15,8 @@ extension L10n {
         public static func a11yAcceptVideoFrom(name: String) -> String { L10n.format("calls.a11yAcceptVideoFrom", "Accept video call from %1$@", [L10n.Arg.string(name)]) }
         /// Tap for a voice call. Press and hold, or right-click, for a video call.
         public static var a11yCallButtonHint: String { L10n.string("calls.a11yCallButtonHint", "Tap for a voice call. Press and hold, or right-click, for a video call.") }
+        /// Tap for a voice call. Press and hold for a video call.
+        public static var a11yCallButtonHintTouch: String { L10n.string("calls.a11yCallButtonHintTouch", "Tap for a voice call. Press and hold for a video call.") }
         /// Call {name}
         public static func a11yCallPerson(name: String) -> String { L10n.format("calls.a11yCallPerson", "Call %1$@", [L10n.Arg.string(name)]) }
         /// Call with {name}
@@ -25,12 +27,18 @@ extension L10n {
         public static var a11yCameraOn: String { L10n.string("calls.a11yCameraOn", "Turn camera on") }
         /// Cancel the transcription request
         public static var a11yCancelTranscription: String { L10n.string("calls.a11yCancelTranscription", "Cancel the transcription request") }
+        /// Collapses the section
+        public static var a11yCollapseSection: String { L10n.string("calls.a11yCollapseSection", "Collapses the section") }
         /// Decline call from {name}
         public static func a11yDeclineFrom(name: String) -> String { L10n.format("calls.a11yDeclineFrom", "Decline call from %1$@", [L10n.Arg.string(name)]) }
         /// Decline transcription
         public static var a11yDeclineTranscription: String { L10n.string("calls.a11yDeclineTranscription", "Decline transcription") }
+        /// Shows what was said
+        public static var a11yExpandSection: String { L10n.string("calls.a11yExpandSection", "Shows what was said") }
         /// Minimise call
         public static var a11yMinimize: String { L10n.string("calls.a11yMinimize", "Minimise call") }
+        /// Not available
+        public static var a11yNotAvailable: String { L10n.string("calls.a11yNotAvailable", "Not available") }
         /// Call options
         public static var a11yOptions: String { L10n.string("calls.a11yOptions", "Call options") }
         /// Call with {name}, {status}. Open the chat
@@ -49,6 +57,8 @@ extension L10n {
         public static var a11yShareScreen: String { L10n.string("calls.a11yShareScreen", "Share your screen") }
         /// {name}’s shared screen, {percent, number} percent. Pinch or use the plus and minus buttons to zoom.
         public static func a11ySharedScreen(name: String, percent: Int) -> String { L10n.format("calls.a11ySharedScreen", "%1$@’s shared screen, %2$lld percent. Pinch or use the plus and minus buttons to zoom.", [L10n.Arg.string(name), L10n.Arg.int(percent)]) }
+        /// {name}’s shared screen, {percent, number} percent
+        public static func a11ySharedScreenShort(name: String, percent: Int) -> String { L10n.format("calls.a11ySharedScreenShort", "%1$@’s shared screen, %2$lld percent", [L10n.Arg.string(name), L10n.Arg.int(percent)]) }
         /// Stop sharing your screen
         public static var a11yStopScreen: String { L10n.string("calls.a11yStopScreen", "Stop sharing your screen") }
         /// Stop transcription
@@ -57,8 +67,12 @@ extension L10n {
         public static var a11ySwitchCamera: String { L10n.string("calls.a11ySwitchCamera", "Switch camera") }
         /// Transcribe this call
         public static var a11yTranscribeCall: String { L10n.string("calls.a11yTranscribeCall", "Transcribe this call") }
+        /// Explains why transcription is off on this device
+        public static var a11yTranscribeExplainHint: String { L10n.string("calls.a11yTranscribeExplainHint", "Explains why transcription is off on this device") }
         /// Transcribe, not available here
         public static var a11yTranscribeUnavailable: String { L10n.string("calls.a11yTranscribeUnavailable", "Transcribe, not available here") }
+        /// Unavailable
+        public static var a11yUnavailable: String { L10n.string("calls.a11yUnavailable", "Unavailable") }
         /// Your camera
         public static var a11yYourCamera: String { L10n.string("calls.a11yYourCamera", "Your camera") }
         /// Zoom
@@ -75,6 +89,8 @@ extension L10n {
         public static var answerWithoutVideo: String { L10n.string("calls.answerWithoutVideo", "Answer without video") }
         /// Voice call · hold for video
         public static var callButtonTitle: String { L10n.string("calls.callButtonTitle", "Voice call · hold for video") }
+        /// SocialHub call
+        public static var callKitFallbackTitle: String { L10n.string("calls.callKitFallbackTitle", "SocialHub call") }
         /// Camera
         public static var camera: String { L10n.string("calls.camera", "Camera") }
         /// SocialHub needs your camera for video. Allow it in your browser’s settings.
@@ -265,6 +281,8 @@ extension L10n {
         public static func verifyCompare(name: String) -> String { L10n.format("calls.verifyCompare", "Compare these with %1$@: if you both see the same four, nobody else can listen in.", [L10n.Arg.string(name)]) }
         /// Verify encryption
         public static var verifyEncryption: String { L10n.string("calls.verifyEncryption", "Verify encryption") }
+        /// Video call
+        public static var videoCall: String { L10n.string("calls.videoCall", "Video call") }
         /// You
         public static var you: String { L10n.string("calls.you", "You") }
     }

@@ -127,5 +127,14 @@
   "endGuestMinutes": "Gäste können bis zu 30 Minuten pro Tag telefonieren. Versuch es morgen wieder oder erstell ein kostenloses Konto.",
   "detailOutgoing": "Ausgehend · {time}",
   "detailIncoming": "Eingehend · {time}",
-  "transcribeModelMissing": "Die Transkription läuft offline auf diesem Gerät. Das Sprachmodell wird noch geladen; versuch es noch mal, sobald es bereit ist."
+  "transcribeModelMissing": "Die Transkription läuft offline auf diesem Gerät. Das Sprachmodell wird noch geladen; versuch es noch mal, sobald es bereit ist.",
+  "a11ySharedScreenShort": "Geteilter Bildschirm von {name}, {percent, number} Prozent",
+  "videoCall": "Videoanruf",
+  "a11yCallButtonHintTouch": "Tippen für einen Sprachanruf. Gedrückt halten für einen Videoanruf.",
+  "a11yNotAvailable": "Nicht verfügbar",
+  "a11yUnavailable": "Nicht verfügbar",
+  "a11yTranscribeExplainHint": "Erklärt, warum die Transkription auf diesem Gerät aus ist",
+  "a11yCollapseSection": "Klappt den Abschnitt zu",
+  "a11yExpandSection": "Zeigt, was gesagt wurde",
+  "callKitFallbackTitle": "SocialHub-Anruf"
 }

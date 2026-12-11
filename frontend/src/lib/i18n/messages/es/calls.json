@@ -127,5 +127,14 @@
   "endGuestMinutes": "Los invitados pueden hablar hasta 30 minutos al día. Inténtalo mañana o crea una cuenta gratis.",
   "detailOutgoing": "Saliente · {time}",
   "detailIncoming": "Entrante · {time}",
-  "transcribeModelMissing": "La transcripción funciona sin conexión en este dispositivo. El modelo de voz aún se está descargando; inténtalo de nuevo cuando esté listo."
+  "transcribeModelMissing": "La transcripción funciona sin conexión en este dispositivo. El modelo de voz aún se está descargando; inténtalo de nuevo cuando esté listo.",
+  "a11ySharedScreenShort": "Pantalla compartida de {name}, {percent, number} por ciento",
+  "videoCall": "Videollamada",
+  "a11yCallButtonHintTouch": "Toca para una llamada de voz. Mantén pulsado para una videollamada.",
+  "a11yNotAvailable": "No disponible",
+  "a11yUnavailable": "No disponible",
+  "a11yTranscribeExplainHint": "Explica por qué la transcripción está desactivada en este dispositivo",
+  "a11yCollapseSection": "Contrae la sección",
+  "a11yExpandSection": "Muestra lo que se dijo",
+  "callKitFallbackTitle": "Llamada de SocialHub"
 }

@@ -127,5 +127,14 @@
   "endGuestMinutes": "Les invités peuvent parler jusqu’à 30 minutes par jour. Réessaie demain ou crée un compte gratuit.",
   "detailOutgoing": "Sortant · {time}",
   "detailIncoming": "Entrant · {time}",
-  "transcribeModelMissing": "La transcription fonctionne hors ligne sur cet appareil. Le modèle vocal est encore en téléchargement ; réessaie une fois qu’il sera prêt."
+  "transcribeModelMissing": "La transcription fonctionne hors ligne sur cet appareil. Le modèle vocal est encore en téléchargement ; réessaie une fois qu’il sera prêt.",
+  "a11ySharedScreenShort": "Écran partagé de {name}, {percent, number} pour cent",
+  "videoCall": "Appel vidéo",
+  "a11yCallButtonHintTouch": "Touche pour un appel vocal. Maintiens appuyé pour un appel vidéo.",
+  "a11yNotAvailable": "Indisponible",
+  "a11yUnavailable": "Indisponible",
+  "a11yTranscribeExplainHint": "Explique pourquoi la transcription est désactivée sur cet appareil",
+  "a11yCollapseSection": "Replie la partie",
+  "a11yExpandSection": "Affiche ce qui a été dit",
+  "callKitFallbackTitle": "Appel SocialHub"
 }
