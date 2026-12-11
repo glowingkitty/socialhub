@@ -27,7 +27,7 @@ async function topBarUsable(page: Page) {
 for (const [name, url, crumbName] of [
   ['profile', '/?panel=profile:marco&person=marco#people', /people/i],
   ['event', '/?panel=event:crafting#events', /Events/],
-  ['space', '/?panel=space:xhain#spaces', /Spaces/],
+  ['space', '/?panel=space:xhain#spaces', /Communities/],
 ] as const) {
   test(`${name} detail: top bar stays visible; the breadcrumb sticks below it while scrolling`, async ({ page }) => {
     await mockPlaces(page);
@@ -149,7 +149,7 @@ test('events and spaces use real OSM maps: the mini map moves in place, a place 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // Spaces overview.
   await page.goto('/#spaces');
-  const spaces = page.getByRole('region', { name: 'Map of community spaces' }).first();
+  const spaces = page.getByRole('region', { name: 'Map of communities' }).first();
   await expect(spaces.locator('.leaflet-tile-loaded').first()).toBeVisible();
-  await expect(spaces.getByRole('button', { name: 'View xHain Hack & Makespace on spaces map' })).toBeVisible();
+  await expect(spaces.getByRole('button', { name: 'View xHain Hack & Makespace on communities map' })).toBeVisible();
 });

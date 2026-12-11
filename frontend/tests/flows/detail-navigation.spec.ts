@@ -22,7 +22,7 @@ async function tabBarUsable(page: Page) {
 const DETAILS: [string, string, (page: Page) => Promise<void>, string][] = [
   ['profile', '/#people', async (page) => { await page.getByRole('button', { name: /^View .*profile/ }).first().click(); }, 'People'],
   ['event', '/#events', async (page) => { await page.getByRole('button', { name: /^View / }).first().click(); }, 'Events'],
-  ['space', '/#spaces', async (page) => { await page.getByRole('button', { name: /^View / }).first().click(); }, 'Spaces'],
+  ['space', '/#spaces', async (page) => { await page.getByRole('button', { name: /^View / }).first().click(); }, 'Communities'],
   ['chat', '/#chats', async (page) => { await page.getByRole('button', { name: /^Open conversation with / }).first().click(); }, 'Chats'],
 ];
 

@@ -36,7 +36,7 @@ const SCREENS: [string, string][] = [
   ['People', '/#people'],
   ['Posts', '/#posts'],
   ['Events', '/#events'],
-  ['Spaces', '/#spaces'],
+  ['Communities', '/#spaces'],
   ['your profile, Posts tab', '/?panel=profile:me#posts'],
   ['another profile', '/?panel=profile:lena&person=lena#people'],
   ['event detail', '/?panel=event:crafting#events'],

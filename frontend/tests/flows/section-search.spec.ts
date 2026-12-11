@@ -82,7 +82,7 @@ test('Posts search highlights in cards and the viewer and retains the matching s
 
 for (const [section, query, expected, mapName] of [
   ['events', 'QUÍET CRAFT COLLECTIVE', 'Quiet Craft Collective', 'Map of events'],
-  ['spaces', 'COMMON GROUND CAFE', 'Common Ground Café', 'Map of community spaces'],
+  ['spaces', 'COMMON GROUND CAFE', 'Common Ground Café', 'Map of communities'],
 ] as const) {
   test(`${section} search highlights the matching card and filters its map pins`, async ({ page }) => {
     await mockPlaces(page);
@@ -148,7 +148,7 @@ test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async
 
 for (const [section, mapName] of [
   ['events', 'Map of events'],
-  ['spaces', 'Map of community spaces'],
+  ['spaces', 'Map of communities'],
 ] as const) {
   test(`${section} searches all gathering text, highlights the detail and clears with Escape`, async ({ page }) => {
     await mockPlaces(page);
@@ -199,7 +199,7 @@ for (const [section, mapName] of [
     await page.keyboard.press('Escape');
     await expect(page.locator('#context-pane')).toHaveCount(0);
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
-    await page.getByRole('link', { name: section === 'events' ? 'Events' : 'Spaces', exact: true }).click();
+    await page.getByRole('link', { name: section === 'events' ? 'Events' : 'Communities', exact: true }).click();
     await expect(controls.locator(':scope > .grid-fab')).toHaveCount(0);
   });
 }
