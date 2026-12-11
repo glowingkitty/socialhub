@@ -916,6 +916,8 @@ extension L10n {
         public static var blockedNote: String { L10n.string("requests.blockedNote", "They can’t message you, call you or send you a request, and they aren’t told that you blocked them.") }
         /// Blocked people
         public static var blockedTitle: String { L10n.string("requests.blockedTitle", "Blocked people") }
+        /// Community Guidelines
+        public static var communityGuidelines: String { L10n.string("requests.communityGuidelines", "Community Guidelines") }
         /// {name} hasn’t met you yet: your first message goes as a request (text only, up to {count} characters).
         public static func composerHint(name: String, count: String) -> String { L10n.format("requests.composerHint", "%1$@ hasn’t met you yet: your first message goes as a request (text only, up to %2$@ characters).", [L10n.Arg.string(name), L10n.Arg.string(count)]) }
         /// Message requests are text only
@@ -1022,6 +1024,8 @@ extension L10n {
         public static var mrUnreadable: String { L10n.string("requests.mrUnreadable", "This message couldn’t be opened on this device.") }
         /// {count, plural, one {# person says you’ve met} other {# people say you’ve met}}
         public static func pendingSaysMet(count: Int) -> String { L10n.plural("requests.pendingSaysMet", count: count, english: L10n.Forms(one: "%1$lld person says you’ve met", other: "%1$lld people say you’ve met"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Privacy Policy
+        public static var privacyPolicy: String { L10n.string("requests.privacyPolicy", "Privacy Policy") }
         /// Reject {name}
         public static func rejectLabel(name: String) -> String { L10n.format("requests.rejectLabel", "Reject %1$@", [L10n.Arg.string(name)]) }
         /// Reject
@@ -1034,6 +1038,68 @@ extension L10n {
         public static var rejectedNote: String { L10n.string("requests.rejectedNote", "They aren’t told. To them, the request still looks pending, and they can’t send another until you undo it.") }
         /// Rejected requests
         public static var rejectedTitle: String { L10n.string("requests.rejectedTitle", "Rejected requests") }
+        /// What is it about?
+        public static var removalAbout: String { L10n.string("requests.removalAbout", "What is it about?") }
+        /// A link to the post, profile or message, or where you saw it.
+        public static var removalAboutHint: String { L10n.string("requests.removalAboutHint", "A link to the post, profile or message, or where you saw it.") }
+        /// Send another request
+        public static var removalAnother: String { L10n.string("requests.removalAnother", "Send another request") }
+        /// ‹ Back to SocialHub
+        public static var removalBackToApp: String { L10n.string("requests.removalBackToApp", "‹ Back to SocialHub") }
+        /// If someone is in immediate danger, call the police first.
+        public static var removalDanger: String { L10n.string("requests.removalDanger", "If someone is in immediate danger, call the police first.") }
+        /// Your email
+        public static var removalEmail: String { L10n.string("requests.removalEmail", "Your email") }
+        /// We use it only to confirm we received your request and to answer you.
+        public static var removalEmailHint: String { L10n.string("requests.removalEmailHint", "We use it only to confirm we received your request and to answer you.") }
+        /// We also sent this confirmation to your email address.
+        public static var removalEmailed: String { L10n.string("requests.removalEmailed", "We also sent this confirmation to your email address.") }
+        /// Couldn’t send the request. Try again.
+        public static var removalFailed: String { L10n.string("requests.removalFailed", "Couldn’t send the request. Try again.") }
+        /// I believe in good faith that the information in this request is accurate and complete.
+        public static var removalGoodFaith: String { L10n.string("requests.removalGoodFaith", "I believe in good faith that the information in this request is accurate and complete.") }
+        /// Ask us to remove something on SocialHub: an intimate image of you, a threat to share one, a fake or AI image of you, an account pretending to be you or someone else, something that endangers a child, or other illegal content. You don’t need an account.
+        public static var removalIntro: String { L10n.string("requests.removalIntro", "Ask us to remove something on SocialHub: an intimate image of you, a threat to share one, a fake or AI image of you, an account pretending to be you or someone else, something that endangers a child, or other illegal content. You don’t need an account.") }
+        /// Enter a valid email address.
+        public static var removalInvalidEmail: String { L10n.string("requests.removalInvalidEmail", "Enter a valid email address.") }
+        /// Anyone can also use this form without an account at {address}.
+        public static func removalPublicNote(address: String) -> String { L10n.format("requests.removalPublicNote", "Anyone can also use this form without an account at %1$@.", [L10n.Arg.string(address)]) }
+        /// You sent many requests recently. Try again later.
+        public static var removalRateLimited: String { L10n.string("requests.removalRateLimited", "You sent many requests recently. Try again later.") }
+        /// Child safety
+        public static var removalReasonChild: String { L10n.string("requests.removalReasonChild", "Child safety") }
+        /// Fake or AI image of me
+        public static var removalReasonFake: String { L10n.string("requests.removalReasonFake", "Fake or AI image of me") }
+        /// Impersonation
+        public static var removalReasonImpersonation: String { L10n.string("requests.removalReasonImpersonation", "Impersonation") }
+        /// Intimate image shared without consent
+        public static var removalReasonIntimate: String { L10n.string("requests.removalReasonIntimate", "Intimate image shared without consent") }
+        /// Why should it be removed?
+        public static var removalReasonLegend: String { L10n.string("requests.removalReasonLegend", "Why should it be removed?") }
+        /// Other illegal content
+        public static var removalReasonOther: String { L10n.string("requests.removalReasonOther", "Other illegal content") }
+        /// Threatening to share intimate images (sextortion)
+        public static var removalReasonSextortion: String { L10n.string("requests.removalReasonSextortion", "Threatening to share intimate images (sextortion)") }
+        /// A person will review it and answer you by email.
+        public static var removalReceivedBody: String { L10n.string("requests.removalReceivedBody", "A person will review it and answer you by email.") }
+        /// We received your request
+        public static var removalReceivedTitle: String { L10n.string("requests.removalReceivedTitle", "We received your request") }
+        /// Reference: {id}
+        public static func removalReference(id: String) -> String { L10n.format("requests.removalReference", "Reference: %1$@", [L10n.Arg.string(id)]) }
+        /// Reference:
+        public static var removalReferenceLabel: String { L10n.string("requests.removalReferenceLabel", "Reference:") }
+        /// We keep your request for six months after our decision, then delete it.
+        public static var removalRetention: String { L10n.string("requests.removalRetention", "We keep your request for six months after our decision, then delete it.") }
+        /// Send request
+        public static var removalSend: String { L10n.string("requests.removalSend", "Send request") }
+        /// Sending…
+        public static var removalSending: String { L10n.string("requests.removalSending", "Sending…") }
+        /// Request removal of content
+        public static var removalSettingsLabel: String { L10n.string("requests.removalSettingsLabel", "Request removal of content") }
+        /// Explain why
+        public static var removalWhy: String { L10n.string("requests.removalWhy", "Explain why") }
+        /// What it shows and why it is illegal or harms you. Don’t attach the image.
+        public static var removalWhyHint: String { L10n.string("requests.removalWhyHint", "What it shows and why it is illegal or harms you. Don’t attach the image.") }
         /// Report
         public static var report: String { L10n.string("requests.report", "Report") }
         /// Thanks for reporting. A person will look at it.
@@ -1044,6 +1110,14 @@ extension L10n {
         public static func restored(name: String) -> String { L10n.format("requests.restored", "%1$@ is back in your requests in People.", [L10n.Arg.string(name)]) }
         /// Saved.
         public static var saved: String { L10n.string("requests.saved", "Saved.") }
+        /// This image may contain nudity.
+        public static var sensitiveBlurred: String { L10n.string("requests.sensitiveBlurred", "This image may contain nudity.") }
+        /// To blur nude images you receive, turn on Sensitive Content Warning in iPhone Settings > Privacy & Security.
+        public static var sensitiveNote: String { L10n.string("requests.sensitiveNote", "To blur nude images you receive, turn on Sensitive Content Warning in iPhone Settings > Privacy & Security.") }
+        /// To blur nude images you receive, turn on Sensitive Content Warning in System Settings > Privacy & Security.
+        public static var sensitiveNoteMac: String { L10n.string("requests.sensitiveNoteMac", "To blur nude images you receive, turn on Sensitive Content Warning in System Settings > Privacy & Security.") }
+        /// Show anyway
+        public static var sensitiveShowAnyway: String { L10n.string("requests.sensitiveShowAnyway", "Show anyway") }
         /// Couldn’t save the setting.
         public static var settingSaveFailed: String { L10n.string("requests.settingSaveFailed", "Couldn’t save the setting.") }
         /// Couldn’t load these settings.

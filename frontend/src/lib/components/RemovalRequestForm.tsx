@@ -10,6 +10,17 @@ import { useId, useState } from "react";
 import type { RemovalReason, RemovalReceipt, RemovalRequest } from "#lib/backend/types";
 import { REMOVAL_REASONS } from "#lib/report-reasons";
 import "./RemovalRequestForm.css";
+import { t, type MessageKey } from "#lib/i18n";
+
+/** Shown labels of `REMOVAL_REASONS` (report-reasons.ts keeps canonical English). */
+const REASON_TEXT: Record<RemovalReason, MessageKey> = {
+  intimate_image: "requests.removalReasonIntimate",
+  sextortion: "requests.removalReasonSextortion",
+  fake_image: "requests.removalReasonFake",
+  impersonation: "requests.removalReasonImpersonation",
+  child_safety: "requests.removalReasonChild",
+  illegal_content: "requests.removalReasonOther",
+};
 
 interface Props {
   submit: (request: RemovalRequest) => Promise<RemovalReceipt>;
@@ -17,24 +28,25 @@ interface Props {
   receipt?: RemovalReceipt;
 }
 
-export const GOOD_FAITH = "I believe in good faith that the information in this request is accurate and complete.";
+/** The statement of good faith (read when shown, in the UI language). */
+export const goodFaithText = () => t("requests.removalGoodFaith");
 
 function failure(error: unknown) {
   const message = String((error as Error)?.message ?? error);
-  if (/429|rate/.test(message)) return "You sent many requests recently. Try again later.";
-  if (/invalid_email/.test(message)) return "Enter a valid email address.";
-  return "Couldn’t send the request. Try again.";
+  if (/429|rate/.test(message)) return t("requests.removalRateLimited");
+  if (/invalid_email/.test(message)) return t("requests.removalInvalidEmail");
+  return t("requests.removalFailed");
 }
 
 /** The public page at /removal-request: no account, no sign-in, nothing else of the app. */
 export function RemovalRequestPage({ submit }: Pick<Props, "submit">) {
   return (
     <main className="removal-page" data-page="removal-request">
-      <nav className="legal-nav" aria-label="SocialHub">
-        <a href="/#people" className="legal-back">‹ Back to SocialHub</a>
-        <a href="/legal/guidelines">Community Guidelines</a>
+      <nav className="legal-nav" aria-label="SocialHub" /* i18n-ignore: brand */>
+        <a href="/#people" className="legal-back">{t("requests.removalBackToApp")}</a>
+        <a href="/legal/guidelines">{t("requests.communityGuidelines")}</a>
       </nav>
-      <h1>Request removal of content</h1>
+      <h1>{t("requests.removalSettingsLabel")}</h1>
       <RemovalRequestForm submit={submit} />
     </main>
   );
@@ -56,10 +68,10 @@ export default function RemovalRequestForm({ submit, receipt: initial }: Props) 
     return (
       <section className="removal-request" data-component="RemovalRequestForm" data-step="received">
         <div className="removal-receipt" role="status">
-          <h2>We received your request</h2>
-          <p>A person will review it and answer you by email.</p>
-          <p className="removal-reference">Reference: <span data-reference>{receipt.id}</span></p>
-          <p className="removal-hint">We also sent this confirmation to your email address.</p>
+          <h2>{t("requests.removalReceivedTitle")}</h2>
+          <p>{t("requests.removalReceivedBody")}</p>
+          <p className="removal-reference">{t("requests.removalReferenceLabel")} <span data-reference>{receipt.id}</span></p>
+          <p className="removal-hint">{t("requests.removalEmailed")}</p>
         </div>
         <button type="button" className="button" onClick={() => {
           setReceipt(null);
@@ -68,7 +80,7 @@ export default function RemovalRequestForm({ submit, receipt: initial }: Props) 
           setExplanation("");
           setGoodFaith(false);
           setError("");
-        }}>Send another request</button>
+        }}>{t("requests.removalAnother")}</button>
       </section>
     );
   }
@@ -87,47 +99,43 @@ export default function RemovalRequestForm({ submit, receipt: initial }: Props) 
         setSending(false);
       }
     }}>
-      <p className="removal-intro">
-        Ask us to remove something on SocialHub: an intimate image of you, a threat to share one, a fake or AI image
-        of you, an account pretending to be you or someone else, something that endangers a child, or other illegal
-        content. You don’t need an account.
-      </p>
-      <p className="removal-hint">If someone is in immediate danger, call the police first.</p>
+      <p className="removal-intro">{t("requests.removalIntro")}</p>
+      <p className="removal-hint">{t("requests.removalDanger")}</p>
       <label className="removal-field">
-        What is it about?
-        <span className="removal-hint" id={`${ids}-about`}>A link to the post, profile or message, or where you saw it.</span>
+        {t("requests.removalAbout")}
+        <span className="removal-hint" id={`${ids}-about`}>{t("requests.removalAboutHint")}</span>
         <textarea rows={2} maxLength={2000} value={about} aria-describedby={`${ids}-about`} onChange={(event) => setAbout(event.currentTarget.value)} />
       </label>
       <fieldset className="removal-reasons">
-        <legend>Why should it be removed?</legend>
-        {REMOVAL_REASONS.map(([value, label]) => (
+        <legend>{t("requests.removalReasonLegend")}</legend>
+        {REMOVAL_REASONS.map(([value]) => (
           <label key={value} className="removal-reason" data-reason={value}>
             <input type="radio" name={`${ids}-reason`} value={value} checked={reason === value} onChange={() => setReason(value)} />
-            {label}
+            {t(REASON_TEXT[value])}
           </label>
         ))}
       </fieldset>
       <label className="removal-field">
-        Explain why
-        <span className="removal-hint" id={`${ids}-why`}>What it shows and why it is illegal or harms you. Don’t attach the image.</span>
+        {t("requests.removalWhy")}
+        <span className="removal-hint" id={`${ids}-why`}>{t("requests.removalWhyHint")}</span>
         <textarea rows={4} maxLength={4000} value={explanation} aria-describedby={`${ids}-why`} onChange={(event) => setExplanation(event.currentTarget.value)} />
       </label>
       <label className="removal-field">
-        Your email
-        <span className="removal-hint" id={`${ids}-email`}>We use it only to confirm we received your request and to answer you.</span>
+        {t("requests.removalEmail")}
+        <span className="removal-hint" id={`${ids}-email`}>{t("requests.removalEmailHint")}</span>
         <input type="email" autoComplete="email" maxLength={254} value={email} aria-describedby={`${ids}-email`} onChange={(event) => setEmail(event.currentTarget.value)} />
       </label>
       <label className="removal-good-faith">
         <input type="checkbox" checked={goodFaith} onChange={(event) => setGoodFaith(event.currentTarget.checked)} />
-        {GOOD_FAITH}
+        {goodFaithText()}
       </label>
       <p className="removal-hint">
-        We keep your request for six months after our decision, then delete it.{" "}
-        <a href="/legal/privacy">Privacy Policy</a>
+        {t("requests.removalRetention")}{" "}
+        <a href="/legal/privacy">{t("requests.privacyPolicy")}</a>
       </p>
       {error ? <p className="removal-error" role="alert">{error}</p> : null}
       <div className="removal-actions">
-        <button type="submit" className="button primary" disabled={!ready || sending}>{sending ? "Sending…" : "Send request"}</button>
+        <button type="submit" className="button primary" disabled={!ready || sending}>{sending ? t("requests.removalSending") : t("requests.removalSend")}</button>
       </div>
     </form>
   );

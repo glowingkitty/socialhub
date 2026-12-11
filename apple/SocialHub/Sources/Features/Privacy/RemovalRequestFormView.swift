@@ -86,7 +86,7 @@ struct RemovalRequestFormView: View {
             emailField
             CheckRow(label: RemovalRequestCopy.goodFaith, round: false, selected: request.goodFaith) { request.goodFaith.toggle() }
                 .accessibilityIdentifier("removal-good-faith")
-            (Text(RemovalRequestCopy.retention + " ") + Text("Privacy Policy").underline())
+            (Text(RemovalRequestCopy.retention + " ") + Text(L10n.Requests.privacyPolicy).underline())
                 .font(.lexend(13.6)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .onTapGesture { model.guest.legalDoc = .privacy }
