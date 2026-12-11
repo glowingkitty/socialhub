@@ -1,5 +1,6 @@
 {
   "a11yRegion": "Mitteilungen",
+  "a11yStackCount": "{count, plural, one {# Benachrichtigung} other {# Benachrichtigungen}}",
   "a11yDismiss": "Mitteilung schließen",
   "a11yBannerOpen": "{kind}: {title}. Öffnen",
   "a11yBannerOpenBody": "{kind}: {title}. {body}. Öffnen",

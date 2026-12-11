@@ -1,3 +1,4 @@
+import { events, record } from "#lib/diagnostics/log";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
 import { applyPublicProfile, forgetDirectory, ownPublic, type DirectoryPage } from "../public-directory";
 import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
@@ -1712,12 +1713,18 @@ const socialSource = {
     if (session.phase !== "signed_in") return { incoming: [], outgoing: [] };
     return messageRequestList();
   },
+  claimAcceptanceNotice(id: string) {
+    return core<boolean>("connection_acceptance_notice_claim", { id });
+  },
+  async acceptanceNotices() {
+    const rows = await core<CoreRequest[]>("connection_acceptance_notices");
+    if (rows.length) await refreshConnections().catch(() => {});
+    return rows.map((row) => ({ ...requestView(row), automatic: row.direction === "incoming" }));
+  },
   async requests() {
     const rows = await core<CoreRequest[]>("connection_requests");
     const map = requestView;
-    const direct = (await core<CoreRequest[]>("connection_requests", { scanned: true })).map(map);
     return {
-      direct,
       incoming: rows.filter((row) => (row.direction ?? "incoming") === "incoming").map(map),
       outgoing: rows.filter((row) => row.direction === "outgoing").map(map),
     };
@@ -1791,7 +1798,6 @@ const socialSource = {
       avatar: chat.group ? groupAvatar(chat) : sender ? avatarSrc(sender) : undefined,
     };
   },
-  connected: (id: string) => !!demo.people.find((person) => person.id === id)?.connected,
 };
 
 /** Sign out and clear this browser completely: the device key, the journal, the local username,
@@ -1843,6 +1849,7 @@ export async function syncNow() {
     session.lastSync = new Date().toISOString();
     if (r.pulled || r.pushed || r.pending !== session.pending) await refreshContacts();
   } catch (error) {
+    record(events.sync, 1);
     session.error = String((error as Error).message ?? error);
   } finally {
     syncing = false;
@@ -3033,7 +3040,11 @@ async function initializeRealBackend() {
     return new Blob([buffer]);
   });
   worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module", name: "socialhub-core" });
-  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string }>) => {
+  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string; fields?: number[] }>) => {
+    if (event.data.event === "diagnostic-request") {
+      if (event.data.fields) record(events.request, ...event.data.fields);
+      return;
+    }
     if (event.data.event === "owner") return void (holdsLock = true);
     if (event.data.event === "passive") return becomePassive();
     const w = waiting.get(event.data.id);

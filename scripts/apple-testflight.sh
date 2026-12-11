@@ -317,15 +317,37 @@ settings=(DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic CURRENT
   SOCIALHUB_API_URL="$api_url")
 # Voz production key (docs/specs/voice-transcription.md): only when set; redacted from the logs.
 [[ -z "${DESERT_ANT_API_KEY:-}" ]] || settings+=(DESERT_ANT_API_KEY="$DESERT_ANT_API_KEY")
+packages="$HOME/Library/Developer/Xcode/DerivedData/SocialHub-TestFlight/SourcePackages"
+package_args=(-clonedSourcePackagesDirPath "$packages")
+prepare_onnxruntime() {
+  step="6. prepare iOS ONNX Runtime package"
+  run_logged packages 'error:|Resolved source packages' \
+    xcodebuild -resolvePackageDependencies -project apple/SocialHub.xcodeproj \
+    -scheme SocialHub_iOS "${package_args[@]}" || die "could not resolve iOS packages"
+  # The pinned 1.20.0 iOS binary targets iOS 13.0. Its framework plist omits that value,
+  # which App Store Connect requires even for the resource-only copy of a static framework.
+  # Fix the resolved copy before Xcode embeds and signs it.
+  local metadata
+  metadata="$(find "$packages/artifacts" -path '*/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/Info.plist' -print)"
+  [[ -f "$metadata" ]] || die "expected one resolved iOS ONNX Runtime framework"
+  if ! /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$metadata" >/dev/null 2>&1; then
+    local runtime_version
+    runtime_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$metadata")"
+    [[ "$runtime_version" == 1.20.0 ]] || die "review the minimum OS for ONNX Runtime $runtime_version"
+    /usr/libexec/PlistBuddy -c 'Add :MinimumOSVersion string 13.0' "$metadata"
+  fi
+}
 archive() { # $1 scheme, $2 destination, $3 archive name
   step="6. archive $1"
   run_logged "archive-$3" 'error:|\*\* ARCHIVE (SUCCEEDED|FAILED)' \
     xcodebuild archive -project apple/SocialHub.xcodeproj -scheme "$1" -configuration Release \
-    -destination "$2" -archivePath "$out/$3.xcarchive" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} "${settings[@]}" \
+    -destination "$2" -archivePath "$out/$3.xcarchive" "${package_args[@]}" \
+    -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} "${settings[@]}" \
     || true
   grep -q "ARCHIVE SUCCEEDED" "$log" || die "archive of $1 failed"
 }
 if (( ! resume )); then
+  (( ios )) && prepare_onnxruntime
   (( ios )) && archive SocialHub_iOS 'generic/platform=iOS' SocialHub-iOS
   (( mac )) && archive SocialHub_macOS 'generic/platform=macOS' SocialHub-macOS
   # Hang and crash reports need these long after the disk cleanup has removed the build folder.
@@ -367,6 +389,13 @@ check_info() { # $1 Info.plist, rest: required keys
 if (( ios )); then
   step="7. verify iOS app"; log=""
   app="$(app_in SocialHub-iOS)"; [[ -n "$app" ]] || die "no .app in the iOS archive"
+  onnx_framework="$app/Frameworks/onnxruntime.framework"
+  if [[ -d "$onnx_framework" ]]; then
+    minimum_os="$(plist "$onnx_framework/Info.plist" MinimumOSVersion)" \
+      || die "embedded ONNX Runtime framework lacks MinimumOSVersion"
+    [[ -n "$minimum_os" ]] || die "embedded ONNX Runtime framework has an empty MinimumOSVersion"
+    say "iOS: embedded ONNX Runtime minimum OS is $minimum_os"
+  fi
   entitlements "$app" "$out/ios-entitlements.plist"
   nfc_key=com.apple.developer.nfc.readersession.formats
   formats="$(plist "$out/ios-entitlements.plist" "$nfc_key")" \

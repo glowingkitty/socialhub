@@ -20,6 +20,7 @@ mod contact_discovery;
 pub mod crosspost;
 pub mod csam;
 mod csam_video;
+pub mod diagnostic_reports;
 pub mod directory;
 pub mod error;
 pub mod gatherings;
@@ -92,6 +93,7 @@ pub fn app(state: AppState) -> Router {
         .merge(connection_codes::router())
         .merge(invite_links::router())
         .merge(directory::router())
+        .merge(diagnostic_reports::router())
         .merge(contact_discovery::router())
         .merge(contact_buckets::router())
         .merge(profile_links::router())

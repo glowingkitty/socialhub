@@ -15,10 +15,10 @@ export interface Banner {
   /** Where tapping the banner leads. */
   href?: string;
   onOpen?: () => void;
+  /** Account-wide receipt, claimed only when the banner reaches the front. */
+  claim?: () => Promise<boolean>;
 }
 
-/** At most this many banners show at once; older ones leave first. */
-export const MAX_BANNERS = 3;
 /** Visible time before a banner leaves by itself (paused while hovered, touched or focused). */
 export const BANNER_MS = 5000;
 
@@ -28,7 +28,7 @@ let next = 1;
 export function pushBanner(banner: Omit<Banner, "id"> & { id?: string }) {
   const id = banner.id ?? `banner-${next++}`;
   if (banners.list.some((entry) => entry.id === id)) return id;
-  banners.list = [...banners.list, { ...banner, id }].slice(-MAX_BANNERS);
+  banners.list = [...banners.list, { ...banner, id }];
   return id;
 }
 export function dismissBanner(id: string) {

@@ -42,6 +42,12 @@ On iPhone, iPad and Mac, this data stays inside the app, encrypted, and is not i
 
 As a guest, your device holds the only copy of your contacts. If you clear your browser's data, remove the app, sign out, or restore your phone from a backup, they are gone and we cannot bring them back. Create an account to keep them in sync.
 
+## Problem reports
+
+The app keeps recent technical logs on this device for 30 minutes by default. In Settings → Privacy and security → Diagnostics you can change the retention, view the logs, delete them or turn collection off. The logs hold app and connection information, error and call states, and storage counts and sizes. They exclude your communications, file contents and names, contacts, keys and credentials.
+
+If you choose Report a problem, you can review the description you wrote, a screenshot you chose to attach and recent device logs. On Apple devices you can also choose whether to include a crash summary. The app sends this information when you select Send report. We encrypt the report at rest, keep it for up to 90 days and use it to investigate the problem. Authorized support operators can read it. A private notification announces that a report arrived without sharing its contents.
+
 ## What our server keeps
 
 ### For everyone

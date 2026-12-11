@@ -1,3 +1,4 @@
+import { events, record as recordDiagnostic } from "#lib/diagnostics/log";
 /**
  * Calls for accounts (docs/specs/calls.md): WebRTC peer to peer (or through the TURN relay)
  * with every audio and video frame encrypted end to end in `frame-worker.ts`.
@@ -269,7 +270,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       level: 0, keysFor: new Set(), recorded: true, startedRecorded: false, ...extra,
     };
   }
+  const phases = ["calling", "ringing", "incoming", "connecting", "active", "ended"];
   function show(s: Session) {
+    recordDiagnostic(events.call, 1, phases.indexOf(s.view.phase) + 1);
     session = s;
     calls.current = s.view;
     calls.minimized = false;
@@ -277,6 +280,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   /** Put the current view's changes on screen (the store tracks the object it was given). */
   function update(change: Partial<CallView>) {
     if (!session) return;
+    if (change.phase && change.phase !== session.view.phase) recordDiagnostic(events.call, 1, phases.indexOf(change.phase) + 1);
     Object.assign(session.view, change);
     if (calls.current?.id === session.view.id) Object.assign(calls.current, change);
   }
@@ -317,6 +321,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     });
     let type: string | undefined;
     report.forEach((e) => { if (pair && e.id === pair.localCandidateId) type = e.candidateType; });
+    if (pair) recordDiagnostic(events.rtc, Math.round((pair.currentRoundTripTime ?? 0) * 1000),
+      pair.bytesSent ?? 0, pair.bytesReceived ?? 0, ["host", "srflx", "prflx", "relay"].indexOf(type ?? "") + 1);
     return { pair, type };
   }
   async function relayed(s: Session) {
@@ -377,9 +383,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   function startAdapting(s: Session) {
     if (s.adaptTimer) clearInterval(s.adaptTimer);
     s.adaptTimer = setInterval(async () => {
-      if (session !== s || s.view.phase !== "active" || (!s.camera && !s.screen)) return;
+      if (session !== s || s.view.phase !== "active") return;
       const found = await selectedPair(s);
-      await adaptTo(s, bandwidthLevel(found?.pair?.availableOutgoingBitrate));
+      if (s.camera || s.screen) await adaptTo(s, bandwidthLevel(found?.pair?.availableOutgoingBitrate));
     }, 4000);
   }
 
@@ -443,7 +449,10 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         update({ streams: { ...s.view.streams, camera: new MediaStream([event.track]) } });
       }
     };
+    pc.onsignalingstatechange = () => recordDiagnostic(events.call, 2, ["stable", "have-local-offer", "have-remote-offer", "have-local-pranswer", "have-remote-pranswer", "closed"].indexOf(pc.signalingState) + 1);
+    pc.oniceconnectionstatechange = () => recordDiagnostic(events.call, 3, ["new", "checking", "connected", "completed", "disconnected", "failed", "closed"].indexOf(pc.iceConnectionState) + 1);
     pc.onconnectionstatechange = () => {
+      recordDiagnostic(events.call, 4, ["new", "connecting", "connected", "disconnected", "failed", "closed"].indexOf(pc.connectionState) + 1);
       if (session !== s) return;
       if (pc.connectionState === "connected") {
         if (s.disconnectTimer) clearTimeout(s.disconnectTimer);

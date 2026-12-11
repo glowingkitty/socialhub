@@ -1,3 +1,4 @@
+import { events, record as recordDiagnostic } from "#lib/diagnostics/log";
 import { t } from "#lib/i18n";
 /**
  * Group calls for accounts (docs/specs/calls.md "Group calls"): a peer-to-peer **mesh**. Every
@@ -288,7 +289,10 @@ export function createGroupCalls(deps: GroupDeps) {
         render(s);
       }
     };
+    pc.onsignalingstatechange = () => recordDiagnostic(events.call, 2, ["stable", "have-local-offer", "have-remote-offer", "have-local-pranswer", "have-remote-pranswer", "closed"].indexOf(pc.signalingState) + 1);
+    pc.oniceconnectionstatechange = () => recordDiagnostic(events.call, 3, ["new", "checking", "connected", "completed", "disconnected", "failed", "closed"].indexOf(pc.iceConnectionState) + 1);
     pc.onconnectionstatechange = () => {
+      recordDiagnostic(events.call, 4, ["new", "connecting", "connected", "disconnected", "failed", "closed"].indexOf(pc.connectionState) + 1);
       if (session !== s || s.peers.get(p.id) !== p) return;
       const state = pc.connectionState;
       if (state === "connected") {

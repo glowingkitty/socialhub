@@ -99,15 +99,16 @@ final class LocalProfileTests: XCTestCase {
         XCTAssertFalse(UsernameCheck.fixture("x", taken: taken).valid)
     }
 
-    func testBannerQueueKeepsThreeAndIgnoresDuplicates() {
+    func testBannerQueuePreservesArrivalOrderAndIgnoresDuplicates() {
         var queue = BannerQueue()
         for name in ["river_jo", "mika_42", "sam", "ada"] {
             queue.push(.request(PendingRequest(id: name, personId: "acct:\(name)", name: name)))
         }
-        XCTAssertEqual(queue.list.map(\.id), ["request-mika_42", "request-sam", "request-ada"])
+        XCTAssertEqual(queue.list.map(\.id), ["request-river_jo", "request-mika_42", "request-sam", "request-ada"])
         XCTAssertFalse(queue.push(.request(PendingRequest(id: "sam", personId: "acct:sam", name: "sam"))))
-        queue.dismiss("request-sam")
-        XCTAssertEqual(queue.list.count, 2)
+        queue.dismiss("request-river_jo")
+        XCTAssertEqual(queue.list.first?.id, "request-mika_42")
+        XCTAssertEqual(queue.list.count, 3)
         XCTAssertEqual(InAppBanner.accepted(id: "1", name: "sam", personId: "acct:sam").spokenLabel,
                        "Connection accepted: sam accepted your request. You can chat now")
         XCTAssertEqual(InAppBanner.message(id: "1", sender: "mika_42", text: "", conversationId: "c").body, "Sent a message")

@@ -80,7 +80,21 @@ const latestOwnRowMeasure = [latestOwnHeading, ".latest-own-row", ".latest-own-a
 const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-own-post-open] article.post-card" };
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
+const openDiagnosticsSettings = { click: 'button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible' };
+const openReportProblem = { click: '[data-settings-group="report-problem"]' };
+const describeProblem = { fill: '.diagnostics textarea', value: "Synthetic call connected without audio." };
 export const STATES = [
+  { id: "diagnostics-report", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics"], steps: [openDiagnosticsSettings, openReportProblem] },
+  { id: "diagnostics-review", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics", ".diagnostic-entries"],
+    steps: [openDiagnosticsSettings, openReportProblem, describeProblem, { click: 'role=button[name="Review report"]', waitFor: 'role=button[name="Send report"]' }] },
+  { id: "diagnostics-received", path: "/dev/preview/Diagnostics", query: { chrome: "0" },
+    devices: composerDevices, explicit: true, measure: [".diagnostics"], steps: [
+      describeProblem, { click: 'role=button[name="Review report"]' },
+      { click: 'role=button[name="Send report"]', waitFor: 'role=status' },
+    ] },
+  { id: "diagnostics-privacy", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics"], steps: [
+    openDiagnosticsSettings, { click: '[data-settings-group="privacy"]' }, { click: 'role=button[name="Diagnostics"]' },
+  ] },
   { id: "post-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "post" }, measure: [".message-schedule", ".message-schedule input"] },
   { id: "message-schedule-list", path: "/dev/preview/MessageSchedule", query: { chrome: "0" }, measure: [".message-schedule", ".message-schedule-actions"] },
   { id: "message-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "date" }, measure: [".message-schedule", ".message-schedule input"] },
@@ -849,6 +863,8 @@ STATES.push(
     click: ".header-right .share", measure: [".qr-card", ".invite-pill", ".invite-reset", ".portrait-wrap", 'h1[data-component="ShareProfile"]', ".pending-circle-button"] },
   { id: "guest-banner", path: "/dev/preview/NotificationBanner", query: { chrome: "0", variant: "request" },
     devices: guestSocialDevices, explicit: true, measure: [".notification-stack", ".notification-banner", ".notification-text", ".notification-close"] },
+  { id: "guest-banner-stack", path: "/dev/preview/NotificationBanner", query: { chrome: "0", variant: "stack" },
+    devices: guestSocialDevices, explicit: true, measure: [".notification-banner", ".notification-peek", ".notification-count"] },
   { id: "legal-terms", path: "/legal/terms", devices: guestSocialDevices, explicit: true,
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
 );

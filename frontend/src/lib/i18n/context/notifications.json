@@ -4,6 +4,7 @@
   "kindModeration": "Small label above an in-app banner about your hidden post or comment.",
   "a11yBannerOpen": "Screen reader label of an in-app banner; {kind} is the banner kind (e.g. “Connection request”), {title} its title. “Open” is the action.",
   "a11yBannerOpenBody": "Like a11yBannerOpen, with the banner's second line {body}.",
+  "a11yStackCount": "Accessible label for the small count of all queued in-app banners",
   "askNotNow": "Dismisses the card asking to turn on notifications.",
   "askBannerTurnOn": "Short button on the “notifications are off” banner in the chat list.",
   "typesHeading": "Heading above the switches; each switch label completes the sentence (“Notify me about … New messages”).",

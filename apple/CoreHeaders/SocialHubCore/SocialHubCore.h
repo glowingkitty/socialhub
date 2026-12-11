@@ -10,6 +10,7 @@
 typedef struct SHCore SHCore;
 
 SHCore *sh_core_new(const char *api_url);
+void sh_core_diagnostic_requests(void (*callback)(uint16_t endpoint, uint16_t status, uint64_t milliseconds));
 // watchOS HTTPS adapter. Complete once before returning, while all buffers are valid.
 typedef void (*SHNetworkComplete)(void *context, uint16_t status, bool json, const uint8_t *bytes, size_t count);
 typedef void (*SHNetworkRequest)(const char *method, const char *url, const char *headers_json,
