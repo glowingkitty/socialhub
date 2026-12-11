@@ -2,6 +2,15 @@ import { expect, test } from '@playwright/test';
 import { preview } from '../helpers';
 
 test('bare composer has keyboard-operable icon controls and expands smoothly', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_success, failure) => failure?.({
+      code: 1,
+      message: 'Permission denied',
+      PERMISSION_DENIED: 1,
+      POSITION_UNAVAILABLE: 2,
+      TIMEOUT: 3,
+    });
+  });
   await page.goto('/dev/preview/PostComposer?chrome=0');
   const form = page.getByRole('form', { name: 'Create a post' });
   const text = form.getByRole('textbox', { name: 'Your post' });
