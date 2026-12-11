@@ -128,7 +128,12 @@ pub(crate) fn seal_public_drawings(
     author: &Value,
     post: &str,
 ) -> Result<()> {
-    for item in body["media"].as_array_mut().into_iter().flatten() {
+    for item in body
+        .get_mut("media")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
         let Some(fields) = item.as_object_mut() else {
             continue;
         };
@@ -155,7 +160,12 @@ pub(crate) fn open_public_drawings(
     author: &Value,
     post: &str,
 ) {
-    for item in body["media"].as_array_mut().into_iter().flatten() {
+    for item in body
+        .get_mut("media")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
         let Some(fields) = item.as_object_mut() else {
             continue;
         };
