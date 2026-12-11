@@ -251,7 +251,7 @@ public enum Crosspost {
 
     /// "Mastodon · reminder in the Buffer app", "Pinterest · not supported yet".
     public static func channelDetail(_ channel: BufferChannel) -> String {
-        var text = channelNetwork(channel)
+        var parts = [channelNetwork(channel)]
         if !channel.usable {
             parts.append(!channel.supported ? L10n.Crosspost.detailUnsupported
                 : channel.disconnected ? L10n.Crosspost.detailDisconnected : L10n.Crosspost.detailLocked)
