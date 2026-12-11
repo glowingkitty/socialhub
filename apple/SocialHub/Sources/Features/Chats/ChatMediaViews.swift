@@ -95,6 +95,7 @@ struct ChatMediaTile: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Environment(AppModel.self) private var model
+    @AppStorage("blockStrangerNudes") private var protectStrangers = true
     let chat: Conversation
     let message: Message
     let index: Int
@@ -110,6 +111,8 @@ struct ChatMediaTile: View {
     @State private var state = "loading"
 
     private var item: ChatMedia? { message.media?[safe: index] }
+
+    private var blocksNudity: Bool { protectStrangers && model.isStrangerPhoto(message, index: index) }
 
     private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
     private var cache: ChatMediaCache { ChatMediaCache.shared }
@@ -141,8 +144,9 @@ struct ChatMediaTile: View {
                     // Sensitive Content Warning (system setting): received photos from people who
                     // aren't close friends are checked on this device and blurred with "Show anyway".
                     .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
-                                         check: item?.kind == .image && model.checksImages(from: message.authorId),
+                                         check: item?.kind == .image && !blocksNudity && model.checksImages(from: message.authorId),
                                          image: thumb, compact: true)
+                    .strangerPhotoGuard(key: itemKey, enabled: blocksNudity, image: thumb)
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { tileSize = $0 }
@@ -352,6 +356,7 @@ struct ChatMediaViewer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.theme) private var theme
+    @AppStorage("blockStrangerNudes") private var protectStrangers = true
     let chatId: String
     let start: ChatMediaViewerTarget
     let close: () -> Void
@@ -652,6 +657,15 @@ struct ChatMediaViewer: View {
         Task { @MainActor in
             defer { busy = false }
             do {
+                let key = MediaSyncLogic.itemKey(chat: chat.id, message: entry.message.id, index: entry.index)
+                if protectStrangers, model.isStrangerPhoto(entry.message, index: entry.index),
+                   !SensitiveContent.shared.revealed.contains(key) {
+                    let bytes = try await model.chatMediaData(chat, entry.message, index: entry.index, part: .full)
+                    guard (try? await PrivatePhotoChecks.shared.isSensitive(bytes)) == false else {
+                        model.notify("Reveal the photo before sharing it.")
+                        return
+                    }
+                }
                 exportURL = try await model.chatMediaExport(chat, entry.message, index: entry.index)
             } catch {
                 model.notify(entry.message.details?.expiry == nil && MediaSyncLogic.isGone(error) ? MediaSyncLogic.Copy.notAvailable
@@ -668,6 +682,7 @@ private struct ChatMediaPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("blockStrangerNudes") private var protectStrangers = true
     let chat: Conversation
     let message: Message
     let index: Int
@@ -751,8 +766,13 @@ private struct ChatMediaPage: View {
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         // Sensitive Content Warning (system setting): blurred with "Show anyway".
                         .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
-                                             check: item?.kind == .image && model.checksImages(from: message.authorId),
+                                             check: item?.kind == .image
+                                                 && !(protectStrangers && model.isStrangerPhoto(message, index: index))
+                                                 && model.checksImages(from: message.authorId),
                                              data: full ?? preview)
+                        .strangerPhotoGuard(key: "\(chat.id)/\(message.id)/\(index)",
+                                            enabled: protectStrangers && model.isStrangerPhoto(message, index: index),
+                                            data: full ?? preview)
                         .gesture(MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }
                             .onEnded { value in
                                 switch ViewerZoom.afterPinch(current: Double(scale), magnification: Double(value.magnification)) {

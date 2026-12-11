@@ -17,6 +17,7 @@ import { chatMediaUrl, isVisual, mediaClock, retryChatMedia } from "#lib/chat-me
 import { formatBytes } from "#lib/chat-files";
 import { allowMedia, availabilityLine, daysLeft, showsAvailability } from "#lib/media-sync";
 import type { Conversation, Message } from "#lib/types";
+import { ChatPhotoProtectionNotice, useChatPhotoProtection } from "./ChatPhotoProtection";
 import "./ChatMediaGrid.css";
 
 interface Props {
@@ -40,6 +41,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
   const full = item.kind === "image" ? chatMediaUrl(chat, message, index, "full", true) : undefined;
   const feed = retina && !full?.url ? chatMediaUrl(chat, message, index, "feed") : undefined;
   const sharp = full?.url ?? feed?.url ?? thumb.url;
+  const protection = useChatPhotoProtection(chat.id, message, index, sharp);
   useEffect(() => {
     const node = image.current;
     if (!node) return;
@@ -85,6 +87,12 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
         {item.kind === "video" && item.duration ? <span className="cm-duration" aria-hidden="true" data-component="ChatMediaGrid">{mediaClock(item.duration)}</span> : null}
       </div>
     );
+  }
+  if (protection.status && sharp) {
+    return <div className="cm-tile chat-photo-covered" data-component="ChatMediaGrid" aria-label={label}>
+      <img ref={image} src={sharp} alt="" draggable={false} data-component="ChatMediaGrid" />
+      <ChatPhotoProtectionNotice status={protection.status} reveal={protection.reveal} />
+    </div>;
   }
   return (
     // The same thumbnail as posts: tap opens the viewer, a pinch opens it with the zoom carrying on.

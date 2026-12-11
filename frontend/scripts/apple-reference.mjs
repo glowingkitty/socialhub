@@ -1193,7 +1193,7 @@ const profileImageMeasure = [".profile-image-picker", ".pip-avatar", ".pip-avata
   ".pip-body h3", ".pip-intro", ".pip-status", ".pip-error", ".pip-link", ".pip-actions .button", ".pip-note", ".pip-crop",
   ...cropEditorMeasure];
 const variantQuery = (variant) => (variant === "default" ? { chrome: "0" } : { chrome: "0", variant });
-STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "repositioning", "checking", "noFace", "aiGenerated", "explicit",
+STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "faceCrop", "repositioning", "checking", "noFace", "aiGenerated", "explicit",
   "guidelines", "invalid", "notAllowed", "unavailable", "suspended", "done", "privateDoneAi", "publicDone", "publicDoneAi"].map((variant) => ({
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,

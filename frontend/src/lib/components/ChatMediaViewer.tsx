@@ -25,6 +25,8 @@ import { RiskyFileDialog } from "./ChatFiles";
 import ChatPdfViewer from "./ChatPdfViewer";
 import { MediaExpiryTile } from "./ChatMessageActions";
 
+import { ChatPhotoProtectionNotice, isStrangerPhoto, useChatPhotoProtection, useStrangerPhotoSetting } from "./ChatPhotoProtection";
+
 interface Props {
   chat: Conversation;
   messageId: string;
@@ -34,6 +36,7 @@ interface Props {
 
 export default function ChatMediaViewer({ chat, messageId, index, onClose }: Props) {
   useStore();
+  const protectStrangers = useStrangerPhotoSetting();
   const privateMessage = chat.messages.find(({ id }) => id === messageId)?.expiry;
   const all = chatMediaList(chat).filter(({ message }) =>
     privateMessage ? message.id === messageId && message.expiry?.status === "opened" : !message.expiry);
@@ -60,6 +63,7 @@ export default function ChatMediaViewer({ chat, messageId, index, onClose }: Pro
   if (!current) return null;
   const neighbor = (offset: number) => {
     const entry = all[position + offset];
+    if (entry && protectStrangers && isStrangerPhoto(entry.message, entry.index)) return undefined;
     return entry ? chatMediaUrl(chat, entry.message, entry.index, "thumb").url : undefined;
   };
   return (
@@ -128,6 +132,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const feed = chatMediaUrl(chat, message, index, item.kind === "video" ? "poster" : "feed");
   const full = item.kind === "file" && !pdf ? { state: "ready", url: undefined } : chatMediaUrl(chat, message, index, "full");
   const thumb = chatMediaUrl(chat, message, index, "thumb");
+  const protection = useChatPhotoProtection(chat.id, message, index, full.url ?? feed.url ?? thumb.url);
   const sender = message.authorId === "me" ? "You" : personById(message.authorId).name;
   const expired = full.state === "expired" || (!pdf && thumb.state === "expired");
   // Media sync (docs/specs/media-sync.md): waiting for a tap, or gone from the server.
@@ -223,9 +228,10 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               </>
             ) : (
               <img
+                className={protection.covered ? "chat-photo-blurred" : undefined}
                 src={full.url ?? backdrop}
                 alt={item.filename ? `Photo ${item.filename}` : "Photo"}
-                style={backdrop ? { backgroundImage: `url("${backdrop}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
+                style={backdrop && !protection.covered ? { backgroundImage: `url("${backdrop}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
                 draggable={false}
                 onContextMenu={message.expiry ? (event) => event.preventDefault() : undefined}
                 onLoad={({ currentTarget }) => gesture.setMediaSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
@@ -233,6 +239,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               />
             )}
           </div>
+          {protection.status && !expired && !waiting ? <ChatPhotoProtectionNotice status={protection.status} reveal={protection.reveal} /> : null}
           {neighbors.previous && <img className="viewer-neighbor previous" src={neighbors.previous} alt="" aria-hidden="true" draggable={false} />}
           {neighbors.next && <img className="viewer-neighbor next" src={neighbors.next} alt="" aria-hidden="true" draggable={false} />}
         </div>
@@ -265,7 +272,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               {message.expiry?.policy.kind === "timed" && <MediaExpiryTile message={message} onExpire={dismiss} />}
               {message.expiry?.policy.kind === "once" && <small>Browsers can’t prevent screenshots or screen recordings.</small>}
             </div>
-            {!expired && !message.expiry ? (
+            {!expired && !message.expiry && !protection.covered ? (
               <div className="cmv-actions">
                 <button type="button" className="button" onClick={() => requestSave("download")} disabled={!!busy || !!message.upload}>
                   {busy === "download" ? "Saving…" : "Download"}

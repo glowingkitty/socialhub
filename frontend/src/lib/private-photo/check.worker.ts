@@ -1,12 +1,13 @@
 /// <reference lib="webworker" />
 
+import type { PhotoAction } from "./check";
 import { photoLicenseStore } from "./license-store";
 import { photoModelFetch } from "./network";
 
 const worker = self as DedicatedWorkerGlobalScope;
 const apiKey = import.meta.env.VITE_DESERT_ANT_API_KEY?.trim() || "";
 
-async function loadModels() {
+async function initialize() {
   const store = await photoLicenseStore();
   const appId = worker.location.hostname;
   Object.defineProperties(worker, {
@@ -51,22 +52,31 @@ async function loadModels() {
     },
   });
   const options = { modelBaseUrl, litert, litertWasmDir: moduleUrl, accelerator: "wasm" as const };
-  const detector = await FaceDetector.load(options);
-  const moderator = await Moderator.load(options);
-  return { detector, moderator };
+  return { detector: () => FaceDetector.load(options), moderator: () => Moderator.load(options) };
 }
 
-let models: ReturnType<typeof loadModels> | undefined;
-worker.addEventListener("message", async ({ data }: MessageEvent<{ id: number; photo: Blob }>) => {
-  const { id, photo } = data;
+let setup: ReturnType<typeof initialize> | undefined;
+let detector: ReturnType<Awaited<ReturnType<typeof initialize>>["detector"]> | undefined;
+let moderator: ReturnType<Awaited<ReturnType<typeof initialize>>["moderator"]> | undefined;
+
+worker.addEventListener("message", async ({ data }: MessageEvent<{ id: number; photo: Blob; action: PhotoAction }>) => {
+  const { id, photo, action } = data;
   let bitmap: ImageBitmap | undefined;
   try {
-    const { detector, moderator } = await (models ??= loadModels());
+    const models = await (setup ??= initialize());
     bitmap = await createImageBitmap(photo);
-    const faces = await detector.faces(bitmap, { maxFaces: 1 });
-    const moderation = await moderator.analyze(bitmap, { quality: "accurate", policy: "standard" });
-    const result = moderation.isNSFW ? "image_explicit" : faces.length === 0 ? "image_no_face" : "passed";
-    worker.postMessage({ id, result });
+    if (action !== "face") {
+      const loaded = await (moderator ??= models.moderator().catch((error) => { moderator = undefined; throw error; }));
+      const moderation = await loaded.analyze(bitmap, { quality: "accurate", policy: "standard" });
+      if (moderation.isNSFW || action === "moderate") {
+        worker.postMessage({ id, result: moderation.isNSFW ? "image_explicit" : "passed" });
+        return;
+      }
+    }
+    const loaded = await (detector ??= models.detector().catch((error) => { detector = undefined; throw error; }));
+    const faces = await loaded.faces(bitmap, { maxFaces: action === "face" ? 2 : 1 });
+    worker.postMessage({ id, result: faces.length ? "passed" : "image_no_face",
+      box: action === "face" && faces.length === 1 ? faces[0].box : undefined });
   } catch {
     worker.postMessage({ id, result: "image_check_unavailable" });
   } finally {

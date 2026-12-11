@@ -58,6 +58,19 @@ public enum ProfileCrop {
         return CropRect(x: (width - w) * p.x, y: (height - h) * p.y, width: w, height: h)
     }
 
+    /// The same single-face framing as the browser editor. The detector box is normalized.
+    public static func aroundFace(width: Double, height: Double, normalized box: CropRect) -> CropPoint {
+        let edge = min(width, height)
+        let boxSize = max(box.width * width, box.height * height)
+        let zoom = min(CropPoint.maxZoom, max(1, edge / (2 * boxSize)))
+        let side = edge / zoom
+        func position(_ center: Double, _ size: Double) -> Double {
+            size > side ? (center - side / 2) / (size - side) : 0.5
+        }
+        return CropPoint(x: position((box.x + box.width / 2) * width, width),
+                         y: position((box.y + box.height / 2) * height, height), zoom: zoom).cleaned
+    }
+
     /// True when the whole picture already is the crop (its aspect, centred, unzoomed): nothing to cut.
     public static func isWhole(width: Double, height: Double, aspect: Double, point: CropPoint) -> Bool {
         let r = rect(width: width, height: height, aspect: aspect, point: point)

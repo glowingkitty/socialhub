@@ -87,6 +87,11 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             app.buttons["profile-image-cancel-private"].tap()
             XCTAssertEqual(element(app, "preview-action").label, "cancel")
         }
+        picker("faceCrop") { app in
+            XCTAssertEqual(element(app, "profile-crop-zoom-picture").value as? String, "140 %")
+            app.buttons["profile-image-use-private"].tap()
+            XCTAssertEqual(element(app, "preview-action").label, #"save:{"x":0.5,"y":0.25,"zoom":1.4}"#)
+        }
         picker("repositioning") { app in
             XCTAssertEqual(app.buttons["profile-image-use-private"].label, "Save position")
             XCTAssertEqual(element(app, "profile-crop-zoom-picture").value as? String, "100 %")

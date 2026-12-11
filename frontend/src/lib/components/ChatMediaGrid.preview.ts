@@ -28,6 +28,7 @@ const lena: Conversation = { ...chat, id: "lena" };
 
 export default { chat, message: message([landscape]), onOpen };
 export const variants = {
+  stranger: { chat: linkChat, message: message([landscape], { id: "stranger-photo", authorId: "preview-stranger" }), onOpen },
   portrait: { chat, message: message([portrait]), onOpen },
   video: { chat, message: message([video]), onOpen },
   three: { chat, message: message(six.slice(0, 3)), onOpen },
