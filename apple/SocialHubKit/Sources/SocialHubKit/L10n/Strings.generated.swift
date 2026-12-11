@@ -9916,6 +9916,8 @@ extension L10n {
         public static func listingFrom(source: String) -> String { L10n.format("watch.listingFrom", "Community listing from %1$@", [L10n.Arg.string(source)]) }
         /// Lives in:
         public static var livesIn: String { L10n.string("watch.livesIn", "Lives in:") }
+        /// Loading private picture
+        public static var loadingPrivatePicture: String { L10n.string("watch.loadingPrivatePicture", "Loading private picture") }
         /// Login
         public static var login: String { L10n.string("watch.login", "Login") }
         /// Sign in to sync your posts, events and contacts with this watch. Until then, everything stays on this watch.

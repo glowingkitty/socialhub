@@ -207,7 +207,7 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
           </details>
           <div className="screenshot-save">
             <span className="contact-import-avatar" aria-hidden="true">{initials(name || handle || "?")}</span>
-            <button type="submit" className="signal-primary" disabled={!maySave || saving}>{owner ? t("addContact.screenshotUpdateContact") : "Add contact"}</button>
+            <button type="submit" className="signal-primary" disabled={!maySave || saving}>{owner ? t("addContact.screenshotUpdateContact") : t("shell.sectionAddContact")}</button>
           </div>
         </form>}
       </>}

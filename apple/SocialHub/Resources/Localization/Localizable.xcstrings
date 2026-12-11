@@ -87336,6 +87336,23 @@
         }
       }
     },
+    "watch.loadingPrivatePicture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading private picture"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privates Bild wird geladen"
+          }
+        }
+      }
+    },
     "watch.login": {
       "extractionState": "manual",
       "localizations": {

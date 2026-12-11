@@ -190,5 +190,6 @@
   "sharing": "Wird geteilt …",
   "scanQr": "QR-Code scannen",
   "gettingCode": "Dein Code wird geholt …",
-  "selectShare": "Auswählen, was du teilst"
+  "selectShare": "Auswählen, was du teilst",
+  "loadingPrivatePicture": "Privates Bild wird geladen"
 }

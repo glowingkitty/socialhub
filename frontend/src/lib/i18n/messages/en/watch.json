@@ -190,5 +190,6 @@
   "sharing": "Sharing…",
   "scanQr": "Scan QR code",
   "gettingCode": "Getting your code…",
-  "selectShare": "Select what to share"
+  "selectShare": "Select what to share",
+  "loadingPrivatePicture": "Loading private picture"
 }

@@ -131,7 +131,7 @@ struct WatchPhoto: View {
                 // the public one.
                 Color.gray.opacity(0.3)
                     .overlay { ProgressView() }
-                    .accessibilityLabel("Loading private picture")
+                    .accessibilityLabel(L10n.Watch.loadingPrivatePicture)
             } else if ProfileImageStore.isPath(path), let data = ProfileImageStore.shared.data(path), let image = WatchImage.decode(data) {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else if let path, let data = model.imageData[path], let image = WatchImage.decode(data) {

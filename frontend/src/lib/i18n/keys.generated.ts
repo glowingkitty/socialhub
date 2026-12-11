@@ -5022,6 +5022,7 @@ export interface MessageParams {
   "watch.list": undefined;
   "watch.listingFrom": { "source": string | number };
   "watch.livesIn": undefined;
+  "watch.loadingPrivatePicture": undefined;
   "watch.login": undefined;
   "watch.loginIntro": undefined;
   "watch.loginNeedsLive": undefined;
