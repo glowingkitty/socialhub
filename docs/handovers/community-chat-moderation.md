@@ -10,3 +10,12 @@ Web and Apple collapse the channels into one row, show the combined unread count
 2. Persist the message revision, selected accounts, deadline, and immutable authenticated votes. Implement quarantine, a 24-hour review transition, replay-safe delivery after release, and moderation tombstones. Cover previews, attachment access, live relay cursors, history transfer and restore. Verify the moderator and member quorums with adversarial account and device cases.
 3. Run the native offline classifier before recipient output and implement the E2E evidence inbox, silent delivery block, MLS removals, fresh archive epochs, and rejoin on unban. Add the admin policy controls, review list, ban evidence, unban and weekly digest on web and Apple.
 4. Exercise the completed behavior through the real stack and the native simulator, then register the verified revision on `origin/main` for the shared TestFlight batch.
+
+## Verification
+
+- `E2B playwright passed bf7908f5e94f 1m29s` — collapsed and expanded disclosure, keyboard, and phone and laptop layout.
+- `E2B shell passed bf7908f5e94f 3m22s` — private membership, metadata projection, owner-only policy updates, and rate enforcement across channels.
+- `E2B shell passed f5b6a605ea22 1m44s` — seven reviewer selection and quorum cases.
+- `E2B web-core passed 9fa4b75acba2 14m39s` — real encrypted channel navigation on phone and laptop.
+- `E2B shell passed 181d635d3c19 1m27s` — recorded the component disclosure with readable captions. Reviewed browser recordings are kept privately under `.local/proof/`.
+- The Apple Foundation kit compiled. The simulator tests and screenshots are written and await the native run. The feature branch has no TestFlight registration while live enforcement is unfinished.
