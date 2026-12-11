@@ -95,7 +95,7 @@ struct PeopleScreen: View {
                 Button {
                     model.contactImportOpen = true
                 } label: {
-                    Text("Add your people").font(.lexend(14))
+                    Text(L10n.AddContact.addYourPeople).font(.lexend(14))
                         .padding(.horizontal, 18).frame(minHeight: 44)
                         .background(theme.page, in: Capsule())
                         .overlay(Capsule().strokeBorder(theme.line))

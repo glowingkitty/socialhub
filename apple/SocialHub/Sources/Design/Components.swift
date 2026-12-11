@@ -200,7 +200,7 @@ struct PrivateMediaLoadingFill: View {
                 withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { dim = true }
             }
             .accessibilityElement()
-            .accessibilityLabel("Loading private picture")
+            .accessibilityLabel(L10n.Watch.loadingPrivatePicture)
             .accessibilityIdentifier("private-media-loading")
     }
 }

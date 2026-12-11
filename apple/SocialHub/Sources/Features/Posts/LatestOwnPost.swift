@@ -16,7 +16,7 @@ import SocialHubKit
 struct LatestOwnHeading: View {
     @Environment(\.shellMetrics) private var metrics
     var body: some View {
-        GroupHeadingView(heading: ListHeading(title: "Your latest post"))
+        GroupHeadingView(heading: ListHeading(title: L10n.Posts.latestHeading))
             .padding(.top, 6)
             .padding(.bottom, metrics.wide ? 24 : 18)
             .accessibilityIdentifier("latest-own-heading")

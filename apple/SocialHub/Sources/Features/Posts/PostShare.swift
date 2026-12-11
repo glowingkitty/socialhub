@@ -278,7 +278,7 @@ struct RecentShareChats: View {
     @State private var sending = false
 
     var body: some View {
-        Text("Recent contacts and groups").font(.lexend(14, .bold))
+        Text(L10n.Sharing.recent).font(.lexend(14, .bold))
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 4) {
                 ForEach(chats) { chat in recipient(chat) }
@@ -357,18 +357,18 @@ struct SharePublishActions: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ItemButton(title: "Repost", identifier: "share-repost") {
+            ItemButton(title: L10n.Sharing.repost, identifier: "share-repost") {
                 action = "Repost"
                 composing = true
             }
-            ItemButton(title: "Quote", identifier: "share-quote") {
+            ItemButton(title: L10n.Sharing.quote, identifier: "share-quote") {
                 action = "Quote"
                 composing = true
             }
         }
         .coverPresentation(isPresented: $composing) {
-            ItemComposerCard(label: action ?? "Repost", identifier: "share-compose", close: { composing = false }) {
-                ItemHeading(text: action ?? "Repost")
+            ItemComposerCard(label: action ?? L10n.Sharing.repost, identifier: "share-compose", close: { composing = false }) {
+                ItemHeading(text: action ?? L10n.Sharing.repost)
                 PostComposer(focusRequest: action == "Quote" ? 1 : 0,
                              shareReference: (action == "Quote" ? "\n\n" : "") + link.absoluteString,
                              onPublished: { _ in composing = false })
@@ -400,9 +400,9 @@ struct GatheringShareButton: View {
                     if !chats.isEmpty {
                         RecentShareChats(chats: chats, link: link)
                     } else if audience == .met && !own {
-                        Text("Only people you and the author have both met can receive this in chat.").font(.lexend(14))
+                        Text(L10n.Events.shareMetOnly).font(.lexend(14))
                     } else if audience != .everyone {
-                        Text("No recent chats are eligible for this audience.").font(.lexend(14))
+                        Text(L10n.Events.shareNoChats).font(.lexend(14))
                     }
                 }
             }

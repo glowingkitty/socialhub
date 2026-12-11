@@ -27,8 +27,7 @@ public enum GroupProfiles {
     public static func openProfileLabel(_ author: String) -> String { L10n.Chats.a11yOpenProfile(name: author) }
 
     /// After a profile report (web ProfilePage `notify`).
-    public static let reported = "Thanks for reporting. A person will look at it."
-
+    public static var reported: String { L10n.Chats.reportThanks }
     /// Whether this person is in one of your group chats (web ProfilePage `sharesGroup`).
     public static func sharesGroup(_ personId: String, in conversations: [Conversation]) -> Bool {
         conversations.contains { $0.group != nil && $0.personIds.contains(personId) }

@@ -233,7 +233,7 @@ extension AppModel {
                 for item in items { files.remove(item.0.id) }
                 guard conversation(chatId)?.messages.contains(where: { $0.id == pendingId }) == true else { return }
                 removeMessage(chatId, pendingId)
-                notify((error as? LocalizedError)?.errorDescription ?? "These photos or videos couldn’t be prepared.")
+                notify((error as? LocalizedError)?.errorDescription ?? L10n.Chats.mediaPrepareError)
                 return
             }
             guard conversation(chatId)?.messages.contains(where: { $0.id == pendingId }) == true else {

@@ -73,8 +73,8 @@ struct GroupInviteLinkView: View {
             Text(GroupInvites.off).font(.lexend(14.4)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
             errorLine
             Button {
-                run("create", fallback: "The link couldn\u{2019}t be made. Try again.") { try await model.createGroupLink(conversationId) }
-            } label: { label(busy == "create" ? "Making link…" : "Make invite link", primary: true) }
+                run("create", fallback: L10n.Groups.linkCreateError) { try await model.createGroupLink(conversationId) }
+            } label: { label(busy == "create" ? L10n.Groups.linkMaking : L10n.Groups.linkMake, primary: true) }
                 .buttonStyle(.pressable).disabled(!busy.isEmpty)
                 .accessibilityIdentifier("group-link-make")
         }
@@ -105,7 +105,7 @@ struct GroupInviteLinkView: View {
             HStack(spacing: 8) {
                 if let shareURL = URL(string: url) {
                     ShareLink(item: shareURL, subject: Text(groupName), message: Text(GroupInvites.shareText(groupName))) {
-                        label("Share link", primary: true)
+                        label(L10n.Groups.shareLink, primary: true)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("group-link-share")
@@ -123,9 +123,9 @@ struct GroupInviteLinkView: View {
             errorLine
             if confirm.isEmpty {
                 HStack(spacing: 8) {
-                    Button { confirm = "reset" } label: { label("Reset link") }
+                    Button { confirm = "reset" } label: { label(L10n.Groups.resetLink) }
                         .buttonStyle(.pressable).disabled(!busy.isEmpty).accessibilityIdentifier("group-link-reset")
-                    Button { confirm = "revoke" } label: { label("Turn off link", dangerText: true) }
+                    Button { confirm = "revoke" } label: { label(L10n.Groups.turnOffLink, dangerText: true) }
                         .buttonStyle(.pressable).disabled(!busy.isEmpty).accessibilityIdentifier("group-link-revoke")
                 }
             } else {
@@ -143,17 +143,17 @@ struct GroupInviteLinkView: View {
             // "Approve each person who joins" is the default (owner, 5 Dec 2026).
             choiceRow("Who can join", id: "group-link-approval", items: GroupInvites.approvalChoices,
                       selected: link.approval ? 1 : 0) { value in
-                run("approval", fallback: "That didn\u{2019}t work. Try again.") {
+                run("approval", fallback: L10n.Chats.tryAgainError) {
                     try await model.updateGroupLink(conversationId, approval: value == 1)
                 }
             }
             choiceRow("Link works for", id: "group-link-expiry",
                       items: GroupInvites.expiryChoices.map { ($0.days, $0.label) }, selected: expiry) { days in
-                run("expiry", fallback: "That didn\u{2019}t work. Try again.") { try await model.updateGroupLink(conversationId, expiresInDays: days) }
+                run("expiry", fallback: L10n.Chats.tryAgainError) { try await model.updateGroupLink(conversationId, expiresInDays: days) }
             }
             choiceRow("People who can join", id: "group-link-max",
                       items: GroupInvites.maxJoinChoices.map { ($0, GroupInvites.maxJoinLabel($0)) }, selected: link.maxJoins ?? 0) { most in
-                run("max", fallback: "That didn\u{2019}t work. Try again.") { try await model.updateGroupLink(conversationId, maxJoins: most) }
+                run("max", fallback: L10n.Chats.tryAgainError) { try await model.updateGroupLink(conversationId, maxJoins: most) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,16 +195,16 @@ struct GroupInviteLinkView: View {
                 Button { confirm = "" } label: { label("Cancel") }.buttonStyle(.pressable).disabled(!busy.isEmpty)
                 if confirm == "reset" {
                     Button {
-                        run("reset", fallback: "The link couldn\u{2019}t be reset. Try again.") { try await model.createGroupLink(conversationId, reset: true) }
-                    } label: { label(busy == "reset" ? "Resetting…" : "Reset link", primary: true) }
+                        run("reset", fallback: L10n.Groups.resetError) { try await model.createGroupLink(conversationId, reset: true) }
+                    } label: { label(busy == "reset" ? L10n.Groups.resetting : L10n.Groups.resetLink, primary: true) }
                         .buttonStyle(.pressable).disabled(!busy.isEmpty).accessibilityIdentifier("group-link-reset-confirm")
                 } else {
                     Button {
-                        run("revoke", fallback: "The link couldn\u{2019}t be turned off. Try again.") {
+                        run("revoke", fallback: L10n.Groups.revokeError) {
                             try await model.revokeGroupLink(conversationId)
                             return nil
                         }
-                    } label: { label(busy == "revoke" ? "Turning off…" : "Turn off link", danger: true) }
+                    } label: { label(busy == "revoke" ? L10n.Groups.turningOff : L10n.Groups.turnOffLink, danger: true) }
                         .buttonStyle(.pressable).disabled(!busy.isEmpty).accessibilityIdentifier("group-link-revoke-confirm")
                 }
             }
@@ -212,7 +212,7 @@ struct GroupInviteLinkView: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(confirm == "reset" ? "Reset the link" : "Turn off the link")
+        .accessibilityLabel(confirm == "reset" ? L10n.Groups.a11yResetLink : L10n.Groups.a11yTurnOffLink)
     }
 
     @ViewBuilder private var errorLine: some View {
@@ -245,7 +245,7 @@ struct GroupInviteLinkView: View {
                 link = try await model.createGroupLink(conversationId)
             }
         } catch {
-            self.error = CoreErrors.message(error, fallback: "The invite link couldn\u{2019}t be loaded. Try again.")
+            self.error = CoreErrors.message(error, fallback: L10n.Groups.linkLoadError)
         }
         loading = false
         qr = url.isEmpty ? nil : ProfileQRCode.image(for: url)
@@ -267,6 +267,6 @@ struct GroupInviteLinkView: View {
     }
 
     private func copy() {
-        if Pasteboard.copy(url) { model.notify("Invite link copied") } else { error = "Couldn\u{2019}t copy. Select the link and copy it." }
+        if Pasteboard.copy(url) { model.notify(L10n.Groups.linkCopied) } else { error = L10n.Groups.linkCopyError }
     }
 }

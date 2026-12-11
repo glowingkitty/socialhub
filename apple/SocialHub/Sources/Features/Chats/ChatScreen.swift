@@ -572,7 +572,7 @@ struct ChatHeader: View {
     }
 
     private var subtitle: String {
-        GroupChats.isGroup(conversation) ? "\(conversation.personIds.count + 1) \(conversation.personIds.isEmpty ? "member" : "members") · Group info" : "View profile"
+        GroupChats.isGroup(conversation) ? "\(conversation.personIds.count + 1) \(conversation.personIds.isEmpty ? "member" : "members") · Group info" : L10n.Chats.viewProfile
     }
 }
 

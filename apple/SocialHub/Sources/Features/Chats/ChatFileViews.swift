@@ -71,7 +71,7 @@ private struct ChatFilesUploadRow: View {
                     }
                 }
             } else {
-                Text(upload.phase == .preparing ? "Preparing…" : upload.phase == .sending ? "Sending…"
+                Text(upload.phase == .preparing ? L10n.Chats.preparing : upload.phase == .sending ? L10n.Chats.sending
                      : L10n.Chats.uploading(percent: L10nFormat.number(upload.total > 0 ? 100 * upload.done / upload.total : 0)))
                     .font(.lexend(11.2)).foregroundStyle(theme.muted)
                 if upload.phase == .uploading {
@@ -164,7 +164,7 @@ struct VoiceMessageView: View {
                         .frame(width: 38, height: 38)
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(needsTap ? "Download voice message" : playing ? "Pause voice message" : "Play voice message")
+                    .accessibilityLabel(needsTap ? L10n.Chats.a11yDownloadVoice : playing ? L10n.Chats.a11yPauseVoice : L10n.Chats.a11yPlayVoice)
                     .accessibilityIdentifier(needsTap ? "voice-download" : "voice-play")
                     waveform
                     Text(ChatMediaLogic.clock(playing || time > 0 ? time : duration))
@@ -281,7 +281,7 @@ struct VoiceMessageView: View {
                     }
                     .accessibilityIdentifier("voice-transcript")
                 if showAll || fullHeight > shownHeight + 1 {
-                    Button(showAll ? "Show less" : "Show more") { withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() } }
+                    Button(showAll ? L10n.Common.showLess : L10n.Common.showMore) { withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() } }
                         .font(.lexend(12.8, .bold)).foregroundStyle(theme.accent)
                         .buttonStyle(.pressableFlat)
                         .accessibilityValue(showAll ? "Expanded" : "Collapsed")
@@ -452,7 +452,7 @@ struct FileRowView: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name).font(.lexend(13.6, .medium)).foregroundStyle(theme.ink).lineLimit(1).truncationMode(.middle)
-                        Text([item.size.map(ChatFilesLogic.format), item.pages.map { "\($0) \($0 == 1 ? "page" : "pages")" }, ChatFilesLogic.risk(name) != nil ? "Check before opening" : nil]
+                        Text([item.size.map(ChatFilesLogic.format), item.pages.map { "\($0) \($0 == 1 ? "page" : "pages")" }, ChatFilesLogic.risk(name) != nil ? L10n.Chats.checkBeforeOpening : nil]
                             .compactMap { $0 }.joined(separator: " · "))
                             .font(.lexend(11.2)).foregroundStyle(theme.muted)
                     }

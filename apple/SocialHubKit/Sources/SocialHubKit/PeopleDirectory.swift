@@ -414,7 +414,7 @@ public enum PeopleDirectory {
                 let connections = (close + met).filter { seen.insert($0.person.id).inserted }
                 let others = ranked.filter { CircleOrder.relation($0.items.first?.person) == .other }
                 guard !connections.isEmpty else { return others }
-                return [ListGroup(key: "connections", heading: ListHeading(title: "Close friends & people you met"),
+                return [ListGroup(key: "connections", heading: ListHeading(title: L10n.People.groupConnections),
                                   items: connections)] + others
             }
         }

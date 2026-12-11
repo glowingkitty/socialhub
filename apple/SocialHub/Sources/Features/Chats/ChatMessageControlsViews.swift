@@ -118,7 +118,7 @@ struct ChatMessageControlSheet: View {
     @State private var busy = false
     @State private var error: String?
 
-    private let quick = [("❤️", "Heart"), ("👍", "Thumbs up"), ("😂", "Laugh"), ("😮", "Wow"), ("😢", "Sad")]
+    private let quick = [("❤️", L10n.Chats.reactionHeart), ("👍", L10n.Chats.reactionThumbsUp), ("😂", L10n.Chats.reactionLaugh), ("😮", L10n.Chats.reactionWow), ("😢", L10n.Chats.reactionSad)]
     private func message(_ id: String) -> Message? { chat.messages.first { $0.id == id } }
     private func messages(_ ids: [String]) -> [Message] { chat.messages.filter { ids.contains($0.id) } }
 

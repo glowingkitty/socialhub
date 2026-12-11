@@ -37,7 +37,7 @@ struct MentionPicker: View {
             VStack(alignment: .leading, spacing: 2) {
                 if spaces.isEmpty && events.isEmpty {
                     let trimmed = query.trimmingCharacters(in: .whitespaces)
-                    Text(trimmed.isEmpty ? "No spaces or events yet" : L10n.Chats.mentionNoMatch(query: trimmed))
+                    Text(trimmed.isEmpty ? L10n.Chats.mentionNone : L10n.Chats.mentionNoMatch(query: trimmed))
                         .font(.lexend(13.6)).foregroundStyle(theme.muted)
                         .padding(9.6)
                         .accessibilityIdentifier("mention-empty")

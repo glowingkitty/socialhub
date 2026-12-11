@@ -123,7 +123,7 @@ struct ChatInfoView: View {
                     .font(.lexend(20, .bold))
                     .foregroundStyle(theme.ink)
                     .multilineTextAlignment(.center)
-                Text(isGroup ? "\(chat.personIds.count + 1) members · Group info" : blocked ? "Blocked" : "View profile")
+                Text(isGroup ? "\(chat.personIds.count + 1) members · Group info" : blocked ? L10n.Chats.blockedState : L10n.Chats.viewProfile)
                     .font(.lexend(12))
                     .foregroundStyle(theme.muted)
             }
@@ -306,12 +306,12 @@ struct ChatInfoView: View {
 
     private func mediaLabel(_ entry: ChatInfoEntry) -> String {
         let kind = entry.item?.kind == .video ? "Video" : "Photo"
-        let from = entry.message.authorId == "me" ? "you" : model.person(entry.message.authorId)?.name ?? "Someone"
+        let from = entry.message.authorId == "me" ? L10n.Groups.youObject : model.person(entry.message.authorId)?.name ?? L10n.Chats.someone
         return "\(kind) from \(from), \(entry.message.time)"
     }
 
     private func meta(_ message: Message) -> some View {
-        Text(ChatInfoLogic.meta(message) { model.person($0)?.name ?? "Someone" })
+        Text(ChatInfoLogic.meta(message) { model.person($0)?.name ?? L10n.Chats.someone })
             .font(.lexend(11.2))
             .foregroundStyle(theme.muted)
             .padding(.horizontal, 4)
@@ -479,7 +479,7 @@ struct ChatReadReceiptsSection: View {
                         change(scope: "group", on: next)
                     }
                 } else {
-                    Text(on ? "On for everyone · admins can change this" : "Off for everyone · admins can change this")
+                    Text(on ? L10n.Chats.receiptsOnEveryone : L10n.Chats.receiptsOffEveryone)
                         .font(.lexend(12.8)).foregroundStyle(theme.muted)
                 }
             case .chat(_, let chosen, let defaultOn, _):

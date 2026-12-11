@@ -102,7 +102,7 @@ struct ChatDocumentViewer: View {
                 } else if let thumbnail, let image = PlatformImage.image(thumbnail) {
                     image.resizable().scaledToFit().accessibilityLabel(L10n.Chats.previewOf(file: name))
                 } else {
-                    Text(loading ? "Opening preview…" : "Preview unavailable. Use Download to open the file.")
+                    Text(loading ? L10n.Chats.openingPreview : L10n.Chats.previewUnavailableDownload)
                         .multilineTextAlignment(.center)
                 }
             }
@@ -122,7 +122,7 @@ struct ChatDocumentViewer: View {
                     ShareLink(item: exportURL) { Text("Save or share") }
                         .buttonStyle(.pressable)
                 } else {
-                    Button(saving ? "Preparing…" : "Download") {
+                    Button(saving ? L10n.Chats.preparing : L10n.Chats.downloadButton) {
                         saving = true
                         Task { @MainActor in
                             exportURL = await export()

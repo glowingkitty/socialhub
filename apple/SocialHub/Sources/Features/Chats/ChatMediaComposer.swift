@@ -62,7 +62,7 @@ struct ChatMediaComposer: View {
     private var item: Draft? { items.indices.contains(index) ? items[index] : nil }
     private var retention: String {
         switch expiry?.kind {
-        case .once: "View once"
+        case .once: L10n.Chats.viewOnce
         case .timed: "Keep for \(Self.times.first { $0.0 == expiry?.seconds }?.1 ?? "") after opening"
         case nil: MediaSyncLogic.Copy.keptDefault
         }
@@ -97,13 +97,13 @@ struct ChatMediaComposer: View {
                             items[position].edit = change
                             items[position].drawing = vectors
                             apply(decoded, at: position)
-                        } catch { failure = "Couldn’t apply the photo edits." }
+                        } catch { failure = L10n.Chats.photoEditsError }
                     }
                 }
             } else {
                 VStack(spacing: 8) {
                     HStack {
-                        icon("xmark", "Close media composer", close)
+                        icon("xmark", L10n.Chats.a11yCloseMediaComposer, close)
                         Text("Send to \(chatName)").font(.lexend(17, .bold)).lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -116,7 +116,7 @@ struct ChatMediaComposer: View {
                             .clipShape(RoundedRectangle(cornerRadius: 9))
                             .accessibilityLabel(L10n.Chats.a11yCaption)
                             .accessibilityIdentifier("chat-media-caption")
-                        button(busy ? "Preparing…" : "Send") {
+                        button(busy ? L10n.Chats.preparing : L10n.Common.send) {
                             Task { @MainActor in await submit() }
                         }.disabled(busy || !loading.isEmpty || items.contains { $0.error != nil })
                     }
@@ -180,18 +180,18 @@ struct ChatMediaComposer: View {
     @ViewBuilder private var controls: some View {
         HStack(spacing: 8) {
             if item?.photo != nil {
-                icon("crop", "Crop and rotate") { editing = .crop; timer = false }
+                icon("crop", L10n.Chats.a11yCropRotate) { editing = .crop; timer = false }
                 icon("pencil", "Draw") { editing = .draw; timer = false }
             }
-            if items.count < limit { icon("pencil", "Add a sketch") { sketch = true } }
-            if canExpire { icon("timer", "Media timer") { timer.toggle() } }
+            if items.count < limit { icon("pencil", L10n.Chats.a11yAddSketch) { sketch = true } }
+            if canExpire { icon("timer", L10n.Chats.a11yMediaTimer) { timer.toggle() } }
             Text(retention).font(.lexend(13)).accessibilityIdentifier("chat-media-retention")
             Spacer(minLength: 0)
         }
         if timer {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))], alignment: .leading, spacing: 6) {
                 button(MediaSyncLogic.Copy.keptDefault) { expiry = nil; timer = false }
-                button("View once") { expiry = .once; timer = false }
+                button(L10n.Chats.viewOnce) { expiry = .once; timer = false }
                 ForEach(Self.times.indices, id: \.self) { position in
                     let (seconds, label) = Self.times[position]
                     button("Keep for \(label) after opening") { expiry = .timed(seconds); timer = false }
@@ -229,7 +229,7 @@ struct ChatMediaComposer: View {
                         }.buttonStyle(.pressable).disabled(busy).accessibilityLabel(L10n.Chats.a11yRemoveAttachmentNumber(number: L10nFormat.number(position + 1)))
                     }
                 }
-                icon("plus", "Add more media") { addMore = true }.disabled(items.count >= limit)
+                icon("plus", L10n.Chats.a11yAddMoreMedia) { addMore = true }.disabled(items.count >= limit)
             }
         }
         .scrollIndicators(.hidden)
@@ -319,7 +319,7 @@ struct ChatMediaComposer: View {
             send(caption.trimmingCharacters(in: .whitespacesAndNewlines), sources, prepared, canExpire ? expiry : nil)
         } catch {
             for item in new { model.discardChatItem(item) }
-            failure = "These photos or videos couldn’t be prepared."
+            failure = L10n.Chats.mediaPrepareError
         }
         busy = false
     }

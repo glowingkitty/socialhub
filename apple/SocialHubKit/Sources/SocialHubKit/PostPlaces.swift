@@ -43,9 +43,9 @@ public enum PostPlaces {
     /// A named place this close to the spot is taken as where the post was written.
     public static let venueRadius: Double = 60
     /// The last fallback when neither a lookup nor a known city names the spot.
-    public static let pinnedSpot = "Pinned spot"
+    public static var pinnedSpot: String { L10n.Composer.pinnedSpot }
     /// The composer's status while the spot is named (web PostComposer).
-    public static let naming = "Naming the place…"
+    public static var naming: String { L10n.Composer.namingPlace }
     /// Known cities within this distance name a spot offline.
     public static let nearbyCityRadius: Double = 40_000
 

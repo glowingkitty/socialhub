@@ -139,13 +139,13 @@ struct GroupMemberPicker: View {
                     .accessibilityLabel(searchTitle)
                     .accessibilityIdentifier("group-search")
             }
-            Text(!selected.isEmpty ? L10n.Chats.selectedCount(count: selected.count) : browsing ? L10n.Groups.recentChats : recent != nil ? "Your people" : "People you’ve met and close friends")
+            Text(!selected.isEmpty ? L10n.Chats.selectedCount(count: selected.count) : browsing ? L10n.Groups.recentChats : recent != nil ? L10n.Groups.yourPeople : L10n.Groups.metAndClose)
                 .font(.lexend(12)).foregroundStyle(theme.muted)
                 .accessibilityIdentifier("group-count")
             ScrollView {
                 LazyVStack(spacing: 8) {
                     if shown.isEmpty {
-                        Text(!search.isEmpty ? L10n.Chats.noPeopleMatch : recent != nil ? GroupChats.noRecent : "Groups are for people you’ve met. Add a connection first.")
+                        Text(!search.isEmpty ? L10n.Chats.noPeopleMatch : recent != nil ? GroupChats.noRecent : L10n.Groups.needConnection)
                             .font(.lexend(13.6)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity).padding(.vertical, 24)
                     }
@@ -219,7 +219,7 @@ struct NewGroupView: View {
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        GroupDialog(title: step == 0 ? L10n.Groups.newGroup : L10n.Groups.invitePeople, back: backAction, backLabel: "Back to the group name",
+        GroupDialog(title: step == 0 ? L10n.Groups.newGroup : L10n.Groups.invitePeople, back: backAction, backLabel: L10n.Groups.a11yBackToName,
                     close: close, identifier: "new-group", closeLabel: "Close new group") {
             if step == 0 { details } else { invite }
         }

@@ -26,7 +26,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
 
     func start() async {
         guard await AVCaptureDevice.requestAccess(for: .video) else {
-            error = "The camera couldn’t be opened. You can choose a photo instead."
+            error = L10n.Composer.cameraError
             return
         }
         guard !Task.isCancelled else { return }
@@ -66,7 +66,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
             }
             ready = session.isRunning
         } catch {
-            self.error = "The camera couldn’t be opened. You can choose a photo instead."
+            self.error = L10n.Composer.cameraError
         }
     }
 

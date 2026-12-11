@@ -13,18 +13,18 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
 
     public var label: String {
         switch self {
-        case .account: "Account and profile"
-        case .privacy: "Privacy and security"
-        case .security: "Security"
-        case .notifications: "Notifications and reminders"
-        case .connected: "Connected accounts"
-        case .appearance: "Appearance"
-        case .data: "Data: export and import"
-        case .storage: "Storage & data"
-        case .legal: "Legal"
+        case .account: L10n.Settings.groupAccount
+        case .privacy: L10n.Settings.groupPrivacy
+        case .security: L10n.Settings.groupSecurity
+        case .notifications: L10n.Settings.groupNotifications
+        case .connected: L10n.Settings.groupConnected
+        case .appearance: L10n.Settings.groupAppearance
+        case .data: L10n.Settings.groupData
+        case .storage: L10n.Settings.groupStorage
+        case .legal: L10n.Settings.groupLegal
         case .removal: RemovalRequestCopy.settingsLabel
-        case .about: "About"
-        case .delete: "Delete account"
+        case .about: L10n.Settings.groupAbout
+        case .delete: L10n.Privacy.deleteAccount
         }
     }
 

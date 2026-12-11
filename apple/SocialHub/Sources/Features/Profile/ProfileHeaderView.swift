@@ -404,7 +404,7 @@ struct ProfileHeaderView<Actions: View>: View {
         }
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel((portraitLabel ?? name) + (dummy ? ", dummy profile" : ""))
+        .accessibilityLabel((portraitLabel ?? name) + (dummy ? L10n.Profile.a11yDummySuffix : ""))
         .overlay(alignment: .bottomTrailing) {
             // Own profile: the picture opens the Profile pictures sheet (web `.portrait-edit`).
             if let onEditPicture {

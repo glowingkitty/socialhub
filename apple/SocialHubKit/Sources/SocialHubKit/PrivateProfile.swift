@@ -101,7 +101,7 @@ public enum PrivateProfile {
     public static func prefill(code: ConnectionQR.Code, personId: String?, shared: JSONValue?, now: Date = Date()) -> Prefill {
         let mapped = shared.map { draft(from: $0, now: now) }
         var next = mapped?.draft ?? ContactDraft()
-        let name = next.name.isEmpty ? (code.username.isEmpty ? "Someone nearby" : code.username) : next.name
+        let name = next.name.isEmpty ? (code.username.isEmpty ? L10n.Onboarding.someoneNearby : code.username) : next.name
         next.name = name
         if let personId { next.accounts.insert(PrivateMessengers.profileLinkAccount(personId, now: now), at: 0) }
         return Prefill(personId: personId, name: name, draft: next, photo: mapped?.photo)

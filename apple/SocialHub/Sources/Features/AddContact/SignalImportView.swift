@@ -302,7 +302,7 @@ struct SignalImportView: View {
                 if visible.isEmpty { Text(L10n.AddContact.noMatches) }
             }
             HStack {
-                action(source == .addressBook ? "Read contacts again" : "Choose another file", perform: clear)
+                action(source == .addressBook ? "Read contacts again" : L10n.AddContact.chooseAnotherFile, perform: clear)
                     .disabled(saving)
                 Spacer(minLength: 4)
                 action(L10n.AddContact.importSelected(count: L10nFormat.number(chosen.count)), primary: true) {
@@ -314,7 +314,7 @@ struct SignalImportView: View {
                             clear()
                             saved = added
                         } catch {
-                            self.error = "Could not save the selected contacts. Try again."
+                            self.error = L10n.AddContact.importSaveFailed
                         }
                     }
                 }

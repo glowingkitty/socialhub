@@ -30,13 +30,13 @@ public struct PlacePickerCopy: Equatable, Sendable {
     public static func of(_ purpose: PlacePurpose) -> PlacePickerCopy {
         switch purpose {
         case .met:
-            return PlacePickerCopy(title: "Where did you meet?", add: "Add where you met", search: "Search for the place you met",
-                                   hint: "Search for the place you met, or tap the map to set the pin.",
-                                   map: "Map: tap to set where you met, or drag the pin")
+            return PlacePickerCopy(title: L10n.AddContact.whereDidYouMeet, add: L10n.Places.metAdd, search: L10n.Places.metSearch,
+                                   hint: L10n.Places.metHint,
+                                   map: L10n.Places.metMap)
         case .post:
-            return PlacePickerCopy(title: "Where is this post from?", add: "Find places near me", search: "Search for a place",
-                                   hint: "Search for a place, or tap the map to set the pin.",
-                                   map: "Map: tap to set the post's place, or drag the pin")
+            return PlacePickerCopy(title: L10n.Places.postTitle, add: L10n.Places.postAdd, search: L10n.Places.postSearch,
+                                   hint: L10n.Places.postHint,
+                                   map: L10n.Places.postMap)
         }
     }
 }
@@ -45,11 +45,10 @@ public enum PostPlacePick {
     /// The core accepts labels up to 120 characters.
     public static let labelMax = 120
     /// The composer's notes around the picker (web PostComposer).
-    public static let needsSpot = "Choose a suggestion or tap the map to set the pin."
+    public static var needsSpot: String { L10n.Composer.pinHint }
     public static let servicesNote = "Nearby places and search use Apple Maps on this device. Only the place you choose goes into the post."
-    public static let cityNotFound = "The city couldn’t be found. Choose a place instead."
-    public static let findingCity = "Finding the city…"
-
+    public static var cityNotFound: String { L10n.Composer.cityNotFound }
+    public static var findingCity: String { L10n.Composer.findingCity }
     /// Trimmed and cut to 120 characters (web counts code points).
     public static func clip(_ label: String) -> String {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)

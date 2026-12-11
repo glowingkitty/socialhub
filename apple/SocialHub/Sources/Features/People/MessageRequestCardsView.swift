@@ -122,7 +122,7 @@ struct MessageRequestCardsView: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         HStack(spacing: 8) {
-            ProfileButton(title: "Cancel", kind: .outline, identifier: "message-request-block-cancel") {
+            ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "message-request-block-cancel") {
                 withAnimation(Motion.fade) { blockAsk = nil }
             }
             ProfileButton(title: MessageRequestCopy.block, kind: .primary, identifier: "message-request-block-confirm") {
@@ -144,7 +144,7 @@ struct MessageRequestCardsView: View {
                 Haptics.tap()
                 status = MessageRequestCopy.blocked(request.name)
             } catch {
-                status = CoreErrors.message(error, fallback: "That didn’t work. Try again.")
+                status = CoreErrors.message(error, fallback: L10n.Chats.tryAgainError)
             }
             withAnimation(Motion.fade) { blockAsk = nil }
             AccessibilityNotification.Announcement(status).post()

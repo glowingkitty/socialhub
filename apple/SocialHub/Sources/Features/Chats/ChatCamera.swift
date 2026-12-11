@@ -290,7 +290,7 @@ struct ChatCameraView: View {
             })
         .accessibilityElement()
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(camera.recording ? "Stop recording" : video ? "Start recording" : "Take a photo")
+        .accessibilityLabel(camera.recording ? L10n.Chats.a11yStopRecording : video ? L10n.Chats.a11yStartRecording : L10n.Chats.a11yTakePhoto)
         .accessibilityAction { tap() }
         .accessibilityIdentifier("chat-camera-shutter")
     }

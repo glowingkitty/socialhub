@@ -69,7 +69,7 @@ struct ChatMediaGridView: View {
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("chat-media-retry")
             } else {
-                Text(upload.phase == .preparing ? "Preparing…" : upload.phase == .sending ? "Sending…"
+                Text(upload.phase == .preparing ? L10n.Chats.preparing : upload.phase == .sending ? L10n.Chats.sending
                      : L10n.Chats.uploading(percent: L10nFormat.number(upload.total > 0 ? 100 * upload.done / upload.total : 0)))
                     .font(.lexend(12)).foregroundStyle(.white)
                 if upload.phase == .uploading {
@@ -537,7 +537,7 @@ struct ChatMediaViewer: View {
             Spacer()
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2.4) {
-                    Text(entry.message.authorId == "me" ? "You" : model.person(entry.message.authorId)?.name ?? "Someone")
+                    Text(entry.message.authorId == "me" ? L10n.Chats.you : model.person(entry.message.authorId)?.name ?? L10n.Chats.someone)
                         .font(.lexend(15.2, .bold))
                     Text("\(entry.message.time)\(all.count > 1 ? " · \(position + 1) of \(all.count)" : "")").font(.lexend(12)).opacity(0.75)
                         .accessibilityIdentifier("chat-media-position")
@@ -558,7 +558,7 @@ struct ChatMediaViewer: View {
                         .accessibilityIdentifier("chat-media-share")
                     } else {
                         Button { prepareExport(chat, entry) } label: {
-                            Text(busy ? "Preparing…" : "Save or share").font(.lexend(14.4, .medium)).foregroundStyle(.black)
+                            Text(busy ? L10n.Chats.preparing : "Save or share").font(.lexend(14.4, .medium)).foregroundStyle(.black)
                                 .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
                         }
                         .buttonStyle(.pressable)
@@ -590,7 +590,7 @@ struct ChatMediaViewer: View {
                 .background(.black.opacity(0.55), in: Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(step < 0 ? "Previous media" : "Next media")
+        .accessibilityLabel(step < 0 ? L10n.Chats.a11yPreviousMedia : L10n.Chats.a11yNextMedia)
     }
 
     /// Decrypt (if needed) and name the full file, then the share sheet button appears.
@@ -602,7 +602,7 @@ struct ChatMediaViewer: View {
                 exportURL = try await model.chatMediaExport(chat, entry.message, index: entry.index)
             } catch {
                 model.notify(entry.message.details?.expiry == nil && MediaSyncLogic.isGone(error) ? MediaSyncLogic.Copy.notAvailable
-                             : ChatMediaLogic.isExpired(error) ? "This has expired." : "That didn’t work. Try again.")
+                             : ChatMediaLogic.isExpired(error) ? L10n.Chats.mediaHasExpired : L10n.Chats.tryAgainError)
             }
         }
     }
@@ -704,7 +704,7 @@ private struct ChatMediaPage: View {
                         }
                         .onTapGesture(perform: toggleChrome)
                 }
-                .accessibilityLabel(item?.filename.map { "Photo \($0)" } ?? "Photo")
+                .accessibilityLabel(item?.filename.map { "Photo \($0)" } ?? L10n.Chats.photo)
                 .accessibilityValue(scale > 1 ? "Zoomed \(String(format: "%.1f", Double(scale)))×" : "")
             } else {
                 ProgressView().tint(.white)

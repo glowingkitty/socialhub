@@ -169,7 +169,7 @@ extension AppModel {
         if let choice { muteChat(id, choice) } else {
             state.setChatMuted(id, until: nil)
             syncChatMute(id, until: nil)
-            notify("Notifications on")
+            notify(L10n.Chats.notificationsOn)
         }
     }
 

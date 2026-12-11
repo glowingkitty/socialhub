@@ -28,7 +28,7 @@ struct ImageCropUpload: ViewModifier {
     @Environment(\.theme) private var theme
     @Binding var choosing: Bool
     var shape: CropShape = .picture
-    var cropLabel = "Crop contact photo"
+    var cropLabel = L10n.Profile.cropContactPhoto
     var testPhoto = false
     let save: (Data) async throws -> Void
 
@@ -63,7 +63,7 @@ struct ImageCropUpload: ViewModifier {
                 } catch is CancellationError {
                     return
                 } catch {
-                    self.error = "Couldn’t open this picture. Choose another one."
+                    self.error = L10n.Profile.openPictureFailed
                 }
                 self.picked = nil
                 showingCrop = true
@@ -73,7 +73,7 @@ struct ImageCropUpload: ViewModifier {
                     offeredTestPhoto = true
                     showingCrop = true
                     do { try prepare(data) }
-                    catch { self.error = "Couldn’t open this picture. Choose another one." }
+                    catch { self.error = L10n.Profile.openPictureFailed }
                 }
             }
             .coverPresentation(isPresented: $showingCrop, onDismiss: reset) {

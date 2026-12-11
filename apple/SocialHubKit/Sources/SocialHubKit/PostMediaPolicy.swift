@@ -122,8 +122,8 @@ public enum PostVideoError: Error, Equatable, Sendable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .tooLong: "Videos can be up to \(Int((PostMediaLimits.maxVideoSeconds / 60).rounded())) minutes long."
-        case .tooLarge: "This video is too large."
-        case .unreadable: "This video couldn’t be played on this device."
+        case .tooLarge: L10n.Composer.videoTooLarge
+        case .unreadable: L10n.Composer.videoUnreadable
         }
     }
 }

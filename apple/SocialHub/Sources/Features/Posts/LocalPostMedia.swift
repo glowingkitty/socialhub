@@ -20,13 +20,13 @@ enum PostMediaError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .tooLarge: "Each photo can be up to 40 MB."
+        case .tooLarge: L10n.Chats.photoTooLarge
         case .unsupported: "Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file."
-        case .unreadableImage: "This image couldn’t be opened on this device."
-        case .unreadableVideo: "This video couldn’t be played on this device."
+        case .unreadableImage: L10n.Composer.imageUnreadable
+        case .unreadableVideo: L10n.Composer.videoUnreadable
         case .selection: ComposerCopy.selection
         case .tooManyPhotos: ComposerCopy.tooManyPhotos
-        case .tooDetailed: "This picture is too detailed to prepare. Try another one."
+        case .tooDetailed: L10n.Composer.pictureTooDetailed
         }
     }
 }

@@ -87,15 +87,15 @@ struct GroupChatTop: View {
             }
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                Button { run(request.id) { try await model.declineJoin(conversation.id, request: request.id) } then: { model.notify("Request declined") } } label: {
+                Button { run(request.id) { try await model.declineJoin(conversation.id, request: request.id) } then: { model.notify(L10n.Groups.joinDeclined) } } label: {
                     GroupButtonLabel(title: L10n.Chats.reqDecline)
                 }
                 .buttonStyle(.pressable)
                 .disabled(!busy.isEmpty)
                 .accessibilityLabel(L10n.Groups.a11yDecline(name: request.name))
                 .accessibilityIdentifier("group-join-decline-\(request.id)")
-                Button { run(request.id) { try await model.approveJoin(conversation.id, request: request.id) } then: { model.notify("Added to the group") } } label: {
-                    GroupButtonLabel(title: busy == request.id ? "Adding…" : request.approved ? "Accepted" : "Accept", primary: true)
+                Button { run(request.id) { try await model.approveJoin(conversation.id, request: request.id) } then: { model.notify(L10n.Groups.joinAccepted) } } label: {
+                    GroupButtonLabel(title: busy == request.id ? L10n.Groups.adding : request.approved ? L10n.Groups.accepted : L10n.Groups.accept, primary: true)
                 }
                 .buttonStyle(.pressable)
                 .disabled(!busy.isEmpty || full || request.approved)
@@ -119,7 +119,7 @@ struct GroupChatTop: View {
                 Haptics.tap()
                 then()
             } catch {
-                self.error = CoreErrors.message(error, fallback: "That didn\u{2019}t work. Try again.")
+                self.error = CoreErrors.message(error, fallback: L10n.Chats.tryAgainError)
             }
             busy = ""
         }

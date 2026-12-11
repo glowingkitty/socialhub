@@ -129,7 +129,7 @@ public enum ChatMentions {
 
     /// What a mention card shows under the name: the date and venue (events) or the area (spaces).
     public static func detail(_ mention: ChatMention) -> String {
-        if mention.kind == .space { return mention.area ?? "Space" }
+        if mention.kind == .space { return mention.area ?? L10n.Places.gatheringSpace }
         let parts = [dateLabel(mention.startsAt), mention.area ?? ""].filter { !$0.isEmpty }
         return parts.isEmpty ? "Event" : parts.joined(separator: " · ")
     }

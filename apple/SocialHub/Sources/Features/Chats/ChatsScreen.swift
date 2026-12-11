@@ -466,7 +466,7 @@ struct ChatListItem: View {
         }
         .buttonStyle(.pressableFlat)
         .onPinchOpen(open)
-        .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted, met: model.chatMet(conversation)) + (inCall ? ", call in progress" : ""))
+        .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted, met: model.chatMet(conversation)) + (inCall ? L10n.Chats.a11yRowCall : ""))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         // The last message's line (web `aria-describedby` on the excerpt).
         .accessibilityValue(ChatList.previewLoading(conversation) ? "" : previewText)

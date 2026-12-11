@@ -211,5 +211,5 @@ public struct VoiceTranscript: Codable, Hashable, Sendable {
     public init(text: String, lang: String? = nil, rough: Bool? = nil) { self.text = text; self.lang = lang; self.rough = rough }
     public var isRough: Bool { rough == true }
     /// The small mark under a rough transcript (web `.cf-rough`).
-    public static let roughLabel = "Rough transcript"
+    public static var roughLabel: String { L10n.Chats.roughTranscript }
 }

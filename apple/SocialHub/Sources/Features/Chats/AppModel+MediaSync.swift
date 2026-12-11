@@ -424,7 +424,7 @@ extension AppModel {
 
     /// The chat's name for the storage screen.
     func mediaChatTitle(_ chat: String) -> String {
-        state.conversations.first { $0.id == chat }?.title ?? "Chat"
+        state.conversations.first { $0.id == chat }?.title ?? L10n.Chats.backChat
     }
 
     // MARK: Demo

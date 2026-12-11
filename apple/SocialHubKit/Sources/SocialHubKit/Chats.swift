@@ -38,8 +38,8 @@ public enum ChatList {
     public static func preview(_ chat: Conversation, name: (String) -> String = { $0 },
                                transcript: (Message, Int) -> String? = { _, _ in nil }) -> String {
         guard let last = chat.messages.last else {
-            if chat.previewPending == true { return "Loading…" }
-            return GroupChats.isGroup(chat) ? "New group. Say hello!" : "Start a conversation. Say hello!"
+            if chat.previewPending == true { return L10n.Common.loading }
+            return GroupChats.isGroup(chat) ? L10n.Chats.newGroupHello : L10n.Chats.startHello
         }
         return GroupChats.preview(last, name: name, transcript: lastVoiceIndex(chat).flatMap { transcript(last, $0) })
     }
@@ -66,7 +66,7 @@ public enum ChatList {
         if GroupChats.isGroup(chat) { label += ", group" }
         if let met { label += ", met at \(met)" }
         if chat.unread > 0 { label += ", \(chat.unread) unread messages" }
-        if ReplyReminders.isUnanswered(chat) { label += ", waiting for your reply" }
+        if ReplyReminders.isUnanswered(chat) { label += L10n.Chats.a11yRowWaiting }
         if chat.pinned == true { label += ", pinned" }
         if muted { label += ", muted" }
         return label
@@ -117,11 +117,12 @@ public enum ChatMessages {
 
     public static func editLabel(_ message: Message, now: Date = .now) -> String {
         guard let milliseconds = message.details?.editedAt else {
-            return message.details?.edited == true ? "Edited" : message.time
+            return message.details?.edited == true ? L10n.Chats.edited : message.time
         }
         let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
         let sameDay = Calendar.current.isDate(date, inSameDayAs: message.sentAt ?? now)
-        return "Edited " + SharedFormatters.string(date, .template(sameDay ? "jjmm" : "MMM d jjmm"))
+        let time = L10nFormat.date(date, template: sameDay ? "jjmm" : "MMM d jjmm")
+        return L10n.Chats.editedAt(time: time)
     }
 
     /// Message time as the web shows it for new messages: 24-hour "HH:mm".
@@ -251,6 +252,6 @@ public enum ChatMet {
 
     /// The header's second line.
     public static func headerLine(_ met: String?) -> String {
-        met.map { "Met at \($0) · View profile" } ?? "View profile"
+        met.map { "Met at \($0) · View profile" } ?? L10n.Chats.viewProfile
     }
 }

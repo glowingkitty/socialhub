@@ -385,7 +385,7 @@ private struct ClusterPeopleCard: View {
                 Text("×").font(.lexend(20)).frame(width: 32, height: 32)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Close")
+            .accessibilityLabel(L10n.Common.close)
             ScrollView {
                 VStack(spacing: 6) {
                     ForEach(pins) { pin in
