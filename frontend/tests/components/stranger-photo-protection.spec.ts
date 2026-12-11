@@ -2,15 +2,26 @@ import { expect, test } from "@playwright/test";
 import { preview } from "../helpers";
 
 test("covers a stranger photo before classification and reveals it only on a tap", async ({ page }) => {
+  let releaseClassification!: () => void;
+  const classification = new Promise<void>((resolve) => { releaseClassification = resolve; });
+  await page.route("**/__test/stranger-photo-classification", async (route) => {
+    await classification;
+    await route.fulfill({ status: 204 });
+  });
   await page.route("**/private-photo/check.worker.ts*", (route) => route.fulfill({
     contentType: "application/javascript",
-    body: `self.onmessage = ({ data }) => setTimeout(() => {
+    body: `self.onmessage = async ({ data }) => {
+      await fetch("/__test/stranger-photo-classification");
       self.postMessage({ id: data.id, result: "image_explicit" });
-    }, 500);`,
+    };`,
   }));
   await preview(page, "ChatMediaGrid", "stranger");
   const covered = page.locator(".chat-photo-covered");
-  await expect(covered.getByRole("status")).toHaveText("Checking photo…");
+  try {
+    await expect(covered.getByRole("status")).toHaveText("Checking photo…");
+  } finally {
+    releaseClassification();
+  }
   await expect(covered.getByText("Photo may contain nudity")).toBeVisible();
   await expect(covered.locator("img")).toHaveCSS("opacity", "1");
   await expect(covered.locator("img")).toHaveCSS("filter", "blur(28px)");

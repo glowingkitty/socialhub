@@ -171,11 +171,16 @@ test('closing lands on the post last viewed', async ({ page }) => {
 
 test('past the last post the viewer closes and the feed shows “Around you”', async ({ page }) => {
   await openFirstMedia(page);
-  // Down until the last post of the first batch, then once more: the viewer closes.
-  for (let i = 0; i < 30 && await viewer(page).count(); i++) {
-    await page.keyboard.press('ArrowDown');
-    await page.waitForTimeout(80);
+  // The viewer follows the whole ordered feed, including text posts and later batches.
+  const open = viewer(page);
+  const next = open.getByRole('button', { name: 'Next media', exact: true });
+  const item = open.locator('.viewer-item');
+  while (await next.isVisible()) {
+    const current = await item.getAttribute('data-post-id');
+    await next.click();
+    await expect(item).not.toHaveAttribute('data-post-id', current!);
   }
+  await open.getByRole('group', { name: 'Fullscreen media surface' }).press('ArrowDown');
   await expect(viewer(page)).toHaveCount(0);
   await expect(page.locator('#main-content [data-component="AroundYou"]').first()).toBeInViewport();
 });
