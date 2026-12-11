@@ -298,7 +298,9 @@ impl<T: Transport> Client<T> {
             let (mine, chosen, default) = self.own_choice(chat);
             json!({"scope":"chat","mine":mine,"chosen":chosen,"default":default,"peer":self.peer_choice(chat)})
         };
-        Ok(json!({"known":true,"read_receipts":effective,"setting":setting,"others":others,"device_read_through":device_read_through}))
+        Ok(
+            json!({"known":true,"read_receipts":effective,"setting":setting,"others":others,"device_read_through":device_read_through}),
+        )
     }
 
     /// Change a read-receipt setting. `scope`: "default" (every one-to-one chat without its own
