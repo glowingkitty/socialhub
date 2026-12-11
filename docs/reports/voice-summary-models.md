@@ -43,7 +43,7 @@ factual grounding, the four-bullet limit, source language and which topics were 
 
 Short inputs exposed the same quality risks. LFM introduced dates and circumstances absent
 from the transcript. Qwen added implications and repeated facts. Gemma generally stayed closer
-to the source, though one short German result added a violence detail absent from the source.
+to the source. It dropped the qualifier that the family beaches sometimes get crowded.
 Gemma was the strongest of the measured models. Its download and Linux footprint make it a
 poor default without hardware evidence. None of these runs qualifies a model for the app.
 
