@@ -7,7 +7,7 @@
 // fitBounds with the top bar and tab bar padding, at most zoom 14). +/− buttons on the left
 // like the web map. The map follows the app's light/dark appearance. A tap on a where-we-met pin
 // shows a card above it (name, "You met at …", date, View profile). The legend under the top bar
-// (centred on wide screens) toggles Home and Where we met, remembered on this device.
+// (centred on wide screens) toggles Home, Current city and Where we met, remembered on this device.
 //
 // Web counterparts: frontend/src/lib/components/PeopleMap.tsx, PeopleMap.css,
 // PeopleMapLegend.tsx, frontend/src/lib/people-map.ts, frontend/src/lib/map-pin.css
@@ -29,10 +29,11 @@ struct PeopleMapView: View {
     @State private var layers = PeopleMapLayers.load(UserDefaults.standard.string(forKey: PeopleMapLayers.storageKey))
     /// The where-we-met pin whose card is open.
     @State private var metCard: PeopleMapPin?
+    @State private var cityCluster: PeopleMapClusters.Cluster?
 
     private var validPins: [PeopleMapPin] { pins.filter { CLLocationCoordinate2DIsValid($0.point.mapCoordinate) } }
     private var shown: [PeopleMapPin] { validPins.filter(layers.allows) }
-    private var pinKey: String { validPins.map(\.id).sorted().joined(separator: "|") }
+    private var pinKey: String { validPins.map { "\($0.id):\($0.latitude):\($0.longitude)" }.sorted().joined(separator: "|") }
 
     var body: some View {
         // The outer reader keeps the safe area (for the legend under the top bar); the map fills it all.
@@ -49,8 +50,18 @@ struct PeopleMapView: View {
             ZStack(alignment: .leading) {
                 Map(position: $position) {
                     ForEach(clusters) { cluster in
-                        Annotation(label(cluster), coordinate: coordinate(cluster), anchor: .center) {
+                        Annotation(label(cluster, zoom: zoom), coordinate: coordinate(cluster), anchor: .center) {
                             marker(cluster, zoom: zoom, width: size.width)
+                        }
+                        .annotationTitles(.hidden)
+                    }
+                    if let cluster = cityCluster {
+                        Annotation("", coordinate: coordinate(cluster), anchor: .bottom) {
+                            ClusterPeopleCard(pins: cluster.pins, close: { cityCluster = nil }, open: { id in
+                                cityCluster = nil
+                                open(id)
+                            })
+                            .padding(.bottom, 32)
                         }
                         .annotationTitles(.hidden)
                     }
@@ -83,9 +94,10 @@ struct PeopleMapView: View {
                 if let stored = next.stored { UserDefaults.standard.set(stored, forKey: PeopleMapLayers.storageKey) }
                 else { UserDefaults.standard.removeObject(forKey: PeopleMapLayers.storageKey) }
                 if let card = metCard, !next.allows(card) { metCard = nil }
+                cityCluster = nil
             }
             .onChange(of: size, initial: true) { _, newSize in fit(size: newSize) }
-            .onChange(of: pinKey) { fit(size: size) }
+            .onChange(of: pinKey) { cityCluster = nil; fit(size: size) }
         }
         .ignoresSafeArea()
         .themedMapSurface()
@@ -96,10 +108,18 @@ struct PeopleMapView: View {
 
     // MARK: Markers
 
-    private func label(_ cluster: PeopleMapClusters.Cluster) -> String {
-        if cluster.isCluster { return "\(cluster.pins.count) people here. Zoom in" }
+    private func label(_ cluster: PeopleMapClusters.Cluster, zoom: Double) -> String {
+        if cluster.isCluster {
+            let action = opensPeople(cluster, zoom: zoom) ? "View people" : "Zoom in"
+            return "\(cluster.pins.count) people here. \(action)"
+        }
         guard let pin = cluster.pins.first else { return "" }
+        if pin.currentBadge { return "\(pin.name), current city: \(pin.place)" }
         return pin.metBadge ? "\(pin.name), where you met" : pin.name
+    }
+
+    private func opensPeople(_ cluster: PeopleMapClusters.Cluster, zoom: Double) -> Bool {
+        cluster.currentBadge && PeopleMapClusters.expansionZoom(cluster, from: zoom) > PeopleMapClusters.maxZoom
     }
 
     private func coordinate(_ cluster: PeopleMapClusters.Cluster) -> CLLocationCoordinate2D {
@@ -110,22 +130,29 @@ struct PeopleMapView: View {
     private func marker(_ cluster: PeopleMapClusters.Cluster, zoom: Double, width: CGFloat) -> some View {
         if cluster.isCluster {
             Button {
-                zoomInto(cluster, from: zoom, width: width)
+                metCard = nil
+                if opensPeople(cluster, zoom: zoom) {
+                    cityCluster = cluster
+                } else {
+                    cityCluster = nil
+                    zoomInto(cluster, from: zoom, width: width)
+                }
             } label: {
                 ClusterMarker(cluster: cluster)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel(label(cluster))
+            .accessibilityLabel(label(cluster, zoom: zoom))
             .accessibilityIdentifier("map-cluster")
         } else if let pin = cluster.pins.first {
             Button {
-                // Where you met: the card first (place and date); home pins open at once.
+                cityCluster = nil
+                // Where you met shows its card first.
                 if pin.metBadge { metCard = metCard == pin ? nil : pin } else { open(pin.personId) }
             } label: {
                 PinMarker(pin: pin)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel(label(cluster))
+            .accessibilityLabel(label(cluster, zoom: zoom))
             .accessibilityValue(PersonPhotoState.value(id: pin.personId, avatar: pin.avatar))
             .accessibilityIdentifier("map-pin-\(pin.id)")
         }
@@ -257,6 +284,8 @@ struct PinMarker: View {
                 HomeBadge().offset(x: 4, y: 4)
             } else if pin.metBadge {
                 MetBadge().offset(x: 4, y: 4)
+            } else if pin.currentBadge {
+                CurrentCityBadge().offset(x: 4, y: 4)
             }
         }
         .frame(width: 48, height: 48)
@@ -300,10 +329,83 @@ struct ClusterMarker: View {
             if cluster.homeBadge { HomeBadge().offset(x: 6, y: 6) }
             else if cluster.metBadge { MetBadge().offset(x: 6, y: 6) }
         }
+        .overlay(alignment: .topLeading) {
+            if cluster.currentBadge { CurrentCityBadge().offset(x: -6, y: -6) }
+        }
         .overlay(alignment: .topTrailing) {
             // Both kinds: the handshake at the top right, the house keeps the bottom right.
             if cluster.homeBadge && cluster.metBadge { MetBadge().offset(x: 6, y: -6) }
         }
+    }
+}
+
+private struct CurrentCityIcon: View {
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Path { path in
+            path.addEllipse(in: CGRect(x: 5, y: 5, width: 14, height: 14))
+            path.addEllipse(in: CGRect(x: 10, y: 10, width: 4, height: 4))
+            for (from, to) in [
+                (CGPoint(x: 12, y: 2), CGPoint(x: 12, y: 5)),
+                (CGPoint(x: 12, y: 19), CGPoint(x: 12, y: 22)),
+                (CGPoint(x: 2, y: 12), CGPoint(x: 5, y: 12)),
+                (CGPoint(x: 19, y: 12), CGPoint(x: 22, y: 12)),
+            ] {
+                path.move(to: from)
+                path.addLine(to: to)
+            }
+        }
+        .stroke(theme.accent, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+        .frame(width: 24, height: 24)
+        .scaleEffect(15.0 / 24)
+        .frame(width: 15, height: 15)
+    }
+}
+
+private struct CurrentCityBadge: View {
+    @Environment(\.theme) private var theme
+    var body: some View {
+        CurrentCityIcon()
+            .frame(width: 22, height: 22)
+            .background(Circle().fill(theme.page))
+            .shadow(color: Color.black.opacity(0.33), radius: 2, x: 0, y: 1)
+            .accessibilityLabel("Current city")
+    }
+}
+
+private struct ClusterPeopleCard: View {
+    @Environment(\.theme) private var theme
+    let pins: [PeopleMapPin]
+    let close: () -> Void
+    let open: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            Button(action: close) {
+                Text("×").font(.lexend(20)).frame(width: 32, height: 32)
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityLabel("Close")
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(pins) { pin in
+                        Button { open(pin.personId) } label: {
+                            Text("\(pin.name) · \(pin.place)")
+                                .font(.lexend(14, .bold))
+                                .foregroundStyle(theme.inverse)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(theme.accent))
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                }
+            }
+            .frame(height: min(240, CGFloat(pins.count) * 46))
+        }
+        .padding(10)
+        .frame(width: 260)
+        .background(RoundedRectangle(cornerRadius: 16).fill(theme.surface))
+        .shadow(color: Color.black.opacity(0.25), radius: 10, x: 0, y: 6)
     }
 }
 
@@ -452,9 +554,10 @@ struct PeopleMapLegend: View {
     @Binding var layers: PeopleMapLayers
 
     var body: some View {
-        if kinds.home || kinds.met {
+        if kinds.home || kinds.met || kinds.current {
             HStack(spacing: 6) {
                 if kinds.home { toggle("Home", on: layers.home, id: "map-layer-home") { layers.home.toggle() } icon: { HomeLegendIcon() } }
+                if kinds.current { toggle("Current city", on: layers.current, id: "map-layer-current") { layers.current.toggle() } icon: { CurrentCityIcon() } }
                 if kinds.met { toggle("Where we met", on: layers.met, id: "map-layer-met") { layers.met.toggle() } icon: { MetLegendIcon() } }
             }
             .padding(4)

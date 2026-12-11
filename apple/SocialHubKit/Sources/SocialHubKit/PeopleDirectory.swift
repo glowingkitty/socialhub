@@ -39,8 +39,8 @@ public struct PeopleEntry: Identifiable, Sendable {
 /// A round photo pin on the People map (web `MapPin`): a home address (house badge) or where
 /// you met (handshake badge; docs/specs/people-map.md).
 public struct PeopleMapPin: Identifiable, Hashable, Sendable {
-    public enum Source: String, Sendable { case contact, closeFriend = "close-friend", met }
-    public enum Badge: String, Sendable { case home, met }
+    public enum Source: String, Sendable { case contact, closeFriend = "close-friend", met, city }
+    public enum Badge: String, Sendable { case home, met, current }
     /// Unique per pin: a person's where-we-met pin is `<id>#met`.
     public var id: String
     /// The person or contact the pin opens.
@@ -57,6 +57,7 @@ public struct PeopleMapPin: Identifiable, Hashable, Sendable {
     public var metDate: String?
     public var homeBadge: Bool { badge == .home }
     public var metBadge: Bool { badge == .met }
+    public var currentBadge: Bool { badge == .current }
     public var point: GeoPoint { GeoPoint(latitude: latitude, longitude: longitude) }
 
     public init(id: String, personId: String? = nil, name: String, avatar: String, latitude: Double, longitude: Double,
@@ -77,17 +78,34 @@ public struct PeopleMapPin: Identifiable, Hashable, Sendable {
 public struct PeopleMapLayers: Codable, Hashable, Sendable {
     public var home: Bool
     public var met: Bool
-    public init(home: Bool = true, met: Bool = true) { self.home = home; self.met = met }
+    public var current: Bool
+    public init(home: Bool = true, met: Bool = true, current: Bool = true) {
+        self.home = home; self.met = met; self.current = current
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        home = try values.decode(Bool.self, forKey: .home)
+        met = try values.decode(Bool.self, forKey: .met)
+        current = try values.decodeIfPresent(Bool.self, forKey: .current) ?? true
+    }
     public static let all = PeopleMapLayers()
     public static let storageKey = "socialhub.peopleMapLayers"
-    public func allows(_ pin: PeopleMapPin) -> Bool { pin.homeBadge ? home : met }
+    public func allows(_ pin: PeopleMapPin) -> Bool {
+        switch pin.badge {
+        case .home: home
+        case .met: met
+        case .current: current
+        }
+    }
     /// The kinds present in a set of pins (the legend shows only these).
     public static func kinds(_ pins: [PeopleMapPin]) -> PeopleMapLayers {
-        PeopleMapLayers(home: pins.contains { $0.homeBadge }, met: pins.contains { $0.metBadge })
+        PeopleMapLayers(home: pins.contains { $0.homeBadge }, met: pins.contains { $0.metBadge },
+                        current: pins.contains { $0.currentBadge })
     }
-    /// Stored value: nil when both are on (nothing to remember).
+    /// Stored value: nil when all are on (nothing to remember).
     public var stored: String? {
-        guard !(home && met), let data = try? JSONEncoder().encode(self) else { return nil }
+        guard !(home && met && current), let data = try? JSONEncoder().encode(self) else { return nil }
         return String(decoding: data, as: UTF8.self)
     }
     public static func load(_ stored: String?) -> PeopleMapLayers {
@@ -248,7 +266,8 @@ public enum PeopleDirectory {
         return place
     }
 
-    public static func mapPins(_ people: [Person], contacts: [SavedContact], layers: PeopleMapLayers = .all) -> [PeopleMapPin] {
+    public static func mapPins(_ people: [Person], contacts: [SavedContact], layers: PeopleMapLayers = .all,
+                               cityPoint: (String) -> GeoPoint? = { _ in nil }) -> [PeopleMapPin] {
         var pins: [PeopleMapPin] = []
         var seen = Set<String>()
         for person in people where !seen.contains(person.id) {
@@ -261,6 +280,13 @@ public enum PeopleDirectory {
                 pins.append(PeopleMapPin(id: person.id, name: person.name, avatar: person.avatar, latitude: latitude,
                                          longitude: longitude, source: isContact ? .contact : .closeFriend,
                                          place: address.street ?? address.label, badge: .home))
+            }
+            // A saved contact's grouping city can come from their home or meeting place.
+            if layers.current, !isContact, CircleOrder.isMet(person),
+               let city = CircleOrder.city(of: person), let point = cityPoint(city) {
+                pins.append(PeopleMapPin(id: "\(person.id)#current", personId: person.id, name: person.name,
+                                         avatar: person.avatar, latitude: point.latitude, longitude: point.longitude,
+                                         source: .city, place: city, badge: .current))
             }
             if layers.met, let met = meetingPlace(of: person, contacts: contacts),
                let latitude = met.latitude, let longitude = met.longitude {
@@ -371,7 +397,7 @@ public enum PeopleDirectory {
                                                 grouper: grouper, distanceOf: distanceOf)
                 guard !filler else { return grouped }
                 // Inside each circle, more interests in common first (a secondary signal, on this device only).
-                return grouped.map { group in
+                let ranked = grouped.map { group in
                     var group = group
                     // Saved contacts keep their place at the front (newest first); they carry no interests.
                     group.items = Interests.bySharedInterests(group.items) {
@@ -380,9 +406,18 @@ public enum PeopleDirectory {
                     }
                     return group
                 }
+                let ordered = ranked.flatMap(\.items)
+                let close = ordered.filter { CircleOrder.relation($0.person) == .close }
+                let met = ordered.filter { CircleOrder.relation($0.person) == .met }
+                var seen = Set<String>()
+                let connections = (close + met).filter { seen.insert($0.person.id).inserted }
+                let others = ranked.filter { CircleOrder.relation($0.items.first?.person) == .other }
+                guard !connections.isEmpty else { return others }
+                return [ListGroup(key: "connections", heading: ListHeading(title: "Close friends & people you met"),
+                                  items: connections)] + others
             }
         }
-        let pins = mapPins(shown, contacts: contacts)
+        let pins = mapPins(shown, contacts: contacts, cityPoint: { grouper.knownCity($0) })
         let interests = Interests.options(available.map { Interests.keys(of: $0, met: CircleOrder.isMet($0)) }, mine: mine)
         return Result(groups: groups, pins: pins, interests: interests,
                       fillerPending: !fillerReady && ordered.contains(where: fillerOf))
@@ -405,6 +440,7 @@ public enum PeopleMapClusters {
         public var isCluster: Bool { pins.count > 1 }
         public var homeBadge: Bool { pins.contains { $0.homeBadge } }
         public var metBadge: Bool { pins.contains { $0.metBadge } }
+        public var currentBadge: Bool { pins.contains { $0.currentBadge } }
     }
 
     public static let radius: Double = 60

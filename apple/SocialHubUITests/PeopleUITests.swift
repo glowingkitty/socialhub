@@ -64,6 +64,31 @@ final class PeopleUITests: SocialHubUITestCase {
         waitFor(card(app, "lena"))
     }
 
+    func testCombinedPeopleSectionAndCurrentCityLayer() {
+        let app = launch()
+        let heading = app.staticTexts["Close friends & people you met"]
+        let list = app.scrollViews["people-list"]
+        for _ in 0..<4 where !heading.isHittable { list.swipeUp(velocity: .slow) }
+        waitFor(heading)
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Close friends & people you met").count, 1)
+        XCTAssertFalse(app.staticTexts["Close friends nearby"].exists)
+        snapshot(app, "\(device)-light-people-combined")
+
+        app.buttons["toggle-map"].tap()
+        let current = app.buttons["map-layer-current"]
+        waitFor(current)
+        XCTAssertEqual(current.value as? String, "Shown")
+        waitFor(app.buttons["map-layer-home"])
+        waitFor(app.buttons["map-layer-met"])
+        snapshot(app, "\(device)-light-people-combined-map")
+
+        current.tap()
+        XCTAssertEqual(current.value as? String, "Hidden")
+        XCTAssertEqual(app.buttons["map-layer-home"].value as? String, "Shown")
+        XCTAssertEqual(app.buttons["map-layer-met"].value as? String, "Shown")
+        snapshot(app, "\(device)-light-people-current-city-hidden")
+    }
+
     /// docs/specs/people-map.md: where-we-met pins (handshake), the tap card with place and date,
     /// View profile, and the legend toggles (remembered). Screenshots: people-map-met, people-map-met-card.
     func testWhereWeMetPinsCardAndLegend() {
@@ -75,6 +100,7 @@ final class PeopleUITests: SocialHubUITestCase {
         let home = app.buttons["map-layer-home"], met = app.buttons["map-layer-met"]
         waitFor(home)
         waitFor(met)
+        app.buttons["map-layer-current"].tap()
         let lena = app.buttons["map-pin-lena#met"]
         waitFor(lena)
         XCTAssertEqual(lena.label, "Lena, where you met")

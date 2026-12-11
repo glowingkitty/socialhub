@@ -205,6 +205,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- **Combined People and map layers (11 December).** `PeopleTests` checks private ordering, one card per
+  met contact, current-city eligibility, and layer migration. The iPhone/iPad and Mac collection UI
+  tests name the combined grid, full map, and current-city-off states to match the web references.
+  The source parity pass covers the section title and order, pin badges, and layer switches.
+  Apple Maps tiles are the allowed platform difference from OpenStreetMap. Simulator screenshots
+  and macOS UI execution are pending.
+
 - Design system. `DesignTokensTests` checks palette fallback, appearance values and aliases.
   `DesignCatalogUITests` covers both appearances on iPhone, iPad and Mac and the report error on
   iPhone and iPad. Reference states use `design-foundations`, `design-sheet` and `design-sheet-error`.
