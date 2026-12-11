@@ -3,6 +3,7 @@ import { createContext } from "react";
 interface ViewChrome {
   canHide: boolean;
   blocked: boolean;
+  hidden: boolean;
   hide: () => void;
   restore: () => void;
 }

@@ -83,6 +83,7 @@ for (const [name, url] of SCREENS) {
 test('the floating buttons move with the same timing as the tab bar', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/#posts');
+  await expect(page.locator('.app-shell > .filter-fab')).toBeVisible();
   const timing = await page.evaluate(() => {
     const of = (selector: string) => {
       const style = getComputedStyle(document.querySelector(selector)!);
@@ -100,6 +101,7 @@ test('the floating buttons move with the same timing as the tab bar', async ({ p
 test('reduced motion: no slide, the buttons still end up at the edge', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?panel=profile:me#posts');
+  await expect(page.locator('#context-pane .add-fab')).toBeVisible();
   const property = await page.evaluate(() => getComputedStyle(document.querySelector('#context-pane .add-fab')!).transitionProperty);
   expect(property).not.toContain('translate');
   await hideBars(page);

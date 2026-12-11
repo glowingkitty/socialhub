@@ -35,7 +35,7 @@ export default function ViewControls({
   const filterButton = useRef<HTMLButtonElement>(null);
   const previousScope = useRef(filterId);
   const canCollapse = mapVisible || (filterVisible && !!sectionCollapse) || (restoreOnly && chrome?.canHide);
-  const collapsed = canCollapse && !blocked && (sectionCollapse?.collapsed ?? (collapsedFor === filterId));
+  const collapsed = canCollapse && !blocked && (restoreOnly ? chrome?.hidden : sectionCollapse?.collapsed ?? (collapsedFor === filterId));
   const collapseSection = sectionCollapse?.collapse;
   const restoreSection = sectionCollapse?.restore;
   const tracking = canCollapse && !restoreOnly && !inert && !filter?.open && !blocked;

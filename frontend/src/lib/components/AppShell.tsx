@@ -701,7 +701,7 @@ export default function AppShell({
   }
 
   return (
-    <ViewChromeContext.Provider value={{ canHide: canHideChrome, blocked, hide: hideChrome, restore: restoreChrome }}>
+    <ViewChromeContext.Provider value={{ canHide: canHideChrome, blocked, hidden: chromeHidden, hide: hideChrome, restore: restoreChrome }}>
     <LayoutMotion open={!!panel} root={()=>refs.shellNode}>
       <div
         data-chrome-hidden={chromeHidden || undefined}
