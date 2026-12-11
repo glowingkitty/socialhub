@@ -698,11 +698,11 @@ async fn create(
         if inserted && result == "removed" {
             let removal = json!({"outcome":"removed","category":v.category,"reason":v.reason,"automated":true,
                 "statement":crate::strikes::statement("removed",&v.category,&v.reason,true,Some(&d.target_id))});
-            sqlx::query("UPDATE posts SET status='restricted',moderation=$1 WHERE id=$2 AND revision=$3 AND header=$4 AND status IN('published','development_fixture')")
+            sqlx::query("UPDATE posts SET status='restricted',moderation=$1 WHERE id=$2 AND revision=$3 AND header->>'payload_digest'=$4 AND status IN('published','development_fixture')")
                 .bind(&removal)
                 .bind(&d.target_id)
                 .bind(p.revision)
-                .bind(&p.header)
+                .bind(p.header["payload_digest"].as_str())
                 .execute(&mut *tx)
                 .await?;
             let (standing, suspended, id) = crate::strikes::add_strike(
