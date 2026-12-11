@@ -279,8 +279,10 @@ function generateApple({ catalog, comments }, parsed) {
       const form = appleForm(parsed[lang][key], order, kinds);
       if (lang === SOURCE) english = form;
       const unit = (value) => ({ stringUnit: { state: "translated", value } });
+      // Xcode's direct plural variations need a numeric format in at least one branch.
+      // An explicit substitution retains the selector when the written forms omit the count.
       if (!form.plural) entry.localizations[lang] = unit(form.format);
-      else if (order.length === 1) {
+      else if (order.length === 1 && Object.values(form.plural.forms).some((value) => value.includes("%1$lld"))) {
         entry.localizations[lang] = { variations: { plural: Object.fromEntries(Object.entries(form.plural.forms).map(([c, v]) => [c, unit(v)])) } };
       } else {
         const argNum = order.indexOf(form.plural.arg) + 1;
