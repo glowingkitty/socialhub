@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { svgFile } from "../fixtures/document-attachments.mjs";
 
 test("sketch snaps, erases, and restores strokes", async ({ page }) => {
   await page.goto("/dev/preview/SketchEditor?chrome=0");
@@ -67,4 +68,20 @@ test("two touch pointers zoom the photo without leaving an accidental stroke", a
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(board.locator("polyline, circle")).toHaveCount(0);
   await session.detach();
+});
+
+test("an uploaded SVG can be annotated as a raster photo in chat", async ({ page }) => {
+  await page.goto("/dev/preview/ChatMediaComposer?chrome=0");
+  const composer = page.getByRole("dialog", { name: /Send to/ });
+  await composer.locator('input[type="file"]').setInputFiles(svgFile);
+  await composer.getByRole("button", { name: "Draw", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit photo" });
+  const canvas = editor.getByRole("group", { name: "Drawing canvas" });
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(canvas.locator("circle")).toHaveCount(1);
+  await editor.getByRole("button", { name: "Done" }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(composer.getByRole("img", { name: "Photo preview" })).toBeVisible();
 });

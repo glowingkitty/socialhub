@@ -78,7 +78,8 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
     setBusy(true);
     setError("");
     try {
-      await onSend(caption.trim(), items.map(({ file }) => file), canExpire ? policy : undefined);
+      const files = await Promise.all(items.map(({ file }) => rasterAttachment(file)));
+      await onSend(caption.trim(), files, canExpire ? policy : undefined);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Couldn’t send the media.");
     } finally { setBusy(false); }

@@ -1,6 +1,7 @@
 import { UploadIcon } from "./ImageUpload";
 import { preparePhotoEdit, sameEdit, type DraftOriginal } from "#lib/composer-photo-edit";
 import type { PhotoEdit } from "#lib/photo-edit";
+import { rasterAttachment } from "#lib/svg-attachments";
 import { EditorIconSvg } from "./PhotoEditorIcons";
 import PhotoEditor from "./PhotoEditor";
 import { useEffect, useReducer, useRef, useState } from "react";
@@ -77,8 +78,9 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
     for (const file of chosen) {
       setPreparing((n) => n + 1);
       try {
-        const prepared: PreparedPostMedia = await preparePostMedia(file);
-        if (prepared.kind === "image") originals.current.set(prepared.id, { source: file, edit: null, kept: true });
+        const source = await rasterAttachment(file);
+        const prepared: PreparedPostMedia = await preparePostMedia(source);
+        if (prepared.kind === "image") originals.current.set(prepared.id, { source, edit: null, kept: true });
         uploads?.add(prepared);
         const next = max === 1 ? [prepared] : [...latest.current, prepared];
         latest.current = next;
