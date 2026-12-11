@@ -260,6 +260,88 @@ extension L10n {
         public static var paidQuestion: String { L10n.string("composer.paidQuestion", "Is this a paid partnership or ad?") }
         /// Yes, add the label
         public static var paidYes: String { L10n.string("composer.paidYes", "Yes, add the label") }
+        /// 16:9
+        public static var photoAspect169: String { L10n.string("composer.photoAspect169", "16:9") }
+        /// 4:5
+        public static var photoAspect45: String { L10n.string("composer.photoAspect45", "4:5") }
+        /// Free
+        public static var photoAspectFree: String { L10n.string("composer.photoAspectFree", "Free") }
+        /// Square
+        public static var photoAspectSquare: String { L10n.string("composer.photoAspectSquare", "Square") }
+        /// Brightness
+        public static var photoBrightness: String { L10n.string("composer.photoBrightness", "Brightness") }
+        /// Contrast
+        public static var photoContrast: String { L10n.string("composer.photoContrast", "Contrast") }
+        /// Crop area
+        public static var photoCropArea: String { L10n.string("composer.photoCropArea", "Crop area") }
+        /// Crop area. Arrow keys move it; Shift and arrow keys resize it.
+        public static var photoCropAreaKeys: String { L10n.string("composer.photoCropAreaKeys", "Crop area. Arrow keys move it; Shift and arrow keys resize it.") }
+        /// Crop shape
+        public static var photoCropShape: String { L10n.string("composer.photoCropShape", "Crop shape") }
+        /// Crop {shape}
+        public static func photoCropTo(shape: String) -> String { L10n.format("composer.photoCropTo", "Crop %1$@", [L10n.Arg.string(shape)]) }
+        /// Edit photo
+        public static var photoEditTitle: String { L10n.string("composer.photoEditTitle", "Edit photo") }
+        /// Cool
+        public static var photoFilterCool: String { L10n.string("composer.photoFilterCool", "Cool") }
+        /// Faded
+        public static var photoFilterFaded: String { L10n.string("composer.photoFilterFaded", "Faded") }
+        /// Mono
+        public static var photoFilterMono: String { L10n.string("composer.photoFilterMono", "Mono") }
+        /// None
+        public static var photoFilterNone: String { L10n.string("composer.photoFilterNone", "None") }
+        /// {filter} strength
+        public static func photoFilterStrength(filter: String) -> String { L10n.format("composer.photoFilterStrength", "%1$@ strength", [L10n.Arg.string(filter)]) }
+        /// Vintage
+        public static var photoFilterVintage: String { L10n.string("composer.photoFilterVintage", "Vintage") }
+        /// Vivid
+        public static var photoFilterVivid: String { L10n.string("composer.photoFilterVivid", "Vivid") }
+        /// Warm
+        public static var photoFilterWarm: String { L10n.string("composer.photoFilterWarm", "Warm") }
+        /// Free crop
+        public static var photoFreeCrop: String { L10n.string("composer.photoFreeCrop", "Free crop") }
+        /// Make larger
+        public static var photoLarger: String { L10n.string("composer.photoLarger", "Make larger") }
+        /// Move down
+        public static var photoMoveDown: String { L10n.string("composer.photoMoveDown", "Move down") }
+        /// Move left
+        public static var photoMoveLeft: String { L10n.string("composer.photoMoveLeft", "Move left") }
+        /// Move right
+        public static var photoMoveRight: String { L10n.string("composer.photoMoveRight", "Move right") }
+        /// Move up
+        public static var photoMoveUp: String { L10n.string("composer.photoMoveUp", "Move up") }
+        /// {width} by {height} pixels
+        public static func photoPixels(width: String, height: String) -> String { L10n.format("composer.photoPixels", "%1$@ by %2$@ pixels", [L10n.Arg.string(width), L10n.Arg.string(height)]) }
+        /// Edited photo preview
+        public static var photoPreview: String { L10n.string("composer.photoPreview", "Edited photo preview") }
+        /// Reset
+        public static var photoReset: String { L10n.string("composer.photoReset", "Reset") }
+        /// Reset to the original
+        public static var photoResetHint: String { L10n.string("composer.photoResetHint", "Reset to the original") }
+        /// Rotate 90°
+        public static var photoRotate: String { L10n.string("composer.photoRotate", "Rotate 90°") }
+        /// Saturation
+        public static var photoSaturation: String { L10n.string("composer.photoSaturation", "Saturation") }
+        /// Couldn’t save the edited photo.
+        public static var photoSaveFailed: String { L10n.string("composer.photoSaveFailed", "Couldn’t save the edited photo.") }
+        /// Make smaller
+        public static var photoSmaller: String { L10n.string("composer.photoSmaller", "Make smaller") }
+        /// Straighten
+        public static var photoStraighten: String { L10n.string("composer.photoStraighten", "Straighten") }
+        /// Adjust
+        public static var photoToolAdjust: String { L10n.string("composer.photoToolAdjust", "Adjust") }
+        /// Crop and rotate
+        public static var photoToolCrop: String { L10n.string("composer.photoToolCrop", "Crop and rotate") }
+        /// Draw
+        public static var photoToolDraw: String { L10n.string("composer.photoToolDraw", "Draw") }
+        /// Filters
+        public static var photoToolFilters: String { L10n.string("composer.photoToolFilters", "Filters") }
+        /// Editing tools
+        public static var photoTools: String { L10n.string("composer.photoTools", "Editing tools") }
+        /// This photo couldn’t be opened for editing.
+        public static var photoUnreadable: String { L10n.string("composer.photoUnreadable", "This photo couldn’t be opened for editing.") }
+        /// Warmth
+        public static var photoWarmth: String { L10n.string("composer.photoWarmth", "Warmth") }
         /// Photos and videos
         public static var photosAndVideos: String { L10n.string("composer.photosAndVideos", "Photos and videos") }
         /// Choose a suggestion or tap the map to set the pin.

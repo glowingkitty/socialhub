@@ -159,8 +159,8 @@ enum PhotoEditError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable: return "This photo couldn’t be opened for editing."
-        case .failed: return "Couldn’t save the edited photo."
+        case .unreadable: return L10n.Composer.photoUnreadable
+        case .failed: return L10n.Composer.photoSaveFailed
         }
     }
 }

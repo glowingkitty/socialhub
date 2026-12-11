@@ -40,5 +40,17 @@
   "a11yOpen": "Accessibility value (state, not action): the picker is open",
   "a11yShowsChoices": "Accessibility hint of a select button",
   "toastBlocked": "moderation/legal wording. {reason} is the check's reason text",
-  "toastBlockedGeneric": "moderation/legal wording"
+  "toastBlockedGeneric": "moderation/legal wording",
+  "photoAspectFree": "Crop shape without a fixed ratio",
+  "photoAspect45": "Aspect ratio, normally unchanged",
+  "photoAspect169": "Aspect ratio, normally unchanged",
+  "photoFilterVivid": "Photo filter name",
+  "photoFilterWarm": "Photo filter name",
+  "photoFilterCool": "Photo filter name",
+  "photoFilterFaded": "Photo filter name",
+  "photoFilterMono": "Photo filter name (black and white)",
+  "photoFilterVintage": "Photo filter name",
+  "photoFilterNone": "No photo filter",
+  "photoCropTo": "{shape} is \"Square\", \"4:5\" or \"16:9\"",
+  "photoFilterStrength": "{filter} is a filter name"
 }
