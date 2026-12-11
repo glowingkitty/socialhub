@@ -80,6 +80,7 @@ import { pushTest, sendTestNotification } from "#lib/push-test";
 import ReminderSettings from "./ReminderSettings";
 import NotificationTypeSettings from "./NotificationTypeSettings";
 import { notificationSwitches, setNotificationSwitch } from "#lib/notification-settings";
+import { ChatPhotoProtectionSetting } from "./ChatPhotoProtection";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
@@ -903,6 +904,7 @@ export default function AppShell({
                     {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
                       {t("settings.passkeysDevices")}</button> : null}
                     <p className="sc-appshell">{t("settings.encryptedNote")}</p>
+                    <ChatPhotoProtectionSetting />
                     <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
                     <RejectedRequests />
                     <BlockedPeople />

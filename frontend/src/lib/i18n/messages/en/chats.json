@@ -524,5 +524,12 @@
   "metAtViewProfile": "Met at {place} · View profile",
   "mentionBeenThere": "Been there",
   "a11yOpenProject": "Open project {name}",
-  "documentFileTooLarge": "“{file}” is {size}. Documents can be up to 10 MB."
+  "documentFileTooLarge": "“{file}” is {size}. Documents can be up to 10 MB.",
+  "blockStrangerNudity": "Block nudes from strangers",
+  "strangerPhotoNote": "Photos from people you haven’t connected with are checked on this device. Tap to reveal a blurred photo.",
+  "photoProtectionChecking": "Checking photo…",
+  "photoProtectionSensitive": "Photo may contain nudity",
+  "photoProtectionUnavailable": "Photo couldn’t be checked",
+  "photoProtectionReveal": "Tap to reveal",
+  "photoRevealBeforeSharing": "Reveal the photo before sharing it."
 }

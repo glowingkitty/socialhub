@@ -51,6 +51,17 @@ enum ProfileImageProcessing {
         _ = try open(data)
     }
 
+    static func suggestFaceCrop(_ data: Data) async -> CropPoint {
+        do {
+            let (_, size) = try open(data)
+            guard let box = try await PrivatePhotoChecks.shared.face(in: data) else { return .center }
+            return ProfileCrop.aroundFace(width: Double(size.width), height: Double(size.height),
+                                          normalized: CropRect(x: box.x0, y: box.y0, width: box.width, height: box.height))
+        } catch {
+            return .center
+        }
+    }
+
     private static func open(_ data: Data) throws -> (source: CGImageSource, size: PixelSize) {
         guard data.count <= ProfileImageLimits.maxFileBytes else { throw ProfilePhotoError.tooLarge }
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),

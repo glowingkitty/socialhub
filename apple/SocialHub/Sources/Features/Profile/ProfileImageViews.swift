@@ -405,6 +405,7 @@ struct LiveProfileImagePicker: View {
 
     init(kind: ProfileImageKind, backend: ProfileImageBackend?, intro: Bool = false) {
         _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: backend, validate: { try ProfileImageProcessing.validate($0) },
+                                                              initialCrop: ProfileImageProcessing.suggestFaceCrop,
                                                               prepare: { try await ProfileImageProcessing.preparePicture($0, crop: $1) },
             prepareAnnotated: { try await ProfileImageProcessing.preparePicture($0, crop: $1, strokes: $2) }))
         self.intro = intro
@@ -502,6 +503,7 @@ private struct LiveSignupPhotoStep: View {
 
     init(kind: ProfileImageKind, live: LiveSession, onNext: @escaping () -> Void) {
         _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live, validate: { try ProfileImageProcessing.validate($0) },
+                                                              initialCrop: ProfileImageProcessing.suggestFaceCrop,
                                                               prepare: { try await ProfileImageProcessing.preparePicture($0, crop: $1) },
             prepareAnnotated: { try await ProfileImageProcessing.preparePicture($0, crop: $1, strokes: $2) }))
         self.live = live
@@ -699,6 +701,7 @@ enum ProfileImagePreviews {
         case "publicEmpty": return (.public, .empty, false)
         case "signup": return (.private, .empty, true)
         case "preparing": return (.private, .preparing, false)
+        case "faceCrop": return (.private, .cropping(preview: portrait, point: CropPoint(x: 0.5, y: 0.25, zoom: 1.4), fresh: true), false)
         case "publicCropping": return (.public, .cropping(preview: landscape, point: .center, fresh: true), false)
         case "cropping": return (.private, .cropping(preview: landscape, point: .center, fresh: true), false)
         case "repositioning": return (.private, .cropping(preview: portrait, point: .center, fresh: false), false)

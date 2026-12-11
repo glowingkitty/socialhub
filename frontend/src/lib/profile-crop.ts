@@ -39,6 +39,20 @@ export function cleanCrop(c: CropPoint): CropPoint {
 
 export interface CropRect { x: number; y: number; width: number; height: number }
 
+/** Centre a single detected face in the square, with room for its circular mask. */
+export function cropAroundFace(width: number, height: number, box: { x0: number; y0: number; x1: number; y1: number }): CropPoint {
+  const edge = Math.min(width, height);
+  const boxSize = Math.max((box.x1 - box.x0) * width, (box.y1 - box.y0) * height);
+  const zoom = clamp(edge / (2 * boxSize), 1, MAX_ZOOM);
+  const side = edge / zoom;
+  const position = (center: number, size: number) => size > side ? (center - side / 2) / (size - side) : 0.5;
+  return cleanCrop({
+    x: position((box.x0 + box.x1) * width / 2, width),
+    y: position((box.y0 + box.y1) * height / 2, height),
+    zoom,
+  });
+}
+
 /**
  * The part of a `width`×`height` picture a frame of `aspect` shows at `point`: the largest
  * rectangle of that aspect ("cover"), divided by the zoom, placed at `x`, `y` of the remaining

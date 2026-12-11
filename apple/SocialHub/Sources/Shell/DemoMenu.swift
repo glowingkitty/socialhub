@@ -255,6 +255,7 @@ struct DemoMenu: View {
                     .padding(.top, 10)
                 // Nude image blurring follows the system setting (SensitiveContentAnalysis); no
                 // switch of our own. Apple only: the web has no on-device equivalent.
+                StrangerPhotoSetting()
                 Text(SensitiveContentPolicy.note)
                     .font(.lexend(10.4)).foregroundStyle(theme.muted)
                     .fixedSize(horizontal: false, vertical: true)

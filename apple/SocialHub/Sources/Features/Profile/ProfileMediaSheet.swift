@@ -137,6 +137,7 @@ private struct ProfilePictureSlot: View {
 
     init(kind: ProfileImageKind, live: LiveSession, previewSize: CGFloat = 120) {
         _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live, validate: { try ProfileImageProcessing.validate($0) },
+                                                              initialCrop: ProfileImageProcessing.suggestFaceCrop,
                                                               prepare: { try await ProfileImageProcessing.preparePicture($0, crop: $1) },
             prepareAnnotated: { try await ProfileImageProcessing.preparePicture($0, crop: $1, strokes: $2) }))
         self.live = live

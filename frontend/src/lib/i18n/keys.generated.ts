@@ -709,6 +709,7 @@ export interface MessageParams {
   "chats.blockBody": { "name": string | number };
   "chats.blockError": undefined;
   "chats.blockName": { "name": string | number };
+  "chats.blockStrangerNudity": undefined;
   "chats.blockTitle": { "name": string | number };
   "chats.blocked": { "name": string | number };
   "chats.blockedBanner": { "name": string | number };
@@ -929,6 +930,11 @@ export interface MessageParams {
   "chats.photoFromYou": { "time": string | number };
   "chats.photoNamed": { "file": string | number };
   "chats.photoPreview": undefined;
+  "chats.photoProtectionChecking": undefined;
+  "chats.photoProtectionReveal": undefined;
+  "chats.photoProtectionSensitive": undefined;
+  "chats.photoProtectionUnavailable": undefined;
+  "chats.photoRevealBeforeSharing": undefined;
   "chats.photoTooLarge": undefined;
   "chats.photosAndVideo": { "count": number };
   "chats.photosAndVideos": { "photos": string | number; "videos": string | number };
@@ -1041,6 +1047,7 @@ export interface MessageParams {
   "chats.statusRead": undefined;
   "chats.statusReadBy": { "read": number; "total": number };
   "chats.statusSent": undefined;
+  "chats.strangerPhotoNote": undefined;
   "chats.sysTimerOff": { "name": string | number };
   "chats.sysTimerOffYou": undefined;
   "chats.sysTimerSet": { "name": string | number; "duration": string | number };

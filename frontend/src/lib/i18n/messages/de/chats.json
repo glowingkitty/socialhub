@@ -524,5 +524,12 @@
   "metAtViewProfile": "Getroffen bei {place} · Profil ansehen",
   "mentionBeenThere": "Schon dort gewesen",
   "a11yOpenProject": "Projekt {name} öffnen",
-  "documentFileTooLarge": "„{file}“ ist {size} groß. Dokumente dürfen höchstens 10 MB groß sein."
+  "documentFileTooLarge": "„{file}“ ist {size} groß. Dokumente dürfen höchstens 10 MB groß sein.",
+  "blockStrangerNudity": "Nacktbilder von Unbekannten blockieren",
+  "strangerPhotoNote": "Fotos von Leuten, mit denen du nicht verbunden bist, werden auf diesem Gerät geprüft. Tippe auf ein unscharfes Foto, um es anzuzeigen.",
+  "photoProtectionChecking": "Foto wird geprüft …",
+  "photoProtectionSensitive": "Das Foto könnte Nacktheit zeigen",
+  "photoProtectionUnavailable": "Das Foto konnte nicht geprüft werden",
+  "photoProtectionReveal": "Tippen zum Anzeigen",
+  "photoRevealBeforeSharing": "Zeig das Foto an, bevor du es teilst."
 }

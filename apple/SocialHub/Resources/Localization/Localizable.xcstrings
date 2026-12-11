@@ -12513,6 +12513,23 @@
         }
       }
     },
+    "chats.blockStrangerNudity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block nudes from strangers"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nacktbilder von Unbekannten blockieren"
+          }
+        }
+      }
+    },
     "chats.blockTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -16477,6 +16494,91 @@
         }
       }
     },
+    "chats.photoProtectionChecking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking photo…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto wird geprüft …"
+          }
+        }
+      }
+    },
+    "chats.photoProtectionReveal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to reveal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippen zum Anzeigen"
+          }
+        }
+      }
+    },
+    "chats.photoProtectionSensitive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo may contain nudity"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Foto könnte Nacktheit zeigen"
+          }
+        }
+      }
+    },
+    "chats.photoProtectionUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo couldn’t be checked"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Foto konnte nicht geprüft werden"
+          }
+        }
+      }
+    },
+    "chats.photoRevealBeforeSharing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal the photo before sharing it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeig das Foto an, bevor du es teilst."
+          }
+        }
+      }
+    },
     "chats.photoTooLarge": {
       "extractionState": "manual",
       "localizations": {
@@ -18497,6 +18599,23 @@
         }
       },
       "comment": "Message status under your own message"
+    },
+    "chats.strangerPhotoNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos from people you haven’t connected with are checked on this device. Tap to reveal a blurred photo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos von Leuten, mit denen du nicht verbunden bist, werden auf diesem Gerät geprüft. Tippe auf ein unscharfes Foto, um es anzuzeigen."
+          }
+        }
+      }
     },
     "chats.sysTimerOff": {
       "extractionState": "manual",

@@ -25,6 +25,8 @@ import { readReceiptNote } from "#lib/chat-receipts";
 import { disappearingLabel } from "#lib/disappearing";
 import { t, useLanguage } from "#lib/i18n";
 
+import { ChatPhotoProtectionNotice, useChatPhotoProtection } from "./ChatPhotoProtection";
+
 interface Props {
   chat: Conversation;
   /** One-to-one chats: blocking is offered (groups: no). */
@@ -136,21 +138,8 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
           ) : tab === "media" ? (
             <ul className="ci-grid" aria-label={t("chats.a11yPhotosAndVideos")} data-component="ChatInfo">
               {items.media.map(({ message, index }) => {
-                const item = message.media![index];
-                const thumb = chatMediaUrl(chat, message, index, "thumb");
-                const mine = message.authorId === "me";
-                const label = item.kind === "video"
-                  ? (mine ? t("chats.videoFromYou", { time: message.time }) : t("chats.videoFrom", { name: personById(message.authorId).name, time: message.time }))
-                  : (mine ? t("chats.photoFromYou", { time: message.time }) : t("chats.photoFrom", { name: personById(message.authorId).name, time: message.time }));
-                return (
-                  <li key={`${message.id}:${index}`} data-component="ChatInfo">
-                    <button type="button" className="ci-thumb" aria-label={label} onClick={() => onOpenMedia(message, index)}
-                      style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-component="ChatInfo">
-                      {thumb.url ? <img src={thumb.url} alt="" loading="lazy" data-component="ChatInfo" /> : null}
-                      {item.kind === "video" ? <span className="ci-duration" data-component="ChatInfo">▶ {mediaClock(item.duration)}</span> : null}
-                    </button>
-                  </li>
-                );
+                return <ChatHistoryMedia key={`${message.id}:${index}`} chat={chat} message={message} index={index}
+                  open={() => onOpenMedia(message, index)} />;
               })}
             </ul>
           ) : tab === "files" ? (
@@ -205,6 +194,25 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
       ) : null}
     </section>
   );
+}
+
+function ChatHistoryMedia({ chat, message, index, open }: {
+  chat: Conversation; message: Message; index: number; open: () => void;
+}) {
+  const item = message.media![index];
+  const thumb = chatMediaUrl(chat, message, index, "thumb");
+  const protection = useChatPhotoProtection(chat.id, message, index, thumb.url);
+  const label = `${item.kind === "video" ? "Video" : "Photo"} from ${message.authorId === "me" ? "you" : personById(message.authorId).name}, ${message.time}`;
+  return <li data-component="ChatInfo">
+    {protection.status && thumb.url ? <div className="ci-thumb chat-photo-covered" aria-label={label} data-component="ChatInfo">
+      <img src={thumb.url} alt="" loading="lazy" data-component="ChatInfo" />
+      <ChatPhotoProtectionNotice status={protection.status} reveal={protection.reveal} />
+    </div> : <button type="button" className="ci-thumb" aria-label={label} onClick={open}
+      style={item.blur && !protection.covered ? { backgroundImage: `url("${item.blur}")` } : undefined} data-component="ChatInfo">
+      {thumb.url ? <img src={thumb.url} alt="" loading="lazy" data-component="ChatInfo" /> : null}
+      {item.kind === "video" ? <span className="ci-duration" data-component="ChatInfo">▶ {mediaClock(item.duration)}</span> : null}
+    </button>}
+  </li>;
 }
 
 function metaLine(message: Message) {

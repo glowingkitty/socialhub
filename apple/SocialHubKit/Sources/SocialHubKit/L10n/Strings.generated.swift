@@ -1430,6 +1430,8 @@ extension L10n {
         public static var blockError: String { L10n.string("chats.blockError", "Couldn’t block them. Try again.") }
         /// Block {name}
         public static func blockName(name: String) -> String { L10n.format("chats.blockName", "Block %1$@", [L10n.Arg.string(name)]) }
+        /// Block nudes from strangers
+        public static var blockStrangerNudity: String { L10n.string("chats.blockStrangerNudity", "Block nudes from strangers") }
         /// Block {name}?
         public static func blockTitle(name: String) -> String { L10n.format("chats.blockTitle", "Block %1$@?", [L10n.Arg.string(name)]) }
         /// {name} is blocked. They won’t be told.
@@ -1870,6 +1872,16 @@ extension L10n {
         public static func photoNamed(file: String) -> String { L10n.format("chats.photoNamed", "Photo %1$@", [L10n.Arg.string(file)]) }
         /// Photo preview
         public static var photoPreview: String { L10n.string("chats.photoPreview", "Photo preview") }
+        /// Checking photo…
+        public static var photoProtectionChecking: String { L10n.string("chats.photoProtectionChecking", "Checking photo…") }
+        /// Tap to reveal
+        public static var photoProtectionReveal: String { L10n.string("chats.photoProtectionReveal", "Tap to reveal") }
+        /// Photo may contain nudity
+        public static var photoProtectionSensitive: String { L10n.string("chats.photoProtectionSensitive", "Photo may contain nudity") }
+        /// Photo couldn’t be checked
+        public static var photoProtectionUnavailable: String { L10n.string("chats.photoProtectionUnavailable", "Photo couldn’t be checked") }
+        /// Reveal the photo before sharing it.
+        public static var photoRevealBeforeSharing: String { L10n.string("chats.photoRevealBeforeSharing", "Reveal the photo before sharing it.") }
         /// Each photo can be up to 40 MB.
         public static var photoTooLarge: String { L10n.string("chats.photoTooLarge", "Each photo can be up to 40 MB.") }
         /// {count, plural, one {# photos and a video} other {# photos and a video}}
@@ -2094,6 +2106,8 @@ extension L10n {
         public static func statusReadBy(read: Int, total: Int) -> String { L10n.format("chats.statusReadBy", "Read by %1$lld of %2$lld", [L10n.Arg.int(read), L10n.Arg.int(total)]) }
         /// Sent
         public static var statusSent: String { L10n.string("chats.statusSent", "Sent") }
+        /// Photos from people you haven’t connected with are checked on this device. Tap to reveal a blurred photo.
+        public static var strangerPhotoNote: String { L10n.string("chats.strangerPhotoNote", "Photos from people you haven’t connected with are checked on this device. Tap to reveal a blurred photo.") }
         /// {name} turned off disappearing messages
         public static func sysTimerOff(name: String) -> String { L10n.format("chats.sysTimerOff", "%1$@ turned off disappearing messages", [L10n.Arg.string(name)]) }
         /// You turned off disappearing messages
