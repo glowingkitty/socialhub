@@ -133,5 +133,6 @@ extension LiveSession {
         publicTagChecks = [:]
         peerInterestsAt = [:]
         signupInterestsStep = false
+        signupPeopleStep = false
     }
 }

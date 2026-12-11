@@ -89,5 +89,10 @@
   "viewOnSpacesMap": "View {title} on spaces map",
   "zoomIn": "Zoom in",
   "zoomOut": "Zoom out",
-  "homeAddress": "Home address"
+  "homeAddress": "Home address",
+  "legendCurrent": "Current city",
+  "viewPeople": "View people",
+  "clusterPeopleAction": "{count, plural, one {# person here. {action}} other {# people here. {action}}}",
+  "clusterPostsAction": "{count, plural, one {# post here. {action}} other {# posts here. {action}}}",
+  "pinCurrentCity": "{name}, current city: {city}"
 }

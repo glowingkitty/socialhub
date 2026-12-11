@@ -14,7 +14,7 @@ export const DETECTOR_MODEL = "face_detection_yunet_2023mar.onnx";
 /** The detector's input side: frames are scaled to fit (scripts in `socialhub-face/src/detect.rs`). */
 export const DETECT_SIZE = 320;
 
-export interface FaceReading { faces: number; landmarks?: FivePoints; brightness: number; width: number; height: number }
+export interface FaceReading { faces: number; box?: { x: number; y: number; w: number; h: number }; landmarks?: FivePoints; brightness: number; width: number; height: number }
 
 export interface FaceTracker {
   /** One camera frame (`source` is a copy of it, `width`×`height` pixels). */
@@ -95,6 +95,7 @@ export async function yunetTracker(base = `${import.meta.env.BASE_URL}models/fac
     const [bx, by, bw, bh] = faces[0].box.map((v) => v * back);
     return {
       faces: 1,
+      box: { x: bx, y: by, w: bw, h: bh },
       landmarks: toFivePoints(faces[0].points, back),
       brightness: probe.measure(source, width, height, { x: bx, y: by, w: bw, h: bh }),
       width,

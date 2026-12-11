@@ -1094,6 +1094,23 @@
         }
       }
     },
+    "addContact.addYourPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte hinzufügen"
+          }
+        }
+      }
+    },
     "addContact.alreadyAdded": {
       "extractionState": "manual",
       "localizations": {
@@ -2301,6 +2318,81 @@
         }
       }
     },
+    "addContact.importComplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import complete"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import abgeschlossen"
+          }
+        }
+      }
+    },
+    "addContact.importConflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiple matches · Review in People"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehrere Treffer · Unter „Leute“ prüfen"
+          }
+        }
+      }
+    },
+    "addContact.importConflicts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld contact has more than one possible match. Review it in People before importing."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld contacts have more than one possible match. Review them in People before importing."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Für %1$lld Kontakt gibt es mehrere Treffer. Prüfe ihn vor dem Import unter „Leute“."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Für %1$lld Kontakte gibt es mehrere Treffer. Prüfe sie vor dem Import unter „Leute“."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "addContact.importContacts": {
       "extractionState": "manual",
       "localizations": {
@@ -2745,6 +2837,57 @@
       },
       "comment": "Saved into the imported contact's notes; {date} is YYYY-MM-DD"
     },
+    "addContact.importPickSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a source, then pick the people you want to keep in SocialHub."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle eine Quelle und dann die Kontakte aus, die du in SocialHub behalten willst."
+          }
+        }
+      }
+    },
+    "addContact.importPrivate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private to this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privat auf diesem Gerät"
+          }
+        }
+      }
+    },
+    "addContact.importPrivateBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your files and imported details stay here. Imported people appear in People as contacts. A meeting is recorded separately."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Dateien und importierten Daten bleiben hier. Importierte Kontakte erscheinen unter „Leute“. Ein Treffen kannst du separat festhalten."
+          }
+        }
+      }
+    },
     "addContact.importReadFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -2814,6 +2957,40 @@
         }
       }
     },
+    "addContact.importScreenshotSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read a profile from Instagram or TikTok"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Profil aus Instagram oder TikTok auslesen"
+          }
+        }
+      }
+    },
+    "addContact.importScreenshotTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile screenshot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot eines Profils"
+          }
+        }
+      }
+    },
     "addContact.importSelected": {
       "extractionState": "manual",
       "localizations": {
@@ -2879,6 +3056,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Signal-Export konnte nicht gelesen werden."
+          }
+        }
+      }
+    },
+    "addContact.importSignalSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import contacts from a chat history export"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte aus einem Chatverlauf importieren"
           }
         }
       }
@@ -2982,6 +3176,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kontakte ohne Telefonnummer werden übersprungen. Ein Telefonnummer-Link öffnet nur dann einen Chat, wenn die Person Telegram hat und sich über ihre Nummer finden lässt."
+          }
+        }
+      }
+    },
+    "addContact.importTelegramSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a contacts export from Telegram Desktop"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte aus Telegram Desktop importieren"
           }
         }
       }
@@ -4910,6 +5121,23 @@
         }
       }
     },
+    "addContact.reviewContacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review contacts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte prüfen"
+          }
+        }
+      }
+    },
     "addContact.sampleOpenFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -6811,6 +7039,40 @@
         }
       }
     },
+    "calls.endGroupFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This call is full. Up to %1$lld people can be in a group call."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Anruf ist voll. An einem Gruppenanruf können bis zu %1$lld Leute teilnehmen."
+          }
+        }
+      }
+    },
+    "calls.endGroupGone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This call has ended."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Anruf ist beendet."
+          }
+        }
+      }
+    },
     "calls.endGuestLimit": {
       "extractionState": "manual",
       "localizations": {
@@ -6879,6 +7141,23 @@
         }
       }
     },
+    "calls.endNobodyJoined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody joined"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niemand ist beigetreten"
+          }
+        }
+      }
+    },
     "calls.endShort": {
       "extractionState": "manual",
       "localizations": {
@@ -6931,6 +7210,404 @@
         }
       },
       "comment": "Short label: switches between the front and back camera."
+    },
+    "calls.groupCaller": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is calling the group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ruft die Gruppe an"
+          }
+        }
+      }
+    },
+    "calls.groupIncomingVideo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incoming group video call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eingehender Gruppen-Videoanruf"
+          }
+        }
+      }
+    },
+    "calls.groupIncomingVoice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incoming group voice call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eingehender Gruppen-Sprachanruf"
+          }
+        }
+      }
+    },
+    "calls.groupJoining": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du trittst bei …"
+          }
+        }
+      }
+    },
+    "calls.groupJustYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du"
+          }
+        }
+      }
+    },
+    "calls.groupLineBusy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · busy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · besetzt"
+          }
+        }
+      }
+    },
+    "calls.groupLineCancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ cancelled"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ abgebrochen"
+          }
+        }
+      }
+    },
+    "calls.groupLineCompleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "calls.groupLineDeclined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Declined %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ abgelehnt"
+          }
+        }
+      }
+    },
+    "calls.groupLineDirectional": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · %3$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "calls.groupLineFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ failed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ fehlgeschlagen"
+          }
+        }
+      }
+    },
+    "calls.groupLineMissed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missed %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verpasster %1$@"
+          }
+        }
+      }
+    },
+    "calls.groupLineStarted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ started"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ gestartet"
+          }
+        }
+      }
+    },
+    "calls.groupPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld people"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Leute"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "calls.groupRinging": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringing the group…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gruppe wird angerufen …"
+          }
+        }
+      }
+    },
+    "calls.groupVideoFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video is full · join with audio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Videoplätze sind belegt · Ohne Video beitreten"
+          }
+        }
+      }
+    },
+    "calls.groupVideoKind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "group video call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen-Videoanruf"
+          }
+        }
+      }
+    },
+    "calls.groupVideoTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group video call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen-Videoanruf"
+          }
+        }
+      }
+    },
+    "calls.groupVoiceKind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "group voice call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen-Sprachanruf"
+          }
+        }
+      }
+    },
+    "calls.groupVoiceTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group voice call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen-Sprachanruf"
+          }
+        }
+      }
+    },
+    "calls.groupWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for others…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warte auf andere …"
+          }
+        }
+      }
+    },
+    "calls.groupWaitingTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for others · %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warte auf andere · %1$@"
+          }
+        }
+      }
     },
     "calls.incoming": {
       "extractionState": "manual",
@@ -42601,6 +43278,23 @@
         }
       }
     },
+    "interests.saveAndContinue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save and continue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichern und weiter"
+          }
+        }
+      }
+    },
     "interests.saveAndFinish": {
       "extractionState": "manual",
       "localizations": {
@@ -42716,6 +43410,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Überspringen und fertig"
+          }
+        }
+      }
+    },
+    "interests.skipForNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip for now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt überspringen"
           }
         }
       }
@@ -47748,6 +48459,57 @@
         }
       }
     },
+    "notifications.callJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitreten"
+          }
+        }
+      }
+    },
+    "notifications.callMediaVideo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "video call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videoanruf"
+          }
+        }
+      }
+    },
+    "notifications.callMediaVoice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "voice call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachanruf"
+          }
+        }
+      }
+    },
     "notifications.callMissed": {
       "extractionState": "manual",
       "localizations": {
@@ -47778,6 +48540,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ ruft an"
+          }
+        }
+      }
+    },
+    "notifications.callingGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is calling %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ruft %2$@ an"
+          }
+        }
+      }
+    },
+    "notifications.callingGroupOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group call in %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppenanruf in %1$@"
           }
         }
       }
@@ -48051,6 +48847,23 @@
       },
       "comment": "A web browser registered for notifications, in the push test result list."
     },
+    "notifications.groupCallBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End-to-end encrypted group %1$@. Open SocialHub to join."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ende-zu-Ende-verschlüsselter Gruppen-%1$@. Öffne SocialHub, um beizutreten."
+          }
+        }
+      }
+    },
     "notifications.groupFallback": {
       "extractionState": "manual",
       "localizations": {
@@ -48136,6 +48949,23 @@
         }
       },
       "comment": "Group chat notification body: sender name and message text."
+    },
+    "notifications.incomingGroupCall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incoming group call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eingehender Gruppenanruf"
+          }
+        }
+      }
     },
     "notifications.kindAccepted": {
       "extractionState": "manual",
@@ -48383,6 +49213,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tippe, um den Chat zu öffnen."
+          }
+        }
+      }
+    },
+    "notifications.missedGroupCall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missed group %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verpasster Gruppen-%1$@"
+          }
+        }
+      }
+    },
+    "notifications.missedGroupCallIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missed group %1$@ in %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verpasster Gruppen-%1$@ in %2$@"
           }
         }
       }
@@ -52912,6 +53776,23 @@
         }
       }
     },
+    "people.groupConnections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close friends & people you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enge Freunde und Leute, die du getroffen hast"
+          }
+        }
+      }
+    },
     "people.guestAccountDialog": {
       "extractionState": "manual",
       "localizations": {
@@ -53234,6 +54115,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kontakt behalten"
+          }
+        }
+      }
+    },
+    "people.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People list"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste der Leute"
           }
         }
       }
@@ -54014,6 +54912,67 @@
       },
       "comment": "Map cluster, screen readers only"
     },
+    "places.clusterPeopleAction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg person here. %2$@"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg people here. %2$@"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg Person hier. %2$@"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg Leute hier. %2$@"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "places.clusterPosts": {
       "extractionState": "manual",
       "localizations": {
@@ -54055,6 +55014,67 @@
         }
       },
       "comment": "Map cluster, screen readers only"
+    },
+    "places.clusterPostsAction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg post here. %2$@"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg posts here. %2$@"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg Beitrag hier. %2$@"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg Beiträge hier. %2$@"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "places.clusterSpaces": {
       "extractionState": "manual",
@@ -54330,6 +55350,23 @@
         }
       },
       "comment": "Kind of a nearby map place when the map gives none"
+    },
+    "places.legendCurrent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current city"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktueller Ort"
+          }
+        }
+      }
     },
     "places.legendHome": {
       "extractionState": "manual",
@@ -54843,6 +55880,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leute in der Nähe"
+          }
+        }
+      }
+    },
+    "places.pinCurrentCity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, current city: %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, aktueller Ort: %2$@"
           }
         }
       }
@@ -55433,6 +56487,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ auf der Space-Karte ansehen"
+          }
+        }
+      }
+    },
+    "places.viewPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute ansehen"
           }
         }
       }

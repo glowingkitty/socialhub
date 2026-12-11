@@ -56,12 +56,18 @@ for(const component of ['PeoplePage','PostsPage'])test(`bare ${component} render
  // The feed pages 10 posts at a time: list every page to see all circles.
  if(component==='PostsPage')await showAllPosts(page);
  const keys=await page.locator('.section-group').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')!));
- // Widening circles a–e (lib/circle-order.ts), one section per city, nearest first inside each.
- expect(keys.slice(0,2)).toEqual(['circle-a:city:berlin','circle-a:city:potsdam']);
- const circles=keys.map(key=>key.slice(0,8));expect([...circles].sort()).toEqual(circles);
+ if (component === 'PeoplePage') {
+   expect(keys.filter(key => key === 'connections')).toHaveLength(1);
+   expect(keys[0]).toBe('connections');
+   await expect(page.getByRole('heading', { name: 'Close friends & people you met', exact: true })).toBeVisible();
+ } else {
+   expect(keys.slice(0, 2)).toEqual(['circle-a:city:berlin', 'circle-a:city:potsdam']);
+   const circles = keys.map(key => key.slice(0, 8));
+   expect([...circles].sort()).toEqual(circles);
+   await expect(page.getByRole('heading', { level: 2, name: 'Berlin', exact: true }).first()).toBeVisible();
+   await expect(page.locator('.group-kicker').first()).toHaveText('Posts from close friends nearby');
+ }
  expect(new Set(keys).size).toBe(keys.length);
- await expect(page.getByRole('heading',{level:2,name:'Berlin',exact:true}).first()).toBeVisible();
- await expect(page.locator('.group-kicker').first()).toHaveText(component==='PeoplePage'?'Close friends nearby':'Posts from close friends nearby');
  const selector=component==='PeoplePage'?'[data-person-id]':'[data-post-id]';
  const ids=await page.locator(selector).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-person-id')??node.getAttribute('data-post-id')));expect(new Set(ids).size).toBe(ids.length);
  // People you haven't met (Amina) are in "Other people", after every connection.

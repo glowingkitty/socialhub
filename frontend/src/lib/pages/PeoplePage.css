@@ -88,6 +88,11 @@
   .people-layout.sc-peoplepage {
     display: block;
   }
+  /* Outside the shell (the bare People preview) the list keeps to the same 430px left column
+     the shell gives it beside a pane, so its cards narrow there instead of hiding behind it. */
+  .people-layout.has-profile.sc-peoplepage .people-overview:where(.sc-peoplepage) {
+    width: 430px;
+  }
   .people-layout.sc-peoplepage .profile-pane:where(.sc-peoplepage) {
     inset-block: 20px 14px; inset-inline: auto 14px;
     width: calc(100% - 444px);
@@ -135,3 +140,6 @@
 @container (min-width: 48rem) {
   .people-grid[data-compact] { --collection-columns: 6; }
 }
+
+.people-import-link { width: fit-content; margin-block: .75rem; box-shadow: var(--shadow-sm, var(--shadow)); }
+.people-import-link:active { transform: scale(.97); }

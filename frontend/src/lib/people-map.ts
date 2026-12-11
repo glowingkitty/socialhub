@@ -1,9 +1,10 @@
 /**
- * Who appears on the People map (Marco, 7 Dec 2026; docs/specs/people-map.md). Two kinds of
+ * Who appears on the People map (Marco, 7 Dec 2026; docs/specs/people-map.md). Three kinds of
  * pins, each with its own badge so a place is never mistaken for another:
  * - Home (house): a contact you created with an address you saved yourself, or a SocialHub
  *   person whose profile address they share with you (their choice: close friends only, the
  *   default, or everyone they've met). Never a guess from the home city.
+ * - Current location: the centre of a connected person’s explicitly shared current city.
  * - Where you met (handshake): everyone you've met, at the place you met, when it has a map
  *   point. One place per person (the first meeting); its date shows on tap.
  * Everyone else stays in the grid only. Coordinates stay in memory and browser storage:
@@ -12,9 +13,9 @@
  * between the two of you.
  */
 import { CONTACT_PREFIX } from "./contact-cards";
-import { distanceMetres } from "./places";
+import { distanceMetres, knownCity } from "./places";
 import { privateRecordFor } from "./private-messengers";
-import { relationOf } from "./circle-order";
+import { cityOf, relationOf } from "./circle-order";
 import type { GeoPoint, HomeAddress, MeetingPlace, Person, SavedContact } from "./types";
 
 export interface MapPin extends GeoPoint {
@@ -32,26 +33,26 @@ export interface MapPin extends GeoPoint {
   latest?: boolean;
   /** Posts: the post whose place was tapped (post-place.ts); its pin stands out. */
   highlight?: boolean;
-  /** Badge at the pin's bottom right: a home address (house) or where you met (handshake). Posts have none. */
-  badge?: "home" | "met";
+  /** Badge at the pin's bottom right: home (house), current city (location), or where you met (handshake). Posts have none. */
+  badge?: keyof MapLayers;
 }
 
 /** Which pin kinds the People map shows (legend toggles, remembered on this device). */
-export interface MapLayers { home: boolean; met: boolean }
-export const ALL_LAYERS: MapLayers = { home: true, met: true };
+export interface MapLayers { home: boolean; met: boolean; current: boolean }
+export const ALL_LAYERS: MapLayers = { home: true, met: true, current: true };
 const LAYERS_KEY = "socialhub.peopleMapLayers";
 
 export function loadLayers(): MapLayers {
   try {
     const saved = JSON.parse(localStorage.getItem(LAYERS_KEY) ?? "null");
-    if (saved && typeof saved.home === "boolean" && typeof saved.met === "boolean") return { home: saved.home, met: saved.met };
+    if (saved && typeof saved.home === "boolean" && typeof saved.met === "boolean") return { home: saved.home, met: saved.met, current: saved.current !== false };
   } catch { /* storage unavailable or damaged: show everything */ }
   return { ...ALL_LAYERS };
 }
 
 export function saveLayers(layers: MapLayers) {
   try {
-    if (layers.home && layers.met) localStorage.removeItem(LAYERS_KEY);
+    if (layers.home && layers.met && layers.current) localStorage.removeItem(LAYERS_KEY);
     else localStorage.setItem(LAYERS_KEY, JSON.stringify(layers));
   } catch { /* not remembered */ }
 }
@@ -91,7 +92,7 @@ export function meetingPlaceOf(person: Person, contacts: SavedContact[]): (Meeti
   return placed(person.meetingPlace) ? person.meetingPlace : null;
 }
 
-/** Pins for the people shown in the grid; everyone without a visible address is left out. */
+/** Pins for the people shown in the grid with a visible location. */
 export function mapPins(people: Person[], contacts: SavedContact[], layers: MapLayers = ALL_LAYERS): MapPin[] {
   const pins: MapPin[] = [];
   const seen = new Set<string>();
@@ -104,6 +105,12 @@ export function mapPins(people: Person[], contacts: SavedContact[], layers: MapL
       : visibleProfileAddress(person);
     if (layers.home && located(address))
       pins.push({ ...base, latitude: address.latitude, longitude: address.longitude, source: person.id.startsWith(CONTACT_PREFIX) ? "contact" : "close-friend", place: address.street ?? address.label, badge: "home" });
+    // Contact cards also carry a city for ordering, derived from home or meeting data.
+    const currentCity = layers.current && !person.id.startsWith(CONTACT_PREFIX) && relationOf(person) !== "other"
+      ? cityOf(person) : undefined;
+    const current = knownCity(currentCity);
+    if (current && currentCity)
+      pins.push({ ...base, ...current, id: `${person.id}#current`, source: "city", place: currentCity, badge: "current" });
     const met = layers.met ? meetingPlaceOf(person, contacts) : null;
     if (met) {
       const name = met.name?.trim() || met.city?.trim() || "";
@@ -116,7 +123,7 @@ export function mapPins(people: Person[], contacts: SavedContact[], layers: MapL
 /** The pin kinds present before filtering (the legend shows only these). */
 export function pinKinds(people: Person[], contacts: SavedContact[]) {
   const all = mapPins(people, contacts);
-  return { home: all.some((pin) => pin.badge === "home"), met: all.some((pin) => pin.badge === "met") };
+  return { home: all.some((pin) => pin.badge === "home"), met: all.some((pin) => pin.badge === "met"), current: all.some((pin) => pin.badge === "current") };
 }
 
 /** Pins to fit on first view: those around the current city, else all of them. */

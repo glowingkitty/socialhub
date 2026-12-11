@@ -6,8 +6,10 @@ import SocialHubKit
 struct SignalImportView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    var onboarding = false
     let onClose: () -> Void
 
+    @State private var screenshot = false
     @State private var source: ContactImportSource?
     @State private var result: ContactImportResult?
     @State private var progress: Double?
@@ -19,6 +21,7 @@ struct SignalImportView: View {
     @State private var filter = ""
     @State private var country = ""
     @State private var saved: Outcome?
+    @State private var saving = false
 
     private struct Outcome {
         let created: Int
@@ -35,43 +38,78 @@ struct SignalImportView: View {
     }
 
     var body: some View {
+        if screenshot {
+            ProfileScreenshotImportView(onboarding: onboarding, onBack: { screenshot = false }, onClose: onClose)
+        } else {
+            exportFlow
+        }
+    }
+
+    private var exportFlow: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text(source.map { L10n.AddContact.importFrom(source: $0.title) } ?? L10n.AddContact.importContacts).font(.lexend(21, .bold)).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        if let source { Text(source.title).font(.lexend(14)).foregroundStyle(theme.muted) }
+                        Text(saved != nil ? L10n.AddContact.importComplete : result != nil ? L10n.AddContact.reviewContacts :
+                            source.map { L10n.AddContact.importFrom(source: $0.title) } ?? L10n.AddContact.addYourPeople)
+                            .font(.lexend(28, .bold)).accessibilityAddTraits(.isHeader)
+                    }
                     Spacer()
-                    action(L10n.Common.close) { clear(); onClose() }
+                    action(saved != nil ? L10n.Common.done : onboarding ? L10n.Interests.skipForNow : L10n.Common.close) { clear(); onClose() }
+                        .disabled(saving)
                 }
                 if let source {
                     if let saved {
                         let total = saved.created + saved.updated
                         Text(source == .signal && saved.updated == 0 ? L10n.AddContact.importDoneAdded(count: total) : L10n.AddContact.importDoneImported(count: total))
-                        if source == .telegram || saved.updated > 0 {
-                            Text(verbatim: "\(L10n.AddContact.importNewCount(count: saved.created)) · \(L10n.AddContact.importAddedToExisting(count: saved.updated, source: source.title))") // i18n-ignore: two messages joined by a separator
+                        if source == .addressBook {
+                            Text("\(saved.created) new · \(saved.updated) updated")
+                        } else if source == .telegram || saved.updated > 0 {
+                            Text("\(saved.created) new \(saved.created == 1 ? "contact" : "contacts") · Added \(source.title) to \(saved.updated) existing \(saved.updated == 1 ? "contact" : "contacts").")
                         }
                     } else if let result {
                         review(result, source: source)
                     } else if let progress {
-                        Text(L10n.AddContact.readingExport(source: source.title))
-                        ProgressView(value: progress).tint(theme.accent).accessibilityLabel(L10n.AddContact.readingExport(source: source.title))
-                        action(L10n.Common.cancel, perform: clear)
+                        Text(source == .addressBook ? "Reading Contacts" : "Reading \(source.title) export")
+                        ProgressView(value: progress).tint(theme.accent).accessibilityLabel("Reading \(source.title) export")
+                        action("Cancel", perform: clear)
+                    } else if source == .addressBook {
+                        Text("Choose people from the contacts this device can access. You’ll review them before importing.")
+                            .foregroundStyle(theme.muted)
+                        action("Read contacts", primary: true, perform: startAddressBook)
                     } else {
                         introduction(source)
                     }
                     action(L10n.AddContact.changeSource) { clear(); country = ""; self.source = nil }
+                        .disabled(saving)
                 } else {
-                    Text(L10n.AddContact.importChooseSource)
-                    HStack(spacing: 12) {
-                        action(ContactImportSource.signal.title) { source = .signal }
-                        action(ContactImportSource.telegram.title) { source = .telegram }
+                    Text(L10n.AddContact.importPickSource)
+                        .foregroundStyle(theme.muted)
+                    sourceButton(.addressBook, detail: "Choose people from your device’s contact book")
+                    sourceButton(.signal, detail: L10n.AddContact.importSignalSource)
+                    sourceButton(.telegram, detail: L10n.AddContact.importTelegramSource)
+                    sourceRow(title: L10n.AddContact.importScreenshotTitle, detail: L10n.AddContact.importScreenshotSource) {
+                        screenshot = true
+                    } icon: {
+                        PlatformIconView(.instagram)
                     }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L10n.AddContact.importPrivate).font(.lexend(14, .bold))
+                        Text(L10n.AddContact.importPrivateBody)
+                            .font(.lexend(14)).foregroundStyle(theme.muted)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 16))
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.line))
                 }
                 if !error.isEmpty { Text(error).font(.lexend(14, .bold)) }
             }
             .font(.lexend(16))
             .foregroundStyle(theme.ink)
             .padding(21)
-            .frame(maxWidth: 640, alignment: .leading)
+            .frame(maxWidth: 672, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .background(theme.page.ignoresSafeArea())
@@ -80,6 +118,44 @@ struct SignalImportView: View {
             if case .success(let url) = reply { start(url) }
         }
         .onDisappear(perform: clear)
+    }
+
+    private func sourceButton(_ source: ContactImportSource, detail: String) -> some View {
+        sourceRow(title: source.title, detail: detail) {
+            self.source = source
+        } icon: {
+            if source == .addressBook {
+                Image(systemName: "person.crop.rectangle")
+                    .foregroundStyle(theme.ink)
+                    .frame(width: 46, height: 46)
+                    .background(theme.surfaceStrong, in: Circle())
+            } else {
+                PlatformIconView(source == .signal ? .signal : .telegram, size: 46)
+            }
+        }
+    }
+
+    private func sourceRow<Icon: View>(title: String, detail: String, perform: @escaping () -> Void,
+                                       @ViewBuilder icon: () -> Icon) -> some View {
+        Button(action: perform) {
+            HStack(spacing: 14) {
+                icon()
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                    Text(detail).font(.lexend(13)).foregroundStyle(theme.muted)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.muted)
+            }
+            .padding(14)
+            .frame(minHeight: 82)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.line))
+            .shadow(color: theme.buttonShadow, radius: 2, x: 0, y: 2)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
     }
 
     private func introduction(_ source: ContactImportSource) -> some View {
@@ -137,37 +213,41 @@ struct SignalImportView: View {
         let query = filter.trimmingCharacters(in: .whitespacesAndNewlines)
         let visible = result.contacts.filter { contact in
             query.isEmpty || contact.name.localizedCaseInsensitiveContains(query) ||
-            contact.phones.contains { $0.contains(query) }
+            contact.phones.contains { $0.contains(query) } || contact.emails.contains { $0.localizedCaseInsensitiveContains(query) }
         }
-        let available = visible.filter { !keys.plan($0, source: source).alreadyComplete }.map(\.id)
+        let available = visible.filter { keys.plan($0, source: source).selectable }.map(\.id)
         let all = !available.isEmpty && available.allSatisfy(selected.contains)
-        let chosen = result.contacts.filter { selected.contains($0.id) && !keys.plan($0, source: source).alreadyComplete }
+        let chosen = result.contacts.filter { selected.contains($0.id) && keys.plan($0, source: source).selectable }
         let count = result.counts.contacts
         let plans = result.contacts.map { keys.plan($0, source: source) }
-        let newCount = plans.filter { !$0.existing }.count
-        let updateCount = plans.filter { !$0.updates.isEmpty }.count
-        let alreadyAdded = count - newCount - updateCount
+        let newCount = plans.filter { !$0.existing && !$0.conflict }.count
+        let updateCount = plans.filter { $0.hasUpdates }.count
+        let alreadyAdded = plans.filter(\.alreadyComplete).count
+        let conflicts = plans.filter(\.conflict).count
         return Group {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.AddContact.importFound(count: count)).font(.lexend(16, .bold))
                 if source == .signal {
-                    Text(L10n.AddContact.importRecipients(records: String(result.counts.recipients ?? 0), ignored: String(result.counts.ignoredRecipients ?? 0)))
-                    Text(L10n.AddContact.importMissingNameOrPhone(missing: String(result.counts.missingNameOrPhone ?? 0), noChat: String(result.counts.withoutDirectChat ?? 0)))
-                    if let skipped = result.counts.skippedLines, skipped > 0 { Text(L10n.AddContact.importUnreadableLines(count: String(skipped))) }
-                } else {
+                    Text("\(result.counts.recipients ?? 0) recipient records · \(result.counts.ignoredRecipients ?? 0) ignored")
+                    Text("\(result.counts.missingNameOrPhone ?? 0) missing a name or valid phone · \(result.counts.withoutDirectChat ?? 0) without a direct chat")
+                    if let skipped = result.counts.skippedLines, skipped > 0 { Text("\(skipped) unreadable lines") }
+                } else if source == .telegram {
                     let missing = result.counts.missingName ?? 0
                     let invalid = result.counts.invalidPhone ?? 0
                     Text(verbatim: [L10n.AddContact.importWithNumber(count: count), L10n.AddContact.importNoNumber(count: String(result.counts.noPhone ?? 0)), L10n.AddContact.importInvalidNumbers(count: invalid)].joined(separator: " · "))
                     if missing > 0 { Text(L10n.AddContact.importMissingName(count: String(missing))) }
                 }
-                Text(L10n.AddContact.importReview(new: String(newCount), update: String(updateCount), added: String(alreadyAdded)))
+                Text("\(newCount) new · \(updateCount) existing to update · \(alreadyAdded) already added")
+                if conflicts > 0 {
+                    Text(L10n.AddContact.importConflicts(count: conflicts))
+                }
             }
             .font(.lexend(13))
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 16).fill(theme.surfaceSoft))
             if !result.contacts.isEmpty {
-                TextField(L10n.AddContact.searchNameOrNumber, text: $filter)
+                TextField(source == .addressBook ? "Search name, number or email" : L10n.AddContact.searchNameOrNumber, text: $filter)
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 10).fill(theme.surface))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.line))
@@ -183,17 +263,26 @@ struct SignalImportView: View {
                         let details = [
                             source == .signal ? (contact.lastMessageDate.map { L10n.AddContact.lastMessage(date: $0) } ?? L10n.AddContact.noMessages) : nil,
                             added ? L10n.AddContact.alreadyAdded : nil,
-                            !plan.updates.isEmpty ? L10n.AddContact.existingAddLink(source: source.title) : nil,
+                            plan.conflict ? L10n.AddContact.importConflict : nil,
+                            plan.hasUpdates ? (source == .addressBook ? "Existing contact · Add details" : L10n.AddContact.existingAddLink(source: source.title)) : nil,
                         ].compactMap { $0 }.joined(separator: " · ")
                         Button {
                             if selected.contains(contact.id) { selected.remove(contact.id) }
                             else { selected.insert(contact.id) }
                         } label: {
-                            HStack(alignment: .top, spacing: 11) {
+                            HStack(alignment: .center, spacing: 11) {
                                 square(checked: added || selected.contains(contact.id))
+                                if let image = PlatformImage.image(contact.photo) {
+                                    image.resizable().scaledToFill().frame(width: 42, height: 42).clipShape(Circle())
+                                        .accessibilityHidden(true)
+                                } else {
+                                    Text(ContactBook.initials(contact.name)).font(.lexend(13, .bold))
+                                        .frame(width: 42, height: 42).background(theme.accent.opacity(0.18), in: Circle())
+                                        .accessibilityHidden(true)
+                                }
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(contact.name).font(.lexend(16, .bold))
-                                    Text(contact.phones.joined(separator: " · "))
+                                    Text((contact.phones + contact.emails).joined(separator: " · "))
                                     if !details.isEmpty {
                                         Text(details).font(.lexend(13)).foregroundStyle(theme.muted)
                                     }
@@ -206,28 +295,38 @@ struct SignalImportView: View {
                         .buttonStyle(.pressableFlat)
                         .accessibilityAddTraits(added || selected.contains(contact.id) ? .isSelected : [])
                         .accessibilityIdentifier("signal-contact-\(contact.id)")
-                        .disabled(added)
+                        .disabled(!plan.selectable || saving)
                         Divider()
                     }
                 }
                 if visible.isEmpty { Text(L10n.AddContact.noMatches) }
             }
             HStack {
-                action(L10n.AddContact.chooseAnotherFile, perform: clear)
+                action(source == .addressBook ? "Read contacts again" : "Choose another file", perform: clear)
+                    .disabled(saving)
                 Spacer(minLength: 4)
-                action(L10n.AddContact.importSelected(count: String(chosen.count)), primary: true) {
-                    let added = save(chosen, source: source)
-                    clear()
-                    saved = added
+                action("Import selected (\(chosen.count))", primary: true) {
+                    saving = true
+                    Task {
+                        defer { saving = false }
+                        do {
+                            let added = try await save(chosen, source: source)
+                            clear()
+                            saved = added
+                        } catch {
+                            self.error = "Could not save the selected contacts. Try again."
+                        }
+                    }
                 }
-                .disabled(chosen.isEmpty)
+                .disabled(chosen.isEmpty || saving)
                 .opacity(chosen.isEmpty ? 0.5 : 1)
                 .accessibilityIdentifier("signal-save")
             }
         }
     }
 
-    private func save(_ chosen: [ImportedContact], source: ContactImportSource) -> Outcome {
+    @MainActor
+    private func save(_ chosen: [ImportedContact], source: ContactImportSource) async throws -> Outcome {
         var created = 0
         var updated = Set<String>()
         var index = ImportedContactIndex(model.state.contacts, countryCode: countryCode ?? 0)
@@ -239,20 +338,10 @@ struct SignalImportView: View {
         }
         for contact in chosen {
             let plan = index.plan(contact, source: source)
-            if plan.alreadyComplete { continue }
-            if plan.existing {
-                let grouped = Dictionary(grouping: plan.updates, by: \.owner)
-                for (id, updates) in grouped {
-                    guard let owner = model.savedContact(id) else { continue }
-                    var draft = ContactDraft(contact: owner)
-                    let links = accounts(updates.map(\.link))
-                    draft.accounts += links
-                    if draft.phone.isEmpty { draft.phone = links.first?.phone ?? "" }
-                    index.insert(model.saveContact(draft, id: id))
-                    updated.insert(id)
-                }
-            } else {
-                var draft = ContactDraft()
+            guard plan.selectable else { continue }
+            let owner = plan.owner.flatMap { model.savedContact($0) }
+            var draft = owner.map(ContactDraft.init(contact:)) ?? ContactDraft()
+            if owner == nil {
                 draft.name = contact.name
                 draft.importSource = source.rawValue
                 draft.phone = contact.id
@@ -261,8 +350,41 @@ struct SignalImportView: View {
                 index.insert(model.saveContact(draft, id: nil))
                 created += 1
             }
+            let links = source == .addressBook ? plan.extraLinks : plan.links
+            draft.accounts += accounts(links)
+            if draft.phone.isEmpty, let phone = contact.phones.first { draft.phone = phone }
+            if draft.email?.isEmpty != false, let email = contact.emails.first { draft.email = email }
+            let photo = draft.photoId == nil ? contact.photo.flatMap(ContactPhotoImaging.prepared) : nil
+            let saved = try await model.saveImportedContact(draft, existing: owner, photo: photo)
+            index.insert(saved)
+            if let owner { updated.insert(owner.id) } else { created += 1 }
         }
         return Outcome(created: created, updated: updated.count)
+    }
+
+    private func startAddressBook() {
+        clear()
+        progress = 0
+        let current = runID
+        task = Task.detached(priority: .userInitiated) {
+            do {
+                let contacts = try await DeviceContactImport.read()
+                await MainActor.run {
+                    guard runID == current else { return }
+                    progress = nil
+                    result = contacts
+                    task = nil
+                }
+            } catch {
+                let text = (error as? ContactImportError)?.text ?? "Could not read Contacts."
+                await MainActor.run {
+                    guard runID == current else { return }
+                    progress = nil
+                    self.error = text
+                    task = nil
+                }
+            }
+        }
     }
 
     private func square(checked: Bool) -> some View {
@@ -338,19 +460,20 @@ struct SignalImportView: View {
 }
 
 private struct ImportedContactIndex {
-    struct Update {
-        let owner: String
-        let link: String
-    }
-
     struct Plan {
-        let existing: Bool
-        let updates: [Update]
-        var alreadyComplete: Bool { existing && updates.isEmpty }
+        var owner: String?
+        var links: [String] = []
+        var extraLinks: [String] = []
+        var addDetails = false
+        var conflict = false
+        var existing: Bool { owner != nil }
+        var hasUpdates: Bool { existing && (addDetails || !links.isEmpty || !extraLinks.isEmpty) }
+        var alreadyComplete: Bool { existing && !hasUpdates }
+        var selectable: Bool { !conflict && !alreadyComplete }
     }
 
-    var owners: [String: String] = [:]
-    var linksByPlatform: [ContactPlatform: Set<String>] = [:]
+    var owners: [String: Set<String>] = [:]
+    var contacts: [String: SavedContact] = [:]
     let countryCode: UInt16
 
     init(_ contacts: [SavedContact], countryCode: UInt16) {
@@ -359,33 +482,52 @@ private struct ImportedContactIndex {
     }
 
     mutating func insert(_ contact: SavedContact) {
-        func addPhone(_ phone: String?) {
-            guard let phone else { return }
-            let number = phoneKey(phone)
-            if !number.isEmpty && owners[number] == nil { owners[number] = contact.id }
+        contacts[contact.id] = contact
+        func add(_ key: String) {
+            if !key.isEmpty { owners[key, default: []].insert(contact.id) }
         }
-        addPhone(contact.phone)
+        add(phoneKey(contact.phone))
+        add(emailKey(contact.email))
         for account in contact.accounts ?? [] {
-            addPhone(account.phone)
-            guard account.platform == .signal || account.platform == .telegram else { continue }
-            let link = ContactLinks.parse(account.href ?? account.raw)
-            addPhone(link?.phone)
-            if let link, link.platform == account.platform, link.kind == "phone", let number = link.phone {
-                linksByPlatform[account.platform, default: []].insert(phoneKey(number))
-            }
+            add(phoneKey(account.phone ?? ContactLinks.parse(account.href ?? account.raw)?.phone ?? ""))
+            let link = account.href ?? account.raw
+            if link.hasPrefix("mailto:") { add(emailKey(String(link.dropFirst(7)))) }
+            if link.hasPrefix("tel:") { add(phoneKey(String(link.dropFirst(4)))) }
         }
     }
 
     func plan(_ contact: ImportedContact, source: ContactImportSource) -> Plan {
-        let matches = contact.phones.map { owners[phoneKey($0)] }
-        guard let fallback = matches.compactMap({ $0 }).first else { return Plan(existing: false, updates: []) }
-        let platform: ContactPlatform = source == .telegram ? .telegram : .signal
-        let updates = contact.links.enumerated().compactMap { index, link -> Update? in
-            let owner = matches[index] ?? fallback
-            if linksByPlatform[platform]?.contains(phoneKey(contact.phones[index])) == true { return nil }
-            return Update(owner: owner, link: link)
+        let keys = contact.phones.map(phoneKey) + contact.emails.map(emailKey)
+        let matches = Set(keys.flatMap { owners[$0, default: []] })
+        if matches.count > 1 {
+            let allLinks = Set(matches.flatMap { contacts[$0]?.accounts ?? [] }.map { $0.href ?? $0.raw })
+            if !contact.links.isEmpty, contact.links.allSatisfy(allLinks.contains) {
+                return Plan(owner: matches.first)
+            }
+            return Plan(conflict: true)
         }
-        return Plan(existing: true, updates: updates)
+        let owner = matches.first.flatMap { contacts[$0] }
+        let existing = owner?.accounts ?? []
+        let haveLinks = Set(existing.compactMap { $0.href ?? $0.raw })
+        if source != .addressBook {
+            let missing = contact.links.filter { !haveLinks.contains($0) }
+            return Plan(owner: owner?.id, links: missing)
+        }
+        let phone = owner?.phone ?? ""
+        let email = owner?.email ?? ""
+        let mainPhone = phone.isEmpty ? contact.phones.first ?? "" : phone
+        let mainEmail = email.isEmpty ? contact.emails.first ?? "" : email
+        let extraPhones = contact.phones.filter { phoneKey($0) != phoneKey(mainPhone) }
+            .map { "tel:" + $0.replacingOccurrences(of: " ", with: "") }
+        let extraEmails = contact.emails.filter { emailKey($0) != emailKey(mainEmail) }.map { "mailto:" + $0 }
+        let links = Array(Set(extraPhones + extraEmails)).sorted().filter { !haveLinks.contains($0) }
+        return Plan(owner: owner?.id, extraLinks: links,
+                    addDetails: phone != mainPhone || email != mainEmail || (owner?.photoId == nil && contact.photo != nil))
+    }
+
+    private func emailKey(_ email: String) -> String {
+        let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed.isEmpty ? "" : "email:" + trimmed
     }
 
     private func phoneKey(_ phone: String) -> String {

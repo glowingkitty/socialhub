@@ -126,7 +126,13 @@ struct WatchPhoto: View {
 
     @ViewBuilder private var content: some View {
         Group {
-            if ProfileImageStore.isPath(path), let data = ProfileImageStore.shared.data(path), let image = WatchImage.decode(data) {
+            if ProfileImageStore.isLoading(path) {
+                // The own private picture is still on its way (iOS PrivateMediaLoadingFill): never
+                // the public one.
+                Color.gray.opacity(0.3)
+                    .overlay { ProgressView() }
+                    .accessibilityLabel("Loading private picture")
+            } else if ProfileImageStore.isPath(path), let data = ProfileImageStore.shared.data(path), let image = WatchImage.decode(data) {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else if let path, let data = model.imageData[path], let image = WatchImage.decode(data) {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()

@@ -23,6 +23,8 @@ struct CallLayer: View {
         if let calls = model.calls, let call = calls.current {
             if calls.minimized {
                 CallPillView()
+            } else if call.group != nil {
+                GroupCallScreenView(call: call, calls: calls)
             } else {
                 CallScreenView(call: call, calls: calls, partner: model.person(call.personId))
             }
@@ -539,8 +541,9 @@ struct ChatCallButton: View {
     var body: some View {
         if let calls = model.calls, let call = calls.minimizedCall, call.chatId == conversation.id {
             CallHeaderControl(call: call, calls: calls)
-        } else if let reason = CallMet.lockedReason(conversation) {
-            // Not met yet (owner, 6 Dec 2026; web `ChatCallButton` `lockedReason`).
+        } else if conversation.group == nil, let reason = CallMet.lockedReason(conversation) {
+            // Not met yet (owner, 6 Dec 2026; web `ChatCallButton` `lockedReason`). Group chats are
+            // never locked: every member may call the group (docs/specs/calls.md "Group calls").
             LockedChatCallButton(name: conversation.title, reason: reason)
         } else {
             // One button (owner, 5 Dec 2026, like Telegram; web `ChatCallButton`): a tap starts a
@@ -758,6 +761,8 @@ struct ChatRowCallIndicator: View {
 struct CallLineView: View {
     @Environment(\.theme) private var theme
     let message: Message
+    /// In group chats, who started a call you didn't start ("Lena · 14:05"; web `CallLine` `by`).
+    var by: String? = nil
     var body: some View {
         let record = message.call
         let outgoing = record?.outgoing == true
@@ -768,7 +773,8 @@ struct CallLineView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(text).font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
-                Text(record.map { CallText.detail($0, time: message.time) } ?? CallText.detail(outgoing: outgoing, time: message.time))
+                Text(record.map { r in r.group == true && !r.outgoing && by != nil ? "\(by!) · \(message.time)" : CallText.detail(r, time: message.time) }
+                     ?? CallText.detail(outgoing: outgoing, time: message.time))
                     .font(.lexend(11.5)).foregroundStyle(theme.muted)
             }
         }

@@ -528,5 +528,7 @@
   "skipAndFinish": "Überspringen und fertig",
   "changeLater": "Du kannst sie jederzeit unter „Profil bearbeiten“ ändern.",
   "a11yValuePublic": "öffentlich",
-  "a11yMatchesSynonym": "{label} passt zu „{text}“"
+  "a11yMatchesSynonym": "{label} passt zu „{text}“",
+  "saveAndContinue": "Speichern und weiter",
+  "skipForNow": "Jetzt überspringen"
 }

@@ -81,6 +81,14 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "people-combined", hash: "people", fresh: true, devices: composerDevices,
+    steps: [{ scroll: '[data-group="connections"] .group-title' }],
+    measure: ['[data-group="connections"] .group-title', '.people-grid', '.profile-card'] },
+  { id: "people-combined-map", hash: "people", fresh: true, devices: composerDevices, click: ".map-fab",
+    measure: [".people-map", ".people-map-legend", "[data-badge=current]"] },
+  { id: "people-current-city-hidden", hash: "people", fresh: true, devices: composerDevices,
+    click: [".map-fab", 'role=button[name="Current city"]'],
+    measure: [".people-map", ".people-map-legend"] },
   { id: "people-bars-top-restored", hash: "people", fresh: true, devices: ["iphone", "ipad"],
     steps: [{ wheel: ".people-grid .profile-card", deltaY: 220, waitFor: ".app-shell[data-chrome-hidden]" },
       { top: ".app-shell", waitFor: ".app-shell:not([data-chrome-hidden])" }],
@@ -136,6 +144,12 @@ export const STATES = [
   ...["connectedAi", "backgroundAi", "bothAi"].map((variant) => ({
     id: `profile-header-ai-${variant}`, path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".portrait-wrap", ".portrait-wrap .portrait-ai", ".profile-header > .header-ai", ".profile-header h1"] })),
+  // A private picture and background still on their way to this device (Marco, 7 Dec 2026;
+  // docs/specs/profile-images.md "Own devices"): the loading fill, never the public ones. Apple:
+  // `-SHProfileHeaderPreview <variant>`, ProfileImagesUITests, same names.
+  ...["ownPrivateLoading", "connectedPrivateLoading"].map((variant) => ({
+    id: `profile-header-${variant}`, path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".portrait-wrap", ".portrait[data-loading]", ".header-bg[data-loading]", ".profile-header h1"] })),
   ...["aiPicture", "aiBoth", "aiBothReveal"].map((variant) => ({
     id: `profile-card-ai-${variant}`, path: "/dev/preview/ProfileCard", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".profile-card", ".profile-card .portrait", ".profile-card .portrait-ai", ".profile-card > .background-ai", ".profile-card .identity strong"] })),
@@ -178,6 +192,12 @@ export const STATES = [
   { id: "call-locked", path: "/dev/preview/ChatCallButton", query: { chrome: "0", variant: "notMetLink" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".chat-call", waitFor: ".chat-call-hint.shown" }],
     measure: [".chat-call", ".chat-call-hint.shown"] },
+  // Group calls (docs/specs/calls.md "Group calls"): the grid, video seats, the incoming sheet and
+  // the full-video note. Apple: GroupCallViews.swift (`group-call-screen`, `group-call-incoming`);
+  // UI test GroupCallsUITests (group-call-active / -video / -incoming).
+  ...[["active", "active"], ["video", "video"], ["six", "six"], ["incoming", "incoming"], ["incoming-video-full", "incomingVideoFull"], ["audio-only", "audioOnly"]].map(([name, variant]) => ({
+    id: `group-call-${name}`, path: "/dev/preview/GroupCallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".group-grid", ".group-tile", ".call-controls", ".group-incoming-who", ".group-incoming-full", ".group-seat-note"] })),
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
@@ -576,6 +596,19 @@ export const STATES = [
       { click: 'role=button[name="Add Mastodon @robin@social.example.org"]' },
       { click: 'role=button[name="Mastodon linked: @robin@social.example.org"]' }],
     measure: [".contact-form .platforms", ".contact-form .platform-details"] },
+  { id: "contact-import-onboarding", path: "/profile", query: { view: "public" }, fresh: true,
+    steps: [
+      { click: 'role=button[name="Signup"s]' },
+      { fill: 'role=textbox[name="Name"s]', value: "Robin Example" },
+      { fill: 'role=textbox[name="Email"s]', value: "robin@example.test" },
+      { click: 'role=button[name="Create demo profile"s]' },
+      { click: 'role=button[name="Skip for now"s]', waitFor: 'dialog .signal-sources' },
+    ], measure: ["dialog .signal-import h1", "dialog .signal-sources", "dialog .contact-import-privacy"] },
+  { id: "contact-import-people", hash: "people", fresh: true,
+    click: ".people-import-link", measure: [".signal-import h1", ".signal-sources", ".contact-import-privacy"] },
+  { id: "profile-screenshot-import", hash: "people", fresh: true,
+    click: [".people-import-link", 'role=button[name="Profile screenshot"s]'],
+    measure: [".screenshot-import h1", ".screenshot-platform", ".screenshot-picker"] },
   { id: "contact-import-source", hash: "add_contact", fresh: true, click: ".scan-import-link",
     measure: [".signal-import h1", ".signal-sources"] },
   { id: "signal-import", hash: "add_contact", fresh: true, click: [".scan-import-link", 'role=button[name="Signal"s]'],
@@ -1202,6 +1235,19 @@ STATES.push(
   { ...securityPreview, id: "security-second-factor-off", steps: [
     { click: 'role=radio[name=/^Password only/]', waitFor: 'role=dialog[name="Turn off the second step?"]' },
   ] },
+);
+
+const designDevices = ["iphone", "ipad", "mac"];
+STATES.push(
+  { id: "design-foundations", path: "/design", devices: designDevices, explicit: true,
+    measure: [".design-header", ".design-type", ".design-swatches", ".design-index"] },
+  { id: "design-sheet", path: "/design", devices: ["iphone", "ipad"], explicit: true,
+    steps: [{ click: 'role=button[name="Try report error"]', waitFor: 'role=dialog[name="Report post"]' }],
+    measure: [".post-sheet", ".report-sheet-categories"] },
+  { id: "design-sheet-error", path: "/design", devices: ["iphone", "ipad"], explicit: true,
+    steps: [{ click: 'role=button[name="Try report error"]' },
+            { click: 'role=button[name="Harassment"]', waitFor: ".report-sheet-error" }],
+    measure: [".post-sheet", ".report-sheet-error"] },
 );
 
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];

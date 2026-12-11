@@ -95,6 +95,29 @@ final class CollectionsUITests: XCTestCase {
         }
     }
 
+    func testPeopleCombinedSectionAndCurrentCityLayer() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSeed", "apple-reference",
+                               "-SHAppearance", "light", "-SHSection", "people"]
+        app.launch()
+        let heading = app.staticTexts["Close friends & people you met"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Close friends nearby"].exists)
+        let window = app.windows.firstMatch
+        snapshot(window, "mac-light-people-combined")
+
+        app.buttons["toggle-map"].click()
+        let current = app.buttons["map-layer-current"]
+        XCTAssertTrue(current.waitForExistence(timeout: 5))
+        XCTAssertEqual(current.value as? String, "Shown")
+        snapshot(window, "mac-light-people-combined-map")
+        current.click()
+        XCTAssertEqual(current.value as? String, "Hidden")
+        XCTAssertEqual(app.buttons["map-layer-home"].value as? String, "Shown")
+        XCTAssertEqual(app.buttons["map-layer-met"].value as? String, "Shown")
+        snapshot(window, "mac-light-people-current-city-hidden")
+    }
+
     private func snapshot(_ element: XCUIElement, _ name: String) {
         let attachment = XCTAttachment(screenshot: element.screenshot())
         attachment.name = name

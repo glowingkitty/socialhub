@@ -25,7 +25,10 @@ extension LiveSession: ProfileBackgroundBackend {
     /// Only signed-up accounts have backgrounds.
     public var profileBackgroundsAvailable: Bool { phase == .signedIn }
 
-    public func currentBackground(_ kind: BackgroundKind) -> ProfileBackground? { ownBackgrounds[kind] }
+    /// A background still loading is not one the sheet can reposition or remove yet.
+    public func currentBackground(_ kind: BackgroundKind) -> ProfileBackground? {
+        ownBackgrounds[kind].flatMap { $0.isLoading ? nil : $0 }
+    }
 
     /// The own profile: the private background (what people you've met see), else the public one.
     public var ownBackground: ProfileBackground? {
@@ -46,6 +49,8 @@ extension LiveSession: ProfileBackgroundBackend {
         setOwnBackground(kind, ProfileBackground(card: profileImageStore.add(picture.card, name: "me-background-\(kind.rawValue)-card"),
                                                  header: profileImageStore.add(picture.header, name: "me-background-\(kind.rawValue)-header"),
                                                  crop: crop, ai: ai))
+        // Its key is learnt at the next check (one more download then).
+        ownMediaSync.backgroundKeys[kind] = nil
         return ai
     }
 
@@ -72,7 +77,10 @@ extension LiveSession: ProfileBackgroundBackend {
         onChange?()
     }
 
-    /// The account's own backgrounds after sign-in (status, then both sizes of each).
+    /// The account's own backgrounds: after sign-in, every few minutes and when the app comes
+    /// back (another own device may have replaced them; docs/specs/profile-images.md "Own
+    /// devices"). Each downloads only when it changed; a private one that is pending or fails
+    /// shows as loading and is asked for again with backoff, never replaced by the public one.
     public func refreshOwnBackgrounds() async {
         guard phase == .signedIn else { return }
         let generation = imageGeneration
@@ -84,18 +92,60 @@ extension LiveSession: ProfileBackgroundBackend {
                   let header = try? await client.profileBackground(person: "me", kind: kind.rawValue, size: "header") else { return nil }
             return (card, header, crop, ai)
         }
+        let keys: [BackgroundKind: String] = [
+            .private: status.privateBackground?.key, .public: status.publicBackground.map { String($0.version) },
+        ].compactMapValues { $0 }
+        func due(_ kind: BackgroundKind) -> Bool {
+            guard let key = keys[kind] else { return false }
+            return ownBackgrounds[kind] == nil || ownBackgrounds[kind]?.isLoading == true || ownMediaSync.backgroundKeys[kind] != key
+        }
         var priv: (card: Data, header: Data, crop: BackgroundCrop, ai: Bool)?
         var pub: (card: Data, header: Data, crop: BackgroundCrop, ai: Bool)?
-        if let item = status.privateBackground { priv = await load(.private, crop: item.crop, ai: item.ai) }
-        if let item = status.publicBackground { pub = await load(.public, crop: item.crop, ai: item.ai) }
+        let needPrivate = due(.private), needPublic = due(.public)
+        if needPrivate, let item = status.privateBackground { priv = await load(.private, crop: item.crop, ai: item.ai) }
+        if needPublic, let item = status.publicBackground { pub = await load(.public, crop: item.crop, ai: item.ai) }
         // Signed out (or another account) meanwhile: drop what arrived.
         guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account else { return }
-        for (kind, loaded) in [(BackgroundKind.private, priv), (.public, pub)] {
-            setOwnBackground(kind, loaded.map {
-                ProfileBackground(card: profileImageStore.add($0.card, name: "me-background-\(kind.rawValue)-card"),
-                                  header: profileImageStore.add($0.header, name: "me-background-\(kind.rawValue)-header"),
-                                  crop: $0.crop, ai: $0.ai)
-            })
+        func stored(_ kind: BackgroundKind, _ loaded: (card: Data, header: Data, crop: BackgroundCrop, ai: Bool)) -> ProfileBackground {
+            ProfileBackground(card: profileImageStore.add(loaded.card, name: "me-background-\(kind.rawValue)-card"),
+                              header: profileImageStore.add(loaded.header, name: "me-background-\(kind.rawValue)-header"),
+                              crop: loaded.crop, ai: loaded.ai)
+        }
+        var pending = status.pending
+        if let item = status.privateBackground {
+            if let priv {
+                setOwnBackground(.private, stored(.private, priv))
+                ownMediaSync.backgroundKeys[.private] = item.key
+            } else if needPrivate {
+                // It exists but didn't download (yet).
+                setOwnBackground(.private, .loading)
+                ownMediaSync.backgroundKeys[.private] = nil
+                pending = true
+            } else if var shown = ownBackgrounds[.private], shown.crop != item.crop || shown.ai != item.ai {
+                // Same picture: a reposition on another device only moves the crops.
+                shown.crop = item.crop
+                shown.ai = item.ai
+                ownBackgrounds[.private] = shown
+                onChange?()
+            }
+        } else {
+            setOwnBackground(.private, pending ? .loading : nil)
+            ownMediaSync.backgroundKeys[.private] = nil
+        }
+        if status.publicBackground == nil {
+            setOwnBackground(.public, nil)
+            ownMediaSync.backgroundKeys[.public] = nil
+        } else if let pub {
+            setOwnBackground(.public, stored(.public, pub))
+            ownMediaSync.backgroundKeys[.public] = keys[.public]
+        }
+        ownMediaSync.backgroundRetry?.cancel()
+        ownMediaSync.backgroundRetry = nil
+        if pending {
+            ownMediaSync.backgroundRetry = retryLater(ownMediaSync.backgroundAttempt) { await $0.refreshOwnBackgrounds() }
+            ownMediaSync.backgroundAttempt += 1
+        } else {
+            ownMediaSync.backgroundAttempt = 0
         }
     }
 
@@ -118,6 +168,16 @@ extension LiveSession: ProfileBackgroundBackend {
     public func refreshPeerBackgrounds() async {
         guard online else { return }
         for person in people { await refreshPeerBackground(person.coreId) }
+        // A connection's newer private background still on its way: ask again with backoff.
+        let loading = peerBackgrounds.values.contains { $0.background?.isLoading == true }
+        ownMediaSync.peerBackgroundRetry?.cancel()
+        ownMediaSync.peerBackgroundRetry = nil
+        if loading {
+            ownMediaSync.peerBackgroundRetry = retryLater(ownMediaSync.peerBackgroundAttempt) { $0.refreshPeerBackgroundsLater() }
+            ownMediaSync.peerBackgroundAttempt += 1
+        } else {
+            ownMediaSync.peerBackgroundAttempt = 0
+        }
     }
 
     /// One real person: their status, and the card size when the shown picture changed.
@@ -130,7 +190,7 @@ extension LiveSession: ProfileBackgroundBackend {
         var entry = peerBackgrounds[coreId]
         // A new picture (or a public reposition, which bumps the version) downloads again; a
         // private reposition only moves the crops.
-        if entry == nil || entry?.key != status.shownKey {
+        if entry == nil || entry?.key != status.shownKey || entry?.background?.isLoading == true {
             var card: String?
             if let kind = status.shownKind,
                let bytes = try? await client.profileBackground(person: coreId, kind: kind.rawValue, size: "card") {
@@ -141,8 +201,12 @@ extension LiveSession: ProfileBackgroundBackend {
                 return
             }
             forget(peerBackgrounds[coreId])
-            entry = PeerBackground(key: status.shownKey, kind: status.shownKind,
-                                   background: card.map { ProfileBackground(card: $0, header: $0, crop: status.shownCrop, ai: status.shownAi) },
+            // Their newer private background is on its way, or it didn't download: loading,
+            // never their public one.
+            let loading = status.pending || (status.shownKind == .private && card == nil)
+            entry = PeerBackground(key: status.shownKey, kind: card == nil ? nil : status.shownKind,
+                                   background: card.map { ProfileBackground(card: $0, header: $0, crop: status.shownCrop, ai: status.shownAi) }
+                                       ?? (loading ? .loading : nil),
                                    header: false)
         } else if var background = entry?.background {
             background.crop = status.shownCrop
@@ -209,7 +273,7 @@ extension LiveSession: ProfileBackgroundBackend {
     }
 
     private func forget(_ entry: PeerBackground?) {
-        guard let background = entry?.background else { return }
+        guard let background = entry?.background, !background.isLoading else { return }
         profileImageStore.remove(background.card)
         if background.header != background.card { profileImageStore.remove(background.header) }
     }

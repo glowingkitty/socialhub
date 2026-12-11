@@ -544,7 +544,7 @@ extension InterestsEditorView where Extra == EmptyView {
 }
 
 /// The optional interests step right after signup (web ProfileInterestsStep): skip, or pick a
-/// few and save. "Step 3 of 3" after the photo steps; "Optional" on its own.
+/// few and save. The demo displays the optional label without a step number.
 struct ProfileInterestsStepView: View {
     @Environment(\.theme) private var theme
     var step: (index: Int, total: Int)?
@@ -566,8 +566,8 @@ struct ProfileInterestsStepView: View {
                 .font(.lexend(14.7))
                 .foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            InterestsEditorView(saveLabel: L10n.Interests.saveAndFinish, showsHeading: false, onSaved: onDone) {
-                ProfileButton(title: L10n.Interests.skipAndFinish, kind: .outline, identifier: "profile-interests-skip", action: onDone)
+            InterestsEditorView(saveLabel: L10n.Interests.saveAndContinue, showsHeading: false, onSaved: onDone) {
+                ProfileButton(title: L10n.Interests.skipForNow, kind: .outline, identifier: "profile-interests-skip", action: onDone)
             }
             Text(L10n.Interests.changeLater)
                 .font(.lexend(12.8))
@@ -578,7 +578,7 @@ struct ProfileInterestsStepView: View {
     }
 }
 
-/// The step in the compact sheet: live after the photo steps of a new signup (step 3 of 3), or
+/// The step in the compact sheet: live after the photo steps of a new signup, or
 /// the fixture demo's own step (web ProfilePage demo signup: "Optional").
 struct SignupInterestsSheet: View {
     var step: (index: Int, total: Int)?

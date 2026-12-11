@@ -176,6 +176,19 @@ test('header: an AI public picture’s icon sits centred on the circle’s botto
   await healthy(page);
 });
 
+test('header: a private picture and background still on their way show the loading fill, never the public ones', async ({ page }) => {
+  // Marco, 7 Dec 2026 (docs/specs/profile-images.md "Own devices").
+  for (const variant of ['ownPrivateLoading', 'connectedPrivateLoading']) {
+    await preview(page, 'ProfileHeader', variant);
+    const portrait = page.locator('img.portrait');
+    await expect(portrait).toHaveAttribute('data-loading', 'private');
+    await expect(portrait).toHaveAttribute('src', /^data:image\/svg\+xml;utf8,.*data-loading/);
+    await expect(page.locator('.header-bg[data-loading="private"] img')).toHaveAttribute('src', /data-loading/);
+    await expect(page.locator('.portrait-ai, .header-ai')).toHaveCount(0);
+    await healthy(page);
+  }
+});
+
 test('People cards: an AI picture’s icon centred under the picture above the name, an AI background’s at the top centre', async ({ page }) => {
   await preview(page, 'ProfileCard', 'aiPicture');
   await expect(page.getByRole('button', { name: /profile picture AI generated/ })).toBeVisible();

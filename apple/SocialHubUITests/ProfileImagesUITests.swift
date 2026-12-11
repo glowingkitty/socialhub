@@ -234,4 +234,21 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             XCTAssertTrue(element(app, "media-ai-label").exists)
         }
     }
+
+    /// A private picture and background still on their way (Marco, 7 Dec 2026; docs/specs/
+    /// profile-images.md "Own devices"): the loading fill, never the public ones. Screenshots
+    /// match the web states profile-header-ownPrivateLoading / profile-header-connectedPrivateLoading.
+    func testPrivatePictureAndBackgroundOnTheirWayShowLoading() {
+        for variant in ["ownPrivateLoading", "connectedPrivateLoading"] {
+            for appearance in ["light", "dark"] {
+                let app = launch(appearance: appearance, extra: ["-SHProfileHeaderPreview", variant])
+                waitFor(element(app, "profile-image-preview"))
+                XCTAssertTrue(element(app, "private-media-loading").waitForExistence(timeout: 5))
+                XCTAssertFalse(element(app, "profile-portrait-ai").exists)
+                XCTAssertFalse(element(app, "profile-header-ai").exists)
+                snapshot(app, "\(device)-\(appearance)-profile-header-\(variant)")
+                app.terminate()
+            }
+        }
+    }
 }

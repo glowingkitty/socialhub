@@ -291,8 +291,14 @@ public final class LiveSession {
     public var signupBackgroundStep = false
     /// After the backgrounds step of a new signup: the optional interests step (step 4 of 4).
     public var signupInterestsStep = false
+    public var signupPeopleStep = false
     /// Own profile backgrounds on this device (accounts only; LiveProfileBackgrounds.swift).
     public internal(set) var ownBackgrounds: [ProfileImageKind: ProfileBackground] = [:]
+    /// The own private picture exists but is still on its way to this device (replaced on another
+    /// own device): the own avatar shows as loading, never the public picture.
+    public internal(set) var ownPrivateImagePending = false
+    /// What the own pictures are and the pending retries (LiveProfileImages.swift "Own devices").
+    @ObservationIgnored var ownMediaSync = OwnMediaSync()
 
     /// Your interests (LiveInterests.swift): public ones from the account, private ones from
     /// your end-to-end encrypted private profile.
@@ -692,6 +698,7 @@ public final class LiveSession {
     public func setAppActive(_ active: Bool) {
         let resumed = active && !isAppActive
         isAppActive = active
+        if resumed { refreshOwnMediaIfDue(after: PrivateMediaLoading.foregroundRecheck) }
         if resumed, pollTask != nil { Task { await self.poll() } }
     }
 
@@ -708,6 +715,8 @@ public final class LiveSession {
                 lastPeerImagePoll = clock()
                 refreshPeerImagesLater()
             }
+            // Another own device may have replaced the own private picture or background.
+            refreshOwnMediaIfDue()
             // The first poll learns the connections (later: after name changes and accepted requests).
             if !ready { try? await refreshConnections() }
             let (nextIncoming, nextOutgoing) = try await fetchRequests()

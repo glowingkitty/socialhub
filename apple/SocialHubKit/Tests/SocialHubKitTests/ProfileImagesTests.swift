@@ -222,6 +222,93 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertTrue(ProfileAvatar.person(path: "x", ai: true).ai)
     }
 
+    // MARK: Own devices (docs/specs/profile-images.md "Own devices", Marco 7 Dec 2026)
+
+    func testAPendingPrivatePictureShowsNothingYetNeverThePublicOne() {
+        let pending = ProfileImageStatus(["public": ["version": 3, "ai": false], "private": false, "pending": true])
+        XCTAssertTrue(pending.pending)
+        XCTAssertNil(pending.shownKind, "not the public picture")
+        XCTAssertEqual(pending.shownKey, "pending")
+        let shown = ProfileImageStatus(["public": ["version": 3, "ai": false], "private": true, "private_key": "abc", "pending": false])
+        XCTAssertEqual(shown.privateKey, "abc")
+        XCTAssertEqual(shown.shownKind, .private)
+        XCTAssertFalse(ProfileImageStatus(["public": .null, "private": true, "pending": true]).pending,
+                       "a picture this device shows is not pending")
+        let background = ProfileBackgroundStatus(["public": ["version": 1, "ai": false, "crop": BackgroundCrop.default.wire],
+                                                  "private": .null, "pending": true])
+        XCTAssertNil(background.shownKind)
+        XCTAssertEqual(background.shownKey, "pending")
+        XCTAssertTrue(ProfileBackground.loading.isLoading)
+    }
+
+    func testThePendingOwnAvatarIsLoading() {
+        let avatar = ProfileAvatar.own(signedIn: true, hasIdentity: true, privatePath: nil, publicPath: "b", publicAi: true, privatePending: true)
+        XCTAssertEqual(avatar, .loading)
+        XCTAssertEqual(avatar.path, ProfileImageStore.loadingPath)
+        XCTAssertFalse(avatar.ai)
+        XCTAssertTrue(ProfileImageStore.isLoading(avatar.path))
+        XCTAssertFalse(ProfileImageStore.isPath(avatar.path), "no stored picture behind it")
+    }
+
+    func testPendingRetriesBackOffFromFiveSecondsToAMinute() {
+        XCTAssertEqual((0...6).map { PrivateMediaLoading.retryDelay(attempt: $0) },
+                       [.seconds(5), .seconds(10), .seconds(20), .seconds(40), .seconds(60), .seconds(60), .seconds(60)])
+    }
+
+    func testAPictureReplacedOnAnotherOwnDeviceShowsLoadingThenTheNewOneNeverThePublicOne() async throws {
+        bridge.imageStatus["me"] = ["public": ["version": 2, "ai": false], "private": true, "private_key": "k1"]
+        let live = session()
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        await waitUntil { live.ownProfileImages.count == 2 }
+        let first = live.ownProfileImages[.private]!.path
+        XCTAssertEqual(live.ownAvatar, .picture(path: first, ai: false))
+        // Nothing changed: no new download.
+        let fetches = bridge.ops().filter { $0 == "profile_image" }.count
+        await live.refreshOwnProfileImages()
+        XCTAssertEqual(bridge.ops().filter { $0 == "profile_image" }.count, fetches)
+        // Replaced on the iPhone, keys not on this iPad yet: loading, not the public picture.
+        bridge.imageStatus["me"] = ["public": ["version": 2, "ai": false], "private": false, "pending": true]
+        await live.refreshOwnProfileImages()
+        XCTAssertEqual(live.ownAvatar, .loading)
+        XCTAssertTrue(live.ownPrivateImagePending)
+        XCTAssertNotNil(live.ownProfileImages[.public], "the public picture stays for the public view")
+        // The keys arrived but the download fails for now: still loading.
+        bridge.imageStatus["me"] = ["public": ["version": 2, "ai": false], "private": true, "private_key": "k2"]
+        bridge.failing["profile_image"] = "503: unavailable"
+        await live.refreshOwnProfileImages()
+        XCTAssertEqual(live.ownAvatar, .loading)
+        // Then it downloads: the new private picture.
+        bridge.failing["profile_image"] = nil
+        await live.refreshOwnProfileImages()
+        XCTAssertFalse(live.ownPrivateImagePending)
+        let second = try XCTUnwrap(live.ownProfileImages[.private]?.path)
+        XCTAssertNotEqual(second, first)
+        XCTAssertEqual(live.ownAvatar, .picture(path: second, ai: false))
+        // Removed on the other device: the public picture (nothing private exists any more).
+        bridge.imageStatus["me"] = ["public": ["version": 2, "ai": false], "private": false]
+        await live.refreshOwnProfileImages()
+        XCTAssertEqual(live.ownAvatar, .picture(path: live.ownProfileImages[.public]!.path, ai: false))
+    }
+
+    func testAConnectionsNewerPrivatePictureOnItsWayShowsLoading() async throws {
+        let live = session()
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        await waitUntil { live.posts != nil && live.peerImageRefresh == nil }
+        bridge.connections = [["peer": ["id": "p2", "username": "mika_42"], "close": false]]
+        bridge.imageStatus["p2"] = ["public": ["version": 1, "ai": true], "private": false, "pending": true]
+        try await live.refreshConnections()
+        await waitUntil { live.peerImageRefresh == nil }
+        await live.refreshPeerImages()
+        let mika = try XCTUnwrap(live.person("acct:p2"))
+        XCTAssertEqual(mika.picture, ProfileImageStore.loadingPath, "loading, not their public picture")
+        XCTAssertNotEqual(mika.pictureAi, true)
+        bridge.imageStatus["p2"] = ["public": ["version": 1, "ai": true], "private": true]
+        await live.refreshPeerImages()
+        let shown = try XCTUnwrap(live.person("acct:p2")?.picture)
+        XCTAssertTrue(ProfileImageStore.isPath(shown))
+        XCTAssertEqual(store.data(shown), Data("p2-private-small".utf8))
+    }
+
     // MARK: Live flows
 
     func testOwnImagesLoadAfterSignInAndShowPrivateFirst() async throws {

@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { siInstagram } from "simple-icons";
 import { createImportWorker } from "#lib/signal-import/worker";
 import telegramSample from "#lib/signal-import/telegram-sample.json?raw";
 import signalSample from "#lib/signal-import/sample.jsonl?raw";
 import type { ImportContact, ImportOutcome, ImportResult, ImportSource, ImportWorkerMessage, Match } from "#lib/signal-import/types";
+import { initials } from "#lib/contact-cards";
+import PlatformIcon from "./PlatformIcon";
+import ProfileScreenshotImport from "./ProfileScreenshotImport";
 import "./SignalImport.css";
 import { t, tRich, type PlainMessageKey } from "#lib/i18n";
 
@@ -36,19 +40,22 @@ export interface SignalImportProps {
   match: (contact: ImportContact, countryCode: number) => Match;
   initialResult?: ImportResult;
   initialSource?: ImportSource;
+  onboarding?: boolean;
 }
 
 export function signalDate(value: number | null): string {
   return value === null ? "" : new Date(value).toISOString().slice(0, 10);
 }
 
-export default function SignalImport({ onClose, onSave, match, initialResult, initialSource }: SignalImportProps) {
+export default function SignalImport({ onClose, onSave, match, initialResult, initialSource, onboarding }: SignalImportProps) {
+  const title = useRef<HTMLHeadingElement>(null);
   const worker = useRef<Worker | null>(null);
   const drag = useRef(0);
   const pendingDrop = useRef(0);
   const file = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState(initialSource);
+  const [screenshot, setScreenshot] = useState(false);
   const signal = source === "signal";
   const sourceName = signal ? "Signal" : "Telegram";
   const filename = signal ? "main.jsonl" : "result.json";
@@ -65,6 +72,8 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
   const code = country.trim();
   const validCode = !code || /^\+?[1-9][0-9]{0,2}$/.test(code);
   const countryCode = code && validCode ? Number(code) : 0;
+  const phase = saved ? "done" : result ? "review" : progress !== undefined ? "loading" : source ?? "sources";
+  useEffect(() => { title.current?.focus({ preventScroll: true }); }, [phase, screenshot]);
   const matchContact = (contact: ImportContact) => match(contact, countryCode);
 
   function stop() {
@@ -135,11 +144,15 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
   const query = filter.trim().toLowerCase();
   const visible = result?.contacts.filter((contact) =>
     contact.name.toLowerCase().includes(query) || contact.phones.some((phone) => phone.includes(query))) ?? [];
-  const selectable = visible.filter((contact) => matchContact(contact) !== "already-added");
-  const canSave = [...selected].filter((contact) => matchContact(contact) !== "already-added");
+  function canSelect(contact: ImportContact) {
+    const status = matchContact(contact);
+    return status === "new" || status === "add-link";
+  }
+  const selectable = visible.filter(canSelect);
+  const canSave = [...selected].filter(canSelect);
   const all = selectable.length > 0 && selectable.every((contact) => selected.has(contact));
 
-  const review = { new: 0, "add-link": 0, "already-added": 0 };
+  const review = { new: 0, "add-link": 0, "already-added": 0, conflict: 0 };
   for (const contact of result?.contacts ?? []) review[matchContact(contact)]++;
 
   async function save() {
@@ -156,23 +169,49 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
     }
   }
 
+  if (screenshot) return <ProfileScreenshotImport onboarding={onboarding} onClose={onClose} onBack={() => setScreenshot(false)} />;
   return (
-    <section className="signal-import" aria-labelledby="signal-import-title">
+    <section className="signal-import contact-import" aria-labelledby="signal-import-title">
       <header>
-        <h1 id="signal-import-title">{source ? t("addContact.importFrom", { source: sourceName }) : t("addContact.importContacts")}</h1>
-        <button type="button" disabled={saving} onClick={() => { reset(); onClose(); }}>{t("common.close")}</button>
+        <div>
+          {source && <p className="contact-import-source-name">{sourceName}</p>}
+          <h1 id="signal-import-title" tabIndex={-1} ref={title}>{saved ? t("addContact.importComplete") : result ? t("addContact.reviewContacts") : source ? t("addContact.importFrom", { source: sourceName }) : t("addContact.addYourPeople")}</h1>
+        </div>
+        <button type="button" disabled={saving} onClick={() => { reset(); onClose(); }}>{saved ? t("common.done") : onboarding ? t("interests.skipForNow") : t("common.close")}</button>
       </header>
       {!source ? (
         <>
-          <p>{t("addContact.importChooseSource")}</p>
+          <p className="contact-import-lead">{t("addContact.importPickSource")}</p>
           <div className="signal-sources">
-            <button type="button" onClick={() => setSource("signal")}>Signal</button>{/* i18n-ignore: brand */}
-            <button type="button" onClick={() => setSource("telegram")}>Telegram</button>{/* i18n-ignore: brand */}
+            <button type="button" aria-label="Signal" onClick={() => setSource("signal")}>{/* i18n-ignore: brand name */}
+              <PlatformIcon platform="signal" />
+              <span><strong>Signal</strong><small>{t("addContact.importSignalSource")}</small></span>{/* i18n-ignore: brand name */}
+              <span className="contact-import-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" aria-label="Telegram" onClick={() => setSource("telegram")}>{/* i18n-ignore: brand name */}
+              <PlatformIcon platform="telegram" />
+              <span><strong>Telegram</strong><small>{t("addContact.importTelegramSource")}</small></span>{/* i18n-ignore: brand name */}
+              <span className="contact-import-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" aria-label={t("addContact.importScreenshotTitle")} onClick={() => setScreenshot(true)}>
+              <span className="platform-icon" aria-hidden="true">
+                <svg viewBox="0 0 46 46" width={46} height={46}>
+                  <circle cx="23" cy="23" r="23" fill="#D9D9D9" />
+                  <path transform="translate(11 11)" d={siInstagram.path} fill="#161616" />
+                </svg>
+              </span>
+              <span><strong>{t("addContact.importScreenshotTitle")}</strong><small>{t("addContact.importScreenshotSource")}</small></span>
+              <span className="contact-import-chevron" aria-hidden="true">›</span>
+            </button>
           </div>
+          <aside className="contact-import-privacy">
+            <strong>{t("addContact.importPrivate")}</strong>
+            <p>{t("addContact.importPrivateBody")}</p>
+          </aside>
         </>
       ) : saved !== undefined ? (
         <>
-          <p role="status">{t(signal && !saved.updated ? "addContact.importDoneAdded" : "addContact.importDoneImported", { count: saved.created + saved.updated })}</p>
+          <p className="contact-import-success" role="status">{t(signal && !saved.updated ? "addContact.importDoneAdded" : "addContact.importDoneImported", { count: saved.created + saved.updated })}</p>
           {(!signal || saved.updated > 0) && (
             <p>{t("addContact.importNewCount", { count: saved.created })} · {t("addContact.importAddedToExisting", { count: saved.updated, source: sourceName })}</p>
           )}
@@ -194,6 +233,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
               </>
             )}
             <p>{t("addContact.importReview", { new: review.new, update: review["add-link"], added: review["already-added"] })}</p>
+            {review.conflict > 0 && <p>{t("addContact.importConflicts", { count: review.conflict })}</p>}
           </div>
           {result.contacts.length > 0 && (
             <>
@@ -214,17 +254,19 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
                   const details = [
                     signal && (date ? t("addContact.lastMessage", { date }) : t("addContact.noMessages")),
                     added && t("addContact.alreadyAdded"),
+                    status === "conflict" && t("addContact.importConflict"),
                     status === "add-link" && t("addContact.existingAddLink", { source: sourceName }),
                   ].filter(Boolean).join(" · ");
                   return (
                     <li key={contact.phones[0]}>
                       <label>
-                        <input type="checkbox" checked={selected.has(contact) || added} disabled={added || saving} onChange={(e) => {
+                        <input type="checkbox" checked={selected.has(contact) || added} disabled={!canSelect(contact) || saving} onChange={(e) => {
                           const next = new Set(selected);
                           if (e.currentTarget.checked) next.add(contact);
                           else next.delete(contact);
                           setSelected(next);
                         }} />
+                        <span className="contact-import-avatar" aria-hidden="true">{initials(contact.name)}</span>
                         <span><strong>{contact.name}</strong><span>{contact.phones.join(" · ")}</span>
                           {details && <small>{details}</small>}
                         </span>
@@ -250,7 +292,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
         </div>
       ) : (
         <>
-          <p>{t("addContact.importLocalOnly")}</p>
+          <p className="contact-import-lead">{t("addContact.importLocalOnly")}</p>
           {signal ? (
             <p>{tRich("addContact.importSignalHowTo", bold)}</p>
           ) : (

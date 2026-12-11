@@ -25,7 +25,7 @@ export { CENTER, cleanCrop, MAX_ZOOM, type CropPoint } from "./profile-crop";
 export type BackgroundCrop = { header: CropPoint; card: CropPoint };
 export type BackgroundShape = keyof BackgroundCrop;
 /** A background as shown: object URLs (or fixture paths) of both sizes, crops and the AI label. */
-export interface ProfileBackground { card: string; header: string; crop: BackgroundCrop; ai?: boolean }
+export interface ProfileBackground { card: string; header: string; crop: BackgroundCrop; ai?: boolean; /** The private one is still on its way (lib/private-media-loading.ts). */ loading?: boolean }
 
 export const DEFAULT_CROP: BackgroundCrop = { header: CENTER, card: CENTER };
 

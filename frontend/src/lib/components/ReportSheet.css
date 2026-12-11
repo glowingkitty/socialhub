@@ -41,7 +41,7 @@
 .report-sheet-actions .button { box-shadow: var(--shadow); }
 .report-sheet-confirm { display: grid; gap: 8px; width: 100%; padding: 12px; border-radius: 14px; background: var(--surface-soft); }
 .report-sheet-confirm > div { display: flex; gap: 8px; justify-content: flex-end; }
-.report-sheet-error { color: #c62f2f; }
+.report-sheet-error { color: var(--error); }
 .report-sheet-done { justify-self: end; }
 @media (prefers-reduced-motion: reduce) {
   .report-sheet-category { transition: none; }

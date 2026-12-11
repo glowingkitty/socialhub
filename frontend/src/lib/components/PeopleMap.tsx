@@ -42,12 +42,14 @@ interface Props {
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 const validPoint = ({ latitude, longitude }: GeoPoint) => Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
 type PinProps = { pin: MapPin };
-type ClusterKinds = { home: number; met: number };
+type ClusterKinds = { home: number; met: number; current: number };
 // Badges (bottom right): a house for a home address, two hands meeting for where you met.
 export const HOUSE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2V20h-6v-5.2h-5V20h-6z"/></svg>`;
 export const HANDSHAKE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M1.5 10.5 6 7"/><path d="M22.5 10.5 18 7"/><path d="M6 7v6l5.2 4.6a1.2 1.2 0 0 0 1.6 0L18 13V7"/><path d="m8.6 10.6 3.6-2.8a1.6 1.6 0 0 1 2 0L18 10.8"/><path d="m9.5 14.2 1.6 1.4M12 12.6l2 1.7"/></svg>`;
-const badge = (kind: "home" | "met", corner = "") =>
-  `<span class="people-map-badge ${kind}${corner ? ` ${corner}` : ""}" data-badge="${kind}">${kind === "home" ? HOUSE_ICON : HANDSHAKE_ICON}</span>`;
+export const CURRENT_LOCATION_ICON = '<svg class="stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>';
+export const PIN_ICONS = { home: HOUSE_ICON, current: CURRENT_LOCATION_ICON, met: HANDSHAKE_ICON };
+const badge = (kind: keyof typeof PIN_ICONS, corner = "") =>
+  `<span class="people-map-badge ${kind}${corner ? ` ${corner}` : ""}" data-badge="${kind}">${PIN_ICONS[kind]}</span>`;
 
 /**
  * People on an OpenStreetMap map (Leaflet + supercluster). Round photo pins; nearby
@@ -84,7 +86,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
   const fitted = useRef<string | null>(null);
   const fit = useRef(() => {});
   // Rebuild clusters only when the pins themselves change, not on every parent render.
-  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar, pin.created, pin.latest, pin.highlight, pin.met?.name, pin.met?.date]));
+  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar, pin.created, pin.latest, pin.highlight, pin.met?.name, pin.met?.date, pin.badge, pin.place]));
 
   useLayoutEffect(() => {
     const element = node.current;
@@ -191,27 +193,49 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
       if (props.cluster) {
         const leaves = clusters.getLeaves(props.cluster_id!, 3).map((leaf) => leaf.properties.pin);
         const count = props.point_count!;
+        const expansion = clusters.getClusterExpansionZoom(props.cluster_id!);
         // Count at the bottom left; the house keeps the bottom right, a handshake goes there
         // alone or at the top right next to the house.
         const kinds = props as Partial<ClusterKinds>;
         const home = (kinds.home ?? 0) > 0;
         const met = (kinds.met ?? 0) > 0;
-        const badges = `${home ? badge("home") : ""}${met ? badge("met", home ? "top" : "") : ""}`;
+        const action = expansion > 17 && kinds.current ? t("places.viewPeople") : t("places.zoomIn");
+        const badges = `${home ? badge("home") : ""}${met ? badge("met", home ? "top" : "") : ""}${kinds.current ? badge("current", "top-left") : ""}`;
         const marker = L.marker([latitude, longitude], {
           icon: L.divIcon({
             className: "people-map-marker",
             iconSize: [56, 56],
             iconAnchor: [28, 28],
-            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${badges}<span class="sr-only">${escape(nounRef.current === "posts" ? t("places.clusterPosts", { count }) : t("places.clusterPeople", { count }))}</span></span>`,
+            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${badges}<span class="sr-only">${escape(nounRef.current === "posts" ? t("places.clusterPostsAction", { count, action }) : t("places.clusterPeopleAction", { count, action }))}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
         });
         marker.on("click", () => {
-          const expansion = clusters.getClusterExpansionZoom(props.cluster_id!);
-          if (expansion > 17 && openMany.current) {
-            openMany.current(clusters.getLeaves(props.cluster_id!, Infinity).map((leaf) => leaf.properties.pin.id));
-            return;
+          if (expansion > 17) {
+            const members = clusters.getLeaves(props.cluster_id!, Infinity).map((leaf) => leaf.properties.pin);
+            if (openMany.current) {
+              openMany.current(members.map((pin) => pin.id));
+              return;
+            }
+            if (kinds.current) {
+              const list = document.createElement("div");
+              list.className = "people-map-met-card people-map-cluster-list";
+              for (const pin of members) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "people-map-met-open";
+                button.textContent = `${pin.name} · ${pin.place}`;
+                button.addEventListener("click", () => {
+                  instance.closePopup();
+                  open.current(pin.personId ?? pin.id);
+                });
+                list.append(button);
+              }
+              L.popup({ className: "people-map-met-popup", offset: [0, -18], maxHeight: 240 })
+                .setLatLng([latitude, longitude]).setContent(list).openOn(instance);
+              return;
+            }
           }
           const target = Math.min(expansion, 18);
           instance.flyTo([latitude, longitude], target, { duration: reducedMotion() ? 0 : 0.4 });
@@ -227,7 +251,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
             className: ["people-map-marker", pin.latest ? "latest-post-marker" : "", pin.highlight ? "focused-post-marker" : ""].filter(Boolean).join(" "),
             iconSize: [48, 48],
             iconAnchor: [24, 24],
-            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.met ? t("places.pinWhereMet", { name: pin.name }) : pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}${time}<span class="sr-only">${escape(pin.latest ? t("places.pinLatestPost", { name: pin.name }) : pin.met ? t("places.pinWhereMetA11y", { name: pin.name }) : pin.name)}</span></span>`,
+            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.met ? t("places.pinWhereMet", { name: pin.name }) : pin.badge === "current" ? t("places.pinCurrentCity", { name: pin.name, city: pin.place }) : pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}${time}<span class="sr-only">${escape(pin.latest ? t("places.pinLatestPost", { name: pin.name }) : pin.met ? t("places.pinWhereMetA11y", { name: pin.name }) : pin.badge === "current" ? t("places.pinCurrentCity", { name: pin.name, city: pin.place }) : pin.name)}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
@@ -269,8 +293,8 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
       radius: 60,
       extent: 256,
       maxZoom: 17,
-      map: ({ pin }) => ({ home: pin.badge === "home" ? 1 : 0, met: pin.badge === "met" ? 1 : 0 }),
-      reduce: (into, from) => { into.home += from.home; into.met += from.met; },
+      map: ({ pin }) => ({ home: pin.badge === "home" ? 1 : 0, met: pin.badge === "met" ? 1 : 0, current: pin.badge === "current" ? 1 : 0 }),
+      reduce: (into, from) => { into.home += from.home; into.met += from.met; into.current += from.current; },
     });
     const validPins = pins.filter(validPoint);
     standalone.current = validPins.filter((pin) => pin.highlight);

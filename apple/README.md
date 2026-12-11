@@ -205,6 +205,25 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Localization: `LocalizationTests` checks supported-language selection and fallback.
+  `LocalizationUITests` checks manual German selection, the matching
+  `settings-language-german` web reference state, and persistence after relaunch.
+
+- **Combined People and map layers (11 December).** `PeopleTests` checks private ordering, one card per
+  met contact, current-city eligibility, and layer migration. The iPhone/iPad and Mac collection UI
+  tests name the combined grid, full map, and current-city-off states to match the web references.
+  The source parity pass covers the section title and order, pin badges, and layer switches.
+  Apple Maps tiles are the allowed platform difference from OpenStreetMap. Simulator screenshots
+  and macOS UI execution are pending.
+- Contact import. `SignalImportUITests` covers the People entry, the synthetic Contacts review,
+  duplicate detection, and the profile screenshot chooser. `ProfileScreenshotTests` covers
+  suggestion parsing and the relationship state before and after a meeting. Named captures include
+  `contact-import-people`, `device-contacts-review` and `profile-screenshot-import`.
+
+- Design system. `DesignTokensTests` checks palette fallback, appearance values and aliases.
+  `DesignCatalogUITests` covers both appearances on iPhone, iPad and Mac and the report error on
+  iPhone and iPad. Reference states use `design-foundations`, `design-sheet` and `design-sheet-error`.
+
 - Document attachments. `SVGAttachmentTests` checks the static SVG allowlist, canvas limits and
   thumbnail storage acknowledgements. `ChatFilesUITests.testDocumentPreviewsAndRasterizedSVG`
   covers PDF, DOCX, XLSX and SVG through the synthetic file-picker seam. Reference states match
@@ -367,6 +386,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ModerationTests` (appeal state with the decision date, `appeal_decided_at` parsed); UI test
   `GuestSocialUITests.acceptConsent` checks the checkbox label. Web: `guest-name-signup.spec.ts`,
   `moderation-ui.spec.ts` (`StatementOfReasons` preview `appealDecided`).
+
+- Private pictures on every own device (7 Dec 2026, Marco: the iPad showed the public picture and
+  background after the iPhone replaced the private ones; docs/specs/profile-images.md "Own
+  devices"). The core keeps own devices on the server's current private picture and background
+  and reports `pending`; the app shows a loading fill (never the public one) and asks again with
+  backoff; own media are re-checked every 3 minutes and when the app becomes active. New: kit
+  `ProfileImagesTests.testAPendingPrivatePictureShowsNothingYetNeverThePublicOne`,
+  `testThePendingOwnAvatarIsLoading`, `testPendingRetriesBackOffFromFiveSecondsToAMinute`,
+  `testAPictureReplacedOnAnotherOwnDeviceShowsLoadingThenTheNewOneNeverThePublicOne`,
+  `testAConnectionsNewerPrivatePictureOnItsWayShowsLoading`; UI
+  `ProfileImagesUITests.testPrivatePictureAndBackgroundOnTheirWayShowLoading` (web reference states
+  `profile-header-ownPrivateLoading`, `profile-header-connectedPrivateLoading`). Kit and kit tests
+  compiled on Linux; the Linux test runner still crashes while listing the tests (as on main), so
+  they did not run. No Apple tests on the Mac.
 - Voice message transcript shows two lines in the bubble (7 Dec 2026, Marco), "Show more" only
   when longer (app `VoiceMessageView`, Watch `WatchVoiceTranscript`; web `chat-voice-playback.spec.ts`).
   `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically` now
@@ -422,6 +455,24 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   and Apple; differences allowed (haptics none here; the web hint is a CSS tooltip, Apple an overlay).
 - Chat files lose their metadata (6 Dec 2026, docs/specs/chat-files.md "Metadata"): no Swift
   change, since Apple sends files through the same core `media_begin` (`file: true`) as the web.
+- Group calls, peer-to-peer mesh (7 Dec 2026, docs/specs/calls.md "Group calls", mirrors web
+  `group-calls.spec.ts` (flows and real backend) and `group-call-levels.spec.ts`). New: kit
+  `GroupCallsTests` (texts, levels 360p→120p from uplink/CPU/heat/battery, lines, notifications;
+  start announces `join`, offers to larger ids and says hello to smaller ones, relay for members
+  not met, same code from sorted fingerprints, "started" and last-out "completed" lines, leave;
+  the incoming sheet with video full joins audio only, the camera needs a video seat; `call_full`;
+  the one-to-one engine never answers busy for a group call; the demo); UI `GroupCallsUITests`
+  (members join, verify, mute on your tile, minimise, leave and the two lines; three video seats;
+  the incoming sheet with Join with camera off, Decline and the header's Join button; screenshots
+  `group-call-active`, `-video`, `-incoming`, `-join` in light and dark matching the web states
+  `group-call-*` in `frontend/scripts/apple-reference.mjs`). Kit and kit tests compiled on Linux
+  (`swift build --build-tests`); app files (`WebRTCGroupMedia.swift`, `GroupCallViews.swift`, the
+  call, chat and CallKit changes) and the UI test syntax-checked (`swiftc -parse`) only: the app
+  compiles first on the Mac at the next batched TestFlight build. No Apple tests on the Mac.
+  Parity: same states, texts, seats, signals and frame keys as the web (Apple and web devices meet
+  in one mesh); allowed differences only (docs/specs/calls.md "Web and Apple differences": device
+  signals for the video level, CallKit's incoming screen on iOS, SF Symbols, demo video drawn in
+  SwiftUI). The Watch has no group calls (it starts one-to-one calls on the phone only).
 
 - Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
   web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
@@ -3428,6 +3479,25 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Localization. The German Appearance page uses a select on the web and choice buttons in
+  SwiftUI. This is a parity defect. Align the controls and confirm the German appearance state
+  in the iPhone and iPad simulators and on macOS. The Foundation kit compiles locally.
+  Review the remaining untranslated SwiftUI screens, the Watch layouts, and fallback phrases
+  in notification and error paths before promoting the branch.
+
+- Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
+  and system file and permission pickers are allowed platform differences. Verify the native
+  review layouts and real Contacts authorization on iPhone and iPad simulators. The Apple
+  screenshot crop uses Vision, and the browser uses the existing local YuNet detector when
+  available. Both allow correcting the square crop manually and retain only the selected crop.
+
+- Design system parity review. The hidden native catalog opens with `socialhub://design` and
+  uses the same palette roles, typography scale, fixtures and report states as `/design`. The
+  browser-local editor is an allowed browser-only workflow. Native safe areas, Close and link
+  handling follow platform conventions. Native palette controls and specimen spacing still differ
+  visually, and the native catalog needs a rendered comparison of the named screenshots on the
+  supported Apple platforms.
 - Compare named native screenshots to the web reference on iPhone and iPad simulators. Check
   in particular Quick Look's DOCX/XLSX thumbnail coverage and document text layout against the
   browser's bounded text/cell snapshot. The App Store/TestFlight batch builds iOS and macOS.
@@ -3953,3 +4023,21 @@ UI cases are listed under "Written but unrun".
   `NWPathMonitor` here and `navigator.onLine` on the web (platform API); the sealed record lives in
   the Keychain-keyed file here and IndexedDB on the web (browser storage). Kit and kit tests compiled
   on Linux (`swift build`); app files compile only on the Mac (TestFlight batch).
+
+## Private pictures on every own device (7 Dec 2026)
+
+Bug (Marco): same account on iPhone and iPad; the iPad showed the private name but the PUBLIC
+picture and background. Cause: an own device took the private keys from the owner's record only
+at app start or when it had none, so a running device kept the replaced keys; their blobs go (the
+background's at once, the picture's after a day), the download failed and the app quietly showed
+the public picture. A stale device could also send connections the replaced keys in its card.
+Fix in the shared core (server `meta` names the current private checks; own status, start and
+card publishing compare and take the record's keys; `pending` while they're not there) and the
+same handling on web and Apple (loading fill, backoff, re-check every 3 min and on foreground;
+connections' pending pictures too; the Watch shows the loading fill for the own picture).
+Parity pass against web `ProfileHeader.preview.ts` `ownPrivateLoading` / `connectedPrivateLoading`
+and `real.ts` / `real-backgrounds.ts`: same states, same backoff (5 s doubling to 60 s), same
+re-check interval and foreground threshold (web: window focus). Allowed differences used: the
+web's fill is an SVG pulse with a spinner arc, Apple's the theme's strong surface breathing with a
+system `ProgressView` (platform convention), "app becomes active" instead of window focus.
+Remaining difference: the Watch shows no own background (it has no profile header).

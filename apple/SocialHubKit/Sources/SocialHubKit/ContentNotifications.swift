@@ -94,7 +94,8 @@ public struct NotificationPayload: Equatable, Sendable {
         post = fields["post"].text
         call = fields["call"].text ?? fields["c"].text ?? fields["id"].text
         comment = fields["comment"].text
-        group = fields["group"].bool ?? false
+        // `"g": 1` on a VoIP push: a group call.
+        group = fields["group"].bool ?? (fields["g"].int == 1)
         media = fields["media"].text ?? fields["m"].text
         count = max(1, fields["count"].int ?? 1)
         sealed = fields["sealed"].text ?? fields["s"].text
@@ -169,6 +170,17 @@ public enum NotificationTexts {
             let on = preview.post.map { L10n.Notifications.commentOn(post: $0) }
             let body = [preview.text, on].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
             return NotificationText(title: L10n.Notifications.commentFrom(name: from), body: body)
+        case .missedCall where payload.group:
+            let media = payload.video ? L10n.Notifications.callMediaVideo : L10n.Notifications.callMediaVoice
+            let title = preview.group.map { L10n.Notifications.missedGroupCallIn(media: media, group: $0) }
+                ?? L10n.Notifications.missedGroupCall(media: media)
+            return NotificationText(title: title, body: L10n.Notifications.missedBody)
+        case .call where payload.group:
+            let media = payload.video ? L10n.Notifications.callMediaVideo : L10n.Notifications.callMediaVoice
+            let title = preview.group.map {
+                from.isEmpty ? L10n.Notifications.callingGroupOnly(group: $0) : L10n.Notifications.callingGroup(name: from, group: $0)
+            } ?? L10n.Notifications.incomingGroupCall
+            return NotificationText(title: title, body: L10n.Notifications.groupCallBody(media: media))
         case .missedCall:
             let title = payload.video ? L10n.Notifications.missedVideoFrom(name: from) : L10n.Notifications.missedVoiceFrom(name: from)
             return NotificationText(title: title, body: L10n.Notifications.missedBody)

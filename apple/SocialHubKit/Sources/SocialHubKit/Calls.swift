@@ -20,14 +20,16 @@ public struct CallRecord: Codable, Hashable, Sendable {
     public var seconds: Int
     /// This account called.
     public var outgoing: Bool
-    public init(media: String = "audio", outcome: Outcome, seconds: Int, outgoing: Bool) {
-        self.media = media; self.outcome = outcome; self.seconds = seconds; self.outgoing = outgoing
+    /// A group call's line ("Group voice call started"; docs/specs/calls.md "Group calls").
+    public var group: Bool?
+    public init(media: String = "audio", outcome: Outcome, seconds: Int, outgoing: Bool, group: Bool? = nil) {
+        self.media = media; self.outcome = outcome; self.seconds = seconds; self.outgoing = outgoing; self.group = group
     }
     /// A received history line, or nil when the message is not a call.
     public static func received(_ json: JSONValue, selfId: String?) -> CallRecord? {
         guard let outcome = json["outcome"].string.flatMap(Outcome.init(rawValue:)) else { return nil }
         return CallRecord(media: json["media"].string ?? "audio", outcome: outcome, seconds: json["seconds"].int ?? 0,
-                          outgoing: selfId != nil && json["caller"].string == selfId)
+                          outgoing: selfId != nil && json["caller"].string == selfId, group: json["group"].bool == true ? true : nil)
     }
     /// The accent colour: a call to this account that nobody took.
     public var missed: Bool { outcome == .missed && !outgoing }
@@ -44,6 +46,10 @@ public enum CallEnd: String, Sendable {
     case notAllowed = "not_allowed"
     case microphone
     case guestLimit = "guest_daily_call_limit"
+    /// Group calls: every seat is taken, the call ended before you joined, nobody joined.
+    case callFull = "call_full"
+    case callGone = "call_gone"
+    case nobodyJoined = "nobody_joined"
 }
 public struct CallCode: Equatable, Sendable {
     public var emoji: [String]
@@ -82,6 +88,8 @@ public struct CallView: Equatable, Sendable, Identifiable {
     /// Call transcription (CallTranscribe.swift) once the call runs, this device's participant id
     /// in it, and whether this device can transcribe (the app with its on-device transcriber).
     public var transcribe: CallTranscribe?
+    /// Group calls (mesh): the participants and seats (GroupCalls.swift). One-to-one calls leave it nil.
+    public var group: GroupCallState?
     public var me = ""
     public var canTranscribe = false
     public init(id: String, chatId: String, personId: String, title: String, incoming: Bool, phase: CallPhase, media: CallMediaKind = .audio) {
@@ -119,6 +127,7 @@ public enum CallText {
         L10nFormat.clock(TimeInterval(max(0, seconds)))
     }
     public static func status(_ call: CallView, now: Date) -> String {
+        if call.phase != .ended, call.group != nil { return GroupCallText.status(call, now: now) }
         switch call.phase {
         case .ended: return end(call.ended)
         case .calling: return L10n.Calls.statusCalling
@@ -139,6 +148,9 @@ public enum CallText {
         case .notAllowed: return CallMet.needsMet
         case .guestLimit: return L10n.Calls.endGuestMinutes
         case .microphone: return L10n.Calls.endMicrophone
+        case .callFull: return L10n.Calls.endGroupFull(count: GroupSeats.total)
+        case .callGone: return L10n.Calls.endGroupGone
+        case .nobodyJoined: return L10n.Calls.endNobodyJoined
         default: return L10n.Calls.endEnded
         }
     }
@@ -158,7 +170,8 @@ public enum CallText {
     /// The history line (core `call_line`, web `callLabel`). Every line names the media (owner,
     /// 5 Dec 2026): "Voice call started", "Voice call · Outgoing · 4 min 12 s" (with `outgoing`),
     /// "Missed voice call", "Declined video call", "Video call cancelled".
-    public static func line(_ outcome: CallRecord.Outcome, seconds: Int, media: String = "audio", outgoing: Bool? = nil) -> String {
+    public static func line(_ outcome: CallRecord.Outcome, seconds: Int, media: String = "audio", outgoing: Bool? = nil, group: Bool = false) -> String {
+        if group { return groupLine(outcome, seconds: seconds, media: media, outgoing: outgoing) }
         let video = media == "video"
         switch outcome {
         case .started: return video ? L10n.Calls.lineVideoStarted : L10n.Calls.lineVoiceStarted
@@ -174,9 +187,28 @@ public enum CallText {
         case .missed: return video ? L10n.Calls.lineVideoMissed : L10n.Calls.lineVoiceMissed
         }
     }
+    private static func groupLine(_ outcome: CallRecord.Outcome, seconds: Int, media: String, outgoing: Bool?) -> String {
+        let video = media == "video"
+        let title = video ? L10n.Calls.groupVideoTitle : L10n.Calls.groupVoiceTitle
+        let kind = video ? L10n.Calls.groupVideoKind : L10n.Calls.groupVoiceKind
+        switch outcome {
+        case .started: return L10n.Calls.groupLineStarted(title: title)
+        case .completed:
+            let duration = historyDuration(seconds)
+            guard let outgoing else { return L10n.Calls.groupLineCompleted(title: title, duration: duration) }
+            let direction = outgoing ? L10n.Calls.outgoing : L10n.Calls.incoming
+            return L10n.Calls.groupLineDirectional(title: title, direction: direction, duration: duration)
+        case .declined: return L10n.Calls.groupLineDeclined(kind: kind)
+        case .cancelled: return L10n.Calls.groupLineCancelled(title: title)
+        case .busy: return L10n.Calls.groupLineBusy(title: title)
+        case .failed: return L10n.Calls.groupLineFailed(title: title)
+        case .missed: return L10n.Calls.groupLineMissed(kind: kind)
+        }
+    }
+
     /// A history line's text from its record (also for lines saved with older wording).
     public static func line(_ record: CallRecord) -> String {
-        line(record.outcome, seconds: record.seconds, media: record.media, outgoing: record.outgoing)
+        line(record.outcome, seconds: record.seconds, media: record.media, outgoing: record.outgoing, group: record.group == true)
     }
     /// Under the line: the direction (unless the line already says it) and the time.
     public static func detail(_ record: CallRecord, time: String) -> String {
@@ -321,9 +353,17 @@ public protocol CallCore: AnyObject {
     func callRefreshChat(_ id: String) async
     /// The chat runs on the hybrid post-quantum suite (the core's chat list; EncryptionLabel).
     func callChatPostQuantum(_ id: String) -> Bool
+    /// A group chat's title (nil: not a group this device knows).
+    func callGroup(_ id: String) -> String?
+    /// An account's app person id and name ("me" and "You" for this account).
+    func callMember(_ accountId: String) -> (personId: String, name: String)
 }
 public extension CallCore {
     func callChatPostQuantum(_ id: String) -> Bool { false }
+    func callGroup(_ id: String) -> String? { nil }
+    func callMember(_ accountId: String) -> (personId: String, name: String) {
+        accountId == callSelfId ? ("me", "You") : ("acct:\(accountId)", "Someone")
+    }
 }
 
 /// What the call screen drives: the live engine or the demo's simulation.
@@ -336,6 +376,10 @@ public protocol CallSurface: AnyObject {
     var mediaRevision: Int { get }
     var supportsScreenShare: Bool { get }
     func start(chatId: String, media: CallMediaKind) async
+    /// Group calls running in your groups, by chat id (the Join button and the chat list's phone).
+    var running: [String: RunningGroupCall] { get }
+    /// Join the group call running in a chat (its Join button), with or without video.
+    func join(chatId: String, media: CallMediaKind) async
     func accept(video: Bool) async
     func decline() async
     func hangUp() async
@@ -376,11 +420,12 @@ public extension CallSurface {
 @MainActor
 @Observable
 public final class CallEngine: CallSurface {
-    public private(set) var current: CallView?
+    public internal(set) var current: CallView?
+    public internal(set) var running: [String: RunningGroupCall] = [:]
     public var minimized = false
     /// Settings → Privacy and security: "Always relay calls to hide my IP address".
     public var alwaysRelay = false
-    public private(set) var mediaRevision = 0
+    public internal(set) var mediaRevision = 0
 
     /// The app: CallKit and tones (iOS), sounds (macOS).
     @ObservationIgnored public var onIncoming: ((CallView) -> Void)?
@@ -403,6 +448,15 @@ public final class CallEngine: CallSurface {
     @ObservationIgnored var cameraPaused = false
     /// iOS can't film in the background; a Mac window can (false there).
     @ObservationIgnored public var pausesCameraInBackground = true
+    /// Group calls (GroupCalls.swift): the mesh's media (nil: this device can't do group calls),
+    /// the running group call, and what the device says about heat and battery.
+    @ObservationIgnored public var makeGroupMedia: (() -> GroupCallMedia)?
+    @ObservationIgnored var group: GroupSession?
+    @ObservationIgnored var groupHandled = Set<String>()
+    @ObservationIgnored var groupWantCamera = true
+    @ObservationIgnored public var groupDevice: () -> GroupDeviceState = { GroupDeviceState.current() }
+    /// A short message for the person (the app shows a toast).
+    @ObservationIgnored public var onNotice: ((String) -> Void)?
 
     final class Session {
         var view: CallView
@@ -456,7 +510,7 @@ public final class CallEngine: CallSurface {
                 guard let self else { return }
                 await self.poll()
                 let busy = self.session.map { $0.view.phase != .ended } ?? false
-                let ms = busy ? (self.session?.view.phase == .active ? 1500 : 500) : (self.active ? 3000 : 15000)
+                let ms = self.groupActive ? 1000 : busy ? (self.session?.view.phase == .active ? 1500 : 500) : (self.active ? 3000 : 15000)
                 try? await self.sleep(.milliseconds(ms))
             }
         }
@@ -488,8 +542,15 @@ public final class CallEngine: CallSurface {
         defer { polling = false }
         guard let r = try? await core.callOp("call_poll", ["after": .number(Double(cursor)), "wait": 0]) else { return }
         cursor = max(cursor, r["cursor"].int ?? 0)
-        for s in r["signals"].array ?? [] { await onSignal(s) }
-        await onCalls(r["calls"].array ?? [])
+        let list = r["calls"].array ?? []
+        // Group calls go to the mesh (GroupCalls.swift); everything else is one-to-one.
+        let groups = Set(list.filter { $0["kind"].string == "group" }.compactMap { $0["id"].string })
+        for s in r["signals"].array ?? [] {
+            if let id = s["call_id"].string, groups.contains(id) || group?.id == id || groupHandled.contains(id) { await onGroupSignal(s) }
+            else { await onSignal(s) }
+        }
+        await onCalls(list.filter { $0["kind"].string != "group" })
+        await onGroupCalls(list.filter { $0["kind"].string == "group" })
     }
 
     // MARK: helpers
@@ -704,6 +765,7 @@ public final class CallEngine: CallSurface {
             guard let id = c["id"].string, let chat = c["conversation_id"].string, c["caller_id"].string != me,
                   !handled.contains(id), c["state"].string == "ringing" else { continue }
             handled.insert(id)
+            if groupActive { try? await setState(id, "ended", "busy"); continue }
             let participant = (try? await core.callOp("call_participant", [:]))?["participant"].string ?? ""
             let epoch = early[id]?.first?["epoch_id"].string ?? ""
             if let s = session, s.view.phase != .ended {
@@ -812,6 +874,7 @@ public final class CallEngine: CallSurface {
 
     public func start(chatId: String, media kind: CallMediaKind) async {
         if let s = session, s.view.phase != .ended { return }
+        if core.callGroup(chatId) != nil { return await startGroup(chatId: chatId, media: kind) }
         guard let info = core.callChat(chatId) else { return }
         var draft = CallView(id: "pending-\(UUID().uuidString)", chatId: chatId, personId: info.personId, title: info.title,
                              incoming: false, phase: .calling, media: kind)
@@ -863,6 +926,7 @@ public final class CallEngine: CallSurface {
     }
 
     public func accept(video: Bool) async {
+        if current?.group != nil { return await acceptGroup(video: video) }
         guard let s = session, !s.caller, s.view.phase == .incoming else { return }
         update(s) { $0.phase = .connecting }
         do {
@@ -902,16 +966,19 @@ public final class CallEngine: CallSurface {
         }
     }
     public func decline() async {
+        if current?.group != nil { return declineGroup() }
         guard let s = session, !s.caller, s.view.phase == .incoming else { return }
         await finish(s, .declined, tell: true)
     }
     public func hangUp() async {
+        if current?.group != nil { return await hangUpGroup() }
         guard let s = session else { return }
         if s.view.phase == .ended { current = nil; return }
         if !s.caller && s.view.phase == .incoming { return await decline() }
         await finish(s, s.view.phase == .active ? .completed : .cancelled, tell: true)
     }
     public func toggleMute() {
+        if current?.group != nil { return toggleGroupMute() }
         guard let s = session, s.view.phase != .ended else { return }
         update(s) { $0.muted.toggle() }
         s.media?.setMuted(s.view.muted)
@@ -919,6 +986,7 @@ public final class CallEngine: CallSurface {
         sendMedia(s)
     }
     public func setCamera(_ on: Bool) async {
+        if current?.group != nil { return await setGroupCamera(on) }
         guard let s = session, s.view.phase != .ended, let media = s.media else { return }
         if on && !s.view.videoAllowed { return }
         let ok = await media.setCamera(on, facing: s.view.facing)
@@ -931,6 +999,7 @@ public final class CallEngine: CallSurface {
         sendMedia(s)
     }
     public func switchCamera() async {
+        if current?.group != nil { return await switchGroupCamera() }
         guard let s = session, s.view.camera, let facing = await s.media?.switchCamera() else { return }
         update(s) { $0.facing = facing }
         mediaRevision += 1
@@ -1065,6 +1134,15 @@ extension LiveSession: CallCore {
     }
     public func callRefreshChat(_ id: String) async { try? await readChat(id) }
     public func callChatPostQuantum(_ id: String) -> Bool { chat(id)?.postQuantum ?? false }
+    public func callGroup(_ id: String) -> String? {
+        guard let chat = chat(id), chat.group != nil else { return nil }
+        return chat.title
+    }
+    public func callMember(_ accountId: String) -> (personId: String, name: String) {
+        if accountId == status?.accountId { return ("me", "You") }
+        let id = "acct:\(accountId)"
+        return (id, person(id)?.name ?? "Someone")
+    }
 }
 
 /// The demo's calls: simulated on this device (no microphone or camera, nothing sent). The person
@@ -1074,10 +1152,14 @@ extension LiveSession: CallCore {
 @MainActor
 @Observable
 public final class DemoCallEngine: CallSurface {
-    public private(set) var current: CallView?
+    public internal(set) var current: CallView?
+    public internal(set) var running: [String: RunningGroupCall] = [:]
+    /// Group chats in the demo: title and members (GroupCalls.swift `DemoGroupCalls`).
+    @ObservationIgnored public var groupChat: ((String) -> (title: String, members: [(id: String, name: String)])?)?
+    @ObservationIgnored lazy var demoGroup = DemoGroupCalls(engine: self)
     public var minimized = false
     public var alwaysRelay = false
-    public private(set) var mediaRevision = 0
+    public internal(set) var mediaRevision = 0
     public var supportsScreenShare: Bool
     @ObservationIgnored let chat: (String) -> (title: String, personId: String)?
     @ObservationIgnored let record: (CallView, CallRecord) -> Void
@@ -1239,6 +1321,7 @@ public final class DemoCallEngine: CallSurface {
     }
     public func start(chatId: String, media: CallMediaKind) async {
         if let c = current, c.phase != .ended { return }
+        if groupChat?(chatId) != nil { return demoGroup.start(chatId: chatId, media: media) }
         guard var view = view(chatId, incoming: false, phase: .calling, media: media) else { return }
         run += 1
         remoteScreenOnConnect = false
@@ -1252,6 +1335,7 @@ public final class DemoCallEngine: CallSurface {
     }
     public func incoming(chatId: String, video: Bool = false, screen: Bool = false) {
         if let c = current, c.phase != .ended { return }
+        if groupChat?(chatId) != nil { return demoGroup.incoming(chatId: chatId, video: video) }
         guard let view = view(chatId, incoming: true, phase: .incoming, media: video ? .video : .audio) else { return }
         run += 1
         remoteScreenOnConnect = screen
@@ -1259,19 +1343,31 @@ public final class DemoCallEngine: CallSurface {
         minimized = false
         later(45_000) { [weak self] in self?.finish(.missed) }
     }
+    public func join(chatId: String, media: CallMediaKind) async { demoGroup.join(chatId: chatId, media: media) }
     public func accept(video: Bool) async {
+        if current?.group != nil { return demoGroup.accept(video: video) }
         guard current?.phase == .incoming else { return }
         run += 1
         connect(camera: video && current?.media == .video)
     }
-    public func decline() async { if current?.phase == .incoming { finish(.declined) } }
+    public func decline() async {
+        if current?.group != nil { return demoGroup.decline() }
+        if current?.phase == .incoming { finish(.declined) }
+    }
     public func hangUp() async {
+        if current?.group != nil { return demoGroup.hangUp() }
         guard let call = current else { return }
         if call.phase == .ended { current = nil; return }
         finish(call.phase == .active ? .completed : call.phase == .incoming ? .declined : .cancelled)
     }
-    public func toggleMute() { if current?.phase != .ended { current?.muted.toggle() } }
-    public func setCamera(_ on: Bool) async { if current?.phase != .ended { current?.camera = on; mediaRevision += 1 } }
+    public func toggleMute() {
+        if current?.group != nil { return demoGroup.toggleMute() }
+        if current?.phase != .ended { current?.muted.toggle() }
+    }
+    public func setCamera(_ on: Bool) async {
+        if current?.group != nil { demoGroup.setCamera(on); mediaRevision += 1; return }
+        if current?.phase != .ended { current?.camera = on; mediaRevision += 1 }
+    }
     public func switchCamera() async {
         guard current?.camera == true else { return }
         current?.facing = current?.facing == .front ? .back : .front

@@ -17,7 +17,6 @@
   "bannerAcceptedBody": "You can chat now",
   "bannerMessageFallback": "Sent a message",
   "a11yRequestsBadge": "{count, plural, one {# connection request} other {# connection requests}}",
-
   "askTitleMessage": "Get notified when {name} replies",
   "askTitleMessageSomeone": "Get notified when someone replies",
   "askTitleReplies": "Get notified about replies",
@@ -34,7 +33,6 @@
   "askBannerLabel": "Notifications are off",
   "askBannerTurnOn": "Turn on",
   "a11yCloseAskBanner": "Close notification banner",
-
   "typesHeading": "Notify me about",
   "typeMessages": "New messages",
   "typeGroups": "Group messages",
@@ -45,7 +43,6 @@
   "typesNoteBrowser": "In this browser. Muted chats never notify.",
   "typesNoteDevice": "On this device. Muted chats never notify.",
   "typesSaveFailed": "Couldn’t save the notification setting. Try again.",
-
   "replyRemindersLabel": "Reply reminders",
   "replyRemindersIntro": "When someone is waiting for your reply and you haven’t set a reminder for that chat.",
   "allowNotifications": "Allow notifications",
@@ -64,7 +61,6 @@
   "statusSubscribed": "Reminders arrive even when SocialHub is closed. They name the chat, never the message.",
   "statusOpenOnly": "Reminders show while SocialHub is open.",
   "statusDeniedDevice": "Notifications are off for SocialHub in Settings, so reminders show only while the app is open.",
-
   "replyTitle": "Waiting for your reply",
   "replyUnknownOne": "A chat is waiting for your reply",
   "replyUnknownMany": "{count, plural, one {# chat is waiting for your reply} other {# chats are waiting for your reply}}",
@@ -79,7 +75,6 @@
   "groupJoinToast": "Someone asked to join {name}",
   "groupJoinToastUnnamed": "Someone asked to join your group",
   "groupJoinBody": "Open the group to accept or decline.",
-
   "testSend": "Send test notification",
   "testSending": "Sending…",
   "testIdle": "Checks that notifications reach each of your devices.",
@@ -114,12 +109,10 @@
   "testNotRegistered": "This device isn’t registered for notifications yet.",
   "testNotRegisteredReason": "This device isn’t registered for notifications: {reason}.",
   "testUploadFailed": "This device couldn’t register with the server: {reason}.",
-
   "moderationPostHidden": "Your post was hidden",
   "moderationCommentHidden": "Your comment was hidden",
   "moderationBody": "It breaks the community guidelines. See why and appeal.",
   "moderationBodyPush": "It breaks the community guidelines. Tap to see why and to appeal.",
-
   "newMessageGroup": "New message in a group",
   "groupFallback": "Group",
   "groupMessageBody": "{name}: {text}",
@@ -143,5 +136,14 @@
   "requestTitle": "New connection request",
   "requestBody": "Someone says you’ve met. Open People to see who it is.",
   "securityTitle": "Security alert",
-  "securityFallback": "Something changed on your account. Open Settings > Security."
+  "securityFallback": "Something changed on your account. Open Settings > Security.",
+  "callJoin": "Join",
+  "missedGroupCall": "Missed group {media}",
+  "missedGroupCallIn": "Missed group {media} in {group}",
+  "callingGroup": "{name} is calling {group}",
+  "callingGroupOnly": "Group call in {group}",
+  "incomingGroupCall": "Incoming group call",
+  "groupCallBody": "End-to-end encrypted group {media}. Open SocialHub to join.",
+  "callMediaVoice": "voice call",
+  "callMediaVideo": "video call"
 }

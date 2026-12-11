@@ -295,5 +295,17 @@
   "nfcNoText": "This tag has no link or text SocialHub can read.",
   "nfcUnsupported": "This iPhone can't read NFC tags. Scan the QR code or search below.",
   "nfcStopped": "NFC reading stopped. Try again or scan the QR code.",
-  "a11yOpenLink": "Open {name}"
+  "a11yOpenLink": "Open {name}",
+  "addYourPeople": "Add your people",
+  "importComplete": "Import complete",
+  "reviewContacts": "Review contacts",
+  "importPickSource": "Choose a source, then pick the people you want to keep in SocialHub.",
+  "importSignalSource": "Import contacts from a chat history export",
+  "importTelegramSource": "Import a contacts export from Telegram Desktop",
+  "importScreenshotSource": "Read a profile from Instagram or TikTok",
+  "importScreenshotTitle": "Profile screenshot",
+  "importPrivate": "Private to this device",
+  "importPrivateBody": "Your files and imported details stay here. Imported people appear in People as contacts. A meeting is recorded separately.",
+  "importConflict": "Multiple matches · Review in People",
+  "importConflicts": "{count, plural, one {# contact has more than one possible match. Review it in People before importing.} other {# contacts have more than one possible match. Review them in People before importing.}}"
 }

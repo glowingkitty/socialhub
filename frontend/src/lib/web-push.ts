@@ -210,6 +210,9 @@ export type WorkerTexts = { $lang: string } & Record<string, string | Record<str
 const WORKER_PLAIN: MessageKey[] = [
   "notifications.replyTitle", "notifications.replyUnknownOne", "notifications.manualTitleUnnamed", "notifications.manualBody",
   "notifications.manualBodyUnnamed", "notifications.callAnswer", "notifications.callDecline", "notifications.newMessage",
+  "notifications.callJoin", "notifications.missedGroupCall", "notifications.missedGroupCallIn",
+  "notifications.callingGroup", "notifications.callingGroupOnly", "notifications.incomingGroupCall",
+  "notifications.groupCallBody", "notifications.callMediaVoice", "notifications.callMediaVideo",
   "notifications.newMessageGroup", "notifications.groupFallback", "notifications.likeGeneric", "notifications.commentGeneric",
   "notifications.callIncoming", "notifications.callMissed", "notifications.missedBody", "notifications.callBodyVoice",
   "notifications.callBodyVideo", "notifications.requestTitle", "notifications.requestBody", "notifications.groupJoinToastUnnamed",

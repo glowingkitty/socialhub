@@ -19,10 +19,12 @@ import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
 import { UploadIcon } from "./ImageUpload";
 import { useAvatarSrc } from "#lib/use-avatar-src";
+import { importedWithoutMeeting } from "#lib/contact-cards";
 import { relationOf } from "#lib/circle-order";
 import { displayProfileBackground } from "#lib/profile-backgrounds";
 import { backend } from "#lib/backend";
 import BackgroundImage from "./BackgroundImage";
+import { isLoadingAvatar } from "#lib/private-media-loading";
 
 /** How you're connected once you've met: plain "Met" or "Close friend". */
 export type Relation = "met" | "close-friend";
@@ -382,7 +384,8 @@ export default function ProfileHeader(props: Props) {
       <div aria-hidden="true" className="header-circle" data-component="ProfileHeader"></div>
       {background ? (
         <div className="header-bg" data-has-background={background.generated ? undefined : "true"}
-          data-background-placeholder={background.generated ? "" : undefined} aria-hidden="true" data-component="ProfileHeader">
+          data-background-placeholder={background.generated ? "" : undefined}
+          data-loading={background.loading ? "private" : undefined} aria-hidden="true" data-component="ProfileHeader">
           {contact || background.generated
             ? <img className="contact-background" src={background.header} alt="" />
             : <BackgroundImage src={background.header} crop={background.crop.header} />}
@@ -395,7 +398,9 @@ export default function ProfileHeader(props: Props) {
       {onEditBackground && badges ? <span className="edit-badge bg-badge" aria-hidden="true" data-edit-badge="background" data-component="ProfileHeader"><UploadIcon /></span> : null}
       <div className="portrait-wrap" data-component="ProfileHeader">
         {photo ? (
-          <img src={photo} alt={contact ? t("people.photoOf", { name }) : name} width={170} height={170} className="portrait" data-component="ProfileHeader" />
+          <img src={photo} alt={contact ? t("people.photoOf", { name }) : name} width={170} height={170} className="portrait"
+            data-loading={!contact && isLoadingAvatar(person?.avatar) ? "private" : undefined}
+            aria-busy={!contact && isLoadingAvatar(person?.avatar) ? true : undefined} data-component="ProfileHeader" />
         ) : (
           own ? (
             <span className="portrait person-glyph" role="img" aria-label={name} data-component="ProfileHeader">
@@ -450,7 +455,7 @@ export default function ProfileHeader(props: Props) {
               {icons.message}
               <span data-component="ProfileHeader">{t("profile.message")}</span>
             </button>
-            <RelationMenu relation={relation} onRelation={onRelation} />
+            {!importedWithoutMeeting(contact) && <RelationMenu relation={relation} onRelation={onRelation} />}
           </>
         ) : person ? (
           <>

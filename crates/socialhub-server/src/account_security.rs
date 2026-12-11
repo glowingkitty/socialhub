@@ -602,17 +602,6 @@ impl Alert {
     }
 }
 
-fn method_phrase(method: Option<&str>) -> &'static str {
-    match method {
-        Some("email_code") => " with an email code",
-        Some("authenticator") => " with an authenticator code",
-        Some("passkey") => " with a passkey",
-        Some("pairing") => " with a device link",
-        Some("password") => " with only the password",
-        _ => "",
-    }
-}
-
 /// The alert sentence: "A new device signed in to your account: iPhone, 6 Dec 14:02 UTC. Not
 /// you? Open Settings > Security."
 pub fn text(

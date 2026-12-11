@@ -134,6 +134,8 @@ extension L10n {
         public static func addAccount(platform: String, account: String) -> String { L10n.format("addContact.addAccount", "Add %1$@ %2$@", [L10n.Arg.string(platform), L10n.Arg.string(account)]) }
         /// Add another contact
         public static var addAnother: String { L10n.string("addContact.addAnother", "Add another contact") }
+        /// Add your people
+        public static var addYourPeople: String { L10n.string("addContact.addYourPeople", "Add your people") }
         /// Already added
         public static var alreadyAdded: String { L10n.string("addContact.alreadyAdded", "Already added") }
         /// This {platform} account is already linked.
@@ -270,6 +272,12 @@ extension L10n {
         public static var importChooseSource: String { L10n.string("addContact.importChooseSource", "Choose where to import contacts from.") }
         /// Choose result.json.
         public static var importChooseTelegramFile: String { L10n.string("addContact.importChooseTelegramFile", "Choose result.json.") }
+        /// Import complete
+        public static var importComplete: String { L10n.string("addContact.importComplete", "Import complete") }
+        /// Multiple matches · Review in People
+        public static var importConflict: String { L10n.string("addContact.importConflict", "Multiple matches · Review in People") }
+        /// {count, plural, one {# contact has more than one possible match. Review it in People before importing.} other {# contacts have more than one possible match. Review them in People before importing.}}
+        public static func importConflicts(count: Int) -> String { L10n.plural("addContact.importConflicts", count: count, english: L10n.Forms(one: "%1$lld contact has more than one possible match. Review it in People before importing.", other: "%1$lld contacts have more than one possible match. Review them in People before importing."), [L10n.Arg.int(count)], countIndex: 0) }
         /// Import contacts
         public static var importContacts: String { L10n.string("addContact.importContacts", "Import contacts") }
         /// Could not read contacts.list. Choose result.json exported with Contacts list selected.
@@ -308,6 +316,12 @@ extension L10n {
         public static var importNotLocal: String { L10n.string("addContact.importNotLocal", "Choose an export available on this device.") }
         /// Last contact on Signal: {date}
         public static func importNote(date: String) -> String { L10n.format("addContact.importNote", "Last contact on Signal: %1$@", [L10n.Arg.string(date)]) }
+        /// Choose a source, then pick the people you want to keep in SocialHub.
+        public static var importPickSource: String { L10n.string("addContact.importPickSource", "Choose a source, then pick the people you want to keep in SocialHub.") }
+        /// Private to this device
+        public static var importPrivate: String { L10n.string("addContact.importPrivate", "Private to this device") }
+        /// Your files and imported details stay here. Imported people appear in People as contacts. A meeting is recorded separately.
+        public static var importPrivateBody: String { L10n.string("addContact.importPrivateBody", "Your files and imported details stay here. Imported people appear in People as contacts. A meeting is recorded separately.") }
         /// Could not read the contact export.
         public static var importReadFailed: String { L10n.string("addContact.importReadFailed", "Could not read the contact export.") }
         /// {records} recipient records · {ignored} ignored
@@ -316,6 +330,10 @@ extension L10n {
         public static func importReview(new: String, update: String, added: String) -> String { L10n.format("addContact.importReview", "%1$@ new · %2$@ existing to update · %3$@ already added", [L10n.Arg.string(new), L10n.Arg.string(update), L10n.Arg.string(added)]) }
         /// Could not save the selected contacts. Try again.
         public static var importSaveFailed: String { L10n.string("addContact.importSaveFailed", "Could not save the selected contacts. Try again.") }
+        /// Read a profile from Instagram or TikTok
+        public static var importScreenshotSource: String { L10n.string("addContact.importScreenshotSource", "Read a profile from Instagram or TikTok") }
+        /// Profile screenshot
+        public static var importScreenshotTitle: String { L10n.string("addContact.importScreenshotTitle", "Profile screenshot") }
         /// Import selected ({count})
         public static func importSelected(count: String) -> String { L10n.format("addContact.importSelected", "Import selected (%1$@)", [L10n.Arg.string(count)]) }
         /// In Signal, open <b>Settings → Chats → Export chat history</b> where available. Select <b>main.jsonl</b> or its export folder. Selected contacts keep their names, phone numbers and last-contact dates.
@@ -324,6 +342,8 @@ extension L10n {
         public static var importSignalNoRecords: String { L10n.string("addContact.importSignalNoRecords", "Choose a Signal export containing recipient or chat records.") }
         /// Could not read the Signal export.
         public static var importSignalReadFailed: String { L10n.string("addContact.importSignalReadFailed", "Could not read the Signal export.") }
+        /// Import contacts from a chat history export
+        public static var importSignalSource: String { L10n.string("addContact.importSignalSource", "Import contacts from a chat history export") }
         /// Signal export exceeds 512 MiB.
         public static var importSignalTooLarge: String { L10n.string("addContact.importSignalTooLarge", "Signal export exceeds 512 MiB.") }
         /// Signal export contains too many recipients or chats.
@@ -336,6 +356,8 @@ extension L10n {
         public static var importTelegramReadFailed: String { L10n.string("addContact.importTelegramReadFailed", "Could not read the Telegram export.") }
         /// Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.
         public static var importTelegramSkipped: String { L10n.string("addContact.importTelegramSkipped", "Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.") }
+        /// Import a contacts export from Telegram Desktop
+        public static var importTelegramSource: String { L10n.string("addContact.importTelegramSource", "Import a contacts export from Telegram Desktop") }
         /// Telegram export exceeds 512 MiB.
         public static var importTelegramTooLarge: String { L10n.string("addContact.importTelegramTooLarge", "Telegram export exceeds 512 MiB.") }
         /// Telegram export contains too many contacts.
@@ -558,6 +580,8 @@ extension L10n {
         public static var requestedEyebrow: String { L10n.string("addContact.requestedEyebrow", "ONE MORE CONNECTION") }
         /// Waiting for {name} to accept. Personal details stay private until then.
         public static func requestedWaiting(name: String) -> String { L10n.format("addContact.requestedWaiting", "Waiting for %1$@ to accept. Personal details stay private until then.", [L10n.Arg.string(name)]) }
+        /// Review contacts
+        public static var reviewContacts: String { L10n.string("addContact.reviewContacts", "Review contacts") }
         /// Could not open the sample export.
         public static var sampleOpenFailed: String { L10n.string("addContact.sampleOpenFailed", "Could not open the sample export.") }
         /// Save and send request
@@ -783,6 +807,10 @@ extension L10n {
         public static var endEnded: String { L10n.string("calls.endEnded", "Call ended") }
         /// Call failed. Check your connection and try again.
         public static var endFailed: String { L10n.string("calls.endFailed", "Call failed. Check your connection and try again.") }
+        /// This call is full. Up to {count, number} people can be in a group call.
+        public static func endGroupFull(count: Int) -> String { L10n.format("calls.endGroupFull", "This call is full. Up to %1$lld people can be in a group call.", [L10n.Arg.int(count)]) }
+        /// This call has ended.
+        public static var endGroupGone: String { L10n.string("calls.endGroupGone", "This call has ended.") }
         /// This guest reached the daily call limit. Try again tomorrow or create a free account.
         public static var endGuestLimit: String { L10n.string("calls.endGuestLimit", "This guest reached the daily call limit. Try again tomorrow or create a free account.") }
         /// Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account.
@@ -791,12 +819,58 @@ extension L10n {
         public static var endMicrophone: String { L10n.string("calls.endMicrophone", "SocialHub needs your microphone for calls.") }
         /// No answer
         public static var endNoAnswer: String { L10n.string("calls.endNoAnswer", "No answer") }
+        /// Nobody joined
+        public static var endNobodyJoined: String { L10n.string("calls.endNobodyJoined", "Nobody joined") }
         /// End
         public static var endShort: String { L10n.string("calls.endShort", "End") }
         /// This browser can’t make end-to-end encrypted calls.
         public static var endUnsupported: String { L10n.string("calls.endUnsupported", "This browser can’t make end-to-end encrypted calls.") }
         /// Flip
         public static var flip: String { L10n.string("calls.flip", "Flip") }
+        /// {name} is calling the group
+        public static func groupCaller(name: String) -> String { L10n.format("calls.groupCaller", "%1$@ is calling the group", [L10n.Arg.string(name)]) }
+        /// Incoming group video call
+        public static var groupIncomingVideo: String { L10n.string("calls.groupIncomingVideo", "Incoming group video call") }
+        /// Incoming group voice call
+        public static var groupIncomingVoice: String { L10n.string("calls.groupIncomingVoice", "Incoming group voice call") }
+        /// Joining…
+        public static var groupJoining: String { L10n.string("calls.groupJoining", "Joining…") }
+        /// Just you
+        public static var groupJustYou: String { L10n.string("calls.groupJustYou", "Just you") }
+        /// {title} · busy
+        public static func groupLineBusy(title: String) -> String { L10n.format("calls.groupLineBusy", "%1$@ · busy", [L10n.Arg.string(title)]) }
+        /// {title} cancelled
+        public static func groupLineCancelled(title: String) -> String { L10n.format("calls.groupLineCancelled", "%1$@ cancelled", [L10n.Arg.string(title)]) }
+        /// {title} · {duration}
+        public static func groupLineCompleted(title: String, duration: String) -> String { L10n.format("calls.groupLineCompleted", "%1$@ · %2$@", [L10n.Arg.string(title), L10n.Arg.string(duration)]) }
+        /// Declined {kind}
+        public static func groupLineDeclined(kind: String) -> String { L10n.format("calls.groupLineDeclined", "Declined %1$@", [L10n.Arg.string(kind)]) }
+        /// {title} · {direction} · {duration}
+        public static func groupLineDirectional(title: String, direction: String, duration: String) -> String { L10n.format("calls.groupLineDirectional", "%1$@ · %2$@ · %3$@", [L10n.Arg.string(title), L10n.Arg.string(direction), L10n.Arg.string(duration)]) }
+        /// {title} failed
+        public static func groupLineFailed(title: String) -> String { L10n.format("calls.groupLineFailed", "%1$@ failed", [L10n.Arg.string(title)]) }
+        /// Missed {kind}
+        public static func groupLineMissed(kind: String) -> String { L10n.format("calls.groupLineMissed", "Missed %1$@", [L10n.Arg.string(kind)]) }
+        /// {title} started
+        public static func groupLineStarted(title: String) -> String { L10n.format("calls.groupLineStarted", "%1$@ started", [L10n.Arg.string(title)]) }
+        /// {count, plural, one {# person} other {# people}}
+        public static func groupPeople(count: Int) -> String { L10n.plural("calls.groupPeople", count: count, english: L10n.Forms(one: "%1$lld person", other: "%1$lld people"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Ringing the group…
+        public static var groupRinging: String { L10n.string("calls.groupRinging", "Ringing the group…") }
+        /// Video is full · join with audio
+        public static var groupVideoFull: String { L10n.string("calls.groupVideoFull", "Video is full · join with audio") }
+        /// group video call
+        public static var groupVideoKind: String { L10n.string("calls.groupVideoKind", "group video call") }
+        /// Group video call
+        public static var groupVideoTitle: String { L10n.string("calls.groupVideoTitle", "Group video call") }
+        /// group voice call
+        public static var groupVoiceKind: String { L10n.string("calls.groupVoiceKind", "group voice call") }
+        /// Group voice call
+        public static var groupVoiceTitle: String { L10n.string("calls.groupVoiceTitle", "Group voice call") }
+        /// Waiting for others…
+        public static var groupWaiting: String { L10n.string("calls.groupWaiting", "Waiting for others…") }
+        /// Waiting for others · {time}
+        public static func groupWaitingTime(time: String) -> String { L10n.format("calls.groupWaitingTime", "Waiting for others · %1$@", [L10n.Arg.string(time)]) }
         /// Incoming
         public static var incoming: String { L10n.string("calls.incoming", "Incoming") }
         /// End-to-end encrypted video call
@@ -4823,6 +4897,8 @@ extension L10n {
         public static func removed(label: String) -> String { L10n.format("interests.removed", "%1$@ removed.", [L10n.Arg.string(label)]) }
         /// Save interests
         public static var save: String { L10n.string("interests.save", "Save interests") }
+        /// Save and continue
+        public static var saveAndContinue: String { L10n.string("interests.saveAndContinue", "Save and continue") }
         /// Save and finish
         public static var saveAndFinish: String { L10n.string("interests.saveAndFinish", "Save and finish") }
         /// Interests saved.
@@ -4837,6 +4913,8 @@ extension L10n {
         public static var searchPlaceholderGathering: String { L10n.string("interests.searchPlaceholderGathering", "Search, e.g. cycling") }
         /// Skip and finish
         public static var skipAndFinish: String { L10n.string("interests.skipAndFinish", "Skip and finish") }
+        /// Skip for now
+        public static var skipForNow: String { L10n.string("interests.skipForNow", "Skip for now") }
         /// Pick a few interests so people can see what you have in common. Choose for each one whether everyone or only people you’ve met see it.
         public static var stepLead: String { L10n.string("interests.stepLead", "Pick a few interests so people can see what you have in common. Choose for each one whether everyone or only people you’ve met see it.") }
         /// Step {index, number} of {total, number} · optional
@@ -5420,10 +5498,20 @@ extension L10n {
         public static var callDecline: String { L10n.string("notifications.callDecline", "Decline") }
         /// Incoming call
         public static var callIncoming: String { L10n.string("notifications.callIncoming", "Incoming call") }
+        /// Join
+        public static var callJoin: String { L10n.string("notifications.callJoin", "Join") }
+        /// video call
+        public static var callMediaVideo: String { L10n.string("notifications.callMediaVideo", "video call") }
+        /// voice call
+        public static var callMediaVoice: String { L10n.string("notifications.callMediaVoice", "voice call") }
         /// Missed call
         public static var callMissed: String { L10n.string("notifications.callMissed", "Missed call") }
         /// {name} is calling
         public static func callingFrom(name: String) -> String { L10n.format("notifications.callingFrom", "%1$@ is calling", [L10n.Arg.string(name)]) }
+        /// {name} is calling {group}
+        public static func callingGroup(name: String, group: String) -> String { L10n.format("notifications.callingGroup", "%1$@ is calling %2$@", [L10n.Arg.string(name), L10n.Arg.string(group)]) }
+        /// Group call in {group}
+        public static func callingGroupOnly(group: String) -> String { L10n.format("notifications.callingGroupOnly", "Group call in %1$@", [L10n.Arg.string(group)]) }
         /// {name} commented on your post
         public static func commentFrom(name: String) -> String { L10n.format("notifications.commentFrom", "%1$@ commented on your post", [L10n.Arg.string(name)]) }
         /// New comment on your post
@@ -5444,6 +5532,8 @@ extension L10n {
         public static var deviceMac: String { L10n.string("notifications.deviceMac", "Mac") }
         /// Browser
         public static var deviceWeb: String { L10n.string("notifications.deviceWeb", "Browser") }
+        /// End-to-end encrypted group {media}. Open SocialHub to join.
+        public static func groupCallBody(media: String) -> String { L10n.format("notifications.groupCallBody", "End-to-end encrypted group %1$@. Open SocialHub to join.", [L10n.Arg.string(media)]) }
         /// Group
         public static var groupFallback: String { L10n.string("notifications.groupFallback", "Group") }
         /// Open the group to accept or decline.
@@ -5454,6 +5544,8 @@ extension L10n {
         public static var groupJoinToastUnnamed: String { L10n.string("notifications.groupJoinToastUnnamed", "Someone asked to join your group") }
         /// {name}: {text}
         public static func groupMessageBody(name: String, text: String) -> String { L10n.format("notifications.groupMessageBody", "%1$@: %2$@", [L10n.Arg.string(name), L10n.Arg.string(text)]) }
+        /// Incoming group call
+        public static var incomingGroupCall: String { L10n.string("notifications.incomingGroupCall", "Incoming group call") }
         /// Connection accepted
         public static var kindAccepted: String { L10n.string("notifications.kindAccepted", "Connection accepted") }
         /// Message request
@@ -5478,6 +5570,10 @@ extension L10n {
         public static var manualTitleUnnamed: String { L10n.string("notifications.manualTitleUnnamed", "Chat reminder") }
         /// Tap to open the chat.
         public static var missedBody: String { L10n.string("notifications.missedBody", "Tap to open the chat.") }
+        /// Missed group {media}
+        public static func missedGroupCall(media: String) -> String { L10n.format("notifications.missedGroupCall", "Missed group %1$@", [L10n.Arg.string(media)]) }
+        /// Missed group {media} in {group}
+        public static func missedGroupCallIn(media: String, group: String) -> String { L10n.format("notifications.missedGroupCallIn", "Missed group %1$@ in %2$@", [L10n.Arg.string(media), L10n.Arg.string(group)]) }
         /// Missed video call from {name}
         public static func missedVideoFrom(name: String) -> String { L10n.format("notifications.missedVideoFrom", "Missed video call from %1$@", [L10n.Arg.string(name)]) }
         /// Missed voice call from {name}
@@ -5986,6 +6082,8 @@ extension L10n {
         public static var filterMet: String { L10n.string("people.filterMet", "Connected people") }
         /// Nearby
         public static var filterNearby: String { L10n.string("people.filterNearby", "Nearby") }
+        /// Close friends & people you met
+        public static var groupConnections: String { L10n.string("people.groupConnections", "Close friends & people you met") }
         /// SocialHub account
         public static var guestAccountDialog: String { L10n.string("people.guestAccountDialog", "SocialHub account") }
         /// Account options
@@ -6024,6 +6122,8 @@ extension L10n {
         public static var keepAddress: String { L10n.string("people.keepAddress", "Keep current address") }
         /// Keep contact
         public static var keepContact: String { L10n.string("people.keepContact", "Keep contact") }
+        /// People list
+        public static var list: String { L10n.string("people.list", "People list") }
         /// People by city
         public static var listByCity: String { L10n.string("people.listByCity", "People by city") }
         /// People for your upcoming visit
@@ -6109,8 +6209,12 @@ extension L10n {
         public static func clusterEventsTitle(count: Int) -> String { L10n.plural("places.clusterEventsTitle", count: count, english: L10n.Forms(one: "%1$lld event", other: "%1$lld events"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, one {# person here. Zoom in} other {# people here. Zoom in}}
         public static func clusterPeople(count: Int) -> String { L10n.plural("places.clusterPeople", count: count, english: L10n.Forms(one: "%1$lld person here. Zoom in", other: "%1$lld people here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# person here. {action}} other {# people here. {action}}}
+        public static func clusterPeopleAction(count: Int, action: String) -> String { L10n.plural("places.clusterPeopleAction", count: count, english: L10n.Forms(one: "%1$lld person here. %2$@", other: "%1$lld people here. %2$@"), [L10n.Arg.int(count), L10n.Arg.string(action)], countIndex: 0) }
         /// {count, plural, one {# post here. Zoom in} other {# posts here. Zoom in}}
         public static func clusterPosts(count: Int) -> String { L10n.plural("places.clusterPosts", count: count, english: L10n.Forms(one: "%1$lld post here. Zoom in", other: "%1$lld posts here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# post here. {action}} other {# posts here. {action}}}
+        public static func clusterPostsAction(count: Int, action: String) -> String { L10n.plural("places.clusterPostsAction", count: count, english: L10n.Forms(one: "%1$lld post here. %2$@", other: "%1$lld posts here. %2$@"), [L10n.Arg.int(count), L10n.Arg.string(action)], countIndex: 0) }
         /// {count, plural, one {# space here. Zoom in} other {# spaces here. Zoom in}}
         public static func clusterSpaces(count: Int) -> String { L10n.plural("places.clusterSpaces", count: count, english: L10n.Forms(one: "%1$lld space here. Zoom in", other: "%1$lld spaces here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, one {# space} other {# spaces}}
@@ -6137,6 +6241,8 @@ extension L10n {
         public static var homeAddress: String { L10n.string("places.homeAddress", "Home address") }
         /// Place
         public static var kindPlace: String { L10n.string("places.kindPlace", "Place") }
+        /// Current city
+        public static var legendCurrent: String { L10n.string("places.legendCurrent", "Current city") }
         /// Home
         public static var legendHome: String { L10n.string("places.legendHome", "Home") }
         /// Where we met
@@ -6197,6 +6303,8 @@ extension L10n {
         public static func openInMapsTitle(title: String) -> String { L10n.format("places.openInMapsTitle", "Open %1$@ in Maps", [L10n.Arg.string(title)]) }
         /// People nearby
         public static var peopleNearby: String { L10n.string("places.peopleNearby", "People nearby") }
+        /// {name}, current city: {city}
+        public static func pinCurrentCity(name: String, city: String) -> String { L10n.format("places.pinCurrentCity", "%1$@, current city: %2$@", [L10n.Arg.string(name), L10n.Arg.string(city)]) }
         /// Your latest post: {name}
         public static func pinLatestPost(name: String) -> String { L10n.format("places.pinLatestPost", "Your latest post: %1$@", [L10n.Arg.string(name)]) }
         /// {name} · where you met
@@ -6263,6 +6371,8 @@ extension L10n {
         public static func viewOnEventsMap(title: String) -> String { L10n.format("places.viewOnEventsMap", "View %1$@ on events map", [L10n.Arg.string(title)]) }
         /// View {title} on spaces map
         public static func viewOnSpacesMap(title: String) -> String { L10n.format("places.viewOnSpacesMap", "View %1$@ on spaces map", [L10n.Arg.string(title)]) }
+        /// View people
+        public static var viewPeople: String { L10n.string("places.viewPeople", "View people") }
         /// View profile
         public static var viewProfile: String { L10n.string("places.viewProfile", "View profile") }
         /// Website

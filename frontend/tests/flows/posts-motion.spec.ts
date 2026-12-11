@@ -36,11 +36,17 @@ test('like: red filled heart with a pop and a ring; the count rolls; unlike has 
   await expect(post.locator('.like-count')).toHaveText(String(before + 1));
   await expect(post.locator('.heart')).toHaveCSS('fill', 'rgb(224, 36, 94)');
   await page.waitForTimeout(500);
-  // Unlike: back to the outline, the count rolls back, no burst.
+  // Unlike: back to the outline, the heart shrinks a little and settles (like-motion.ts since
+  // e735fa8d), the count rolls back down, no burst.
   await unlike.click();
   await expect(post.getByRole('button', { name: 'Like post' })).toHaveAttribute('aria-pressed', 'false');
   expect(await animations(page, `[data-post-id="${id}"] .like-burst`)).toEqual([]);
-  expect(await animations(page, `[data-post-id="${id}"] .heart`)).toEqual([]);
+  const unliked = await animations(page, `[data-post-id="${id}"] .heart`);
+  expect(unliked).toHaveLength(1);
+  expect(unliked![0].map((frame) => frame.transform)).toEqual(['scale(1)', 'scale(0.8)', 'scale(1)']);
+  const countBack = await animations(page, `[data-post-id="${id}"] .like-count`);
+  expect(countBack).toHaveLength(1);
+  expect(countBack![0][0]).toMatchObject({ transform: 'translateY(-7px)', opacity: '0' });
   await expect(post.locator('.like-count')).toHaveText(String(before));
   await expect(post.locator('.heart')).toHaveCSS('fill', 'none');
   const saved = (await stored(page)).posts.find((item: { id: string }) => item.id === id);
@@ -123,7 +129,9 @@ test('post location: city and country centres, an exact spot, or none', { tag: '
   // City/country: the place centre, never the device position.
   expect(location('City post')).toEqual({ precision: 'city', label: 'Berlin', latitude: 52.52, longitude: 13.405 });
   expect(location('Country post')).toEqual({ precision: 'country', label: 'Germany', latitude: 51.1657, longitude: 10.4515 });
-  expect(location('Exact post')).toEqual({ precision: 'exact', label: 'xHain Hack & Makespace', latitude: 52.51321, longitude: 13.45371 });
+  // xHain is also a space in the demo: the picker lists it once, as the space, and the post keeps
+  // the space's position rather than the map node's (e9475981, as in posts-place.spec.ts).
+  expect(location('Exact post')).toEqual({ precision: 'exact', label: 'xHain Hack & Makespace', latitude: 52.5132, longitude: 13.4537 });
   expect(location('No place post')).toBeUndefined();
   // The labels show on the own profile.
   await page.goto('/profile/own/posts/' + (posts as {id?: string; text: string}[]).find((post) => post.text === 'No place post')!.id);

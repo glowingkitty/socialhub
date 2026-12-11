@@ -106,5 +106,7 @@
   "removeCity": "{city} entfernen",
   "contactSavedEncrypted": "Ende-zu-Ende-verschlüsselt in deinem Konto gespeichert.",
   "contactSavedBrowser": "Nur in diesem Browser gespeichert.",
-  "publicProfileSaveFailed": "Dein öffentliches Profil konnte nicht gespeichert werden."
+  "publicProfileSaveFailed": "Dein öffentliches Profil konnte nicht gespeichert werden.",
+  "list": "Liste der Leute",
+  "groupConnections": "Enge Freunde und Leute, die du getroffen hast"
 }

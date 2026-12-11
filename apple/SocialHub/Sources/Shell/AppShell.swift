@@ -346,19 +346,28 @@ struct AppShell: View {
                     SignupPhotosSheet(live: live, step: step)
                         .zIndex(31)
                 }
-                // After the photo steps: the backgrounds, step 3 of 4 (Features/Profile).
+                // After the photo steps: the optional backgrounds.
                 if let live = model.guest.live, live.signupBackgroundStep, live.signupPhotoStep == nil, !model.guest.signupOpen {
                     SignupBackgroundSheet(live: live)
                         .zIndex(31)
                 }
-                // After the backgrounds: interests, step 4 of 4 (Features/Interests).
+                // After the backgrounds: optional interests and local contacts.
                 if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !live.signupBackgroundStep, !model.guest.signupOpen {
-                    SignupInterestsSheet(step: SignupSteps.progress(.interests), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false } })
+                    SignupInterestsSheet(step: SignupSteps.progress(.interests), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false; live.signupPeopleStep = true } })
                         .zIndex(31)
                 }
                 if model.signupInterestsOpen {
-                    SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false } })
+                    SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false; model.signupImportOpen = true } })
                         .zIndex(31)
+                }
+                if model.contactImportOpen || model.signupImportOpen || model.guest.live?.signupPeopleStep == true {
+                    let onboarding = model.signupImportOpen || model.guest.live?.signupPeopleStep == true
+                    SignalImportView(onboarding: onboarding) {
+                        model.contactImportOpen = false
+                        model.signupImportOpen = false
+                        model.guest.live?.signupPeopleStep = false
+                    }
+                    .zIndex(32)
                 }
                 if let variant = ProfileMediaSheetPreview.launch {
                     ProfileMediaSheetPreviewLayer(variant: variant)
@@ -384,7 +393,7 @@ struct AppShell: View {
                 if let prompt = model.guest.prompt {
                     LocalProfileSheet(prompt: prompt)
                         .id(prompt)
-                        .zIndex(30)
+                        .zIndex(33)
                 }
                 if let dialog = model.postDialog, model.postActionCovers == 0 {
                     PostDialogLayer(dialog: dialog)
@@ -516,6 +525,7 @@ struct AppShell: View {
                                 || model.guest.live?.signupPhotoStep != nil
                                 || model.contactMedia != nil || model.visibleProfileMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
+                                || model.contactImportOpen || model.signupImportOpen || model.guest.live?.signupPeopleStep == true
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil
                                 || model.commentMenu != nil || model.itemSheet != nil)
             .onChange(of: model.topRoute) { _, _ in model.postMenu = nil; model.commentMenu = nil }

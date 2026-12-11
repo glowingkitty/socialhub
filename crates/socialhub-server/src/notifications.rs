@@ -764,13 +764,16 @@ pub async fn call_wanted(s: &AppState, callee: &str, chat: &str) -> bool {
 pub async fn call_apple(
     s: &AppState,
     callee: &str,
-    (call, chat, media): (&str, &str, &str),
+    (call, chat, media, group): (&str, &str, &str, bool),
     ringing: bool,
     previews: &Previews,
 ) {
-    let extra = json!({"call": call, "chat": chat, "media": media});
+    let mut extra = json!({"call": call, "chat": chat, "media": media});
+    if group {
+        extra["group"] = json!(true);
+    }
     if ringing {
-        if let Err(e) = apns::voip_pushes(s, callee, call, chat, media, previews).await {
+        if let Err(e) = apns::voip_pushes(s, callee, (call, chat, media, group), previews).await {
             eprintln!("calls: voip push failed: {e:#}");
         }
         let ring = s.settings.limits.calls.ring_seconds;

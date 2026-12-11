@@ -78,7 +78,11 @@ test('laptop: opening add contact moves the People cards with the profile transi
   test.skip(!laptop(page), 'Desktop layout only');
   await stubCamera(page);
   await page.goto('/#people');
-  const first = await page.locator('.people-grid [data-person-id]').first().getAttribute('data-person-id');
+  const firstCard = page.locator('.people-grid [data-person-id]').first();
+  const first = await firstCard.getAttribute('data-person-id');
+  // Only cards on screen move (layout-motion.ts); the request cards above the grid (5bf226ad,
+  // 9e169ed2) put it below the fold, so bring the first card into view first.
+  await firstCard.scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
   const card = page.locator(`.contact-people [data-person-id="${first}"]`);
   const motion = await card.evaluate((element) => {

@@ -19,6 +19,7 @@ import { t } from "#lib/i18n";
 import { calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import { endTone, startTone, stopTone } from "./ringtone";
 import { toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
+import { createGroupCalls, type GroupCallRecord } from "./group";
 
 type Core = <T = unknown>(op: string, args?: object) => Promise<T>;
 export interface EngineDeps {
@@ -29,7 +30,9 @@ export interface EngineDeps {
    * A chat's title, other person (app person id) and whether it runs on the hybrid post-quantum
    * suite (the core's chat list), or null when unknown.
    */
-  chat(chatId: string): { title: string; personId: string; postQuantum?: boolean } | null;
+  chat(chatId: string): { title: string; personId: string; postQuantum?: boolean; group?: boolean } | null;
+  /** An account's app person id and name (group call participants). */
+  member?(accountId: string): { personId: string; name: string };
   /** Reload a chat's messages (the call's history lines). */
   refreshChat(chatId: string): Promise<void>;
   /** A short notice (errors that are not shown on the call screen). */
@@ -38,7 +41,7 @@ export interface EngineDeps {
 interface IceServer { urls: string | string[]; username?: string; credential?: string }
 interface Started { id: string; epoch_id: string; participant: string; ice_servers: IceServer[]; relay_required: boolean; video_allowed?: boolean; ring_seconds: number }
 interface LiveCall {
-  id: string; conversation_id: string; caller_id: string; media: string; state: "ringing" | "answered" | "ended";
+  id: string; kind?: "direct" | "group"; conversation_id: string; caller_id: string; media: string; state: "ringing" | "answered" | "ended";
   answered_by: string | null; relay_required: boolean; video_allowed?: boolean; ring_seconds: number; created_at: string;
 }
 interface Opened { seq: number; call_id: string; conversation_id: string; epoch_id: string; sender_id: string; signal: Signal }
@@ -137,6 +140,24 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   /** Test builds read it: each history line send (outcome, attempt, error). */
   const records: { outcome: string; attempt: number; error: string | null }[] = [];
 
+  /** Group calls (mesh, group.ts): their signals and calls go there; actions delegate to it. */
+  const group = createGroupCalls({
+    core: deps.core,
+    group: (chatId) => {
+      const chat = deps.chat(chatId);
+      return chat?.group ? { title: chat.title } : null;
+    },
+    member: (account) => deps.member?.(account) ?? { personId: account, name: "Someone" },
+    self: () => selfId(),
+    refreshChat: deps.refreshChat,
+    notify: deps.notify,
+    frames: () => frames(),
+    support,
+    busy: () => !!session && session.view.phase !== "ended",
+    wake: () => schedule(0),
+  });
+  const isGroupChat = (chatId: string) => deps.chat(chatId)?.group === true;
+
   function frames(): Worker {
     if (!worker) {
       worker = new Worker(new URL("./frame-worker.ts", import.meta.url), { type: "module", name: "socialhub-call-frames" });
@@ -182,11 +203,16 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       }),
       /** Test builds only: apply a bandwidth level as if the connection reported it. */
       adapt: (available: number) => session && adaptTo(session, bandwidthLevel(available)),
+      /** Test builds only: the group call's mesh, one connection's stats, every participant's keys. */
+      group: () => group.debug(),
+      groupStats: (peer: string) => group.stats(peer),
+      groupKeys: () => group.keys(),
     };
   }
 
   // ---- polling -----------------------------------------------------------------------------
   function interval() {
+    if (group.active()) return 1000;
     if (session && session.view.phase !== "ended") return session.view.phase === "active" ? 1500 : 500;
     return document.visibilityState === "visible" ? 3000 : 15000;
   }
@@ -201,8 +227,15 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     try {
       const r = await deps.core<Poll>("call_poll", { after: cursor, wait: 0 });
       cursor = Math.max(cursor, r.cursor ?? 0);
-      for (const s of r.signals) await onSignal(s);
-      await onCalls(r.calls ?? []);
+      const all = r.calls ?? [];
+      const groupCalls = all.filter((c) => c.kind === "group") as unknown as GroupCallRecord[];
+      const groupIds = new Set(groupCalls.map((c) => c.id));
+      for (const s of r.signals) {
+        if (groupIds.has(s.call_id) || group.owns(s.call_id)) await group.onSignal(s);
+        else await onSignal(s);
+      }
+      await onCalls(all.filter((c) => c.kind !== "group"));
+      await group.onCalls(groupCalls);
     } catch {
       /* Offline for a moment: try again on the next tick. */
     } finally {
@@ -536,7 +569,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     for (const c of list) {
       if (c.caller_id === self || handled.has(c.id) || c.state !== "ringing") continue;
       handled.add(c.id);
-      const busy = session && session.view.phase !== "ended";
+      const busy = (session && session.view.phase !== "ended") || group.active();
       const me = (await deps.core<{ participant: string }>("call_participant")).participant;
       const epochGuess = early.get(c.id)?.[0]?.epoch_id;
       if (busy) {
@@ -669,6 +702,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
 
   // ---- actions -------------------------------------------------------------------------------
   async function start(chatId: string, media: CallMedia) {
+    if (isGroupChat(chatId)) return group.start(chatId, media);
     const draft = view(`pending-${Date.now()}`, chatId, "outgoing", "calling", media);
     if (!draft) return;
     const s = newSession(draft, "caller", { callerId: (await selfId()) ?? "" });
@@ -713,6 +747,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   }
 
   async function accept(video = true) {
+    if (calls.current?.group) return group.accept(video);
     const s = session;
     if (!s || s.role !== "callee" || s.view.phase !== "incoming") return;
     stopTone();
@@ -752,11 +787,13 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   }
 
   async function decline() {
+    if (calls.current?.group) return group.decline();
     const s = session;
     if (!s || s.role !== "callee" || s.view.phase !== "incoming") return;
     await finish(s, "declined", true);
   }
   async function hangUp() {
+    if (calls.current?.group) return group.hangUp();
     const s = session;
     if (!s) return;
     if (s.view.phase === "ended") {
@@ -767,6 +804,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     await finish(s, s.view.phase === "active" ? "completed" : "cancelled", true);
   }
   function setMuted(muted: boolean) {
+    if (calls.current?.group) return group.setMuted(muted);
     const s = session;
     if (!s) return;
     s.mic?.getAudioTracks().forEach((t) => (t.enabled = !muted));
@@ -783,6 +821,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     update({ camera: true, facing, canSwitch: list.length > 1, streams: { ...s.view.streams, local: new MediaStream([track]) } });
   }
   async function setCamera(on: boolean) {
+    if (calls.current?.group) return group.setCamera(on);
     const s = session;
     if (!s || s.view.phase === "ended" || !s.senders.camera) return;
     if (on) {
@@ -802,6 +841,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     sendMedia(s);
   }
   async function switchCamera() {
+    if (calls.current?.group) return group.switchCamera();
     const s = session;
     if (!s?.camera) return;
     const list = await cameras();
@@ -844,13 +884,14 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   }
   return {
     start, accept, decline, hangUp, setMuted, setCamera, switchCamera, setScreen, transcribe,
-    wake
-: () => schedule(0),
+    join: (chatId: string, media: CallMedia) => group.join(chatId, media),
+    wake: () => schedule(0),
     stop() {
       stopped = true;
       if (pollTimer) clearTimeout(pollTimer);
       document.removeEventListener("visibilitychange", onVisible);
       if (session) void finish(session, "completed", true);
+      group.stop();
       worker?.terminate();
       worker = null;
     },

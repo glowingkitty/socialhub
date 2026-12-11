@@ -17,6 +17,31 @@ struct PeerProfileImage: Equatable, Sendable {
     var ai: Bool
     var at: Date
     var kind: ProfileImageKind?
+    /// Their private picture is on its way (pending, or it didn't download): the loading fill.
+    var loading = false
+}
+
+/// Own devices (docs/specs/profile-images.md "Own devices"; web real.ts `ownPrivateKey`,
+/// `ownRetry`): what the shown own pictures and backgrounds are, so nothing downloads again
+/// until they change, and the retries while a private one is pending.
+struct OwnMediaSync {
+    var privateKey: String?
+    var publicVersion: Int?
+    var backgroundKeys: [BackgroundKind: String] = [:]
+    var lastCheck = Date.distantPast
+    var imageRetry: Task<Void, Never>?
+    var imageAttempt = 0
+    var backgroundRetry: Task<Void, Never>?
+    var backgroundAttempt = 0
+    var peerImageRetry: Task<Void, Never>?
+    var peerImageAttempt = 0
+    var peerBackgroundRetry: Task<Void, Never>?
+    var peerBackgroundAttempt = 0
+
+    mutating func cancel() {
+        for task in [imageRetry, backgroundRetry, peerImageRetry, peerBackgroundRetry] { task?.cancel() }
+        self = OwnMediaSync()
+    }
 }
 
 extension LiveSession: ProfileImageBackend {
@@ -33,7 +58,8 @@ extension LiveSession: ProfileImageBackend {
     public var ownAvatar: ProfileAvatar {
         ProfileAvatar.own(signedIn: phase == .signedIn, hasIdentity: status?.signingPublicKey != nil,
                           privatePath: ownProfileImages[.private]?.path,
-                          publicPath: ownProfileImages[.public]?.path, publicAi: ownProfileImages[.public]?.ai ?? false)
+                          publicPath: ownProfileImages[.public]?.path, publicAi: ownProfileImages[.public]?.ai ?? false,
+                          privatePending: ownPrivateImagePending)
     }
 
     /// The own top-bar avatar keeps the small size; the profile circle (medium) and full screen
@@ -57,6 +83,13 @@ extension LiveSession: ProfileImageBackend {
         let ai = kind == .public && result["ai"].bool == true
         let path = profileImageStore.add(photo.small, name: "me-\(kind.rawValue)")
         setOwnImage(kind, OwnProfileImage(path: path, ai: ai, sizes: 3))
+        // Uploaded here: shown at once; its key is learnt at the next check (one more download).
+        if kind == .private {
+            ownPrivateImagePending = false
+            ownMediaSync.privateKey = nil
+        } else {
+            ownMediaSync.publicVersion = nil
+        }
         sizedProfileImages[Self.sizedKey("me", path, .medium)] = profileImageStore.add(photo.medium, name: "me-\(kind.rawValue)-medium")
         sizedProfileImages[Self.sizedKey("me", path, .large)] = profileImageStore.add(photo.large, name: "me-\(kind.rawValue)-large")
         // The badge follows the picture only when it was the same file or clearly the same person.
@@ -78,6 +111,12 @@ extension LiveSession: ProfileImageBackend {
     public func removeProfileImage(_ kind: ProfileImageKind) async throws {
         try await call("profile_image_remove", ["kind": .string(kind.rawValue)])
         setOwnImage(kind, nil)
+        if kind == .private {
+            ownPrivateImagePending = false
+            ownMediaSync.privateKey = nil
+        } else {
+            ownMediaSync.publicVersion = nil
+        }
         if kind == .private { await refreshVerification() }
     }
 
@@ -91,27 +130,86 @@ extension LiveSession: ProfileImageBackend {
         onChange?()
     }
 
-    /// The account's own images after sign-in (status, then the thumbs).
+    /// The account's own images: after sign-in, every few minutes and when the app comes back
+    /// (another own device may have replaced them; docs/specs/profile-images.md "Own devices").
+    /// A picture downloads only when it changed. A private one that is pending or fails to
+    /// download shows as loading and is asked for again with backoff, never as the public one.
     public func refreshOwnProfileImages() async {
         guard phase == .signedIn else { return }
+        ownMediaSync.lastCheck = clock()
         let generation = imageGeneration
         let account = status?.accountId
         guard let json = try? await call("profile_image_status", ["person": "me"]) else { return }
         let status = ProfileImageStatus(json)
+        let needPrivate = status.hasPrivate && (ownProfileImages[.private] == nil || status.privateKey == nil
+            || status.privateKey != ownMediaSync.privateKey)
+        let needPublic = status.publicImage != nil && (ownProfileImages[.public] == nil
+            || status.publicImage?.version != ownMediaSync.publicVersion)
         var privateThumb: Data?
         var publicThumb: Data?
-        if status.hasPrivate { privateThumb = try? await client.profileImage(person: "me", kind: "private", size: "small") }
-        if status.publicImage != nil { publicThumb = try? await client.profileImage(person: "me", kind: "public", size: "small") }
+        if needPrivate { privateThumb = try? await client.profileImage(person: "me", kind: "private", size: "small") }
+        if needPublic { publicThumb = try? await client.profileImage(person: "me", kind: "public", size: "small") }
         // Signed out (or another account) meanwhile: drop what arrived.
         guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account else { return }
-        setOwnImage(.private, privateThumb.map {
-            OwnProfileImage(path: profileImageStore.add($0, name: "me-private"), ai: false, sizes: status.privateSizes ?? 2)
-        })
-        setOwnImage(.public, publicThumb.map {
-            OwnProfileImage(path: profileImageStore.add($0, name: "me-public"), ai: status.publicImage?.ai == true,
-                            sizes: status.publicSizes ?? 2)
-        })
-        await refreshVerification()
+        let hadPrivate = ownProfileImages[.private]?.path
+        var pending = status.pending
+        if !status.hasPrivate {
+            setOwnImage(.private, nil)
+            ownMediaSync.privateKey = nil
+        } else if let privateThumb {
+            setOwnImage(.private, OwnProfileImage(path: profileImageStore.add(privateThumb, name: "me-private"), ai: false,
+                                                  sizes: status.privateSizes ?? 2))
+            ownMediaSync.privateKey = status.privateKey
+        } else if needPrivate {
+            // It exists but didn't download (yet): loading, asked again below.
+            setOwnImage(.private, nil)
+            ownMediaSync.privateKey = nil
+            pending = true
+        }
+        if status.publicImage == nil {
+            setOwnImage(.public, nil)
+            ownMediaSync.publicVersion = nil
+        } else if let publicThumb {
+            setOwnImage(.public, OwnProfileImage(path: profileImageStore.add(publicThumb, name: "me-public"),
+                                                 ai: status.publicImage?.ai == true, sizes: status.publicSizes ?? 2))
+            ownMediaSync.publicVersion = status.publicImage?.version
+        }
+        if ownPrivateImagePending != pending {
+            ownPrivateImagePending = pending
+            onChange?()
+        }
+        scheduleOwnImageRetry(pending)
+        if verification == nil || ownProfileImages[.private]?.path != hadPrivate { await refreshVerification() }
+    }
+
+    /// The own pictures and backgrounds again when due (`after` seconds since the last check).
+    func refreshOwnMediaIfDue(after: TimeInterval = PrivateMediaLoading.ownRecheck) {
+        guard phase == .signedIn, clock().timeIntervalSince(ownMediaSync.lastCheck) >= after else { return }
+        ownMediaSync.lastCheck = clock()
+        Task {
+            await self.refreshOwnProfileImages()
+            await self.refreshOwnBackgrounds()
+        }
+    }
+
+    /// One retry of `action` after the backoff for `attempt` (only with the real poll loop).
+    func retryLater(_ attempt: Int, _ action: @escaping @MainActor (LiveSession) async -> Void) -> Task<Void, Never>? {
+        guard autoPoll else { return nil }
+        let sleep = self.sleep
+        let delay = PrivateMediaLoading.retryDelay(attempt: attempt)
+        return Task { [weak self] in
+            do { try await sleep(delay) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            await action(self)
+        }
+    }
+
+    private func scheduleOwnImageRetry(_ pending: Bool) {
+        ownMediaSync.imageRetry?.cancel()
+        ownMediaSync.imageRetry = nil
+        guard pending else { ownMediaSync.imageAttempt = 0; return }
+        ownMediaSync.imageRetry = retryLater(ownMediaSync.imageAttempt) { await $0.refreshOwnProfileImages() }
+        ownMediaSync.imageAttempt += 1
     }
 
     public func profileThumbnailKey(_ person: LivePerson) -> String? {
@@ -141,6 +239,7 @@ extension LiveSession: ProfileImageBackend {
         let renderClock = ContinuousClock()
         var lastUpdate = renderClock.now
         var changed = false
+        var anyLoading = false
         for person in people where accountId == nil || person.coreId == accountId {
             let known = peerImages[person.coreId]
             guard let json = try? await call("profile_image_status", ["person": .string(person.coreId)]) else {
@@ -156,30 +255,35 @@ extension LiveSession: ProfileImageBackend {
             var entry = known
             let stale = status.shownKind == .private && privateVersion == nil
                 && (known.map { clock().timeIntervalSince($0.at) > Self.peerImageRefetch } ?? false)
-            if known == nil || known?.key != key || stale {
+            if known == nil || known?.key != key || known?.loading == true || stale {
                 var path: String?
                 if let kind = status.shownKind,
                    let thumb = try? await client.profileImage(person: person.coreId, kind: kind.rawValue, size: "small") {
                     path = profileImageStore.add(thumb, name: "peer-\(person.coreId)-\(kind.rawValue)")
                 }
+                // Their newer private picture is on its way, or it didn't download: loading,
+                // never their public picture (asked again soon).
+                let loading = status.pending || (status.shownKind == .private && path == nil)
                 guard generation == imageGeneration else {
                     profileImageStore.remove(path)
                     return
                 }
-                if path == nil, status.shownKind != nil, known?.key == key { continue }
+                if path == nil, status.shownKind != nil, known?.key == key, known?.loading != true { continue }
                 if let old = known?.path, old != path {
                     profileImageStore.remove(old)
                     dropSizedProfileImages(shown: old)
                 }
-                entry = PeerProfileImage(key: key, path: path, ai: status.shownAi, at: clock(), kind: status.shownKind)
-                peerImages[person.coreId] = status.shownKind == nil || path != nil ? entry : nil
+                entry = PeerProfileImage(key: key, path: path, ai: status.shownAi, at: clock(), kind: status.shownKind, loading: loading)
+                peerImages[person.coreId] = status.shownKind == .public && path == nil ? nil : entry
             }
             guard let entry, let index = people.firstIndex(where: { $0.coreId == person.coreId }) else { continue }
-            let ai = entry.path != nil && entry.ai
+            if entry.loading { anyLoading = true }
+            let shownPath = entry.loading ? ProfileImageStore.loadingPath : entry.path
+            let ai = !entry.loading && entry.path != nil && entry.ai
             // The badge belongs to the private photo: only while that photo is what we show.
             let verified = status.shownKind == .private && entry.path != nil ? status.verified : nil
-            if people[index].picture != entry.path || people[index].pictureAi != ai || people[index].verified != verified {
-                people[index].picture = entry.path
+            if people[index].picture != shownPath || people[index].pictureAi != ai || people[index].verified != verified {
+                people[index].picture = shownPath
                 people[index].pictureAi = ai
                 people[index].verified = verified
                 changed = true
@@ -191,6 +295,14 @@ extension LiveSession: ProfileImageBackend {
             }
         }
         if changed { onChange?() }
+        ownMediaSync.peerImageRetry?.cancel()
+        ownMediaSync.peerImageRetry = nil
+        if anyLoading, accountId == nil {
+            ownMediaSync.peerImageRetry = retryLater(ownMediaSync.peerImageAttempt) { $0.refreshPeerImagesLater() }
+            ownMediaSync.peerImageAttempt += 1
+        } else if !anyLoading {
+            ownMediaSync.peerImageAttempt = 0
+        }
     }
 
     /// Sign out: no own or people's pictures stay on this device.
@@ -208,9 +320,12 @@ extension LiveSession: ProfileImageBackend {
         for task in sizedProfileImageLoads.values { task.cancel() }
         sizedProfileImageLoads = [:]
         peerPrivateImageVersions = [:]
+        ownMediaSync.cancel()
+        ownPrivateImagePending = false
         signupPhotoStep = nil
         signupBackgroundStep = false
         signupInterestsStep = false
+        signupPeopleStep = false
         forgetBackgrounds()
         verification = nil
     }

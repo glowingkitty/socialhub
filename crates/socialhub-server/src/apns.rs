@@ -479,15 +479,13 @@ pub async fn push_each(
 }
 
 /// The VoIP push that rings an iPhone or iPad (CallKit): `{"c": call, "k": chat, "m":
-/// "voice"|"video", "s": sealed}` with the preview sealed to that device (left out when the
+/// "voice"|"video", "g": 1 for a group call, "s": sealed}` with the preview sealed to that device (left out when the
 /// caller had none for it). Macs have no CallKit and get a time-sensitive alert instead
 /// (`notifications::call_alert`), so their VoIP tokens are skipped.
 pub async fn voip_pushes(
     s: &AppState,
     account: &str,
-    call: &str,
-    chat: &str,
-    media: &str,
+    (call, chat, media, group): (&str, &str, &str, bool),
     previews: &crate::notifications::Previews,
 ) -> Result<()> {
     let media = if media == "video" { "video" } else { "voice" };
@@ -508,6 +506,9 @@ pub async fn voip_pushes(
                 return None;
             }
             let mut payload = json!({"c": call, "k": chat, "m": media});
+            if group {
+                payload["g"] = json!(1);
+            }
             if let Some(sealed) = crate::notifications::sealed_for(previews, d.device_id.as_deref())
             {
                 payload["s"] = json!(sealed);

@@ -354,7 +354,7 @@ export function initDemo() {
 }
 export function recoverLocalContacts(resetImported: boolean) {
   const { contacts, repaired, skipped } = repairContacts(demo.contacts);
-  const kept = resetImported ? contacts.filter((contact) => contact.importSource !== "signal" && contact.importSource !== "telegram") : contacts;
+  const kept = resetImported ? contacts.filter((contact) => !contact.importSource) : contacts;
   const photos = new Set(kept.map((contact) => contact.photoId));
   demo.contacts = kept;
   saveDemo();
@@ -472,7 +472,7 @@ export interface ContactDraft {
   email?: string;
   notes?: string;
   closeFriend?: boolean;
-  importSource?: "signal" | "telegram";
+  importSource?: "signal" | "telegram" | "screenshot";
   homeCities: string[];
   meetingPlace: MeetingPlace | null;
   /** Optional street-level home address (sensitive: browser storage only). */

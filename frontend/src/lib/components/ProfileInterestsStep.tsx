@@ -3,7 +3,7 @@ import InterestsEditor from "./InterestsEditor";
 import "./ProfileInterestsStep.css";
 
 interface Props {
-  /** "Step 4 of 4" after the photo and background steps; the demo signup has only this step. */
+  /** Position in signup when the full set of onboarding steps is available. */
   step?: { index: number; total: number };
   onDone: () => void;
 }
@@ -16,8 +16,8 @@ export default function ProfileInterestsStep({ step, onDone }: Props) {
       <p className="pps-progress">{step ? t("interests.stepProgress", { index: step.index, total: step.total }) : t("interests.optional")}</p>
       <h2 id="profile-interests-title">{t("interests.stepTitle")}</h2>
       <p className="pps-lead">{t("interests.stepLead")}</p>
-      <InterestsEditor saveLabel={t("interests.saveAndFinish")} onSaved={onDone}>
-        <button type="button" className="button outline" onClick={onDone}>{t("interests.skipAndFinish")}</button>
+      <InterestsEditor saveLabel={t("interests.saveAndContinue")} onSaved={onDone}>
+        <button type="button" className="button outline" onClick={onDone}>{t("interests.skipForNow")}</button>
       </InterestsEditor>
       <p className="pps-later">{t("interests.changeLater")}</p>
     </div>

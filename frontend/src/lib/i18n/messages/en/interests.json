@@ -528,5 +528,7 @@
   "skipAndFinish": "Skip and finish",
   "changeLater": "You can change them any time in Edit profile.",
   "a11yValuePublic": "public",
-  "a11yMatchesSynonym": "{label} matches “{text}”"
+  "a11yMatchesSynonym": "{label} matches “{text}”",
+  "saveAndContinue": "Save and continue",
+  "skipForNow": "Skip for now"
 }

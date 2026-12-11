@@ -106,5 +106,7 @@
   "removeCity": "Remove {city}",
   "contactSavedEncrypted": "Saved to your account, end-to-end encrypted.",
   "contactSavedBrowser": "Saved only in this browser.",
-  "publicProfileSaveFailed": "Couldn’t save your public profile."
+  "publicProfileSaveFailed": "Couldn’t save your public profile.",
+  "list": "People list",
+  "groupConnections": "Close friends & people you met"
 }

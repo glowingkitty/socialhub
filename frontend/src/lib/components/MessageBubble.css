@@ -24,18 +24,18 @@
   max-width: min(86%, 35rem);
   background: var(--surface);
   color: var(--ink);
-  padding: 0.65rem 0.8rem 0.35rem;
-  border-radius: 1rem 1rem 1rem 0.2rem;
+  padding: 0.65rem var(--bubble-padding-inline) 0.35rem;
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-bubble) var(--radius-bubble-tail);
   box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 .own[data-component="MessageBubble"] .bubble[data-component="MessageBubble"] {
   background: var(--accent-soft);
-  border-radius: 1rem 1rem 0.2rem 1rem;
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-bubble-tail) var(--radius-bubble);
 }
 .bubble[data-component="MessageBubble"] p[data-component="MessageBubble"] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 1rem;
+  font-size: var(--font-body);
   line-height: 1.4;
 }
 .bubble[data-component="MessageBubble"] p a {

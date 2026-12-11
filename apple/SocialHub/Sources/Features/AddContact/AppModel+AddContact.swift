@@ -33,6 +33,24 @@ extension AppModel {
         }
     }
 
+    /// Imports into the local fixture book or the live encrypted device journal without syncing.
+    func saveImportedContact(_ draft: ContactDraft, existing: SavedContact?, photo: Data?) async throws -> SavedContact {
+        if let live = guest.live {
+            if live.phase == .signedOut { try await live.ensureGuestIdentity(.contact) }
+            let saved = try await live.importLocalContact(draft, existing: existing, photo: photo)
+            if let id = saved.photoId, let photo { ContactPhotoStore.shared.put(id: id, data: photo) }
+            if let index = state.contacts.firstIndex(where: { $0.id == saved.id }) {
+                state.contacts[index] = saved
+            } else {
+                state.contacts.insert(saved, at: 0)
+            }
+            return saved
+        }
+        var local = draft
+        if let photo { local.photoId = ContactPhotoStore.shared.put(photo) }
+        return try backend.contacts.save(local, id: existing?.id)
+    }
+
     /// Removes through the data boundary (web `ContactsBackend.remove`).
     func deleteContact(_ id: String) {
         guard let removed = try? backend.contacts.remove(id) else { return }

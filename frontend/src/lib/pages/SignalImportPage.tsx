@@ -2,7 +2,7 @@ import { t } from "#lib/i18n";
 import { backend } from "#lib/backend";
 import SignalImport, { signalDate } from "#lib/components/SignalImport";
 import { parseContactLink } from "#lib/contact-links";
-import { addImportedContactAccounts, demo, emptyDraft } from "#lib/demo";
+import { addImportedContactAccounts, demo, draftFromContact, emptyDraft } from "#lib/demo";
 import { sectionHref } from "#lib/navigation";
 import { goto } from "#lib/router";
 import type { ImportContact, ImportOutcome, Match } from "#lib/signal-import/types";
@@ -20,13 +20,16 @@ function phoneKey(phone: string, countryCode: number) {
 }
 
 function contactIndex(countryCode: number) {
-  const owners = new Map<string, SavedContact>();
+  const owners = new Map<string, SavedContact | null>();
   const linksByPlatform = { signal: new Set<string>(), telegram: new Set<string>() };
 
   function insert(contact: SavedContact) {
     function addPhone(phone?: string) {
       const key = phone && phoneKey(phone, countryCode);
-      if (key && !owners.has(key)) owners.set(key, contact);
+      if (!key) return;
+      const owner = owners.get(key);
+      if (owner === undefined) owners.set(key, contact);
+      else if (owner?.id !== contact.id) owners.set(key, null);
     }
     addPhone(contact.phone);
     for (const account of contact.accounts ?? []) {
@@ -44,21 +47,25 @@ function contactIndex(countryCode: number) {
 
   function plan(contact: ImportContact) {
     const matches = contact.phones.map((phone) => owners.get(phoneKey(phone, countryCode)));
-    const fallback = matches.find((owner) => owner !== undefined);
-    if (!fallback) return { existing: false, updates: [] };
+    const matched = matches.filter((owner): owner is SavedContact => !!owner);
     const signal = "signalLinks" in contact;
     const platform = signal ? "signal" : "telegram";
     const links = signal ? contact.signalLinks : contact.telegramLinks;
+    const present = contact.phones.map((phone) => linksByPlatform[platform].has(phoneKey(phone, countryCode)));
+    if (links.length && present.every(Boolean)) return { existing: true, conflict: false, updates: [] };
+    const conflict = matches.includes(null) || new Set(matched.map((owner) => owner.id)).size > 1;
+    const fallback = matched[0];
+    if (conflict || !fallback) return { existing: false, conflict, updates: [] };
     const updates = links.flatMap((link, index) => {
       const owner = matches[index] ?? fallback;
-      return linksByPlatform[platform].has(phoneKey(contact.phones[index], countryCode)) ? [] : [{ owner, link }];
+      return present[index] ? [] : [{ owner, link }];
     });
-    return { existing: true, updates };
+    return { existing: true, conflict: false, updates };
   }
 
   function match(contact: ImportContact): Match {
-    const { existing, updates } = plan(contact);
-    return !existing ? "new" : updates.length ? "add-link" : "already-added";
+    const { existing, conflict, updates } = plan(contact);
+    return conflict ? "conflict" : !existing ? "new" : updates.length ? "add-link" : "already-added";
   }
 
   return { insert, plan, match };
@@ -73,12 +80,12 @@ function accountsFor(links: string[]): LinkedAccount[] {
 
 async function save(contacts: ImportContact[], countryCode: number): Promise<ImportOutcome> {
   const local = backend();
-  if (local.mode !== "fixtures") throw new Error("Local contacts required");
   const index = contactIndex(countryCode);
   let created = 0;
   const updated = new Set<string>();
   for (const contact of contacts) {
-    const { existing, updates } = index.plan(contact);
+    const { existing, conflict, updates } = index.plan(contact);
+    if (conflict) continue;
     if (existing) {
       if (!updates.length) continue;
       const byOwner = new Map<SavedContact, string[]>();
@@ -88,14 +95,23 @@ async function save(contacts: ImportContact[], countryCode: number): Promise<Imp
         byOwner.set(owner, links);
       }
       for (const [owner, links] of byOwner) {
-        addImportedContactAccounts(owner, accountsFor(links));
+        const accounts = accountsFor(links);
+        if (!accounts.length) continue;
+        if (local.mode === "fixtures") {
+          addImportedContactAccounts(owner, accounts);
+          index.insert(owner);
+        } else {
+          const draft = draftFromContact(owner);
+          draft.accounts.push(...accounts);
+          if (!draft.phone) draft.phone = accounts[0].phone ?? "";
+          index.insert(await local.contacts.importLocal(draft, owner.id));
+        }
         updated.add(owner.id);
-        index.insert(owner);
       }
     } else {
       const signal = "signalLinks" in contact;
       const date = signal ? signalDate(contact.lastContact) : "";
-      const saved = await local.contacts.save({
+      const saved = await local.contacts.importLocal({
         ...emptyDraft(),
         name: contact.name,
         importSource: signal ? "signal" : "telegram",
@@ -110,26 +126,39 @@ async function save(contacts: ImportContact[], countryCode: number): Promise<Imp
   return { created, updated: updated.size };
 }
 
-export default function SignalImportPage({ url }: { url: URL }) {
+export function ContactImportFlow({
+  initialSource,
+  onboarding,
+  onClose,
+}: Pick<import("#lib/components/SignalImport").SignalImportProps, "initialSource" | "onboarding" | "onClose">) {
   useStore();
   const indexes = new Map<number, ReturnType<typeof contactIndex>>();
+  return <SignalImport
+    initialSource={initialSource}
+    onboarding={onboarding}
+    onClose={onClose}
+    onSave={save}
+    match={(contact, countryCode) => {
+      let index = indexes.get(countryCode);
+      if (!index) {
+        index = contactIndex(countryCode);
+        indexes.set(countryCode, index);
+      }
+      return index.match(contact);
+    }}
+  />;
+}
+
+export default function SignalImportPage({ url }: { url: URL }) {
   const requested = url.searchParams.get("import");
   const initialSource = requested === "signal" || requested === "telegram" ? requested : undefined;
+  const returnToPeople = url.searchParams.get("from") === "people";
   return (
     <div className="signal-import-shell">
-      <SignalImport
+      <ContactImportFlow
         key={requested}
         initialSource={initialSource}
-        onClose={() => goto(sectionHref("add_contact", { query: { import: null } }))}
-        onSave={save}
-        match={(contact, countryCode) => {
-          let index = indexes.get(countryCode);
-          if (!index) {
-            index = contactIndex(countryCode);
-            indexes.set(countryCode, index);
-          }
-          return index.match(contact);
-        }}
+        onClose={() => goto(sectionHref(returnToPeople ? "people" : "add_contact", { query: { import: null, from: null } }))}
       />
     </div>
   );

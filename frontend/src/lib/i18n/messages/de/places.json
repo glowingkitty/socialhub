@@ -89,5 +89,10 @@
   "viewOnSpacesMap": "{title} auf der Space-Karte ansehen",
   "zoomIn": "Vergrößern",
   "zoomOut": "Verkleinern",
-  "homeAddress": "Wohnadresse"
+  "homeAddress": "Wohnadresse",
+  "legendCurrent": "Aktueller Ort",
+  "viewPeople": "Leute ansehen",
+  "clusterPeopleAction": "{count, plural, one {# Person hier. {action}} other {# Leute hier. {action}}}",
+  "clusterPostsAction": "{count, plural, one {# Beitrag hier. {action}} other {# Beiträge hier. {action}}}",
+  "pinCurrentCity": "{name}, aktueller Ort: {city}"
 }

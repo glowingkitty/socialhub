@@ -26,14 +26,17 @@ final class PeopleTests: XCTestCase {
                                      seed: "apple-reference", grouper: ListGrouper(knownCities: fixtures.knownCities))
     }
 
-    func testGroupsFollowTheWideningCircles() throws {
+    func testCombinedConnectionsPutCloseFriendsFirst() throws {
         let result = build(try SocialHubKitTests.fixtures())
-        let first = try XCTUnwrap(result.groups.first?.heading)
-        XCTAssertEqual(first.kicker, "Close friends nearby")
-        XCTAssertEqual(first.title, "Berlin")
-        let circles = result.groups.map { $0.key.prefix(8) }
-        XCTAssertEqual(circles, circles.sorted(), "circles a–e in order")
-        XCTAssertTrue(result.groups.last?.key.hasPrefix("circle-e:") ?? false)
+        let group = try XCTUnwrap(result.groups.first)
+        XCTAssertEqual(group.key, "connections")
+        XCTAssertNil(group.heading?.kicker)
+        XCTAssertEqual(group.heading?.title, "Close friends & people you met")
+        let relations = group.items.map { CircleOrder.relation($0.person) }
+        XCTAssertEqual(relations, relations.filter { $0 == .close } + relations.filter { $0 == .met })
+        XCTAssertTrue(relations.contains(.close))
+        XCTAssertTrue(relations.contains(.met))
+        XCTAssertTrue(result.groups.dropFirst().allSatisfy { $0.key.hasPrefix("circle-e:") })
         // Everyone you haven't met (followed, discovered, filler) comes last, never before a connection.
         let flat = result.groups.flatMap(\.items).map(\.person)
         let lastMet = try XCTUnwrap(flat.lastIndex { CircleOrder.isMet($0) })
@@ -63,16 +66,15 @@ final class PeopleTests: XCTestCase {
         XCTAssertEqual(names, names.sorted { $0.localizedCompare($1) != .orderedDescending })
     }
 
-    func testContactsJoinTheirCityAndGetAPin() throws {
+    func testContactAppearsOnceInConnectionsAndGetsAHomePin() throws {
         let fixtures = try SocialHubKitTests.fixtures()
-        let contact = SavedContact(id: "c1", name: "Ana Lopez", addedAt: "2026-10-20T10:00:00Z", homeCities: ["Berlin, Germany"],
+        let contact = SavedContact(id: "c1", name: "Ana Lopez", addedAt: "2026-10-20T10:00:00Z", homeCities: ["Berlin, Germany", "Potsdam, Germany"],
                                    homeAddress: HomeAddress(label: "Oranienstr. 1, Berlin", latitude: 52.5, longitude: 13.42))
         let result = build(fixtures, contacts: [contact])
-        let berlin = result.groups.first { $0.items.contains { $0.person.id == "contact:c1" } }
-        XCTAssertEqual(berlin?.heading?.title, "Berlin")
-        XCTAssertEqual(berlin?.heading?.kicker, "People you've met nearby")
-        // Saved contacts stay first in their section; interests rank the people after them.
-        XCTAssertEqual(berlin?.items.first?.person.id, "contact:c1")
+        let combined = try XCTUnwrap(result.groups.first)
+        XCTAssertEqual(combined.key, "connections")
+        XCTAssertEqual(combined.items.filter { $0.person.id == "contact:c1" }.count, 1)
+        XCTAssertNotEqual(combined.items.first?.person.id, "contact:c1")
         XCTAssertTrue(result.pins.contains { $0.id == "contact:c1" && $0.source == .contact && $0.homeBadge })
         XCTAssertEqual(PeopleDirectory.initials("Ana Lopez"), "AL")
         XCTAssertEqual(PeopleDirectory.initials("@mesa"), "ME")
@@ -94,13 +96,13 @@ final class PeopleTests: XCTestCase {
         ])
     }
 
-    func testPinsOnlyForVisibleHomeAddressesAndWhereYouMet() throws {
+    func testPinsOnlyForVisibleHomeAddressesMeetingsAndCurrentCities() throws {
         let result = build(try SocialHubKitTests.fixtures())
         XCTAssertFalse(result.pins.isEmpty)
         for pin in result.pins {
-            XCTAssertTrue(pin.source == .closeFriend && pin.homeBadge || pin.source == .met && pin.metBadge, pin.id)
+            XCTAssertTrue(pin.source == .closeFriend && pin.homeBadge || pin.source == .met && pin.metBadge || pin.source == .city && pin.currentBadge, pin.id)
         }
-        XCTAssertEqual(Set(result.pins.map(\.id)).count, result.pins.count, "a home pin and a met pin never share an id")
+        XCTAssertEqual(Set(result.pins.map(\.id)).count, result.pins.count, "pin kinds never share an id")
     }
 
     /// docs/specs/people-map.md: close friends only by default, everyone met as a choice, never for people not met.
@@ -148,7 +150,26 @@ final class PeopleTests: XCTestCase {
         let stored = try XCTUnwrap(PeopleMapLayers(home: false, met: true).stored)
         XCTAssertEqual(PeopleMapLayers.load(stored), PeopleMapLayers(home: false, met: true))
         XCTAssertEqual(PeopleMapLayers.load("not json"), .all)
-        XCTAssertEqual(PeopleMapLayers.kinds(met), PeopleMapLayers(home: false, met: true))
+        XCTAssertEqual(PeopleMapLayers.kinds(met), PeopleMapLayers(home: false, met: true, current: false))
+        XCTAssertEqual(PeopleMapLayers.load(#"{"home":false,"met":true}"#),
+                       PeopleMapLayers(home: false, met: true, current: true))
+    }
+
+    func testCurrentCityPinsUseOnlyExplicitSharedPresence() throws {
+        let fixtures = try SocialHubKitTests.fixtures()
+        let marco = try XCTUnwrap(fixtures.people.first { $0.id == "marco" })
+        var stranger = marco; stranger.id = "stranger"; stranger.connected = false
+        var unknown = marco; unknown.id = "unknown"; unknown.currentCity = nil
+        let saved = SavedContact(id: "saved", name: "Saved", homeCities: ["Berlin"])
+        let candidates = [marco, stranger, unknown, PeopleDirectory.contactPerson(saved)]
+        let grouper = ListGrouper(knownCities: fixtures.knownCities)
+        let pins = PeopleDirectory.mapPins(candidates, contacts: [saved],
+                                          layers: PeopleMapLayers(home: false, met: false),
+                                          cityPoint: { grouper.knownCity($0) })
+        XCTAssertEqual(pins.map(\.id), ["marco#current"])
+        XCTAssertEqual(pins.first?.personId, "marco")
+        XCTAssertEqual(pins.first?.point, grouper.knownCity("Berlin"))
+        XCTAssertFalse(PeopleMapLayers(current: false).allows(try XCTUnwrap(pins.first)))
     }
 
     func testMixedClusterKnowsBothKinds() {

@@ -17,7 +17,6 @@
   "bannerAcceptedBody": "Ihr könnt jetzt chatten",
   "bannerMessageFallback": "Hat eine Nachricht gesendet",
   "a11yRequestsBadge": "{count, plural, one {# Kontaktanfrage} other {# Kontaktanfragen}}",
-
   "askTitleMessage": "Erfahre, wenn {name} antwortet",
   "askTitleMessageSomeone": "Erfahre, wenn jemand antwortet",
   "askTitleReplies": "Erfahre von Antworten",
@@ -34,7 +33,6 @@
   "askBannerLabel": "Mitteilungen sind aus",
   "askBannerTurnOn": "Aktivieren",
   "a11yCloseAskBanner": "Mitteilungshinweis schließen",
-
   "typesHeading": "Benachrichtige mich bei",
   "typeMessages": "Neuen Nachrichten",
   "typeGroups": "Gruppennachrichten",
@@ -45,7 +43,6 @@
   "typesNoteBrowser": "In diesem Browser. Stummgeschaltete Chats melden sich nie.",
   "typesNoteDevice": "Auf diesem Gerät. Stummgeschaltete Chats melden sich nie.",
   "typesSaveFailed": "Die Einstellung konnte nicht gespeichert werden. Versuch es noch mal.",
-
   "replyRemindersLabel": "Antwort-Erinnerungen",
   "replyRemindersIntro": "Wenn jemand auf deine Antwort wartet und du für diesen Chat keine Erinnerung gesetzt hast.",
   "allowNotifications": "Mitteilungen erlauben",
@@ -64,7 +61,6 @@
   "statusSubscribed": "Erinnerungen kommen auch, wenn SocialHub geschlossen ist. Sie nennen den Chat, nie die Nachricht.",
   "statusOpenOnly": "Erinnerungen erscheinen, solange SocialHub offen ist.",
   "statusDeniedDevice": "Mitteilungen für SocialHub sind in den Einstellungen aus, deshalb erscheinen Erinnerungen nur, solange die App offen ist.",
-
   "replyTitle": "Wartet auf deine Antwort",
   "replyUnknownOne": "Ein Chat wartet auf deine Antwort",
   "replyUnknownMany": "{count, plural, one {# Chat wartet auf deine Antwort} other {# Chats warten auf deine Antwort}}",
@@ -79,7 +75,6 @@
   "groupJoinToast": "Jemand möchte {name} beitreten",
   "groupJoinToastUnnamed": "Jemand möchte deiner Gruppe beitreten",
   "groupJoinBody": "Öffne die Gruppe, um anzunehmen oder abzulehnen.",
-
   "testSend": "Testmitteilung senden",
   "testSending": "Wird gesendet …",
   "testIdle": "Prüft, ob Mitteilungen auf jedem deiner Geräte ankommen.",
@@ -114,12 +109,10 @@
   "testNotRegistered": "Dieses Gerät ist noch nicht für Mitteilungen registriert.",
   "testNotRegisteredReason": "Dieses Gerät ist nicht für Mitteilungen registriert: {reason}.",
   "testUploadFailed": "Dieses Gerät konnte sich nicht beim Server registrieren: {reason}.",
-
   "moderationPostHidden": "Dein Beitrag wurde ausgeblendet",
   "moderationCommentHidden": "Dein Kommentar wurde ausgeblendet",
   "moderationBody": "Er verstößt gegen die Community-Richtlinien. Sieh dir den Grund an und leg Einspruch ein.",
   "moderationBodyPush": "Er verstößt gegen die Community-Richtlinien. Tippe, um den Grund zu sehen und Einspruch einzulegen.",
-
   "newMessageGroup": "Neue Nachricht in einer Gruppe",
   "groupFallback": "Gruppe",
   "groupMessageBody": "{name}: {text}",
@@ -143,5 +136,14 @@
   "requestTitle": "Neue Kontaktanfrage",
   "requestBody": "Jemand sagt, ihr habt euch getroffen. Öffne Leute, um zu sehen, wer es ist.",
   "securityTitle": "Sicherheitshinweis",
-  "securityFallback": "An deinem Konto hat sich etwas geändert. Öffne Einstellungen > Sicherheit."
+  "securityFallback": "An deinem Konto hat sich etwas geändert. Öffne Einstellungen > Sicherheit.",
+  "callJoin": "Beitreten",
+  "missedGroupCall": "Verpasster Gruppen-{media}",
+  "missedGroupCallIn": "Verpasster Gruppen-{media} in {group}",
+  "callingGroup": "{name} ruft {group} an",
+  "callingGroupOnly": "Gruppenanruf in {group}",
+  "incomingGroupCall": "Eingehender Gruppenanruf",
+  "groupCallBody": "Ende-zu-Ende-verschlüsselter Gruppen-{media}. Öffne SocialHub, um beizutreten.",
+  "callMediaVoice": "Sprachanruf",
+  "callMediaVideo": "Videoanruf"
 }
