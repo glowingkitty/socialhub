@@ -6,7 +6,10 @@ test('a nearby feed video preloads while paused and starts only on screen', asyn
   await expect(card).toBeVisible();
   const video = card.locator('.feed-video video');
   await card.evaluate((element) => {
-    element.style.transform = 'translateY(calc(100vh + 30px))';
+    const scrollport = element.parentElement!;
+    scrollport.style.height = '320px';
+    scrollport.style.overflowY = 'auto';
+    element.style.transform = 'translateY(400px)';
   });
   await expect(video).toHaveJSProperty('preload', 'auto');
   await expect(video).toHaveJSProperty('paused', true);
