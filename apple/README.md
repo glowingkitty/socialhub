@@ -207,7 +207,7 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 - Post audio clips. `PostAudioTests` checks the canonical PCM bytes, the restored draft and
   the core media descriptor. `PostComposerUITests.testAudioClipDraft` and
-  `testRecordPostAudioAndPlayFromTheFeed` name the `post-composer-audioClip` and
+  `testRecordPostAudioAndPlayFromTheFeed`, and Mac `PostAudioUITests` name the `post-composer-audioClip` and
   `post-audio-recorder` and `post-audio-playback` screenshots for the web reference. The Foundation kit and test
   targets compile. App and simulator verification await the TestFlight and simulator runs.
 
