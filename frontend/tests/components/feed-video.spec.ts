@@ -10,7 +10,7 @@ test('a nearby feed video preloads while paused and starts only on screen', asyn
   });
   await expect(video).toHaveJSProperty('preload', 'auto');
   await expect(video).toHaveJSProperty('paused', true);
-  await expect.poll(() => video.evaluate((element) => element.readyState)).toBeGreaterThan(0);
+  await expect.poll(() => video.evaluate((element) => (element as HTMLVideoElement).readyState)).toBeGreaterThan(0);
 
   await card.evaluate((element) => { element.style.transform = ''; });
   await expect(video).toHaveJSProperty('paused', false);

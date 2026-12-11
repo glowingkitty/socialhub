@@ -86,7 +86,7 @@ test('photos and a video in one message: device sizes, fixed shapes, grid, viewe
   await expect(video).toBeVisible();
   await expect(video).toHaveJSProperty('muted', true);
   await expect(video).toHaveJSProperty('loop', true);
-  await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
+  await expect.poll(() => video.evaluate((element) => (element as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
   await viewer.getByRole('button', { name: 'Unmute video' }).click();
   await expect(video).toHaveJSProperty('muted', false);
   await viewer.getByRole('button', { name: 'Previous media' }).click();
