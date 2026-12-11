@@ -164,7 +164,17 @@ struct MessageComposer: View {
                     }
                     choice("File", id: "attach-other-file") {
                         // UI tests: a small PDF and a script (the system file picker can't be driven).
-                        if ProcessInfo.processInfo.arguments.contains("-SHTestChatFile") {
+                        if ProcessInfo.processInfo.arguments.contains("-SHTestDocumentAttachments") {
+                            attachChoices = false
+                            Task { @MainActor in
+                                for item in DocumentAttachmentFixtures.files {
+                                    fileItems.append(await DocumentAttachment.prepare(item))
+                                }
+                                if let raster = try? await DocumentAttachment.rasterSVG(DocumentAttachmentFixtures.svg) {
+                                    add([.rasterSVG(raster, filename: "Workshop sign.svg")])
+                                }
+                            }
+                        } else if ProcessInfo.processInfo.arguments.contains("-SHTestChatFile") {
                             fileItems += [ChatFileUpload(kind: .file, data: Data("%PDF-1.4\n%%EOF".utf8), filename: "Plan.pdf", mime: "application/pdf"),
                                           ChatFileUpload(kind: .file, data: Data("#!/bin/sh\necho hi\n".utf8), filename: "setup.sh", mime: "text/x-sh")]
                             attachChoices = false
@@ -260,6 +270,16 @@ struct MessageComposer: View {
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
             attachChoices = false
             guard case .success(let url) = result else { return }
+            if onSendMedia != nil, url.pathExtension.lowercased() == "svg" {
+                Task { @MainActor in
+                    do {
+                        add([.rasterSVG(try await DocumentAttachment.rasterSVG(at: url), filename: url.lastPathComponent)])
+                    } catch {
+                        fileError = SVGAttachment.Failure.unreadable.errorDescription
+                    }
+                }
+                return
+            }
             // A photo or video file goes the media way (prepared on this device, with thumbnails).
             let type = UTType(filenameExtension: url.pathExtension)
             // Accounts: any other file goes as a chat file (encrypted chunks, up to 100 MB).
@@ -278,8 +298,14 @@ struct MessageComposer: View {
                             return
                         }
                         let clean = ChatFilesLogic.cleanName(name)
-                        fileItems.append(ChatFileUpload(kind: .file, data: data, filename: clean,
-                                                        mime: type?.preferredMIMEType ?? ChatFilesLogic.mime(clean)))
+                        let item = ChatFileUpload(kind: .file, data: data, filename: clean,
+                                                  mime: type?.preferredMIMEType ?? ChatFilesLogic.mime(clean))
+                        let prepared = await DocumentAttachment.prepare(item)
+                        guard mediaItems.count + fileItems.count < ChatMediaLogic.maxItems else {
+                            fileTooMany = true
+                            return
+                        }
+                        fileItems.append(prepared)
                     } catch {
                         fileError = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read."
                     }

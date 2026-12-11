@@ -9,7 +9,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { open as openFile, readFile, stat } from 'node:fs/promises';
 import { mockPlaces } from '../contact-helpers';
-import { documentFiles, svgFile } from '../fixtures/document-attachments';
+import { documentFiles, svgFile } from '../fixtures/document-attachments.mjs';
 import { proofCaptions } from './proof';
 import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signUp, type Account } from './backend';
 

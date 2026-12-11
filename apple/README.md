@@ -205,6 +205,17 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Document attachments. `SVGAttachmentTests` checks the static SVG allowlist, canvas limits and
+  thumbnail storage acknowledgements. `ChatFilesUITests.testDocumentPreviewsAndRasterizedSVG`
+  covers PDF, DOCX, XLSX and SVG through the synthetic file-picker seam. Reference states match
+  `chat-document-card`, `chat-document-pdf-page-one`, `chat-document-pdf-page-two`,
+  `chat-document-word`, `chat-document-sheet` and `chat-document-svg`.
+- Parity review from the web reference and native views. The Apple viewer uses the native share
+  sheet and macOS presentation conventions (allowed). Office snapshot layout varies by platform
+  because the web paints a text/cell extract while Apple uses Quick Look Thumbnailing. iPhone,
+  iPad and Mac rendering and thumbnail availability still need simulator/build evidence.
+
+
 - Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
   and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
   The simulator tests measure app memory and scroll deceleration and capture the matching
@@ -3377,6 +3388,13 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+- Compare named native screenshots to the web reference on iPhone and iPad simulators. Check
+  in particular Quick Look's DOCX/XLSX thumbnail coverage and document text layout against the
+  browser's bounded text/cell snapshot. The App Store/TestFlight batch builds iOS and macOS.
+- The post attachment pipeline supports rasterized SVG alongside existing photos and videos.
+  PDF and Office attachments in posts need an audience policy and a moderation design before
+  using the post delivery path.
+
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.

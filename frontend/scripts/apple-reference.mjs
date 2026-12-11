@@ -13,6 +13,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
 
+import { documentFiles, svgFile } from "../tests/fixtures/document-attachments.mjs";
+
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
   const index = args.indexOf(`--${name}`);
@@ -391,6 +393,25 @@ export const STATES = [
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ press: '[data-message-id="m3"]', key: "Shift+F10" }],
     measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
+  ...[
+    ["chat-document-card"],
+    ["chat-document-pdf-page-one", "Workshop plan.pdf", "canvas"],
+    ["chat-document-pdf-page-two", "Workshop plan.pdf", "canvas", "Next page"],
+    ["chat-document-word", "Workshop agenda.docx", ".cmv-pdf-page img"],
+    ["chat-document-sheet", "Workshop supplies.xlsx", ".cmv-pdf-page img"],
+    ["chat-document-svg", undefined, '.viewer-media img[alt*="Workshop sign"]'],
+  ].map(([id, name, ready, button]) => ({
+    id, hash: "chats", devices: composerDevices, fresh: true,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [
+      { upload: 'input[aria-label="Choose an attachment"]', documents: true, waitFor: 'dialog.chat-media-composer' },
+      { click: 'dialog.chat-media-composer button:text-is("Send")', waitFor: ".cf-document-thumb" },
+      ...(name ? [{ click: `button[aria-label^="Open ${name}"]`, waitFor: ready }] : []),
+      ...(button ? [{ click: `role=button[name="${button}"]`, waitFor: 'canvas[aria-label$="page 2"]' }] : []),
+      ...(id === "chat-document-svg" ? [{ click: ".cm-grid .cm-tile", waitFor: ready }] : []),
+    ],
+    measure: [".cf-file", ".cf-document-thumb", ...viewerMeasure, ".cmv-pdf", ".cmv-pdf-controls"],
+  })),
   { id: "chat-media-composer", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [
@@ -1211,6 +1232,7 @@ async function main() {
                 await page.goto(next.href);
               }
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+              else if (step.upload && step.documents) await target.setInputFiles([...documentFiles, svgFile]);
               else if (step.upload && step.generatedPost) await target.setInputFiles(await generatedPostPhoto(page));
               else if (step.upload) {
                 const photo = await page.evaluate(() => {

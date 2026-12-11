@@ -118,6 +118,8 @@ struct PostComposer: View {
 
     @State private var composer = PostComposerModel()
     @State private var choosePhotos = false
+    @State private var chooseSVG = false
+    @State private var chooseAttachment = false
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
     @State private var systemCamera = false
     /// The text is taller than the field's maximum: only then does the field scroll.
@@ -182,6 +184,20 @@ struct PostComposer: View {
                          identifier: "post-media-flag")
             }
             toolRow
+            if chooseAttachment {
+                HStack(spacing: 8) {
+                    Button("Photos and videos") {
+                        chooseAttachment = false
+                        choosePhotos = true
+                    }
+                    Button("SVG from Files") {
+                        chooseAttachment = false
+                        chooseSVG = true
+                    }
+                }
+                .buttonStyle(.pressable)
+                .font(.lexend(13))
+            }
             if let bar = composer.bar { postingBar(bar) }
             if picker == .camera {
                 PostCamera(onPhoto: { data in
@@ -254,6 +270,17 @@ struct PostComposer: View {
             .environment(\.theme, theme)
             .environment(\.reducedMotion, reduced)
         }
+        .fileImporter(isPresented: $chooseSVG, allowedContentTypes: [.svg]) { result in
+            guard case .success(let url) = result else { return }
+            Task { @MainActor in
+                do {
+                    let raster = try await DocumentAttachment.rasterSVG(at: url)
+                    composer.attach([.photo(raster)])
+                } catch {
+                    composer.error = SVGAttachment.Failure.unreadable.errorDescription ?? "This SVG couldn’t be opened."
+                }
+            }
+        }
         .photosPicker(isPresented: $choosePhotos, selection: $items, maxSelectionCount: PostMediaPreparation.imageLimit,
                       selectionBehavior: .ordered, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
         .onChange(of: items) { _, selection in
@@ -305,7 +332,7 @@ struct PostComposer: View {
         .accessibilityLabel("Create a post")
         .accessibilityValue(pickerTrace)
         .accessibilityIdentifier("post-composer")
-        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || systemCamera || composer.viewing != nil)
+        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || chooseSVG || systemCamera || composer.viewing != nil)
     }
 
     // MARK: Parts
@@ -327,6 +354,7 @@ struct PostComposer: View {
     }
 
     private func leaveInput(_ why: String) {
+        chooseAttachment = false
         guard picker != .audience else { return }
         if picker != nil { composer.closeTrace.append(why) }
         textFocused = false
@@ -1042,7 +1070,7 @@ struct PostComposer: View {
         } else if args.contains("-SHUITest"), args.contains("-SHTestPostVideo") {
             composer.attach([.testVideo])
         } else {
-            choosePhotos = true
+            chooseAttachment.toggle()
         }
     }
 

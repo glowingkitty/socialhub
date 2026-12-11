@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
-import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview";
+import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview.ts";
 
-const officeXml = (path: string, value: string) => Buffer.from(zipSync({ [path]: strToU8(value) }));
+const officeXml = (path, value) => Buffer.from(zipSync({ [path]: strToU8(value) }));
 
 export const documentFiles = [
   { name: "Workshop plan.pdf", mimeType: "application/pdf", buffer: Buffer.from(samplePdf()) },

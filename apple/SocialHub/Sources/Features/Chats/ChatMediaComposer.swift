@@ -356,7 +356,9 @@ struct ChatMediaComposer: View {
             var prepared: [PreparedChatItem] = []
             let sources = try items.map { item -> PostAttachSource in
                 if item.source.isVideo { return item.source }
-                return .photo(try rendered(item))
+                let raster = try rendered(item)
+                if let filename = item.source.filename { return .rasterSVG(raster, filename: filename) }
+                return .photo(raster)
             }
             for (position, source) in sources.enumerated() {
                 if let ready = items[position].ready { prepared.append(ready) }

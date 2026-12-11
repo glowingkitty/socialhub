@@ -1259,6 +1259,8 @@ public final class LiveSession {
                 item.waveform = m["waveform"].array?.compactMap(\.int)
                 item.transcript = m["transcript"]["text"].string.map { VoiceTranscript(text: $0, lang: m["transcript"]["lang"].string) }
                 item.size = m["size"].int
+                item.thumbnail = m["thumbnail"].bool
+                item.pages = m["pages"].int
                 return item
             }
             return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,
@@ -1500,6 +1502,9 @@ public final class LiveSession {
             let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true)], bytes: item.data)
             guard let handle = begun["handle"].text else { throw CoreError("unknown_media") }
             handles.append(handle)
+            if let thumbnail = item.thumbnail {
+                _ = try await call("media_preview", ["handle": .string(handle)], bytes: thumbnail)
+            }
             var done = 0
             var attempts = 0
             while true {
