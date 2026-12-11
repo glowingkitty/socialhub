@@ -11,8 +11,6 @@ const viewer = (page: Page) => page.getByRole('dialog', { name: 'Fullscreen post
 
 /** Media posts of the first feed batch, in order. */
 async function mediaPosts(page: Page) {
-  // The feed renders asynchronously: wait for its first media before collecting.
-  await expect(page.locator('#main-content .post-card .media-button:not(.post-media-pending)').first()).toBeVisible();
   return page.locator('#main-content .post-card .media-button').evaluateAll((buttons) =>
     buttons.map((button) => button.closest<HTMLElement>('[data-post-id]')?.dataset.postId ?? ''));
 }
