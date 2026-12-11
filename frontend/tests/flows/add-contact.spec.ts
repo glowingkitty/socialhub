@@ -33,6 +33,7 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   await expect(form.getByText('Capture a photo')).toBeVisible();
   for (const name of ['Signal', 'Telegram', 'Instagram', 'WhatsApp']) await expect(form.getByRole('button', { name: `Add ${name}` })).toBeVisible();
   await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('photo of us', { width: 300 }) });
+  await page.getByRole('button', { name: 'Use this photo' }).click();
   await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
   await form.getByLabel('Name', { exact: true }).fill('Robin Lee');
 
@@ -52,12 +53,12 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
   await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);
   expect(await geoCalls(page)).toBe(before + 1);
-  // Home city is prefilled from the chosen place as a removable chip; add a second one.
-  const cities = form.getByRole('list', { name: 'Home cities' });
-  await expect(cities.getByText('Berlin, Germany')).toBeVisible();
-  await form.getByLabel('Add another home city').fill('Lisb');
-  await form.getByRole('list', { name: 'City suggestions' }).getByRole('button', { name: 'Lisbon, Portugal' }).click();
-  await expect(cities.getByRole('listitem')).toHaveText([/Berlin, Germany/, /Lisbon, Portugal/]);
+  await expect(form.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
+  await form.getByRole('textbox', { name: 'Home address' }).fill('Lisb');
+  await form.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: 'Lisbon, Portugal' }).click();
+  await form.getByRole('combobox', { name: 'When you met', exact: true }).selectOption('month');
+  await form.getByLabel('Year', { exact: true }).fill('2024');
+  await form.getByRole('combobox', { name: 'Month', exact: true }).selectOption('06');
   await form.getByLabel('Phone number').fill('+49 151 2345678');
   await healthy(page);
   await form.getByRole('button', { name: 'Save contact' }).click();
@@ -66,7 +67,7 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   const pane = page.getByRole('region', { name: 'Contact details' });
   await expect(pane.getByRole('heading', { name: 'Robin Lee' })).toBeVisible();
   await expect(pane.getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();
-  await expect(pane.getByText('Lives in Berlin, Germany · Lisbon, Portugal')).toBeVisible();
+  await expect(pane.getByText('Lives in Lisbon, Portugal')).toBeVisible();
   await expect(pane.getByRole('region', { name: /^Ways to reach/ })).toBeVisible();
   await expect(pane.getByRole('link', { name: /Call \+49 151 2345678/ })).toHaveAttribute('href', 'tel:+491512345678');
   await expect(pane.getByRole('heading', { name: 'We met here' })).toBeVisible();
@@ -78,8 +79,8 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
 
   const data = await stored(page);
   expect(data.contacts[0]).toMatchObject({
-    name: 'Robin Lee', phone: '+49 151 2345678', homeCities: ['Berlin, Germany', 'Lisbon, Portugal'],
-    meetingPlace: { name: 'xHain Hack & Makespace', source: 'nearby', city: 'Berlin', country: 'Germany' },
+    name: 'Robin Lee', phone: '+49 151 2345678', homeCities: ['Lisbon, Portugal'],
+    meetingPlace: { name: 'xHain Hack & Makespace', source: 'nearby', city: 'Berlin', country: 'Germany', date: '2024-06' },
   });
   expect(data.contacts[0].photoId).toBeTruthy();
 
@@ -149,9 +150,6 @@ test.describe('without location permission', () => {
     await form.getByRole('list', { name: 'Place suggestions' }).getByRole('button', { name: /Drawing Room Café/ }).click();
     await expect(form.locator('.place-picker-chosen')).toContainText('Drawing Room Café');
     await expect(form.locator('.place-picker .leaflet-marker-icon.place-pin')).toBeVisible();
-    await expect(form.getByRole('list', { name: 'Home cities' }).getByText('Berlin, Germany')).toBeVisible();
-    // The prefilled city can be removed; it is not added back.
-    await form.getByRole('button', { name: 'Remove Berlin, Germany' }).click();
     await expect(form.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
     await form.getByRole('button', { name: 'Save contact' }).click();
     await expect(page.getByRole('region', { name: 'Contact details' }).getByRole('heading', { name: 'Sam', exact: true })).toBeVisible();

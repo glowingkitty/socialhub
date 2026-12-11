@@ -78,7 +78,7 @@ test('contact form states: scanned account, filled, editing', async ({ page }, i
   await expect(page.locator('.place-picker .leaflet-container')).toBeVisible();
   await expect(page.locator('.place-picker .leaflet-marker-icon.place-pin')).toBeVisible();
   await expect(page.locator('.place-picker-chosen')).toContainText('xHain Hack & Makespace');
-  await expect(page.getByRole('list', { name: 'Home cities' })).toContainText('Berlin, Germany');
+  await expect(page.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
   await healthy(page);
   await shot(page, 'form-filled', info.project.name);
   await preview(page, 'ContactForm', 'editing');

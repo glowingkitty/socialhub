@@ -1,8 +1,8 @@
 import { backend } from "#lib/backend";
 import { useStore } from "#lib/store";
 import ProfileZoomImage from "./ProfileZoomImage";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type TouchEvent } from "react";
-import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
+import { useEffect, useId, useRef, useState, type TouchEvent } from "react";
+import ImageUpload from "./ImageUpload";
 import { REJECTION_TEXT, useProfileImagePicker, type ProfileImageKind } from "#lib/profile-images";
 import { useBackgroundPicker, type BackgroundKind } from "#lib/profile-backgrounds";
 import PersonIcon from "./PersonIcon";
@@ -123,11 +123,6 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
   }, [cropping?.preview]);
   const busy = state.step === "preparing" || state.step === "checking";
   const alt = kind === "private" ? "Your private photo" : "Your public photo";
-  function picked(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (file) void picker.choose(file);
-  }
   return (
     <section aria-labelledby={`${id}-title`} data-step={state.step} data-component="ProfileMediaSheet">
         {cropping ? (
@@ -151,11 +146,7 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
             <button type="button" className="button outline" onClick={picker.reset} data-component="ProfileMediaSheet">Cancel</button>
           </>
         ) : (
-          <label className={["button", state.step === "empty" ? "primary" : "outline", busy ? "disabled" : ""].filter(Boolean).join(" ")} data-component="ProfileMediaSheet">
-            <span aria-hidden="true">{state.step === "done" ? "Replace" : state.step === "rejected" ? "Choose another" : "Add"}</span>
-            <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" disabled={busy}
-              aria-label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} onChange={picked} />
-          </label>
+          <ImageUpload className={["button", state.step === "empty" ? "primary" : "outline", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} disabled={busy} onChoose={(file) => void picker.choose(file)}>{state.step === "done" ? "Replace" : state.step === "rejected" ? "Choose another" : "Add"}</ImageUpload>
         )}
         {state.step === "done" ? (
           <>

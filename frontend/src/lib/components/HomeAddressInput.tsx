@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import "./HomeAddressInput.css";
 import MapPreview from "./MapPreview";
-import { searchAddresses } from "#lib/places";
+import { searchAddresses, searchCities } from "#lib/places";
 import type { GeoPoint, HomeAddress } from "#lib/types";
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
   near?: GeoPoint;
   /** Who can see it, e.g. "Visible to close friends only". */
   hint?: string;
+  allowCity?: boolean;
 }
 
 /**
@@ -18,7 +19,7 @@ interface Props {
  * The typed text is sent to the public Photon instance only while typing; the chosen
  * address and its coordinates stay in browser storage (never in URLs or logs).
  */
-export default function HomeAddressInput({ value, onChange, near, hint }: Props) {
+export default function HomeAddressInput({ value, onChange, near, hint, allowCity }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<HomeAddress[]>([]);
   const [status, setStatus] = useState<"idle" | "searching" | "failed">("idle");
@@ -39,9 +40,17 @@ export default function HomeAddressInput({ value, onChange, near, hint }: Props)
     const abort = new AbortController();
     setStatus("searching");
     const timer = setTimeout(() => {
-      searchAddresses(text, near, abort.signal)
-        .then((found) => {
-          setResults(found);
+      Promise.all([
+        searchAddresses(text, near, abort.signal),
+        allowCity ? searchCities(text, abort.signal).catch(() => []) : [],
+      ])
+        .then(([addresses, cities]) => {
+          if (abort.signal.aborted) return;
+          const places: HomeAddress[] = cities.map(({ label, latitude, longitude }) => {
+            const [city, country] = label.split(", ");
+            return { label, city, country, latitude, longitude, source: "search" };
+          });
+          setResults([...places, ...addresses]);
           setStatus("idle");
         })
         .catch(() => {
@@ -54,7 +63,7 @@ export default function HomeAddressInput({ value, onChange, near, hint }: Props)
       clearTimeout(timer);
       abort.abort();
     };
-  }, [query, near?.latitude, near?.longitude]);
+  }, [query, near?.latitude, near?.longitude, allowCity]);
 
   function choose(address: HomeAddress) {
     onChange(address);
@@ -77,6 +86,7 @@ export default function HomeAddressInput({ value, onChange, near, hint }: Props)
     choose(results[0] ?? { label: text, source: "typed" });
   }
 
+  const typed = query.trim();
   const showInput = !value || editing;
   return (
     <div className="home-address" role="group" aria-labelledby="home-address-title">
@@ -102,7 +112,7 @@ export default function HomeAddressInput({ value, onChange, near, hint }: Props)
         <div className="home-address-controls">
           <input
             aria-label="Home address"
-            placeholder="Street and number"
+            placeholder={allowCity ? "City or street and number" : "Street and number"}
             value={query}
             autoComplete="off"
             enterKeyHint="done"
@@ -126,6 +136,9 @@ export default function HomeAddressInput({ value, onChange, near, hint }: Props)
             <p className="home-address-status" role="status">
               Address search isn't available. Type the address and press Enter.
             </p>
+          ) : null}
+          {typed && !results.length && status !== "searching" ? (
+            <button type="button" className="home-address-cancel" onClick={() => choose({ label: typed, source: "typed" })}>Use typed address</button>
           ) : null}
           {editing ? (
             <button type="button" className="home-address-cancel" onClick={() => { setEditing(false); setQuery(""); }}>

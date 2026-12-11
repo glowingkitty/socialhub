@@ -16,6 +16,7 @@ import { initials } from "#lib/contact-cards";
 import { messageTarget } from "#lib/invite";
 import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
+import { UploadIcon } from "./ImageUpload";
 import { useAvatarSrc } from "#lib/use-avatar-src";
 import { relationOf } from "#lib/circle-order";
 import { displayProfileBackground } from "#lib/profile-backgrounds";
@@ -309,21 +310,13 @@ export function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, 
  * messenger) and the Met / Close friend menu.
  */
 /** The replace badge on the own picture and background (an original outline camera). */
-function CameraIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z" />
-      <circle cx="12" cy="13.2" r="3.4" />
-    </svg>
-  );
-}
 
 export default function ProfileHeader(props: Props) {
   useStore();
   const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onShare, onEditName, onMetAt, onEditPicture, onEditBackground } = props;
   // Own profile (owner request, 5 Dec 2026): small camera badges show the picture and the
   // background can be replaced. Never on other people's profiles.
-  const badges = own && props.mediaEditable === true;
+  const badges = props.mediaEditable === true;
   // The background fills the visible part of the big circle (real accounts: the one this viewer
   // sees; demo people: their cover). None: the plain accent circle.
   const background = displayProfileBackground(person, contact ?? undefined);
@@ -398,7 +391,7 @@ export default function ProfileHeader(props: Props) {
       {onEditBackground ? (
         <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label={props.mediaEditable === false ? "View profile background" : "Change background"} title={props.mediaEditable === false ? "View profile background" : "Change background"} data-component="ProfileHeader" />
       ) : null}
-      {onEditBackground && badges ? <span className="edit-badge bg-badge" aria-hidden="true" data-edit-badge="background" data-component="ProfileHeader"><CameraIcon /></span> : null}
+      {onEditBackground && badges ? <span className="edit-badge bg-badge" aria-hidden="true" data-edit-badge="background" data-component="ProfileHeader"><UploadIcon /></span> : null}
       <div className="portrait-wrap" data-component="ProfileHeader">
         {photo ? (
           <img src={photo} alt={contact ? `Photo of ${name}` : name} width={170} height={170} className="portrait" data-component="ProfileHeader" />
@@ -417,7 +410,7 @@ export default function ProfileHeader(props: Props) {
         {onEditPicture ? (
           <button type="button" className="portrait-edit" onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} title={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} data-component="ProfileHeader" />
         ) : null}
-        {onEditPicture && badges ? <span className="edit-badge portrait-badge" aria-hidden="true" data-edit-badge="picture" data-component="ProfileHeader"><CameraIcon /></span> : null}
+        {onEditPicture && badges ? <span className="edit-badge portrait-badge" aria-hidden="true" data-edit-badge="picture" data-component="ProfileHeader"><UploadIcon /></span> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>
       <h1 id={contact ? "saved-contact-name" : undefined} aria-label={onEditName ? name : undefined} data-component="ProfileHeader">

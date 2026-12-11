@@ -373,3 +373,27 @@
   padding: 0 0.2rem;
   font-size: inherit;
 }
+
+.meeting-date-fields { display: grid; gap: .5rem; }
+.contact-form .meeting-date-fields select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .5rem;
+}
+.contact-form .photo-picker { position: relative; }
+.contact-form .photo-upload-badge {
+  position: absolute;
+  bottom: .5rem;
+  left: .5rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 1px 4px #0003;
+}

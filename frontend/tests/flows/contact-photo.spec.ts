@@ -67,6 +67,7 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
     return [...new Uint8Array(await blob.arrayBuffer())];
   }));
   await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await page.getByRole('button', { name: 'Use this photo' }).click();
   await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
   await form.getByLabel('Name', { exact: true }).fill(NAME);
   const address = form.getByRole('group', { name: /Home address/ });
@@ -112,6 +113,7 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
   const save = edit.getByRole('button', { name: 'Save contact' });
   await expect(save).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new Event('release-contact-photo-decode')));
+  await page.getByRole('button', { name: 'Use this photo' }).click();
   await save.click();
   const portrait = page.getByRole('region', { name: 'Contact details' }).getByRole('img', { name: `Photo of ${NAME}` });
   await expect(portrait).toHaveAttribute('src', /^blob:/);
@@ -129,6 +131,7 @@ test('portrait-reveal and background card styles both show the contact photo', a
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   const form = page.getByRole('region', { name: 'Enter a contact' });
   await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('photo of us', { width: 300 }) });
+  await page.getByRole('button', { name: 'Use this photo' }).click();
   await form.getByLabel('Name', { exact: true }).fill(NAME);
   await form.getByRole('button', { name: 'Save contact' }).click();
   await page.getByRole('region', { name: 'Contact details' }).getByRole('button', { name: 'Back to people', exact: true }).click();

@@ -49,7 +49,6 @@ import BottomNav from "./BottomNav";
 import Icon from "./Icon";
 import ViewControls from "./ViewControls";
 import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
-import { watchScrollIdle } from "#lib/scroll-idle";
 import PostDetail from "./PostDetail";
 import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
@@ -437,9 +436,18 @@ export default function AppShell({
     state.chromeHidden = false;
     state.sectionControlsCollapsed = false;
   }, [state]);
-  // Hidden bars come back by themselves once scrolling stops (lib/scroll-idle.ts).
   const anyHidden = state.chromeHidden || state.sectionControlsCollapsed;
-  useEffect(() => (anyHidden ? watchScrollIdle(restoreChrome) : undefined), [anyHidden, restoreChrome]);
+  useEffect(() => {
+    if (!anyHidden) return;
+    const pane = covered ? document.getElementById("context-pane") : null;
+    const target = pane ?? window;
+    const check = () => {
+      if ((pane?.scrollTop ?? window.scrollY) <= 1) restoreChrome();
+    };
+    target.addEventListener("scroll", check, { passive: true });
+    check();
+    return () => target.removeEventListener("scroll", check);
+  }, [anyHidden, covered, restoreChrome]);
   const hideChrome = useCallback(() => {
     if (canHideChrome && !blocked && !hasBlockingSurface()) state.chromeHidden = true;
   }, [blocked, canHideChrome, state]);
@@ -462,8 +470,6 @@ export default function AppShell({
         return;
       }
       refs.pointer = { x: event.clientX, y: event.clientY };
-      if (event.clientY < edgeZone || event.clientY >= innerHeight - edgeZone ||
-        (event.target instanceof Element && event.target.closest(shellControls))) restoreChrome();
     };
     const leave = (event: PointerEvent) => {
       if (!event.relatedTarget) clearPointer();
@@ -559,8 +565,7 @@ export default function AppShell({
       pane.removeEventListener("touchstart", stop);
     };
   }, [panelKey, panelScroll]);
-  // Phones: scrolling a detail screen hides the bars like scrolling a list does; they come back
-  // once scrolling stops (watchScrollIdle above).
+  // Phones: scrolling a detail screen hides the bars until its pane returns to the top.
   useEffect(() => {
     if (!covered || !panel || panel.kind === "share") return;
     const pane = document.getElementById("context-pane");
@@ -573,7 +578,7 @@ export default function AppShell({
       intentUntil = performance.now() + 450;
     };
     const scroll = () => {
-      if (performance.now() > intentUntil || Math.abs(pane.scrollTop - baseline) < 16) return;
+      if (pane.scrollTop <= 1 || performance.now() > intentUntil || pane.scrollTop - baseline < 16) return;
       hideChrome();
     };
     const inputs = ["wheel", "touchmove", "keydown"] as const;

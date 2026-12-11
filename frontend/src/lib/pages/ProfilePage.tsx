@@ -52,6 +52,8 @@ import { fillerPosts } from "#lib/demo-filler";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
 import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
 import { ConfirmSheet } from "#lib/components/ProfileHeader";
+import ContactImageCrop from "#lib/components/ContactImageCrop";
+import { ImageFileInput } from "#lib/components/ImageUpload";
 import ReportDialog from "#lib/components/ReportDialog";
 import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
 import ProfilePosts from "#lib/components/ProfilePosts";
@@ -196,6 +198,19 @@ export default function ProfilePage({
   const otherPerson = !own && !contact && !guestSample && !person.dummy;
   const guestPerson = otherPerson && !!person.guest;
   const blocked = otherPerson && isBlocked(person.id);
+  const safetyActions = otherPerson ? (
+    <div className="sc-profilepage profile-safety">
+      {blocked ? (
+        <button type="button" className="text-button" onClick={() => void unblockPerson(person.id).then(
+          () => notify(`${person.name.split(" ")[0]} is unblocked.`),
+          (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")))}>Unblock</button>
+      ) : (
+        <button type="button" className="text-button danger" onClick={() => (state.blockAsk = true)}>Block</button>
+      )}
+      <span aria-hidden="true">·</span>
+      <button type="button" className="text-button" onClick={() => (state.reporting = true)}>Report</button>
+    </div>
+  ) : null;
   /** You share a group with them right now (it vouches for a one-to-one chat with a guest). */
   const sharesGroup = demo.conversations.some((chat) => !!chat.group && chat.personIds.includes(person.id));
   const aboutText = (connectedView ? person.privateAbout || person.publicAbout || person.about : aboutPerson.publicAbout || (person.publicDirectory || own ? "" : person.about)) ?? "";
@@ -228,6 +243,8 @@ export default function ProfilePage({
     project.memberIds.includes(personId),
   );
 
+  const contactPhotoInput = useRef<HTMLInputElement>(null);
+  const [contactPhotoFile, setContactPhotoFile] = useState<File>();
   const mediaContact = contact ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
   // Signed-up accounts (tests may stand in for them: backend/test-profile-media.ts).
   const ownMediaEditable = (REAL_BACKEND || testProfileMediaEnabled()) && own && !publicProfile && !contact && backend().profileImages?.available();
@@ -524,6 +541,10 @@ export default function ProfilePage({
           } : undefined}
           onMetAt={showMetHere}
           onEditPicture={mediaContact || ownMediaEditable || displayPerson.avatar ? (origin) => {
+            if (mediaContact && !mediaContact.photoId) {
+              contactPhotoInput.current?.click();
+              return;
+            }
             pictureOrigin.current = origin;
             state.mediaSheet = "picture";
           } : undefined}
@@ -531,6 +552,13 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
+        {mediaContact && !mediaContact.photoId ? <ImageFileInput hidden ref={contactPhotoInput} label="Upload contact profile picture" onChoose={setContactPhotoFile} /> : null}
+        {mediaContact && contactPhotoFile ? <ContactImageCrop file={contactPhotoFile} shape="picture"
+          onCancel={() => setContactPhotoFile(undefined)}
+          onSave={async (photo) => {
+            await backend().contacts.save({ ...draftFromContact(mediaContact), photo, photoId: undefined }, mediaContact.id);
+            setContactPhotoFile(undefined);
+          }} /> : null}
         {viaLink && guestAccount && !hasLocalProfile() ? (
           <p className="get-socialhub-hint">
             New here? <button type="button" className="button outline" onClick={() => guestAccount("signup")}>Get SocialHub</button>
@@ -538,20 +566,9 @@ export default function ProfilePage({
         ) : null}
         {guestPerson ? (
           <div className="sc-profilepage page-content narrow guest-card" data-guest-card>
+            <h2>About me</h2>
             <p>{displayPerson.name} joined without an account. Guests can send text and stickers, not photos or files, and have no public profile.</p>
-          </div>
-        ) : null}
-        {otherPerson ? (
-          <div className="sc-profilepage page-content narrow profile-safety">
-            {blocked ? (
-              <button type="button" className="text-button" onClick={() => void unblockPerson(person.id).then(
-                () => notify(`${person.name.split(" ")[0]} is unblocked.`),
-                (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")))}>Unblock</button>
-            ) : (
-              <button type="button" className="text-button danger" onClick={() => (state.blockAsk = true)}>Block</button>
-            )}
-            <span aria-hidden="true">·</span>
-            <button type="button" className="text-button" onClick={() => (state.reporting = true)}>Report</button>
+            {safetyActions}
           </div>
         ) : null}
         {state.blockAsk ? (
@@ -712,6 +729,7 @@ export default function ProfilePage({
                   {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
                     <ProfileCards ref={metHere} person={person} />
                   ) : null}
+                  {safetyActions}
                 </>
               ) : (
                 <>

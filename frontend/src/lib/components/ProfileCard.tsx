@@ -21,6 +21,8 @@ import { displayProfileBackground, cropStyle } from "#lib/profile-backgrounds";
 interface Props {
   query?: string;
   dummy?: boolean;
+  firstNameOnly?: boolean;
+  compact?: boolean;
   person: Person;
   onOpen: () => void;
   variant?: "public" | "private" | "portrait";
@@ -29,8 +31,9 @@ interface Props {
 export default function ProfileCard(props: Props) {
   useStore();
   const { person, query, onOpen, variant = "public", mode } = props;
-  let displayName =
+  const fullName =
     variant === "private" ? person.privateName || person.name : person.name;
+  const displayName = props.firstNameOnly ? fullName.trim().split(/\s+/)[0] : fullName;
   // Every People card (saved contacts, directory entries, dummies) shows the large profile
   // picture by default; pointer hover shrinks it into the corner to reveal the background.
   // The shared resolver only decides which background is revealed.
@@ -46,10 +49,12 @@ export default function ProfileCard(props: Props) {
       <button
         data-pinch-open
         onClick={onOpen}
-        aria-label={`View ${displayName}'s profile${person.avatarAi ? ", profile picture AI generated" : ""}${backgroundAi ? ", background AI generated" : ""}${props.dummy ? ", dummy profile" : ""}`}
+        aria-label={`View ${fullName}'s profile${person.avatarAi ? ", profile picture AI generated" : ""}${backgroundAi ? ", background AI generated" : ""}${props.dummy ? ", dummy profile" : ""}`}
         data-node-id={"3:334"}
         className={[
           "profile-card card",
+          props.firstNameOnly ? "people-card" : "",
+          props.compact ? "people-card-compact" : "",
           variant === "private" ? "private-profile" : "",
           variant === "portrait" ? "portrait-profile" : "",
           portraitReveal ? "portrait-reveal" : "",

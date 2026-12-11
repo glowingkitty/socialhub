@@ -54,6 +54,7 @@ import {
 import { groupByCircles, relationOf } from "#lib/circle-order";
 import { asDemoFiller, FILLER_MIXED, fillerGroups, isDemoFiller } from "#lib/demo-filler";
 import { isProfileLink } from "#lib/private-messengers";
+import { peopleDensityEvent } from "#lib/pinch-navigation";
 import ProfileCard from "#lib/components/ProfileCard";
 import { contactCards, contactPerson, CONTACT_PREFIX } from "#lib/contact-cards";
 import { contactCities } from "#lib/contact-cards";
@@ -86,6 +87,14 @@ export default function PeoplePage({
 }: Props) {
   useStore();
   const page = usePage();
+  const [compact, setCompact] = useState(false);
+  const gridSurface = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = gridSurface.current!;
+    const density = (event: Event) => setCompact((event as CustomEvent<boolean>).detail);
+    node.addEventListener(peopleDensityEvent, density);
+    return () => node.removeEventListener(peopleDensityEvent, density);
+  }, []);
   const [mapLayers, setMapLayersState] = useState<MapLayers>(loadLayers);
   const setMapLayers = (layers: MapLayers) => {
     setMapLayersState(layers);
@@ -248,10 +257,10 @@ export default function PeoplePage({
 
   function cards(people: Person[]) {
     return <div className="collection-grid-container">
-      <div className="sc-peoplepage collection-grid people-grid">
+      <div className="sc-peoplepage collection-grid people-grid" data-compact={compact || undefined}>
         {people.map((person) => (
           <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
-            <ProfileCard person={person} query={query} dummy={showFiller && isDemoFiller(person)} onOpen={() => open(person.id)} />
+            <ProfileCard person={person} firstNameOnly compact={compact} query={query} dummy={showFiller && isDemoFiller(person)} onOpen={() => open(person.id)} />
           </div>
         ))}
       </div>
@@ -324,7 +333,7 @@ export default function PeoplePage({
           </div>
           <InterestFilter options={interests} selected={state.interests} mine={mine} onChange={(selected) => (state.interests = selected)} />
         </FilterPanel>
-        <div className="sc-peoplepage people-overview">
+        <div ref={gridSurface} className="sc-peoplepage people-overview" data-people-density={!mapOn && !selected ? (compact ? "compact" : "regular") : undefined}>
           <SectionOverview
             section="people"
             mini={false}
