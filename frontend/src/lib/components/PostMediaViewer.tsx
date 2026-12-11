@@ -1,3 +1,5 @@
+import { savePostFile } from "#lib/post-download";
+import { formatBytes } from "#lib/chat-files";
 import DummyLabel from "./DummyLabel";
 import AudienceIcon from "./AudienceIcon";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
@@ -571,6 +573,18 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 </button> : null}
               </div>
             )}
+            {attachment?.document ? (
+              <div className="viewer-document">
+                <span><strong>{attachment.document.filename}</strong><small>{formatBytes(attachment.document.size)}{attachment.document.pages
+                  ? ` · ${attachment.document.pages} ${attachment.document.pages === 1 ? "page" : "pages"}` : ""}</small></span>
+                <button type="button" className="viewer-post-link" onClick={async () => {
+                  const document = attachment.document;
+                  if (!document) return;
+                  try { savePostFile(await document.download(), document.filename); }
+                  catch { notify("Couldn’t download the document. Try again."); }
+                }}>Download document</button>
+              </div>
+            ) : null}
             <div className="viewer-author-row">
               <button className="author" type="button" onClick={() => dismiss(() => onAuthor(author.id))}>
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />

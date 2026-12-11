@@ -1509,7 +1509,8 @@ public final class LiveSession {
         for item in attachments {
             try Task.checkCancellation()
             try ChatFilesLogic.check(item)
-            let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true)], bytes: item.data)
+            let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true),
+                                                        "filename": .string(item.filename), "mime": .string(item.mime)], bytes: item.data)
             guard let handle = begun["handle"].text else { throw CoreError("unknown_media") }
             handles.append(handle)
             if let thumbnail = item.thumbnail {

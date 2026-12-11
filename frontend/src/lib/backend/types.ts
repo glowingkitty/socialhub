@@ -119,7 +119,7 @@ export interface CorePost {
   likes?: number;
   liked?: boolean;
   /** Media descriptors (the manifests with keys stay in the core). */
-  media?: { index: number; mime: string; size: number; preview: boolean }[] | null;
+  media?: import("../demo-post-store").RemoteMediaItem[] | null;
   /** Public media labels from the server: `index` is the media item index, `ai` the verdict. */
   labels?: { index: number; ai_generated?: number; ai: boolean }[] | null;
   /** Own posts only: the server's state and the moderation reason of a public post. */

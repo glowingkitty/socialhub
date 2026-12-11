@@ -35,6 +35,7 @@ const FRIENDLY: Record<string, string> = {
   invalid_story_answer: "Write an answer of up to 250 characters.",
   unknown_story_prompt: "That prompt isn’t available any more. Pick another one.",
   invalid_story: "That story item can’t be saved. Remove it and add it again.",
+  document_too_large: "Documents can be up to 10 MB.",
   private_profile_too_large: "That’s too much text for your profile. Shorten it a little.",
   // Ways to reach you, as the core checks them (contact_model::validate_account).
   invalid_account: "That way to reach you can’t be saved. Check the username, number or link.",

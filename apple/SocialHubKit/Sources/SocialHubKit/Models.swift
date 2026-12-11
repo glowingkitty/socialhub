@@ -186,13 +186,15 @@ public struct PostAttachment: Codable, Hashable, Identifiable, Sendable {
     public let width: Int
     public let height: Int
     public let duration: Double?
+    public var document: PostDocument?
 
-    public init(id: UUID = UUID(), fileExtension: String, width: Int, height: Int, duration: Double? = nil) {
+    public init(id: UUID = UUID(), fileExtension: String, width: Int, height: Int, duration: Double? = nil, document: PostDocument? = nil) {
         self.id = id
         self.fileExtension = fileExtension
         self.width = width
         self.height = height
         self.duration = duration
+        self.document = document
     }
 
     public var isVideo: Bool { duration != nil }
