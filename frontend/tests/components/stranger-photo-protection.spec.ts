@@ -12,6 +12,8 @@ test("covers a stranger photo before classification and reveals it only on a tap
   const covered = page.locator(".chat-photo-covered");
   await expect(covered.getByRole("status")).toHaveText("Checking photo…");
   await expect(covered.getByText("Photo may contain nudity")).toBeVisible();
+  await expect(covered.locator("img")).toHaveCSS("opacity", "1");
+  await expect(covered.locator("img")).toHaveCSS("filter", "blur(28px)");
   await expect(page.getByRole("button", { name: "Open photo 1 of 1" })).toHaveCount(0);
   await covered.getByRole("button", { name: "Tap to reveal" }).click();
   await expect(page.getByRole("button", { name: "Open photo 1 of 1" })).toBeVisible();
