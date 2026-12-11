@@ -197,7 +197,7 @@ export default function EventsPage({
       >
         {selected ? (
           <>
-            <aside
+            {!panel && <aside
               aria-label={"Events nearby"}
               className={["sc-eventspage", "detail-rail"]
                 .filter(Boolean)
@@ -227,7 +227,7 @@ export default function EventsPage({
                   </Fragment>
                 ))}
               </div>
-            </aside>
+            </aside>}
             <article
               className={["sc-eventspage", "detail"].filter(Boolean).join(" ")}
             >
@@ -475,7 +475,7 @@ export default function EventsPage({
               onCollapse={() => expandMap(false)}
               listLabel={profile ? "Profile events" : "Community events"}
               listClassName="sc-eventspage list section-card-width"
-              map={allItems.length > 0 ? (
+              map={!inProfile || allItems.length > 0 ? (
                 <CommunityMap
                   kind={"event"}
                   items={visibleMapItems}

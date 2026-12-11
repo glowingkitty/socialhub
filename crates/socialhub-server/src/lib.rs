@@ -9,6 +9,7 @@ pub mod audit;
 pub mod authenticator;
 mod beta_csam;
 pub mod calls;
+mod catalog_map_images;
 pub mod chat;
 mod chat_media_retirement;
 pub mod community_catalog;
@@ -97,6 +98,7 @@ pub fn app(state: AppState) -> Router {
         .merge(crosspost::router())
         .merge(share_links::router())
         .merge(gatherings::router())
+        .merge(catalog_map_images::router())
         .merge(reports::router())
         .merge(notices::router())
         .merge(strikes::router())

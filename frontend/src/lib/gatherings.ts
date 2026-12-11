@@ -218,6 +218,7 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
   const own = !!view.author_id && view.author_id === ownId;
   return {
     id: view.id,
+    live: true,
     title: body.title,
     description: body.text,
     startsAt: body.starts_at,

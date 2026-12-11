@@ -1,23 +1,16 @@
-import MapPreview from "./MapPreview";
 import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
 import { matchesSearch } from "#lib/search-text";
 import {
   Fragment,
-  useEffect,
-  useId,
-  type CSSProperties,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
+  useState,
 } from "react";
 import { useStore } from "#lib/store";
-import Modal from "#lib/Modal";
-import { useLocalValue } from "./component-state";
 import "./GatheringCard.css";
 import type { EventItem, SpaceItem } from "#lib/types";
 import { personById } from "#lib/demo";
-import { avatarSrc, pictureSrc } from "#lib/media";
+import { avatarSrc, picturePlaceholder, pictureSrc } from "#lib/media";
+import { API_URL } from "#lib/backend/mode";
 import { postMedia } from "#lib/demo-post-store";
 import MediaBadges from "./MediaBadges";
 import type { Post } from "#lib/types";
@@ -34,11 +27,20 @@ export default function GatheringCard(props: Props) {
   const { kind, item, onOpen, compact = false, query } = props;
   const isEvent = (record: EventItem | SpaceItem): record is EventItem =>
     "attendees" in record;
-  let familiar = (isEvent(item) ? (item.rsvp ? item.rsvp.connectionsGoing.map((p) => p.id) : item.attendees) : item.visitors).map(
+  const familiar = (isEvent(item) ? (item.rsvp ? item.rsvp.connectionsGoing.map((p) => p.id) : item.attendees) : item.visitors).map(
     personById,
   );
   // Real and composed events keep their cover in the post media store.
-  const cover = isEvent(item) && item.cover ? postMedia({ id: item.id } as Post)[0]?.thumbnail : item.image ? pictureSrc(`${kind}/${item.id}`, item.image) : undefined;
+  const assetKey = `${kind}/${item.id}`;
+  const cover = (isEvent(item) && item.cover ? postMedia({ id: item.id } as Post)[0]?.thumbnail : undefined)
+    || (item.image ? pictureSrc(assetKey, item.image) : undefined);
+  const snapshot = item.live && (!isEvent(item) || item.audience === "public")
+    && item.latitude !== undefined && item.longitude !== undefined
+    ? `${API_URL}/public/map-images/${kind}/${encodeURIComponent(item.id)}`
+    : undefined;
+  const source = cover ?? snapshot;
+  const [unavailable, setUnavailable] = useState<string>();
+  const showSnapshot = !!snapshot && !cover && unavailable !== snapshot;
   const details = [...new Set([isEvent(item) ? item.venue : item.city, item.address, item.description,
     item.host, item.hostId ? personById(item.hostId).name : undefined, item.listingSource?.name])]
     .filter((field): field is string => !!field && !!query?.trim() && matchesSearch(query, field));
@@ -61,14 +63,17 @@ export default function GatheringCard(props: Props) {
           className={["image-wrap"].filter(Boolean).join(" ")}
           data-component="GatheringCard"
         >
-          {cover ? <img
-            src={cover}
-            alt={""}
-            className={["thumbnail"].filter(Boolean).join(" ")}
+          <img
+            key={source}
+            src={source && source !== unavailable ? source : picturePlaceholder(assetKey)}
+            alt={showSnapshot ? isEvent(item) && item.body?.place?.visibility === "attendees" ? "Map of the surrounding area" : "Map of the location" : ""}
+            className={showSnapshot ? "thumbnail gathering-map-image" : "thumbnail"}
+            loading="lazy"
+            decoding="async"
+            onError={() => setUnavailable(source)}
             data-component="GatheringCard"
-          /> : item.latitude !== undefined && item.longitude !== undefined
-            ? <MapPreview passive latitude={item.latitude} longitude={item.longitude} zoom={14} small description={`Map of ${item.title}`} />
-            : null}
+          />
+          {showSnapshot ? <span className="gathering-map-credit">© OpenStreetMap</span> : null}
           {isEvent(item) && item.ai && cover ? <MediaBadges ai compact /> : null}
           {isEvent(item) && item.going ? (
             <>

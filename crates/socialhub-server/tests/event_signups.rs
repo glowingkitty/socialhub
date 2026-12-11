@@ -526,3 +526,37 @@ fn jev_checks_events_and_projects_on_creation_and_every_title_or_description_edi
     assert_eq!(r["status"], "held");
     fail(bob.item_get(&p), "404");
 }
+
+#[test]
+fn card_image_uses_public_area_and_requires_a_published_event() {
+    let s = system();
+    let mut host = s.user("map_host", true);
+    let event = create(
+        &mut host,
+        party("Private address image", json!({})),
+        "public",
+    );
+    // Make the redacted area land on a known tile far from the exact venue, and simulate a
+    // stale index. The endpoint must consult the area fields even when the index disagrees.
+    s.sql(&format!(
+        "UPDATE event_settings SET area_lat_e6=0,area_lon_e6=0 WHERE post_id='{event}';
+         UPDATE event_index SET lat_e6={LAT},lon_e6={LON} WHERE post_id='{event}';
+         INSERT INTO catalog_map_images (tile_key,png) VALUES ((12::bigint << 32) | (2048 << 16) | 2048, '\\x010203')"
+    ));
+    s.runtime.block_on(async {
+        let client = reqwest::Client::new();
+        let url = format!("{}/public/map-images/event/{event}", s.base);
+        let response = client.get(&url).send().await.unwrap();
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["content-type"], "image/png");
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        assert_eq!(&response.bytes().await.unwrap()[..], &[1, 2, 3]);
+    });
+    s.sql(&format!("DELETE FROM posts WHERE id='{event}'"));
+    s.runtime.block_on(async {
+        let response = reqwest::get(format!("{}/public/map-images/event/{event}", s.base))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 404);
+    });
+}

@@ -146,7 +146,7 @@ export default function SpacesPage({
       >
         {selected ? (
           <>
-            <aside
+            {!panel && <aside
               aria-label={"Spaces nearby"}
               className={["sc-spacespage", "detail-rail"]
                 .filter(Boolean)
@@ -176,7 +176,7 @@ export default function SpacesPage({
                   </Fragment>
                 ))}
               </div>
-            </aside>
+            </aside>}
             <article
               className={["sc-spacespage", "detail"].filter(Boolean).join(" ")}
             >
@@ -452,7 +452,7 @@ export default function SpacesPage({
               onCollapse={() => setMapView("spaces", false)}
               listLabel="Community spaces"
               listClassName="sc-spacespage list section-card-width"
-              map={allItems.length > 0 ? (
+              map={(
                 <CommunityMap
                   kind={"space"}
                   items={items}
@@ -461,7 +461,7 @@ export default function SpacesPage({
                   expanded={mapExpanded}
                   onExpand={() => setMapView("spaces", true)}
                 ></CommunityMap>
-              ) : null}
+              )}
             >
               <h1
                 className={["sc-spacespage", "sr-only"]

@@ -20,6 +20,19 @@
   height: 100%;
   object-fit: cover;
 }
+.gathering-map-image[data-component="GatheringCard"] {
+  object-fit: contain;
+  background: var(--map-background);
+}
+.gathering-map-credit {
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 0.125rem 0.25rem;
+  font-size: 0.625rem;
+  color: #242424;
+  background: #fffffff0;
+}
 .content[data-component="GatheringCard"] {
   display: flex;
   flex-direction: column;
