@@ -1,98 +1,7 @@
-// Home cities (removable chips with "City, Country" suggestions; free text allowed) and the
-// optional home address (street-level suggestions, a small map once chosen) of the contact form.
-//
-// Web counterparts: frontend/src/lib/components/HomeCitiesInput.tsx, HomeCitiesInput.css,
-// frontend/src/lib/components/HomeAddressInput.tsx, HomeAddressInput.css
+// Optional home address or city, with suggestions and a map of the selected result.
+// Web counterpart: frontend/src/lib/components/HomeAddressInput.tsx.
 import SwiftUI
 import SocialHubKit
-
-struct HomeCitiesField: View {
-    @Environment(\.theme) private var theme
-    let value: [String]
-    /// New list plus the picked suggestion (its centre goes on the People map).
-    let onChange: ([String], CityOption?) -> Void
-
-    @State private var query = ""
-    @State private var suggestions: [CityOption] = []
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6.4) {
-            if !value.isEmpty {
-                ChipFlow(spacing: 6.4, lineSpacing: 6.4) {
-                    ForEach(value, id: \.self) { city in chip(city) }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Home cities")
-            }
-            TextField(value.isEmpty ? "Home cities" : "Add another home city", text: $query,
-                      prompt: fieldPrompt(value.isEmpty ? "Home cities" : "Add another home city", theme))
-                .fieldBox()
-                .submitLabel(.done)
-                .autocorrectionDisabled()
-                .onSubmit(submit)
-                .accessibilityIdentifier("home-cities")
-            if !suggestions.isEmpty {
-                VStack(spacing: 4.8) {
-                    ForEach(suggestions, id: \.label) { option in
-                        Button { add(option.label, option) } label: {
-                            Text(option.label)
-                                .font(.lexend(15.2))
-                                .foregroundStyle(theme.ink)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 12.8).padding(.vertical, 9.6)
-                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.surfaceSoft))
-                        }
-                        .buttonStyle(.pressableFlat)
-                    }
-                }
-                .padding(5.6)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.page))
-                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-                .accessibilityLabel("City suggestions")
-            }
-        }
-        .task(id: query) { await lookUp() }
-    }
-
-    private func chip(_ city: String) -> some View {
-        HStack(spacing: 3.2) {
-            Text(city).font(.lexend(14.4, .medium))
-            Button { onChange(value.filter { $0 != city }, nil) } label: {
-                Text("×").font(.lexend(17.6)).frame(width: 30.4, height: 30.4)
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Remove \(city)")
-        }
-        .foregroundStyle(theme.accent)
-        .padding(.leading, 12.8).padding(.trailing, 4.8).padding(.vertical, 4.8)
-        .background(Capsule().fill(theme.accentSoft))
-    }
-
-    private func add(_ text: String, _ option: CityOption?) {
-        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !clean.isEmpty && !value.contains(where: { $0.lowercased() == clean.lowercased() }) {
-            onChange(value + [clean], option)
-        }
-        query = ""
-        suggestions = []
-    }
-
-    private func submit() {
-        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        if let first = suggestions.first { add(first.label, first) } else { add(query, nil) }
-    }
-
-    private func lookUp() async {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count >= 2 else { suggestions = []; return }
-        try? await Task.sleep(for: .milliseconds(300))
-        guard !Task.isCancelled else { return }
-        let found = (try? await PlaceLookup.cities(text)) ?? []
-        guard !Task.isCancelled else { return }
-        suggestions = found.filter { !value.contains($0.label) }
-    }
-}
 
 struct HomeAddressField: View {
     @Environment(\.theme) private var theme
@@ -138,7 +47,7 @@ struct HomeAddressField: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Home address", text: $query, prompt: fieldPrompt("Street and number", theme))
+            TextField("Home address", text: $query, prompt: fieldPrompt("City or street and number", theme))
                 .fieldBox(fill: theme.page)
                 .submitLabel(.done)
                 .autocorrectionDisabled()
@@ -165,6 +74,9 @@ struct HomeAddressField: View {
                 Text("Address search isn't available. Type the address and press Return.")
                     .font(.lexend(12.8)).foregroundStyle(theme.muted).padding(.horizontal, 4.8)
             }
+            if results.isEmpty, status != .searching, !typed.isEmpty {
+                TextLink(title: "Use typed address") { choose(HomeAddress(label: typed, source: "typed")) }
+            }
             if editing {
                 TextLink(title: "Keep current address") { editing = false; query = "" }
             }
@@ -180,10 +92,11 @@ struct HomeAddressField: View {
         editing = false
     }
 
+    private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private func submit() {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        choose(results.first ?? HomeAddress(label: text, source: "typed"))
+        guard !typed.isEmpty else { return }
+        choose(results.first ?? HomeAddress(label: typed, source: "typed"))
     }
 
     private func lookUp() async {
@@ -193,9 +106,18 @@ struct HomeAddressField: View {
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }
         do {
-            let found = try await PlaceLookup.addresses(text, near: near)
+            async let addresses = PlaceLookup.addresses(text, near: near)
+            async let cities = PlaceLookup.cities(text)
+            let places = (try? await cities) ?? []
+            let found = try await addresses
+            let cityAddresses = places.map { option in
+                let parts = option.label.components(separatedBy: ", ")
+                return HomeAddress(label: option.label, city: parts.first, country: parts.dropFirst().first,
+                                   latitude: option.point.latitude, longitude: option.point.longitude, source: "search")
+            }
             guard !Task.isCancelled else { return }
-            results = found
+            let known = Set(cityAddresses.map(\.label))
+            results = cityAddresses + found.filter { !known.contains($0.label) }
             status = .idle
         } catch {
             guard !Task.isCancelled else { return }

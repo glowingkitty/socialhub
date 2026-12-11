@@ -66,6 +66,7 @@ enum ShellOverlay: Equatable {
 @MainActor
 @Observable
 final class AppModel: DemoStateHolder {
+    @ObservationIgnored var outgoingMessageAnimations: [String: Date] = [:]
     let repository: SocialRepository
     var fixtures: DemoFixtures { repository.fixtures }
 

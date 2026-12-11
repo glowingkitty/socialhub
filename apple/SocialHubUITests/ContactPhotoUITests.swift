@@ -65,11 +65,6 @@ final class ContactPhotoUITests: SocialHubUITestCase {
         waitFor(name)
         name.tap()
         typeText(into: name, "Robin Example\n")
-        let cities = app.textFields["home-cities"]
-        waitFor(cities)
-        cities.tap()
-        typeText(into: cities, "Berlin\n")
-        waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove Berlin'")).firstMatch)
         // The fixture photo replaced the "Capture a photo" prompt.
         waitFor(app.buttons["Remove photo"])
 
@@ -95,5 +90,16 @@ final class ContactPhotoUITests: SocialHubUITestCase {
         waitFor(pin)
         XCTAssertEqual(pin.label, "Robin Example")
         waitForValue(pin, "photo")
+    }
+
+    func testContactPhotoCanBeCroppedBeforeSaving() {
+        let app = launch(section: "add_contact", extra: ["-SHNoLocation", "-SHTestContactCrop"])
+        waitFor(app.buttons["manual-entry"])
+        app.buttons["manual-entry"].tap()
+        let crop = app.descendants(matching: .any)["profile-crop-editor-picture"].firstMatch
+        waitFor(crop)
+        snapshot(app, "\(device)-light-contact-crop")
+        app.buttons["contact-crop-save"].tap()
+        waitFor(app.buttons["Remove photo"])
     }
 }

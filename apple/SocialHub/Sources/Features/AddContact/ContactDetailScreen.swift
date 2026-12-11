@@ -24,6 +24,7 @@ struct ContactDetailScreen: View {
     let contactId: String
 
     @State private var tab: ProfileTab = .aboutMe
+    @State private var choosingPhoto = false
     @State private var menuOpen = false
     @State private var metRequest = 0
     @State private var pendingMet = false
@@ -39,6 +40,10 @@ struct ContactDetailScreen: View {
                 missing(top: inPane ? 20 : 70)
             }
         }
+        .modifier(ImageCropUpload(choosing: $choosingPhoto) { photo in
+            guard let contact = model.savedContact(contactId) else { return }
+            try await model.saveContactMedia(contact, kind: .picture, photo: photo)
+        })
         .background(theme.page)
         .holdsShellControls(when: menuOpen)
         .animation(Motion.small(reduced: reduced), value: menuOpen)
@@ -103,8 +108,11 @@ struct ContactDetailScreen: View {
                                  lives: lives, metAt: metAt, topOffset: topOffset, wide: wide,
                                  onMetAt: showMetHere,
                                  backgroundContactPhotoId: contact.backgroundId,
-                                 onEditPicture: { origin in model.contactMedia = .init(contactId: contact.id, kind: .picture, origin: origin) },
-                                 onEditBackground: { model.contactMedia = .init(contactId: contact.id, kind: .background) }) {
+                                 onEditPicture: { origin in
+                                     if contact.photoId == nil { choosingPhoto = true }
+                                     else { model.contactMedia = .init(contactId: contact.id, kind: .picture, origin: origin) }
+                                 },
+                                 onEditBackground: { model.contactMedia = .init(contactId: contact.id, kind: .background) }, badges: true) {
             actions(contact, name: name)
         }
     }

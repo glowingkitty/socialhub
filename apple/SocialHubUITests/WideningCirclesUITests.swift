@@ -3,9 +3,9 @@
 // real mutual connections, the About me messenger circles (what you add gets a lock), and the bars
 // coming back 2.5 s after scrolling stops. Named screenshots match the web reference states
 // (frontend/scripts/apple-reference.mjs): person-met-actions, person-not-met-follow,
-// person-mutual-tab, person-private-messengers, people-bars-idle-restored.
+// person-mutual-tab, person-private-messengers, people-bars-top-restored.
 //
-// Web counterparts: frontend/tests/flows/widening-circles.spec.ts, frontend/tests/flows/bars-idle.spec.ts,
+// Web counterparts: frontend/tests/flows/widening-circles.spec.ts, frontend/tests/flows/bars-top.spec.ts,
 // frontend/src/lib/components/ProfileHeader.tsx, frontend/src/lib/components/PrivateMessengers.tsx,
 // frontend/src/lib/mutual.ts, frontend/src/lib/scroll-idle.ts
 //
@@ -150,30 +150,22 @@ final class WideningCirclesUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'person-contact:'")).firstMatch.exists)
     }
 
-    func testBarsComeBackAfterScrollingStops() {
-        // UI tests keep hidden bars hidden unless they ask for the idle restore.
-        let app = launch(extra: ["-SHChromeIdleMs", "2500"])
+    func testBarsReturnOnlyAtTheTop() {
+        let app = launch()
         let list = app.scrollViews["people-list"]
-        let tabs = app.buttons["tab-people"]
-        waitFor(tabs)
-        let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
-        start.press(forDuration: 0.06, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)),
+        let tab = app.buttons["tab-people"]
+        waitFor(tab)
+        let point = list.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
+        point.press(forDuration: 0.06, thenDragTo: point.withOffset(CGVector(dx: 0, dy: -160)),
                     withVelocity: .slow, thenHoldForDuration: 0.1)
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: tabs)
-        waitForExpectations(timeout: 3)
-        // Still hidden shortly after scrolling stopped …
-        Thread.sleep(forTimeInterval: 1.2)
-        XCTAssertFalse(tabs.exists)
-        // … and back after 2.5 s without movement (Reduce Motion: a crossfade).
-        XCTAssertTrue(tabs.waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["open-menu"].exists)
-        snapshot(app, "\(device)-light-people-bars-idle-restored")
-
-        // The next scroll hides them again.
-        start.press(forDuration: 0.06, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)),
+        XCTAssertTrue(tab.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(tab.waitForExistence(timeout: 3), "Pausing does not restore the bars")
+        point.press(forDuration: 0.06, thenDragTo: point.withOffset(CGVector(dx: 0, dy: 45)),
                     withVelocity: .slow, thenHoldForDuration: 0.1)
-        expectation(for: gone, evaluatedWith: app.buttons["tab-people"])
-        waitForExpectations(timeout: 3)
+        XCTAssertFalse(tab.exists, "Scrolling partway up does not restore the bars")
+        list.swipeDown(velocity: .fast)
+        waitFor(tab)
+        waitFor(app.buttons["open-menu"])
+        snapshot(app, "\(device)-light-people-bars-top-restored")
     }
 }

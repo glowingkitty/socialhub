@@ -15,7 +15,7 @@
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx, ProfilePage.css,
 // frontend/src/lib/components/ProfileHeader.tsx, frontend/src/lib/circle-order.ts (relationOf),
-// frontend/src/lib/mutual.ts, frontend/src/lib/scroll-idle.ts (controls come back),
+// frontend/src/lib/mutual.ts, frontend/src/lib/components/ViewControls.tsx,
 // frontend/src/lib/request-chats.ts (requestChatFor). No re-upload prompt for pictures saved before
 // the three sizes (owner correction, 5 Dec 2026): the core fills in the sizes silently.
 // Guests use this same page for their own profile (private name, person glyph, Posts with the
@@ -55,9 +55,6 @@ struct ProfilePage: View {
     @State private var externalBackground: ProfileBackground?
     @State private var filterOpen = false
     @State private var controlsCollapsed = false
-    /// Controls collapsed here (not by the shell) reopen once scrolling stops, like the bars.
-    @State private var controlsIdle = ScrollIdleTimer()
-    @Environment(\.scrollActivity) private var shellScrollActivity
     @State private var postsAtLocation: PostsModal?
     @State private var menuOpen = false
     @State private var sheet: ProfilePageSheet?
@@ -189,8 +186,14 @@ struct ProfilePage: View {
                             .frame(width: contentWidth)
                             .padding(.bottom, 12)
                     }
-                    if guestPerson(person) { guestCard(person).frame(width: contentWidth) }
-                    if otherPerson(person) { safetyRow(person).padding(.bottom, 12) }
+                    if guestPerson(person) {
+                        VStack(spacing: 12) {
+                            Text("About me").font(.lexend(17, .semibold)).accessibilityAddTraits(.isHeader)
+                            guestCard(person)
+                            safetyRow(person)
+                        }
+                        .frame(width: contentWidth)
+                    }
                     // A guest has no posts, events or about me: no tabs (web `hidden={guestPerson}`).
                     if !guestPerson(person) {
                         ProfileTabBar(tabs: tabs, selected: tab, width: contentWidth, wide: wide) { next in
@@ -225,6 +228,7 @@ struct ProfilePage: View {
                             .environment(\.postListScope, listScope)
                             .frame(width: tabContentWidth)
                             .animation(reduced ? nil : Motion.small, value: views.postsGrid)
+                        if tab == .aboutMe && otherPerson(person) { safetyRow(person).padding(.vertical, 12) }
                     }
                 }
                 .padding(.bottom, scrollBottom)
@@ -238,14 +242,7 @@ struct ProfilePage: View {
                 guard case .post(let id) = PostViewerFlow.landing(exit, shownIDs: [], hasMore: false, paged: false) else { return }
                 reader.scrollTo(id, anchor: .center)
             })
-            .collapsesViewOptions(onCollapse: collapseControls)
-            .environment(\.scrollActivity, {
-                shellScrollActivity?()
-                controlsIdle.touch()
-            })
-            .onChange(of: controlsCollapsed) { _, collapsed in
-                if collapsed { controlsIdle.arm { controlsCollapsed = false } } else { controlsIdle.cancel() }
-            }
+            .collapsesViewOptions(onCollapse: collapseControls, onTop: { controlsCollapsed = false })
             .scrollIndicators(.hidden)
             .accessibilityIdentifier(own ? "own-profile" : "person-profile")
             .onChange(of: tab) { _, _ in

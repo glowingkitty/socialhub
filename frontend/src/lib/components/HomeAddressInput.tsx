@@ -137,7 +137,7 @@ export default function HomeAddressInput({ value, onChange, near, hint, allowCit
               Address search isn't available. Type the address and press Enter.
             </p>
           ) : null}
-          {typed && !results.length && status !== "searching" ? (
+          {allowCity && typed && !results.length && status !== "searching" ? (
             <button type="button" className="home-address-cancel" onClick={() => choose({ label: typed, source: "typed" })}>Use typed address</button>
           ) : null}
           {editing ? (

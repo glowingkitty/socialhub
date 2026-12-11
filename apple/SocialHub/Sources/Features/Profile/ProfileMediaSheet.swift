@@ -318,7 +318,7 @@ struct ProfilePictureSlotView: View {
                     .accessibilityIdentifier("profile-media-cancel-\(kind.rawValue)")
             } else {
                 PhotosPicker(selection: $item, matching: .images) {
-                    SlotButton(title: ProfileMediaKind.pictureChooseLabel(state), primary: state == .empty)
+                    SlotButton(title: ProfileMediaKind.pictureChooseLabel(state), primary: state == .empty, upload: true)
                 }
                 .buttonStyle(.pressable)
                 .disabled(state.busy)
@@ -356,9 +356,13 @@ private struct SlotButton: View {
     @Environment(\.theme) private var theme
     let title: String
     var primary = false
+    var upload = false
 
     var body: some View {
-        Text(title)
+        HStack(spacing: 8) {
+            if upload { UploadGlyph() }
+            Text(title)
+        }
             .font(.lexend(14.4, .medium))
             .foregroundStyle(primary ? theme.inverse : theme.ink)
             .lineLimit(1)

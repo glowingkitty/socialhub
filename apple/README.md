@@ -205,6 +205,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- User-testing fixes. `MeetingDateTests` and `ScrollTopTests` cover partial dates and menu
+  restoration. `PeopleUITests` captures the compact grid, `WideningCirclesUITests` captures the
+  restored controls, `GroupProfilesUITests` captures safety actions in About me, and
+  `ContactPhotoUITests` and `ContactProfileUITests` capture crop and date precision.
+  Apple reference state names match the web runner.
+
+
 - Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
   and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
   The simulator tests measure app memory and scroll deceleration and capture the matching
@@ -3377,6 +3384,13 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- User-testing fixes. Compared the web references for People density, profile safety, contact crop
+  and meeting dates to the corresponding SwiftUI views. Allowed differences are the system photo
+  and exact date/time pickers, MapKit address suggestions and maps, and send haptics.
+  The date precision dropdown uses an inline SwiftUI disclosure. Native rendered parity and
+  the new UI test results remain open until the Apple build and simulator checks are available.
+
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.

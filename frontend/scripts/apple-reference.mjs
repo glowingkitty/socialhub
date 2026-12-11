@@ -79,6 +79,11 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "people-bars-top-restored", hash: "people", fresh: true, devices: ["iphone", "ipad"],
+    steps: [{ wheel: ".people-grid .profile-card", deltaY: 220, waitFor: ".app-shell[data-chrome-hidden]" },
+      { top: ".app-shell", waitFor: ".app-shell:not([data-chrome-hidden])" }],
+    measure: [...shell, ".people-grid"] },
+
   { id: "people-compact", hash: "people", fresh: true, devices: composerDevices,
     steps: [{ pinch: ".people-grid .profile-card", waitFor: '[data-people-density="compact"]' }],
     measure: [".people-grid", ".profile-card", ".profile-card .identity strong"] },
@@ -1215,7 +1220,7 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.followLink ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               // Open the link a field shows in this tab (share links: the key rides in the fragment).
               else if (step.followLink) {
@@ -1223,6 +1228,11 @@ async function main() {
                 for (const [key, value] of new URL(page.url()).searchParams) next.searchParams.set(key, value);
                 await page.evaluate(() => sessionStorage.setItem("apple-reference-keep-storage", "1"));
                 await page.goto(next.href);
+              }
+              else if (step.top) await page.evaluate(() => window.scrollTo(0, 0));
+              else if (step.wheel) {
+                await target.hover();
+                await page.mouse.wheel(0, step.deltaY);
               }
               else if (step.pinch) await target.dispatchEvent("wheel", { ctrlKey: true, deltaY: 60, bubbles: true, cancelable: true });
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
