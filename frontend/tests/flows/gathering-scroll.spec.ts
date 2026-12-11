@@ -1,0 +1,69 @@
+import { expect, test } from "@playwright/test";
+
+const count = 500;
+const baseline = process.env.SH_GATHERING_BASELINE === "1";
+// Fixed-size synthetic tiles keep network and provider availability out of the comparison.
+const tile = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#dce8d9"/><path d="M0 80L256 160M64 0L180 256" stroke="white" stroke-width="8"/></svg>';
+
+for (const section of ["events", "spaces"]) {
+  test(`${section} 500-card scroll`, async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors: string[] = [];
+    page.on("crash", () => errors.push("Page crashed"));
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route(/tile\.openstreetmap\.org|\/public\/map-images\//, (route) =>
+      route.fulfill({ contentType: "image/svg+xml", body: tile }));
+    await page.goto("/people");
+    await page.evaluate(async ({ count, section }) => {
+      const modulePath = "/src/lib/demo.ts";
+      const { demo, saveDemo } = await import(modulePath);
+      demo[section] = Array.from({ length: count }, (_, index) => ({
+        ...demo[section][0],
+        id: `scroll-fixture-${index}`, title: `Gathering ${index}`, image: "", cover: undefined,
+        live: true, audience: "public", attendees: [], visitors: [], address: "Example street",
+        latitude: 52.51 + (index % 25) * 0.003, longitude: 13.38 + Math.floor(index / 25) * 0.003,
+      }));
+      saveDemo();
+    }, { count, section });
+    await page.goto(`/${section}`);
+    const cards = page.locator("button.gathering");
+    await expect(cards).toHaveCount(count);
+    await expect(page.locator(".section-map-wrap .leaflet-container")).toHaveCount(1);
+
+    const cdp = await page.context().newCDPSession(page);
+    const heapBefore = await cdp.send("Runtime.getHeapUsage");
+    const result = await cards.first().evaluate(async (card) => {
+      let owner: HTMLElement | null = card.parentElement;
+      while (owner && !["auto", "scroll"].includes(getComputedStyle(owner).overflowY)) owner = owner.parentElement;
+      const scroller = owner ?? document.scrollingElement!;
+      const end = scroller.scrollHeight - scroller.clientHeight;
+      const frameMs: number[] = [];
+      let previous = await new Promise<number>(requestAnimationFrame);
+      const start = previous;
+      while (previous - start < 4_000) {
+        scroller.scrollTop = end * Math.min((previous - start + 16) / 4_000, 1);
+        const now = await new Promise<number>(requestAnimationFrame);
+        frameMs.push(now - previous);
+        previous = now;
+      }
+      frameMs.sort((a, b) => a - b);
+      return {
+        scrollPx: scroller.scrollTop, totalPx: end,
+        frames: frameMs.length, p95FrameMs: frameMs[Math.floor(frameMs.length * 0.95)],
+        slowFrames: frameMs.filter((ms) => ms > 32).length,
+        cardImages: document.querySelectorAll(".gathering .image-wrap img").length,
+        cardMaps: document.querySelectorAll(".gathering .map-preview, .gathering .leaflet-container").length,
+      };
+    });
+    const heapAfter = await cdp.send("Runtime.getHeapUsage");
+    const dom = await cdp.send("Memory.getDOMCounters");
+    console.log(JSON.stringify({ section, baseline, heapBefore, heapAfter, dom, ...result }));
+    expect(result.scrollPx).toBeGreaterThan(result.totalPx * 0.95);
+    expect(errors).toEqual([]);
+    if (!baseline) {
+      expect(result.cardMaps).toBe(0);
+      expect(result.cardImages).toBe(count);
+    }
+    await expect(cards.last()).toBeAttached();
+  });
+}
