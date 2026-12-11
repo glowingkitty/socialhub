@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { openSettings } from '../settings';
 import { openLatestOwnPost, ownPostOnProfile } from '../latest-own-post';
 
+import { svgFile } from '../fixtures/document-attachments.mjs';
+
 async function picture(page: Page, name: string, width: number, height: number, orientation?: number) {
   const mimeType = name.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
   const bytes = await page.evaluate(({ width, height, mimeType }) => {
@@ -211,4 +213,26 @@ test('unsupported and oversized files, drag and drop, paste, removal and quota r
   await expect(pinOn(page).locator('[data-latest-thumb] img')).toBeVisible();
   await pinOn(page).click();
   await expect(page.getByRole('dialog', { name: 'Fullscreen post media' })).toBeVisible();
+});
+
+
+test('SVG post attachment is stripped and rasterized before preview and publish', async ({ page }) => {
+  const unexpected: string[] = [];
+  await page.route('https://invalid.example/**', (route) => {
+    unexpected.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('/#posts');
+  const composer = composerOn(page);
+  await inputOn(page).setInputFiles(svgFile);
+  const draft = composer.getByAltText('Photo preview');
+  await expect(draft).toBeVisible();
+  expect(await draft.evaluate(async (img: HTMLImageElement) => (await fetch(img.src)).headers.get('content-type'))).toMatch(/^image\/(?:png|webp)$/);
+  await composer.getByRole('textbox').fill('A rasterized SVG sign');
+  await postButton(page).click();
+  await expect(pinOn(page)).toContainText('A rasterized SVG sign');
+  const preview = pinOn(page).locator('[data-latest-thumb] img');
+  await expect(preview).toBeVisible();
+  expect(await preview.evaluate(async (img: HTMLImageElement) => (await fetch(img.src)).headers.get('content-type'))).toMatch(/^image\/(?:png|webp)$/);
+  expect(unexpected).toHaveLength(0);
 });
