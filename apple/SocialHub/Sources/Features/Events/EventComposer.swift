@@ -68,19 +68,19 @@ struct EventComposer: View {
                     .tint(theme.accent).accessibilityLabel("Creation progress")
             }
             if editing || step == 0 {
-            ItemTextField(label: "Event name", identifier: "event-title", text: $title)
-            if !editing && !dismissed && !similar.isEmpty { similarField }
-            ItemTextField(label: "Description", identifier: "event-description", text: $text, limit: 4000, multiline: true)
-            if !parentOptions.isEmpty || !parentEventId.isEmpty { conferencePicker }
-            when
+                ItemTextField(label: "Event name", identifier: "event-title", text: $title)
+                if !editing && !dismissed && !similar.isEmpty { similarField }
+                ItemTextField(label: "Description", identifier: "event-description", text: $text, limit: 4000, multiline: true)
+                if !parentOptions.isEmpty || !parentEventId.isEmpty { conferencePicker }
+                when
             }
             if editing || step == 1 {
-            ItemMediaField(label: "Add a cover photo or video", max: 1, entries: $media, busy: $busy)
-            where_
-            ItemCheck(label: ItemCopy.externalCheck, checked: external, identifier: "event-external") { external.toggle() }
-            if external {
-                ItemTextField(label: "Link to the event page", identifier: "event-external-url", text: $externalUrl, limit: 2000, url: true)
-                ItemHint(text: ItemCopy.externalHint)
+                ItemMediaField(label: "Add a cover photo or video", max: 1, entries: $media, busy: $busy)
+                where_
+                ItemCheck(label: ItemCopy.externalCheck, checked: external, identifier: "event-external") { external.toggle() }
+                if external {
+                    ItemTextField(label: "Link to the event page", identifier: "event-external-url", text: $externalUrl, limit: 2000, url: true)
+                    ItemHint(text: ItemCopy.externalHint)
             }
             TagEditor(draft: $tagDraft, title: title, description: text)
             }

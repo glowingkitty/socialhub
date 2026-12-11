@@ -71,31 +71,31 @@ struct ProjectComposer: View {
                     .tint(theme.accent).accessibilityLabel("Creation progress")
             }
             if editing || step == 0 {
-            ItemTextField(label: "Project name", identifier: "project-title", text: $title)
-            ItemTextField(label: "Description", identifier: "project-description", text: $text, limit: 4000, multiline: true)
-            ItemCheck(label: "Date and time (optional)", checked: hasDate, identifier: "project-has-date") { hasDate.toggle() }
-            if hasDate {
-                ItemField(label: "Date and time", identifier: "project-date") {
-                    DatePicker("Date and time", selection: $start).labelsHidden().datePickerStyle(.compact)
-                }
+                ItemTextField(label: "Project name", identifier: "project-title", text: $title)
+                ItemTextField(label: "Description", identifier: "project-description", text: $text, limit: 4000, multiline: true)
+                ItemCheck(label: "Date and time (optional)", checked: hasDate, identifier: "project-has-date") { hasDate.toggle() }
+                if hasDate {
+                    ItemField(label: "Date and time", identifier: "project-date") {
+                        DatePicker("Date and time", selection: $start).labelsHidden().datePickerStyle(.compact)
+                    }
             }
             ItemTextField(label: "Place (optional)", identifier: "project-location", text: $place, limit: 300)
             }
             if editing || step == 1 {
-            ItemMediaField(label: "Add photos or videos", max: min(10, PostMediaLimits.maxImages), entries: $media, busy: $busy)
-            linksField
-            TagEditor(draft: $tagDraft, title: title, description: text)
+                ItemMediaField(label: "Add photos or videos", max: min(10, PostMediaLimits.maxImages), entries: $media, busy: $busy)
+                linksField
+                TagEditor(draft: $tagDraft, title: title, description: text)
             }
             if editing || step == 2 {
-            VStack(alignment: .leading, spacing: 6) {
-                ItemLegend(text: "Who can see it")
-                ForEach(ItemCopy.projectAudiences, id: \.audience) { option in
-                    ItemRadio(label: option.label, hint: option.hint, audience: AudienceKind(item: option.audience),
-                          selected: audience == option.audience,
-                              enabled: !editing || audience == option.audience,
-                              identifier: "audience-\(option.audience.rawValue)") { audience = option.audience }
+                VStack(alignment: .leading, spacing: 6) {
+                    ItemLegend(text: "Who can see it")
+                    ForEach(ItemCopy.projectAudiences, id: \.audience) { option in
+                        ItemRadio(label: option.label, hint: option.hint, audience: AudienceKind(item: option.audience),
+                              selected: audience == option.audience,
+                                  enabled: !editing || audience == option.audience,
+                                  identifier: "audience-\(option.audience.rawValue)") { audience = option.audience }
+                    }
                 }
-            }
             }
             if let stage, stage != .done, stage != .preparing {
                 Text(ItemCopy.progress(stage, project: true)).font(.lexend(14.4)).foregroundStyle(theme.ink)
