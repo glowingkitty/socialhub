@@ -691,3 +691,31 @@ fn public_edit_that_changes_meaning_keeps_the_published_version() {
     assert_eq!(visible["payload"]["text"], "Tea on Saturday!");
     assert_eq!(visible["header"]["revision"], 1);
 }
+
+#[test]
+fn post_edit_history_opens_signed_revisions_for_their_original_audience() {
+    let s = system();
+    let (mut alice, mut bob, _, _) = circle(&s);
+    let mut stranger = s.user("stranger", true);
+    let post = id(&alice.post("Meet for tea.", "met", None).unwrap());
+    alice.edit_post(&post, &json!({"text":"Meet for tea!"})).unwrap();
+    alice.edit_post(&post, &json!({"text":"Meet for coffee."})).unwrap();
+
+    let versions = bob.post_edit_history(&post).unwrap();
+    assert_eq!(versions["versions"][0]["text"], "Meet for tea!");
+    assert_eq!(versions["versions"][0]["revision"], 1);
+    assert_eq!(versions["versions"][1]["text"], "Meet for tea.");
+    fail(stranger.post_edit_history(&post), "404");
+
+    alice.change_post_audience(&post, "public").unwrap();
+    assert_eq!(stranger.post_edit_history(&post).unwrap()["versions"], json!([]));
+    alice.edit_post(&post, &json!({"text":"Meet for coffee!"})).unwrap();
+    let history = stranger.post_edit_history(&post).unwrap();
+    assert_eq!(history["versions"].as_array().unwrap().len(), 1);
+    assert_eq!(history["versions"][0]["text"], "Meet for coffee.");
+    assert_eq!(bob.post_edit_history(&post).unwrap()["versions"].as_array().unwrap().len(), 3);
+
+    alice.delete_post(&post).unwrap();
+    fail(bob.post_edit_history(&post), "404");
+    assert_eq!(s.count(&format!("SELECT count(*) FROM post_edit_history WHERE post_id='{post}'")), 0);
+}

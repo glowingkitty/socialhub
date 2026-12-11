@@ -14,4 +14,11 @@ export default async function steps(page, { caption, checkpoint }) {
     caption(message);
     await checkpoint(variant.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()));
   }
+  await page.goto(new URL("/dev/preview/PostCard?chrome=0&variant=previousVersions", page.url()).href);
+  await page.getByRole("button", { name: "Post options" }).click();
+  await page.getByRole("menuitem", { name: "Edit history" }).click();
+  const history = page.getByRole("dialog", { name: "Edit history" });
+  await expect(history.getByRole("listitem")).toHaveCount(2);
+  caption("A reader opens the two previous versions from the post menu.");
+  await checkpoint("history");
 }

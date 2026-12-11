@@ -29,6 +29,7 @@ import PostMediaViewer from "./PostMediaViewer";
 import { animateLike } from "./like-motion";
 import ActionsMenu from "./ActionsMenu";
 import PostEditDialog from "./PostEditDialog";
+import PostEditHistory from "./PostEditHistory";
 import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
 import CrosspostStatus, { CrosspostLinks } from "./CrosspostStatus";
 import { crosspostResults } from "#lib/crosspost";
@@ -85,7 +86,7 @@ export default function PostCard(props: Props) {
   const count = useRef<HTMLSpanElement>(null);
   const [liking, setLiking] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
-  const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines" | "audience" | "stop" | "edit">("");
+  const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines" | "audience" | "stop" | "edit" | "history">("");
   const [answering, setAnswering] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const shared = !!props.sharedLink;
@@ -108,6 +109,8 @@ export default function PostCard(props: Props) {
   // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
   const dummy = !!props.dummy || !!post.dummy;
   const canManage = !shared && !props.guestPublic && !dummy && !!(own ? posts.remove : posts.report);
+  const canReadHistory = !shared && !dummy && !!post.editedAt && !!posts.editHistory &&
+    (!post.status || post.status === "published");
   const shareable = !dummy && (!post.status || post.status === "published");
   async function setProfilePin() {
     try {
@@ -287,7 +290,7 @@ export default function PostCard(props: Props) {
             </button>
           ) : null}
           {dummy ? <DummyLabel /> : null}
-          {canManage ? (
+          {canManage || canReadHistory ? (
             <button type="button" className="post-options" aria-label="Post options" aria-haspopup="menu" aria-expanded={!!menu}
               data-post-action="options" data-component="PostCard"
               onClick={(event) => {
@@ -449,8 +452,9 @@ export default function PostCard(props: Props) {
       </article>
       {menu ? (
         <ActionsMenu label="Post options" anchor={menu} opener={menu.opener} onClose={() => setMenu(null)}
-          actions={own
-            ? [
+          actions={[
+            ...(canReadHistory ? [{ id: "history", label: "Edit history", run: () => setDialog("history") }] : []),
+            ...(own && canManage ? [
               ...(posts.edit ? [{ id: "edit", label: "Edit post", run: () => setDialog("edit") }] : []),
               ...(posts.setProfilePin && shareable ? [{ id: "profile-pin",
                 label: post.profilePinnedAt ? "Unpin from profile" : "Pin to profile", run: () => void setProfilePin() }] : []),
@@ -461,10 +465,14 @@ export default function PostCard(props: Props) {
               ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: "Stop sharing link", run: () => setDialog("stop") }] : []),
               { id: "delete", label: "Delete post", danger: true, run: () => setDialog("delete") },
             ]
-            : [{ id: "report", label: "Report post", danger: true, run: () => setDialog("report") }]} />
+            : canManage ? [{ id: "report", label: "Report post", danger: true, run: () => setDialog("report") }] : []),
+          ]} />
       ) : null}
       {dialog === "report" && <PostReport post={post} authorName={postAuthorName(author, post, shared, own)}
         onClose={() => setDialog("")} />}
+      {dialog === "history" && posts.editHistory && (
+        <PostEditHistory post={post} getHistory={posts.editHistory} onClose={() => setDialog("")} />
+      )}
       {dialog === "edit" && posts.edit ? (
         <PostEditDialog post={post} onClose={() => setDialog("")}
           onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined}

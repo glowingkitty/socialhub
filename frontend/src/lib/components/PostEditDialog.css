@@ -13,3 +13,25 @@
   border-radius: 14px;
   background: var(--accent-soft, var(--surface-soft));
 }
+
+.post-edit-history ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.75rem;
+}
+.post-edit-history li {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+.post-edit-history time,
+.post-edit-history-place {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.post-edit-history li p {
+  margin: 0.35rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

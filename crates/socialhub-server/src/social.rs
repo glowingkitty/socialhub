@@ -318,6 +318,7 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{id}/audience", put(post_audience))
         .route("/posts/{id}/profile-pin", put(profile_pin))
         .route("/people/{id}/posts", get(author_posts))
+        .route("/posts/{id}/edit-history", get(post_edit_history))
         .route("/posts/{id}/replies", get(replies))
         .route("/feed", get(feed))
 }
@@ -1754,6 +1755,67 @@ async fn post_get(
     Ok(Json(
         projection(&mut c, &p, &a.id, p.parent_id.is_some(), false, None).await?,
     ))
+}
+/// Readers must be able to open the current post and the audience of each archived version.
+async fn post_edit_history(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut tx = s.pool.begin().await?;
+    let p: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR SHARE")
+        .bind(&id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    if p.kind != "post"
+        || p.parent_id.is_some()
+        || !published(&p)
+        || !body(&mut tx, &p, &a.id).await?
+        || hidden(&mut tx, &a.id, &id).await?
+    {
+        return Err(ApiError::unavailable());
+    }
+    let author = account(&mut tx, &p.author_id, false).await?;
+    let rows: Vec<(i32, chrono::DateTime<chrono::Utc>, Value)> = sqlx::query_as(
+        "SELECT revision,version_at,record FROM post_edit_history WHERE post_id=$1 ORDER BY revision DESC",
+    )
+    .bind(&id)
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut permissions = HashMap::new();
+    let mut versions = Vec::new();
+    for (revision, at, mut record) in rows {
+        let header = &record["header"];
+        if p.author_id != a.id && header["visibility"] != "public" {
+            let Some(epoch_id) = header["epoch_id"].as_str() else {
+                continue;
+            };
+            let allowed = match permissions.get(epoch_id) {
+                Some(allowed) => *allowed,
+                None => {
+                    let allowed = match epoch(&mut tx, epoch_id).await? {
+                        Some(epoch) => eligible(&mut tx, &epoch, &a.id).await?,
+                        None => false,
+                    };
+                    permissions.insert(epoch_id.to_owned(), allowed);
+                    allowed
+                }
+            };
+            if !allowed {
+                continue;
+            }
+        }
+        record["id"] = json!(id);
+        record["revision"] = json!(revision);
+        record["created_at"] = json!(timestamp(at));
+        record["author"] = public(&author);
+        versions.push(record);
+    }
+    tx.commit().await?;
+    Ok(Json(json!({"versions":versions})))
 }
 async fn replies(
     State(s): State<AppState>,

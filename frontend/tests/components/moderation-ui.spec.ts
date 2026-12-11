@@ -99,6 +99,19 @@ test('edit dialog explains edit cutoffs and changes in meaning', async ({ page }
   }
 });
 
+test('edit history shows prior versions to a reader in newest-first order', async ({ page }) => {
+  await preview(page, 'PostCard', 'previousVersions');
+  await page.getByRole('button', { name: 'Post options' }).click();
+  await page.getByRole('menuitem', { name: 'Edit history' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit history' });
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await expect(dialog.getByRole('listitem').first()).toContainText('Meet for tea on Saturday around noon.');
+  await expect(dialog.getByRole('listitem').first()).toContainText('Kiez Café');
+  await expect(dialog.getByRole('listitem').last()).toContainText('Meet for tea on Saturday.');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test('post card: edited mark with the edit time, and the paid partnership label', async ({ page }) => {
   await preview(page, 'PostCard', 'editedPaid');
   const card = page.locator('article.post-card');
