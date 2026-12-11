@@ -5,7 +5,14 @@ import SwiftUI
 import SocialHubKit
 
 struct SharedPostLink {
-    private static let origin = URL(string: "https://socialhub-ui-demo.vercel.app")!
+    private static var origin: URL {
+        URL(string: DataMode.live ? ShareLinks.liveOrigin : ShareLinks.demoOrigin)!
+    }
+
+    private static func recognizes(_ url: URL) -> Bool {
+        guard url.user == nil, url.password == nil, let host = url.host, ShareLinks.hosts.contains(host) else { return false }
+        return url.scheme == "https" || (url.scheme == "http" && ["localhost", "127.0.0.1"].contains(host))
+    }
 
     static func url(for postID: String) -> URL {
         origin.appending(path: "p", directoryHint: .isDirectory).appending(component: postID, directoryHint: .notDirectory)
@@ -19,7 +26,7 @@ struct SharedPostLink {
     }
 
     static func gathering(from url: URL) -> (kind: String, id: String)? {
-        guard url.scheme == origin.scheme, url.host == origin.host,
+        guard recognizes(url), ["", "/"].contains(url.path),
               let panel = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "panel" })?.value
         else { return nil }
         let parts = panel.split(separator: ":", maxSplits: 1).map(String.init)
@@ -36,7 +43,7 @@ struct SharedPostLink {
 
     static func postID(from url: URL) -> String? {
         let components = url.pathComponents
-        guard url.scheme == "https", url.host == origin.host, components.count == 3,
+        guard recognizes(url), components.count == 3,
               components[1] == "p", !components[2].isEmpty else { return nil }
         return components[2]
     }

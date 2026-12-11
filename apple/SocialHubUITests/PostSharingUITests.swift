@@ -338,7 +338,7 @@ final class PostSharingUITests: SocialHubUITestCase {
         waitFor(element(app, "public-crosspost-links"))
         snapshot(app, "\(device)-light-guest-public-heading")
         app.buttons["toggle-grid"].tap()
-        waitFor(app.buttons.matching(NSPredicate(format: "identifier CONTAINS %@", "guest-1")).firstMatch)
+        waitFor(app.buttons["post-tile-guest-1"])
         app.buttons["toggle-grid"].tap()
         app.buttons["post-location-guest-1"].tap()
         let pin = app.buttons["map-pin-guest-1"]
