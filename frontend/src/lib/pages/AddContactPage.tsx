@@ -23,7 +23,7 @@ import { populationPeople } from "#lib/population-state";
 import { demoSettings } from "#lib/demo-settings";
 import { classifyContactInput } from "#lib/contact-input";
 import { parseContactLink, platformInfo, sameAccount, typedAccount, type ParsedContactLink, type TypedPlatform } from "#lib/contact-links";
-import { cameraMessages, cameraProblem, loadQrDecoder, openRearCamera, scanVideo, type CameraProblem } from "#lib/qr-scanner";
+import { cameraProblem, loadQrDecoder, openRearCamera, scanVideo, type CameraProblem } from "#lib/qr-scanner";
 import {
   demo,
   saveDemo,
@@ -37,7 +37,7 @@ import { socialHubPerson } from "#lib/contact-input";
 import { formPlatforms } from "#lib/components/ContactForm";
 import type { AccountSource, LinkedAccount, Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
-import { t } from "#lib/i18n";
+import { t, type MessageKey } from "#lib/i18n";
 
 /** A message with line breaks ("\n") as text lines separated by <br>. */
 function Lines({ text }: { text: string }) {
@@ -111,6 +111,15 @@ function useViewMotion() {
   }, []);
   return { ref, next };
 }
+/** What to show for each camera problem (qr-scanner.ts `cameraProblem`). */
+const CAMERA_TEXT: Record<CameraProblem, MessageKey> = {
+  unsupported: "addContact.cameraUnsupported",
+  insecure: "addContact.cameraInsecure",
+  denied: "addContact.cameraDenied",
+  missing: "addContact.cameraMissing",
+  busy: "addContact.cameraBusy",
+  failed: "addContact.cameraFailed",
+};
 type CameraState = { status: "idle" | "starting" | "live" } | { status: "problem"; problem: CameraProblem | "decoder" };
 
 function toAccount(parsed: ParsedContactLink, via: AccountSource): LinkedAccount {
@@ -698,7 +707,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                           ? t("addContact.decoderFailed")
                           : REAL_BACKEND && !canSearch && !scanPlatform
                             ? t("addContact.cameraUnavailablePhoto")
-                            : cameraMessages[cameraState.problem]
+                            : t(CAMERA_TEXT[cameraState.problem])
                         : t("addContact.cameraOff")}
                   </span>
                   {camera && cameraState.status === "problem" && !["insecure", "unsupported"].includes(cameraState.problem) ? (

@@ -27,7 +27,7 @@ extension AppModel {
         if let target = ContactInvite.messageTarget(contact) {
             ContactLinkOpener.open(target.href)
         } else {
-            notify("No messenger or phone number saved for this contact.")
+            notify(L10n.People.noMessengerForContact)
         }
     }
 
@@ -36,13 +36,13 @@ extension AppModel {
         guard let contact = savedContact(id) else { return }
         if let live = guest.live {
             guard live.isSignedIn else {
-                guest.signupTab = "Sign up"
+                guest.signupTab = "Sign up" // i18n-ignore: tab id
                 guest.signupOpen = true
                 return
             }
             Task {
                 do { sendContactInvite(contact, link: try await live.contactInviteLink(id)) }
-                catch { notify(CoreErrors.message(error, fallback: "Couldn’t create this invite link. Try again.")) }
+                catch { notify(CoreErrors.message(error, fallback: L10n.Invites.linkFailed)) }
             }
         } else {
             sendContactInvite(contact, link: ContactInvite.demoLink)
