@@ -155,10 +155,12 @@ fn public_and_private_images_are_checked_stored_and_shared() {
 }
 
 /// docs/specs/profile-images.md "Sizes": small ≈160, medium ≈640 and large ≈2048 px.
+/// A picture in the current three sizes (docs/specs/profile-images.md "Sizes"): small 160,
+/// medium 1024 (short edge; a 640 one would be backfilled), large 2048 (long edge).
 fn three(bg: [u8; 3], fg: [u8; 3], share: f64) -> [Vec<u8>; 3] {
     [
-        picture(160, 120, bg, fg, share),
-        picture(640, 480, bg, fg, share),
+        picture(213, 160, bg, fg, share),
+        picture(1365, 1024, bg, fg, share),
         picture(2048, 1536, bg, fg, share),
     ]
 }

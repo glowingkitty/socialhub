@@ -27,6 +27,7 @@ import { savedVoiceTranscript } from "../voice-transcripts";
 import { isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
+import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
 import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
@@ -36,7 +37,7 @@ import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureVerification } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
-import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer, ReportCategory } from "./types";
+import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project, SpaceItem } from "../types";
@@ -101,7 +102,12 @@ export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBu
   if (!worker) return Promise.reject(new Error("core_not_started"));
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
-    waiting.set(id, { resolve: resolve as (v: unknown) => void, reject, dispatch });
+    // Signed in on a new device: offer to bring the chat history (docs/specs/chat-history.md).
+    const done = (value: unknown) => {
+      if (NEW_DEVICE_OPS.has(op) && (value as { signed_in?: boolean } | null)?.signed_in) historySetupDue();
+      resolve(value as T);
+    };
+    waiting.set(id, { resolve: done, reject, dispatch });
     worker!.postMessage({ id, op, args, bytes, cancellable: !!(dispatch?.signal || dispatch?.onStart), apiUrl: API_URL, testAccount: TEST_ACCOUNT }, bytes ? [bytes] : []);
   });
 }
@@ -671,7 +677,7 @@ const verification: NonNullable<Backend["verification"]> = {
     return fromCoreVerification(await core<CoreVerification>("verification_status"));
   },
 };
-type FeedPage = { posts: CorePost[]; next_cursor: number | null };
+type FeedPage = { posts: CorePost[]; pinned_posts?: CorePost[]; next_cursor: number | null };
 
 async function publicCatalog<T>(path: string): Promise<T> {
   const response = await fetch(`${API_URL}/public/${path}`);
@@ -780,6 +786,7 @@ function toPost(p: CorePost): Post | null {
     ...(p.crosspost_links?.length ? { crosspostLinks: p.crosspost_links } : {}),
     ...(p.revision ? { revision: p.revision } : {}),
     ...(p.edited_at ? { editedAt: p.edited_at } : {}),
+    ...(p.profile_pinned_at ? { profilePinnedAt: p.profile_pinned_at } : {}),
     ...(p.paid_partnership ? { paidPartnership: true } : {}),
   };
 }
@@ -794,7 +801,6 @@ function dropReported(id: string, parent?: string) {
   }
 }
 /** The category each reported item was reported with (to hide it later with the same answer). */
-const reportedAs = new Map<string, ReportCategory>();
 function registerItemMedia(view: CoreItemView) {
   if (view.media?.length) registerRemoteMedia(view.id, view.media, feedMediaLoader(view.id));
 }
@@ -802,6 +808,7 @@ type SpaceRow = {
   id: string; title: string; category: string; description: string; address: string | null;
   hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
   listing_source?: ListingSource | null; website?: string | null;
+  meeting_places?: { id: string; address: string; city: string | null; latitude: number | null; longitude: number | null }[];
 };
 function toSpace(space: SpaceRow): SpaceItem {
   return {
@@ -812,6 +819,9 @@ function toSpace(space: SpaceRow): SpaceItem {
     interests: fromWire({ ids: space.interests }),
     listingSource: space.listing_source ?? undefined,
     website: space.website ?? undefined,
+    meetingPlaces: space.meeting_places?.map(({ id, address, city, latitude, longitude }) => ({
+      id, address, city: city ?? undefined, latitude: latitude ?? undefined, longitude: longitude ?? undefined,
+    })),
   };
 }
 
@@ -902,7 +912,7 @@ type ChatMessage = {
   sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
   /** Spaces and events named with "@" (core snapshot, snake_case). */
-  mentions?: { kind: "space" | "event"; id: string; name: string; starts_at?: string; area?: string }[] | null;
+  mentions?: { kind: "space" | "event" | "project"; id: string; name: string; starts_at?: string; area?: string }[] | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
@@ -1920,6 +1930,7 @@ const realBackend: Backend = {
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   get privacy() { return privacy; },
   get security() { return security; },
+  get history() { return session.phase === "signed_in" && !session.status?.anonymous ? history : undefined; },
   get appLockPin() { return appLockPin; },
   contacts: {
     async setBackground(id, file) {
@@ -2017,9 +2028,11 @@ const realBackend: Backend = {
       if (comment.authorId === "me" || comment.authorId === session.status?.account?.id) await core("post_delete", { id: comment.id });
       else await core("comment_delete", { post: post.id, id: comment.id });
     },
+    postReportReceipt({ id }) {
+      return core<CoreReportAnswer | null>("post_report_receipt", { id });
+    },
     async reportPost(target, category, hide = false) {
       const answer = await core<CoreReportAnswer>("report", { kind: "post", id: target.id, category, hide });
-      reportedAs.set(target.id, category);
       if (hide) dropReported(target.id, target.parent);
       return answer;
     },
@@ -2027,10 +2040,7 @@ const realBackend: Backend = {
       await core("report_human_review", { id: reportId, note: note ?? "" });
     },
     async hide({ id }) {
-      // Reporting the same version again returns the stored answer (no new check, no strike)
-      // and hides it for this account.
-      // The list drops it when the report sheet closes (PostCard, PostComments).
-      await core("report", { kind: "post", id, category: reportedAs.get(id) ?? "other", hide: true });
+      await core("post_hide", { id });
     },
     async edit(post, changes) {
       const args: Record<string, unknown> = { id: post.id };
@@ -2145,6 +2155,13 @@ const realBackend: Backend = {
       if (authorId && authorId !== "me") rememberIdentityKey(authorId, view.author_key);
       return { post, author: sharedAuthor(view.author, authorId), authorId, sourceId: view.id };
     },
+    async setProfilePin(id, pinned) {
+      const result = await core<{ profile_pinned_at: string | null }>("post_profile_pin", { id, pinned });
+      for (const post of demo.posts) {
+        if (post.id === id) post.profilePinnedAt = result.profile_pinned_at ?? undefined;
+      }
+      return result.profile_pinned_at;
+    },
     async authorPosts(personId) {
       const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
       if (!author) return [];
@@ -2162,7 +2179,8 @@ const realBackend: Backend = {
         });
       }
       const page = await core<FeedPage>("author_page", { id: author, limit: 50 });
-      return page.posts.map(toPost).filter((post): post is Post => !!post);
+      const posts = new Map([...page.posts, ...(page.pinned_posts ?? [])].map((post) => [post.id, post]));
+      return [...posts.values()].map(toPost).filter((post): post is Post => !!post);
     },
   },
   events: {
@@ -2732,6 +2750,62 @@ async function signedOutElsewhere() {
   await wipeDevice();
   location.assign("/?signed-out=elsewhere");
 }
+/** Device-owned chat history through the core (docs/specs/chat-history.md). */
+interface CoreBackupStatus {
+  backup: { size: number; published_at: string; with_media?: boolean; total_bytes?: number; media?: { count: number; bytes: number } } | null;
+  local_at: number | null; has_key: boolean; cloud_on: boolean; limits: { messages: number; media: number };
+}
+const backupStatus = (s: CoreBackupStatus): import("./types").HistoryBackupStatus => ({
+  cloud: s.backup ? { at: Date.parse(s.backup.published_at), bytes: s.backup.total_bytes ?? s.backup.size, media: s.backup.media } : null,
+  cloudOn: s.cloud_on || !!s.backup, localAt: s.local_at ?? null, hasKey: s.has_key, limit: s.limits.messages,
+  withMedia: !!s.backup?.with_media, mediaLimit: s.limits.media,
+});
+type CoreTransfer = { status: string; code?: string; messages?: number };
+function ownTransfer(t: CoreTransfer): import("./types").OwnHistoryTransfer {
+  if (t.status === "requested" || t.status === "approved") return { status: "requested", code: t.code ?? "" };
+  if (t.status === "declined") return { status: "declined", code: t.code ?? "" };
+  if (t.status === "complete" || t.status === "imported") return { status: "complete", messages: t.messages ?? 0 };
+  return { status: t.status === "expired" ? "expired" : "none" };
+}
+const history: import("./types").HistoryBackend = {
+  status: async () => backupStatus(await core<CoreBackupStatus>("chat_backup_status")),
+  recoveryKey: (create) => core<{ key: string; created: boolean }>("chat_backup_key", { create }),
+  async backupFile() {
+    const bytes = await core<ArrayBuffer>("chat_backup_file");
+    return new Blob([bytes], { type: "application/octet-stream" });
+  },
+  async backupSaved() {
+    await core("chat_backup_saved");
+    return history.status();
+  },
+  async cloudUpload(withMedia) {
+    // A browser adds no files of its own (it keeps photo previews only); the backup keeps the
+    // photos and files the apps added.
+    await core("chat_backup_upload", withMedia === undefined ? {} : { with_media: withMedia });
+    return history.status();
+  },
+  async cloudOff() {
+    await core("chat_backup_cloud_off");
+    return history.status();
+  },
+  async restoreFile(file, key) {
+    return (await core<{ restored: number }>("chat_backup_restore", { key: key.trim() }, await file.arrayBuffer())).restored;
+  },
+  async restoreCloud(key) {
+    return (await core<{ restored: number }>("chat_backup_restore_cloud", { key: key.trim() })).restored;
+  },
+  async transferRequests() {
+    const list = await core<{ id: string; platform: string; code: string; created_at: string }[]>("history_transfer_requests");
+    return list.map((r) => ({ id: r.id, platform: r.platform, code: r.code, createdAt: Date.parse(r.created_at) }));
+  },
+  approveTransfer: async (id) => { await core("history_transfer_approve", { id }); },
+  declineTransfer: async (id) => { await core("history_transfer_decline", { id }); },
+  requestTransfer: async () => ownTransfer(await core<CoreTransfer>("history_transfer_request")),
+  // The worker commits the import, then tells the server it may delete the transfer.
+  transferStatus: async () => ownTransfer(await core<CoreTransfer>("history_transfer_import")),
+  cancelTransfer: async () => { await core("history_transfer_cancel"); },
+};
+
 let securityPasskey: Options | null = null;
 /** Settings → Security through the core (docs/specs/account-security.md). */
 const security: NonNullable<Backend["security"]> = {

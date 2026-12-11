@@ -9,9 +9,9 @@ const editing = {
 import { events as sampleEvents } from "#lib/fixtures";
 export default { onClose, preview: {} };
 export const variants = {
-  online: { onClose, preview: { online: true } },
-  external: { onClose, preview: { external: true } },
-  invited: { onClose, preview: { audience: "invited" } },
+  online: { onClose, preview: { step: 1, online: true } },
+  external: { onClose, preview: { step: 1, external: true } },
+  invited: { onClose, preview: { step: 2, audience: "invited" } },
   editing: { onClose, event: editing, preview: {} },
   similar: { onClose, preview: { title: "Crafting night", similar: sampleEvents.filter((e) => ["crafting", "drawing-circle"].includes(e.id)) } },
   error: { onClose, preview: { error: "Add the address where you’ll meet. Events are about meeting in person." } },

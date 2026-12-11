@@ -41,6 +41,7 @@ interface Props {
  */
 export default function FilterPanel({ section, active = false, activeCount, count, onReset, children, local }: Props) {
   useStore();
+  const label = section === "spaces" ? "communities" : section;
   const id = local?.id ?? filterPanelId(section);
   const panel = useRef<HTMLDivElement>(null);
   // Map sections also sort their list here; a non-default sort counts as a filter.

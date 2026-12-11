@@ -14,6 +14,16 @@ import { formatNumber } from "./i18n/format";
 
 /** Largest file or voice message (server `limits.chat_file_bytes`, core `MAX_CHAT_FILE`). */
 export const MAX_CHAT_FILE_BYTES = 100 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+const DOCUMENT_EXT = /\.(pdf|doc[xmb]?|dot[xm]?|xls[xmb]?|xlt[xm]?|ppt[xm]?|pps[xm]?|pot[xm]?|csv|tsv|txt|md|markdown|rtf|od[tsp]|pages|numbers|key)$/i;
+export const isDocumentFile = (name: string, mime = "") =>
+  DOCUMENT_EXT.test(name) || /^(application\/(pdf|rtf|msword|vnd\.(ms-(excel|powerpoint|word)|openxmlformats|oasis\.opendocument|apple\.(pages|numbers|keynote)))|text\/(csv|plain|markdown|tab-separated-values))/.test(mime.toLowerCase());
+
+export function chatFileSizeError(file: File): string | undefined {
+  const max = isDocumentFile(file.name, file.type) ? MAX_DOCUMENT_BYTES : MAX_CHAT_FILE_BYTES;
+  if (file.size > max) return t(max === MAX_DOCUMENT_BYTES ? "chats.documentFileTooLarge" : "chats.fileTooLarge", { file: file.name, size: formatBytes(file.size) });
+}
+
 /** Bars in a voice message's waveform. */
 export const WAVEFORM_BARS = 64;
 /**
@@ -47,7 +57,8 @@ export const formatBytes = (bytes: number) => {
 
 /** A file chosen in the composer, ready to upload (nothing to prepare but its name). */
 export function prepareChatFile(file: File): PreparedChatFile {
-  if (file.size > MAX_CHAT_FILE_BYTES) throw new Error(t("chats.fileTooLarge", { file: file.name, size: formatBytes(file.size) }));
+  const limitError = chatFileSizeError(file);
+  if (limitError) throw new Error(limitError);
   if (!file.size) throw new Error(t("chats.fileEmpty", { file: file.name }));
   const filename = file.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim().slice(0, 120) || "file";
   return { id: crypto.randomUUID(), kind: "file", file, filename, mime: file.type || mimeFromName(filename), size: file.size };

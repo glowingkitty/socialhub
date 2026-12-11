@@ -8,6 +8,10 @@ import AppKit
 
 extension AppModel {
     func postDownloadTitle(_ post: Post) -> String? {
+        if guest.live?.postMediaItems[post.id]?.contains(where: { $0.document != nil }) == true
+            || post.attachments?.contains(where: { $0.document != nil }) == true {
+            return L10n.Posts.downloadAttachments
+        }
         let kinds = guest.live?.postMediaItems[post.id]?.map(\.isVideo) ?? (post.attachments ?? []).map(\.isVideo)
         guard !kinds.isEmpty else { return nil }
         let videos = kinds.count(where: { $0 })
@@ -31,6 +35,37 @@ extension AppModel {
         }
     }
 
+    func downloadPostDocument(_ post: Post, position: Int, document: PostDocument) async {
+        let folder = postMedia.liveDirectory.appendingPathComponent("document-" + UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            DeviceFiles.excludeFromBackup(folder)
+            #if os(iOS)
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: folder.path)
+            #endif
+            let url = folder.appendingPathComponent(documentName(document.filename))
+            let bytes: Data
+            if let items = guest.live?.postMediaItems[post.id] ?? publicPostMedia[post.id],
+               let item = items.sorted(by: { $0.index < $1.index })[safe: position] {
+                bytes = try await postMediaBytes(post: post.id, index: item.index, part: .document)
+            } else if let attachment = post.attachments?[safe: position], attachment.document != nil {
+                bytes = try Data(contentsOf: postMedia.url(attachment, .document))
+            } else {
+                throw CoreError("document_not_found")
+            }
+            try bytes.write(to: url, options: .atomic)
+            try presentPostDownload(url)
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            notify(CoreErrors.message(error, fallback: L10n.Posts.downloadDocumentRetry))
+        }
+    }
+
+    private func documentName(_ name: String) -> String {
+        let clean = ChatFilesLogic.cleanName(name)
+        return clean.hasPrefix(".") ? "document" : clean
+    }
+
     private func exportPostMedia(_ post: Post, to folder: URL) async throws -> URL {
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -48,20 +83,36 @@ extension AppModel {
             return folder.appendingPathComponent("SocialHub \(video ? "video" : "photo") \(stamp)\(number).\(ext)")
         }
 
+        func documentTarget(_ name: String) -> URL {
+            let filename = documentName(name)
+            let base = (filename as NSString).deletingPathExtension
+            let ext = (filename as NSString).pathExtension
+            var candidate = folder.appendingPathComponent(filename)
+            var counter = 2
+            while files.fileExists(atPath: candidate.path) {
+                let suffix = ext.isEmpty ? "" : ".\(ext)"
+                candidate = folder.appendingPathComponent("\(base) \(counter)\(suffix)")
+                counter += 1
+            }
+            return candidate
+        }
+
         if let live = guest.live, let items = live.postMediaItems[post.id], !items.isEmpty {
             let extensions = ["image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
                               "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm"]
             for (position, item) in items.sorted(by: { $0.index < $1.index }).enumerated() {
                 let ext = extensions[item.mime] ?? (item.isVideo ? "mp4" : "jpg")
-                let file = target(video: item.isVideo, ext: ext, index: position, count: items.count)
-                let bytes = try await live.postMedia(post: post.id, index: item.index, part: .full)
+                let file = item.document.map { documentTarget($0.filename) }
+                    ?? target(video: item.isVideo, ext: ext, index: position, count: items.count)
+                let bytes = try await live.postMedia(post: post.id, index: item.index, part: item.document == nil ? .full : .document)
                 try bytes.write(to: file, options: .atomic)
                 parts.append(file)
             }
         } else if let attachments = post.attachments {
             for (position, attachment) in attachments.enumerated() {
-                let source = postMedia.url(attachment, .full)
-                let file = target(video: attachment.isVideo, ext: source.pathExtension, index: position, count: attachments.count)
+                let source = postMedia.url(attachment, attachment.document == nil ? .full : .document)
+                let file = attachment.document.map { documentTarget($0.filename) }
+                    ?? target(video: attachment.isVideo, ext: source.pathExtension, index: position, count: attachments.count)
                 try files.copyItem(at: source, to: file)
                 parts.append(file)
             }

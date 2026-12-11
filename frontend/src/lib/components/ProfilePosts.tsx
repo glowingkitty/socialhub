@@ -75,9 +75,13 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
   // "Hide AI-generated media" (lib/ai-filter.ts); an own-post link always shows its post.
   const ai = withoutAiMedia(matching, aiFilter.hide && !target);
   const filtered = ai.kept;
+  const pinnedPosts = (map || target ? [] : filtered.filter((post) => post.profilePinnedAt))
+    .sort((a, b) => Date.parse(b.profilePinnedAt!) - Date.parse(a.profilePinnedAt!));
+  const pinnedIds = new Set(pinnedPosts.map(({ id }) => id));
+  const chronological = filtered.filter(({ id }) => !pinnedIds.has(id));
   const groups = sort === "newest"
-    ? groupByNewest(filtered, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
-    : flatList(filtered);
+    ? groupByNewest(chronological, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
+    : flatList(chronological);
   const open = (postId: string) => openPanel({ kind: "post", id: postId }, { preserveParent: true });
 
   return (
@@ -130,10 +134,17 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         query={query}
         profile
         scope={`profile:${personId}`}
-        top={hiddenPost ? <section className="hidden-post-pin" aria-label={t("posts.a11yHiddenPost")} data-hidden-post={hiddenPost.id}>
+        top={<>{hiddenPost ? <section className="hidden-post-pin" aria-label={t("posts.a11yHiddenPost")} data-hidden-post={hiddenPost.id}>
           {nextStepText(standing) ? <p className="hidden-post-next" data-next-step>{nextStepText(standing)}</p> : null}
           <PostCard post={hiddenPost} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />
-        </section> : visit ? <SharedVisitPost where="profile" /> : undefined}
+        </section> : visit ? <SharedVisitPost where="profile" /> : null}
+          {pinnedPosts.length > 0 && <section className="profile-pinned-posts" aria-label={t("posts.pinnedPosts")}>
+            <h2>{t("posts.pinnedPosts")}</h2>
+            {pinnedPosts.map((post) => <div data-post-id={post.id} key={post.id}>
+              <PostCard post={post} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />
+            </div>)}
+          </section>}
+        </>}
         aiHidden={ai.hidden}
         groups={groups}
         grid={grid}
@@ -144,7 +155,8 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         // The name and avatar always open the author's profile (owner, 30 Nov 2026), here too.
         onAuthor={(id) => void openAuthorPosts(id)}
         onPins={(ids) => setCluster(ids)}
-        empty={!posts.length ? <p className="empty">{t("posts.noPostsYet")}</p> : undefined}
+        empty={!posts.length ? <p className="empty">{t("posts.noPostsYet")}</p>
+          : pinnedPosts.length ? <></> : undefined}
       />
       {cluster.length ? (
         <PostSheet label={t(cluster.length === 1 ? "posts.sheetPost" : "posts.sheetPostsHere")} closeLabel={t(cluster.length === 1 ? "posts.closePost" : "posts.closePosts")}

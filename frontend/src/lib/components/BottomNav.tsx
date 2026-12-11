@@ -41,6 +41,7 @@ export default function BottomNav(props: Props) {
                 const phone = !window.matchMedia("(min-width: 900px)").matches;
                 e.currentTarget.href = sectionHref(item, { palette, ...(phone ? { preservePanel: false } : {}) });
               }}
+              data-section={item}
               aria-current={active === item ? "page" : undefined}
               data-component="BottomNav"
             >

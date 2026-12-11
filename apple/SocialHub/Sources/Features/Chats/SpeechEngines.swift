@@ -95,34 +95,42 @@ enum SpeechLanguage {
 /// Voz as the kit's `SpeechModel`, loaded from a folder of model files on this device.
 struct VozSpeech: SpeechModel {
     let folder: URL
-    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+    func transcribe(audio: URL) async throws -> SpeechResult {
         let voz = try await VozEngine.shared.load(folder)
         let result = try await voz.transcribe(audio)
-        return (result.text, SpeechLanguage.detect(result.text))
+        let words = result.words.map { SpokenWord(text: $0.text, start: Double($0.start), end: Double($0.end)) }
+        return SpeechResult(text: result.text, language: SpeechLanguage.detect(result.text), words: words)
     }
 }
 
 /// WhisperKit as the kit's `SpeechModel`, loaded from the downloaded folder only (no network).
 struct WhisperSpeech: SpeechModel {
     let folder: URL
-    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+    func transcribe(audio: URL) async throws -> SpeechResult {
         let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: folder, verbose: false, logLevel: .none,
                                       prewarm: false, load: true, download: false)
         let pipe = try await WhisperKit(config)
         let results = try await pipe.transcribe(audioPath: audio.path,
-                                                decodeOptions: DecodingOptions(task: .transcribe, language: nil, detectLanguage: true))
+                                                decodeOptions: DecodingOptions(task: .transcribe, language: nil, detectLanguage: true, wordTimestamps: true))
         let text = results.map(\.text).joined(separator: " ")
-        return (text, results.first?.language)
+        let words = results.flatMap(\.allWords).map {
+            SpokenWord(text: $0.word, start: Double($0.start), end: Double($0.end))
+        }
+        return SpeechResult(text: text, language: results.first?.language, words: words)
     }
 }
 
 /// UI tests (`-SHTestTranscriber`): a fixed transcript at once, no model and no download.
 struct TestSpeech: SpeechModel {
-    static let sentText = "Bring the drill to the workshop on Saturday." // i18n-ignore: sample transcript content
-    static let receivedText = "See you at the workshop at ten." // i18n-ignore: sample transcript content
-    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+    static let sentText = "Bring the drill to the workshop on Saturday." // i18n-ignore: sample message content
+    static let receivedText = "See you at the workshop at ten." // i18n-ignore: sample message content
+    func transcribe(audio: URL) async throws -> SpeechResult {
         try? await Task.sleep(for: .milliseconds(200))
         // The seeded received message (AppModel.seedTranscriptFixture) vs. a recording just sent.
-        return (audio.lastPathComponent.contains("fixture-received") ? Self.receivedText : Self.sentText, "en")
+        let text = audio.lastPathComponent.contains("fixture-received") ? Self.receivedText : Self.sentText
+        let words = text.split(separator: " ").enumerated().map { index, word in
+            SpokenWord(text: String(word), start: Double(index) * 0.5, end: Double(index + 1) * 0.5)
+        }
+        return SpeechResult(text: text, language: "en", words: words)
     }
 }

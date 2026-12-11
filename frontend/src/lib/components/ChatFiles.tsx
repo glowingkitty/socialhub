@@ -12,7 +12,7 @@
  * viewer. Apps, scripts and archives warn before they are saved (nothing encrypted can be checked).
  * Apple: `ChatFileViews.swift`.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import Modal from "#lib/Modal";
 import { useStore } from "#lib/store";
 import { chatMediaBlob, chatMediaFilename, chatMediaUrl, mediaClock } from "#lib/chat-media";
@@ -20,7 +20,7 @@ import { allowMedia, mediaPolicy } from "#lib/media-sync";
 import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
 import { notify } from "#lib/demo";
 import { ended, paused as pausedNow, playing as playingNow, sameSlot, useVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
-import { transcribeHere, useRoughState, useVoiceTranscript } from "#lib/voice-transcripts";
+import { prepareVoiceTiming, transcribeHere, useRoughState, useVoiceTimings, useVoiceTranscript } from "#lib/voice-transcripts";
 import { MODEL_MB } from "#lib/whistle/model";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
@@ -37,6 +37,8 @@ interface Props {
   onRetry?: () => void;
 }
 
+type TranscriptWord = import("#lib/whistle/engine").TranscriptWord;
+
 const SPEEDS = [1, 1.5, 2];
 
 export function Voice({ chat, message, index, item }: { chat: Conversation; message: Message; index: number; item: ChatMedia }) {
@@ -51,8 +53,12 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   const playback = useVoicePlayback();
   const mine = message.authorId === "me";
   const transcript = useVoiceTranscript(chat, message, index, item);
+  const timings = useVoiceTimings(chat.id, message.id, index, transcript);
   // The audio is decrypted when you first press play (the waveform is already in the message).
   const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
+  useEffect(() => {
+    if (playing && source?.url && transcript && !timings) void prepareVoiceTiming(chat, message, index, transcript);
+  }, [playing, source?.url, transcript, timings]);
   // Unknown senders (and the auto-download settings): a download button instead of play.
   const tap = !wanted && mediaPolicy(chat, message, index) === "tap";
   // The sender's 64 bars, resampled to what fits (3 px bars, 2 px gaps), so the whole message
@@ -168,7 +174,7 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
           onEnded={() => { setPlaying(false); setTime(0); ended(chat, slot); }}
           onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)} data-component="ChatFiles" />
       ) : null}
-      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} />
+      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings} time={playing ? time : undefined} />
         : !mine ? <TranscribeHere chat={chat} message={message} index={index} /> : null}
     </div>
   );
@@ -215,24 +221,34 @@ function TranscribeHere({ chat, message, index }: { chat: Conversation; message:
 }
 
 /** The first two lines of the transcript; "Show more" opens all of it when it is longer (docs/specs/voice-transcription.md). */
-function Transcript({ text, lang, rough }: { text: string; lang?: string; rough?: boolean }) {
+function Transcript({ text, lang, rough, timings, time }: {
+  text: string; lang?: string; rough?: boolean; timings?: TranscriptWord[]; time?: number;
+}) {
+  const clean = text.trim();
+  const segments = useMemo(() => clean.split(/(\s+)/u), [clean]);
+  const aligned = useMemo(() => timings && segments.length === timings.length * 2 - 1
+    && timings.every((word, i) => word.word.trim() === segments[i * 2]) ? timings : undefined, [segments, timings]);
+  const following = !!aligned && time !== undefined;
+  const active = time === undefined ? -1
+    : aligned?.findIndex((word) => word.start <= time && time < word.end) ?? -1;
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   const body = useRef<HTMLParagraphElement>(null);
+  const expanded = open || following;
   useEffect(() => {
     const element = body.current;
-    if (!element || open) return;
+    if (!element || expanded) return;
     const measure = () => setLong(element.scrollHeight > element.clientHeight + 1);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [text, open]);
+  }, [text, expanded]);
   return (
-    <div className="cf-transcript" data-open={open || undefined} data-component="ChatFiles">
-      <p ref={body} lang={lang} aria-label={t("chats.a11yTranscript")} data-component="ChatFiles">{text.trim()}</p>
-      {long || open ? (
+    <div className="cf-transcript" data-open={expanded || undefined} data-component="ChatFiles">
+      <p ref={body} lang={lang} aria-label={t("chats.a11yTranscript")} data-component="ChatFiles">{active < 0 ? clean : <>{segments.slice(0, active * 2).join("")}<mark>{segments[active * 2]}</mark>{segments.slice(active * 2 + 1).join("")}</>}</p>
+      {!following && (long || open) ? (
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-component="ChatFiles">{open ? t("common.showLess") : t("common.showMore")}</button>
       ) : null}
       {rough ? <small className="cf-rough" title={t("chats.roughTranscriptHint")} data-component="ChatFiles">{t("chats.roughTranscript")}</small> : null}

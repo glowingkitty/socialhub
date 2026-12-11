@@ -8,7 +8,7 @@
 //! moderation provider is the deterministic mock.
 mod common;
 use common::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use socialhub_server::moderation::mock_calls;
 
 fn system() -> System {
@@ -88,10 +88,12 @@ fn a_reported_private_post_gets_an_answer_a_strike_and_a_statement_of_reasons() 
     assert_eq!(st["automated"], true);
     assert_eq!(st["category"], "threat");
     assert_eq!(st["appeal"]["route"], format!("/posts/{threat}/appeal"));
-    assert!(st["guideline"]
-        .as_str()
-        .unwrap()
-        .starts_with("/legal/guidelines#"));
+    assert!(
+        st["guideline"]
+            .as_str()
+            .unwrap()
+            .starts_with("/legal/guidelines#")
+    );
     let own = alice.get(&format!("/posts/{threat}")).unwrap();
     assert_eq!(own["status"], "restricted");
     assert_eq!(own["moderation"]["statement"]["decision"], "removed");
@@ -179,10 +181,17 @@ fn an_edited_version_is_checked_fresh() {
     let (mut alice, mut bob, mut carol, _) = circle(&s);
     let m = marker();
     let post = id(&alice.post(&format!("{m} hello"), "met", None).unwrap());
-    assert_eq!(
-        bob.report_post_as(&post, "other", "", false).unwrap()["result"],
-        "allowed"
-    );
+    assert!(bob.post_report_receipt(&post).unwrap().is_null());
+    let first = bob.report_post_as(&post, "other", "", false).unwrap();
+    assert_eq!(first["result"], "allowed");
+    assert!(first["reported_at"].is_string());
+    let receipt = bob.post_report_receipt(&post).unwrap();
+    assert_eq!(receipt["id"], first["id"]);
+    assert_eq!(receipt["reported_at"], first["reported_at"]);
+    assert_eq!(carol.post_report_receipt(&post).unwrap(), Value::Null);
+    let repeat = bob.report_post_as(&post, "hate", "", false).unwrap();
+    assert_eq!(repeat["id"], first["id"]);
+    assert_eq!(mock_calls(&m), 1);
     let r = alice
         .edit_post(&post, &json!({"text": format!("{m} you are worthless")}))
         .unwrap();
@@ -201,7 +210,9 @@ fn an_edited_version_is_checked_fresh() {
     assert_eq!(view["text"], format!("{m} you are worthless"));
     assert_eq!(view["revision"], 1);
     assert!(view["edited_at"].is_string());
-    let r = carol.report_post_as(&post, "harassment", "", true).unwrap();
+    assert!(bob.post_report_receipt(&post).unwrap().is_null());
+    let r = bob.report_post_as(&post, "harassment", "", true).unwrap();
+    assert_ne!(r["id"], first["id"]);
     assert_eq!(
         (r["result"].clone(), r["stored"].clone()),
         (json!("removed"), json!(false))
@@ -444,9 +455,11 @@ fn human_review_requests_and_appeals_go_to_the_admin_queue() {
         .unwrap();
     assert!(reviewed["review_requested_at"].is_string());
     assert_eq!(reviewed["category"], "hate");
-    assert!(queue
-        .iter()
-        .any(|q| q["kind"] == "appeal" && q["id"] == appeal["id"]));
+    assert!(
+        queue
+            .iter()
+            .any(|q| q["kind"] == "appeal" && q["id"] == appeal["id"])
+    );
     s.runtime
         .block_on(socialhub_server::reports::decide(
             &s.state,

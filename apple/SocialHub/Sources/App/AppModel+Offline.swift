@@ -137,6 +137,7 @@ extension AppModel {
                 case .feed: .feed
                 case .poster: .poster
                 case .full: .full
+                case .document: .document
                 }
                 return try? Data(contentsOf: store.url(attachments[position], local))
             }

@@ -41,13 +41,14 @@ final class ProfileCropTests: XCTestCase {
         XCTAssertEqual(ProfileCrop.croppedSize(CropRect(x: 0, y: 0, width: 800, height: 800), longEdge: 2048), PixelSize(width: 800, height: 800))
         let squares = ProfileCrop.pictureSizes(side: 800)
         XCTAssertEqual(squares[.small], PixelSize(width: 160, height: 160))
-        XCTAssertEqual(squares[.medium], PixelSize(width: 640, height: 640))
+        XCTAssertEqual(squares[.medium], PixelSize(width: 800, height: 800), "medium ≈1024, never upscaled")
         XCTAssertEqual(squares[.large], PixelSize(width: 800, height: 800))
-        // A 2400 × 1600 background at 150 % from the top: header 1600 × 1013, card 1011 × 640 (web flow spec).
+        // A 2400 × 1600 background at 150 % from the top: header 1600 × 1013, card ≈1024 high but
+        // never upscaled: 1600 × 1013 (web flow spec).
         let crop = ProfileCrop.rect(width: 2400, height: 1600, aspect: ProfileCrop.headerAspect, point: CropPoint(x: 0.5, y: 0, zoom: 1.5))
         let sizes = ProfileCrop.backgroundSizes(crop)
         XCTAssertEqual(sizes.header, PixelSize(width: 1600, height: 1013))
-        XCTAssertEqual(sizes.card, PixelSize(width: 1011, height: 640))
+        XCTAssertEqual(sizes.card, PixelSize(width: 1600, height: 1013))
     }
 
     func testTheEditorLayoutShowsExactlyTheCropAndDragsFollowTheFinger() {

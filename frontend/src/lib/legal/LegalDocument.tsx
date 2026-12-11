@@ -96,6 +96,7 @@ const GUIDELINE_SECTIONS: Record<string, string> = {
   disinformation: "obvious-disinformation",
   toxic: "toxic-content",
   illegal: "illegal-content-and-trade",
+  privacy: "other-people-s-private-images-and-data",
   spam: "ads-and-spam",
   strikes: "strikes",
   appeals: "reasons-and-appeals",

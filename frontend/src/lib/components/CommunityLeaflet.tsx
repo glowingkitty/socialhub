@@ -152,7 +152,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
       pin.on("click", () => handlers.current.onSelect(item.id));
       pin.on("add", () => {
         const element = pin.getElement();
-        element?.setAttribute("aria-label", `View ${item.title} on ${kind === "event" ? "events" : "spaces"} map`);
+        element?.setAttribute("aria-label", `View ${item.title} on ${kind === "event" ? "events" : "communities"} map`);
         element?.setAttribute("aria-pressed", String(selected));
       });
       return pin;
@@ -179,7 +179,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
           continue;
         }
         const count = props.point_count!;
-        const noun = handlers.current.kind === "event" ? "events" : "spaces";
+        const noun = handlers.current.kind === "event" ? "events" : "communities";
         const bubble = L.marker([latitude, longitude], {
           icon: L.divIcon({
             className: "community-marker community-bubble",

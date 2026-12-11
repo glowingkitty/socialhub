@@ -5,7 +5,7 @@
  * break the guidelines", or "a person will look at it"). Either way it offers Hide, Block the
  * author and Request human review. Native: ReportSheet.swift.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PostSheet from "./PostSheet";
 import type { ReportAnswer, ReportCategory } from "#lib/backend/types";
 import { categoryLabel } from "./StatementOfReasons";
@@ -13,6 +13,7 @@ import { LegalDialog } from "#lib/legal/LegalDocument";
 import { PRIORITY_REASONS } from "#lib/report-reasons";
 import type { PlainKey } from "#lib/moderation-copy";
 import { language, t } from "#lib/i18n";
+import { formatDateTime } from "#lib/i18n/format";
 import "./ReportSheet.css";
 
 export const REPORT_CATEGORIES: [ReportCategory, PlainKey][] = [
@@ -46,12 +47,14 @@ interface Props extends ReportSheetActions {
   onClose: (gone: boolean) => void;
   /** Previews: start with this answer. */
   answer?: ReportAnswer;
+  lookup?: () => Promise<ReportAnswer | null>;
 }
 
-type Step = { at: "choose" } | { at: "checking"; category: ReportCategory } | { at: "answer"; answer: ReportAnswer } | { at: "error"; category: ReportCategory; message: string };
+type Step = { at: "choose" | "loading" | "lookup-error" } | { at: "checking"; category: ReportCategory } | { at: "answer"; answer: ReportAnswer } | { at: "error"; category: ReportCategory; message: string };
 
-export default function ReportSheet({ noun, encrypted, authorName, onClose, report, humanReview, hide, block, answer: initial }: Props) {
-  const [step, setStep] = useState<Step>(initial ? { at: "answer", answer: initial } : { at: "choose" });
+export default function ReportSheet({ noun, encrypted, authorName, onClose, report, humanReview, hide, block, answer: initial, lookup }: Props) {
+  const [step, setStep] = useState<Step>(initial ? { at: "answer", answer: initial } : { at: lookup ? "loading" : "choose" });
+  const [lookupAttempt, setLookupAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
@@ -61,6 +64,17 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
   const heading = useRef<HTMLHeadingElement>(null);
   const gone = hidden || blocked || (step.at === "answer" && step.answer.result === "removed");
   const post = noun === "post";
+
+  useEffect(() => {
+    if (!lookup || initial) return;
+    let active = true;
+    void lookup().then((answer) => {
+      if (active) setStep(answer ? { at: "answer", answer } : { at: "choose" });
+    }).catch(() => {
+      if (active) setStep({ at: "lookup-error" });
+    });
+    return () => { active = false; };
+  }, [initial, lookup, lookupAttempt]);
 
   async function choose(category: ReportCategory) {
     setStep({ at: "checking", category });
@@ -75,6 +89,9 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
   }
 
   const result = step.at === "answer" ? step.answer : null;
+  const reportedAt = result?.reported_at ? new Date(result.reported_at) : undefined;
+  const reportedTime = reportedAt && Number.isFinite(reportedAt.getTime())
+    ? formatDateTime(reportedAt) : undefined;
   const title = t(!result ? (post ? "moderation.reportPost" : "moderation.reportComment")
     : result.result === "removed" ? "moderation.reportRemovedTitle"
     : result.result === "allowed" ? (post ? "moderation.reportAllowedPost" : "moderation.reportAllowedComment")
@@ -84,13 +101,21 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
     <PostSheet label={t(post ? "moderation.reportPost" : "moderation.reportComment")} closeLabel={t("common.close")} onClose={() => onClose(gone)}>
       <div className="report-sheet" data-component="ReportSheet" data-step={step.at} data-result={result?.result}>
         <h2 ref={heading} tabIndex={-1}>{title}</h2>
+        {step.at === "loading" ? <p role="status">{t("moderation.reportLookup")}</p> : null}
+        {step.at === "lookup-error" ? <>
+          <p role="alert">{t("moderation.reportLookupFailed")}</p>
+          <button type="button" className="button" onClick={() => {
+            setStep({ at: "loading" });
+            setLookupAttempt((count) => count + 1);
+          }}>{t("common.retry")}</button>
+        </> : null}
         {step.at === "choose" || step.at === "checking" || step.at === "error" ? <>
           <p className="report-sheet-hint" id="report-sheet-hint">{t(post ? "moderation.reportHintPost" : "moderation.reportHintComment")}</p>
           <ul className="report-sheet-categories" aria-describedby="report-sheet-hint" aria-busy={step.at === "checking" || undefined}>
             {REPORT_CATEGORIES.map(([value, label]) => (
               <li key={value}>
                 <button type="button" className="report-sheet-category" data-category={value}
-                  disabled={step.at === "checking"} aria-pressed={step.at !== "choose" && step.category === value}
+                  disabled={step.at === "checking"} aria-pressed={(step.at === "checking" || step.at === "error") && step.category === value}
                   onClick={() => void choose(value)}>{t(label)}</button>
               </li>
             ))}
@@ -108,7 +133,8 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
             {result.result === "removed" ? <p>{result.category ? t("moderation.reportRemovedCategory", { category: inSentence(categoryLabel(result.category)) }) : t("moderation.reportRemoved")}</p>
               : result.result === "allowed" ? <p>{t("moderation.reportAllowed")}</p>
               : <p>{t("moderation.reportPending")}</p>}
-            {result.stored ? <p className="report-sheet-stored">{t(post ? "moderation.reportStoredPost" : "moderation.reportStoredComment")}</p> : null}
+            {reportedTime ? <p>{t("moderation.reportedLabel")} <time dateTime={result.reported_at}>{reportedTime}</time></p> : null}
+            {result.stored && !reportedTime ? <p className="report-sheet-stored">{t(post ? "moderation.reportStoredPost" : "moderation.reportStoredComment")}</p> : null}
           </div>
           <div className="report-sheet-actions" role="group" aria-label={t("moderation.a11yWhatYouCanDo")}>
             {result.result !== "removed" ? (

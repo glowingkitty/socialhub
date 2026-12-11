@@ -1,0 +1,7 @@
+.tag-editor { display: grid; gap: .5rem; min-width: 0; border: 0; padding: 0; }
+.tag-editor ul { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.tag-editor li button { border-radius: 999px; padding: .3rem .6rem; color: var(--ink); background: var(--surface-strong); }
+.tag-editor li[data-suggested] button { background: var(--surface-soft); }
+.tag-editor p { color: var(--muted); font-size: .85rem; }
+.tag-editor-input { display: flex; gap: .5rem; align-items: center; }
+.tag-editor-input input { min-width: 0; flex: 1; }

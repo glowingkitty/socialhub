@@ -1,3 +1,4 @@
+import { postGatherings } from "#lib/post-gatherings";
 import MediaThumbnail from "./MediaThumbnail";
 import DummyLabel from "./DummyLabel";
 import MediaBadges from "./MediaBadges";
@@ -35,6 +36,7 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
     <div className="collection-grid-container post-grid-container" data-component="PostGrid">
       <div className="collection-grid post-grid">
         {posts.filter((post) => post.id === latestId || hasPostMedia(post)).map((post) => {
+          const visibleText = postGatherings(post.text).text;
           const attachments = postMedia(post);
           const first = attachments[0];
           const isVideo = first?.kind === "video" || !!post.video;
@@ -54,7 +56,7 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
               data-author-id={post.authorId}
               data-windowed={shown ? undefined : "placeholder"}
               data-post-highlight={post.id === ui.publishedPostId || undefined}
-              aria-label={tileLabel(t(isVideo ? "posts.a11yOpenVideoPost" : media ? "posts.a11yOpenPhotoPost" : "posts.a11yOpenTextPost"), post.text, ai, !!(dummy || post.dummy))}
+              aria-label={tileLabel(t(isVideo ? "posts.a11yOpenVideoPost" : media ? "posts.a11yOpenPhotoPost" : "posts.a11yOpenTextPost"), visibleText, ai, !!(dummy || post.dummy))}
               onOpen={() => onOpen(post)}
             >
               {!shown ? null : <>
@@ -65,7 +67,7 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
                   decoding="async"
                   width={400}
                   height={400}
-                /> : <span className="post-grid-text">{post.text}</span>}
+                /> : <span className="post-grid-text">{visibleText}</span>}
                 {dummy || post.dummy ? <DummyLabel overlay /> : null}
                 {latest && <span className={`post-grid-latest${ai || isVideo || attachments.length > 1 ? " beside-badges" : ""}`}>{t("posts.yourLatestPost")}</span>}
                 <MediaBadges ai={ai} compact>

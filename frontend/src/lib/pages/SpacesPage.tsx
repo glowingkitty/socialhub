@@ -1,3 +1,4 @@
+import { communityPlaces } from "#lib/community-places";
 import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -363,9 +364,18 @@ export default function SpacesPage({
                     <h2 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                       <Highlight text={selected.category} query={query} />
                     </h2>
-                    <p className={["sc-spacespage"].filter(Boolean).join(" ")}>
-                      <Highlight text={selected.address} query={query} />
-                    </p>
+                    {communityPlaces(selected).map((place) => {
+                      const sharing = allItems.filter((community) => community.id !== selected!.id
+                        && communityPlaces(community).some((other) => other.id === place.id));
+                      return <div key={place.id}>
+                        <p><Highlight text={place.address} query={query} /></p>
+                        {sharing.length > 0 && <div>
+                          <p>{t("spaces.alsoMeetsHere")}</p>
+                          {sharing.map((community) => <button key={community.id} type="button" className="button outline"
+                            onClick={() => select(community.id)}>{community.title}</button>)}
+                        </div>}
+                      </div>;
+                    })}
                     {query.trim() && selected.city && matchesSearch(query, selected.city) && !matchesSearch(query, selected.address) ? (
                       <p><Highlight text={selected.city} query={query} /></p>
                     ) : null}

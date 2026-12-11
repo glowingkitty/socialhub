@@ -168,6 +168,7 @@ struct PostCard: View {
     }
 
     @State private var fullscreen = false
+    @State private var openingAttachment = 0
     /// How the viewer was left, applied once it is gone (the list lands on the post last viewed).
     @State private var viewerExit: PostViewerExit?
     @State private var transitionTask: Task<Void, Never>?
@@ -235,9 +236,10 @@ struct PostCard: View {
             } else if let links = item.crosspostLinks, !links.isEmpty {
                 PublicCrosspostLinks(links: links)
             }
-            let reference = SharedPostLink.reference(in: item.text)
+            let gatherings = SharedPostLink.gatheringReferences(in: item.text)
+            let reference = SharedPostLink.reference(in: gatherings.text)
             let postText = VStack(alignment: .leading, spacing: 3) {
-                let text = reference?.text ?? item.text
+                let text = reference?.text ?? gatherings.text
                 if !text.isEmpty { Text(SearchHighlight.text(text, query: query, theme: theme)) }
                 if let url = reference?.url {
                     Button(L10n.Posts.openOriginal) { model.openPostURL(url) }
@@ -258,10 +260,33 @@ struct PostCard: View {
             .padding(.top, hasMedia ? (metrics.wide ? 16 : 7) : 17)
             .padding(.bottom, hasMedia ? (metrics.wide ? 18 : 14) : 13)
             Group {
-                if item.pendingMediaCount > 0 { pendingMedia } else if hasMedia { media(item) }
+                if item.pendingMediaCount > 0 { pendingMedia }
+                else if let attachments = item.attachments, attachments.count > 1 { mediaGrid(item, attachments) }
+                else if hasMedia { media(item) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mediaHeight = $0 }
             if PostAI.hasAi(item) { aiNote(item) }
+            if !shared || item.audience == "public" {
+                ForEach(model.state.projects.filter { project in
+                    ChatMentions.namesProject(project.title, in: gatherings.text) &&
+                        !gatherings.links.contains { SharedPostLink.gathering(from: $0)?.id == project.id }
+                }) { project in
+                    MentionCard(mention: ChatMentions.mention(project)) { _ in model.show(.project(project.id)) }
+                        .padding(.horizontal, 12).padding(.bottom, 6)
+                }
+            }
+            ForEach(gatherings.links, id: \.self) { url in
+                if let target = SharedPostLink.gathering(from: url) {
+                    if let mention = model.gatheringMention(kind: target.kind, id: target.id), !shared || item.audience == "public" {
+                        MentionCard(mention: mention) { _ in model.openPostURL(url) }
+                            .padding(.horizontal, 12).padding(.bottom, 6)
+                    } else {
+                        ItemButton(title: target.kind == "space" ? L10n.Posts.openCommunityReference : target.kind == "event" ? L10n.Posts.openEventReference : L10n.Posts.openProjectReference, identifier: "post-reference-\(target.id)") {
+                            model.openPostURL(url)
+                        }
+                    }
+                }
+            }
             if shared {
                 Color.clear.frame(height: 6)
             } else {
@@ -305,6 +330,7 @@ struct PostCard: View {
             let index = gallery.firstIndex { $0.id == item.id }
             PostMediaViewer(posts: index == nil ? [item] : gallery, initialIndex: index ?? 0,
                             close: { presentMedia(false) },
+                            openingAttachment: openingAttachment,
                             closesPastEnd: viewerLanding != nil && index != nil,
                             onExit: { viewerExit = $0 })
                 .environment(model)
@@ -485,6 +511,30 @@ struct PostCard: View {
 
     // MARK: Media
 
+    private func mediaGrid(_ item: Post, _ attachments: [PostAttachment]) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
+            ForEach(attachments.indices, id: \.self) { index in
+                let attachment = attachments[index]
+                Button {
+                    if !shared { presentMedia(true, attachment: index) }
+                } label: {
+                    Color.clear.aspectRatio(1, contentMode: .fit)
+                        .overlay {
+                            LocalPostImage(attachment: attachment, part: .feed, contentMode: .fill)
+                                .checkingSensitive(from: item.authorId)
+                            if attachment.isVideo { PostPlaySymbol(size: 36) }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel(attachment.isVideo
+                    ? L10n.Chats.tileOpenVideo(position: L10nFormat.number(index + 1), total: L10nFormat.number(attachments.count))
+                    : L10n.Chats.tileOpenPhoto(position: L10nFormat.number(index + 1), total: L10nFormat.number(attachments.count)))
+                .accessibilityIdentifier("post-media-\(item.id)-\(index)")
+            }
+        }
+    }
+
     private func media(_ item: Post) -> some View {
         let local = item.attachments?.first
         let isVideo = local?.isVideo == true || item.video != nil
@@ -532,7 +582,8 @@ struct PostCard: View {
         .accessibilityIdentifier("post-media-\(item.id)")
     }
 
-    private func presentMedia(_ shown: Bool) {
+    private func presentMedia(_ shown: Bool, attachment: Int = 0) {
+        if shown { openingAttachment = attachment }
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { fullscreen = shown }

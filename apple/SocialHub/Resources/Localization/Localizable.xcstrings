@@ -10861,13 +10861,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mention a space or event"
+            "value": "Mention a community, event or project"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einen Space oder ein Event erwähnen"
+            "value": "Community, Veranstaltung oder Projekt erwähnen"
           }
         }
       }
@@ -11097,19 +11097,36 @@
         }
       }
     },
+    "chats.a11yOpenProject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open project %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekt %1$@ öffnen"
+          }
+        }
+      }
+    },
     "chats.a11yOpenSpace": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open space %1$@"
+            "value": "Open community %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space %1$@ öffnen"
+            "value": "Community %1$@ öffnen"
           }
         }
       }
@@ -13934,6 +13951,23 @@
         }
       }
     },
+    "chats.documentFileTooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” is %2$@. Documents can be up to 10 MB."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ ist %2$@ groß. Dokumente dürfen höchstens 10 MB groß sein."
+          }
+        }
+      }
+    },
     "chats.documentPage": {
       "extractionState": "manual",
       "localizations": {
@@ -15464,13 +15498,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No spaces or events match “%1$@”"
+            "value": "No communities, events or projects match “%1$@”"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Spaces oder Events passen zu „%1$@“"
+            "value": "Keine Communitys, Veranstaltungen oder Projekte passen zu „%1$@“"
           }
         }
       }
@@ -15481,13 +15515,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No spaces or events yet"
+            "value": "No communities, events or projects yet"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch keine Spaces oder Events"
+            "value": "Noch keine Communitys, Veranstaltungen oder Projekte"
           }
         }
       }
@@ -20039,13 +20073,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces"
+            "value": "Communities"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces"
+            "value": "Communitys"
           }
         }
       },
@@ -20091,13 +20125,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add photos or a video"
+            "value": "Add photos, video or documents"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fotos oder ein Video hinzufügen"
+            "value": "Fotos, Video oder Dokumente hinzufügen"
           }
         }
       }
@@ -21104,6 +21138,23 @@
         }
       }
     },
+    "composer.chooseDocumentOrSvg": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a document or SVG image."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle ein Dokument oder ein SVG-Bild."
+          }
+        }
+      }
+    },
     "composer.chooseMediaType": {
       "extractionState": "manual",
       "localizations": {
@@ -21289,6 +21340,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beitrag verwerfen"
+          }
+        }
+      }
+    },
+    "composer.documentsAndSvg": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents and SVG"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumente und SVG"
           }
         }
       }
@@ -21584,6 +21652,23 @@
         }
       }
     },
+    "composer.fileOpenFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file couldn’t be opened."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei konnte nicht geöffnet werden."
+          }
+        }
+      }
+    },
     "composer.findingCity": {
       "extractionState": "manual",
       "localizations": {
@@ -21683,6 +21768,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Beitrag"
+          }
+        }
+      }
+    },
+    "composer.linksRoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorten your post to leave room for its links."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kürze deinen Beitrag, damit seine Links hineinpassen."
           }
         }
       }
@@ -22952,6 +23054,23 @@
         }
       }
     },
+    "composer.publicDocumentTypes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für öffentliche Beiträge sind PDF, makrofreie Office-Dateien (DOCX, XLSX, PPTX) sowie Text- und CSV-Dateien erlaubt."
+          }
+        }
+      }
+    },
     "composer.publicPaused": {
       "extractionState": "manual",
       "localizations": {
@@ -23383,6 +23502,23 @@
         }
       }
     },
+    "composer.referenceProject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reference a project"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekt verlinken"
+          }
+        }
+      }
+    },
     "composer.removeFlaggedImage": {
       "extractionState": "manual",
       "localizations": {
@@ -23413,6 +23549,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieses Video entfernen"
+          }
+        }
+      }
+    },
+    "composer.removeProject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove project %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekt %1$@ entfernen"
           }
         }
       }
@@ -23907,6 +24060,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Was das bedeutet"
+          }
+        }
+      }
+    },
+    "composer.yourProjects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your projects"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Projekte"
           }
         }
       }
@@ -26589,6 +26759,23 @@
         }
       }
     },
+    "errors.documentTooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents can be up to 10 MB."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumente dürfen höchstens 10 MB groß sein."
+          }
+        }
+      }
+    },
     "errors.emailAlreadyRegistered": {
       "extractionState": "manual",
       "localizations": {
@@ -28078,13 +28265,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens the space"
+            "value": "Opens the community"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffnet den Space"
+            "value": "Öffnet die Community"
           }
         }
       }
@@ -28994,6 +29181,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projekt erstellen"
+          }
+        }
+      }
+    },
+    "events.creationProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creation progress"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fortschritt beim Erstellen"
+          }
+        }
+      }
+    },
+    "events.currentConference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current conference"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktuelle Konferenz"
           }
         }
       }
@@ -29940,13 +30161,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Explore the project’s space"
+            "value": "Explore the project’s community"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Den Space des Projekts entdecken"
+            "value": "Community des Projekts entdecken"
           }
         }
       }
@@ -30270,6 +30491,23 @@
         }
       }
     },
+    "events.findSession": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find a session"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programmpunkt suchen"
+          }
+        }
+      }
+    },
     "events.followProject": {
       "extractionState": "manual",
       "localizations": {
@@ -30526,6 +30764,23 @@
         }
       }
     },
+    "events.loadingOlder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading older posts…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ältere Beiträge werden geladen …"
+          }
+        }
+      }
+    },
     "events.meetInPerson": {
       "extractionState": "manual",
       "localizations": {
@@ -30641,6 +30896,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Noch keine passenden Beiträge."
+          }
+        }
+      }
+    },
+    "events.noSessions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sessions found."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Programmpunkte gefunden."
           }
         }
       }
@@ -30852,6 +31124,40 @@
         }
       }
     },
+    "events.olderUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load older posts. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ältere Beiträge konnten nicht geladen werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "events.olderUpdates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look for older updates"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach älteren Updates suchen"
+          }
+        }
+      }
+    },
     "events.onTheMap": {
       "extractionState": "manual",
       "localizations": {
@@ -30972,6 +31278,74 @@
         }
       },
       "comment": "{title} is an event or place name"
+    },
+    "events.openUpdatePhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open project update photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto des Projekt-Updates öffnen"
+          }
+        }
+      }
+    },
+    "events.openUpdateVideo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open project update video"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video des Projekt-Updates öffnen"
+          }
+        }
+      }
+    },
+    "events.organisedBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organised by %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organisiert von %1$@"
+          }
+        }
+      }
+    },
+    "events.parentPicker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conference or festival (optional)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konferenz oder Festival (optional)"
+          }
+        }
+      }
     },
     "events.peopleMaking": {
       "extractionState": "manual",
@@ -31297,6 +31671,57 @@
         }
       }
     },
+    "events.projectDate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date and time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum und Uhrzeit"
+          }
+        }
+      }
+    },
+    "events.projectDateInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid date and time."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib ein gültiges Datum und eine gültige Uhrzeit ein."
+          }
+        }
+      }
+    },
+    "events.projectDateOptional": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date and time (optional)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum und Uhrzeit (optional)"
+          }
+        }
+      }
+    },
     "events.projectDeleted": {
       "extractionState": "manual",
       "localizations": {
@@ -31399,6 +31824,23 @@
         }
       }
     },
+    "events.projectPlaceOptional": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place (optional)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort (optional)"
+          }
+        }
+      }
+    },
     "events.projectUnavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -31429,6 +31871,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projekt aktualisiert."
+          }
+        }
+      }
+    },
+    "events.projectUpdates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project updates"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekt-Updates"
           }
         }
       }
@@ -31742,6 +32201,23 @@
       },
       "comment": "Checkbox: this sign-up question must be answered"
     },
+    "events.roomPending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room to be announced"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raum wird noch bekannt gegeben"
+          }
+        }
+      }
+    },
     "events.rsvpAsk": {
       "extractionState": "manual",
       "localizations": {
@@ -31979,6 +32455,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speichern …"
+          }
+        }
+      }
+    },
+    "events.schedule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programm"
+          }
+        }
+      }
+    },
+    "events.scheduleDays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule days"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programmtage"
           }
         }
       }
@@ -32353,6 +32863,23 @@
         }
       }
     },
+    "events.standalone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standalone event"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigenständige Veranstaltung"
+          }
+        }
+      }
+    },
     "events.startDate": {
       "extractionState": "manual",
       "localizations": {
@@ -32457,6 +32984,23 @@
         }
       }
     },
+    "events.updatePhotosVideos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos and videos from posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos und Videos aus Beiträgen"
+          }
+        }
+      }
+    },
     "events.video": {
       "extractionState": "manual",
       "localizations": {
@@ -32470,6 +33014,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Video"
+          }
+        }
+      }
+    },
+    "events.viewConferenceSchedule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View conference schedule"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konferenzprogramm ansehen"
           }
         }
       }
@@ -35969,6 +36530,1618 @@
         }
       }
     },
+    "history.approve": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf senden"
+          }
+        }
+      }
+    },
+    "history.approveLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send history to %1$@, code %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf an %1$@ senden, Code %2$@"
+          }
+        }
+      }
+    },
+    "history.askAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask again"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut anfragen"
+          }
+        }
+      }
+    },
+    "history.badFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That file isn’t a SocialHub backup."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Datei ist keine SocialHub-Sicherung."
+          }
+        }
+      }
+    },
+    "history.badKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That backup key doesn’t open this backup."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit diesem Schlüssel lässt sich die Sicherung nicht öffnen."
+          }
+        }
+      }
+    },
+    "history.bannerChoose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswählen"
+          }
+        }
+      }
+    },
+    "history.bannerClose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close chat history banner"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinweis zum Chatverlauf schließen"
+          }
+        }
+      }
+    },
+    "history.bannerText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bring your chat history to this device from another device or a backup."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übertrage deinen Chatverlauf von einem anderen Gerät oder aus einer Sicherung auf dieses Gerät."
+          }
+        }
+      }
+    },
+    "history.bringHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bring history to this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf auf dieses Gerät übertragen"
+          }
+        }
+      }
+    },
+    "history.bringHereBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bring history to this browser"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf in diesen Browser übertragen"
+          }
+        }
+      }
+    },
+    "history.browserAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This browser may clear your history if space runs low or the site isn’t used for a while."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Browser kann deinen Verlauf löschen, wenn der Speicher knapp wird oder du die Website länger nicht benutzt."
+          }
+        }
+      }
+    },
+    "history.browserKeep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep history in this browser"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf in diesem Browser behalten"
+          }
+        }
+      }
+    },
+    "history.browserKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This browser keeps your history."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Browser behält deinen Verlauf."
+          }
+        }
+      }
+    },
+    "history.browserNative": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For history that stays, use the app on your phone or computer, or keep a backup."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutze die App auf deinem Handy oder Computer oder behalte eine Sicherung, damit dein Verlauf erhalten bleibt."
+          }
+        }
+      }
+    },
+    "history.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbrechen"
+          }
+        }
+      }
+    },
+    "history.cloudLast": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last cloud backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Cloud-Sicherung"
+          }
+        }
+      }
+    },
+    "history.cloudLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your history is larger than the 100 MB cloud limit. Save a backup file instead."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Verlauf ist größer als das Cloud-Limit von 100 MB. Speichere stattdessen eine Sicherungsdatei."
+          }
+        }
+      }
+    },
+    "history.cloudLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last cloud backup: %1$@ · %2$@ of %3$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Cloud-Sicherung: %1$@ · %2$@ von %3$@"
+          }
+        }
+      }
+    },
+    "history.cloudNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 100 MB of messages, encrypted with your backup key. We can’t read it, and without the key nobody can restore it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zu 100 MB Nachrichten, verschlüsselt mit deinem Sicherungsschlüssel. Wir können sie nicht lesen. Ohne den Schlüssel kann sie niemand wiederherstellen."
+          }
+        }
+      }
+    },
+    "history.cloudNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt sichern"
+          }
+        }
+      }
+    },
+    "history.cloudOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off and delete"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausschalten und löschen"
+          }
+        }
+      }
+    },
+    "history.cloudOffNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your cloud backup is deleted. Messages on your devices and backup files you saved stay."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Cloud-Sicherung wird gelöscht. Nachrichten auf deinen Geräten und gespeicherte Sicherungsdateien bleiben erhalten."
+          }
+        }
+      }
+    },
+    "history.cloudOffQuestion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off cloud backup?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud-Sicherung ausschalten?"
+          }
+        }
+      }
+    },
+    "history.cloudSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud backup saved."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud-Sicherung gespeichert."
+          }
+        }
+      }
+    },
+    "history.cloudSwitch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep an encrypted backup on our server"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschlüsselte Sicherung auf unserem Server speichern"
+          }
+        }
+      }
+    },
+    "history.cloudTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud-Sicherung"
+          }
+        }
+      }
+    },
+    "history.code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code %1$@"
+          }
+        }
+      }
+    },
+    "history.codeLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code"
+          }
+        }
+      }
+    },
+    "history.copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiert."
+          }
+        }
+      }
+    },
+    "history.decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ablehnen"
+          }
+        }
+      }
+    },
+    "history.declined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request declined."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfrage abgelehnt."
+          }
+        }
+      }
+    },
+    "history.deviceKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device keeps your history. It is never removed to free space."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät behält deinen Verlauf. Er wird nie gelöscht, um Platz zu schaffen."
+          }
+        }
+      }
+    },
+    "history.devicesList": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devices asking for your history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geräte, die nach deinem Verlauf fragen"
+          }
+        }
+      }
+    },
+    "history.devicesNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No new device is asking right now."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerade fragt kein neues Gerät nach."
+          }
+        }
+      }
+    },
+    "history.devicesNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you sign in on a new device, it can ask this device for your history. Approve only if the code matches the one on the new device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du dich auf einem neuen Gerät anmeldest, kann es dieses Gerät nach deinem Verlauf fragen. Bestätige nur, wenn der Code mit dem Code auf dem neuen Gerät übereinstimmt."
+          }
+        }
+      }
+    },
+    "history.devicesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New devices"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Geräte"
+          }
+        }
+      }
+    },
+    "history.exportedKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub backup key\n\n%1$@\n\nKeep it apart from your backups."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub-Sicherungsschlüssel\n\n%1$@\n\nBewahre ihn getrennt von deinen Sicherungen auf."
+          }
+        }
+      }
+    },
+    "history.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn’t work. Check your connection and try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das hat nicht geklappt. Prüfe deine Verbindung und versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "history.fileLast": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last backup file"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Sicherungsdatei"
+          }
+        }
+      }
+    },
+    "history.fileLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last backup file: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Sicherungsdatei: %1$@"
+          }
+        }
+      }
+    },
+    "history.fileMake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save a backup file"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherungsdatei speichern"
+          }
+        }
+      }
+    },
+    "history.fileNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No backup file yet."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Sicherungsdatei."
+          }
+        }
+      }
+    },
+    "history.fileNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An encrypted file you keep, for example in Files or on a USB stick. It holds your messages, not photos or files."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine verschlüsselte Datei, die du zum Beispiel in der Dateien-App oder auf einem USB-Stick speicherst. Sie enthält deine Nachrichten, aber keine Fotos oder Dateien."
+          }
+        }
+      }
+    },
+    "history.fileSavedNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep it somewhere safe, apart from your backup key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewahre sie an einem sicheren Ort und getrennt von deinem Sicherungsschlüssel auf."
+          }
+        }
+      }
+    },
+    "history.fileSavedQuestion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did you save the backup file?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hast du die Sicherungsdatei gespeichert?"
+          }
+        }
+      }
+    },
+    "history.fileSavedYes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I saved it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich habe sie gespeichert"
+          }
+        }
+      }
+    },
+    "history.fileTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup file"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherungsdatei"
+          }
+        }
+      }
+    },
+    "history.guestNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups and transfers are for accounts."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Sicherungen und Übertragungen brauchst du ein Konto."
+          }
+        }
+      }
+    },
+    "history.keyConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the last 4 characters of the key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib die letzten 4 Zeichen des Schlüssels ein"
+          }
+        }
+      }
+    },
+    "history.keyDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I saved my backup key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich habe meinen Sicherungsschlüssel gespeichert"
+          }
+        }
+      }
+    },
+    "history.keyNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You need this key to restore a backup. Store it apart from the backup, for example in your password manager. It is shown once and never leaves this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du brauchst diesen Schlüssel, um eine Sicherung wiederherzustellen. Bewahre ihn getrennt von der Sicherung auf, etwa in deinem Passwortmanager. Er wird nur einmal angezeigt und bleibt auf diesem Gerät."
+          }
+        }
+      }
+    },
+    "history.keyTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backup key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Sicherungsschlüssel"
+          }
+        }
+      }
+    },
+    "history.lossNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If every device and backup is gone, earlier messages can’t be recovered. New messages still arrive."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn alle Geräte und Sicherungen verloren gehen, lassen sich frühere Nachrichten nicht wiederherstellen. Neue Nachrichten kommen weiterhin an."
+          }
+        }
+      }
+    },
+    "history.mediaLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos and files: %1$@ · %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos und Dateien: %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "history.mediaNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 1 GB in all. Photos and files on this device are added, newest first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insgesamt bis zu 1 GB. Fotos und Dateien auf diesem Gerät werden hinzugefügt, die neuesten zuerst."
+          }
+        }
+      }
+    },
+    "history.mediaNoteBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 1 GB in all. A browser keeps only photo previews, so photos and files are added from the app on your phone or computer."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insgesamt bis zu 1 GB. Ein Browser behält nur Fotovorschauen. Fotos und Dateien werden über die App auf deinem Handy oder Computer hinzugefügt."
+          }
+        }
+      }
+    },
+    "history.mediaSwitch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include photos and files"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos und Dateien einschließen"
+          }
+        }
+      }
+    },
+    "history.moved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld message moved to this device."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld messages moved to this device."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Nachricht auf dieses Gerät übertragen."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Nachrichten auf dieses Gerät übertragen."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "history.newDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neues Gerät"
+          }
+        }
+      }
+    },
+    "history.noCloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no cloud backup yet."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es gibt noch keine Cloud-Sicherung."
+          }
+        }
+      }
+    },
+    "history.notYet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not yet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nicht"
+          }
+        }
+      }
+    },
+    "history.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your messages are kept on your devices, encrypted. Our server only passes new messages on and doesn’t keep your history."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Nachrichten bleiben verschlüsselt auf deinen Geräten. Unser Server leitet nur neue Nachrichten weiter und speichert deinen Verlauf nicht."
+          }
+        }
+      }
+    },
+    "history.recommended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empfohlen"
+          }
+        }
+      }
+    },
+    "history.restoreChoose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a backup file"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherungsdatei auswählen"
+          }
+        }
+      }
+    },
+    "history.restoreCloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the cloud backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud-Sicherung wiederherstellen"
+          }
+        }
+      }
+    },
+    "history.restoreFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore from a file"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus einer Datei wiederherstellen"
+          }
+        }
+      }
+    },
+    "history.restoreKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherungsschlüssel"
+          }
+        }
+      }
+    },
+    "history.restoreNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages you already have stay as they are. Messages you deleted stay deleted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten, die du schon hast, bleiben erhalten. Gelöschte Nachrichten bleiben gelöscht."
+          }
+        }
+      }
+    },
+    "history.restoreRun": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellen"
+          }
+        }
+      }
+    },
+    "history.restoreTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellen"
+          }
+        }
+      }
+    },
+    "history.restored": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Added %1$lld message."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Added %1$lld messages."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Nachricht hinzugefügt."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Nachrichten hinzugefügt."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "history.restoring": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restoring…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird wiederhergestellt …"
+          }
+        }
+      }
+    },
+    "history.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History sent to %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf an %1$@ gesendet."
+          }
+        }
+      }
+    },
+    "history.setupCloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the cloud backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus der Cloud-Sicherung"
+          }
+        }
+      }
+    },
+    "history.setupFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From a backup file"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus einer Sicherungsdatei"
+          }
+        }
+      }
+    },
+    "history.setupNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your messages are kept on your devices, not on our server. Choose where this device gets them from."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Nachrichten bleiben auf deinen Geräten. Wähle, woher dieses Gerät sie abrufen soll."
+          }
+        }
+      }
+    },
+    "history.setupSkip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue without history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Verlauf fortfahren"
+          }
+        }
+      }
+    },
+    "history.setupSkipNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New messages arrive as usual. You can bring history later in Settings → Backups."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Nachrichten kommen wie gewohnt an. Du kannst den Verlauf später unter Einstellungen → Sicherungen übertragen."
+          }
+        }
+      }
+    },
+    "history.setupTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bring your chat history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deinen Chatverlauf übertragen"
+          }
+        }
+      }
+    },
+    "history.setupTransfer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From another device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von einem anderen Gerät"
+          }
+        }
+      }
+    },
+    "history.setupTransferNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve it on a phone, computer or browser where you’re signed in."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestätige die Anfrage auf einem Handy, Computer oder Browser, auf dem du angemeldet bist."
+          }
+        }
+      }
+    },
+    "history.storageDenied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This browser didn’t allow it. Keep a backup to be safe."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Browser hat das nicht erlaubt. Behalte zur Sicherheit eine Sicherung."
+          }
+        }
+      }
+    },
+    "history.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatverlauf"
+          }
+        }
+      }
+    },
+    "history.tooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your history is too large to back up in one file."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Verlauf ist zu groß für eine einzige Sicherungsdatei."
+          }
+        }
+      }
+    },
+    "history.tooMany": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many open requests. Wait a moment and try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu viele offene Anfragen. Warte kurz und versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "history.transferClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That request was already answered or expired."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Anfrage wurde bereits beantwortet oder ist abgelaufen."
+          }
+        }
+      }
+    },
+    "history.waitingDeclined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your other device declined. You can ask again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein anderes Gerät hat abgelehnt. Du kannst erneut anfragen."
+          }
+        }
+      }
+    },
+    "history.waitingExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request expired. You can ask again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Anfrage ist abgelaufen. Du kannst erneut anfragen."
+          }
+        }
+      }
+    },
+    "history.waitingNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open SocialHub on a device where you’re signed in. Go to Settings → Backups and send history to this device if it shows this code:"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne SocialHub auf einem Gerät, auf dem du angemeldet bist. Gehe zu Einstellungen → Sicherungen. Wenn du dort diesen Code siehst, sende den Verlauf an dieses Gerät:"
+          }
+        }
+      }
+    },
+    "history.waitingOffline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your other device needs to be online. This request waits for 24 hours."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein anderes Gerät muss online sein. Die Anfrage bleibt 24 Stunden offen."
+          }
+        }
+      }
+    },
+    "history.waitingTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve on your other device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf deinem anderen Gerät bestätigen"
+          }
+        }
+      }
+    },
+    "history.working": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird verarbeitet …"
+          }
+        }
+      }
+    },
     "interests.a11yAlsoYours": {
       "extractionState": "manual",
       "localizations": {
@@ -36277,6 +38450,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "„%1$@“ als eigenen Tag hinzufügen"
+          }
+        }
+      }
+    },
+    "interests.addTag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add tag"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlagwort hinzufügen"
           }
         }
       }
@@ -36687,6 +38877,23 @@
         }
       }
     },
+    "interests.duplicateTag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That tag is already selected."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Schlagwort ist schon ausgewählt."
+          }
+        }
+      }
+    },
     "interests.emptyGathering": {
       "extractionState": "manual",
       "localizations": {
@@ -36775,6 +38982,23 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "interests.itemTags": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tags for this item"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlagwörter für diesen Eintrag"
           }
         }
       }
@@ -45049,6 +47273,23 @@
         }
       }
     },
+    "interests.removeTag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove tag %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlagwort %1$@ entfernen"
+          }
+        }
+      }
+    },
     "interests.removed": {
       "extractionState": "manual",
       "localizations": {
@@ -45304,6 +47545,40 @@
         }
       }
     },
+    "interests.tagLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove a tag before adding another. You can use up to %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entferne ein Schlagwort, bevor du ein weiteres hinzufügst. Du kannst bis zu %1$@ verwenden."
+          }
+        }
+      }
+    },
+    "interests.tagPrompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a tag"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlagwort eingeben"
+          }
+        }
+      }
+    },
     "interests.tagRejected": {
       "extractionState": "manual",
       "localizations": {
@@ -45436,6 +47711,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verwende mindestens 2 Zeichen."
+          }
+        }
+      }
+    },
+    "interests.tags": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tags"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlagwörter"
+          }
+        }
+      }
+    },
+    "interests.tagsSuggested": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested from what you wrote"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschläge aus deinem Text"
           }
         }
       }
@@ -48864,6 +51173,40 @@
         }
       }
     },
+    "moderation.reportLookup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking up reports…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldungen werden gesucht …"
+          }
+        }
+      }
+    },
+    "moderation.reportLookupFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load the report. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Meldung konnte nicht geladen werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
     "moderation.reportMessage": {
       "extractionState": "manual",
       "localizations": {
@@ -49172,6 +51515,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Danke. Der Beitrag ist ausgeblendet, während eine Person ihn prüft."
+          }
+        }
+      }
+    },
+    "moderation.reportedAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reported %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeldet am %1$@"
+          }
+        }
+      }
+    },
+    "moderation.reportedLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reported"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeldet am"
           }
         }
       }
@@ -56907,13 +59284,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld space here. Zoom in"
+                  "value": "%1$lld community here. Zoom in"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld spaces here. Zoom in"
+                  "value": "%1$lld communities here. Zoom in"
                 }
               }
             }
@@ -56925,13 +59302,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Space hier. Heranzoomen"
+                  "value": "%1$lld Community hier. Hineinzoomen"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Spaces hier. Heranzoomen"
+                  "value": "%1$lld Communitys hier. Hineinzoomen"
                 }
               }
             }
@@ -56948,13 +59325,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld space"
+                  "value": "%1$lld community"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld spaces"
+                  "value": "%1$lld communities"
                 }
               }
             }
@@ -56966,13 +59343,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Space"
+                  "value": "%1$lld Community"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Spaces"
+                  "value": "%1$lld Communitys"
                 }
               }
             }
@@ -57072,13 +59449,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space"
+            "value": "Community"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space"
+            "value": "Community"
           }
         }
       },
@@ -57090,13 +59467,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space · %1$@"
+            "value": "Community · %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space · %1$@"
+            "value": "Community · %1$@"
           }
         }
       },
@@ -57404,13 +59781,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Map of community spaces"
+            "value": "Map of communities"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karte der Community-Spaces"
+            "value": "Karte der Communitys"
           }
         }
       }
@@ -58087,13 +60464,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See spaces"
+            "value": "See communities"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces ansehen"
+            "value": "Communitys ansehen"
           }
         }
       }
@@ -58302,13 +60679,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View %1$@ on spaces map"
+            "value": "View %1$@ on communities map"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ auf der Space-Karte ansehen"
+            "value": "%1$@ auf der Community-Karte ansehen"
           }
         }
       }
@@ -59528,6 +61905,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beitragslink"
+          }
+        }
+      }
+    },
+    "posts.a11yPostMedia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post photos and videos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos und Videos des Beitrags"
           }
         }
       }
@@ -61338,6 +63732,57 @@
         }
       }
     },
+    "posts.downloadAttachments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download attachments"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anhänge herunterladen"
+          }
+        }
+      }
+    },
+    "posts.downloadDocument": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download document"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokument herunterladen"
+          }
+        }
+      }
+    },
+    "posts.downloadDocumentRetry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t download the document. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Dokument konnte nicht heruntergeladen werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
     "posts.downloadError": {
       "extractionState": "manual",
       "localizations": {
@@ -61351,6 +63796,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download fehlgeschlagen. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "posts.downloadSpeechModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the transcription model in Settings → Storage."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lade das Transkriptionsmodell unter Einstellungen → Speicher herunter."
           }
         }
       }
@@ -61911,6 +64373,23 @@
         }
       }
     },
+    "posts.hideSubtitles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide subtitles"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untertitel ausblenden"
+          }
+        }
+      }
+    },
     "posts.itemNoticeEvent": {
       "extractionState": "manual",
       "localizations": {
@@ -62442,6 +64921,23 @@
         }
       }
     },
+    "posts.noSpeech": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No speech found."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Sprache erkannt."
+          }
+        }
+      }
+    },
     "posts.onlyYou": {
       "extractionState": "manual",
       "localizations": {
@@ -62478,6 +64974,40 @@
       },
       "comment": "\"it\" is the post"
     },
+    "posts.openCommunityReference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open community"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community öffnen"
+          }
+        }
+      }
+    },
+    "posts.openEventReference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open event"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltung öffnen"
+          }
+        }
+      }
+    },
     "posts.openOriginal": {
       "extractionState": "manual",
       "localizations": {
@@ -62491,6 +65021,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Original öffnen"
+          }
+        }
+      }
+    },
+    "posts.openProjectReference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open project"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekt öffnen"
           }
         }
       }
@@ -62686,6 +65233,40 @@
       },
       "comment": "Badge on a post with several photos"
     },
+    "posts.pinProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin to profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am Profil anheften"
+          }
+        }
+      }
+    },
+    "posts.pinRetry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t update your profile pin. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Beitrag konnte nicht am Profil angeheftet oder gelöst werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
     "posts.pinnedAiHidden": {
       "extractionState": "manual",
       "localizations": {
@@ -62699,6 +65280,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Durch deinen Filter ausgeblendet: Dieser Beitrag enthält KI-Medien."
+          }
+        }
+      }
+    },
+    "posts.pinnedPosts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinned posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angeheftete Beiträge"
+          }
+        }
+      }
+    },
+    "posts.pinnedProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinned to your profile."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An deinem Profil angeheftet."
           }
         }
       }
@@ -63239,6 +65854,23 @@
         }
       }
     },
+    "posts.showSubtitles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show subtitles"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untertitel anzeigen"
+          }
+        }
+      }
+    },
     "posts.showThem": {
       "extractionState": "manual",
       "localizations": {
@@ -63321,6 +65953,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ton an"
+          }
+        }
+      }
+    },
+    "posts.spokenWords": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spoken words"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesprochene Wörter"
           }
         }
       }
@@ -63551,6 +66200,40 @@
         }
       }
     },
+    "posts.transcribingAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing audio…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio wird transkribiert …"
+          }
+        }
+      }
+    },
+    "posts.transcriptionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't transcribe audio."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio konnte nicht transkribiert werden."
+          }
+        }
+      }
+    },
     "posts.unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -63564,6 +66247,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieser Beitrag ist nicht verfügbar."
+          }
+        }
+      }
+    },
+    "posts.unpinProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpin from profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vom Profil lösen"
+          }
+        }
+      }
+    },
+    "posts.unpinnedProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpinned from your profile."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von deinem Profil gelöst."
           }
         }
       }
@@ -74968,6 +77685,23 @@
         }
       }
     },
+    "settings.backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherungen"
+          }
+        }
+      }
+    },
     "settings.bigFileNote": {
       "extractionState": "manual",
       "localizations": {
@@ -75927,6 +78661,23 @@
         }
       }
     },
+    "settings.keepMediaUpTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep media up to"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicherlimit für Medien"
+          }
+        }
+      }
+    },
     "settings.keepNoteLabel": {
       "extractionState": "manual",
       "localizations": {
@@ -75974,6 +78725,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Größte Dateien"
+          }
+        }
+      }
+    },
+    "settings.limitedMedia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limited to %1$@ by the free space on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der freie Speicher auf diesem Gerät begrenzt die Größe auf %1$@."
           }
         }
       }
@@ -76158,6 +78926,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du bist abgemeldet. Dieses Gerät wurde geleert."
+          }
+        }
+      }
+    },
+    "settings.mediaCapNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When it’s full, the oldest photos, videos, voice messages and files on this device are removed first. Messages stay."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn der Speicher voll ist, werden die ältesten Fotos, Videos, Sprachnachrichten und Dateien zuerst von diesem Gerät entfernt. Nachrichten bleiben erhalten."
           }
         }
       }
@@ -77712,13 +80497,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photos are kept here, encrypted, so they open at once. Videos, voice messages and files aren’t kept: they load when you open them."
+            "value": "Photo previews are kept here, encrypted, so chats open at once. Full-size photos, videos, voice messages and files aren’t kept: they load when you open them."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fotos werden hier verschlüsselt aufbewahrt, damit sie sofort aufgehen. Videos, Sprachnachrichten und Dateien werden nicht aufbewahrt: Sie laden, wenn du sie öffnest."
+            "value": "Fotovorschauen werden hier verschlüsselt gespeichert, damit sich Chats sofort öffnen. Fotos in voller Größe, Videos, Sprachnachrichten und Dateien werden erst geladen, wenn du sie öffnest."
           }
         }
       }
@@ -78210,13 +80995,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add space"
+            "value": "Add community"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space hinzufügen"
+            "value": "Community hinzufügen"
           }
         }
       }
@@ -78828,13 +81613,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filter spaces"
+            "value": "Filter communities"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces filtern"
+            "value": "Communitys filtern"
           }
         }
       }
@@ -78980,6 +81765,23 @@
       },
       "comment": "Back-button label naming the screen behind: a post (noun)"
     },
+    "shell.kindProject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekt"
+          }
+        }
+      }
+    },
     "shell.kindProjects": {
       "extractionState": "manual",
       "localizations": {
@@ -79004,13 +81806,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space"
+            "value": "Community"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space"
+            "value": "Community"
           }
         }
       },
@@ -79227,13 +82029,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New space"
+            "value": "New community"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neuer Space"
+            "value": "Neue Community"
           }
         }
       }
@@ -79737,13 +82539,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search spaces"
+            "value": "Search communities"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces durchsuchen"
+            "value": "Communitys suchen"
           }
         }
       }
@@ -79892,13 +82694,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space added."
+            "value": "Community added."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space hinzugefügt."
+            "value": "Community hinzugefügt."
           }
         }
       }
@@ -79909,13 +82711,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your space has been added to the demo."
+            "value": "Your community has been added to the demo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein Space wurde zur Demo hinzugefügt."
+            "value": "Deine Community wurde zur Demo hinzugefügt."
           }
         }
       }
@@ -79926,13 +82728,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space name"
+            "value": "Community name"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name des Space"
+            "value": "Name der Community"
           }
         }
       }
@@ -79977,13 +82779,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces around"
+            "value": "Communities around"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces rund um"
+            "value": "Communitys rund um"
           }
         }
       },
@@ -79995,13 +82797,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces nearby"
+            "value": "Communities nearby"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces in deiner Nähe"
+            "value": "Communitys in der Nähe"
           }
         }
       },
@@ -80270,13 +83072,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add space"
+            "value": "Add community"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space hinzufügen"
+            "value": "Community hinzufügen"
           }
         }
       }
@@ -80287,13 +83089,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your space has been added to the demo."
+            "value": "Your community has been added to the demo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein Space wurde zur Demo hinzugefügt."
+            "value": "Deine Community wurde zur Demo hinzugefügt."
+          }
+        }
+      }
+    },
+    "spaces.addressPerLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One address per line"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Adresse pro Zeile"
           }
         }
       }
@@ -80304,13 +83123,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All spaces"
+            "value": "All communities"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle Spaces"
+            "value": "Alle Communitys"
+          }
+        }
+      }
+    },
+    "spaces.alsoMeetsHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also meets here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trifft sich auch hier"
           }
         }
       }
@@ -80338,13 +83174,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community spaces"
+            "value": "Communities"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Spaces"
+            "value": "Communitys"
           }
         }
       }
@@ -80355,13 +83191,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No spaces match your search."
+            "value": "No communities match your search."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Spaces passen zu deiner Suche."
+            "value": "Zu deiner Suche passen keine Communitys."
           }
         }
       }
@@ -80372,13 +83208,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There are no spaces yet."
+            "value": "There are no communities yet."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Es gibt noch keine Spaces."
+            "value": "Es gibt noch keine Communitys."
           }
         }
       }
@@ -80389,13 +83225,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You haven’t saved any matching spaces yet."
+            "value": "You haven’t saved any matching communities yet."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du hast noch keine passenden Spaces gespeichert."
+            "value": "Du hast noch keine passenden Communitys gespeichert."
           }
         }
       }
@@ -80423,13 +83259,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space name"
+            "value": "Community name"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name des Space"
+            "value": "Name der Community"
           }
         }
       }
@@ -80458,13 +83294,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filter spaces"
+            "value": "Filter communities"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces filtern"
+            "value": "Communitys filtern"
           }
         }
       }
@@ -80475,13 +83311,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading the space…"
+            "value": "Loading the community…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space wird geladen …"
+            "value": "Community wird geladen …"
           }
         }
       }
@@ -80510,13 +83346,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces nearby"
+            "value": "Communities nearby"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces in der Nähe"
+            "value": "Communitys in der Nähe"
           }
         }
       }
@@ -80561,13 +83397,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No website is available for this space."
+            "value": "No website is available for this community."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für diesen Space gibt es keine Website."
+            "value": "Für diese Community ist keine Website verfügbar."
           }
         }
       }
@@ -80578,13 +83414,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No website is provided for this sample space."
+            "value": "No website is provided for this sample community."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für diesen Beispiel-Space gibt es keine Website."
+            "value": "Für diese Beispiel-Community gibt es keine Website."
+          }
+        }
+      }
+    },
+    "spaces.otherMeetingPlaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other meeting places (optional)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Treffpunkte (optional)"
           }
         }
       }
@@ -80631,13 +83484,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search spaces"
+            "value": "Search communities"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces durchsuchen"
+            "value": "Communitys suchen"
           }
         }
       }
@@ -80648,13 +83501,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search spaces…"
+            "value": "Search communities…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spaces durchsuchen …"
+            "value": "Communitys suchen …"
           }
         }
       }
@@ -80665,13 +83518,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to save a community space."
+            "value": "Sign in to save a community."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Melde dich an, um einen Community-Space zu speichern."
+            "value": "Melde dich an, um eine Community zu speichern."
           }
         }
       }
@@ -80682,13 +83535,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space saved."
+            "value": "Community saved."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space gespeichert."
+            "value": "Community gespeichert."
           }
         }
       }
@@ -80699,13 +83552,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space removed from saved."
+            "value": "Community removed from saved."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space aus den gespeicherten entfernt."
+            "value": "Community aus deinen gespeicherten Communitys entfernt."
           }
         }
       }
@@ -80733,13 +83586,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This space isn’t available"
+            "value": "This community isn’t available"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Space ist nicht verfügbar"
+            "value": "Diese Community ist nicht verfügbar"
           }
         }
       }
@@ -86885,6 +89738,40 @@
       },
       "comment": "Shown after a quick tap on the microphone. Web composer can reuse this key."
     },
+    "voice.intelligenceOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence is off"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence ist ausgeschaltet"
+          }
+        }
+      }
+    },
+    "voice.intelligencePreparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence is getting ready"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence wird vorbereitet"
+          }
+        }
+      }
+    },
     "voice.limitNote": {
       "extractionState": "manual",
       "localizations": {
@@ -87350,6 +90237,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aufnahme stoppen"
+          }
+        }
+      }
+    },
+    "voice.summaryRetry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t summarize · Try again"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassung fehlgeschlagen · Erneut versuchen"
+          }
+        }
+      }
+    },
+    "voice.summaryTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI summary"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI-Zusammenfassung"
+          }
+        }
+      }
+    },
+    "voice.summaryWorking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarizing on this device…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auf diesem Gerät zusammengefasst …"
           }
         }
       }

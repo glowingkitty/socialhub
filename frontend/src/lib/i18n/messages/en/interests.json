@@ -530,5 +530,13 @@
   "a11yValuePublic": "public",
   "a11yMatchesSynonym": "{label} matches “{text}”",
   "saveAndContinue": "Save and continue",
-  "skipForNow": "Skip for now"
+  "skipForNow": "Skip for now",
+  "tags": "Tags",
+  "itemTags": "Tags for this item",
+  "duplicateTag": "That tag is already selected.",
+  "tagLimit": "Remove a tag before adding another. You can use up to {count}.",
+  "removeTag": "Remove tag {label}",
+  "tagsSuggested": "Suggested from what you wrote",
+  "tagPrompt": "Add a tag",
+  "addTag": "Add tag"
 }

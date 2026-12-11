@@ -120,7 +120,7 @@ struct PostComposer: View {
     @State private var composer = PostComposerModel()
     @State private var choosePhotos = false
     @State private var sketch = false
-    @State private var chooseSVG = false
+    @State private var chooseFile = false
     @State private var chooseAttachment = false
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
     @State private var systemCamera = false
@@ -172,11 +172,33 @@ struct PostComposer: View {
         Binding(get: { picker == .audience }, set: { if !$0 && picker == .audience { composer.picker = nil } })
     }
 
+    @State private var choosingProject = false
+    private var postMentions: some View {
+        Group {
+            if textFocused,
+               let match = ChatMentions.query(in: composer.text, picked: composer.pickedMentions.map(\.name)) {
+                let rows = ChatMentions.candidates(match.query, spaces: model.catalogSpaces, events: model.catalogEvents,
+                                                   projects: model.projects(of: "me"), meId: model.state.me.id)
+                MentionPicker(query: match.query, spaces: rows.spaces, events: rows.events, active: 0) { candidate in
+                    composer.pickedMentions.append(candidate.mention)
+                    composer.text = ChatMentions.insert(candidate.mention.name, prefix: match.prefix)
+                }
+            }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !composer.restriction.isEmpty { restrictionNotice }
             if composer.restored { restoredRow }
             textArea
+            postMentions
+            if let project = composer.projectReference {
+                ItemButton(title: "\(project.name) ×", identifier: "post-remove-project") {
+                    composer.projectReference = nil
+                }
+                .disabled(composer.locked)
+            }
             if composer.textFlagged, let flag = composer.flaggedText {
                 flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
             }
@@ -186,15 +208,25 @@ struct PostComposer: View {
                          identifier: "post-media-flag")
             }
             toolRow
+            if choosingProject {
+                let projects = model.projects(of: "me")
+                if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
+                ForEach(projects) { project in
+                    ItemButton(title: project.title, identifier: "post-project-\(project.id)") {
+                        composer.projectReference = ChatMention(kind: .project, id: project.id, name: project.title)
+                        choosingProject = false
+                    }
+                }
+            }
             if chooseAttachment {
                 HStack(spacing: 8) {
                     Button(L10n.Composer.photosAndVideos) {
                         chooseAttachment = false
                         choosePhotos = true
                     }
-                    Button(L10n.Composer.svgFromFiles) {
+                    Button(L10n.Composer.documentsAndSvg) {
                         chooseAttachment = false
-                        chooseSVG = true
+                        chooseFile = true
                     }
                 }
                 .buttonStyle(.pressable)
@@ -278,14 +310,26 @@ struct PostComposer: View {
                 composer.attach([.drawnPhoto(image, vectors)])
             }
         }
-        .fileImporter(isPresented: $chooseSVG, allowedContentTypes: [.svg]) { result in
+        .fileImporter(isPresented: $chooseFile, allowedContentTypes: [.item]) { result in
             guard case .success(let url) = result else { return }
             Task { @MainActor in
                 do {
-                    let raster = try await DocumentAttachment.rasterSVG(at: url)
-                    composer.attach([.photo(raster)])
+                    let name = url.lastPathComponent
+                    if url.pathExtension.lowercased() == "svg" {
+                        let raster = try await DocumentAttachment.rasterSVG(at: url)
+                        composer.attach([.rasterSVG(raster, filename: name)])
+                    } else if ChatFilesLogic.isDocument(name) {
+                        let document = PostDocument(filename: name, size: 0, mime: "")
+                        guard composer.audience != "public" || document.allowsPublic else {
+                            composer.error = PostDocument.publicError
+                            return
+                        }
+                        composer.attach([.document(try await DocumentAttachment.readPostDocument(at: url), filename: name)])
+                    } else {
+                        composer.error = L10n.Composer.chooseDocumentOrSvg
+                    }
                 } catch {
-                    composer.error = SVGAttachment.Failure.unreadable.errorDescription ?? L10n.Composer.svgError
+                    composer.error = (error as? LocalizedError)?.errorDescription ?? L10n.Composer.fileOpenFailed
                 }
             }
         }
@@ -340,7 +384,7 @@ struct PostComposer: View {
         .accessibilityLabel(L10n.Composer.a11yCreatePost)
         .accessibilityValue(pickerTrace)
         .accessibilityIdentifier("post-composer")
-        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || chooseSVG || systemCamera || composer.viewing != nil)
+        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || chooseFile || systemCamera || composer.viewing != nil)
     }
 
     // MARK: Parts
@@ -671,6 +715,14 @@ struct PostComposer: View {
                 .disabled(composer.working || composer.suspended || composer.media.count >= PostMediaLimits.maxImages || composer.media.contains(where: \.isVideo))
                 .accessibilityLabel(L10n.Composer.a11yAddSketch)
                 .accessibilityIdentifier("post-add-sketch")
+            Button {
+                choosingProject.toggle()
+                if choosingProject { model.loadProjects(of: "me") }
+            } label: { chip(project: true, active: composer.projectReference != nil || choosingProject) }
+                .buttonStyle(.pressable)
+                .disabled(composer.locked)
+                .accessibilityLabel(L10n.Composer.referenceProject)
+                .accessibilityIdentifier("post-projects")
             Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
                 .buttonStyle(.pressable)
                 .disabled(composer.locked)
@@ -754,9 +806,10 @@ struct PostComposer: View {
         }
     }
 
-    private func chip(icon: String? = nil, audience: AudienceKind? = nil, title: String? = nil, active: Bool = false) -> some View {
+    private func chip(icon: String? = nil, project: Bool = false, audience: AudienceKind? = nil, title: String? = nil, active: Bool = false) -> some View {
         HStack(spacing: 6) {
             if let icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)) }
+            if project { ProjectRocketGlyph() }
             if let audience { AudienceIconView(kind: audience) }
             if let title { Text(title).font(.lexend(13)).lineLimit(1).fixedSize() }
         }
@@ -1081,6 +1134,9 @@ struct PostComposer: View {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-SHUITest"), args.contains("-SHTestPostPhoto") {
             composer.attach([.testPhoto])
+        } else if args.contains("-SHUITest"), args.contains("-SHTestPostDocument"),
+                  let item = DocumentAttachmentFixtures.files.first {
+            composer.attach([.document(item.data, filename: item.filename)])
         } else if args.contains("-SHUITest"), args.contains("-SHTestPostVideo") {
             composer.attach([.testVideo])
         } else {

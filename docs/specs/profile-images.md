@@ -112,7 +112,7 @@ checked, stored and (private) encrypted with its own key:
 | Size | Edge | Where |
 | --- | --- | --- |
 | small | ≈160 px, short edge | post authors, People and chat list rows, chat headers, the own top-bar avatar |
-| medium | ≈640 px, short edge | the large circle on a profile page, People cards, the photo pickers' circles |
+| medium | ≈1024 px, short edge | People cards (grid tiles up to ≈420 pt/CSS px at 2× on iPad, Mac and wide browsers), the large circle on a profile page, the photo pickers' circles |
 | large | ≈2048 px, long edge | the full-screen view when the picture is tapped |
 
 - Small and medium are sized by the short edge (an avatar shows the centred square; a very wide
@@ -121,7 +121,16 @@ checked, stored and (private) encrypted with its own key:
   Web `lib/profile-picture-sizes.ts` (`profilePictureSize`, `avatarSizeFor`), Apple
   `ProfileImageLimits.pictureSize` and `ProfileImageSize.forAvatar` (kit).
 - Retina aware: a place picks the size from its drawn size times the screen scale (≤ 160 device
-  px small, ≤ 640 medium, else large). A 40 pt avatar on a 3× screen is still small.
+  px small, ≤ 1024 medium, else large). A 40 pt avatar on a 3× screen is still small. A place
+  that draws the picture scaled (the People card's portrait style rests at ×2.04) decodes it
+  at its drawn size, not its layout size (Apple `ProfileImageFill(sharpness:)`).
+- Medium was ≈640 px until 7 Dec 2026 (owner report: People grid pictures blocky on the iPad's
+  three columns). Those pictures get the 1024 medium silently, like the two-size backfill below:
+  public ones on the server, which records the medium's edge (`profile_images.medium_edge`,
+  migration 0072; NULL = to backfill), the private one on the owner's device, which records
+  `medium_edge` in the own record (missing = to backfill). A medium is current when its short
+  edge is ≥ min(1024, the large one's short edge); a picture whose large one is no bigger only
+  gets the edge recorded (the private one: a device-state note, no new check).
 - Loading: the small size is what every person carries (`Person.avatar` / `picture`); medium and
   large are loaded once on demand and cached (web `useAvatarSrc` with
   `profileImages.sized`, Apple `LiveSession.profileImagePath`). The small one shows meanwhile, so
@@ -157,6 +166,27 @@ checked, stored and (private) encrypted with its own key:
 - Group photos keep their two sizes (`[thumb, large]`); the server accepts 1–3 variants for every
   kind.
 
+## Upload limits
+
+Owner request of 7 Dec 2026: no huge originals on the server. Profile pictures, backgrounds and
+group photos never leave the device as the original: only the re-encoded sizes above (long edge
+≤ 2048 px; small and medium within 4× their short edge, so ≤ 4096 px), each ≤ 4 MiB. The check
+(`POST /images/check`) reads every variant's size from its header first and refuses one over
+4096 px on the long edge (`422: image_too_large`) before decoding anything. Every picture the
+server decodes (checks, moderation renditions, known-CSAM hashing, AI detection, backfills) goes
+through `image_limits::decode` (≤ 8192 px per edge, ≤ 256 MiB per decode), so a small file that
+claims a huge size is refused. Post and chat photos are re-encoded on the device (full size
+≤ 2560 px). Re-encoding drops all metadata (EXIF, GPS). Tests: `tests/image_limits.rs`.
+
+## Opening full screen
+
+Tapping the profile circle or the header background opens it full screen (others' profiles: the
+viewer with zoom; the own profile: the picture sheet). A pinch-out on either does exactly the
+same, and the viewer carries the pinch on as zoom (owner request of 7 Dec 2026): web
+`data-pinch-open` on both header buttons (touch, Safari gesture and Ctrl/trackpad wheel,
+`lib/pinch-navigation.ts`), Apple `onPinchOpen` (iPhone/iPad pinch, Mac trackpad magnify).
+Test: `tests/flows/pinch-navigation.spec.ts` "pinching the profile circle or the background".
+
 ## Crop before upload
 
 Owner request of 5 Dec 2026 (privacy: what is outside the crop never leaves the device).
@@ -176,7 +206,7 @@ math is shared by both (web `lib/profile-crop.ts`, Apple kit `ProfileCrop`):
 - **Only the cropped pixels are prepared**, from the decoded picture (orientation applied), and
   re-encoded as JPEG through a canvas (web) or CGImage (Apple), so EXIF and GPS are gone:
   pictures as three squares (small 160, medium 640, large up to 2048 px), backgrounds as header
-  (long edge up to 2048 px) and card (≈640 px high) of the header crop. Never upscaled. Each size
+  (long edge up to 2048 px) and card (≈1024 px high; ≈640 before 7 Dec 2026) of the header crop. Never upscaled. Each size
   goes through the check and, private, is encrypted exactly as before. The original stays on the
   device and is discarded.
 - New backgrounds are saved with both stored crops centred (`{x:500,y:500,zoom:100}`): the
@@ -274,7 +304,7 @@ of 30 Nov 2026.
   Reposition, Remove, or Add). Tapping the own picture opens the same kind of sheet for the
   two profile pictures. Guests have none.
 - Cropped on the device to the header shape and prepared like the photos (see "Crop before
-  upload"): the crop at ≈640 px high (People cards) and up to 2048 px wide (profile header and
+  upload"): the crop at ≈1024 px high (People cards; ≈640 before 7 Dec 2026) and up to 2048 px wide (profile header and
   the full-screen background view). Until 5 Dec 2026 the whole picture was uploaded (≈640 and
   ≈1600/2048 px) and the visible areas were chosen afterwards for both shapes:
   `crop = {header:{x,y,zoom}, card:{x,y,zoom}}`, focus point in permille of the picture and zoom

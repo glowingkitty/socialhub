@@ -1,3 +1,5 @@
+import { communityPlaceId } from "#lib/community-places";
+import { congressEvents } from "#lib/conference-schedule";
 import ConnectionScanSheet from "./ConnectionScanSheet";
 import { sectionHasItems } from "#lib/section-items";
 import InterestPicker from "./InterestPicker";
@@ -91,6 +93,7 @@ import ProfileLinkSheet from "./ProfileLinkSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
 import StorageAndData from "./StorageAndData";
+import ChatHistorySettings from "./ChatHistorySettings";
 import BufferSettings from "./BufferSettings";
 import ModerationStatus from "./ModerationStatus";
 import { startModerationNotices } from "#lib/moderation-notices";
@@ -192,6 +195,7 @@ export default function AppShell({
     newHours: "",
     newInterests: [] as OwnInterest[],
     savingNew: false,
+    newMeetingPlaces: "",
     newLocation: REAL_BACKEND ? "" : "xHain Hack & Makespace",
     desktop: true,
     chromeHidden: false,
@@ -297,7 +301,7 @@ export default function AppShell({
   const selectedPanel = panels.selected;
   const guestSampleProfile = selectedPanel?.kind === "profile" &&
     (samplePeople.some(({ id }) => id === selectedPanel.id) || isPopulationPersonId(selectedPanel.id));
-  const guestSampleEvent = selectedPanel?.kind === "event" && sampleEvents.some(({ id }) => id === selectedPanel.id);
+  const guestSampleEvent = selectedPanel?.kind === "event" && [...sampleEvents, ...congressEvents].some(({ id }) => id === selectedPanel.id);
   const guestSampleSpace = selectedPanel?.kind === "space" && sampleSpaces.some(({ id }) => id === selectedPanel.id);
   const guestPublicEvent = REAL_BACKEND && selectedPanel?.kind === "event" &&
     demo.events.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
@@ -645,6 +649,7 @@ export default function AppShell({
   function saveNew(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!state.newTitle.trim()) return;
+    const meetingPlaces = [...new Set(state.newMeetingPlaces.split("\n").map((address) => address.trim()).filter(Boolean))].slice(0, 9);
     if (REAL_BACKEND) {
       if (state.savingNew) return;
       const data = backend();
@@ -653,11 +658,12 @@ export default function AppShell({
       const description = state.newDescription.trim();
       const interests = state.newInterests.map((item) => item.key);
       const create = async () => {
-        await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests });
+        await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests, meeting_places: meetingPlaces.map((address) => ({ address })) });
         state.adding = false;
         state.newTitle = "";
         state.newDescription = "";
         state.newLocation = "";
+        state.newMeetingPlaces = "";
         state.newExternalUrl = "";
         state.newCity = "";
         state.newCategory = "";
@@ -698,6 +704,9 @@ export default function AppShell({
         hostId: demo.me.id,
         title: state.newTitle.trim(),
         address: state.newLocation,
+        meetingPlaces: [...new Set([state.newLocation.trim(), ...meetingPlaces])].filter(Boolean).map((address) => ({
+          id: communityPlaceId(address, state.newCity.trim()), address, city: state.newCity.trim() || undefined,
+        })),
         visitors: [],
         interests: state.newInterests.map((item) => item.key),
         description: t("shell.newSpaceDescription"),
@@ -708,6 +717,7 @@ export default function AppShell({
     state.adding = false;
     state.newTitle = "";
     state.newInterests = [];
+    state.newMeetingPlaces = "";
     notify(
       section === "events"
         ? t("shell.eventAddedDemo")
@@ -1039,6 +1049,11 @@ export default function AppShell({
                   // Auto-download and what this browser keeps (docs/specs/media-sync.md).
                   id: "storage", label: t("settings.groupStorage"), icon: "storage",
                   content: <StorageAndData />,
+                },
+                {
+                  // Chat history backups, restores and new devices (docs/specs/chat-history.md).
+                  id: "backups", label: t("settings.backups"), icon: "backups",
+                  content: <ChatHistorySettings history={backend().history} />,
                 },
                 {
                   id: "data", label: t("settings.groupData"), icon: "data",
@@ -1504,6 +1519,12 @@ export default function AppShell({
                 />
               </label>
               ) : null}
+              {section === "spaces" && (
+                <label>{t("spaces.otherMeetingPlaces")}
+                  <textarea rows={2} placeholder={t("spaces.addressPerLine")} maxLength={2700} value={state.newMeetingPlaces}
+                    onChange={(event) => { state.newMeetingPlaces = event.currentTarget.value; }} />
+                </label>
+              )}
               {section === "events" ? (
                 <>
                   <label className={["sc-appshell"].filter(Boolean).join(" ")}>

@@ -121,6 +121,11 @@ extension AppModel {
         return answer
     }
 
+    func postReportReceipt(_ post: Post) async throws -> ReportAnswer? {
+        if moderatesLive(post.id), let live = guest.live { return try await live.postReportReceipt(post.id) }
+        return demoModeration.receipt(id: post.id, revision: post.revision)
+    }
+
     func requestHumanReview(_ reportId: String, postId: String) async throws {
         if moderatesLive(postId), let live = guest.live {
             try await live.requestHumanReview(reportId)
@@ -250,6 +255,25 @@ extension AppModel {
         }
     }
 
+    func toggleProfilePin(_ id: String) {
+        guard let post = postById(id), isOwnPost(post) else { return }
+        let pinned = post.profilePinnedAt == nil
+        Task { @MainActor in
+            do {
+                let timestamp: Date?
+                if moderatesLive(id), let live = guest.live {
+                    timestamp = try await live.setProfilePin(id, pinned: pinned)
+                } else {
+                    timestamp = pinned ? Date() : nil
+                }
+                updatePost(id) { $0.profilePinnedAt = timestamp }
+                notify(timestamp == nil ? L10n.Posts.unpinnedProfile : L10n.Posts.pinnedProfile)
+            } catch {
+                notify(L10n.Posts.pinRetry)
+            }
+        }
+    }
+
     // MARK: Paid partnership
 
     /// Sets or clears the label; returns the post's status (a waiting post is published or held).
@@ -265,7 +289,7 @@ extension AppModel {
         return "published"
     }
 
-    /// The post menu's "Mark as paid partnership" / "Remove paid partnership label".
+    /// The post menu's L10n.Posts.paidMark / L10n.Posts.paidRemove.
     func togglePaidPartnership(_ id: String) {
         let next = postById(id)?.paidPartnership != true
         Task { @MainActor in

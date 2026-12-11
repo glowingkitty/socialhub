@@ -64,11 +64,11 @@ test('report sheet: the categories, picking one sends it, and the answer comes a
   await expect(second.sheet.getByRole('status').filter({ hasText: 'Sent. A person will look at it' })).toBeVisible();
   await expect(second.sheet.getByRole('button', { name: 'Human review requested' })).toBeDisabled();
   await second.sheet.getByRole('button', { name: 'Close' }).click();
-  // Not hidden: reporting the same version again gives the stored answer.
+  // Reopening an unchanged post's report shows the original receipt.
   const again = await report(page, 'drawing');
-  await again.sheet.getByRole('button', { name: 'Hate' }).click();
   await expect(again.sheet.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeVisible();
-  await expect(again.sheet.getByText('This post was checked before. This is the same answer.')).toBeVisible();
+  await expect(again.sheet.locator('time')).toHaveAttribute('datetime', /^20/);
+  await expect(again.sheet.locator('.report-sheet-category')).toHaveCount(0);
   await again.sheet.getByRole('button', { name: 'Hide this post' }).click();
   await expect(again.sheet.getByRole('button', { name: 'Post hidden' })).toBeDisabled();
   await again.sheet.getByRole('button', { name: 'Done' }).click();

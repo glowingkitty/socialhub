@@ -1,7 +1,7 @@
 // Event detail: cover (with the "AI generated" label), title, who can see it, "Christopher and
 // 2 others are going · 3 going · 1 interested", Join / Interested / Not going (pressing the
 // current answer again leaves), date and time, the external link ("Tickets / details on lu.ma",
-// opened only when tapped) or the online link, description, "Where we’re meeting" (sample
+// opened only when tapped) or the online link, description, L10n.Events.whereMeeting (sample
 // events: the venue opens the space) with a still map, your connections who are going (never a
 // list of strangers), and Add to calendar; hosts edit, see who's coming and delete, others report.
 // Address and sign-ups: an address only for people who sign up shows as an area circle with
@@ -103,8 +103,10 @@ struct EventDetailScreen: View {
             if event.listingSource == nil { links(event) }
             information(event)
             if !model.isFiller(event: event) {
-                GatheringShareButton(kind: "event", id: event.id, audience: event.audience ?? .everyone,
-                                     authorId: event.hostId, own: event.own == true || event.hostId == model.state.me.id)
+                if event.listingSource == nil {
+                    GatheringShareButton(kind: "event", id: event.id, audience: event.audience ?? .everyone,
+                                         authorId: event.hostId, own: event.own == true || event.hostId == model.state.me.id)
+                }
                 actions(event)
             }
         }
@@ -254,12 +256,23 @@ struct EventDetailScreen: View {
 
     private func information(_ event: EventItem) -> some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text(SearchHighlight.text(event.description, query: query, theme: theme))
+            if !event.description.isEmpty { Text(SearchHighlight.text(event.description, query: query, theme: theme))
                 .font(.lexend(16))
                 .lineSpacing(4.8)
                 .padding(.vertical, 2.4) // half of the web's 24.8pt line height above and below
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let parent = event.parentEventId, model.event(parent) != nil {
+                ItemButton(title: L10n.Events.viewConferenceSchedule, identifier: "conference-back") {
+                    if case let .event(previous)? = model.currentRoutes.dropLast().last, previous == parent { model.pop() }
+                    else { model.push(.event(parent)) }
+                }
+            }
+            let sessions = model.sessions(of: event.id)
+            if !sessions.isEmpty {
+                EventScheduleView(sessions: sessions) { model.push(.event($0)) }
+            }
             // Its curated interest tags; yours are highlighted (compared on this device).
             InterestChipsView(items: (event.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
                               mine: model.myInterestKeys)
@@ -271,7 +284,14 @@ struct EventDetailScreen: View {
                         .font(.lexend(16)).foregroundStyle(theme.ink)
                 }
             }
-            if let body = event.body {
+            if event.parentEventId != nil && event.listingSource != nil {
+                GatheringInfoBox {
+                    GatheringInfoLine(text: L10n.Events.fieldLocation, paragraph: false)
+                    Text(event.venue.isEmpty ? L10n.Events.roomPending : event.venue)
+                        .font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                    if let organizer = event.host { GatheringInfoLine(text: L10n.Events.organisedBy(name: organizer)) }
+                }
+            } else if let body = event.body {
                 if body.online != nil {
                     GatheringInfoBox { GatheringInfoLine(text: ItemCopy.onlineEvent, paragraph: false) }
                         .accessibilityIdentifier("event-online")
@@ -300,6 +320,7 @@ struct EventDetailScreen: View {
             } else {
                 GatheringInfoBox {
                     GatheringInfoLine(text: L10n.Events.whereMeeting, paragraph: false)
+                    if !event.spaceId.isEmpty {
                     Button {
                         model.openVenue(event.spaceId, reduced: reduced)
                     } label: {
@@ -313,6 +334,9 @@ struct EventDetailScreen: View {
                     .buttonStyle(.pressableFlat)
                     .accessibilityHint(L10n.Events.a11yOpensSpace)
                     .accessibilityIdentifier("venue-link")
+                    } else {
+                        Text(event.venue).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                    }
                     GatheringInfoLine(text: event.address, query: query)
                 }
                 CommunityMap(kind: .event, places: model.mapPlaces([event]), selectedId: event.id, mode: .still)

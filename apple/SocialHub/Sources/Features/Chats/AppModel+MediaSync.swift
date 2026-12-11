@@ -7,9 +7,13 @@
 //   settings, known sender), downloads every needed size into ChatMediaStore and only then
 //   acknowledges it (`media_ack`). Two items at a time, never on the main thread's critical path.
 // - The same pass serves the account's other devices: refills addressed to this device are applied
-//   and stored (`media_refills_apply`), requests are answered from the store (`media_requests` →
-//   `media_refill`, small sizes first, full last), the local history is sent to a new device
-//   (`history_requests` → `history_export`) and history sent here is merged (`history_import`).
+//   and stored (`media_refills_apply`) and requests are answered from the store (`media_requests` →
+//   `media_refill`, small sizes first, full last). Chat history never leaves this device by itself:
+//   a new device gets it only through a transfer approved with its code in Settings → Storage &
+//   data → Chat history (docs/specs/chat-history.md, Features/Settings). History an older version
+//   sent here before that is still merged (`history_import`).
+// - The media cap (Settings → Storage & data, MediaCacheCap): after each pass the oldest media
+//   leaves this device until the rest fits; messages are never removed for space.
 // - New device or reinstall: after a log in or pairing, `media_transfer_start` with the store's
 //   keys; the chats list shows the progress banner until `media_transfer_status` is no longer
 //   active, then `media_transfer_finish`. The core keeps the state, so it resumes after a relaunch.
@@ -154,8 +158,9 @@ extension AppModel {
         if serverDue {
             await serveMediaRequests()
             await updateMediaTransfer()
-            await serveHistory()
+            await importLegacyHistory()
         }
+        await enforceMediaCap()
         mediaSync.lastPass = Date()
     }
 
@@ -290,17 +295,10 @@ extension AppModel {
         }
     }
 
-    /// Send this device's chat history to a new device, and merge history sent here.
-    private func serveHistory() async {
+    /// History an older version of the app sent here without an approval: merged once. Nothing is
+    /// sent from this device without the person approving it (Features/Settings/ChatHistorySettingsView).
+    private func importLegacyHistory() async {
         guard let live = guest.live else { return }
-        if let requests = try? await live.historyRequests() {
-            for request in requests {
-                do { try await live.historyExport(request: request.request, to: request.fromDevice) } catch {
-                    mediaSyncLog.error("history export failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
-                }
-            }
-        }
-        // This device's own transfer: history another device sent here.
         if mediaSync.transfer?.active == true, let merged = try? await live.historyImport(), merged > 0 {
             _ = try? await live.refreshChats()
             mirrorLive()

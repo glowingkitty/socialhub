@@ -16,14 +16,24 @@ final class NetworkCounter: URLProtocol, @unchecked Sendable {
 
 struct MockSpeech: SpeechModel {
     var text = "  Bring the drill on Friday, please.  "
-    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+    func transcribe(audio: URL) async throws -> SpeechResult {
         // An on-device model reads the file and nothing else.
         _ = try Data(contentsOf: audio)
-        return (text, "en")
+        return SpeechResult(text: text, language: "en")
     }
 }
 
 final class ChatFilesLogicTests: XCTestCase {
+    func testSpokenWordRangesPreserveSpacingAndRejectDifferentText() {
+        let words = [
+            SpokenWord(text: "First", start: 0, end: 1),
+            SpokenWord(text: " second.", start: 2, end: 3),
+        ]
+        let text = "First\nsecond."
+        XCTAssertEqual(SpokenWord.alignedRanges(in: text, words: words)?.map { String(text[$0]) }, ["First", "second."])
+        XCTAssertNil(SpokenWord.alignedRanges(in: "Wrong second.", words: words))
+    }
+
     func testLimitsNamesRisksAndIcons() throws {
         XCTAssertEqual(ChatFilesLogic.format(18), "18 B")
         XCTAssertEqual(ChatFilesLogic.format(4_404_019), "4.2 MB")
@@ -31,7 +41,7 @@ final class ChatFilesLogicTests: XCTestCase {
         XCTAssertThrowsError(try ChatFilesLogic.check(name: "huge.zip", bytes: ChatFilesLogic.maxBytes + 1)) {
             XCTAssertEqual(($0 as? LocalizedError)?.errorDescription, "“huge.zip” is 100 MB. Files can be up to 100 MB.")
         }
-        XCTAssertNoThrow(try ChatFilesLogic.check(name: "ok.pdf", bytes: ChatFilesLogic.maxBytes))
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "ok.zip", bytes: ChatFilesLogic.maxBytes))
         XCTAssertEqual(ChatFilesLogic.risk("setup.sh"), .app)
         XCTAssertEqual(ChatFilesLogic.risk("tools.ZIP"), .archive)
         XCTAssertNil(ChatFilesLogic.risk("Plan.pdf"))
@@ -175,4 +185,14 @@ extension LiveSessionTests {
         XCTAssertNil(ChatList.lastVoiceIndex(chat))
         XCTAssertEqual(ChatList.preview(chat, transcript: { _, _ in "never" }), "See you")
     }
+
+    func testDocumentLimitAndPublicFormatPolicy() throws {
+        let max = ChatFilesLogic.maxDocumentBytes
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "plan.pdf", bytes: max))
+        XCTAssertThrowsError(try ChatFilesLogic.check(name: "plan.pdf", bytes: max + 1))
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "backup.zip", bytes: max + 1))
+        XCTAssertTrue(PostDocument(filename: "schedule.xlsx", size: 12, mime: "").allowsPublic)
+        XCTAssertFalse(PostDocument(filename: "schedule.xlsm", size: 12, mime: "").allowsPublic)
+    }
+
 }

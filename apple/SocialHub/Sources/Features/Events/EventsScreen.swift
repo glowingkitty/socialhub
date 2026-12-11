@@ -41,7 +41,10 @@ struct EventsScreen: View {
     @State private var cache = GatheringCache<Inputs, Derived>()
 
     private var derived: Derived {
-        let inputs = Inputs(events: model.catalogEvents, search: model.searches[.events] ?? "", goingOnly: goingOnly,
+        let events = model.catalogEvents
+        let parents = Set(events.filter { $0.parentEventId == nil }.map(\.id))
+        let topLevel = events.filter { item in item.parentEventId.map { !parents.contains($0) } ?? true }
+        let inputs = Inputs(events: topLevel, search: model.searches[.events] ?? "", goingOnly: goingOnly,
                             interestedOnly: interestedOnly, interests: model.sectionInterests[.events] ?? [], sort: sort,
                             here: model.here, mine: model.myInterestKeys)
         return cache.value(for: inputs) {

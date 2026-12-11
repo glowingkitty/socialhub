@@ -8,6 +8,7 @@ interface Props {
   query: string;
   spaces: MentionCandidate[];
   events: MentionCandidate[];
+  projects?: MentionCandidate[];
   /** Index into [...spaces, ...events] of the highlighted row (keyboard). */
   active: number;
   onPick: (candidate: MentionCandidate) => void;
@@ -18,12 +19,13 @@ interface Props {
  * The "@" picker above the chat composer (docs/specs/chat-mentions.md): spaces and events in two
  * sections, yours first. The field keeps focus; arrows move, Enter or Tab picks, Escape closes.
  */
-export default function MentionPicker({ id, query, spaces, events, active, onPick, onHover }: Props) {
+export default function MentionPicker({ id, query, spaces, events, projects = [], active, onPick, onHover }: Props) {
   const sections = [
     { title: t("common.spaces"), kind: "space" as const, items: spaces, offset: 0 },
     { title: t("common.events"), kind: "event" as const, items: events, offset: spaces.length },
+    { title: t("events.projects"), kind: "project" as const, items: projects, offset: spaces.length + events.length },
   ];
-  const empty = !spaces.length && !events.length;
+  const empty = sections.every((section) => !section.items.length);
   return (
     <div className="mention-picker" id={id} role="listbox" aria-label={t("chats.a11yMentionPicker")} data-component="MentionPicker">
       {empty ? (

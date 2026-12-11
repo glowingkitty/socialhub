@@ -240,7 +240,7 @@ public struct RoutedSpeech: SpeechModel {
         public var errorDescription: String? { L10n.Voice.modelNotOnDevice }
     }
 
-    public func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+    public func transcribe(audio: URL) async throws -> SpeechResult {
         guard let primary else {
             guard let fallback else { throw RoutingError.noModel }
             return try await fallback.transcribe(audio: audio)

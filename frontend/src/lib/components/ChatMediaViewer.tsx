@@ -3,7 +3,7 @@
  * gestures and controls (`PostMediaViewer.css`, `useViewerGestures`: pinch and double-tap zoom,
  * swipe up and down between every photo and video of this chat, yours and theirs, in chat order
  * from the tapped one; past either end or a swipe from left to right closes it, like the post
- * viewer; Escape closes too), videos autoplay with sound,
+ * viewer; Escape closes too), videos autoplay muted and loop,
  * video playback, and Download (the decrypted file with a sensible name) plus Share where the
  * browser can share files (Save to Photos/Files on phones). It uses the post viewer's surface
  * styles (`data-component="PostMediaViewer"` on the dialog and stage). Apple: `ChatMediaViewer` in
@@ -105,6 +105,8 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const item = message.media![index];
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [readyVideo, setReadyVideo] = useState<string>();
   const [time, setTime] = useState({ time: 0, duration: item.duration ?? 0 });
   const [busy, setBusy] = useState("");
   const [warning, setWarning] = useState<"download" | "share">();
@@ -141,16 +143,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   useEffect(() => {
     const element = video.current;
     if (!element || !full.url) return;
-    // Videos play at once with sound (owner, 5 Dec 2026); a browser that refuses sound without
-    // a tap gets them muted, with "Sound off" to turn it on.
-    element.muted = false;
-    void element.play().catch((failure) => {
-      if (failure instanceof DOMException && failure.name === "NotAllowedError") {
-        element.muted = true;
-        setPlaying((p) => p);
-        void element.play().catch(() => {});
-      }
-    });
+    void element.play().catch(() => undefined);
     return () => element.pause();
   }, [full.url]);
 
@@ -185,6 +178,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   }
 
   const backdrop = feed.url ?? thumb.url ?? item.blur;
+  const videoReady = !!full.url && readyVideo === full.url;
   return (
     <div className="viewer-item" data-focus-mode={focused || undefined} onKeyDown={onKeyDown}>
       <div ref={gesture.stage} {...(item.kind === "file" ? {} : gesture.stageHandlers)} className="stage" data-document={item.kind === "file" || undefined} role="group" aria-label={t("chats.a11yMediaSurface")} tabIndex={-1} data-component="PostMediaViewer">
@@ -207,11 +201,15 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               full.url ? <ChatPdfViewer key={full.url} url={full.url} name={item.filename ?? "PDF"} />
                 : <p className="cmv-expired" role="status" data-component="ChatMediaViewer">{full.state === "failed" ? t("chats.pdfLoadError") : t("chats.openingPdf")}</p>
             ) : item.kind === "video" ? (
+              <>
+              {backdrop && !videoReady && <img className="viewer-poster" src={backdrop} alt="" draggable={false} />}
               <video
                 ref={video}
                 src={full.url}
                 poster={backdrop}
                 playsInline
+                muted={muted}
+                loop
                 controls={false}
                 disablePictureInPicture={!!message.expiry}
                 onContextMenu={message.expiry ? (event) => event.preventDefault() : undefined}
@@ -220,8 +218,11 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
                 onPause={() => setPlaying(false)}
                 onTimeUpdate={({ currentTarget }) => setTime({ time: currentTarget.currentTime, duration: currentTarget.duration || item.duration || 0 })}
                 onLoadedMetadata={({ currentTarget }) => gesture.setMediaSize(currentTarget.videoWidth, currentTarget.videoHeight)}
+                onLoadedData={({ currentTarget }) => setReadyVideo(currentTarget.getAttribute("src") ?? undefined)}
+                data-ready={videoReady || undefined}
                 data-component="ChatMediaViewer"
               />
+              </>
             ) : (
               <img
                 src={full.url ?? backdrop}
@@ -252,9 +253,9 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               <input aria-label={t("chats.a11yVideoProgress")} type="range" min={0} max={time.duration || 1} step={0.01} value={time.time}
                 disabled={!time.duration} onChange={(event) => { if (video.current) video.current.currentTime = event.currentTarget.valueAsNumber; }} />
               <span className="viewer-time" aria-hidden="true">{mediaClock(time.duration)}</span>
-              <button className="sound" type="button" aria-label={video.current?.muted === false ? t("chats.a11yMuteVideo") : t("chats.a11yUnmuteVideo")}
-                onClick={() => { if (video.current) video.current.muted = !video.current.muted; setPlaying((p) => p); }}>
-                {video.current?.muted === false ? t("chats.soundOn") : t("chats.soundOff")}
+              <button className="sound" type="button" aria-label={muted ? t("chats.a11yUnmuteVideo") : t("chats.a11yMuteVideo")}
+                onClick={() => { if (video.current) video.current.muted = !muted; setMuted(!muted); }}>
+                {muted ? t("chats.soundOff") : t("chats.soundOn")}
               </button>
             </div>
           ) : null}

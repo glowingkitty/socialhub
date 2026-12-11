@@ -941,3 +941,53 @@ fn broken_files_never_panic_and_are_sent_unchanged_or_cleaned() {
         }
     }
 }
+
+#[test]
+fn public_document_checks_file_type_and_rejects_macro_formats() {
+    let package = |types: &'static [u8]| {
+        zip_of(&[
+            Entry {
+                name: "[Content_Types].xml",
+                data: types,
+                method: 0,
+                descriptor: false,
+            },
+            Entry {
+                name: "word/document.xml",
+                data: b"<document/>",
+                method: 0,
+                descriptor: false,
+            },
+        ])
+    };
+    let normal = package(b"<Types><Override ContentType='application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'/></Types>");
+    let macro_enabled = package(b"<Types><Override ContentType='application/vnd.ms-word.document.macroEnabled.main+xml'/></Types>");
+    assert_eq!(
+        public_document_mime("agenda.docx", &normal),
+        Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    );
+    assert_eq!(public_document_mime("agenda.docm", &normal), None);
+    assert_eq!(public_document_mime("agenda.docx", &macro_enabled), None);
+    assert_eq!(public_document_mime("agenda.docx", b"unrelated file"), None);
+    assert_eq!(
+        public_document_mime("agenda.pdf", b"%PDF-1.6"),
+        Some("application/pdf")
+    );
+    assert_eq!(public_document_mime("agenda.txt", b"hello\0world"), None);
+}
+
+#[test]
+fn document_limits_apply_by_filename_mime_or_detected_type() {
+    assert!(is_document("legal.PDF", "", b""));
+    assert!(is_document(
+        "unknown",
+        "application/vnd.ms-excel.sheet.macroenabled.12",
+        b""
+    ));
+    assert!(is_document(
+        "unknown",
+        "application/octet-stream",
+        b"%PDF-1.4"
+    ));
+    assert!(!is_document("sample.mp4", "video/mp4", b"not a document"));
+}

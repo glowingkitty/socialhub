@@ -59,6 +59,7 @@ async function createProject(page: Page, who: Account, p: {
   const composer = page.getByRole('form', { name: 'Create project' });
   await composer.getByLabel('Project name').fill(p.title);
   await composer.getByLabel('Description').fill(p.text);
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await composer.getByRole('button', { name: 'Add photos or videos' }).click();
   await (await chooser).setFiles(p.files);
@@ -67,6 +68,7 @@ async function createProject(page: Page, who: Account, p: {
   for (const f of p.files) {
     await expect(composer.getByRole('img', { name: `${f.mimeType.startsWith('video/') ? 'video' : 'photo'} uploaded` })).toBeVisible({ timeout: 120_000 });
   }
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByRole('radio', { name: p.audience }).check();
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
   await composer.getByRole('button', { name: 'Create project', exact: true }).click();

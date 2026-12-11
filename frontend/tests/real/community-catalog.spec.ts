@@ -32,8 +32,8 @@ test("guests can open community event and space details @phone", async ({ page }
   await event.getByRole("button", { name: "Back to Events", exact: true }).click();
   await expect(event).toHaveCount(0);
 
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Spaces", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Communities", exact: true }).click();
   await page.getByRole("button", { name: "View Community Workshop", exact: true }).click();
-  const space = page.getByRole("region", { name: "Space details", exact: true });
+  const space = page.getByRole("region", { name: "Community details", exact: true });
   await expect(space.getByRole("link", { name: "Source Community Workshop" })).toHaveAttribute("href", source.url);
 });

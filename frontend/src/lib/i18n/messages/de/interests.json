@@ -530,5 +530,13 @@
   "a11yValuePublic": "öffentlich",
   "a11yMatchesSynonym": "{label} passt zu „{text}“",
   "saveAndContinue": "Speichern und weiter",
-  "skipForNow": "Jetzt überspringen"
+  "skipForNow": "Jetzt überspringen",
+  "tags": "Schlagwörter",
+  "itemTags": "Schlagwörter für diesen Eintrag",
+  "duplicateTag": "Dieses Schlagwort ist schon ausgewählt.",
+  "tagLimit": "Entferne ein Schlagwort, bevor du ein weiteres hinzufügst. Du kannst bis zu {count} verwenden.",
+  "removeTag": "Schlagwort {label} entfernen",
+  "tagsSuggested": "Vorschläge aus deinem Text",
+  "tagPrompt": "Schlagwort eingeben",
+  "addTag": "Schlagwort hinzufügen"
 }

@@ -100,5 +100,6 @@
   "publicListingsUnavailable": "Die öffentlichen Einträge konnten nicht geladen werden.",
   "publicPostsUnavailable": "Öffentliche Beiträge konnten nicht geladen werden.",
   "profileLinksLiveOnly": "Profillinks öffnen sich in der Live-App.",
-  "tagNotAllowed": "Dieser Tag kann auf SocialHub nicht verwendet werden."
+  "tagNotAllowed": "Dieser Tag kann auf SocialHub nicht verwendet werden.",
+  "documentTooLarge": "Dokumente dürfen höchstens 10 MB groß sein."
 }

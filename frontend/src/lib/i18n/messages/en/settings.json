@@ -161,7 +161,7 @@
   "choicesNoteWeb": "These choices are for this browser.",
   "choicesNoteApple": "These choices are for this device.",
   "storageWebTitle": "Storage in this browser",
-  "storageWebNote": "Photos are kept here, encrypted, so they open at once. Videos, voice messages and files aren’t kept: they load when you open them.",
+  "storageWebNote": "Photo previews are kept here, encrypted, so chats open at once. Full-size photos, videos, voice messages and files aren’t kept: they load when you open them.",
   "storageUnavailable": "This browser doesn’t allow keeping media. Photos load from the server each time.",
   "counting": "Counting…",
   "storageEmptyWeb": "Nothing kept in this browser yet.",
@@ -189,5 +189,9 @@
   "a11yDeleteStoredFile": "Delete {kind} from {chat}, {size}",
   "mediaVideo": "video",
   "mediaVoiceMessage": "voice message",
-  "mediaFile": "file"
+  "mediaFile": "file",
+  "backups": "Backups",
+  "keepMediaUpTo": "Keep media up to",
+  "mediaCapNote": "When it’s full, the oldest photos, videos, voice messages and files on this device are removed first. Messages stay.",
+  "limitedMedia": "Limited to {size} by the free space on this device."
 }

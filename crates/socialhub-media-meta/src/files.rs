@@ -50,6 +50,79 @@ pub fn clean_file(bytes: &[u8]) -> Cleaned {
     }
 }
 
+/// Document classification for the 10 MiB limit. Do not copy document properties into metadata.
+pub fn is_document(filename: &str, mime: &str, bytes: &[u8]) -> bool {
+    let extension = filename
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let mime = mime.to_ascii_lowercase();
+    matches!(
+        extension.as_str(),
+        "pdf"
+            | "doc"
+            | "docx"
+            | "docm"
+            | "dot"
+            | "dotx"
+            | "dotm"
+            | "xls"
+            | "xlsx"
+            | "xlsm"
+            | "xlsb"
+            | "xlt"
+            | "xltx"
+            | "xltm"
+            | "ppt"
+            | "pptx"
+            | "pptm"
+            | "pps"
+            | "ppsx"
+            | "ppsm"
+            | "pot"
+            | "potx"
+            | "potm"
+            | "csv"
+            | "tsv"
+            | "txt"
+            | "md"
+            | "markdown"
+            | "rtf"
+            | "odt"
+            | "ods"
+            | "odp"
+            | "pages"
+            | "numbers"
+            | "key"
+    ) || [
+        "application/pdf",
+        "application/rtf",
+        "application/msword",
+        "text/csv",
+        "text/plain",
+        "text/markdown",
+        "text/tab-separated-values",
+    ]
+    .contains(&mime.as_str())
+        || [
+            "application/vnd.openxmlformats",
+            "application/vnd.oasis.opendocument",
+            "application/vnd.ms-excel",
+            "application/vnd.ms-powerpoint",
+            "application/vnd.ms-word",
+            "application/vnd.apple.pages",
+            "application/vnd.apple.numbers",
+            "application/vnd.apple.keynote",
+        ]
+        .iter()
+        .any(|prefix| mime.starts_with(prefix))
+        || bytes.starts_with(b"%PDF-")
+        || (bytes.starts_with(b"PK\x03\x04") && zip_kind(bytes).is_some())
+}
+
+pub const MAX_DOCUMENT_BYTES: u64 = 10 * 1024 * 1024;
+
 fn clean_known(b: &[u8]) -> (&'static str, Option<Result<Vec<u8>>>) {
     if let Some(k) = kind(b) {
         // Only the ISO and QuickTime brands of video and sound: other `ftyp` files (camera raw
@@ -639,6 +712,116 @@ fn zip(b: &[u8]) -> Option<Zip> {
         at += len;
     }
     Some(Zip { entries, dir, eocd })
+}
+
+/// A public document is a PDF, simple CSV, or one of the macro-free Office packages
+/// supported by the preview renderer. Its name is not proof of its format.
+pub fn public_document_mime(name: &str, bytes: &[u8]) -> Option<&'static str> {
+    use std::{collections::BTreeSet, io::Read};
+    if bytes.is_empty() || bytes.len() as u64 > MAX_DOCUMENT_BYTES {
+        return None;
+    }
+    let extension = name.rsplit_once('.')?.1.to_ascii_lowercase();
+    let (main, content_type, mime) = match extension.as_str() {
+        "pdf" => return bytes.starts_with(b"%PDF-").then_some("application/pdf"),
+        "csv" | "tsv" | "txt" | "md" | "markdown" => {
+            let text = std::str::from_utf8(bytes).ok()?;
+            let mime = match extension.as_str() {
+                "csv" => "text/csv",
+                "tsv" => "text/tab-separated-values",
+                "md" | "markdown" => "text/markdown",
+                _ => "text/plain",
+            };
+            return text
+                .chars()
+                .all(|c| !c.is_control() || matches!(c, '\r' | '\n' | '\t'))
+                .then_some(mime);
+        }
+        "docx" => (
+            "word/document.xml",
+            "wordprocessingml.document.main",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+        "xlsx" => (
+            "xl/workbook.xml",
+            "spreadsheetml.sheet.main",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+        "pptx" => (
+            "ppt/presentation.xml",
+            "presentationml.presentation.main",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ),
+        _ => return None,
+    };
+    let archive = zip(bytes)?;
+    let mut names = BTreeSet::new();
+    let mut types = None;
+    let mut has_main = false;
+    for entry in &archive.entries {
+        let local = entry.local;
+        let name_len = le16(bytes, local + 26)? as usize;
+        let start = local + 30;
+        let local_name = bytes.get(start..start + name_len)?;
+        let name = std::str::from_utf8(&entry.name).ok()?.to_ascii_lowercase();
+        if local_name != entry.name
+            || !names.insert(name.clone())
+            || le16(bytes, local + 6)? != entry.flags
+            || entry.flags & 1 != 0
+            || name.split('/').any(|p| p == "..")
+            || name.contains('\\')
+            || name.starts_with('/')
+            || name.contains("vbaproject")
+            || name.contains("/activex/")
+            || name.contains("/embeddings/")
+            || name.contains("/macrosheets/")
+            || name.contains("/dialogsheets/")
+            || name.ends_with(".exe")
+            || name.ends_with(".dll")
+        {
+            return None;
+        }
+        has_main |= name == main;
+        if entry.name == b"[Content_Types].xml" {
+            let data_start = start + name_len + le16(bytes, local + 28)? as usize;
+            let size = le32(bytes, entry.record + 20)? as usize;
+            let end = data_start.checked_add(size)?;
+            if end > archive.dir {
+                return None;
+            }
+            let packed = bytes.get(data_start..end)?;
+            // Read only the content-types table, with a bound independent of ZIP headers.
+            const LIMIT: usize = 256 * 1024;
+            let mut types_bytes = Vec::new();
+            match le16(bytes, local + 8)? {
+                0 if size <= LIMIT => types_bytes.extend_from_slice(packed),
+                8 => {
+                    flate2::read::DeflateDecoder::new(packed)
+                        .take((LIMIT + 1) as u64)
+                        .read_to_end(&mut types_bytes)
+                        .ok()?;
+                }
+                _ => return None,
+            }
+            if types_bytes.len() > LIMIT {
+                return None;
+            }
+            types = Some(String::from_utf8(types_bytes).ok()?.to_ascii_lowercase());
+        }
+    }
+    let types = types?;
+    if !has_main
+        || types.contains("macroenabled")
+        || types.contains("vbaproject")
+        || types.contains("activex")
+        || types.contains("macrosheet")
+        || !types.contains(&format!(
+            "application/vnd.openxmlformats-officedocument.{content_type}+xml"
+        ))
+    {
+        return None;
+    }
+    Some(mime)
 }
 
 fn zip_kind(b: &[u8]) -> Option<Office> {

@@ -270,16 +270,17 @@ public struct LivePostMedia: Codable, Hashable, Sendable {
     public var feed: Bool
     /// Videos: has a full-size poster.
     public var poster: Bool
+    public var document: PostDocument?
     public var isVideo: Bool { mime.hasPrefix("video/") }
 
-    public init(index: Int, mime: String, size: Int, preview: Bool, feed: Bool = false, poster: Bool = false) {
-        self.index = index; self.mime = mime; self.size = size; self.preview = preview; self.feed = feed; self.poster = poster
+    public init(index: Int, mime: String, size: Int, preview: Bool, feed: Bool = false, poster: Bool = false, document: PostDocument? = nil) {
+        self.index = index; self.mime = mime; self.size = size; self.preview = preview; self.feed = feed; self.poster = poster; self.document = document
     }
 }
 
 /// The part of a post's media item `sh_core_post_media` returns.
 public enum PostMediaPart: String, Sendable {
-    case thumb, feed, poster, full
+    case thumb, feed, poster, full, document
 }
 
 /// What the app loads for a live post's media item, in order (web demo-post-store.ts
@@ -376,6 +377,7 @@ public enum LivePosts {
         // Edits, paid partnership, the statement of reasons and the appeal (posting.md "Editing", "Strikes").
         if let revision = json["revision"].int, revision > 0 { post.revision = revision }
         post.editedAt = json["edited_at"].string.flatMap(date)
+        post.profilePinnedAt = json["profile_pinned_at"].string.flatMap(date)
         if json["paid_partnership"].bool == true { post.paidPartnership = true }
         post.statement = ModerationStatement(json["moderation"]["statement"])
         if let status = json["appeal"]["status"].string {
@@ -391,7 +393,9 @@ public enum LivePosts {
             guard let index = item["index"].int else { return nil }
             return LivePostMedia(index: index, mime: item["mime"].string ?? "", size: item["size"].int ?? 0,
                                  preview: item["preview"].bool ?? false, feed: item["feed"].bool ?? false,
-                                 poster: item["poster"].bool ?? false)
+                                 poster: item["poster"].bool ?? false, document: item["document"]["filename"].text.map {
+                                     PostDocument(filename: $0, size: item["document"]["size"].int ?? 0, mime: item["document"]["mime"].text ?? "", pages: item["document"]["pages"].int)
+                                 })
         }
     }
 
@@ -552,9 +556,21 @@ extension LiveSession {
             : personId.hasPrefix(LiveMirror.personPrefix) ? String(personId.dropFirst(LiveMirror.personPrefix.count)) : nil
         guard let author else { return [] }
         let page = try await call("author_page", ["id": .string(author), "limit": .number(Double(LivePosts.authorLimit))])
-        let found = mapPosts(page["posts"].array ?? [])
+        let rows = (page["pinned_posts"].array ?? []) + (page["posts"].array ?? [])
+        var seen = Set<String>()
+        let found = mapPosts(rows).filter { seen.insert($0.id).inserted }
         onChange?()
         return found
+    }
+
+    public func setProfilePin(_ id: String, pinned: Bool) async throws -> Date? {
+        let reply = try await call("post_profile_pin", ["id": .string(id), "pinned": .bool(pinned)])
+        let at = reply["profile_pinned_at"].string.flatMap(SharedFormatters.parseISO)
+        if let index = posts?.firstIndex(where: { $0.id == id }) {
+            posts?[index].profilePinnedAt = at
+            onChange?()
+        }
+        return at
     }
 
     /// Decrypted bytes of a post's media item ("full" or "preview").

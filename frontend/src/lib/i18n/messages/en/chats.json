@@ -461,11 +461,11 @@
   "nextPage": "Next page",
   "a11yMoreActions": "More actions for {name}",
   "a11yActionsFor": "Actions for {name}",
-  "a11yOpenSpace": "Open space {name}",
+  "a11yOpenSpace": "Open community {name}",
   "a11yOpenEvent": "Open event {name}",
-  "a11yMentionPicker": "Mention a space or event",
-  "mentionNoMatch": "No spaces or events match “{query}”",
-  "mentionNone": "No spaces or events yet",
+  "a11yMentionPicker": "Mention a community, event or project",
+  "mentionNoMatch": "No communities, events or projects match “{query}”",
+  "mentionNone": "No communities, events or projects yet",
   "a11yOpenProfileOf": "Open {name}’s profile",
   "forwarded": "Forwarded",
   "thisMessageDeleted": "This message was deleted",
@@ -522,5 +522,7 @@
   "fileNamed": "File: {file}",
   "fileExpiredNamed": "“{file}” has expired.",
   "metAtViewProfile": "Met at {place} · View profile",
-  "mentionBeenThere": "Been there"
+  "mentionBeenThere": "Been there",
+  "a11yOpenProject": "Open project {name}",
+  "documentFileTooLarge": "“{file}” is {size}. Documents can be up to 10 MB."
 }

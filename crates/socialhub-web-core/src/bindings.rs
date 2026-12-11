@@ -175,6 +175,10 @@ impl WebCore {
     ) -> Result<Vec<u8>, JsValue> {
         self.0.telegram_sticker_file(file_id, ticket).map_err(fail)
     }
+    #[wasm_bindgen(js_name = chatBackupFile)]
+    pub fn chat_backup_file(&mut self) -> Result<Vec<u8>, JsValue> {
+        self.0.chat_backup_file().map_err(fail)
+    }
     #[wasm_bindgen(js_name = chatFile)]
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>, JsValue> {
         self.0.chat_file(chat, message).map_err(fail)

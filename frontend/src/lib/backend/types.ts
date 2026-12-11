@@ -119,7 +119,7 @@ export interface CorePost {
   likes?: number;
   liked?: boolean;
   /** Media descriptors (the manifests with keys stay in the core). */
-  media?: { index: number; mime: string; size: number; preview: boolean }[] | null;
+  media?: import("../demo-post-store").RemoteMediaItem[] | null;
   /** Public media labels from the server: `index` is the media item index, `ai` the verdict. */
   labels?: { index: number; ai_generated?: number; ai: boolean }[] | null;
   /** Own posts only: the server's state and the moderation reason of a public post. */
@@ -128,6 +128,7 @@ export interface CorePost {
   /** Edits: 0 for the original; `edited_at` once an edit applied. */
   revision?: number;
   edited_at?: string | null;
+  profile_pinned_at?: string | null;
   paid_partnership?: boolean;
   /** Own removed posts: the appeal against the removal. */
   appeal?: { id: string; status: string } | null;
@@ -363,6 +364,8 @@ export interface ReportAnswer {
   category?: string;
   reason?: string;
   message?: string;
+  /** Server timestamp of the reporter's original report. */
+  reported_at?: string;
   /** The same version was checked before: this is that answer (no new check). */
   stored?: boolean;
   hidden?: boolean;
@@ -450,6 +453,7 @@ export interface PostsBackend {
    * Report a post or comment by category and get the answer at once (picking the category is
    * the confirmation). `hide: false` keeps it in this feed; `hide` hides it afterwards.
    */
+  postReportReceipt?: (target: { id: string; revision?: number }) => Promise<ReportAnswer | null>;
   reportPost?: (target: { id: string; parent?: string; text: string; revision?: number }, category: ReportCategory, hide?: boolean) => Promise<ReportAnswer>;
   /** The reporter disagrees: a person looks at the report. */
   requestHumanReview?: (reportId: string, note?: string) => Promise<void>;
@@ -476,6 +480,7 @@ export interface PostsBackend {
   /** Report a post, profile or chat message; a reported post is hidden for the reporter. */
   report?: (target: ReportTarget) => Promise<{ restricted: boolean }>;
   /** One person's posts as this account may see them (profile Posts tab). */
+  setProfilePin?: (id: string, pinned: boolean) => Promise<string | null>;
   authorPosts?: (personId: string) => Promise<Post[]>;
   hasOlder?: () => boolean;
   loadOlder?: () => Promise<void>;
@@ -614,7 +619,7 @@ export interface Backend {
   projects?: ProjectsBackend;
   spaces?: {
     refresh(): Promise<void>;
-    create(space: { title: string; address: string; city: string; category: string; description: string; hours: string; interests?: string[] }): Promise<void>;
+    create(space: { title: string; address: string; city: string; category: string; description: string; hours: string; interests?: string[]; meeting_places?: { address: string; city?: string }[] }): Promise<void>;
     save(id: string, saved: boolean): Promise<void>;
   };
   canSearchPeople?: () => boolean;
@@ -640,6 +645,8 @@ export interface Backend {
   privacy?: PrivacyBackend;
   /** Settings → Security: devices, re-authentication, password and recovery key (docs/specs/account-security.md). */
   security?: SecurityBackend;
+  /** Device-owned chat history: backups, restores and new-device transfers (docs/specs/chat-history.md). */
+  history?: HistoryBackend;
   /** The app-lock PIN check value (real build: the core's Argon2id; demo: WebCrypto). */
   appLockPin?: AppLockPinBackend;
   /** Optional profile verification: the check runs on this device; only the signed result is sent. */
@@ -888,4 +895,53 @@ export interface EmailSettings {
   connectionRequests: boolean;
   /** An Apple app is registered: pushes reach it, so no emails are sent. */
   nativeApp: boolean;
+}
+
+/** The account's backups (docs/specs/chat-history.md). Times are ms since 1970. */
+export interface HistoryBackupStatus {
+  /** The current cloud backup, or null. */
+  cloud: { at: number; bytes: number; media?: { count: number; bytes: number } } | null;
+  /** The cloud backup includes photos and files (opt-in; added from native apps). */
+  withMedia?: boolean;
+  /** Cloud cap with photos and files (messages and media together). */
+  mediaLimit?: number;
+  /** Cloud backup is switched on on this device. */
+  cloudOn: boolean;
+  /** When a backup file from this device was last saved. */
+  localAt: number | null;
+  /** This device has a recovery key. */
+  hasKey: boolean;
+  /** Cloud cap on stored ciphertext (messages only). */
+  limit: number;
+}
+/** A request from a new device of this account, waiting for approval here. */
+export interface HistoryTransferRequest { id: string; platform: string; code: string; createdAt: number }
+/** This device's own request for history. */
+export type OwnHistoryTransfer =
+  | { status: "none" | "expired" }
+  | { status: "requested" | "declined"; code: string }
+  | { status: "complete"; messages: number };
+export interface HistoryBackend {
+  status(): Promise<HistoryBackupStatus>;
+  /** The recovery key; `create` makes one when this device has none. It never leaves the device. */
+  recoveryKey(create: boolean): Promise<{ key: string; created: boolean }>;
+  /** An encrypted backup file of this device's messages (works offline). */
+  backupFile(): Promise<Blob>;
+  /** The user saved the last backup file. */
+  backupSaved(): Promise<HistoryBackupStatus>;
+  /** Upload a fresh cloud backup; it replaces the old one only once complete. */
+  cloudUpload(withMedia?: boolean): Promise<HistoryBackupStatus>;
+  /** Turn cloud backup off; the server deletes it. */
+  cloudOff(): Promise<HistoryBackupStatus>;
+  /** Restore with the user's recovery key; resolves to the number of messages added. */
+  restoreFile(file: Blob, key: string): Promise<number>;
+  restoreCloud(key: string): Promise<number>;
+  /** New devices asking for this device's history. */
+  transferRequests(): Promise<HistoryTransferRequest[]>;
+  approveTransfer(id: string): Promise<void>;
+  declineTransfer(id: string): Promise<void>;
+  /** On the new device: ask, then poll `transferStatus` (it imports once approved). */
+  requestTransfer(): Promise<OwnHistoryTransfer>;
+  transferStatus(): Promise<OwnHistoryTransfer>;
+  cancelTransfer(): Promise<void>;
 }

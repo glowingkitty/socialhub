@@ -21,6 +21,7 @@ export { VideoCanceled } from "./post-video";
 export interface PreparedPostMedia {
   id: string;
   kind: "image" | "video";
+  document?: { filename: string; file: Blob; pages?: number };
   /** Photos: the full variant (2560 px). Videos: the processed MP4. */
   file: Blob;
   /** Grid size (480 px): photo, or the video's poster. */
@@ -39,7 +40,7 @@ export interface PreparedPostMedia {
 
 import { isSvgFile, svgImageSource } from "./svg-attachments";
 
-export const POST_MEDIA_ACCEPT = "image/svg+xml,.svg,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.m4v";
+export const POST_MEDIA_ACCEPT = ".pdf,.doc,.docx,.docm,.xls,.xlsx,.xlsm,.xlsb,.csv,.tsv,.txt,.md,.markdown,.ppt,.pptx,.pptm,.odt,.ods,.odp,.rtf,image/svg+xml,.svg,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.m4v";
 
 function dimensions(width: number, height: number, maxEdge: number) {
   const scale = Math.min(1, maxEdge / Math.max(width, height));
@@ -417,7 +418,7 @@ export async function openCropSource(file: Blob, { check = true }: { check?: boo
 
 /**
  * A profile picture from its square crop, in the three sizes (docs/specs/profile-images.md
- * "Sizes"; lib/profile-picture-sizes.ts): small ≈160, medium ≈640 and large ≈2048 px squares,
+ * "Sizes"; lib/profile-picture-sizes.ts): small ≈160, medium ≈1024 and large ≈2048 px squares,
  * never upscaled. Drawn from the crop only and re-encoded as JPEG through a canvas, so nothing
  * outside the crop and no EXIF or location leaves the device.
  */
@@ -433,9 +434,10 @@ export async function prepareProfilePictureCrop(picture: CropSource, point: Crop
 /**
  * Profile background sizes (docs/specs/profile-images.md "Backgrounds"), both of the header crop
  * (`HEADER_ASPECT`): header ≈2048 px wide (the profile header and the full-screen view; 1600
- * before 5 Dec 2026) and card ≈640 px high (People cards show its middle as a square).
+ * before 5 Dec 2026) and card ≈1024 px high (People cards show its middle as a square; ≈640
+ * before 7 Dec 2026, soft behind the iPad's and Mac's ≈420 pt grid tiles).
  */
-export const BACKGROUND_CARD_EDGE = 640;
+export const BACKGROUND_CARD_EDGE = 1024;
 export const BACKGROUND_HEADER_EDGE = 2048;
 const BACKGROUND_MAX_BYTES = 3_500_000;
 

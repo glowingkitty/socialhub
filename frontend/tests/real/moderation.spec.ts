@@ -93,6 +93,14 @@ test('reports answer at once both ways, human review, the statement of reasons w
     await expect(sheet.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeVisible();
     await settled(b);
     await b.screenshot({ path: info.outputPath('report-allowed.png'), scale: 'css' });
+    const date = sheet.locator('time');
+    await expect(date).toHaveAttribute('datetime', /^20/);
+    const filedAt = await date.getAttribute('datetime');
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    sheet = await report(b, calm);
+    await expect(sheet.locator('time')).toHaveAttribute('datetime', filedAt!);
+    await expect(sheet.locator('.report-sheet-category')).toHaveCount(0);
+    captions.endStep('Bob reopens the original receipt and sees the same date and result.');
     await sheet.getByRole('button', { name: 'Hide this post' }).click();
     await expect(sheet.getByRole('button', { name: 'Post hidden' })).toBeDisabled();
     await sheet.getByRole('button', { name: 'Done' }).click();

@@ -1,0 +1,19 @@
+.event-schedule { display: grid; gap: .75rem; min-width: 0; }
+.event-schedule h2, .event-schedule ul { margin: 0; }
+.event-schedule label { display: grid; gap: .35rem; }
+.event-schedule input { padding: .5rem; border-radius: .6rem; font-size: 1rem; }
+.event-schedule-days { display: flex; flex-wrap: wrap; gap: .5rem; }
+.event-schedule button {
+  border-radius: .65rem;
+  padding: .55rem .75rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  box-shadow: var(--button-shadow);
+}
+.event-schedule button[aria-pressed="true"] { outline: 2px solid currentColor; }
+.event-schedule ul { display: grid; gap: .5rem; padding: 0; list-style: none; }
+.event-schedule li button { width: 100%; display: grid; gap: .2rem; text-align: left; }
+.event-schedule li span { font-size: .85rem; }
+
+.conference-back { justify-self: start; }

@@ -39,5 +39,10 @@
   "playbackFailedDevice": "The voice message couldn’t be played. Try again.",
   "onlyReceived": "Only voice messages you received can be transcribed.",
   "noSpeechDevice": "No speech was found in this voice message.",
-  "deviceEncryptionNote": "Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent."
+  "deviceEncryptionNote": "Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent.",
+  "summaryTitle": "AI summary",
+  "summaryRetry": "Couldn’t summarize · Try again",
+  "summaryWorking": "Summarizing on this device…",
+  "intelligenceOff": "Apple Intelligence is off",
+  "intelligencePreparing": "Apple Intelligence is getting ready"
 }

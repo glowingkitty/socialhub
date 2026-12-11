@@ -5,7 +5,7 @@
 // (`-SHTestVoice`; the simulator's microphone can't be driven). `-SHTestTranscriber` also seeds a
 // received voice message without a transcript in Christopher's chat.
 //
-// Web counterpart: none (the web doesn't transcribe; it shows "Open the app to transcribe").
+// Web counterpart: frontend/tests/components/chat-voice-playback.spec.ts.
 // Written but unrun: Apple tests are not run on the Mac (owner rule, 28 Nov 2026); listed in
 // apple/README.md "Written but unrun".
 import XCTest
@@ -46,6 +46,31 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["voice-transcribe"].exists)
         // Up to two lines show in full (Marco, 7 Dec 2026): a short transcript has no Show more.
         XCTAssertFalse(app.buttons["voice-transcript-more"].exists)
+    }
+
+    func testLongVoiceSummarySitsAboveTheTranscript() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestVoiceSummary"])
+        app.buttons["chat-christopher"].tap()
+        let transcript = transcripts(app).firstMatch
+        let summary = app.staticTexts["AI summary"]
+        waitFor(summary)
+        waitFor(transcript)
+        XCTAssertLessThan(summary.frame.maxY, transcript.frame.minY)
+        XCTAssertTrue(app.staticTexts["Omar has the extension cord. A sewing kit is still needed."].exists)
+        waitFor(app.buttons["voice-transcript-more"])
+        snapshot(app, "\(device)-light-chat-voice-summary")
+    }
+
+    func testTimedTranscriptFollowsVoicePlayback() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber"])
+        app.buttons["chat-christopher"].tap()
+        let received = transcripts(app).matching(NSPredicate(format: "label == %@", receivedText)).firstMatch
+        waitFor(received, timeout: 30)
+        let play = app.buttons.matching(NSPredicate(format: "label == %@", "Play voice message")).firstMatch
+        waitFor(play)
+        play.tap()
+        waitFor(app.buttons.matching(NSPredicate(format: "label == %@", "Pause voice message")).firstMatch)
+        snapshot(app, "\(device)-light-chat-voice-spoken-word")
     }
 
     func testLocalNoticePersistsInTheFirstChat() {

@@ -968,3 +968,55 @@ fn similar_events_suggest_public_events_by_title_date_and_place() {
     assert!(public["events"][0]["item"].get("media").is_none());
     assert_eq!(public["events"][0]["rsvp"]["going"], 0);
 }
+
+#[test]
+fn communities_can_share_places_and_keep_multiple_meeting_places() {
+    let s = system();
+    let mut host = s.user("community_host", true);
+    let first = host
+        .create_space(
+            "Repair community",
+            json!({
+                "address": "5 Workshop Street", "city": "Berlin",
+                "meeting_places": [{"address": "18 Garden Lane", "city": "Potsdam"}],
+            }),
+        )
+        .unwrap();
+    let second = host
+        .create_space(
+            "Art community",
+            json!({
+                "address": "  5 workshop  street", "city": "Berlin",
+            }),
+        )
+        .unwrap();
+    host.save_space(&first, true).unwrap();
+    let response = host.spaces_near(None, 100).unwrap();
+    let rows = response["spaces"].as_array().unwrap();
+    let repair = rows.iter().find(|row| row["id"] == first).unwrap();
+    let art = rows.iter().find(|row| row["id"] == second).unwrap();
+    assert_eq!(repair["meeting_places"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        repair["meeting_places"][0]["id"],
+        art["meeting_places"][0]["id"]
+    );
+    assert_eq!(repair["meeting_places"][1]["city"], "Potsdam");
+    assert_eq!(repair["saved"], true);
+}
+
+#[test]
+fn a_conference_session_and_project_details_round_trip() {
+    let s = system();
+    let mut host = s.user("conference_host", true);
+    let parent = create(&mut host, event("Open conference"), "public", &[]);
+    let mut session = event("Afternoon session");
+    session["parent_event_id"] = json!(parent);
+    session["interests"] = json!(["picnics", "custom:Community event"]);
+    let child = create(&mut host, session, "public", &[]);
+    assert_eq!(find(&mut host, &child)["item"]["parent_event_id"], parent);
+    let project = host.item_write("project", json!({
+        "title":"Workshop notes","text":"Shared notes", "starts_at":at(5,14), "location":"Workshop hall",
+    }), "public", &[], None).unwrap();
+    let view = host.item_get(&id(&project)).unwrap();
+    assert_eq!(view["item"]["location"], "Workshop hall");
+}

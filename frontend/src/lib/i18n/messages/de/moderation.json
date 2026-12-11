@@ -176,5 +176,9 @@
   "demoReasonSuspended": "Dein Konto hat drei Verwarnungen erreicht und ist deshalb gesperrt, bis eine Person es geprüft hat.",
   "demoReasonPaused": "Zwei aktive Verwarnungen pausieren öffentliches Posten für eine Weile.",
   "reportThanksRestricted": "Danke. Der Beitrag ist ausgeblendet, während eine Person ihn prüft.",
-  "reportThanksHidden": "Danke für deine Meldung. Der Beitrag ist für dich ausgeblendet."
+  "reportThanksHidden": "Danke für deine Meldung. Der Beitrag ist für dich ausgeblendet.",
+  "reportedLabel": "Gemeldet am",
+  "reportLookup": "Meldungen werden gesucht …",
+  "reportLookupFailed": "Die Meldung konnte nicht geladen werden. Versuch es noch einmal.",
+  "reportedAt": "Gemeldet am {when}"
 }

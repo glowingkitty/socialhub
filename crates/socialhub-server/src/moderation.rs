@@ -13,9 +13,9 @@
 //!
 //! A provider error or timeout is never treated as "allowed": the caller holds the content.
 use crate::error::{ApiError, Result};
-use base64::{engine::general_purpose::STANDARD, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use std::{borrow::Cow, io::Cursor};
 
@@ -202,6 +202,9 @@ pub fn reason(category: &str) -> &'static str {
         "toxic" => "It is insulting or abusive.",
         "spam" => "It looks like ad spam, or self-promotion in a comment.",
         "illegal" => "It looks like it promotes illegal activity or trade.",
+        "privacy" => {
+            "It looks like someone’s intimate images or private data were shared without permission."
+        }
         _ => "It may break the community guidelines.",
     }
 }
@@ -336,7 +339,7 @@ const MOCK_TAG_RULES: &[(&str, &[&str])] = &[
 /// The mock flags an image whose pixels are mostly pure magenta (#FF00FF): generated test
 /// images carry that marker for "violating". Everything else passes.
 fn mock_image(image: &Image) -> bool {
-    let Ok(decoded) = image::load_from_memory(&image.bytes) else {
+    let Some(decoded) = crate::image_limits::decode(&image.bytes) else {
         return false;
     };
     let rgb = decoded.to_rgb8();
@@ -438,8 +441,10 @@ BLOCK only content that itself does one of these: harasses or bullies a person; 
 ALLOW news reporting, criticism, education, quotes that are clearly framed as quotes to condemn or discuss them, sarcasm that is not abuse, medical or health information, art and fiction without sexual content involving minors, ordinary disagreement, and disclosed paid partnerships or sponsored posts, including the author's personal discount code.\n\
 SPAM IN POSTS: a post may promote the author's OWN work: things they make, design or sell themselves (art, prints, clothes, crafts, music, books, games), their own projects, events, workshops, classes, services or small business, with a price, a shop or website link or 'message me to order'; selling their own used things is fine too. Block a post only for ad spam: sales pressure such as discounts with urgency ('50% off, only today', 'last chance', 'before midnight'); affiliate or referral links and codes; get-rich, income, trading or crypto schemes; pushing mass-market or dropshipped products the author did not make; fake giveaways; selling followers or likes; the same promotion repeated. A disclosed paid partnership, sponsored or gifted post (#ad, 'in partnership with', 'Werbung', even with the author's personal code) is not spam by itself: allow it unless it is also pushy ad spam as listed. If it is unclear whether a post promotes the author's own work or is ad spam, allow it.\n\
 SPAM IN COMMENTS is stricter: a comment must be about the post it replies to, and any self-promotion in a comment is spam: asking people to visit, follow or check out the commenter's profile, page or channel; follow-for-follow or like-for-like; any link to the commenter's shop, website, channel or products; promoting anything unrelated to the post. Such a comment clearly breaks the guidelines even when it is friendly. Ordinary replies, compliments, questions, jokes, disagreement and helpful answers are allowed.\n\
-REPORTS: reported_as is only the reason the reporter picked. It is a hint where to look, never evidence: decide from the content and these guidelines alone, allow reported content that breaks no guideline, and name the guideline it really breaks.\n\
 Answer \"uncertain\" when context is missing and a person should decide.";
+
+const REPORT_POLICY: &str = "ILLEGAL CONTENT AND PRIVACY: Reports also treat clearly illegal trade or content as a violation, including fraud, scams, selling drugs, weapons or stolen goods. Check for intimate imagery or private information about someone else being shared without permission. Do not infer jurisdiction or lack of consent from the report category. Send cases where law or consent cannot be established from the available context for human review.\n\
+REPORTS: Evaluate every rule above. reported_as is only the reason the reporter picked. It is a hint where to look, never evidence: decide from the content and these guidelines alone, allow reported content that breaks no guideline, and name the guideline it really breaks.";
 
 /// An interest tag on a profile, event or space (`interest_tag`): a few words, not a post.
 const TAG_POLICY: &str = "You review a short interest tag (a few words) that a person wants to show on their profile of a small, welcoming social network, like a hobby or a community they belong to. Judge only what the tag itself names.\n\
@@ -510,6 +515,11 @@ fn jev_questions(context: &str) -> Value {
             "criteria": categories.iter().map(|c| (c.to_string(), json!(reason_label(c)))).collect::<serde_json::Map<_, _>>(),
         },
     });
+    if context.starts_with("report") {
+        for category in ["illegal", "privacy"] {
+            questions["category"]["criteria"][category] = json!(reason_label(category));
+        }
+    }
     if matches!(context, "profile_image" | "public_media") {
         for (name, instructions, yes, no) in PHOTO_QUESTIONS {
             questions[name] = json!({
@@ -582,7 +592,9 @@ pub fn paid_promotion(answers: &Value) -> Option<bool> {
 fn reason_label(category: &str) -> &'static str {
     match category {
         "none" => "No guideline is broken.",
-        "spam" => "Ad spam in a post (discounts with urgency, affiliate or referral links, get-rich or crypto schemes, mass-market products, repeated promotion), or any self-promotion in a comment (profiles, follow-for-follow, shop or website links). A post promoting the author's own work, or a disclosed paid partnership, is not spam by itself.",
+        "spam" => {
+            "Ad spam in a post (discounts with urgency, affiliate or referral links, get-rich or crypto schemes, mass-market products, repeated promotion), or any self-promotion in a comment (profiles, follow-for-follow, shop or website links). A post promoting the author's own work, or a disclosed paid partnership, is not spam by itself."
+        }
         _ => reason(category),
     }
 }
@@ -598,7 +610,9 @@ fn jev_state(input: &Input, assets: &[String]) -> Value {
     }
     let kind = match input.context {
         "profile_image" => "Profile picture or background (the same picture in up to three sizes)",
-        "public_media" => "The photos and video frames of a public post (one picture per photo, a video's poster and keyframes)",
+        "public_media" => {
+            "The photos and video frames of a public post (one picture per photo, a video's poster and keyframes)"
+        }
         "public_comment" => "Public comment",
         "report_post" => "Reported post",
         "report_comment" => "Reported comment",
@@ -619,7 +633,12 @@ fn jev_state(input: &Input, assets: &[String]) -> Value {
     if text.trim().is_empty() {
         text = "(no text)".into();
     }
-    let mut state = json!({"policy":POLICY,"kind":kind,"text":text,"images":assets});
+    let policy = if input.context.starts_with("report") {
+        format!("{POLICY}\n{REPORT_POLICY}")
+    } else {
+        POLICY.into()
+    };
+    let mut state = json!({"policy":policy,"kind":kind,"text":text,"images":assets});
     if let Some(label) = reported_as {
         state["reported_as"] = json!(label);
     }
@@ -642,7 +661,7 @@ pub fn decide(s: &ModerationSettings, answers: &Value) -> Option<(Outcome, Strin
     let (decision, table) = choice(answers, "decision")?;
     let (category, _) = choice(answers, "category")?;
     let block = probability(table, "block", if decision == "block" { 1.0 } else { 0.0 });
-    let category = if TAG_CATEGORIES.contains(&category) {
+    let category = if TAG_CATEGORIES.contains(&category) || category == "privacy" {
         category
     } else {
         "none"
@@ -697,7 +716,7 @@ fn jev_image_bytes(image: &Image) -> Option<Cow<'_, [u8]>> {
         return Some(Cow::Borrowed(&image.bytes));
     }
 
-    let decoded = image::load_from_memory(&image.bytes).ok()?.to_rgb8();
+    let decoded = crate::image_limits::decode(&image.bytes)?.to_rgb8();
     let (padded_width, padded_height) = (width.max(MIN_EDGE), height.max(MIN_EDGE));
     let mut padded = image::RgbImage::from_pixel(padded_width, padded_height, image::Rgb([127; 3]));
     image::imageops::overlay(
@@ -838,7 +857,7 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
 /// Turn decrypted image bytes into what the model accepts: a JPEG at most 1568 px on the long
 /// side (and at least the original if smaller), re-encoded so metadata is dropped.
 pub fn rendition(bytes: &[u8]) -> Option<Image> {
-    let decoded = image::load_from_memory(bytes).ok()?;
+    let decoded = crate::image_limits::decode(bytes)?;
     let (w, h) = (decoded.width(), decoded.height());
     let longest = w.max(h);
     let scaled = if longest > 1568 {

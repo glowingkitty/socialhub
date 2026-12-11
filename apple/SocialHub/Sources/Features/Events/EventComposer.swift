@@ -1,7 +1,7 @@
 // Create or edit an event: title, description, start and end in this device's time zone (the
 // OS date and time pickers), a cover photo or video prepared like post media, and a physical
 // address (required unless the event is online, which first gently suggests meeting in person;
-// "Find on the map" uses MapKit search). An external event keeps the link the person pasted,
+// L10n.Events.findOnMap uses MapKit search). An external event keeps the link the person pasted,
 // never opened. Who sees it: everyone (default), people you've met, close friends or invited
 // connections; private events are end-to-end encrypted by the core.
 //
@@ -26,6 +26,7 @@ struct EventComposer: View {
     let event: EventItem?
     let close: () -> Void
 
+    @State private var step = 0
     @State private var title = ""
     @State private var text = ""
     @State private var start = Date()
@@ -46,12 +47,13 @@ struct EventComposer: View {
     @State private var stage: PostingStage?
     @State private var error = ""
     @State private var loaded = false
-    @State private var interests: [OwnInterest] = []
+    @State private var tagDraft = TagDraft()
     /// The start as the composer opened: the date counts for suggestions once it changed.
     @State private var initialStart: Date?
     @State private var similar: [EventItem] = []
     @State private var dismissed = false
     @State private var addressFor: AddressVisibility = .attendees
+    @State private var parentEventId = ""
     @State private var approval = false
     @State private var questions: [SignupQuestion] = []
 
@@ -59,22 +61,34 @@ struct EventComposer: View {
     private var zone: String { (editing ? event?.body?.timezone : nil) ?? TimeZone.current.identifier }
 
     var body: some View {
-        ItemComposerCard(label: editing ? L10n.Events.editEvent : L10n.Events.createEvent, identifier: "event-composer", close: close) {
+        ItemComposerCard(label: editing ? L10n.Events.editEvent : L10n.Events.createEvent, identifier: "event-composer", close: close, bottomSheet: !editing) {
             ItemHeading(text: editing ? L10n.Events.editEvent : ItemCopy.createHeading)
-            ItemTextField(label: L10n.Events.fieldName, identifier: "event-title", text: $title)
-            if !editing && !dismissed && !similar.isEmpty { similarField }
-            ItemTextField(label: L10n.Events.fieldDescription, identifier: "event-description", text: $text, limit: 4000, multiline: true)
-            when
-            ItemMediaField(label: L10n.Events.addCover, max: 1, entries: $media, busy: $busy)
-            where_
-            ItemCheck(label: ItemCopy.externalCheck, checked: external, identifier: "event-external") { external.toggle() }
-            if external {
-                ItemTextField(label: L10n.Events.externalPageLink, identifier: "event-external-url", text: $externalUrl, limit: 2000, url: true)
-                ItemHint(text: ItemCopy.externalHint)
+            if !editing {
+                ProgressView(value: Double(step + 1), total: 3)
+                    .tint(theme.accent).accessibilityLabel(L10n.Events.creationProgress)
             }
-            interestsField
-            signupField
-            audienceField
+            if editing || step == 0 {
+                ItemTextField(label: L10n.Events.fieldName, identifier: "event-title", text: $title)
+                if !editing && !dismissed && !similar.isEmpty { similarField }
+                ItemTextField(label: L10n.Events.fieldDescription, identifier: "event-description", text: $text, limit: 4000, multiline: true)
+                if !parentOptions.isEmpty || !parentEventId.isEmpty { conferencePicker }
+                when
+            }
+            if editing || step == 1 {
+                ItemMediaField(label: L10n.Events.addCover, max: 1, entries: $media, busy: $busy)
+                where_
+                ItemCheck(label: ItemCopy.externalCheck, checked: external, identifier: "event-external") { external.toggle() }
+                if external {
+                    ItemTextField(label: L10n.Events.externalPageLink, identifier: "event-external-url", text: $externalUrl, limit: 2000, url: true)
+                    ItemHint(text: ItemCopy.externalHint)
+            }
+            TagEditor(draft: $tagDraft, title: title, description: text)
+            }
+            if editing || step == 2 {
+                if !online { addressChoice }
+                signupField
+                audienceField
+            }
             let status = ItemCopy.progress(stage)
             if !status.isEmpty {
                 Text(status).font(.lexend(14.4)).foregroundStyle(theme.ink).accessibilityIdentifier("item-status")
@@ -194,6 +208,26 @@ struct EventComposer: View {
         }
     }
 
+    private var parentOptions: [EventItem] {
+        model.catalogEvents.filter { item in
+            item.id != event?.id && item.parentEventId == nil && item.body != nil
+                && (item.own == true || item.hostId == model.state.me.id)
+        }
+    }
+
+    private var conferencePicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ItemLegend(text: L10n.Events.parentPicker)
+            ItemRadio(label: L10n.Events.standalone, selected: parentEventId.isEmpty, identifier: "standalone-event") {
+                parentEventId = ""
+            }
+            ForEach(parentOptions) { parent in
+                ItemRadio(label: parent.title, selected: parent.id == parentEventId,
+                          identifier: "conference-\(parent.id)") { parentEventId = parent.id }
+            }
+        }
+    }
+
     private var where_: some View {
         VStack(alignment: .leading, spacing: 10) {
             ItemLegend(text: L10n.Events.`where`)
@@ -217,7 +251,6 @@ struct EventComposer: View {
                 }
                 .onChange(of: address) { _, _ in if !settingAddress { point = nil; found = nil } }
                 ItemHint(text: point != nil ? ItemCopy.onMap : ItemCopy.addressHint, identifier: "event-address-hint")
-                addressChoice
                 if let found {
                     if found.isEmpty {
                         ItemHint(text: ItemCopy.nothingFound)
@@ -317,17 +350,6 @@ struct EventComposer: View {
         .accessibilityIdentifier("event-online-nudge")
     }
 
-    /// Curated interest tags, at most five (web EventComposer/ProjectComposer "Interests (optional)").
-    private var interestsField: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ItemLegend(text: L10n.Events.interestsOptional)
-            InterestPickerView(value: $interests, gathering: true)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.Events.interestsOptional)
-        .accessibilityIdentifier("item-interests")
-    }
-
     private var audienceField: some View {
         VStack(alignment: .leading, spacing: 6) {
             ItemLegend(text: L10n.Events.whoCanSee)
@@ -379,9 +401,13 @@ struct EventComposer: View {
             }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ItemButton(title: L10n.Common.cancel, kind: .plain, identifier: "event-cancel", action: close)
+                ItemButton(title: !editing && step > 0 ? L10n.Common.back : L10n.Common.cancel, kind: .plain, identifier: "event-cancel") {
+                    if !editing && step > 0 { error = ""; step -= 1 } else { close() }
+                }
                     .disabled(saving)
-                ItemButton(title: saving ? L10n.Events.saving : editing ? L10n.Events.saveChanges : L10n.Events.createEvent, kind: .primary, identifier: "event-save") { submit() }
+                ItemButton(title: !editing && step < 2 ? L10n.Common.continue : saving ? L10n.Events.saving : editing ? L10n.Events.saveChanges : L10n.Events.createEvent, kind: .primary, identifier: "event-save") {
+                    submit()
+                }
                     .disabled(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty)
                     .opacity(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
             }
@@ -394,9 +420,13 @@ struct EventComposer: View {
         guard !loaded else { return }
         loaded = true
         let body = event?.body
-        title = body?.title ?? event?.title ?? (PreviewFlag.similar ? "Crafting night" : "") // i18n-ignore: preview fixture title
+        title = body?.title ?? event?.title ?? (PreviewFlag.similar ? "Crafting night" : "") // i18n-ignore: sample event title
+        if !editing && (PreviewFlag.online || PreviewFlag.external || PreviewFlag.invited) {
+            title = "Board games" // i18n-ignore: sample event title
+            step = PreviewFlag.invited ? 2 : 1
+        }
         text = body?.text ?? event?.description ?? ""
-        interests = (body?.interests ?? event?.interests ?? []).map { OwnInterest(key: $0, visibility: .public) }
+        tagDraft.added = (body?.interests ?? event?.interests ?? [])
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
         let defaultStart = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: tomorrow) ?? tomorrow
         start = ItemDates.date(body?.startsAt ?? event?.startsAt) ?? defaultStart
@@ -412,6 +442,7 @@ struct EventComposer: View {
         invitees = event?.invitees ?? []
         // Existing events keep their choice (no visibility: shown to everyone); new ones start hidden.
         addressFor = editing ? (body?.place?.visibility ?? .everyone) : .attendees
+        parentEventId = body?.parentEventId ?? ""
         approval = body?.signup?.approval ?? false
         questions = body?.signup?.questions ?? []
         if let event, event.cover != nil {
@@ -445,9 +476,11 @@ struct EventComposer: View {
         guard !saving, !busy else { return }
         error = ""
         guard end > start else { error = ItemCopy.message("invalid_event_time"); return }
+        if !editing && step == 0 { step = 1; return }
         if !online && address.trimmingCharacters(in: .whitespaces).count < 3 { error = ItemCopy.message("address_required"); return }
         if online && !ItemLinks.validHttps(onlineUrl) { error = ItemCopy.message("online_link_required"); return }
         if external && !ItemLinks.validHttps(externalUrl) { error = ItemCopy.message("invalid_external_link"); return }
+        if !editing && step == 1 { step = 2; return }
         if audience == .invited && invitees.isEmpty { error = ItemCopy.message("invites_required"); return }
         let tz = TimeZone(identifier: zone) ?? .current
         if questions.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
@@ -462,7 +495,7 @@ struct EventComposer: View {
                              startsAt: ItemDates.rfc3339(start, timeZone: tz), endsAt: ItemDates.rfc3339(end, timeZone: tz), timezone: zone,
                              place: place, online: online ? ItemLink(url: onlineUrl.trimmingCharacters(in: .whitespaces)) : nil,
                              external: external ? ItemLink(url: externalUrl.trimmingCharacters(in: .whitespaces)) : nil,
-                             interests: interests.isEmpty ? nil : interests.map(\.key), signup: signup)
+                             interests: tagDraft.tags(title: title, description: text), signup: signup, parentEventId: parentEventId.isEmpty ? nil : parentEventId)
         saving = true
         Task {
             defer { saving = false; stage = nil }

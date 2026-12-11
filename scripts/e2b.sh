@@ -45,12 +45,13 @@ fi
 [[ -n "$runner" && -f "$runner" ]] || { echo "e2b: standalone E2B runner not found (set SOCIALHUB_E2B_RUNNER)" >&2; exit 2; }
 [[ -x "$python" ]] || { echo "e2b: runner Python not found at $python (set SOCIALHUB_E2B_PYTHON)" >&2; exit 2; }
 
-revision=HEAD timeout=3600 external_repo="" media=full proof_dir=""
+revision=HEAD timeout=3600 external_repo="" media=full proof_dir="" relay_only=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --repo) external_repo="$2"; shift 2 ;;
     --media) media="$2"; shift 2 ;;
     --proof-dir) proof_dir="$2"; shift 2 ;;
+    --relay-only) relay_only=1; shift ;;
     --revision) revision="$2"; shift 2 ;;
     --timeout) timeout="$2"; shift 2 ;;
     -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
@@ -69,6 +70,12 @@ if [[ -n "$external_repo" ]]; then
   command=("$@")
 else
   command=(env "VITE_SOCIALHUB_MEDIA=$media" bash scripts/e2b/suite.sh "$suite" "$@")
+fi
+if [[ -n "$relay_only" ]]; then
+  # Device-owned history phase 2 (docs/specs/chat-history.md): early deletion and device-scoped
+  # reads, so no old packet reaches a device added later except by transfer or backup.
+  [[ "$suite" =~ ^(web-core|shell)$ ]] || { echo "e2b: --relay-only requires web-core or shell" >&2; exit 2; }
+  command=(env SOCIALHUB_CHAT_RELAY_EARLY_DELETE=true "${command[@]}")
 fi
 if [[ -n "$proof_dir" ]]; then
   [[ "$suite" =~ ^(web-core|proof|shell)$ ]] || { echo "e2b: --proof-dir requires web-core, proof or shell" >&2; exit 2; }

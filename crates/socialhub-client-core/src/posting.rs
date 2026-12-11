@@ -1,8 +1,8 @@
 //! Post management beyond publishing: one person's posts (profile page), deletion, reports
 //! and the content key a report discloses (docs/specs/posting.md).
-use crate::{crypto, purpose, text, timeline::MAX_PAGE, uid, Client, Transport};
-use anyhow::{ensure, Context, Result};
-use serde_json::{json, Value};
+use crate::{Client, Transport, crypto, purpose, text, timeline::MAX_PAGE, uid};
+use anyhow::{Context, Result, ensure};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// What a reporter can report.
@@ -80,7 +80,22 @@ impl<T: Transport> Client<T> {
         let page = self.call("GET", &format!("/people/{author_id}/posts"), None, q)?;
         let mut posts = self.open_posts(&page["posts"])?;
         self.attach_likes(&mut posts)?;
-        Ok(json!({"posts":posts,"next_cursor":page["next_cursor"]}))
+        let mut pins = if page["pinned_posts"].is_array() {
+            self.open_posts(&page["pinned_posts"])?
+        } else {
+            Vec::new()
+        };
+        self.attach_likes(&mut pins)?;
+        Ok(json!({"posts":posts,"pinned_posts":pins,"next_cursor":page["next_cursor"]}))
+    }
+
+    pub fn set_profile_pin(&mut self, post_id: &str, pinned: bool) -> Result<Value> {
+        self.call(
+            "PUT",
+            &format!("/posts/{post_id}/profile-pin"),
+            Some(json!({"pinned":pinned})),
+            BTreeMap::new(),
+        )
     }
 
     /// Delete one's own post (body, key wrapper and media references at once).
@@ -125,7 +140,21 @@ impl<T: Transport> Client<T> {
         }
         self.post_json(
             "/reports",
-            json!({"id":uid(),"target_kind":"post","target_id":post_id,"category":category,"note":note,"evidence":evidence,"hide":hide}),
+            json!({"id":uid(),"target_kind":"post","target_id":post_id,"category":category,"note":note,"evidence":evidence,"hide":hide,"post_revision":record["header"]["revision"].as_i64().unwrap_or(0)}),
+        )
+    }
+
+    /// The caller's report of the current post revision, if any. No content key is disclosed.
+    pub fn post_report_receipt(&mut self, post_id: &str) -> Result<Value> {
+        self.get(&format!("/posts/{post_id}/report"))
+    }
+
+    pub fn hide_post(&mut self, post_id: &str) -> Result<Value> {
+        self.call(
+            "PUT",
+            &format!("/posts/{post_id}/hide"),
+            None,
+            BTreeMap::new(),
         )
     }
 

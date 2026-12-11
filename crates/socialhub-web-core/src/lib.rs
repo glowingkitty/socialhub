@@ -9,9 +9,9 @@
 //!
 //! The boundary is one JSON call: `call(op, args, bytes)`. Ops are listed in [`Session::call`]
 //! and typed on the TypeScript side in `frontend/src/lib/backend/types.ts`.
-use anyhow::{Context, Result, bail, ensure};
-use serde_json::{Value, json};
-use socialhub_client_core::{Client, Journal, Transport, pairing::Pairing};
+use anyhow::{bail, ensure, Context, Result};
+use serde_json::{json, Value};
+use socialhub_client_core::{pairing::Pairing, Client, Journal, Transport};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
@@ -28,7 +28,7 @@ fn clean_media(data: &[u8], ai: bool) -> Result<Vec<u8>> {
 /// Sticker parts: pictures are cleaned; WebM animations lose their title, tags and
 /// attachments in place; Telegram's TGS animations (gzip-compressed Lottie) pass as they are.
 fn clean_sticker(data: Vec<u8>) -> Result<Vec<u8>> {
-    use socialhub_client_core::media_meta::{Kind, kind};
+    use socialhub_client_core::media_meta::{kind, Kind};
     match kind(&data) {
         Some(Kind::Jpeg | Kind::Png | Kind::Webp | Kind::Gif) => clean_media(&data, false),
         _ if data.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) => {
@@ -91,25 +91,35 @@ pub struct Session<T: Transport + Clone> {
 /// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
 /// the manifests in `store`.
 fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
-    for post in page["posts"].as_array_mut().into_iter().flatten() {
-        let Some(media) = post["media"].as_array().cloned() else {
-            continue;
-        };
-        let id = post["id"].as_str().unwrap_or("").to_owned();
-        post["media"] = json!(media
-            .iter()
-            .enumerate()
-            .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null()}))
-            .collect::<Vec<_>>());
-        if let Some(body) = post.get_mut("body") {
-            body["media"] = Value::Null;
+    for group in ["posts", "pinned_posts"] {
+        for post in page.get_mut(group).and_then(Value::as_array_mut).into_iter().flatten() {
+            let Some(media) = post["media"].as_array().cloned() else {
+                continue;
+            };
+            let id = post["id"].as_str().unwrap_or("").to_owned();
+            post["media"] = json!(media
+                .iter()
+                .enumerate()
+                .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null(),"document": document_descriptor(m)}))
+                .collect::<Vec<_>>());
+            if let Some(body) = post.get_mut("body") {
+                body["media"] = Value::Null;
+            }
+            // Events and projects: the manifests (with keys) stay in the core here as well.
+            if let Some(item) = post.get_mut("item").filter(|i| i.is_object()) {
+                item.as_object_mut().map(|o| o.remove("media"));
+            }
+            store.insert(id, media);
         }
-        // Events and projects: the manifests (with keys) stay in the core here as well.
-        if let Some(item) = post.get_mut("item").filter(|i| i.is_object()) {
-            item.as_object_mut().map(|o| o.remove("media"));
-        }
-        store.insert(id, media);
     }
+}
+
+fn document_descriptor(manifest: &Value) -> Value {
+    let document = &manifest["document"];
+    if document.is_null() {
+        return Value::Null;
+    }
+    json!({"filename":document["filename"],"size":document["size"],"mime":document["mime"],"pages":document["pages"]})
 }
 
 fn text_of(v: &Value) -> Result<String> {
@@ -1884,6 +1894,10 @@ impl<T: Transport + Clone> Session<T> {
                 strip_media(&mut self.post_media, &mut r);
                 r
             }
+            "post_profile_pin" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| c.set_profile_pin(id, args["pinned"] == true))?
+            }
             // Media for a post: encrypt and upload a file, then its preview/keyframes.
             "media_prepare" => {
                 let data = &clean_media(bytes.context("missing_bytes")?, false)?;
@@ -1897,6 +1911,22 @@ impl<T: Transport + Clone> Session<T> {
                 let out = json!({"handle":handle,"mime":manifest["mime"],"size":manifest["size"]});
                 self.pending_media.insert(handle, manifest);
                 out
+            }
+            "media_document" => {
+                let handle = arg(args, "handle")?.to_owned();
+                let filename = arg(args, "filename")?;
+                let data = bytes.context("missing_bytes")?;
+                let base = self.pending_media.get(&handle).cloned().context("unknown_media")?;
+                let manifest = self.authed(|client| {
+                    let mut manifest = base.clone();
+                    client.add_post_document(&mut manifest, filename, data)?;
+                    if let Some(pages) = args["pages"].as_u64().filter(|n| (1..=1_000_000).contains(n)) {
+                        manifest["document"]["pages"] = json!(pages);
+                    }
+                    Ok(manifest)
+                })?;
+                self.pending_media.insert(handle, manifest);
+                json!({})
             }
             "media_preview" | "media_keyframe" | "media_feed" | "media_poster" => {
                 let handle = arg(args, "handle")?.to_owned();
@@ -1941,6 +1971,15 @@ impl<T: Transport + Clone> Session<T> {
                 let ai = scope == "post" && args["ai"] == true;
                 let raw = bytes.context("missing_bytes")?;
                 let (data, metadata) = if scope == "chat_file" {
+                    use socialhub_client_core::media_meta::files::{is_document, MAX_DOCUMENT_BYTES};
+                    ensure!(
+                        raw.len() as u64 <= MAX_DOCUMENT_BYTES || !is_document(
+                            args["filename"].as_str().unwrap_or_default(),
+                            args["mime"].as_str().unwrap_or_default(),
+                            raw,
+                        ),
+                        "413: document_too_large"
+                    );
                     let c = socialhub_client_core::media_meta::clean_file(raw);
                     (c.bytes, if c.removed { "removed" } else { "unchanged" })
                 } else {
@@ -2203,6 +2242,14 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| c.report(kind, id, reason, note, evidence.clone()))?
                 }
             }
+            "post_hide" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| c.hide_post(id))?
+            }
+            "post_report_receipt" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| c.post_report_receipt(id))?
+            }
             "post_replies" => {
                 let id = arg(args, "id")?;
                 let mut r = self.authed(|c| c.replies_page(id, args["before"].as_i64(), 50))?;
@@ -2369,13 +2416,74 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.media_transfer_finish())?;
                 json!({})
             }
-            "history_requests" => self.authed(|c| c.history_requests())?,
-            "history_export" => {
-                let request = arg(args, "request")?.to_owned();
-                let to = arg(args, "to_device")?.to_owned();
-                self.authed(|c| c.history_export(&request, &to))?
-            }
+            // History an older app version sent here; new transfers need approval
+            // (`history_transfer_*`). The unapproved `history_export` is no longer an op.
             "history_import" => self.authed(|c| c.history_import())?,
+            // Device-owned history (docs/specs/chat-history.md). The platform calls `relay_ack`
+            // only after it committed the journal of the call that stored the packets.
+            "relay_ack_pending" => json!(self.signed_in && self.client.relay_ack_pending()),
+            "relay_ack" => {
+                if !self.signed_in || !self.client.relay_ack_pending() {
+                    json!({"acked": 0})
+                } else {
+                    self.authed(|c| c.flush_relay_acks())?
+                }
+            }
+            // `{create}`: the recovery key (shown once to save; it never leaves the device).
+            "chat_backup_key" => {
+                let create = args["create"] == true;
+                self.authed(|c| c.chat_backup_key(create))?
+            }
+            "chat_backup_status" => self.authed(|c| c.chat_backup_status())?,
+            // The user saved the last file from `chat_backup_file`.
+            "chat_backup_saved" => self.authed(|c| c.chat_backup_saved())?,
+            "chat_backup_upload" => {
+                let with_media = args["with_media"].as_bool();
+                self.authed(|c| c.chat_backup_upload(with_media))?
+            }
+            "chat_backup_media_put" => {
+                let chat = arg(args, "chat")?.to_owned();
+                let message = arg(args, "message")?.to_owned();
+                let index = args["index"].as_u64().context("invalid_backup_media")? as usize;
+                let data = bytes.context("media_required")?.to_vec();
+                self.authed(|c| c.chat_backup_media_put(&chat, &message, index, &data))?
+            }
+            "chat_backup_media_list" => self.authed(|c| c.chat_backup_media_list())?,
+            "chat_backup_media_get" => {
+                let key = arg(args, "key")?.to_owned();
+                let blob = args["blob"].clone();
+                self.authed(|c| c.chat_backup_media_get(&blob, &key))?
+            }
+            "chat_backup_cloud_off" => self.authed(|c| c.chat_backup_cloud_off())?,
+            // `{key}` with the file's bytes.
+            "chat_backup_restore" => {
+                let key = arg(args, "key")?.to_owned();
+                let data = bytes.context("backup_file_required")?.to_vec();
+                self.authed(|c| c.chat_backup_restore(&data, &key))?
+            }
+            "chat_backup_restore_cloud" => {
+                let key = arg(args, "key")?.to_owned();
+                self.authed(|c| c.chat_backup_restore_cloud(&key))?
+            }
+            "history_transfer_request" => self.authed(|c| c.history_transfer_request())?,
+            "history_transfer_status" => self.authed(|c| c.history_transfer_status())?,
+            "history_transfer_cancel" => {
+                self.authed(|c| c.history_transfer_cancel())?;
+                json!({})
+            }
+            "history_transfer_requests" => self.authed(|c| c.history_transfer_requests())?,
+            "history_transfer_approve" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.history_transfer_approve(&id))?
+            }
+            "history_transfer_decline" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.history_transfer_decline(&id))?;
+                json!({})
+            }
+            // Merges into the journal; the platform commits, then calls `..._complete`.
+            "history_transfer_import" => self.authed(|c| c.history_transfer_import())?,
+            "history_transfer_complete" => self.authed(|c| c.history_transfer_complete())?,
             _ => bail!("unknown_op"),
         })
     }
@@ -2419,6 +2527,7 @@ impl<T: Transport + Clone> Session<T> {
         // "full" (the file itself); a missing variant falls back to the next larger one.
         let pick = |field: &str| (!manifest[field].is_null()).then(|| manifest[field].clone());
         let target = match part {
+            "document" => Some(pick("document").context("document_not_found")?),
             "thumb" | "preview" => pick("preview").or_else(|| pick("feed")),
             "feed" => pick("feed").or_else(|| pick("poster")),
             "poster" => pick("poster").or_else(|| pick("feed")),
@@ -2462,6 +2571,13 @@ impl<T: Transport + Clone> Session<T> {
     }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.download_chat_file(chat, message))
+    }
+
+    /// An encrypted backup file of this device's history (docs/specs/chat-history.md), sealed
+    /// with the device's recovery key; works offline.
+    pub fn chat_backup_file(&mut self) -> Result<Vec<u8>> {
+        self.signed_in()?;
+        Ok(self.client.chat_backup_file()?.0)
     }
 
     /// Decrypted part of a received own-pack sticker (`part`: media, still or anim).
@@ -2556,10 +2672,8 @@ mod offline_tests {
     #[test]
     fn network_read_still_fails_offline_so_the_app_keeps_the_local_one() {
         let mut session = signed_in_offline();
-        assert!(
-            session
-                .call("chat_messages", &json!({"id":"chat","archive":true}), None)
-                .is_err()
-        );
+        assert!(session
+            .call("chat_messages", &json!({"id":"chat","archive":true}), None)
+            .is_err());
     }
 }

@@ -9,7 +9,7 @@ import { profileLinkUrl } from "../profile-link";
 import { demoRejected, rejectDemoRequest, restoreDemoRequest } from "../demo-requests";
 import { shortPostLink } from "../post-share-route";
 import { demoShareToken } from "../shared-post";
-import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
+import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoReportReceipt, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
 import { t } from "#lib/i18n";
 import type { Backend, VerificationStatus } from "./types";
 import { testProfileBackgrounds, testProfileImages, testProfileMediaEnabled } from "./test-profile-media";
@@ -42,12 +42,14 @@ function demoStatus(): VerificationStatus {
 }
 import { fixtureEvents, fixtureProjects } from "../gatherings";
 import { demoAppLockPin, demoSecurity } from "../demo-security";
+import { demoHistory } from "../demo-history";
 
 /** The demo's invite link version and email setting (this page only). */
 const demoInvite = { version: 1, email: true };
 export const fixtureBackend: Backend = {
   mode: "fixtures",
   security: demoSecurity,
+  history: demoHistory,
   appLockPin: demoAppLockPin,
   // Test builds only: specs may stand in for the real profile picture and background uploads.
   get profileImages() { return testProfileMediaEnabled() ? testProfileImages : undefined; },
@@ -144,6 +146,13 @@ export const fixtureBackend: Backend = {
     async publish() { return undefined; },
     // Demo: the Free plan, counting the posts saved in this browser.
     async quota() { return fixtureQuota(demo.posts, demo.me.id); },
+    async setProfilePin(id, pinned) {
+      const post = demo.posts.find((entry) => entry.id === id && entry.authorId === demo.me.id);
+      if (!post || (post.status && post.status !== "published")) throw new Error("Post unavailable");
+      post.profilePinnedAt = pinned ? post.profilePinnedAt ?? new Date().toISOString() : undefined;
+      saveDemo();
+      return post.profilePinnedAt ?? null;
+    },
     // Demo: deleting and reporting only change this browser's sample data.
     async remove(post) {
       demo.posts = demo.posts.filter((entry) => entry.id !== post.id);
@@ -155,6 +164,7 @@ export const fixtureBackend: Backend = {
       return { restricted: false };
     },
     // Demo moderation (lib/demo-moderation.ts): a few fixed phrases stand in for the server's check.
+    async postReportReceipt(target) { return demoReportReceipt(target); },
     async reportPost(target, category, hide = false) {
       await checking();
       const answer = demoReport(target, category);

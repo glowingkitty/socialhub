@@ -75,7 +75,7 @@
   "mediaFlagged": "{count, plural, one {Das markierte Bild verstößt gegen die Community-Richtlinien: {category}.} other {Die markierten Bilder verstoßen gegen die Community-Richtlinien: {category}.}}",
   "mediaFlaggedFix": "{count, plural, one {Entferne es, um zu posten.} other {Entferne sie, um zu posten.}}",
   "a11yTools": "Anhänge und Sichtbarkeit",
-  "a11yAddMedia": "Fotos oder ein Video hinzufügen",
+  "a11yAddMedia": "Fotos, Video oder Dokumente hinzufügen",
   "a11yTakePhoto": "Foto oder Video aufnehmen",
   "a11yAddSketch": "Skizze hinzufügen",
   "a11yAddLocation": "Ort hinzufügen",
@@ -208,5 +208,13 @@
   "localUnsupported": "Wähle eine JPEG-, PNG-, WebP-, GIF-, HEIC-, MP4-, WebM- oder MOV-Datei.",
   "captureFailedDevice": "Das Foto konnte nicht aufgenommen werden. Versuch es noch einmal oder wähle ein Foto aus.",
   "downloadSaveFailed": "Der Download konnte nicht gespeichert werden. Versuch es noch einmal.",
-  "videoTooLongDevice": "Videos dürfen bis zu {minutes, number} Minuten lang sein."
+  "videoTooLongDevice": "Videos dürfen bis zu {minutes, number} Minuten lang sein.",
+  "referenceProject": "Projekt verlinken",
+  "documentsAndSvg": "Dokumente und SVG",
+  "fileOpenFailed": "Die Datei konnte nicht geöffnet werden.",
+  "linksRoom": "Kürze deinen Beitrag, damit seine Links hineinpassen.",
+  "removeProject": "Projekt {name} entfernen",
+  "yourProjects": "Deine Projekte",
+  "chooseDocumentOrSvg": "Wähle ein Dokument oder ein SVG-Bild.",
+  "publicDocumentTypes": "Für öffentliche Beiträge sind PDF, makrofreie Office-Dateien (DOCX, XLSX, PPTX) sowie Text- und CSV-Dateien erlaubt."
 }

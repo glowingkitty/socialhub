@@ -6,6 +6,9 @@
 // "Not available on this device" with "Request from your other device". The fixture demo lists
 // its media sync fixtures (`-SHMediaSyncPreview`, the web's `?media-demo`).
 //
+// Chat history (backups, restores, new devices) lives in Settings → Backups (ChatHistorySettingsView),
+// and native devices choose how much media they keep (MediaCacheCap; 10 GB to start, oldest first).
+//
 // Web counterparts: frontend/src/lib/components/StorageAndData.tsx, StorageSettings.tsx (+ .css),
 // AutoDownloadSettings.tsx, frontend/src/lib/components/SettingsMenu.tsx, frontend/src/lib/media-store.ts
 import SwiftUI
@@ -129,10 +132,51 @@ struct StorageSettingsView: View {
                     ForEach(usage.largest.prefix(10)) { item in fileRow(item) }
                 }
             }
+            mediaCap
             Text(MediaSyncLogic.Copy.deleteNote)
                 .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("storage-delete-note")
         }
+    }
+
+    /// How much media this device keeps (native only; MediaCacheCap): chips for the sizes, the
+    /// oldest media leaves first, messages always stay.
+    private var mediaCap: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(MediaCacheCap.Copy.title).font(.lexend(12, .semibold)).foregroundStyle(theme.muted).padding(.top, 6)
+                .accessibilityAddTraits(.isHeader)
+            ButtonFlow(spacing: 8) {
+                ForEach(MediaCacheCap.choices, id: \.self) { gb in
+                    let on = model.mediaCapGB == gb
+                    Button { model.setMediaCap(gb) } label: {
+                        Text(MediaCacheCap.Copy.choice(gb)).font(.lexend(13.6, on ? .bold : .medium))
+                            .foregroundStyle(on ? theme.inverse : theme.ink)
+                            .padding(.horizontal, 14).frame(minHeight: 36)
+                            .background(Capsule().fill(on ? theme.accent : theme.surfaceSoft))
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel("\(MediaCacheCap.Copy.title) \(MediaCacheCap.Copy.choice(gb))")
+                    .accessibilityAddTraits(on ? [.isSelected] : [])
+                    .accessibilityIdentifier("media-cap-\(gb)")
+                }
+            }
+            Text(MediaCacheCap.Copy.note)
+                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("media-cap-note")
+            if let limited = capLimit {
+                Text(MediaCacheCap.Copy.limited(limited))
+                    .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("media-cap-limited")
+            }
+        }
+    }
+
+    /// The cap free space allows, when it is less than the chosen size.
+    private var capLimit: Int? {
+        let chosen = model.mediaCapGB * MediaCacheCap.gb
+        let effective = MediaCacheCap.effective(chosenGB: model.mediaCapGB, used: usage.total, free: AppModel.freeSpace())
+        return effective < chosen ? effective : nil
     }
 
     /// Each chat's share of the total, largest first (a quiet stacked bar).

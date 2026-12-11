@@ -1,7 +1,7 @@
-// "Add event" / "Add space" dialog, opened by the shell's + button (model.pendingAdd).
+// "Add event" / "Add community" dialog, opened by the shell's + button (model.pendingAdd).
 // A custom overlay like the web <dialog class="modal">: dimmed, blurred backdrop; a 25pt
 // rounded card (page colour, line border) with a round × close, the heading, labelled fields
-// and the primary "Add event"/"Add space" button.
+// and the primary "Add event"/"Add community" button.
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx (state.adding, saveNew, Modal),
 // frontend/src/lib/Modal.tsx, frontend/src/lib/styles.css (.modal, .close, label, input, .button.primary),
@@ -18,6 +18,7 @@ struct AddGatheringModal: View {
 
     @State private var title = ""
     @State private var location = Gatherings.defaultNewLocation
+    @State private var otherPlaces = ""
     @State private var date = Gatherings.defaultNewEventDate
     @State private var time = Gatherings.defaultNewTime
     @State private var shown = false
@@ -74,6 +75,11 @@ struct AddGatheringModal: View {
                 field(L10n.Events.fieldLocation, identifier: "add-gathering-location") {
                     TextField("", text: $location)
                         .focused($locationFocused)
+                }
+                if !isEvent {
+                    ItemTextField(label: L10n.Spaces.otherMeetingPlaces, identifier: "community-other-places",
+                                  text: $otherPlaces, limit: 2700, multiline: true)
+                    ItemHint(text: L10n.Spaces.addressPerLine)
                 }
                 if isEvent {
                     field(L10n.Events.fieldDate, identifier: "add-gathering-date") {
@@ -157,7 +163,9 @@ struct AddGatheringModal: View {
         if isEvent {
             added = model.addEvent(title: title, location: location, date: date, time: time, interests: interests.map(\.key))
         } else {
-            added = model.addSpace(title: title, location: location, interests: interests.map(\.key))
+            let places = otherPlaces.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            added = model.addSpace(title: title, location: location, interests: interests.map(\.key), otherPlaces: Array(places.prefix(9)))
         }
         if added { close() } else { focused = true }
     }

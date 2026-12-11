@@ -158,8 +158,10 @@ struct SocialHubApp: App {
         MediaSyncBackground.shared.model = model
         if testing, arguments.contains(MediaSyncDemo.previewArgument) { model.applyMediaSyncPreview() }
         if testing, arguments.contains(MediaSyncDemo.transferArgument) {
-            model.mediaSync.transfer = MediaTransferStatus(active: true, total: 49, received: 16, history: "received")
+            model.mediaSync.transfer = MediaTransferStatus(active: true, total: 49, received: 16, history: "transfer")
         }
+        // UI tests: the chat list offers "Bring your chat history" as after a log in on a new device.
+        if testing, arguments.contains("-SHHistorySetupDue") { model.historyBannerDue = true }
         _model = State(initialValue: model)
     }
 

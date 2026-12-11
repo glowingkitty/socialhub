@@ -1,5 +1,5 @@
 // Post options: the round "Post options" button on a card, its menu (your own post: "Edit post",
-// "Mark as paid partnership", "Change who can see this", "Delete post"; anyone else's: "Report
+// L10n.Posts.paidMark, L10n.Posts.changeAudience, "Delete post"; anyone else's: "Report
 // post"), the comment options menu (Report / Delete), the delete confirmations, the report sheet
 // (ReportSheet.swift), Edit post (PostEditSheet.swift) and the moderation note on your own posts
 // that were not published. Plus the app-model actions behind
@@ -52,8 +52,9 @@ enum PostDialog: Identifiable, Equatable {
 
 /// A menu row that acts at once instead of opening a dialog.
 enum PostMenuAction: Equatable {
-    /// "Mark as paid partnership" / "Remove paid partnership label".
+    /// L10n.Posts.paidMark / L10n.Posts.paidRemove.
     case togglePaid(String)
+    case toggleProfilePin(String)
     case download(String)
 }
 
@@ -77,6 +78,11 @@ struct PostMenuItem: Identifiable, Equatable {
             PostMenuItem(id: "paid", title: PaidPartnershipCopy.menuItem(paid: post.paidPartnership == true), action: .togglePaid(post.id)),
             PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id)),
         ]
+        if post.status == nil || post.status == "published" {
+            items.insert(PostMenuItem(id: "profile-pin",
+                                      title: post.profilePinnedAt == nil ? L10n.Posts.pinProfile : L10n.Posts.unpinProfile,
+                                      action: .toggleProfilePin(post.id)), at: 1)
+        }
         if post.sharedByLink == true && post.audience != "public" {
             items.append(PostMenuItem(id: "stop-sharing", title: ShareLinkCopy.menuItem, dialog: .stopSharing(post.id)))
         }
@@ -106,6 +112,7 @@ struct PostMenuItem: Identifiable, Equatable {
         if let dialog { model.postDialog = dialog }
         switch action {
         case .togglePaid(let id): model.togglePaidPartnership(id)
+        case .toggleProfilePin(let id): model.toggleProfilePin(id)
         case .download(let id): model.downloadPostMedia(id)
         case nil: break
         }
@@ -317,7 +324,7 @@ extension AppModel {
         }
     }
 
-    private func postMediaBytes(post: String, index: Int, part: PostMediaPart) async throws -> Data {
+    func postMediaBytes(post: String, index: Int, part: PostMediaPart) async throws -> Data {
         if let live = guest.live, live.isSignedIn, live.postMediaItems[post] != nil {
             return try await live.postMedia(post: post, index: index, part: part)
         }
@@ -579,7 +586,9 @@ struct PostDialogLayer: View {
                                 close()
                                 model.finishReport(id, parent: nil, gone: gone, block: block ? post.authorId : nil)
                                 if gone || block { onPostHidden(id) }
-                            })
+                            },
+                            lookup: { try await model.postReportReceipt(post) })
+                .id("\(post.id)/\(post.revision ?? 0)")
             }
         case .reportComment(let postId, let comment):
             let post = model.postById(postId)

@@ -11,9 +11,28 @@ extension AppModel {
     func space(_ id: String) -> SpaceItem? { catalogSpaces.first { $0.id == id } }
 
     var catalogSpaces: [SpaceItem] { guest.isLive ? liveSpaces : state.spaces }
+    private static let congressEvents: [EventItem] = {
+        guard let url = Bundle.main.url(forResource: "congress-40c3", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [] }
+        return (try? CongressSchedule.events(from: data)) ?? []
+    }()
+
     var catalogEvents: [EventItem] {
-        guard guest.isLive else { return state.events }
-        return guest.active ? publicEvents : state.events.filter { $0.live == true }
+        let events = !guest.isLive ? state.events : guest.active ? publicEvents : state.events.filter { $0.live == true }
+        return events + Self.congressEvents
+    }
+
+    func gatheringMention(kind: String, id: String) -> ChatMention? {
+        switch kind {
+        case "event": event(id).map { ChatMentions.mention($0) }
+        case "space": space(id).map { ChatMentions.mention($0) }
+        case "project": project(id).map { ChatMentions.mention($0) }
+        default: nil
+        }
+    }
+
+    func sessions(of eventId: String) -> [EventItem] {
+        catalogEvents.filter { $0.parentEventId == eventId }.sorted { ($0.startsAt ?? "") < ($1.startsAt ?? "") }
     }
 
     func refreshSpaces() {
@@ -141,14 +160,14 @@ extension AppModel {
 
     /// "Add space": a copy of the first space, saved. Returns false without a name.
     @discardableResult
-    func addSpace(title: String, location: String, interests: [String] = []) -> Bool {
+    func addSpace(title: String, location: String, interests: [String] = [], otherPlaces: [String] = []) -> Bool {
         if guest.isLive {
             guard let live = guest.live, live.isSignedIn,
                   !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   !location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
             Task {
                 do {
-                    try await live.createSpace(title, address: location, interests: interests)
+                    try await live.createSpace(title, address: location, interests: interests, meetingPlaces: otherPlaces)
                     refreshSpaces()
                 } catch { notify(CoreErrors.message(error)) }
             }
@@ -159,6 +178,12 @@ extension AppModel {
                                          interests: interests)
         space.host = nil
         space.hostId = state.me.id
+        let addresses = [location] + otherPlaces
+        var seen = Set<String>()
+        space.meetingPlaces = addresses.compactMap { address in
+            let place = CommunityPlace(address: address)
+            return !address.isEmpty && seen.insert(place.id).inserted ? place : nil
+        }
         state.spaces.insert(space, at: 0)
         notify(L10n.Spaces.addedToDemo)
         return true

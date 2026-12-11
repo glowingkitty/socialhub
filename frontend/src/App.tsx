@@ -234,10 +234,10 @@ export default function App() {
   }, [href, legacy]);
   useEffect(() => {
     const legal = legalDocFromPath(page.url.pathname);
-    if (legal) document.title = `${LEGAL_TITLE[legal]} · SocialHub`;
-    else if (removalPage(page.url.pathname)) document.title = `${t("settings.groupRemoval")} · SocialHub`; // i18n-ignore: product name
+    if (legal) document.title = `${LEGAL_TITLE[legal]} · MySocialHub demo`;
+    else if (removalPage(page.url.pathname)) document.title = `${t("settings.groupRemoval")} · MySocialHub demo`; // i18n-ignore: product name
     else if (!page.url.pathname.startsWith("/dev/"))
-      document.title = `${section === "add_contact" ? t("shell.sectionAddContact") : t(`common.${section}`)} · SocialHub`;
+      document.title = `${section === "add_contact" ? t("shell.sectionAddContact") : t(`common.${section}`)} · MySocialHub demo`;
   }, [section, page.url.pathname, uiLanguage]);
   let content: ReactNode;
   const legalDoc = legalDocFromPath(page.url.pathname);

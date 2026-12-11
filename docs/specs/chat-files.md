@@ -97,7 +97,7 @@ Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
   and saves the draft; the in-app navigation case works fully everywhere.
 
 ## Any file type
-- Accounts can send any file up to **100 MB** (`limits.chat_file_bytes`, core `MAX_CHAT_FILE`),
+- Accounts can send documents up to **10 MB** and other file types up to **100 MB** (`limits.chat_file_bytes`, core `MAX_CHAT_FILE`),
   up to 10 items per message together with photos and videos. The old single-blob attachment
   path keeps working for old messages; its cap follows the same limit.
 - A file is a `chat_file` media object: the core encrypts it in 1 MiB chunks with its own key and
@@ -113,7 +113,8 @@ Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
   from the first page. On web, DOCX and PPTX previews paint document text and XLSX/CSV previews
   paint worksheet cells in a static snapshot. On Apple, Quick Look Thumbnailing renders supported
   documents. A clean file card with the name, size and type icon covers unsupported, larger than
-  20 MiB, damaged and locked files. The original size limit is still 100 MiB.
+  damaged and locked files. The original size limit is 10 MiB for documents and 100 MiB
+  for other chat files.
 - Chat thumbnails are uploaded as their own encrypted media object and referenced inside the
   encrypted message. The receiver can fetch the thumbnail before requesting the full document.
   The title shown is the chosen filename. Embedded title and author fields are never copied to

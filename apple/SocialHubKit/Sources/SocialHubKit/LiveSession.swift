@@ -265,7 +265,6 @@ public final class LiveSession {
     @ObservationIgnored var feedRevision = 0
     /// The category each reported post or comment was reported with (to hide it later with the
     /// same, stored answer; LiveModeration.swift).
-    @ObservationIgnored var reportedAs: [String: ReportCategory] = [:]
     /// Media descriptors per post id (`{index, mime, size, preview, feed, poster}`; the keys stay in the core).
     public internal(set) var postMediaItems: [String: [LivePostMedia]] = [:]
     /// Upcoming events this account may see (LiveItems.swift); nil until loaded and for guests.
@@ -503,10 +502,16 @@ public final class LiveSession {
     /// How this device appears in the account's device list; sent to the core once per start.
     @ObservationIgnored public var devicePlatform: DevicePlatform?
 
+    /// Signed in to an existing account on this device (`HistoryLogic.newDeviceOps`): the chat
+    /// list offers "Bring your chat history" (docs/specs/chat-history.md "New device").
+    @ObservationIgnored public var onHistorySetupDue: (@MainActor () -> Void)?
+
     @discardableResult
     func call(_ op: String, _ args: JSONValue = [:], bytes: Data? = nil) async throws -> JSONValue {
         do {
-            return try await client.call(op, args, bytes: bytes)
+            let result = try await client.call(op, args, bytes: bytes)
+            if HistoryLogic.newDeviceOps.contains(op), result["signed_in"].bool == true { onHistorySetupDue?() }
+            return result
         } catch {
             if op != "delete_account", CoreError.wipesDevice(error) {
                 forgetIdentity()
@@ -1511,7 +1516,8 @@ public final class LiveSession {
         for item in attachments {
             try Task.checkCancellation()
             try ChatFilesLogic.check(item)
-            let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true)], bytes: item.data)
+            let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true),
+                                                        "filename": .string(item.filename), "mime": .string(item.mime)], bytes: item.data)
             guard let handle = begun["handle"].text else { throw CoreError("unknown_media") }
             handles.append(handle)
             if let thumbnail = item.thumbnail {

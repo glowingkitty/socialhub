@@ -37,6 +37,12 @@ struct LatestOwnRow: View {
     static let avatar: CGFloat = 47
 
     var body: some View {
+        let visibleText = SharedPostLink.gatheringReferences(in: post.text).text
+        let excerpt = {
+            var copy = post
+            copy.text = visibleText
+            return copy
+        }()
         let media = LatestOwnPosts.hasMedia(post)
         let author = model.person(post.authorId)
         // Two tap targets side by side, together covering the row (web LatestOwnPost.tsx, owner
@@ -61,7 +67,7 @@ struct LatestOwnRow: View {
             } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(LatestOwnPosts.rowText(post))
+                        Text(LatestOwnPosts.rowText(excerpt))
                             .font(.lexend(14, .medium))
                             .lineSpacing(0)
                             .foregroundStyle(theme.ink)
@@ -85,7 +91,7 @@ struct LatestOwnRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel(L10n.Posts.a11yOpenLatest + (post.text.isEmpty ? "" : ": " + post.text))
+            .accessibilityLabel(visibleText.isEmpty ? L10n.Posts.a11yOpenLatest : L10n.Posts.a11yOpenLatestText(text: visibleText))
             .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
             .accessibilityIdentifier("latest-own-row")
         }

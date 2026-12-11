@@ -208,6 +208,47 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Localization: `LocalizationTests` checks supported-language selection and fallback.
   `LocalizationUITests` checks manual German selection, the matching
   `settings-language-german` web reference state, and persistence after relaunch.
+- Native voice summaries (11 Dec 2026). `VoiceSummaryTests` covers eligibility, Unicode chunking
+  and bullet limits. `TranscriptionUITests/testLongVoiceSummarySitsAboveTheTranscript` uses a
+  synthetic transcript and deterministic bullets for the layout and captures
+  `*-light-chat-voice-summary`.
+
+- Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md). Kit `HistoryLogicTests.swift`:
+  `HistoryCopyTests` (web wording, platform names, errors, key confirmation, lines, the core's
+  JSON, the `socialhub-history-setup` prompt and `newDeviceOps`), `DemoHistoryTests` (backup key
+  once, file, wrong/right key, cloud on/off, approving the iPad, own transfer approved on the
+  second look), `LiveHistoryTests` (ops and arguments, the prompt after a log in, no
+  `history_requests`/`history_export`), `HistoryCommitOrderTests` (import → commit → complete →
+  commit → ack → commit; nothing to ack; a failed ack stays pending; the backup file's time is
+  committed first), `HistoryBackupMediaTests` (newest first until the cap, one per item, the
+  item limit, status and demo) and `MediaCacheCapTests`. UI: `ChatHistoryUITests` (settings with key, cloud
+  and the iPad; bringing history by code; the chat list banner with `-SHHistorySetupDue`; the
+  media cap chips). Compiled on Linux (`swift build --build-tests`); the Linux runner still crashes
+  in test discovery, so not run.
+
+- `CongressScheduleTests` checks the Hamburg time conversion, unscheduled room handling and legacy place identity.
+- `CongressScheduleUITests` searches the schedule, opens a session and saves the named `congress-schedule` and `congress-session` screenshots.
+
+- Public and private post documents. `PostComposerUITests.testDocumentPostShowsPreviewAndDownload`
+  covers selecting the synthetic PDF, publishing it, and reaching its preview and download.
+  `ChatFilesLogicTests.testDocumentLimitAndPublicFormatPolicy` covers the 10 MiB limit and
+  destination format policy. The corresponding web state is `post-document-viewer`.
+
+- Profile pins. `ProfileUITests.testPinAndUnpinOwnPost` checks the owner’s menu and the pinned
+  profile section. Its `profile-post-pinned` screenshot has a matching web reference.
+
+- Report receipts. `ModerationTests` checks the stable report ID and timestamp, and
+  `PostActionsUITests.testReportPostSendsAndHidesThePost` reopens the report before hiding its post.
+  The named `post-report-sheet-receipt` reference shows the date, result and follow-up actions.
+
+- Video playback. `ChatMediaUITests.testChatVideoStartsMutedAndResetsBetweenItems` exercises
+  a newly sent video, the sound control and the mute reset after browsing to another item and
+  back. The `chat-video-loop` screenshots match the corresponding web reference state.
+
+
+- Spoken words during playback. `ChatFilesLogicTests.testSpokenWordRangesPreserveSpacingAndRejectDifferentText`
+  covers alignment against the displayed text. `TranscriptionUITests.testTimedTranscriptFollowsVoicePlayback`
+  and `PostMediaViewerUITests.testVideoOffersOnDeviceSubtitles` capture the chat and post playback controls.
 
 - **Combined People and map layers (11 December).** `PeopleTests` checks private ordering, one card per
   met contact, current-city eligibility, and layer migration. The iPhone/iPad and Mac collection UI
@@ -3480,11 +3521,31 @@ UI cases are listed under "Written but unrun".
 
 ## Pending web changes
 
-- Localization. Compared the German Appearance web references with SwiftUI’s choice layout.
-  Both use wrap-capable choice buttons. Confirm the named German state in the iPhone and iPad
-  simulators and on macOS. Some SwiftUI and kit copy still uses English and needs translation
-  before parity is complete. Watch and notification extension layout and presentation also
-  need native verification. The Foundation kit compiles locally.
+- Localization. The `settings-language-german` web references and SwiftUI Appearance source use
+  wrap-capable choice buttons. Confirm the named German state in the iPhone and iPad simulators
+  and review its macOS layout. The Watch and notification extension still need native display
+  verification. System-owned permission prompts and pickers follow the OS language, an allowed
+  platform difference.
+- Voice summaries are an owner-approved native-only feature on iPhone, iPad and Mac. They appear
+  before the existing transcript on eligible Apple Intelligence devices. Web keeps its transcript
+  without the summary. The optional model for devices without Apple Intelligence requires the
+  [offline evaluation](../docs/reports/voice-summary-models.md).
+
+- 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
+- Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.
+- Follow-up parity work: Apple still needs native keyboard navigation for the post mention picker, full project mention discovery beyond the current account and locally loaded items, and verification of multi-place Communities on the native map. Watch shows project mentions as readable chips.
+- Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
+  playback muted, repeat the clip and reset sound on navigation. Both expose play and pause,
+  elapsed time, seeking, duration and a sound toggle above the caption. The native slider
+  appearance and side navigation on phone still need comparison in the simulator. The system
+  share sheet is an allowed platform difference.
+
+- Spoken words during playback. Chat transcripts follow the player when the local engine supplies
+  timing for the displayed words. The fullscreen post player generates subtitles on request.
+  The web uses Whistle, and Apple uses the installed Voz or WhisperKit engine. Availability and
+  recognized words can differ, especially on browsers without a cached model for old chat transcripts.
+  Compare matched real audio on Apple simulators after the batched build. This remains a parity
+  defect until the same test clip produces matching subtitle behavior.
 
 - Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
   and system file and permission pickers are allowed platform differences. Verify the native
@@ -3501,9 +3562,10 @@ UI cases are listed under "Written but unrun".
 - Compare named native screenshots to the web reference on iPhone and iPad simulators. Check
   in particular Quick Look's DOCX/XLSX thumbnail coverage and document text layout against the
   browser's bounded text/cell snapshot. The App Store/TestFlight batch builds iOS and macOS.
-- The post attachment pipeline supports rasterized SVG alongside existing photos and videos.
-  PDF and Office attachments in posts need an audience policy and a moderation design before
-  using the post delivery path.
+- Post documents use the same preview-only presentation and explicit download for public and
+  private audiences. Capture the native `post-document-viewer` state and compare it with the
+  web reference. The system file chooser and save picker are allowed platform differences.
+  Apple Quick Look and web text/cell snapshots can differ in layout.
 
 
 - User-testing fixes. Compared the web references for People density, profile safety, contact crop
@@ -3522,6 +3584,10 @@ UI cases are listed under "Written but unrun".
   and system photo pickers are native input differences. The Apple views and Pencil input still
   need runtime confirmation from the batched build and simulator proof. Persisted vectors support
   future editing; this change adds no editor for already published attachments.
+- Chat message states (7 Dec 2026). TestFlight build `202612071310` contains the initial
+  implementation. On iPhone and iPad simulators the media and deleted-preview checks passed.
+  The unsent long-press and first-transcription notice cases failed. Retest both on the
+  simulator after applying the message-gesture and transcription-fixture fixes.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.
@@ -4024,6 +4090,43 @@ UI cases are listed under "Written but unrun".
   the Keychain-keyed file here and IndexedDB on the web (browser storage). Kit and kit tests compiled
   on Linux (`swift build`); app files compile only on the Mac (TestFlight batch).
 
+## Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md)
+
+- Messages live on the account's devices; the server only relays them. Same flows and copy as the
+  web (`HistoryCopy` in `SocialHubKit/LiveHistory.swift`): Settings → Backups
+  (`Features/Settings/ChatHistorySettingsView.swift`) with a backup file (recommended; the backup
+  key is shown once, confirmed by its last 4 characters, never leaves the device), opt-in cloud
+  backup (100 MB of messages, "Turn off and delete"), restore from a file or the cloud backup,
+  "Bring history to this device", and new devices asking with their code ("Send history" /
+  "Decline"). "Bring your chat history" (`HistorySetupView.swift`) and the chat list banner
+  (`HistoryBannerView.swift`) after a log in, passkey, device link or recovery here.
+- Ordering: `CoreClient.call` commits the journal first, then completes an imported transfer
+  (`history_transfer_complete`) and acknowledges stored packets (`relay_ack_pending` →
+  `relay_ack`), each followed by its own commit (web core.worker.ts `afterCommit`). The backup
+  file comes from `sh_core_chat_backup_file` and its time is committed before it is handed out.
+- Removed: the media pass no longer sends history to any device that asks (`history_requests` →
+  `history_export`); only an approved transfer does. History an older version sent here is still
+  merged (`history_import`).
+- Photos and files in the cloud backup (opt-in "Include photos and files", up to 1 GB with the
+  messages): `LiveHistory.cloudUpload(withMedia:)` adds the full-size files `ChatMediaStore` keeps,
+  newest first (`HistoryLogic.backupMedia`: one per item, at most 100 MiB each, until the cap),
+  each through `chat_backup_media_put` (sealed in the core), then publishes; after a cloud restore
+  it fetches `chat_backup_media_list` and stores each `chat_backup_media_get` item as the full
+  size. Kit tests `HistoryBackupMediaTests`. Allowed difference: the web adds no files (it keeps
+  photo previews only) and its note says so.
+- Native media cap (`MediaCacheCap`): "Keep media up to" 1, 2, 5, 10 (start), 20 or 50 GB, bounded
+  by free space; after each media pass the oldest media (by message date) leaves this device first,
+  never something stored in the last 10 minutes; messages are never removed for space.
+- Parity pass against the web states `settings-chat-history`, `chat-history-key`,
+  `chat-history-setup`, `chat-history-code` and `chats-history-banner` (apple-reference.mjs).
+  Allowed differences: the web's "Keep history in this browser" (persistent storage request) is
+  browser storage only, natively "This device keeps your history"; "Bring history to this
+  browser" reads "this device"; the backup file and key file go to the share sheet (Finder on the
+  Mac) where the web downloads them, and the restore file comes from the system file picker; the
+  media cap is native only (the browser keeps photo previews only); a haptic on "Send history" and
+  on a finished transfer. No open defects. App files compile only on the Mac (TestFlight batch);
+  kit and kit tests compiled on Linux, app and UI test files syntax-checked.
+
 ## Private pictures on every own device (7 Dec 2026)
 
 Bug (Marco): same account on iPhone and iPad; the iPad showed the private name but the PUBLIC
@@ -4041,3 +4144,33 @@ re-check interval and foreground threshold (web: window focus). Allowed differen
 web's fill is an SVG pulse with a spinner arc, Apple's the theme's strong surface breathing with a
 system `ProgressView` (platform convention), "app becomes active" instead of window focus.
 Remaining difference: the Watch shows no own background (it has no profile header).
+
+
+
+## Sharp People grid pictures, upload limits and pinch to open (7 Dec 2026)
+
+Owner report: other people's pictures were blocky in the People grid (iPad, three per row). Two
+causes: the portrait-style card drew the picture scaled ×2.04 from a frame half its size, and
+`ProfileImageFill` decoded it at that frame's size (fixed: `sharpness`, `CardAvatar` passes
+1 / 0.49); and the medium size (≈640 px) was below the ≈840 device px of an iPad or Mac tile.
+Medium is now ≈1024 px (`ProfileImageSize.medium.edge`, web `PROFILE_PICTURE_EDGES`), the
+background card ≈1024 px high (`ProfileBackgrounds.cardEdge`, web `BACKGROUND_CARD_EDGE`).
+Existing pictures get the 1024 medium silently: public ones by the server worker, the private one
+by the owner's device in the shared core (Apple gets it through UniFFI with no UI code). Existing
+backgrounds keep their ≈640 card until replaced (see below). The image check refuses variants
+over 4096 px and the server decodes with limits (docs/specs/profile-images.md "Upload limits").
+
+Pinch: a pinch-out on the profile circle or the header background opens it like a tap
+(`ProfileHeaderView` `.onPinchOpen`: iPhone/iPad pinch, Mac trackpad magnify), and the full-screen
+picture starts at the pinch's zoom (`FullscreenProfilePicture`, `ViewerZoom.takeOpening`; web
+`data-pinch-open`, `ProfileZoomImage`). Kit tests: `ProfileImagesTests` (edges, an iPad tile stays
+medium), `ProfileCropTests`, `ProfileBackgroundsTests`. Written but unrun: no new XCUITest; the
+pinch is covered on the web by `tests/flows/pinch-navigation.spec.ts`.
+
+Parity pass against the web: same sizes, same size per place, same pinch and tap targets, same
+viewer. Remaining differences:
+- Allowed (platform conventions): the Mac opens on a trackpad magnify gesture, the web on Ctrl +
+  wheel / trackpad pinch and Safari gesture events.
+- Defect / follow-up (both platforms alike): existing backgrounds' card variant is not
+  regenerated (the public one could be on the server, the private one only on the owner's device);
+  they keep ≈640 px until replaced.

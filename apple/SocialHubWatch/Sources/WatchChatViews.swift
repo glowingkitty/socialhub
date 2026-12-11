@@ -232,7 +232,7 @@ struct MessageBubble: View {
                         model.path.append(mention.kind == .space ? .space(mention.id) : .event(mention.id))
                     } label: {
                         HStack(spacing: 5) {
-                            Image(systemName: mention.kind == .space ? "house" : "calendar")
+                            Image(systemName: mention.kind == .space ? "house" : mention.kind == .project ? "paperplane" : "calendar")
                                 .font(.system(size: 11, weight: .semibold)).foregroundStyle(WatchColor.accent)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(mention.name).font(WatchFont.lexend(12, .semibold)).lineLimit(1)
@@ -245,7 +245,8 @@ struct MessageBubble: View {
                         .background(Capsule().fill(WatchColor.surface))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(mention.kind == .event ? L10n.Watch.a11yOpenEvent(name: mention.name) : L10n.Watch.a11yOpenSpace(name: mention.name))
+                    .disabled(mention.kind == .project)
+                    .accessibilityLabel(mention.kind == .project ? mention.name : mention.accessibilityOpenLabel)
                     .accessibilityIdentifier("watch-mention-\(mention.kind.rawValue)-\(mention.id)")
                 }
             }

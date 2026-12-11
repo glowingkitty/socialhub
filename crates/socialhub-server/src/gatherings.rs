@@ -626,6 +626,39 @@ pub fn event_when(payload: &Value, now: Option<DateTime<Utc>>) -> Result<When> {
     })
 }
 
+/// Tags for events and projects. Custom tags share the profile tag format.
+fn content_tags(payload: &Value) -> Result<Vec<String>> {
+    let Some(value) = payload.get("interests") else {
+        return Ok(Vec::new());
+    };
+    let invalid = || ApiError::invalid("invalid_interest");
+    let values = value
+        .as_array()
+        .filter(|tags| tags.len() <= MAX_INTERESTS)
+        .ok_or_else(invalid)?;
+    let mut keys = HashSet::new();
+    let mut ids = Vec::new();
+    let mut tags = Vec::new();
+    for value in values {
+        let tag = value.as_str().ok_or_else(invalid)?;
+        let key = if let Some(raw) = tag.strip_prefix("custom:") {
+            if crate::interests::normalize_tag(raw).as_deref() != Some(raw) {
+                return Err(invalid());
+            }
+            format!("custom:{}", crate::interests::fold(raw))
+        } else {
+            ids.push(tag.to_owned());
+            tag.to_owned()
+        };
+        if !keys.insert(key) {
+            return Err(invalid());
+        }
+        tags.push(tag.to_owned());
+    }
+    crate::interests::valid_place_ids(&ids)?;
+    Ok(tags)
+}
+
 /// The plaintext body of a PUBLIC event or project, as the client writes it.
 pub(crate) fn valid_public(kind: &str, payload: &Value, refs: &[String]) -> Result<()> {
     valid_public_at(kind, payload, refs, Some(Utc::now()))
@@ -646,7 +679,7 @@ pub(crate) fn valid_public_at(
     };
     text_field(payload, "title", 1, MAX_TITLE)?;
     text_field(payload, "text", 0, MAX_TEXT)?;
-    interests(payload)?;
+    content_tags(payload)?;
     match kind {
         "event" => {
             if !only(
@@ -663,6 +696,7 @@ pub(crate) fn valid_public_at(
                     "media",
                     "interests",
                     "signup",
+                    "parent_event_id",
                 ],
             ) || !media_ok(1)
             {
@@ -673,12 +707,45 @@ pub(crate) fn valid_public_at(
                     return Err(ApiError::invalid("invalid_external_link"));
                 }
             }
+            if let Some(parent) = payload.get("parent_event_id") {
+                if parent
+                    .as_str()
+                    .and_then(|id| uuid::Uuid::parse_str(id).ok())
+                    .is_none()
+                {
+                    return Err(ApiError::invalid("invalid_parent_event"));
+                }
+            }
             event_when(payload, now)?;
             signup_rules(payload)?;
         }
         "project" => {
-            if !only(payload, &["title", "text", "media", "links", "interests"]) || !media_ok(10) {
+            if !only(
+                payload,
+                &[
+                    "title",
+                    "text",
+                    "media",
+                    "links",
+                    "interests",
+                    "starts_at",
+                    "location",
+                ],
+            ) || !media_ok(10)
+            {
                 return Err(bad());
+            }
+            if let Some(start) = payload.get("starts_at") {
+                if start
+                    .as_str()
+                    .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+                    .is_none()
+                {
+                    return Err(ApiError::invalid("invalid_event_time"));
+                }
+            }
+            if payload.get("location").is_some() {
+                text_field(payload, "location", 1, 300)?;
             }
             if let Some(links) = payload.get("links") {
                 let links = links.as_array().ok_or_else(bad)?;
@@ -704,7 +771,7 @@ pub(crate) fn valid_public_at(
 /// questions and links (an external link is checked as text; it is never opened).
 pub fn moderation_text(payload: &Value) -> String {
     let mut parts: Vec<&str> = vec![];
-    for k in ["title", "text"] {
+    for k in ["title", "text", "location"] {
         if let Some(t) = payload[k].as_str() {
             parts.push(t);
         }
@@ -850,9 +917,24 @@ pub(crate) async fn after_write(
         .execute(&mut *tx)
         .await?;
     if p.visibility == "public" {
-        let tags = interests(&p.payload)?;
+        let tags = content_tags(&p.payload)?;
         if p.kind == "event" {
             // Validated already; an edit's index follows the new revision.
+            if let Some(parent) = p.payload["parent_event_id"].as_str() {
+                let allowed: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM posts
+                    WHERE id=$1 AND id<>$2 AND author_id=$3 AND kind='event' AND visibility='public'
+                    AND payload->>'parent_event_id' IS NULL)",
+                )
+                .bind(parent)
+                .bind(&p.id)
+                .bind(&p.author_id)
+                .fetch_one(&mut *tx)
+                .await?;
+                if !allowed {
+                    return Err(ApiError::invalid("invalid_parent_event"));
+                }
+            }
             let w = event_when(&p.payload, None)?;
             sqlx::query("INSERT INTO event_index(post_id,starts_at,ends_at,online,lat_e6,lon_e6,interests)VALUES($1,$2,$3,$4,$5,$6,$7)")
                 .bind(&p.id).bind(w.starts_at).bind(w.ends_at).bind(w.online)

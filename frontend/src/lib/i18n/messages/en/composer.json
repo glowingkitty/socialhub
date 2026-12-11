@@ -75,7 +75,7 @@
   "mediaFlagged": "{count, plural, one {The marked image breaks the community guidelines: {category}.} other {The marked images break the community guidelines: {category}.}}",
   "mediaFlaggedFix": "{count, plural, one {Remove it to post.} other {Remove them to post.}}",
   "a11yTools": "Post attachments and audience",
-  "a11yAddMedia": "Add photos or a video",
+  "a11yAddMedia": "Add photos, video or documents",
   "a11yTakePhoto": "Take a photo or video",
   "a11yAddSketch": "Add a sketch",
   "a11yAddLocation": "Add location",
@@ -208,5 +208,13 @@
   "localUnsupported": "Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file.",
   "captureFailedDevice": "Couldn’t capture a photo. Try again or choose a photo.",
   "downloadSaveFailed": "Couldn’t save the download. Try again.",
-  "videoTooLongDevice": "Videos can be up to {minutes, number} minutes long."
+  "videoTooLongDevice": "Videos can be up to {minutes, number} minutes long.",
+  "referenceProject": "Reference a project",
+  "documentsAndSvg": "Documents and SVG",
+  "fileOpenFailed": "This file couldn’t be opened.",
+  "linksRoom": "Shorten your post to leave room for its links.",
+  "removeProject": "Remove project {name}",
+  "yourProjects": "Your projects",
+  "chooseDocumentOrSvg": "Choose a document or SVG image.",
+  "publicDocumentTypes": "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files."
 }

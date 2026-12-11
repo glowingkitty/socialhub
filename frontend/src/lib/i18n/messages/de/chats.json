@@ -461,11 +461,11 @@
   "nextPage": "Nächste Seite",
   "a11yMoreActions": "Weitere Aktionen für {name}",
   "a11yActionsFor": "Aktionen für {name}",
-  "a11yOpenSpace": "Space {name} öffnen",
+  "a11yOpenSpace": "Community {name} öffnen",
   "a11yOpenEvent": "Event {name} öffnen",
-  "a11yMentionPicker": "Einen Space oder ein Event erwähnen",
-  "mentionNoMatch": "Keine Spaces oder Events passen zu „{query}“",
-  "mentionNone": "Noch keine Spaces oder Events",
+  "a11yMentionPicker": "Community, Veranstaltung oder Projekt erwähnen",
+  "mentionNoMatch": "Keine Communitys, Veranstaltungen oder Projekte passen zu „{query}“",
+  "mentionNone": "Noch keine Communitys, Veranstaltungen oder Projekte",
   "a11yOpenProfileOf": "Profil von {name} öffnen",
   "forwarded": "Weitergeleitet",
   "thisMessageDeleted": "Diese Nachricht wurde gelöscht",
@@ -522,5 +522,7 @@
   "fileNamed": "Datei: {file}",
   "fileExpiredNamed": "„{file}“ ist abgelaufen.",
   "metAtViewProfile": "Getroffen bei {place} · Profil ansehen",
-  "mentionBeenThere": "Schon dort gewesen"
+  "mentionBeenThere": "Schon dort gewesen",
+  "a11yOpenProject": "Projekt {name} öffnen",
+  "documentFileTooLarge": "„{file}“ ist {size} groß. Dokumente dürfen höchstens 10 MB groß sein."
 }

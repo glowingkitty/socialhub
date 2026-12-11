@@ -176,5 +176,9 @@
   "demoReasonSuspended": "Your account reached three strikes, so it is suspended until a person has reviewed it.",
   "demoReasonPaused": "Two active strikes pause public posting for a while.",
   "reportThanksRestricted": "Thanks. The post is hidden while a person reviews it.",
-  "reportThanksHidden": "Thanks for reporting. The post is hidden for you."
+  "reportThanksHidden": "Thanks for reporting. The post is hidden for you.",
+  "reportedLabel": "Reported",
+  "reportLookup": "Looking up reports…",
+  "reportLookupFailed": "Couldn’t load the report. Try again.",
+  "reportedAt": "Reported {when}"
 }

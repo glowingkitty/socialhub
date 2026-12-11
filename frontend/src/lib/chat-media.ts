@@ -136,8 +136,12 @@ const cache = new Map<string, Entry>();
 /** Photo sizes looked for in the media store and not found (they then follow the policy). */
 const absent = new Set<string>();
 const key = (chat: string, message: string, index: number, part: ChatMediaPart) => `${chat}/${message}/${index}/${part}`;
-/** Photo sizes the browser keeps (videos, voice messages and files never). */
-const keptPart = (item: ChatMedia, part: ChatMediaPart): part is StoredPart => item.kind === "image" && part !== "poster";
+/**
+ * Photo sizes the browser keeps: the previews in the chat (docs/specs/chat-history.md "Storage").
+ * Full-size photos, videos, voice messages and files open transiently from the server or the
+ * native app's storage; a browser can be cleared, so it never holds the only copy.
+ */
+const keptPart = (item: ChatMedia, part: ChatMediaPart): part is StoredPart => item.kind === "image" && (part === "thumb" || part === "feed");
 const sentAt = (message: Message) => Date.parse(message.sentAt ?? "") || Date.now();
 
 /** The server (accounts) or, in the demo, the stand-in for the media-sync fixtures. */

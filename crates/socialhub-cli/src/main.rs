@@ -1640,7 +1640,13 @@ fn run() -> Result<()> {
         Command::HistoryImport { path } => {
             c.import_history(&serde_json::from_slice(&std::fs::read(path)?)?)?
         }
-        Command::ChatSync { chat_id } => c.sync_chat(&chat_id)?,
+        Command::ChatSync { chat_id } => {
+            // The CLI journal is written synchronously inside `persist`, so the packets are
+            // durable here and can be acknowledged (docs/specs/chat-history.md).
+            let synced = c.sync_chat(&chat_id)?;
+            let _ = c.flush_relay_acks();
+            synced
+        }
         Command::Retry => c.retry_outbox()?,
         Command::SendFile { chat_id, path } => {
             let data = std::fs::read(&path)?;

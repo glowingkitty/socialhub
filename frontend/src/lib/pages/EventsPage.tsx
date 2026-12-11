@@ -1,3 +1,5 @@
+import { congressEvents } from "#lib/conference-schedule";
+import EventSchedule from "#lib/components/EventSchedule";
 import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -65,7 +67,10 @@ export default function EventsPage({
   const inProfile = !!profile;
   const sample = !!useGuestAccount();
   // The live catalog is public. Filler is only used in demo mode.
-  const allItems = profile?.items ?? (REAL_BACKEND ? demo.events.filter(item => !!item.body) : withFiller(demo.events, fillerEvents));
+  const allItems = profile?.items ?? [
+    ...(REAL_BACKEND ? demo.events.filter(item => !!item.body) : withFiller(demo.events, fillerEvents)),
+    ...congressEvents,
+  ];
   useEffect(() => {
     if (!panel && (!sample || REAL_BACKEND)) void backend().events?.refresh().catch((error: Error) => notify(error.message));
   }, [panel, inProfile, sample]);
@@ -95,6 +100,9 @@ export default function EventsPage({
 
   // Your connections who are going (real events), or the sample's familiar faces.
   const fillerSelected = !!selected?.dummy;
+  const sessions = selected
+    ? allItems.filter((item) => item.parentEventId === selected.id).sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""))
+    : [];
   const familiar = selected ? (selected.rsvp ? selected.rsvp.connectionsGoing.map((p) => p.id) : selected.attendees) : [];
   const cover = selected ? (selected.cover ? postMedia({ id: selected.id } as Post)[0]?.feed : selected.image ? pictureSrc(`event/${selected.id}`, selected.image) : undefined) : undefined;
   const parent = panel ? new URLSearchParams(location.search).getAll("from").at(-1) : undefined;
@@ -105,8 +113,10 @@ export default function EventsPage({
         .filter((host): host is string => !!host && matchesSearch(query, host))
     : [];
   const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
+  const visibleParentIds = new Set(allItems.filter((item) => !item.parentEventId).map((item) => item.id));
   const items = allItems.filter(
     (item) =>
+      (!item.parentEventId || !visibleParentIds.has(item.parentEventId)) &&
       (filters.filter === "all" || !item.dummy && (filters.filter === "going" ? item.going : (item.rsvp?.mine === "interested"))) &&
       matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
@@ -143,6 +153,11 @@ export default function EventsPage({
     if (initialSelectedId !== undefined) state.selectionOverride = id;
     else demo.selectedEvent = id;
     saveDemo();
+  }
+
+  function openScheduleItem(id: string) {
+    if (panel || inShell) void openPanel({ kind: "event", id }, { preserveParent: true });
+    else select(id);
   }
 
   function venue(id: string) {
@@ -210,7 +225,7 @@ export default function EventsPage({
             <article
               className={["sc-eventspage", "detail"].filter(Boolean).join(" ")}
             >
-              <div
+              {!selected.parentEventId && <div
                 className={["sc-eventspage", "compact-location"]
                   .filter(Boolean)
                   .join(" ")}
@@ -221,7 +236,7 @@ export default function EventsPage({
                   selectedId={selected.id}
                   onSelect={select}
                 ></CommunityMap>
-              </div>
+              </div>}
               <button
                 onClick={() => select("")}
                 aria-label={t("events.backTo", { label: backLabel })}
@@ -305,7 +320,7 @@ export default function EventsPage({
                     </span>
                   </div>
                   <EventRsvp event={selected} disabled={sample || fillerSelected} /></> : null}
-                  {!fillerSelected && <GatheringShare kind="event" id={selected.id} audience={selected.audience} authorId={selected.hostId} own={selected.own || selected.hostId === demo.me.id} />}
+                  {!fillerSelected && !selected.listingSource && <GatheringShare kind="event" id={selected.id} audience={selected.audience} authorId={selected.hostId} own={selected.own || selected.hostId === demo.me.id} />}
                   {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
                   <h2 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {selected.date}
@@ -324,13 +339,21 @@ export default function EventsPage({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  <p className={["sc-eventspage"].filter(Boolean).join(" ")}>
-                    <Highlight text={selected.description} query={query} />
-                  </p>
+                  {selected.description && <p className="sc-eventspage"><Highlight text={selected.description} query={query} /></p>}
+                  {selected.parentEventId && visibleParentIds.has(selected.parentEventId) && <button type="button" className="button outline conference-back" onClick={() => openScheduleItem(selected.parentEventId!)}>
+                    {t("events.viewConferenceSchedule")}
+                  </button>}
+                  {!!sessions.length && <EventSchedule key={selected.id} sessions={sessions} onOpen={openScheduleItem} />}
                   <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <EventLinks event={selected} />
-                  {selected.body ? (
+                  {selected.parentEventId && selected.listingSource ? (
+                    <div className="sc-eventspage venue">
+                      <span className="sc-eventspage eyebrow">{t("events.fieldLocation")}</span>
+                      <strong>{selected.venue || t("events.roomPending")}</strong>
+                      {selected.host && <p>{t("events.organisedBy", { name: selected.host })}</p>}
+                    </div>
+                  ) : selected.body ? (
                     selected.body.online ? (
                       <div className="sc-eventspage venue"><span className="sc-eventspage eyebrow">{t("events.onlineEvent")}</span></div>
                     ) : (<>
@@ -361,13 +384,11 @@ export default function EventsPage({
                     >
                       {t("events.whereMeeting")}
                     </span>
-                    <button
-                      onClick={() => venue(selected!.spaceId)}
-                      className={["sc-eventspage"].filter(Boolean).join(" ")}
-                    >
-                      <Highlight text={selected.venue} query={query} />
-                      {" ↗"}
-                    </button>
+                    {selected.spaceId ? (
+                      <button type="button" onClick={() => venue(selected!.spaceId)} className="sc-eventspage">
+                        <Highlight text={selected.venue} query={query} />{" ↗"}
+                      </button>
+                    ) : <strong>{selected.venue}</strong>}
                     <p className={["sc-eventspage"].filter(Boolean).join(" ")}>
                       <Highlight text={selected.address} query={query} />
                     </p>

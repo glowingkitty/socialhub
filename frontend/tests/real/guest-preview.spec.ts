@@ -101,7 +101,7 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect(samplePosts.first().locator(".dummy-label")).toHaveText("Dummy");
   expect(await samplePosts.locator(".dummy-label").count()).toBe(await samplePosts.count());
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  for (const section of ["Events", "Spaces"]) {
+  for (const section of ["Events", "Communities"]) {
     await nav.getByRole("link", { name: section }).click();
     const cards = page.locator(".collection-card-list button[data-component=GatheringCard]");
     await expect(cards.first().locator(".dummy-label")).toHaveText("Dummy");

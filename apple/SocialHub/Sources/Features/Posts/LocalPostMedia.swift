@@ -201,6 +201,7 @@ enum LocalMediaPart: Sendable {
     case full
     /// Videos in the viewer: the poster at full size.
     case poster
+    case document
 }
 
 /// Files live beside the fixture JSON (demo posts) or in this launch's folder (live posts). The
@@ -254,6 +255,7 @@ struct LocalPostMediaStore: Sendable {
         case .thumb: return directory.appendingPathComponent(id + "-preview.png")
         case .feed: return directory.appendingPathComponent(id + "-feed.jpg")
         case .poster: return directory.appendingPathComponent(id + "-poster.jpg")
+        case .document: return directory.appendingPathComponent(id + "-document")
         case .full:
             let ext = ["jpg", "png", "mp4", "mov", "webm", "m4v"].contains(attachment.fileExtension) ? attachment.fileExtension : "bin"
             return directory.appendingPathComponent(id + "." + ext)
@@ -286,12 +288,13 @@ struct LocalPostMediaStore: Sendable {
         do {
             for item in prepared {
                 let attachment = PostAttachment(id: UUID(uuidString: item.id) ?? UUID(), fileExtension: item.fileExtension,
-                                                width: item.width, height: item.height, duration: item.duration)
+                                                width: item.width, height: item.height, duration: item.duration, document: item.document)
                 written.append(attachment)
                 try files.data(item, .full).write(to: url(attachment, .full), options: options)
                 try files.data(item, .thumb).write(to: url(attachment, .thumb), options: options)
                 if files.exists(item, .feed) { try files.data(item, .feed).write(to: url(attachment, .feed), options: options) }
                 if item.hasPoster { try files.data(item, .poster).write(to: url(attachment, .poster), options: options) }
+                if item.document != nil { try files.data(item, .document).write(to: url(attachment, .document), options: options) }
             }
         } catch {
             remove(written)
@@ -302,7 +305,7 @@ struct LocalPostMediaStore: Sendable {
 
     func remove(_ attachments: [PostAttachment]) {
         for attachment in attachments {
-            for part in [LocalMediaPart.full, .thumb, .feed, .poster] { try? FileManager.default.removeItem(at: url(attachment, part)) }
+            for part in [LocalMediaPart.full, .thumb, .feed, .poster, .document] { try? FileManager.default.removeItem(at: url(attachment, part)) }
         }
     }
 
@@ -330,13 +333,14 @@ struct LocalPostMediaStore: Sendable {
         DeviceFiles.excludeFromBackup(Self.liveRoot)
         let size = Self.pixelSize(data) ?? (4, 3)
         let attachment = PostAttachment(fileExtension: Self.fileExtension(item.mime, video: item.isVideo), width: size.0,
-                                        height: size.1, duration: item.isVideo ? 0 : nil)
+                                        height: size.1, duration: item.isVideo ? 0 : nil, document: item.document)
         liveIDs.insert(attachment.id)
         // The first part also stands in for the sizes the post doesn't have.
         let parts: [LocalMediaPart] = switch part {
         case .thumb: [.thumb]
         case .feed, .poster: [.thumb, .feed]
         case .full: [.full]
+        case .document: []
         }
         for local in parts { try data.write(to: url(attachment, local), options: options) }
         return attachment
@@ -350,6 +354,7 @@ struct LocalPostMediaStore: Sendable {
         case .feed: .feed
         case .poster: .poster
         case .full: .full
+        case .document: .document
         }
         try data.write(to: url(attachment, local), options: options)
         guard part == .full, attachment.isVideo else { return attachment }
@@ -407,6 +412,7 @@ struct LocalPostImage: View {
         case .feed: return (photo ? [.feed, .full] : [.feed, .poster], [.thumb])
         case .full: return (photo ? [.full] : [.poster, .feed], [.feed, .thumb])
         case .poster: return ([.poster, .feed], [.feed, .thumb])
+        case .document: return ([], [])
         }
     }
 

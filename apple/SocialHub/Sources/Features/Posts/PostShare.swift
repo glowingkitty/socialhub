@@ -41,6 +41,17 @@ struct SharedPostLink {
         return (parts.dropLast().joined(separator: "\n"), url)
     }
 
+    static func gatheringReferences(in text: String) -> (text: String, links: [URL]) {
+        var lines = text.trimmingCharacters(in: .newlines).components(separatedBy: "\n")
+        var links: [URL] = []
+        while links.count < 10, let last = lines.last,
+              let url = URL(string: last.trimmingCharacters(in: .whitespaces)), gathering(from: url) != nil {
+            if !links.contains(url) { links.insert(url, at: 0) }
+            lines.removeLast()
+        }
+        return links.isEmpty ? (text, []) : (lines.joined(separator: "\n"), links)
+    }
+
     static func postID(from url: URL) -> String? {
         let components = url.pathComponents
         guard recognizes(url), components.count == 3,

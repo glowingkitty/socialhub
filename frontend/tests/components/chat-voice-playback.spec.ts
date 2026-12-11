@@ -73,6 +73,29 @@ test('without a transcript, Transcribe here makes a rough one in this browser', 
   expect(await page.evaluate(() => (window as any).__roughLanguage)).toBeTruthy();
 });
 
+test('a local transcript highlights words at their actual playback times', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__socialhubRoughTranscript = async () => ({
+      text: 'First second',
+      words: [{ word: 'First', start: 0, end: 2 }, { word: 'second', start: 2, end: 5 }],
+    });
+  });
+  await preview(page, 'ChatFiles', 'untranscribed');
+  await page.getByRole('button', { name: 'Transcribe here' }).click();
+  const transcript = page.getByLabel('Transcript');
+  await expect(transcript).toHaveText('First second');
+  const current = transcript.locator('mark');
+  await expect(current).toHaveCount(0);
+  await page.getByRole('button', { name: 'Play voice message' }).click();
+  await expect(current).toHaveText('First');
+  const waveform = page.getByRole('slider', { name: 'Voice message position' });
+  const box = (await waveform.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(current).toHaveText('second');
+  await page.getByRole('button', { name: 'Pause voice message' }).click();
+  await expect(current).toHaveCount(0);
+});
+
 test('a build without the transcriber says to open the app; a rough transcript is marked', async ({ page }) => {
   await preview(page, 'ChatFiles', 'untranscribed');
   await page.getByRole('button', { name: 'Transcribe here' }).click();

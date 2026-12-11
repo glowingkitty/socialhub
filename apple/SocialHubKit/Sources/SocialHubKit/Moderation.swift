@@ -230,9 +230,10 @@ public struct ReportAnswer: Codable, Hashable, Sendable {
     /// The same version was checked before: this is that answer (no new check).
     public var stored: Bool
     public var hidden: Bool
+    public var reportedAt: Date?
 
-    public init(id: String, result: Result, category: String? = nil, reason: String? = nil, stored: Bool = false, hidden: Bool = false) {
-        self.id = id; self.result = result; self.category = category; self.reason = reason; self.stored = stored; self.hidden = hidden
+    public init(id: String, result: Result, category: String? = nil, reason: String? = nil, stored: Bool = false, hidden: Bool = false, reportedAt: Date? = nil) {
+        self.id = id; self.result = result; self.category = category; self.reason = reason; self.stored = stored; self.hidden = hidden; self.reportedAt = reportedAt
     }
 
     public init?(_ json: JSONValue) {
@@ -243,6 +244,7 @@ public struct ReportAnswer: Codable, Hashable, Sendable {
         reason = json["reason"].string
         stored = json["stored"].bool ?? false
         hidden = json["hidden"].bool ?? false
+        reportedAt = json["reported_at"].string.flatMap(SharedFormatters.parseISO)
     }
 }
 
@@ -633,6 +635,7 @@ public enum GuidelineSections {
         "disinformation": "obvious-disinformation",
         "toxic": "toxic-content",
         "illegal": "illegal-content-and-trade",
+        "privacy": "other-people-s-private-images-and-data",
         "spam": "ads-and-spam",
         "strikes": "strikes",
         "appeals": "reasons-and-appeals",
@@ -750,6 +753,9 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
         public var result: ReportAnswer.Result
         public var category: String
         public var reason: String
+        public var id: String? = nil
+        public var reportedAt: Date? = nil
+        public var priority: Bool? = nil
     }
 
     /// Report answers per post version (`id:revision`), as the server stores them.
@@ -785,22 +791,26 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
 
     public static let day: TimeInterval = 86_400
 
+    public func receipt(id target: String, revision: Int?) -> ReportAnswer? {
+        let key = "\(target):\(revision ?? 0)"
+        guard let known = answers[key] else { return nil }
+        return ReportAnswer(id: known.id ?? "demo-report-\(key)", // i18n-ignore: stable demo identifier
+                            result: known.priority == true && known.result != .removed ? .review : known.result,
+                            category: known.category, reason: known.reason, stored: true, reportedAt: known.reportedAt)
+    }
+
     /// Report a post or comment: the stored answer for this version, or a fresh demo check.
     public mutating func report(id target: String, text: String, revision: Int?, category: ReportCategory,
-                                reportId: String = "demo-report-\(UUID().uuidString)") -> ReportAnswer { // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
-        let key = "\(target):\(revision ?? 0)" // i18n-ignore: demo stand-in for the server's moderation (phrases, reasons, ids)
-        // Priority reasons are never dismissed by the check: a person decides unless it is removed.
-        func shown(_ result: ReportAnswer.Result) -> ReportAnswer.Result {
-            category.isPriority && result != .removed ? .review : result
-        }
-        if let known = answers[key] {
-            return ReportAnswer(id: reportId, result: shown(known.result), category: known.category, reason: known.reason, stored: true)
-        }
+                                reportId: String = "demo-report-\(UUID().uuidString)") -> ReportAnswer {
+        if let known = receipt(id: target, revision: revision) { return known }
         let check = DemoModeration.check(text)
         let result: ReportAnswer.Result = check.breaks ? .removed : category == .other ? .review : .allowed
-        let stored = StoredAnswer(result: result, category: check.breaks ? check.category : category.rawValue, reason: check.reason)
-        answers[key] = stored
-        return ReportAnswer(id: reportId, result: shown(result), category: stored.category, reason: stored.reason, stored: false)
+        let now = Date()
+        let stored = StoredAnswer(result: result, category: check.breaks ? check.category : category.rawValue,
+                                  reason: check.reason, id: reportId, reportedAt: now, priority: category.isPriority)
+        answers["\(target):\(revision ?? 0)"] = stored
+        return ReportAnswer(id: reportId, result: category.isPriority && result != .removed ? .review : result,
+                            category: stored.category, reason: stored.reason, reportedAt: now)
     }
 
     public mutating func humanReview(_ reportId: String) {

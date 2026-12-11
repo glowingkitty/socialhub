@@ -1,7 +1,7 @@
 // Profile backgrounds (docs/specs/profile-images.md "Backgrounds", "Crop before upload"): a
 // private and a public picture behind the profile header and the People card. The picture is
 // cropped on this device to the header's shape (ProfileCrop.swift) and only the crop is prepared
-// (orientation applied, metadata dropped, ≈640 px high card and ≤2048 px header); new ones keep
+// (orientation applied, metadata dropped, ≈1024 px high card and ≤2048 px header); new ones keep
 // both stored crops centred. Backgrounds saved before 5 Dec 2026 are the whole picture with a
 // crop per shape (focus point and zoom over "cover") and still render with it. The check, the
 // encryption of the private one and the upload are done by the shared core.
@@ -186,7 +186,7 @@ public enum ProfileBackgrounds {
     }
 
     /// Long edges of the two prepared sizes (web `BACKGROUND_CARD_EDGE`/`BACKGROUND_HEADER_EDGE`).
-    public static let cardEdge = 640
+    public static let cardEdge = 1024  // 640 before 7 Dec 2026 (soft behind ≈420 pt grid tiles at 2×)
     public static let headerEdge = 2048  // 1600 before 5 Dec 2026 (soft full screen on 2× iPad and Mac)
     /// Byte budgets (web `THUMB_MAX_BYTES` for the card, `BACKGROUND_MAX_BYTES` for the header).
     public static let cardMaxBytes = PostMediaLimits.thumbMaxBytes

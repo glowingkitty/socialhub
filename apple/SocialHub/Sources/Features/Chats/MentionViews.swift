@@ -6,15 +6,31 @@
 import SwiftUI
 import SocialHubKit
 
-/// Space (a house) and event (a calendar) marks, like the web's MentionIcon.
+/// The project rocket from the web's MentionIcon.
+struct ProjectRocketGlyph: View {
+    var size: CGFloat = 20
+
+    var body: some View {
+        StrokeGlyph(path: "M12 16l-4-4c3-6 7-8 12-8 0 5-2 9-8 12ZM9 11H5l-2 4h5m5 0v5l-4 1v-5m-4 2-2 3M16 9c0 1.33-2 1.33-2 0s2-1.33 2 0Z",
+                    size: size)
+    }
+}
+
+/// Community, event and project marks, like the web's MentionIcon.
 struct MentionMark: View {
     @Environment(\.theme) private var theme
     let kind: ChatMention.Kind
     var size: CGFloat = 33.6
 
     var body: some View {
-        Image(systemName: kind == .space ? "house" : "calendar")
-            .font(.system(size: size * 0.5, weight: .medium))
+        Group {
+            if kind == .project {
+                ProjectRocketGlyph(size: size * 0.5)
+            } else {
+                Image(systemName: kind == .space ? "house" : "calendar")
+                    .font(.system(size: size * 0.5, weight: .medium))
+            }
+        }
             .foregroundStyle(kind == .space ? theme.accent : theme.ink)
             .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).fill(theme.surfaceStrong))
@@ -42,8 +58,11 @@ struct MentionPicker: View {
                         .padding(9.6)
                         .accessibilityIdentifier("mention-empty")
                 }
-                section("Spaces", kind: .space, items: spaces, offset: 0)
-                section("Events", kind: .event, items: events, offset: spaces.count)
+                let projects = events.filter { $0.mention.kind == .project }
+                let gatherings = events.filter { $0.mention.kind == .event }
+                section("Communities", kind: .space, items: spaces, offset: 0)
+                section("Events", kind: .event, items: gatherings, offset: spaces.count)
+                section("Projects", kind: .project, items: projects, offset: spaces.count + gatherings.count)
             }
             .padding(5.6)
         }
@@ -62,7 +81,12 @@ struct MentionPicker: View {
     private func section(_ title: String, kind: ChatMention.Kind, items: [ChatMentionCandidate], offset: Int) -> some View {
         if !items.isEmpty {
             HStack(spacing: 5.6) {
-                Image(systemName: kind == .space ? "house" : "calendar").font(.system(size: 11, weight: .semibold))
+                if kind == .project {
+                    ProjectRocketGlyph(size: 11)
+                } else {
+                    Image(systemName: kind == .space ? "house" : "calendar")
+                        .font(.system(size: 11, weight: .semibold))
+                }
                 Text(title).font(.lexend(12, .semibold))
             }
             .foregroundStyle(theme.muted)
@@ -108,6 +132,7 @@ struct MentionPicker: View {
 /// A space or event named in a message: mark, name, and the date (events) or area (spaces) as
 /// the sender saw them. Tapping opens the page, which says "not available" when it can't be seen.
 struct MentionCard: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let mention: ChatMention
     var onOpen: ((ChatMention) -> Void)? = nil
@@ -116,16 +141,32 @@ struct MentionCard: View {
         if let onOpen {
             Button { onOpen(mention) } label: { label }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(mention.kind == .event ? L10n.Chats.a11yOpenEvent(name: mention.name) : L10n.Chats.a11yOpenSpace(name: mention.name))
+                .accessibilityLabel(mention.accessibilityOpenLabel)
                 .accessibilityIdentifier("mention-card-\(mention.kind.rawValue)-\(mention.id)")
         } else {
             label.accessibilityElement(children: .combine)
         }
     }
 
+    private var cover: String? {
+        switch mention.kind {
+        case .space: model.space(mention.id)?.image
+        case .event: model.event(mention.id)?.image
+        case .project: model.project(mention.id)?.image
+        }
+    }
+
     private var label: some View {
         HStack(spacing: 8.8) {
-            MentionMark(kind: mention.kind, size: 32)
+            if let attachment = model.itemAttachments(mention.id).first {
+                LocalPostImage(attachment: attachment, thumbnail: true)
+                    .frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 8))
+            } else if let image = cover, !image.isEmpty {
+                WebPhoto(path: image, contentMode: .fill, placeholderKey: mention.key)
+                    .frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 8))
+            } else {
+                MentionMark(kind: mention.kind, size: 32)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(mention.name).font(.lexend(14.1, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
                 Text(ChatMentions.detail(mention)).font(.lexend(12.2)).foregroundStyle(theme.muted).lineLimit(1)

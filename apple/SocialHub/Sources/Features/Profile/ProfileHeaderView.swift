@@ -339,6 +339,9 @@ struct ProfileHeaderView<Actions: View>: View {
                     }
                     .buttonStyle(.plain)
                     .frame(width: proxy.size.width, height: visible)
+                    // A pinch-out opens it like a tap, zoomed (web `data-pinch-open`; iPhone/iPad
+                    // pinch, Mac trackpad magnify).
+                    .onPinchOpen(onEditBackground)
                     .accessibilityLabel(mediaEditable ? ProfileMediaKind.background.editLabel : L10n.Profile.viewProfileBackground)
                     .accessibilityIdentifier("profile-change-background")
                 }
@@ -413,6 +416,8 @@ struct ProfileHeaderView<Actions: View>: View {
                         Circle().fill(Color.clear).contentShape(Circle())
                     }
                     .buttonStyle(.pressable)
+                    // A pinch-out opens it exactly like a tap (web `data-pinch-open`).
+                    .onPinchOpen { onEditPicture(proxy.frame(in: .global)) }
                     .accessibilityLabel(mediaEditable ? ProfileMediaKind.picture.editLabel : L10n.Profile.viewProfilePicture)
                     .accessibilityIdentifier("profile-change-pictures")
                 }

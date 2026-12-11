@@ -45,14 +45,14 @@ use crate::{
     state::AppState,
 };
 use axum::{
+    Json, Router,
     extract::{Path, State},
     http::HeaderMap,
-    routing::post,
-    Json, Router,
+    routing::{get, post, put},
 };
-use base64::{engine::general_purpose::STANDARD, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sqlx::PgConnection;
 
 pub const REASONS: [&str; 15] = [
@@ -127,6 +127,8 @@ pub const EVIDENCE_RETENTION_DAYS: i64 = crate::privacy::REPORT_DAYS;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/reports", post(create))
+        .route("/posts/{id}/report", get(post_receipt))
+        .route("/posts/{id}/hide", put(hide_for_reader))
         .route("/reports/{id}/human-review", post(human_review))
 }
 
@@ -153,6 +155,8 @@ struct ReportCreate {
     /// Hide the reported post for the reporter (default), whatever the answer.
     #[serde(default = "yes")]
     hide: bool,
+    #[serde(default)]
+    post_revision: Option<i32>,
 }
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -278,6 +282,112 @@ fn answer(lang: &str, id: &str, hidden: bool, row: Option<&CheckRow>, stored: bo
     })
 }
 
+#[derive(sqlx::FromRow)]
+struct FiledReport {
+    id: String,
+    version_key: Option<String>,
+    status: String,
+    category: String,
+    urgent: bool,
+    post_revision: Option<i32>,
+    created_at: chrono::DateTime<chrono::Utc>,
+}
+
+async fn filed_report(
+    c: &mut PgConnection,
+    reporter: &str,
+    kind: &str,
+    target: &str,
+    revision: Option<i32>,
+) -> Result<Option<FiledReport>> {
+    Ok(sqlx::query_as(
+        "SELECT id,version_key,status,category,(reason=ANY($5) OR category=ANY($5)) AS urgent,post_revision,created_at
+         FROM reports WHERE reporter_id=$1 AND target_kind=$2 AND target_id=$3
+         AND COALESCE(post_revision,-1)=COALESCE($4,-1)",
+    )
+    .bind(reporter)
+    .bind(kind)
+    .bind(target)
+    .bind(revision)
+    .bind(&PRIORITY[..])
+    .fetch_optional(c)
+    .await?)
+}
+
+async fn receipt(
+    c: &mut PgConnection,
+    report: FiledReport,
+    reporter: &str,
+    target: &str,
+    language: &str,
+) -> Result<Value> {
+    let manual_post = report.post_revision.is_some() && report.version_key.is_none();
+    let checked = match report.version_key {
+        Some(key) => stored_check(c, &key).await?,
+        None => None,
+    };
+    let row = match report.status.as_str() {
+        "dismissed" => Some(("allowed".into(), report.category, String::new())),
+        "actioned" => checked.or(Some(("removed".into(), report.category, String::new()))),
+        "open" if report.urgent || manual_post => {
+            Some(("review".into(), report.category, String::new()))
+        }
+        _ => checked,
+    };
+    let hidden = social::hidden(c, reporter, target).await?;
+    let mut result = answer(language, &report.id, hidden, row.as_ref(), true);
+    result["reported_at"] = json!(report.created_at);
+    Ok(result)
+}
+
+async fn view_reportable_post(
+    c: &mut PgConnection,
+    id: &str,
+    reporter: &str,
+) -> Result<social::Post> {
+    let p = social::fetch_post(c, id)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    // A post another report already removed can still be reported and gets the stored answer.
+    if !(social::published(&p) || p.status == "restricted")
+        || p.author_id == reporter
+        || !social::body(c, &p, reporter).await?
+        || !social::context(c, &p, reporter).await?
+    {
+        return Err(ApiError::unavailable());
+    }
+    Ok(p)
+}
+
+async fn post_receipt(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut c = s.pool.acquire().await?;
+    let p = view_reportable_post(&mut c, &id, &a.id).await?;
+    let result = match filed_report(&mut c, &a.id, "post", &id, Some(p.revision)).await? {
+        Some(report) => receipt(&mut c, report, &a.id, &id, crate::i18n::of(&a)).await?,
+        None => Value::Null,
+    };
+    Ok(Json(result))
+}
+
+async fn hide_for_reader(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut c = s.pool.acquire().await?;
+    view_reportable_post(&mut c, &id, &a.id).await?;
+    hide_post(&mut c, &a.id, &id).await?;
+    Ok(Json(json!({"id":id,"hidden":true})))
+}
+
 /// Report status and decision for a model answer. A priority report stays open unless the
 /// model removed a verified post: only a person dismisses it.
 fn report_state(result: &str, priority: bool) -> (&'static str, Option<Value>) {
@@ -342,25 +452,27 @@ async fn create(
     }
     let hide = d.hide && d.target_kind == "post";
     let urgent = priority(&reason, &category);
-    if let Some((existing, key, was_urgent)) = sqlx::query_as::<_, (String, Option<String>, bool)>(
-        "SELECT id,version_key,(reason=ANY($4) OR category=ANY($4)) FROM reports WHERE reporter_id=$1 AND target_kind=$2 AND target_id=$3",
-    )
-    .bind(&a.id)
-    .bind(&d.target_kind)
-    .bind(&d.target_id)
-    .bind(&PRIORITY[..])
-    .fetch_optional(&s.pool)
-    .await?
-    {
+    let reportable = {
         let mut c = s.pool.acquire().await?;
-        let row = match key {
-            Some(k) => stored_check(&mut c, &k).await?,
-            None => None,
+        let p = if d.target_kind == "post" {
+            Some(view_reportable_post(&mut c, &d.target_id, &a.id).await?)
+        } else {
+            None
         };
-        let hidden = social::hidden(&mut c, &a.id, &d.target_id).await?;
-        let row = for_reporter(row, was_urgent);
-        return Ok(Json(answer(crate::i18n::of(&a), &existing, hidden, row.as_ref(), true)));
-    }
+        let revision = p.as_ref().map(|post| post.revision);
+        if d.post_revision.is_some() && d.post_revision != revision {
+            return Err(ApiError::new(409, "post_revision_changed"));
+        }
+        if let Some(existing) =
+            filed_report(&mut c, &a.id, &d.target_kind, &d.target_id, revision).await?
+        {
+            if hide {
+                hide_post(&mut c, &a.id, &d.target_id).await?;
+            }
+            return Ok(Json(receipt(&mut c, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?));
+        }
+        p
+    };
     crate::limits::check_actor_strict(
         &s,
         &a,
@@ -379,19 +491,8 @@ async fn create(
     let (subject, text, media, verified, stored): (Option<String>, String, Value, bool, Value) =
         match d.target_kind.as_str() {
             "post" => {
-                let mut c = s.pool.acquire().await?;
-                let p = social::fetch_post(&mut c, &d.target_id)
-                    .await?
-                    .ok_or_else(ApiError::unavailable)?;
-                let record = social::record(&p);
-                // A post another report already removed can still be reported (and gets the
-                // stored answer).
-                if !(social::published(&p) || p.status == "restricted")
-                    || p.author_id == a.id
-                    || !social::body(&mut c, &p, &a.id).await?
-                {
-                    return Err(ApiError::unavailable());
-                }
+                let p = reportable.as_ref().expect("post target was checked");
+                let record = social::record(p);
                 public = record["header"]["visibility"] == "public";
                 let body = if public {
                     record["payload"].clone()
@@ -413,7 +514,7 @@ async fn create(
                 // Events and projects: title, description, address and links too.
                 let text = crate::gatherings::moderation_text(&body);
                 (
-                    Some(social::author_of(&p)),
+                    Some(social::author_of(p)),
                     text.clone(),
                     body["media"].clone(),
                     true,
@@ -460,7 +561,7 @@ async fn create(
         let mut tx = s.pool.begin().await?;
         if let Some(row) = stored_check(&mut tx, k).await? {
             let (status, decision) = report_state(&row.0, urgent);
-            insert_report(
+            let (created_at, existing) = insert_report(
                 &mut tx,
                 &d,
                 &a.id,
@@ -478,27 +579,28 @@ async fn create(
             if hide {
                 hide_post(&mut tx, &a.id, &d.target_id).await?;
             }
+            if let Some(existing) = existing {
+                let result = receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
+                tx.commit().await?;
+                return Ok(Json(result));
+            }
             tx.commit().await?;
             if urgent {
                 notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
             }
             let row = for_reporter(Some(row), urgent);
-            return Ok(Json(answer(
-                crate::i18n::of(&a),
-                &d.id,
-                hide,
-                row.as_ref(),
-                true,
-            )));
+            let mut result = answer(crate::i18n::of(&a), &d.id, hide, row.as_ref(), true);
+            result["reported_at"] = json!(created_at);
+            return Ok(Json(result));
         }
     }
     let images = if public {
-        crate::moderation_flow::images(&s, &media)
-            .await
-            .unwrap_or_default()
+        crate::moderation_flow::images(&s, &media).await
     } else {
-        Vec::new()
+        Some(Vec::new())
     };
+    let media_unavailable = images.is_none();
+    let images = images.unwrap_or_default();
     let csam = if public && !images.is_empty() {
         crate::csam::check_public_media(&s, &media, images.clone()).await
     } else {
@@ -530,9 +632,9 @@ async fn create(
             json!({"id":d.id,"status":"received","hidden":true,"restricted":true,"result":"removed","category":"sexual","reason":moderation::reason("child_safety"),"stored":false}),
         ));
     }
-    if manual {
+    if manual || media_unavailable {
         let mut tx = s.pool.begin().await?;
-        insert_report(
+        let (created_at, existing) = insert_report(
             &mut tx, &d, &a.id, &subject, &reason, &category, &stored, verified, None, None,
             "open", None,
         )
@@ -540,18 +642,19 @@ async fn create(
         if hide {
             hide_post(&mut tx, &a.id, &d.target_id).await?;
         }
+        if let Some(existing) = existing {
+            let result = receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
+            tx.commit().await?;
+            return Ok(Json(result));
+        }
         tx.commit().await?;
         if urgent {
             notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
         }
         let row = ("review".into(), category, String::new());
-        return Ok(Json(answer(
-            crate::i18n::of(&a),
-            &d.id,
-            hide,
-            Some(&row),
-            false,
-        )));
+        let mut result = answer(crate::i18n::of(&a), &d.id, hide, Some(&row), false);
+        result["reported_at"] = json!(created_at);
+        return Ok(Json(result));
     }
     // The reporter's category is a hint for the model: the last line, which the Jev state
     // turns into its `reported_as` field.
@@ -602,12 +705,15 @@ async fn create(
             .bind(v.calls.max(1) as i32)
             .execute(&mut *tx).await?
             .rows_affected() > 0;
+        let p = reportable.as_ref().expect("verified post");
         if inserted && result == "removed" {
             let removal = json!({"outcome":"removed","category":v.category,"reason":v.reason,"automated":true,
                 "statement":crate::strikes::statement(crate::i18n::DEFAULT,"removed",&v.category,&v.reason,true,Some(&d.target_id))});
-            sqlx::query("UPDATE posts SET status='restricted',moderation=$1 WHERE id=$2 AND status IN('published','development_fixture')")
+            sqlx::query("UPDATE posts SET status='restricted',moderation=$1 WHERE id=$2 AND revision=$3 AND header->>'payload_digest'=$4 AND status IN('published','development_fixture')")
                 .bind(&removal)
                 .bind(&d.target_id)
+                .bind(p.revision)
+                .bind(p.header["payload_digest"].as_str())
                 .execute(&mut *tx)
                 .await?;
             let (standing, suspended, id) = crate::strikes::add_strike(
@@ -652,7 +758,7 @@ async fn create(
         row = stored_check(&mut tx, &k).await?;
     }
     let (status, decision) = report_state(row.as_ref().map(|r| r.0.as_str()).unwrap_or(""), urgent);
-    insert_report(
+    let (created_at, existing) = insert_report(
         &mut tx,
         &d,
         &a.id,
@@ -670,6 +776,11 @@ async fn create(
     if hide {
         hide_post(&mut tx, &a.id, &d.target_id).await?;
     }
+    if let Some(existing) = existing {
+        let result = receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
+        tx.commit().await?;
+        return Ok(Json(result));
+    }
     tx.commit().await?;
     if let Some((standing, suspended, notice)) = strike {
         crate::strikes::after_strike(&s, &author, &standing, suspended).await;
@@ -681,13 +792,9 @@ async fn create(
         notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
     }
     let row = for_reporter(row, urgent);
-    Ok(Json(answer(
-        crate::i18n::of(&a),
-        &d.id,
-        hide,
-        row.as_ref(),
-        false,
-    )))
+    let mut result = answer(crate::i18n::of(&a), &d.id, hide, row.as_ref(), false);
+    result["reported_at"] = json!(created_at);
+    Ok(Json(result))
 }
 
 /// What a priority reporter is told: unless the post was removed, a person decides.
@@ -754,11 +861,21 @@ async fn insert_report(
     key: Option<&str>,
     status: &str,
     decision: Option<Value>,
-) -> Result<()> {
-    sqlx::query("INSERT INTO reports(id,reporter_id,target_kind,target_id,subject_id,reason,note,evidence,verified,verdict,category,version_key,status,decision,decided_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,CASE WHEN $13='open' THEN NULL ELSE now() END)")
-        .bind(&d.id).bind(reporter).bind(&d.target_kind).bind(&d.target_id).bind(subject).bind(reason).bind(&d.note).bind(evidence).bind(verified).bind(verdict).bind(category).bind(key).bind(status).bind(decision)
-        .execute(&mut *tx).await?;
-    outbox(tx, &d.id).await
+) -> Result<(chrono::DateTime<chrono::Utc>, Option<FiledReport>)> {
+    let revision = evidence["revision"]
+        .as_i64()
+        .and_then(|n| i32::try_from(n).ok());
+    let created_at = sqlx::query_scalar("INSERT INTO reports(id,reporter_id,target_kind,target_id,subject_id,reason,note,evidence,verified,verdict,category,version_key,status,decision,decided_at,post_revision)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,CASE WHEN $13='open' THEN NULL ELSE now() END,$15) ON CONFLICT DO NOTHING RETURNING created_at")
+        .bind(&d.id).bind(reporter).bind(&d.target_kind).bind(&d.target_id).bind(subject).bind(reason).bind(&d.note).bind(evidence).bind(verified).bind(verdict).bind(category).bind(key).bind(status).bind(decision).bind(revision)
+        .fetch_optional(&mut *tx).await?;
+    if let Some(created_at) = created_at {
+        outbox(tx, &d.id).await?;
+        return Ok((created_at, None));
+    }
+    let existing = filed_report(tx, reporter, &d.target_kind, &d.target_id, revision)
+        .await?
+        .ok_or_else(|| ApiError::new(409, "report_id_conflict"))?;
+    Ok((existing.created_at, Some(existing)))
 }
 
 async fn outbox(tx: &mut PgConnection, id: &str) -> Result<()> {
@@ -910,7 +1027,7 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
                     changed["standing"] = standing;
                 }
             }
-            changed["post"] = decide_post(state, &post, "allow", note).await?;
+            changed["post"] = decide_post(state, &post, "allow", note, None).await?;
         }
         return Ok(changed);
     }
@@ -918,14 +1035,16 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
     if let Some(changed) = crate::notices::decide(state, id, action, note).await? {
         return Ok(changed);
     }
-    let report: Option<(String, String)> =
-        sqlx::query_as("SELECT target_kind,target_id FROM reports WHERE id=$1")
+    let report: Option<(String, String, Option<i32>)> =
+        sqlx::query_as("SELECT target_kind,target_id,post_revision FROM reports WHERE id=$1")
             .bind(id)
             .fetch_optional(&state.pool)
             .await?;
     let decision = json!({"action":action,"note":note,"by":"person"});
     match &report {
-        Some((kind, target)) if kind == "post" => decide_post(state, target, action, note).await,
+        Some((kind, target, revision)) if kind == "post" => {
+            decide_post(state, target, action, note, *revision).await
+        }
         Some(_) => {
             let status = if action == "dismiss" || action == "allow" {
                 "dismissed"
@@ -940,7 +1059,7 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
                 .await?;
             Ok(json!({"reports":1}))
         }
-        None => decide_post(state, id, action, note).await,
+        None => decide_post(state, id, action, note, None).await,
     }
 }
 
@@ -949,8 +1068,15 @@ async fn decide_post(
     post: &str,
     action: &str,
     note: &str,
+    report_revision: Option<i32>,
 ) -> anyhow::Result<Value> {
     let mut tx = state.pool.begin().await?;
+    let current_revision: Option<i32> =
+        sqlx::query_scalar("SELECT revision FROM posts WHERE id=$1 FOR UPDATE")
+            .bind(post)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let revision = report_revision.or(current_revision).unwrap_or(0);
     let decision = json!({"action":action,"note":note,"by":"person"});
     let mut changed = json!({});
     let status = match action {
@@ -968,17 +1094,20 @@ async fn decide_post(
     } else {
         json!({"outcome":"allow","category":"none","reason":""})
     };
-    let n = sqlx::query("UPDATE posts SET status=$1,moderation=$2 WHERE id=$3 AND status IN('held','restricted','pending_moderation','published','development_fixture','blocked','removed')
+    let n = sqlx::query("UPDATE posts SET status=$1,moderation=$2 WHERE id=$3 AND revision=$4 AND status IN('held','restricted','pending_moderation','published','development_fixture','blocked','removed')
         AND ($1 <> 'published' OR NOT (coalesce(moderation->>'cause','') IN ('csam_unavailable','beta_jev_unavailable')
              OR coalesce(moderation->>'beta_jev_review','')='true'))")
         .bind(status)
         .bind(reason)
         .bind(post)
+        .bind(revision)
         .execute(&mut *tx)
         .await?
         .rows_affected();
     anyhow::ensure!(
-        n != 0 || status != "published",
+        n != 0
+            || status != "published"
+            || (report_revision.is_some() && current_revision != Some(revision)),
         "post cannot be published from its current moderation state"
     );
     changed["post"] = json!({"id":post,"status":status,"updated":n});
@@ -987,10 +1116,11 @@ async fn decide_post(
     } else {
         "dismissed"
     };
-    let n = sqlx::query("UPDATE reports SET status=$1,decision=$2,decided_at=now() WHERE target_kind='post' AND target_id=$3 AND status='open'")
+    let n = sqlx::query("UPDATE reports SET status=$1,decision=$2,decided_at=now() WHERE target_kind='post' AND target_id=$3 AND post_revision=$4 AND status='open'")
         .bind(report_status)
         .bind(&decision)
         .bind(post)
+        .bind(revision)
         .execute(&mut *tx)
         .await?
         .rows_affected();
@@ -1001,9 +1131,10 @@ async fn decide_post(
     } else {
         "allowed"
     };
-    let strikes: Vec<Option<String>> = sqlx::query_scalar("UPDATE post_version_checks SET result=$2,reason=CASE WHEN $2='allowed' THEN '' ELSE reason END WHERE post_id=$1 RETURNING strike_id")
+    let strikes: Vec<Option<String>> = sqlx::query_scalar("UPDATE post_version_checks SET result=$2,reason=CASE WHEN $2='allowed' THEN '' ELSE reason END WHERE post_id=$1 AND version_key IN (SELECT version_key FROM reports WHERE target_kind='post' AND target_id=$1 AND post_revision=$3) RETURNING strike_id")
         .bind(post)
         .bind(result)
+        .bind(revision)
         .fetch_all(&mut *tx)
         .await?;
     let strikes: Vec<String> = strikes.into_iter().flatten().collect();

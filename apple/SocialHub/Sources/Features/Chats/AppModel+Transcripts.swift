@@ -1,6 +1,7 @@
 // The transcript seam for the voice bubble (described at the top of SpeechModelStore.swift;
 // docs/specs/voice-transcription.md "C. Voice messages"), and the UI-test fixture behind
 // `-SHTestTranscriber` (a fake engine: a fixed transcript at once, no model, no download).
+import AVFoundation
 import Foundation
 import SocialHubKit
 
@@ -45,9 +46,6 @@ extension AppModel {
             TranscriptStore.shared.beginSender(upload, in: chatId, owner: self.transcriptionOwner)
         }
         if Self.transcriptFixtureRequested { seedTranscriptFixture() }
-        if Self.transcriptFixtureRequested && ProcessInfo.processInfo.arguments.contains("-SHResetVoiceNotice") {
-            TranscriptStore.shared.clearNotices()
-        }
     }
 
     static var transcriptFixtureRequested: Bool { ProcessInfo.processInfo.arguments.contains("-SHTestTranscriber") }
@@ -58,12 +56,35 @@ extension AppModel {
         guard let index = state.conversations.firstIndex(where: { $0.id == "christopher" }),
               let author = state.conversations[index].personIds.first,
               !state.conversations[index].messages.contains(where: { $0.id == "voice-fixture-received" }) else { return }
+        if ProcessInfo.processInfo.arguments.contains("-SHResetVoiceNotice") {
+            TranscriptStore.shared.resetNoticeFixture(chatId: "christopher", messageId: "voice-fixture-received")
+        }
         let folder = chatMediaFolder
         let name = "voice-fixture-received.m4a"
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? Data(repeating: 1, count: 4000).write(to: folder.appendingPathComponent(name))
+        let url = folder.appendingPathComponent(name)
+        let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16_000,
+                                       AVNumberOfChannelsKey: 1]
+        if let file = try? AVAudioFile(forWriting: url, settings: settings),
+           let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 51_200) {
+            buffer.frameLength = 51_200
+            buffer.floatChannelData?[0].update(repeating: 0, count: 51_200)
+            try? file.write(from: buffer)
+        }
         var item = ChatMedia(kind: .audio, width: 1, height: 1, duration: 3.2, filename: "Voice message.m4a", mime: "audio/mp4", // i18n-ignore: UI-test fixture file name
                              stored: ["full": name])
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-SHTestVoiceSummary") {
+            item.transcript = VoiceTranscript(text: """
+                Saturday's repair workshop is in the ground-floor room at ten in the morning. The elevator \
+                is out this week, so please tell volunteers to take the corridor past reception. Omar will \
+                bring the orange extension cord and we still need someone to bring the sewing kit. The \
+                electrician is away, so we can look at battery toys and do small sewing repairs. We need to \
+                leave plug-in appliances for the next session. Please return the room key to reception by \
+                twelve fifteen after the event.
+                """, lang: "en")
+        }
+        #endif
         item.waveform = (0..<64).map { ($0 * 53) % 256 }
         item.size = 4000
         let now = Date()

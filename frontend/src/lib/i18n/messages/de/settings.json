@@ -161,7 +161,7 @@
   "choicesNoteWeb": "Diese Einstellungen gelten für diesen Browser.",
   "choicesNoteApple": "Diese Einstellungen gelten für dieses Gerät.",
   "storageWebTitle": "Speicher in diesem Browser",
-  "storageWebNote": "Fotos werden hier verschlüsselt aufbewahrt, damit sie sofort aufgehen. Videos, Sprachnachrichten und Dateien werden nicht aufbewahrt: Sie laden, wenn du sie öffnest.",
+  "storageWebNote": "Fotovorschauen werden hier verschlüsselt gespeichert, damit sich Chats sofort öffnen. Fotos in voller Größe, Videos, Sprachnachrichten und Dateien werden erst geladen, wenn du sie öffnest.",
   "storageUnavailable": "Dieser Browser erlaubt kein Aufbewahren von Medien. Fotos laden jedes Mal vom Server.",
   "counting": "Wird gezählt…",
   "storageEmptyWeb": "In diesem Browser ist noch nichts gespeichert.",
@@ -189,5 +189,9 @@
   "a11yDeleteStoredFile": "{kind} aus {chat} löschen, {size}",
   "mediaVideo": "Video",
   "mediaVoiceMessage": "Sprachnachricht",
-  "mediaFile": "Datei"
+  "mediaFile": "Datei",
+  "backups": "Sicherungen",
+  "keepMediaUpTo": "Speicherlimit für Medien",
+  "mediaCapNote": "Wenn der Speicher voll ist, werden die ältesten Fotos, Videos, Sprachnachrichten und Dateien zuerst von diesem Gerät entfernt. Nachrichten bleiben erhalten.",
+  "limitedMedia": "Der freie Speicher auf diesem Gerät begrenzt die Größe auf {size}."
 }

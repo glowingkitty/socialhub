@@ -7,6 +7,7 @@
 // ~1 s), and `play()` runs once that is done and the item is ready to play. `finish()` (viewer
 // closed) hands the session back to the feed's ambient, muted autoplay.
 import AVKit
+import SocialHubKit
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -42,8 +43,51 @@ final class PostVideoPlayback {
     var inPiP = false
     var failed = false
     var time = 0.0
+    var currentTime: Double { playing ? player.currentTime().seconds : time }
     var duration = 0.0
     var aspectRatio: CGFloat?
+    private(set) var subtitleWords: [SpokenWord] = []
+    private(set) var subtitlesShown = false
+    private(set) var subtitleStatus: String?
+    private(set) var preparingSubtitles = false
+    @ObservationIgnored private var subtitleTask: Task<Void, Never>?
+
+    func toggleSubtitles() {
+        if !subtitleWords.isEmpty {
+            subtitlesShown.toggle()
+            return
+        }
+        guard !preparingSubtitles, let asset = player.currentItem?.asset else { return }
+        guard let speech = SpeechModelStore.shared.speech else {
+            subtitleStatus = L10n.Posts.downloadSpeechModel
+            return
+        }
+
+        preparingSubtitles = true
+        subtitleStatus = nil
+        let id = loadID
+        subtitleTask = Task { [weak self] in
+            defer { if self?.loadID == id { self?.preparingSubtitles = false } }
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("post-audio-\(UUID().uuidString).m4a")
+            defer { try? FileManager.default.removeItem(at: file) }
+            do {
+                guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
+                    if self?.loadID == id { self?.subtitleStatus = L10n.Posts.noSpeech }
+                    return
+                }
+                try await exporter.export(to: file, as: .m4a)
+                try Task.checkCancellation()
+                let result = try await speech.transcribe(audio: file)
+                guard self?.loadID == id, !Task.isCancelled else { return }
+                self?.subtitleWords = result.words
+                self?.subtitlesShown = !result.words.isEmpty
+                if result.words.isEmpty { self?.subtitleStatus = L10n.Posts.noSpeech }
+            } catch {
+                if self?.loadID == id, !Task.isCancelled { self?.subtitleStatus = L10n.Posts.transcriptionFailed }
+            }
+        }
+    }
+
 
     static func bundledURL(_ path: String) -> URL? {
         let name = (path as NSString).lastPathComponent as NSString
@@ -152,6 +196,12 @@ final class PostVideoPlayback {
     }
 
     func unload() {
+        subtitleTask?.cancel()
+        subtitleTask = nil
+        subtitleWords = []
+        subtitlesShown = false
+        subtitleStatus = nil
+        preparingSubtitles = false
         pip?.stopPictureInPicture()
         pip = nil
         observers.removeAll()
