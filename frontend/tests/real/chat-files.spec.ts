@@ -158,6 +158,9 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     await expect(rows.filter({ hasText: 'fifty.bin' })).toContainText('50 MB');
     const pending = bobPage.waitForEvent('download', { timeout: 120_000 });
     await bobPage.getByRole('button', { name: 'Download fifty.bin', exact: true }).click();
+    const binaryWarning = bobPage.getByRole('alertdialog', { name: 'Open this file?' });
+    await expect(binaryWarning).toContainText('fifty.bin');
+    await binaryWarning.getByRole('button', { name: 'Download anyway', exact: true }).click();
     const saved = await pending;
     expect(saved.suggestedFilename()).toBe('fifty.bin');
     const path = (await saved.path())!;
