@@ -1108,12 +1108,20 @@ async fn decide_post(
         .execute(&mut *tx)
         .await?
         .rows_affected();
-    anyhow::ensure!(
-        n != 0
-            || status != "published"
-            || (report_revision.is_some() && current_revision != Some(revision)),
-        "post cannot be published from its current moderation state"
-    );
+    let stale_report = report_revision.is_some() && current_revision != Some(revision);
+    if n == 0 && status == "published" && !stale_report {
+        // A live post the guard above kept (pictures not yet hash-checked, or Jev-held in the
+        // beta) stays where it is. A rejected attempt is no longer in `posts` (it moved to
+        // `rejected_posts`): allowing it (an upheld appeal) only stops it counting.
+        let live: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM posts WHERE id=$1)")
+            .bind(post)
+            .fetch_one(&mut *tx)
+            .await?;
+        anyhow::ensure!(
+            !live,
+            "post cannot be published from its current moderation state"
+        );
+    }
     changed["post"] = json!({"id":post,"status":status,"updated":n});
     let report_status = if status == "removed" {
         "actioned"

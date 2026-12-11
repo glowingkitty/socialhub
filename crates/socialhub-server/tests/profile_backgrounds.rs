@@ -339,7 +339,7 @@ fn backgrounds_breaking_the_rules_are_refused_without_a_strike() {
 }
 
 #[test]
-fn known_csam_as_a_background_is_blocked_and_reported() {
+fn known_csam_as_a_public_background_is_blocked_and_reported() {
     let s = system();
     let mut alice = s.user("alice", true);
     let me = id(&alice.account);
@@ -354,13 +354,15 @@ fn known_csam_as_a_background_is_blocked_and_reported() {
         img.write_to(&mut out, image::ImageFormat::Png).unwrap();
         out.into_inner()
     };
+    // Known-CSAM matching covers public profile media only (f555dac1,
+    // docs/legal/csam-and-logging.md); private backgrounds are outside the automated check.
     fail(
-        alice.set_profile_background("private", &pattern, &large, &crop()),
+        alice.set_profile_background("public", &pattern, &large, &crop()),
         "image_not_allowed",
     );
     assert_eq!(
         s.count(&format!(
-            "SELECT count(*) FROM csam_reports WHERE account_id='{me}' AND context='private_profile_background'"
+            "SELECT count(*) FROM csam_reports WHERE account_id='{me}' AND context='public_profile_background'"
         )),
         1
     );

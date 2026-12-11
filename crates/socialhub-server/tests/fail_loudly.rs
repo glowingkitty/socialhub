@@ -194,7 +194,8 @@ fn abuse_prone_limits_hold_in_process_while_dragonfly_is_unreachable() {
         s.redis_url = "redis://127.0.0.1:1/0".into();
         s.anonymous_pow_bits = 0;
         s.limits.signups_per_ip = Window::new(None, None, Some(4));
-        s.limits.per_ip.guest_registrations = Window::new(None, None, Some(4));
+        // Counted separately for registration-challenge and register (docs/specs/rate-limits.md).
+        s.limits.per_ip.guest_registrations = Window::new(None, None, Some(2));
         s.limits.account.reports = Window::new(None, None, Some(1));
         s.limits.message_requests = Window::new(None, None, Some(1));
     });
@@ -210,7 +211,8 @@ fn abuse_prone_limits_hold_in_process_while_dragonfly_is_unreachable() {
         fifth.signup(&address, "dfa_fifth", PASSWORD, &verification, &code),
         "429: signup_rate_limited",
     );
-    // Guest registration: challenge and register each count; the third guest is refused.
+    // Guest registration: two a day for each of challenge and register; the third guest's
+    // challenge is refused.
     for _ in 0..2 {
         let mut g = s.client();
         g.prepare_anonymous(PASSWORD).unwrap();
