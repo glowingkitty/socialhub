@@ -48,7 +48,7 @@ final class DiagnosticLogTests: XCTestCase {
             try? FileManager.default.removeItem(at: folder)
         }
         let log = DiagnosticLog(file: file, preferencesSuite: suite)
-        try await log.setRetention(.sixty)
+        try await log.setRetention(.hour)
         await log.record(.request, [3, 200, 47])
         try await log.flush()
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))

@@ -152,16 +152,17 @@ export async function setRetention(value: Retention) {
 }
 
 export async function logs(): Promise<LogEntry[]> {
-  if (!retention()) return [];
+  if (!recordingEnabled || !retention()) return [];
   try {
     await persist();
+    if (!recordingEnabled) return [];
     const db = await open();
     const saved = await new Promise<unknown[]>((resolve, reject) => {
       const request = db.transaction("events").objectStore("events").getAll();
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    if (!retention()) return [];
+    if (!recordingEnabled || !retention()) return [];
     const keepAfter = cutoff();
     return saved.map((row) => redact((row as { entry?: unknown } | null)?.entry)).filter((entry): entry is LogEntry => !!entry && entry[0] >= keepAfter);
   } catch {
