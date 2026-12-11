@@ -41,7 +41,7 @@ import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } fro
 import { createMediaUploads } from "./post-uploads";
 import { clearChatList, loadChatList, saveChatList, type CachedChat, type CachedPerson } from "./chat-list-cache";
 import { chatReadAt, onReconnect } from "../offline";
-import { cachedMediaLoader, clearFeed, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
+import { cachedMediaLoader, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
 import { subscribeStore } from "../store";
 import { discardPostDraft } from "../post-draft-store";
@@ -310,6 +310,7 @@ type ImageStatus = {
 const ownImages: Record<ProfileImageKind, { url: string; ai: boolean; sizes: number } | null> = { private: null, public: null };
 /** People's shown image: the private one for connections (decrypted here), else the public one. */
 const peerImages = new Map<string, { key: string; url: string | null; ai: boolean; at: number; kind: ProfileImageKind | null }>();
+const cachedFeedAvatars = new Map<string, string>();
 /**
  * Medium and large sizes, loaded when a place needs them (`profileImages.sized`), by
  * "<person>|<small url>|<size>": a new picture has a new small URL, so stale entries are dropped.
@@ -327,6 +328,7 @@ const PEER_IMAGE_MS = 5 * 60_000;
 let privateImageVersions: Record<string, string> = {};
 let lastPeerImagePoll = 0;
 let peerImageRefresh: Promise<void> | undefined;
+let peerImageGeneration = 0;
 
 async function imageUrl(person: string, kind: ProfileImageKind, size: "small" | "medium" | "large" = "small") {
   const bytes = await core<ArrayBuffer>("profile_image", { person, kind, size });
@@ -379,13 +381,15 @@ function refreshPeerImages(): Promise<void> {
     peerImageAgain = true;
     return peerImageRefresh;
   }
-  peerImageRefresh = (async () => {
+  const generation = peerImageGeneration;
+  const refresh = (async () => {
     for (const person of [...demo.people]) {
       if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
       const id = person.id.slice(AUTHOR_PREFIX.length);
       const known = peerImages.get(id);
       try {
         const status = await core<ImageStatus>("profile_image_status", { person: id });
+        if (generation !== peerImageGeneration) return;
         const kind: ProfileImageKind | null = status.private ? "private" : status.public ? "public" : null;
         const version = kind === "private" ? privateImageVersions[id] : status.public?.version;
         const key = `${kind}:${version ?? ""}`;
@@ -397,6 +401,10 @@ function refreshPeerImages(): Promise<void> {
           if (kind) {
             try { url = await imageUrl(id, kind); }
             catch { if (known?.key === key) continue; }
+          }
+          if (generation !== peerImageGeneration) {
+            if (url) URL.revokeObjectURL(url);
+            return;
           }
           if (known?.url) {
             URL.revokeObjectURL(known.url);
@@ -410,6 +418,11 @@ function refreshPeerImages(): Promise<void> {
         if (!current || !entry) continue;
         // No photo (or it was removed): "" shows their generated avatar again.
         const avatar = entry.url ?? "";
+        const cachedAvatar = cachedFeedAvatars.get(id);
+        if (cachedAvatar) {
+          URL.revokeObjectURL(cachedAvatar);
+          cachedFeedAvatars.delete(id);
+        }
         if (current.avatar !== avatar) current.avatar = avatar;
         const ai = !!entry.url && entry.ai;
         if (!!current.avatarAi !== ai) current.avatarAi = ai;
@@ -422,19 +435,27 @@ function refreshPeerImages(): Promise<void> {
       }
     }
   })().finally(() => {
+    if (peerImageRefresh !== refresh) return;
+    saveFeedSoon();
     peerImageRefresh = undefined;
     if (peerImageAgain) {
       peerImageAgain = false;
       void refreshPeerImages();
     }
   });
-  return peerImageRefresh;
+  peerImageRefresh = refresh;
+  return refresh;
 }
 function forgetProfileImages() {
+  peerImageGeneration += 1;
+  peerImageRefresh = undefined;
+  peerImageAgain = false;
   forgetBackgrounds();
   for (const kind of ["private", "public"] as const) setOwnImage(kind, null);
   for (const { url } of peerImages.values()) if (url) URL.revokeObjectURL(url);
   peerImages.clear();
+  for (const url of cachedFeedAvatars.values()) URL.revokeObjectURL(url);
+  cachedFeedAvatars.clear();
   for (const url of sizedImages.values()) void url.then((u) => u && URL.revokeObjectURL(u));
   sizedImages.clear();
   privateImageVersions = {};
@@ -563,7 +584,7 @@ async function publicCatalog<T>(path: string): Promise<T> {
 const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed", "awaiting_paid_answer"]);
 // ---- offline (docs/specs/offline.md): the newest feed, events and spaces sealed on this device ----
 /** The core's rows behind what Posts, Events and Spaces show (the sealed feed keeps the newest). */
-let feedRows: CorePost[] = [];
+let feedRows: CorePost[] | undefined;
 let eventRows: CoreItemView[] = [];
 let spaceRows: SpaceRow[] = [];
 /** Post and event media: from this device first (offline), and what the core decrypts is kept for the next save. */
@@ -573,10 +594,18 @@ const feedMediaLoader = (id: string) => cachedMediaLoader(id, async (index, part
   return bytes;
 });
 function saveFeedSoon() {
-  scheduleFeedSave(() => {
+  scheduleFeedSave(async () => {
     const account = session.status?.account?.id;
-    if (session.phase !== "signed_in" || !account || !navigator.onLine || !feedRows.length) return null;
-    return makeFeedSnapshot(account, feedRows, eventRows, spaceRows);
+    if (session.phase !== "signed_in" || !account || !navigator.onLine || !feedRows) return null;
+    const snapshot = makeFeedSnapshot(account, feedRows, eventRows, spaceRows);
+    const authors = new Set(snapshot.posts.map((post) => post.author_id));
+    const avatars: NonNullable<FeedSnapshot["avatars"]> = {};
+    for (const id of authors) {
+      const person = demo.people.find((person) => person.id === personId(id));
+      const bytes = await thumbnail(person?.avatar);
+      if (bytes && bytes.byteLength <= FEED_AVATAR_LIMIT) avatars[id] = { bytes, ai: !!person?.avatarAi };
+    }
+    return session.phase === "signed_in" && session.status?.account?.id === account ? { ...snapshot, avatars } : null;
   });
 }
 /** The core opened this account: the feed of the last visit, while the network answers (or offline). */
@@ -586,9 +615,18 @@ async function restoreFeedCache(account: string) {
   if (!snapshot) return;
   if (snapshot.account !== account) return void clearFeed();
   restoreFeedMedia(snapshot);
-  if (!feedRows.length) {
+  if (!feedRows) {
     feedRows = snapshot.posts;
     demo.posts = snapshot.posts.map(toPost).filter((p): p is Post => !!p);
+    for (const id of new Set(snapshot.posts.map((post) => post.author_id))) {
+      const picture = snapshot.avatars?.[id];
+      const person = demo.people.find((person) => person.id === personId(id));
+      if (!person || person.avatar || !picture || picture.bytes.byteLength > FEED_AVATAR_LIMIT) continue;
+      const url = blobUrl(picture.bytes);
+      cachedFeedAvatars.set(id, url);
+      person.avatar = url;
+      person.avatarAi = picture.ai;
+    }
   }
   if (!eventRows.length) {
     eventRows = snapshot.events;
@@ -2495,6 +2533,7 @@ let wiping = false;
 /** Stop the core so its databases can be deleted. */
 export function stopCore() {
   stopSyncLoop();
+  forgetProfileImages();
   void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());
   stopSocial();
   worker?.terminate();
@@ -2631,6 +2670,7 @@ export function startRealBackend() {
 }
 
 function resetStores() {
+  feedRows = undefined;
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
   demo.conversations = [];
   demo.events = [];
@@ -2818,6 +2858,10 @@ async function thumbnail(url: string | undefined): Promise<Uint8Array | undefine
     bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 })).arrayBuffer());
   } catch {
     bytes = null;
+  }
+  if (thumbs.size >= 100) {
+    const oldest = thumbs.keys().next().value;
+    if (oldest) thumbs.delete(oldest);
   }
   thumbs.set(url, bytes);
   return bytes ?? undefined;

@@ -18,6 +18,7 @@ export const FEED_DB = "socialhub-feed-v1";
 export const FEED_POST_LIMIT = 10;
 export const FEED_EVENT_LIMIT = 20;
 export const FEED_SPACE_LIMIT = 50;
+export const FEED_AVATAR_LIMIT = 128 * 1024;
 /** Media beyond this many bytes stays out (cards then show their placeholder offline). */
 const MEDIA_BUDGET = 12 * 1024 * 1024;
 
@@ -26,6 +27,7 @@ export type FeedSnapshot<P = unknown, E = unknown, S = unknown> = {
   posts: P[]; events: E[]; spaces: S[];
   /** Card media: `${id}/${index}/${part}` → bytes. */
   media: Record<string, Uint8Array>;
+  avatars?: Record<string, { bytes: Uint8Array; ai: boolean }>;
 };
 
 const store = sealedRecord<FeedSnapshot>(FEED_DB, "socialhub-feed", 1);
@@ -110,15 +112,19 @@ export function makeFeedSnapshot<P extends { id: string }, E extends { id: strin
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let saveRevision = 0;
 /** Sealed again a moment after the feed, events, spaces or their media changed. */
-export function scheduleFeedSave(build: () => Omit<FeedSnapshot, "v" | "savedAt"> | null) {
+export function scheduleFeedSave(build: () => Promise<Omit<FeedSnapshot, "v" | "savedAt"> | null>) {
   clearTimeout(saveTimer);
+  const revision = ++saveRevision;
   saveTimer = setTimeout(() => {
-    const snapshot = build();
-    if (snapshot) void store.save(snapshot).catch(() => {});
+    void build().then((snapshot) => {
+      if (snapshot && revision === saveRevision) return store.save(snapshot);
+    }).catch(() => {});
   }, 1500);
 }
 
 export function cancelFeedSave() {
   clearTimeout(saveTimer);
+  saveRevision += 1;
 }
