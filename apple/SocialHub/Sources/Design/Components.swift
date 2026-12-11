@@ -151,7 +151,10 @@ struct WebPhoto: View {
     var shape: DemoPictureShape = .landscape
     var video = false
     var body: some View {
-        if let photoId = ContactBook.photoId(fromPath: path) {
+        if ProfileImageStore.isLoading(path) {
+            // A private picture or background still on its way: never the public one.
+            PrivateMediaLoadingFill()
+        } else if let photoId = ContactBook.photoId(fromPath: path) {
             ContactPhotoFill(photoId: photoId, name: "", showsInitials: false)
         } else if let path, ProfileImageStore.isPath(path) {
             ProfileImageFill(path: path)
@@ -177,6 +180,28 @@ struct WebPhoto: View {
         } else {
             Rectangle().fill(theme.surfaceStrong)
         }
+    }
+}
+
+/// A private picture or background that exists but is still on its way to this device
+/// (docs/specs/profile-images.md "Own devices"; web `loadingAvatarSrc` / `loadingBackground`): a
+/// neutral fill that breathes slowly, with a spinner. Never the public picture.
+struct PrivateMediaLoadingFill: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dim = false
+
+    var body: some View {
+        theme.surfaceStrong
+            .opacity(dim ? 0.55 : 1)
+            .overlay { ProgressView().controlSize(.small) }
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { dim = true }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Loading private picture")
+            .accessibilityIdentifier("private-media-loading")
     }
 }
 

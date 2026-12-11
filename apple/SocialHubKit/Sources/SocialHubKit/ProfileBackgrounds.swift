@@ -146,6 +146,11 @@ public struct ProfileBackground: Codable, Hashable, Sendable {
     public init(card: String, header: String, crop: BackgroundCrop = .default, ai: Bool = false) {
         self.card = card; self.header = header; self.crop = crop; self.ai = ai
     }
+
+    /// A private background still on its way (web `loadingBackground`): the loading fill, never
+    /// the public background.
+    public static let loading = ProfileBackground(card: ProfileImageStore.loadingPath, header: ProfileImageStore.loadingPath)
+    public var isLoading: Bool { ProfileImageStore.isLoading(header) }
 }
 
 public enum ProfileBackgroundDisplay: Equatable, Sendable {
@@ -251,6 +256,9 @@ public struct ProfileBackgroundStatus: Equatable, Sendable {
 
     public var publicBackground: Public?
     public var privateBackground: Private?
+    /// A private background exists for this viewer but isn't on this device yet: loading, never
+    /// the public one (docs/specs/profile-images.md "Own devices").
+    public var pending = false
 
     public init(publicBackground: Public? = nil, privateBackground: Private? = nil) {
         self.publicBackground = publicBackground; self.privateBackground = privateBackground
@@ -262,15 +270,17 @@ public struct ProfileBackgroundStatus: Equatable, Sendable {
             : Public(version: pub["version"].int ?? 0, ai: pub["ai"].bool ?? false, crop: BackgroundCrop(wire: pub["crop"]))
         privateBackground = priv.object == nil ? nil
             : Private(key: priv["key"].string ?? "", ai: priv["ai"].bool ?? false, crop: BackgroundCrop(wire: priv["crop"]))
+        pending = privateBackground == nil && json["pending"].bool == true
     }
 
     /// Who sees what: the private one (connections and yourself), else the public one, else none.
-    public var shownKind: BackgroundKind? { privateBackground != nil ? .private : publicBackground != nil ? .public : nil }
+    public var shownKind: BackgroundKind? { privateBackground != nil ? .private : pending ? nil : publicBackground != nil ? .public : nil }
 
     /// Changes when the picture does (a public reposition bumps the version; a private one only
     /// moves the crops), so the bytes are fetched again only then.
     public var shownKey: String {
-        switch shownKind {
+        if pending { return "pending" }
+        return switch shownKind {
         case .private: "private:\(privateBackground?.key ?? "")"
         case .public: "public:\(publicBackground?.version ?? 0)"
         case nil: "none"

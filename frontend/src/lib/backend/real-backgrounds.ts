@@ -7,17 +7,26 @@
 import { demo } from "../demo";
 import { cropFromWire, cropToWire, type BackgroundKind, type ProfileBackground, type WireCrop } from "../profile-backgrounds";
 import { core, session } from "./real";
+import { loadingBackground, pendingRetryMs } from "../private-media-loading";
 import type { ProfileBackgroundsBackend } from "./types";
 
 const AUTHOR_PREFIX = "acct:";
 type Status = {
   public: { version: number; ai: boolean; crop: WireCrop | null } | null;
   private: { key: string; crop: WireCrop; ai: boolean } | null;
+  /** A private background exists for this viewer but isn't on this device yet: loading, never the public one. */
+  pending?: boolean;
 };
 
 const own: Record<BackgroundKind, ProfileBackground | null> = { private: null, public: null };
 /** People's shown background, keyed by the picture (crops change without a new download). */
 const peers = new Map<string, { key: string; kind: BackgroundKind | null; bg: ProfileBackground | null; header: boolean }>();
+/** What the shown own backgrounds are (private key, public version): downloaded again only when changed. */
+const ownKeys: Record<BackgroundKind, string | null> = { private: null, public: null };
+let ownRetry: ReturnType<typeof setTimeout> | undefined;
+let ownRetryAttempt = 0;
+let peerRetry: ReturnType<typeof setTimeout> | undefined;
+let peerRetryAttempt = 0;
 const urls = new Set<string>();
 
 async function bytesUrl(person: string, kind: BackgroundKind, size: "card" | "header") {
@@ -43,6 +52,12 @@ function setOwn(kind: BackgroundKind, bg: ProfileBackground | null) {
   own[kind] = bg;
 }
 
+/**
+ * The own backgrounds: after sign-in, every few minutes and on focus (another own device may have
+ * replaced them; docs/specs/profile-images.md "Own devices"). Each downloads only when it changed;
+ * a private one that is pending or fails shows as loading and is asked for again with backoff,
+ * never replaced by the public one.
+ */
 export async function refreshOwnBackgrounds() {
   if (session.phase !== "signed_in") return;
   const account = session.status?.account?.id;
@@ -51,18 +66,48 @@ export async function refreshOwnBackgrounds() {
     const [card, header] = await Promise.all([bytesUrl("me", kind, "card"), bytesUrl("me", kind, "header")]).catch(() => [null, null]);
     return card && header ? { card, header, crop: c, ai } : null;
   };
+  const keys: Record<BackgroundKind, string | null> = {
+    private: status.private ? status.private.key : null,
+    public: status.public ? String(status.public.version) : null,
+  };
+  const due = (kind: BackgroundKind) => keys[kind] !== null && (keys[kind] !== ownKeys[kind] || !own[kind] || !!own[kind]?.loading);
   const [priv, pub] = await Promise.all([
-    status.private ? load("private", crop(status.private.crop), status.private.ai) : null,
-    status.public ? load("public", crop(status.public.crop), status.public.ai) : null,
+    status.private && due("private") ? load("private", crop(status.private.crop), status.private.ai) : undefined,
+    status.public && due("public") ? load("public", crop(status.public.crop), status.public.ai) : undefined,
   ]);
   if (session.phase !== "signed_in" || session.status?.account?.id !== account) {
     revoke(priv);
     revoke(pub);
     return;
   }
-  setOwn("private", priv);
-  setOwn("public", pub);
+  let pending = !!status.pending;
+  if (!status.private) {
+    setOwn("private", pending ? loadingBackground() : null);
+    ownKeys.private = null;
+  } else if (priv) {
+    setOwn("private", priv);
+    ownKeys.private = keys.private;
+  } else if (priv === null) {
+    // It exists but didn't download (yet).
+    setOwn("private", loadingBackground());
+    ownKeys.private = null;
+    pending = true;
+  } else if (own.private && !own.private.loading) {
+    // Same picture: a reposition only moves the crops.
+    own.private = { ...own.private, crop: crop(status.private.crop), ai: status.private.ai };
+  }
+  if (!status.public) {
+    setOwn("public", null);
+    ownKeys.public = null;
+  } else if (pub) {
+    setOwn("public", pub);
+    ownKeys.public = keys.public;
+  }
   applyOwn();
+  if (ownRetry) clearTimeout(ownRetry);
+  ownRetry = undefined;
+  if (pending) ownRetry = setTimeout(() => void refreshOwnBackgrounds().catch(() => {}), pendingRetryMs(ownRetryAttempt++));
+  else ownRetryAttempt = 0;
 }
 
 /** One real person (`acct:<id>`): their status, and the card size when the picture changed. */
@@ -70,23 +115,28 @@ async function refreshOne(personId: string) {
   const id = personId.slice(AUTHOR_PREFIX.length);
   try {
     const status = await core<Status>("profile_background_status", { person: id });
-    const kind: BackgroundKind | null = status.private ? "private" : status.public ? "public" : null;
-    const key = kind === "private" ? `private:${status.private!.key}` : kind ? `public:${status.public!.version}` : "none";
+    // Their newer private background is on its way: loading, never their public one.
+    const pending = !status.private && !!status.pending;
+    const kind: BackgroundKind | null = status.private ? "private" : pending ? null : status.public ? "public" : null;
+    const key = pending ? "pending" : kind === "private" ? `private:${status.private!.key}` : kind ? `public:${status.public!.version}` : "none";
     const shownCrop = crop(kind === "private" ? status.private!.crop : status.public?.crop);
     const ai = kind === "private" ? status.private!.ai : !!status.public?.ai;
     let entry = peers.get(id);
     // A new picture (or a public reposition, which bumps the version) downloads again; a
     // private reposition only moves the crops.
-    if (!entry || entry.key !== key) {
+    if (!entry || entry.key !== key || entry.bg?.loading) {
       const card = kind ? await bytesUrl(id, kind, "card").catch(() => null) : null;
       revoke(entry?.bg);
-      entry = { key, kind, bg: card ? { card, header: card, crop: shownCrop, ai } : null, header: false };
+      // A private background that didn't download is loading too (asked again soon).
+      const bg = card ? { card, header: card, crop: shownCrop, ai } : pending || kind === "private" ? loadingBackground() : null;
+      entry = { key, kind: card ? kind : null, bg, header: false };
       peers.set(id, entry);
     } else if (entry.bg) {
       entry.bg = { ...entry.bg, crop: shownCrop, ai };
     }
     const current = demo.people.find((p) => p.id === personId);
     if (!current) return;
+    if (entry.bg?.loading) anyPeerPending = true;
     // No background (or it was removed): null shows the default style.
     if (JSON.stringify(current.background ?? null) !== JSON.stringify(entry.bg)) current.background = entry.bg ? { ...entry.bg } : null;
   } catch {
@@ -94,6 +144,7 @@ async function refreshOne(personId: string) {
   }
 }
 
+let anyPeerPending = false;
 let running: Promise<void> | undefined;
 let again = false;
 /** Cheap status per real person; the pictures download only when they changed. */
@@ -104,9 +155,14 @@ export function refreshPeerBackgrounds(): Promise<void> {
     return running;
   }
   running = (async () => {
+    anyPeerPending = false;
     for (const person of [...demo.people]) {
       if (person.id.startsWith(AUTHOR_PREFIX)) await refreshOne(person.id);
     }
+    if (peerRetry) clearTimeout(peerRetry);
+    peerRetry = undefined;
+    if (anyPeerPending) peerRetry = setTimeout(() => void refreshPeerBackgrounds(), pendingRetryMs(peerRetryAttempt++));
+    else peerRetryAttempt = 0;
   })().finally(() => {
     running = undefined;
     if (again) {
@@ -139,6 +195,10 @@ async function loadHeader(personId: string) {
 }
 
 export function forgetBackgrounds() {
+  for (const t of [ownRetry, peerRetry]) if (t) clearTimeout(t);
+  ownRetry = peerRetry = undefined;
+  ownRetryAttempt = peerRetryAttempt = 0;
+  ownKeys.private = ownKeys.public = null;
   setOwn("private", null);
   setOwn("public", null);
   for (const entry of peers.values()) revoke(entry.bg);
@@ -158,7 +218,8 @@ function base64(blob: Blob) {
 
 export const profileBackgrounds: ProfileBackgroundsBackend = {
   available: () => session.phase === "signed_in",
-  current: (kind) => own[kind],
+  // A background still loading is not one the sheet can reposition or remove yet.
+  current: (kind) => (own[kind]?.loading ? null : own[kind]),
   async set(kind, { card, header }, c) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
     const r = await core<{ ai?: boolean }>("profile_background_set", { kind, card: await base64(card), crop: cropToWire(c) }, await header.arrayBuffer());
@@ -167,12 +228,15 @@ export const profileBackgrounds: ProfileBackgroundsBackend = {
     urls.add(cardUrl);
     urls.add(headerUrl);
     setOwn(kind, { card: cardUrl, header: headerUrl, crop: c, ai: !!r.ai });
+    // The key of the uploaded picture is known after the next check (one more download then).
+    ownKeys[kind] = null;
     applyOwn();
     return { ai: !!r.ai };
   },
   async remove(kind) {
     await core("profile_background_remove", { kind });
     setOwn(kind, null);
+    ownKeys[kind] = null;
     applyOwn();
   },
   loadHeader: (personId) => void loadHeader(personId),
