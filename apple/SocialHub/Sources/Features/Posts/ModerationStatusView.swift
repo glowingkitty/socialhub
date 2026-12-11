@@ -84,7 +84,7 @@ struct ModerationStatusView: View {
                         ForEach(Array(strikes.enumerated()), id: \.offset) { index, strike in strikeCard(strike, index: index) }
                     }
                     .accessibilityElement(children: .contain)
-                    .accessibilityLabel("Active strikes")
+                    .accessibilityLabel(L10n.Moderation.a11yActiveStrikes)
                     .accessibilityIdentifier("moderation-strikes")
                 }
                 if !next.isEmpty {
@@ -120,7 +120,7 @@ struct ModerationStatusView: View {
                         ForEach(notices) { notice in noticeCard(notice) }
                     }
                     .accessibilityElement(children: .contain)
-                    .accessibilityLabel("Hidden posts and comments")
+                    .accessibilityLabel(L10n.Moderation.a11yHiddenPostsComments)
                     .accessibilityIdentifier("moderation-notices")
                 }
             }
