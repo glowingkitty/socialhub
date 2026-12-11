@@ -31,7 +31,7 @@ final class ChatFilesLogicTests: XCTestCase {
         XCTAssertThrowsError(try ChatFilesLogic.check(name: "huge.zip", bytes: ChatFilesLogic.maxBytes + 1)) {
             XCTAssertEqual(($0 as? LocalizedError)?.errorDescription, "“huge.zip” is 100 MB. Files can be up to 100 MB.")
         }
-        XCTAssertNoThrow(try ChatFilesLogic.check(name: "ok.pdf", bytes: ChatFilesLogic.maxBytes))
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "ok.zip", bytes: ChatFilesLogic.maxBytes))
         XCTAssertEqual(ChatFilesLogic.risk("setup.sh"), .app)
         XCTAssertEqual(ChatFilesLogic.risk("tools.ZIP"), .archive)
         XCTAssertNil(ChatFilesLogic.risk("Plan.pdf"))

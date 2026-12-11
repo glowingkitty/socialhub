@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { documentFiles } from "../../tests/fixtures/document-attachments.mjs";
 
 export default async function steps(page, { caption, checkpoint }) {
@@ -19,6 +20,9 @@ export default async function steps(page, { caption, checkpoint }) {
   await checkpoint("post-document-viewer");
   const pending = page.waitForEvent("download");
   await viewer.getByRole("button", { name: "Download document" }).click();
-  if ((await pending).suggestedFilename() !== "Workshop plan.pdf") throw new Error("Missing PDF download");
+  const saved = await pending;
+  if (!/^Workshop[ _]plan\.pdf$/.test(saved.suggestedFilename())) throw new Error(`Unexpected PDF filename: ${saved.suggestedFilename()}`);
+  const bytes = await readFile(await saved.path());
+  if (!bytes.equals(documentFiles[0].buffer)) throw new Error("The downloaded file differs from the original PDF");
   await page.waitForTimeout(1000);
 }
