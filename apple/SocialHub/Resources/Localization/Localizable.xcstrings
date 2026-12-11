@@ -3429,7 +3429,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu ne fais plus partie de « %1$@ »."
+            "value": "Tu ne fais plus partie de « %1$@ »."
           }
         }
       },
@@ -3662,7 +3662,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seuls tes projets publics et tes publications publiques peuvent être montrés à tout le monde. Choisis « Personnes rencontrées » pour celui-ci."
+            "value": "Seuls tes projets publics et tes publications publiques peuvent être montrés à tout le monde. Choisis « Personnes rencontrées » pour celui-ci."
           }
         }
       }
@@ -7302,7 +7302,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partager les anciennes publications « rencontré » avec les futurs contacts"
+            "value": "Partager les anciennes publications « rencontré » avec les futurs contacts"
           }
         }
       }
@@ -8537,7 +8537,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "<b>Les messages que tu as déjà envoyés restent sur les appareils des personnes qui les ont reçus.</b> Tes contacts voient « compte supprimé »."
+            "value": "<b>Les messages que tu as déjà envoyés restent sur les appareils des personnes qui les ont reçus.</b> Tes contacts voient « compte supprimé »."
           }
         }
       },
@@ -11529,7 +11529,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désactivées par défaut. Dans une discussion à deux, elles ne s’affichent que si vous les avez activées tous les deux : si tu les désactives, tu ne verras pas non plus celles des autres. Chaque discussion peut avoir son propre choix dans ses infos ; les groupes ont un seul réglage pour tout le monde. « Distribué » s’affiche toujours. Les confirmations sont chiffrées de bout en bout."
+            "value": "Désactivées par défaut. Dans une discussion à deux, elles ne s’affichent que si vous les avez activées tous les deux : si tu les désactives, tu ne verras pas non plus celles des autres. Chaque discussion peut avoir son propre choix dans ses infos ; les groupes ont un seul réglage pour tout le monde. « Distribué » s’affiche toujours. Les confirmations sont chiffrées de bout en bout."
           }
         }
       }
