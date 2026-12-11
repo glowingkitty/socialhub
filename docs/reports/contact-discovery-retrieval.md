@@ -18,3 +18,28 @@ This PIR baseline needs two independently operated, non-colluding services with 
 E2B shell passed 9fc98149c09e 0m45s. Reproduce in E2B with `rustc --edition 2021 -O scripts/bench/contact-discovery.rs -o /tmp/contact-discovery-bench` and `/tmp/contact-discovery-bench`.
 
 Reference: [Chor, Goldreich, Kushilevitz and Sudan, Private Information Retrieval](https://www.cs.umd.edu/~gasarch/TOPICS/pir/first.pdf).
+
+## Selected plain transport under HTTP load
+
+Marco selected plain prefix retrieval. The development stack served 128 credential-free
+requests per registry size from 16 concurrent workers against the Rust API and Dragonfly.
+An authenticated, rate-limited issuer prefetched the one-use permits. The measurement starts
+after issuance and includes permit verification, the shared counter, response copying and
+sandbox loopback HTTP. Each request body is 78 bytes and requests three buckets, with one real
+prefix and two random decoys.
+
+| Synthetic opted-in entries | Buckets | Smallest bucket | Requests/s | p95 | Mean response body |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 4 | 2,442 | 643.3 | 55.3 ms | 569,497 B |
+| 100,000 | 32 | 3,006 | 688.3 | 36.5 ms | 712,043 B |
+
+These are single sandbox runs using one synthetic handle per entry and in-memory snapshots.
+The responses cover about 75% and 9.4% of the respective registries per read. The run did not
+exercise relay egress, WAN latency, a live registry or concurrent updates. The smaller p95 at
+100,000 reflects this test run and does not establish a latency advantage at larger sizes.
+
+The integration tests used real HTTP for blinded issuance and bucket redemption, opened the
+matching account box locally, rejected credential headers, and rejected permit replay.
+The credentialed and credential-free paths used separate client instances.
+
+E2B shell passed a2058a5e6ce5 3m16s.
