@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Hold Send or Post to schedule. Open Scheduled messages or Scheduled posts to edit or cancel.
 - Chat history stays on your devices. Settings > Backups: save an encrypted backup file or turn on cloud backup (photos and files optional, up to 1 GB). On a new device, choose Bring your chat history and approve on your other device if the codes match. Watch reads history from iPhone.
 - Chat media: Settings > Storage & data sets auto-download and a 10 GB starting cap. Oldest files leave first. Open downloaded files offline or request older files from another device. Unknown senders' media waits for Tap to download.
 - Private picture (fixed): changes reach your other devices without briefly showing your public picture.

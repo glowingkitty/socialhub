@@ -90,6 +90,7 @@ struct ChatDialogCard<Content: View>: View {
     @Environment(\.theme) private var theme
     let label: String
     let close: () -> Void
+    var maxWidth: CGFloat = 360
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -102,7 +103,7 @@ struct ChatDialogCard<Content: View>: View {
                 content()
             }
             .padding(22)
-            .frame(maxWidth: 360, alignment: .leading)
+            .frame(maxWidth: maxWidth, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.surface))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
             .padding(.horizontal, 16)

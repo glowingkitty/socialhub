@@ -43,7 +43,7 @@ struct MessageComposer: View {
     /// keeps running while you move around the app, and its draft comes back here.
     var voiceChat: (id: String, title: String)? = nil
     var voiceSession: VoiceSession? = nil
-    var onSchedule: ((String, Date, ChatLinkPreview?, [ChatMention]) async throws -> Void)? = nil
+    var onSchedule: (@MainActor (String, Date, ChatLinkPreview?, [ChatMention]) async throws -> Void)? = nil
 
     /// Prepares a chosen photo or video at once (the tile's thumbnail, progress 0…1).
     var prepareMedia: ((PostAttachSource, @escaping @MainActor @Sendable (Double) -> Void) async throws -> PreparedChatItem)? = nil
@@ -263,7 +263,7 @@ struct MessageComposer: View {
         .padding(.bottom, panelOpen ? 0 : 4.8)
         // Clipped like before, except above and to the left while held, where the lock and the
         // enlarged microphone float (the shape stays, so the gesture survives).
-        .mask(Rectangle().padding(.top, holding ? -200 : 0).padding(.leading, holding ? -300 : 0))
+        .mask(Rectangle().padding(.top, holding || scheduleHint ? -200 : 0).padding(.leading, holding ? -300 : 0))
         .onChange(of: pressing) { _, now in
             // The system took the touch (an alert, a call): never lose the recording.
             // One run loop later, so a normal release (onEnded) is handled first.
@@ -838,7 +838,7 @@ struct MessageComposer: View {
         if picker { scheduleHintSeen = true }
         scheduleHint = false
         focused = false
-        let create: ((Date) async throws -> Void)? = canSchedule ? { date in
+        let create: (@MainActor (Date) async throws -> Void)? = canSchedule ? { date in
             try await onSchedule?(body, date, preview, mentions)
             if draft.trimmingCharacters(in: .whitespacesAndNewlines) == body {
                 draft = ""

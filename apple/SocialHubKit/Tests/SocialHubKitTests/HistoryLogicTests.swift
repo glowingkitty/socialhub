@@ -241,6 +241,8 @@ final class OrderBridge: CoreBridge, @unchecked Sendable {
             switch op {
             case "history_transfer_import": return ["id": "t1", "status": "imported", "messages": 4]
             case "history_transfer_complete": return ["status": "complete", "messages": 4]
+            case "message_schedule_prepare": return ["id": "scheduled"]
+            case "message_schedule_commit": return ["id": args["id"], "status": "scheduled"]
             case "relay_ack":
                 if failAck { throw CoreError("offline") }
                 pendingAcks = 0
@@ -279,6 +281,18 @@ final class OrderJournal: JournalStore, @unchecked Sendable {
 }
 
 final class HistoryCommitOrderTests: XCTestCase {
+    func testScheduledPacketUploadsOnlyAfterTheJournalCommit() async throws {
+        let bridge = OrderBridge()
+        bridge.pendingAcks = 0
+        let client = CoreClient(apiURL: "https://example.org/api", bridge: bridge,
+                                journal: OrderJournal(bridge), masterStore: MemoryMasterKeyStore())
+        let result = try await client.call("message_schedule_prepare")
+        XCTAssertEqual(result["status"], "scheduled")
+        XCTAssertEqual(bridge.events, [
+            "call message_schedule_prepare", "commit", "call message_schedule_commit", "commit", "pending?",
+        ])
+    }
+
     func testAcksAndTransferCompletionOnlyAfterTheJournalCommit() async throws {
         let bridge = OrderBridge()
         let client = CoreClient(apiURL: "https://example.org/api", bridge: bridge, journal: OrderJournal(bridge), masterStore: MemoryMasterKeyStore())

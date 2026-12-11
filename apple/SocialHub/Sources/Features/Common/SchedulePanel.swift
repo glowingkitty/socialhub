@@ -6,7 +6,7 @@ struct SchedulePresentation: Identifiable {
     let id = UUID()
     var chat: String?
     var startsWithPicker: Bool
-    var create: ((Date) async throws -> Void)?
+    var create: (@MainActor (Date) async throws -> Void)?
     var isPost: Bool { chat == nil }
 
     var listTitle: String { isPost ? L10n.Schedule.posts : L10n.Schedule.messages }
@@ -94,7 +94,7 @@ struct SchedulePanel: View {
     }
 
     var body: some View {
-        ChatDialogCard(label: title, close: { if !busy { close() } }) {
+        ChatDialogCard(label: title, close: { if !busy { close() } }, maxWidth: 448) {
             ChatDialogTitle(text: title)
                 .accessibilityIdentifier("schedule-title")
             if mode == .list { scheduleList } else { picker }
