@@ -213,6 +213,15 @@ struct ChatScreen: View {
                                             askAfterSend()
                                         },
                                         voiceChat: (id: chat.id, title: chat.title), voiceSession: model.voice,
+                                        onSchedule: { text, date, preview, mentions in
+                                            if let live = model.guest.live, model.guest.isLive {
+                                                try await live.scheduleMessage(in: conversationId, text: text,
+                                                    due: date, replyTo: reply?.id, preview: preview?.wire, mentions: mentions.map(\.wire))
+                                            } else {
+                                                model.saveDemoSchedule(chat: conversationId, text: text, date: date)
+                                            }
+                                            reply = nil
+                                        },
                                         prepareMedia: { source, progress in try await model.prepareChatItem(source, progress: progress) },
                                         discardMedia: { model.discardChatItem($0) },
                                         onSendEditedMedia: { text, sources, prepared, files, expiry in

@@ -64,8 +64,14 @@ impl<T: Transport> Client<T> {
             if let Some(reply) = args["reply_to"].as_str() {
                 body["reply_to"] = json!(reply);
             }
-            if args["mentions"].is_array() {
-                body["mentions"] = args["mentions"].clone();
+            let mentions = crate::mentions::attached_to(content, &args["mentions"]);
+            if !mentions.is_empty() {
+                body["mentions"] = json!(mentions);
+            }
+            if !args["link_preview"].is_null() {
+                let preview = crate::link_preview::attached_to(content, &args["link_preview"])
+                    .context("invalid_link_preview")?;
+                body["link_preview"] = json!(preview);
             }
             body
         };
@@ -97,7 +103,7 @@ impl<T: Transport> Client<T> {
         let (request, next_state) =
             self.prepare_chat_application(chat, &uid(), &info, &mut body, json!({}))?;
         self.state["groups"][chat] = next_state;
-        self.state["pending_message_schedule"] = json!({
+        self.state["pending_message_schedules"][&id] = json!({
             "id":id, "chat_id":chat,"due_at":args["due_at"],"revision":revision,
             "request":request,"sender_copy":sender_copy,
         });
@@ -107,7 +113,7 @@ impl<T: Transport> Client<T> {
 
     pub fn commit_message_schedule(&mut self, id: &str) -> Result<Value> {
         self.healthy()?;
-        let mut pending = self.state["pending_message_schedule"].clone();
+        let mut pending = self.state["pending_message_schedules"][id].clone();
         ensure!(pending["id"] == id, "scheduled_message_changed");
         pending
             .as_object_mut()
@@ -119,10 +125,10 @@ impl<T: Transport> Client<T> {
             Some(pending),
             BTreeMap::new(),
         );
-        if result.is_ok() {
-            self.state["pending_message_schedule"] = Value::Null;
-            self.persist()?;
+        if let Some(items) = self.state["pending_message_schedules"].as_object_mut() {
+            items.remove(id);
         }
+        self.persist()?;
         result
     }
 

@@ -118,6 +118,7 @@ struct PostComposer: View {
     var onPublished: (Bool) -> Void = { _ in }
 
     @State private var composer = PostComposerModel()
+    @State private var holdScheduled = false
     @State private var choosePhotos = false
     @State private var sketch = false
     @State private var chooseFile = false
@@ -752,7 +753,10 @@ struct PostComposer: View {
             Spacer(minLength: 0)
             // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
             // accent shadow; disabled it is plainly different (soft surface, muted text, no shadow).
-            Button(action: publish) {
+            ScheduleClock(label: L10n.Schedule.posts) { openSchedule(picker: false) }
+            Button(action: {
+                if holdScheduled { holdScheduled = false } else { publish() }
+            }) {
                 Text(composer.publishing && wide ? ComposerCopy.posting : ComposerCopy.post)
                     .font(.lexend(16, .semibold))
                     .foregroundStyle(canPost ? theme.inverse : theme.ink)
@@ -764,7 +768,16 @@ struct PostComposer: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.pressable)
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                guard canPost, !model.guest.active else { return }
+                holdScheduled = true
+                openSchedule(picker: true)
+            })
             .disabled(!canPost)
+            .accessibilityAction(named: Text(L10n.Schedule.newPost)) {
+                if canPost { openSchedule(picker: true) }
+            }
+            .onChange(of: model.schedulePanel?.id) { _, id in if id == nil { holdScheduled = false } }
             .accessibilityLabel(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
             .accessibilityIdentifier("share-post")
         }
@@ -1161,6 +1174,16 @@ struct PostComposer: View {
         } else {
             chooseAttachment.toggle()
         }
+    }
+
+    private func openSchedule(picker: Bool) {
+        textFocused = false
+        let create: ((Date) async throws -> Void)? = canPost && !model.guest.active ? { date in
+            guard await composer.publish(scheduleAt: date, onPublished: onPublished) else {
+                throw CoreError("scheduled_post_not_approved")
+            }
+        } : nil
+        model.schedulePanel = SchedulePresentation(startsWithPicker: picker, create: create)
     }
 
     private func publish() {

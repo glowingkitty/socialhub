@@ -67,6 +67,7 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
         id: edit.id, revision: edit.revision, due_at: due.toISOString(), text: text.trim(),
         reply_to: edit.body?.reply_to,
         mentions: text === edit.body?.text ? edit.body?.mentions : undefined,
+        link_preview: text === edit.body?.text ? edit.body?.link_preview : undefined,
       });
       setMode("list");
     } catch (failure) {
@@ -103,14 +104,16 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
               <time dateTime={item.due_at}>{showDate(item.due_at)}</time>
               {item.status === "waiting_for_sender" && <small>{t("schedule.waiting")}</small>}
               {item.status === "sent_late" && <small>{t("schedule.late")}</small>}
-              {item.status === "failed" && <small>{t("schedule.failed")}</small>}
-              {(item.status === "scheduled" || item.status === "waiting_for_sender") &&
+              {item.status === "failed" && <small>{t(post ? "schedule.postNotApproved" : "schedule.failed")}</small>}
+              {(item.status === "scheduled" || item.status === "waiting_for_sender" ||
+                (post && item.status === "failed")) &&
                 <div className="message-schedule-actions">
                   {cancel?.id === item.id ? <>
                     <button className="button outline" type="button" disabled={busy} onClick={() => setCancel(null)}>{t("schedule.keep")}</button>
                     <button className="button outline" type="button" disabled={busy} onClick={() => void cancelItem(item)}>{t("schedule.confirmCancel")}</button>
                   </> : <>
-                    <button className="button outline" type="button" disabled={busy || !item.body} onClick={() => openEdit(item)}>{t("schedule.edit")}</button>
+                    {item.status !== "failed" && <button className="button outline" type="button"
+                      disabled={busy || !item.body} onClick={() => openEdit(item)}>{t("schedule.edit")}</button>}
                     <button className="button outline" type="button" disabled={busy} onClick={() => setCancel(item)}>{t("schedule.cancel")}</button>
                   </>}
                 </div>}
@@ -122,13 +125,13 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
           {canCompose && <button type="button" className="button primary" onClick={() => { setError(""); setMode("new"); }}>{newLabel}</button>}
         </div>
       </> : <form onSubmit={save}>
-        {mode === "edit" && <label>{t(post ? "schedule.postText" : "schedule.message")}<textarea value={text} onChange={(event) => setText(event.currentTarget.value)} rows={3} disabled={busy} required /></label>}
+        {mode === "edit" && <label>{t(post ? "schedule.postText" : "schedule.message")}<textarea value={text} onChange={(event) => setText(event.currentTarget.value)} rows={3} disabled={busy} required={!post} /></label>}
         <label>{t("schedule.dateTime")}<input type="datetime-local" value={date}
           min={localDateTime(new Date())} max={localDateTime(new Date(Date.now() + 30 * day))}
           onChange={(event) => setDate(event.currentTarget.value)} required disabled={busy} /></label>
         <div className="message-schedule-actions">
           <button type="button" className="button outline" disabled={busy} onClick={() => { setError(""); setMode("list"); }}>{listLabel}</button>
-          <button type="submit" className="button primary" disabled={busy || (mode === "edit" && !text.trim())}>
+          <button type="submit" className="button primary" disabled={busy || (mode === "edit" && !post && !text.trim())}>
             {mode === "edit" ? t("common.save") : t("schedule.action")}
           </button>
         </div>

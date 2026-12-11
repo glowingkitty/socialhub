@@ -149,6 +149,7 @@ final class PostComposerModel {
     /// "Is this a paid partnership or ad?" after Post: the waiting post's id ("" in the demo, where
     /// nothing was sent yet).
     var paidQuestion: String?
+    private var paidScheduleTargets: [String]?
     var answeringPaid = false
     var held = false
     var restored = false
@@ -434,6 +435,7 @@ final class PostComposerModel {
         flaggedText = nil
         hashes = [:]
         paidQuestion = nil
+        paidScheduleTargets = nil
         restored = false
         error = ""
     }
@@ -775,22 +777,23 @@ final class PostComposerModel {
     // MARK: Posting
 
     /// Press Post (web `publish`) with the chosen location.
-    func publish(onPublished: @escaping (Bool) -> Void) async {
+    @discardableResult
+    func publish(scheduleAt: Date? = nil, onPublished: @escaping (Bool) -> Void) async -> Bool {
         if audience == "public", media.contains(where: { $0.document?.allowsPublic == false }) {
             error = PostDocument.publicError
-            return
+            return false
         }
         guard hasDraft, !overText, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
-              let app else { return }
+              let app else { return false }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
-            return
+            return false
         }
         if app.guest.active {
             // Posts are shared from an account; the draft stays here meanwhile.
             error = ComposerCopy.guestDraft
             app.guest.signupOpen = true
-            return
+            return false
         }
         publishing = true
         error = ""
@@ -818,14 +821,14 @@ final class PostComposerModel {
         if PostTextLimit.isOver(text) {
             error = L10n.Composer.linksRoom
             if live { background.finish(shared: false, notify: false) }
-            return
+            return false
         }
         let media = self.media
         // Attachments finished preparing meanwhile: check them against the quota (and the flagged
         // items: one attached meanwhile is never sent) too.
         guard error.isEmpty, !text.isEmpty || !media.isEmpty, overQuota == nil, !hasFlags else {
             if live { background.finish(shared: false, notify: false) }
-            return
+            return false
         }
         if live || previewPublish != nil {
             do {
@@ -834,7 +837,7 @@ final class PostComposerModel {
                     if crossTextIssue != nil {
                         picker = .audience
                         background.finish(shared: false, notify: false)
-                        return
+                        return false
                     }
                 }
                 let targets = crossTargets
@@ -844,7 +847,7 @@ final class PostComposerModel {
                     try? await Task.sleep(for: .milliseconds(150))
                     outcome = preset
                 } else {
-                    outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media) { [weak self] stage in
+                    outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media, scheduleAt: scheduleAt) { [weak self] stage in
                         guard let self else { return }
                         self.posting = stage
                         if let bar = self.bar { background.report(bar) }
@@ -853,10 +856,16 @@ final class PostComposerModel {
                 if outcome.needsPaidAnswer {
                     // Looks like paid promotion: one quick question, then it is published as checked.
                     paidQuestion = outcome.id
+                    if scheduleAt != nil {
+                        paidScheduleTargets = targets
+                        app.schedulePanel = nil
+                        if live { background.finish(shared: false, notify: false) }
+                        return true
+                    }
                     // Buffer waits for the answer (the cross-posts stay pending until it is published).
                     startCross(outcome.id, targets: targets)
                     if live { background.finish(shared: false, notify: false) }
-                    return
+                    return false
                 }
                 if outcome.blocked {
                     blocked = outcome.moderation ?? PostModeration(reason: outcome.reason)
@@ -865,10 +874,20 @@ final class PostComposerModel {
                     if let strikes = outcome.moderation?.strikes { standing = strikes }
                     await flagItems(outcome.moderation, text: text, media: media)
                     if live { background.finish(shared: false) }
-                    return
+                    return false
                 }
-                held = outcome.held
-                startCross(outcome.id, targets: targets)
+                if scheduleAt != nil {
+                    guard outcome.scheduled else {
+                        error = L10n.Schedule.postNotApproved
+                        if live { background.finish(shared: false, notify: false) }
+                        return false
+                    }
+                    await submitScheduledBuffer(postId: outcome.id, targets: targets)
+                    app.notify(L10n.Schedule.postScheduled)
+                } else {
+                    held = outcome.held
+                    startCross(outcome.id, targets: targets)
+                }
             } catch {
                 if ComposerCopy.reloadsStanding(error) { Task { await loadStanding() } }
                 if let name = QuotaCopy.quotaError(error) {
@@ -879,17 +898,22 @@ final class PostComposerModel {
                     self.error = CoreErrors.code(error) == "unsupported_public_document" ? PostDocument.publicError : ComposerCopy.failure(error)
                 }
                 background.finish(shared: false)
-                return
+                return false
             }
+        } else if let scheduleAt {
+            app.saveDemoSchedule(chat: nil, text: text, date: scheduleAt)
+            app.notify(L10n.Schedule.postScheduled)
         } else {
             // The demo's stand-in for the check's paid-promotion hint (public drafts only).
             if audience == "public" && DemoModeration.looksLikePaidPromotion(text) {
                 paidQuestion = ""
-                return
+                return false
             }
-            guard addDemoPost(text: text, location: location, media: media) else { return }
+            guard addDemoPost(text: text, location: location, media: media) else { return false }
         }
-        finished(live: live, media: media, onPublished: onPublished)
+        if live && scheduleAt != nil { background.finish(shared: false, notify: false) }
+        finished(live: live && scheduleAt == nil, media: media, onPublished: onPublished)
+        return true
     }
 
     /// Marks what the check flagged: the text (highlighted until it changes) and each flagged item
@@ -1021,6 +1045,20 @@ final class PostComposerModel {
     }
 
     /// "Is this a paid partnership or ad?": yes adds the label, no posts it unlabelled (web `answerPaid`).
+    private func submitScheduledBuffer(postId: String, targets: [String]) async {
+        guard !targets.isEmpty, let app else { return }
+        let bufferTargets = targets.filter { id in
+            !crossChannels.contains { $0.id == id && ["discord", "telegram"].contains($0.service) }
+        }
+        let accepted: Bool
+        if let live = app.bufferSession, !bufferTargets.isEmpty {
+            accepted = (try? await live.scheduleBuffer(postId: postId, channels: bufferTargets)) == true
+        } else {
+            accepted = false
+        }
+        if !accepted || bufferTargets.count != targets.count { app.notify(L10n.Schedule.bufferFailed) }
+    }
+
     func answerPaid(_ paid: Bool, onPublished: @escaping (Bool) -> Void) async {
         guard let question = paidQuestion, !answeringPaid, let app else { return }
         answeringPaid = true
@@ -1030,6 +1068,14 @@ final class PostComposerModel {
         if !question.isEmpty {
             do {
                 let status = try await app.setPaidPartnership(question, paid: paid)
+                if let targets = paidScheduleTargets {
+                    guard status == "scheduled" else { self.error = L10n.Schedule.postNotApproved; return }
+                    paidScheduleTargets = nil
+                    await submitScheduledBuffer(postId: question, targets: targets)
+                    app.notify(L10n.Schedule.postScheduled)
+                    finished(live: false, media: media, onPublished: onPublished)
+                    return
+                }
                 if let status, status != "published" { held = true }
                 app.markPostPublished(question)
                 if !held { app.notify(paid ? PaidPartnershipCopy.sharedLabelled : PaidPartnershipCopy.shared) }

@@ -66,6 +66,9 @@ enum ShellOverlay: Equatable {
 @MainActor
 @Observable
 final class AppModel: DemoStateHolder {
+    var schedulePanel: SchedulePresentation?
+    var demoScheduledItems = (try? JSONDecoder().decode([ScheduledItem].self, from:
+        UserDefaults.standard.data(forKey: "socialhub.demo.schedules") ?? Data())) ?? []
     @ObservationIgnored var outgoingMessageAnimations: [String: Date] = [:]
     let repository: SocialRepository
     var fixtures: DemoFixtures { repository.fixtures }

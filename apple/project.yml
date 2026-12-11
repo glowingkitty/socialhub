@@ -136,6 +136,7 @@ targets:
           - audio
           # Incoming calls: PushKit VoIP pushes and CallKit (Features/Calls/CallKitController.swift).
           - voip
+          - remote-notification
           # Media sync: background app refresh keeps new chat media on this device
           # (Features/Chats/MediaSyncBackground.swift, docs/specs/media-sync.md).
           - fetch

@@ -93,7 +93,8 @@ public struct PublishOutcome: Equatable, Sendable {
     public var needsPaidAnswer: Bool { status == Self.needsPaidPromotionAnswer }
     public static let needsPaidPromotionAnswer = "needs_paid_promotion_answer"
     /// Kept for review: the composer clears and says so (web `held`).
-    public var held: Bool { !status.isEmpty && status != PostStatus.published.rawValue && !blocked && !needsPaidAnswer }
+    public var scheduled: Bool { status == "scheduled" }
+    public var held: Bool { !status.isEmpty && status != PostStatus.published.rawValue && !scheduled && !blocked && !needsPaidAnswer }
 
     public var toast: String {
         if blocked {
@@ -484,13 +485,14 @@ extension LiveSession {
     /// because the draft stays in the composer, except the items the check flagged (never sent
     /// again; docs/specs/posting.md "Strikes").
     public func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
-                            paidPartnership: Bool? = nil,
+                            paidPartnership: Bool? = nil, scheduleAt: Date? = nil,
                             progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> PublishOutcome {
         guard phase == .signedIn else { throw CoreError.accountRequired }
         let handles = try await uploads.ready(media, publicDraft: audience == "public", progress: progress)
         progress?(audience == "public" ? .checking : .sending)
         var args = LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles,
                                         videoMinutes: QuotaCopy.videoMinutes(media), paidPartnership: paidPartnership)
+        if let scheduleAt { args["schedule_at"] = .string(scheduleAt.ISO8601Format()) }
         args["drawings"] = .array(media.map { $0.drawing?.encoded.map(JSONValue.string) ?? .null })
         let result = try await call("post", args)
         // `post` used the handles, whatever the outcome.

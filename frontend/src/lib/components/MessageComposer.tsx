@@ -261,7 +261,7 @@ export default function MessageComposer(props: Props) {
     if (!canSchedule || !props.schedules) return;
     const text = draftRef.current.trim();
     await props.schedules.save({
-      text, due_at: dueAt, reply_to: props.scheduleReplyTo,
+      text, due_at: dueAt, reply_to: props.scheduleReplyTo, link_preview: currentPreview?.data,
       mentions: props.mentions ? mentionsInText(text, chosenMentions.current) : undefined,
     });
     draftRef.current = "";

@@ -219,15 +219,15 @@ extension AppModel {
     /// isn't stored and shows no toast (the composer keeps it with the warning); a held one says
     /// so in the composer; a shared one shows "Post shared.".
     func publishLivePost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
-                         paidPartnership: Bool? = nil,
+                         paidPartnership: Bool? = nil, scheduleAt: Date? = nil,
                          progress: @escaping @MainActor (PostingStage) -> Void) async throws -> PublishOutcome {
         guard let live = guest.live else { throw CoreError.accountRequired }
         let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(5000))
         let outcome = try await live.publishPost(text: clean, audience: audience, location: location, media: media,
-                                                 paidPartnership: paidPartnership, progress: progress)
+                                                 paidPartnership: paidPartnership, scheduleAt: scheduleAt, progress: progress)
         mirrorLive()
         // Blocked: the composer keeps it; looks like paid promotion: the composer asks first.
-        if outcome.blocked || outcome.needsPaidAnswer { return outcome }
+        if scheduleAt != nil || outcome.blocked || outcome.needsPaidAnswer { return outcome }
         if !outcome.id.isEmpty { markPostPublished(outcome.id) }
         if !outcome.held { notify(ComposerCopy.shared) }
         return outcome

@@ -310,6 +310,10 @@ public actor CoreClient {
     /// changed; a failed step stays pending in the journal and runs after a later call.
     private func afterCommit(_ op: String, _ result: JSONValue) async throws -> JSONValue {
         var result = result
+        if op == "message_schedule_prepare", let id = result["id"].text {
+            result = try await bridge.call("message_schedule_commit", ["id": .string(id)], bytes: nil)
+            try await commit()
+        }
         if op == "history_transfer_import", result["status"].string == "imported" {
             if let done = try? await bridge.call("history_transfer_complete", [:], bytes: nil) { result = done }
             try await commit()

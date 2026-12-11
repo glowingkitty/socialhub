@@ -294,6 +294,9 @@ struct RootView: View {
                 if phase == .active { Task { await model.checkModerationNotices() } }
                 // Cross-posts whose post was published meanwhile (web `visibilitychange` → resumeSoon).
                 if phase == .active { model.resumeCrosspostsSoon() }
+                if phase == .active, let live = model.guest.live {
+                    Task { _ = try? await live.refreshScheduledMessages() }
+                }
                 // Back from the system's notification settings: no card or banner once granted.
                 if phase == .active { Task { await NotificationAskFlow.shared.refreshPermission() } }
                 if phase == .background { Task { await model.checkModerationNotices(background: true) } }

@@ -205,6 +205,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Scheduled messages and posts. `ScheduleTests` covers the 30-day window, late/waiting status and
+  scheduled post outcomes. `ScheduleUITests` covers hold-to-schedule, schedule list, edit and
+  cancel for chats and posts, with named `message-schedule-date`, `message-schedule-list` and
+  `post-schedule-date` screenshots. The iPhone and iPad and Mac share the schedule view.
+
 - User-testing follow-up. DrawingTests.testNearClosedCircleAfterRectangle,
   DrawingUITests.testMultipleSketchesOnOnePost, AddContactUITests,
   LatestOwnPostUITests.testTextRowHeadingAndOpenInPlace, and PostSharingUITests
@@ -3618,6 +3623,15 @@ Translation (11 Dec 2026): all of it is in the `pictures` namespace (web `t("pic
 locale formatters. Apple's Reply button now shows its word next to the icon, like the web.
 
 ## Pending web changes
+
+- Scheduling parity (11 Dec 2026). The web date, message list and post date references were
+  reviewed against SwiftUI's picker, schedule list, edit and cancel controls. Platform
+  exceptions: the system date and time picker uses Apple presentation and native apps can
+  refresh waiting chat schedules on best-effort APNs background wakes. Web refreshes them
+  on browser sync. Full SwiftUI compilation and visual comparison await TestFlight build and
+  an owner-requested simulator check. Scheduling attachments and recorded voice messages is
+  pending on web and Apple. Group admins can set the release rate via the API, with an in-app
+  group setting still pending.
 
 - User-testing follow-up. Reviewed phone and desktop web captures against the shared
   SwiftUI views for the composer, People import, post details, feed sequence and QR.

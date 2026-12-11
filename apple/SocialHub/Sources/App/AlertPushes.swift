@@ -41,6 +41,7 @@ final class AlertPushes: NSObject {
     static let shared = AlertPushes()
 
     @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private var scheduledWakePending = false
     /// The device token as hex, once the OS gave it.
     private(set) var token: String?
     /// Why the OS gave no token, or why the server didn't take it (shown with the test result).
@@ -60,6 +61,7 @@ final class AlertPushes: NSObject {
     /// showing alerts needs the permission asked after sign-in or from settings).
     func start(_ model: AppModel) {
         self.model = model
+        if scheduledWakePending { Task { _ = try? await resumeSchedules() } }
         UNUserNotificationCenter.current().delegate = self
         applyLanguage()
         if languageObserver == nil {
@@ -76,6 +78,16 @@ final class AlertPushes: NSObject {
             pendingTap = nil
             route(tap.payload, action: tap.action)
         }
+    }
+
+    func resumeSchedules() async throws -> Int {
+        guard let live = model?.guest.live else {
+            scheduledWakePending = true
+            return 0
+        }
+        scheduledWakePending = false
+        await live.start()
+        return try await live.refreshScheduledMessages()
     }
 
     /// The UI language for the extension (shared keychain) and the call actions in it.
@@ -369,6 +381,13 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    func application(_ application: UIApplication,
+                     didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        guard userInfo["kind"] as? String == "scheduled_messages" else { return .noData }
+        do { return try await AlertPushes.shared.resumeSchedules() > 0 ? .newData : .noData }
+        catch { return .failed }
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         AlertPushes.shared.didRegister(deviceToken)
     }
@@ -381,6 +400,11 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
 final class SocialHubAppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = AlertPushes.shared
+    }
+
+    func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+        guard userInfo["kind"] as? String == "scheduled_messages" else { return }
+        Task { _ = try? await AlertPushes.shared.resumeSchedules() }
     }
 
     func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

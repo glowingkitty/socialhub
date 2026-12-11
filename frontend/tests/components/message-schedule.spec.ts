@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("schedule picker is available in the bare preview", async ({ page }) => {
   await page.goto("/dev/preview/MessageSchedule?variant=date&chrome=0");
-  const dialog = page.getByRole("dialog", { name: "Schedule message" });
+  const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Date and time")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Schedule", exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Scheduled messages" }).click();

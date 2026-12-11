@@ -248,6 +248,8 @@ public final class LiveSession {
     public private(set) var ready = false
     /// Manual reminders by chat id, synced end-to-end encrypted between the account's devices
     /// (accounts only; guests keep theirs on this device).
+    public internal(set) var scheduledMessages: [ScheduledItem] = []
+    @ObservationIgnored var schedulingRefresh = false
     public internal(set) var reminders: [String: LiveReminder] = [:]
     /// The account's reply reminder delay in minutes (nil: off), once loaded from the server.
     public private(set) var replyDelay: Int?? = nil
@@ -547,6 +549,7 @@ public final class LiveSession {
         chatsSynced = false
         chatsFromCache = false
         reminders = [:]
+        scheduledMessages = []
         replyDelay = nil
         lastReminderPull = .distantPast
         feedRevision += 1
@@ -786,6 +789,7 @@ public final class LiveSession {
             // Reminders set, moved or done on the account's other devices (about every 20 s).
             if phase == .signedIn, clock().timeIntervalSince(lastReminderPull) >= 20 {
                 lastReminderPull = clock()
+                _ = try? await refreshScheduledMessages()
                 try? await refreshReminders()
                 if replyDelay == nil { try? await loadReplyDelay() }
             }

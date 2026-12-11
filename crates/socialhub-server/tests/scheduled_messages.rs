@@ -181,3 +181,64 @@ fn private_post_is_hidden_until_delivery_and_later_connections_cannot_get_its_ke
     );
     fail(carol.get(&route), "404");
 }
+
+#[test]
+fn direct_chat_reset_defers_and_refreshes_the_schedule() {
+    let s = System::new();
+    let mut alice = s.user("alice", false);
+    let mut bob = s.user("bobby", false);
+    connect(&mut alice, &mut bob);
+    alice.publish_device().unwrap();
+    bob.publish_device().unwrap();
+    let chat = alice.create_chat(&[id(&bob.account)]).unwrap();
+    let schedule = queue(&mut alice, &chat, "Private at delivery");
+    alice.recover_chat(&chat).unwrap();
+    due(&s, &schedule, 3);
+
+    assert_eq!(s.maintain()["scheduled_messages"], 0);
+    let waiting = alice.scheduled_messages(Some(&chat)).unwrap()["items"][0].clone();
+    assert_eq!(waiting["status"], "waiting_for_sender");
+    alice
+        .prepare_message_schedule(&json!({
+            "id":waiting["id"],"chat_id":chat,"revision":waiting["revision"]
+        }))
+        .unwrap();
+    alice
+        .commit_message_schedule(waiting["id"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(s.maintain()["scheduled_messages"], 1);
+    assert_eq!(texts(&mut bob, &chat), ["Private at delivery"]);
+}
+
+#[test]
+fn group_admin_rate_change_applies_at_release() {
+    let s = System::configured(|settings| settings.moderation.provider = "mock".into());
+    let mut alice = s.user("alice", false);
+    let mut bob = s.user("bobby", false);
+    let mut carol = s.user("carol", false);
+    connect(&mut alice, &mut bob);
+    connect(&mut alice, &mut carol);
+    alice.publish_device().unwrap();
+    bob.publish_device().unwrap();
+    carol.publish_device().unwrap();
+    let chat = alice
+        .create_group("Supper club", &[id(&bob.account), id(&carol.account)], None)
+        .unwrap();
+    let item = queue(&mut alice, &chat, "Later");
+    let route = format!("/chats/{chat}/message-rate");
+    fail(
+        put(&mut bob, &route, json!({"messages_per_minute":1})),
+        "admin_required",
+    );
+    put(&mut alice, &route, json!({"messages_per_minute":1})).unwrap();
+    due(&s, &item, 2);
+    assert_eq!(s.maintain()["scheduled_messages"], 0);
+    assert_eq!(
+        alice.scheduled_messages(Some(&chat)).unwrap()["items"][0]["status"],
+        "scheduled"
+    );
+    put(&mut alice, &route, json!({"messages_per_minute":null})).unwrap();
+    due(&s, &item, 120);
+    assert_eq!(s.maintain()["scheduled_messages"], 1);
+    assert_eq!(texts(&mut bob, &chat), ["Later"]);
+}

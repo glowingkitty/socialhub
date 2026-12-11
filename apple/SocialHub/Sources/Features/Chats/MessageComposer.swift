@@ -16,6 +16,12 @@ import SocialHubKit
 import UniformTypeIdentifiers
 
 struct MessageComposer: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @AppStorage("socialhub.schedule-hint-seen") private var scheduleHintSeen = false
+    @State private var scheduleHint = false
+    @State private var holdScheduled = false
+
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let onSend: (String, ChatLinkPreview?) -> Void
@@ -37,6 +43,8 @@ struct MessageComposer: View {
     /// keeps running while you move around the app, and its draft comes back here.
     var voiceChat: (id: String, title: String)? = nil
     var voiceSession: VoiceSession? = nil
+    var onSchedule: ((String, Date, ChatLinkPreview?, [ChatMention]) async throws -> Void)? = nil
+
     /// Prepares a chosen photo or video at once (the tile's thumbnail, progress 0…1).
     var prepareMedia: ((PostAttachSource, @escaping @MainActor @Sendable (Double) -> Void) async throws -> PreparedChatItem)? = nil
     /// A tile removed before sending.
@@ -235,6 +243,9 @@ struct MessageComposer: View {
                 // While held, the field row stays (the microphone keeps its gesture) and shows
                 // the hold strip; once locked or stopped, the recording strip takes its place.
                 if (live != nil && !holding) || voice != nil { voiceStrip } else { inputWrap }
+                if onSchedule != nil && (hasScheduled || (canSchedule && wideScheduleControl)) {
+                    ScheduleClock(label: L10n.Schedule.messages) { openSchedule(picker: false) }
+                }
                 sendSlot
             }
             .onReceive(meter) { _ in
@@ -800,10 +811,49 @@ struct MessageComposer: View {
         .accessibilityIdentifier("emoji-toggle")
     }
 
+    private var canSchedule: Bool {
+        onSchedule != nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && attachment == nil && mediaItems.isEmpty && fileItems.isEmpty && live == nil && voice == nil
+    }
+
+    private var wideScheduleControl: Bool {
+        #if os(macOS)
+        true
+        #else
+        horizontalSizeClass == .regular
+        #endif
+    }
+
+    private var hasScheduled: Bool {
+        guard let id = voiceChat?.id else { return false }
+        let items = model.guest.isLive ? model.guest.live?.scheduledMessages ?? [] : model.demoScheduledItems
+        return items.contains { $0.chatId == id && $0.status != .sent }
+    }
+
+    private func openSchedule(picker: Bool) {
+        guard let id = voiceChat?.id, onSchedule != nil else { return }
+        let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let mentions = draftMentions
+        let preview = richLink?.url == draftLink ? richLink?.preview : nil
+        scheduleHint = false
+        focused = false
+        let create: ((Date) async throws -> Void)? = canSchedule ? { date in
+            try await onSchedule?(body, date, preview, mentions)
+            if draft.trimmingCharacters(in: .whitespacesAndNewlines) == body {
+                draft = ""
+                chosenMentions = []
+                clearLinkPreview()
+            }
+        } : nil
+        model.schedulePanel = SchedulePresentation(chat: id, startsWithPicker: picker, create: create)
+    }
+
     private var sendSlot: some View {
         ZStack(alignment: .trailing) {
             if hasContent {
-                Button(action: submit) {
+                Button(action: {
+                    if holdScheduled { holdScheduled = false } else { submit() }
+                }) {
                     Text(L10n.Common.send)
                         .font(.lexend(12.8, .bold))
                         .foregroundStyle(theme.inverse)
@@ -812,6 +862,15 @@ struct MessageComposer: View {
                         .background(Capsule().fill(theme.accent))
                 }
                 .buttonStyle(.pressable)
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                    guard canSchedule else { return }
+                    holdScheduled = true
+                    openSchedule(picker: true)
+                })
+                .accessibilityAction(named: Text(L10n.Schedule.newMessage)) {
+                    if canSchedule { openSchedule(picker: true) }
+                }
+                .onChange(of: model.schedulePanel?.id) { _, id in if id == nil { holdScheduled = false } }
                 .accessibilityLabel(L10n.Common.send)
                 .accessibilityIdentifier("send-message")
                 .transition(sendTransition)
@@ -820,6 +879,30 @@ struct MessageComposer: View {
         .frame(width: hasContent ? 64 : 0, alignment: .trailing)
         .padding(.leading, hasContent ? 0 : -7.2)
         .animation(reduced ? nil : Self.slot, value: hasContent)
+        .overlay(alignment: .topTrailing) {
+            if canSchedule && scheduleHint && model.schedulePanel == nil {
+                Button { scheduleHint = false } label: {
+                    Text(L10n.Schedule.holdHint)
+                        .font(.lexend(13))
+                        .multilineTextAlignment(.leading)
+                        .padding(9)
+                        .frame(width: 208, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(theme.surface))
+                        .shadow(color: theme.shadow, radius: 5, x: 0, y: 3)
+                }
+                .buttonStyle(.pressableFlat)
+                .alignmentGuide(.top) { $0[.bottom] + 4 }
+                .accessibilityIdentifier("schedule-hold-hint")
+            }
+        }
+        .task(id: canSchedule) {
+            guard canSchedule, !scheduleHintSeen else { return }
+            do { try await Task.sleep(for: .seconds(Double.random(in: 8...38))) } catch { return }
+            guard !Task.isCancelled, model.schedulePanel == nil else { return }
+            scheduleHintSeen = true
+            scheduleHint = true
+        }
+
     }
 
     private var sendTransition: AnyTransition {

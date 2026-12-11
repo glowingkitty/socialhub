@@ -170,6 +170,12 @@ struct AppShell: View {
             ZStack(alignment: .topLeading) {
                 theme.page.ignoresSafeArea()
 
+                if let schedule = model.schedulePanel {
+                    SchedulePanel(presentation: schedule, close: { model.schedulePanel = nil })
+                        .id(schedule.id)
+                        .zIndex(34)
+                }
+
                 if addContactSplit {
                     HStack(alignment: .top, spacing: 0) {
                         sectionHost(width: Self.listColumn, wide: true, paneOpen: true, showing: .people)
