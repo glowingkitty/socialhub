@@ -226,11 +226,13 @@ go on meanwhile.
 - **Only public drafts.** The server sees public media anyway; the manifest (with its key) is
   sent for this check only while the audience is Everyone. A Met or close-friends draft is never
   checked; switching to them drops the label, switching to Everyone starts the check then.
-- **Checked once.** The server keeps only the verdict per media object (`media_ai_checks`:
-  object, owner, the objects it looked at, score, label, calls), never the media or the key, and
-  the row goes with the object (unattached uploads expire after a day as before). Posting reuses
-  the verdict when the post's manifest has exactly the same objects, so nothing is checked or
-  paid for twice; media without an upload-time verdict are checked at Post as before.
+- The upload also starts the independent explicit-content check. A short-lived, account-scoped
+  verdict is keyed to the exact renditions and safety policy. Posting reuses verifiable matches,
+  including when the same rendition was uploaded as a different object. For the beta Jev check,
+  a match covers the same image set in the same order. The final contextual guidelines check and
+  the required CSAM matching still run at publication.
+- AI-label scores are kept with the media object and its variant IDs. Unattached uploads and their
+  rows expire together. The server discards the disclosed keys and rendered bytes after the check.
 - **Owner only, rate limited:** the caller must own every object (uploaded, post media);
   20/min, 200/h, 600/day per account (`ai_check_rate_limited`).
 - **Failures show nothing.** A provider error or a check slower than 30 s leaves the tile as it

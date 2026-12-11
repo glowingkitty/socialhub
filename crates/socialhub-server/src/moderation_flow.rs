@@ -421,13 +421,13 @@ pub async fn moderate_post_nudged(
     id: &str,
     nudge: bool,
 ) -> Result<(String, Value)> {
-    let row: Option<(String, Value, bool, String, String)> = sqlx::query_as(
-        "SELECT status,payload,parent_id IS NOT NULL,kind,visibility FROM posts WHERE id=$1",
+    let row: Option<(String, Value, bool, String, String, String)> = sqlx::query_as(
+        "SELECT status,payload,parent_id IS NOT NULL,kind,visibility,author_id FROM posts WHERE id=$1",
     )
     .bind(id)
     .fetch_optional(&state.pool)
     .await?;
-    let Some((status, stored_payload, comment, kind, visibility)) = row else {
+    let Some((status, stored_payload, comment, kind, visibility, author)) = row else {
         return Err(crate::error::ApiError::unavailable());
     };
     // Public comments have their own, stricter spam rules (no self-promotion).
@@ -493,10 +493,6 @@ pub async fn moderate_post_nudged(
         let outcome =
             crate::csam::check_public_media(state, &payload["media"], c.images.clone()).await;
         if outcome.matched {
-            let author: String = sqlx::query_scalar("SELECT author_id FROM posts WHERE id=$1")
-                .bind(id)
-                .fetch_one(&state.pool)
-                .await?;
             crate::csam::handle_match(
                 state,
                 &crate::csam::Subject {
@@ -552,19 +548,27 @@ pub async fn moderate_post_nudged(
         Ok(v) if v.outcome != Outcome::Block => {
             // In beta Jev owns both safety decisions, independently of the AI label.
             let beta_explicit = if beta {
-                match jev_beta_safety(state, &ai_items).await {
+                match jev_beta_safety(state, &author, &ai_items).await {
                     Some(explicit) => explicit,
                     None => return still_pending(state, id, "beta_jev_unavailable").await,
                 }
             } else {
                 false
             };
-            let pass = media_pass_of(state, &payload["media"], &ai_items, &declared, beta).await;
+            let pass = media_pass_of(
+                state,
+                &author,
+                &payload["media"],
+                &ai_items,
+                &declared,
+                beta,
+            )
+            .await;
             let explicit_by = if beta {
                 beta_explicit.then_some("jev")
             } else if pass.explicit {
                 Some("sightengine")
-            } else if pass.deferred.is_some() && !ai_items.is_empty() {
+            } else if pass.nudity_missing {
                 match jev_explicit(state, &ai_items).await {
                     Some(explicit) => explicit.then_some("jev"),
                     None => {
@@ -890,6 +894,52 @@ async fn cached_ai(state: &AppState, m: &Value) -> Option<(f64, bool)> {
     .flatten()
 }
 
+// These are independent checks of the exact renditions sent to the provider.
+// The final text+media decision and the CSAM pass still run at publish time.
+const SAFETY_CACHE_TTL: u64 = 86_400;
+const SAFETY_CACHE_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(250);
+
+fn safety_cache_key(owner: &str, policy: &Value, images: &[Image]) -> String {
+    let inputs: Vec<_> = images
+        .iter()
+        .map(|image| json!([image.mime, crate::security::hash(&image.bytes)]))
+        .collect();
+    let digest = crate::security::digest(&json!([owner, policy, inputs]));
+    let keyed = crate::security::keyed("public-media-safety-v1", &digest);
+    format!("mh:public-media-safety:{keyed}")
+}
+
+async fn cached_explicit(state: &AppState, key: &str) -> Option<bool> {
+    use redis::AsyncCommands;
+    tokio::time::timeout(SAFETY_CACHE_TIMEOUT, async {
+        let mut connection = state.cache.get_multiplexed_async_connection().await?;
+        connection.get::<_, Option<bool>>(key).await
+    })
+    .await
+    .ok()?
+    .ok()?
+}
+
+async fn remember_explicit(state: &AppState, key: &str, explicit: bool) {
+    use redis::AsyncCommands;
+    let _ = tokio::time::timeout(SAFETY_CACHE_TIMEOUT, async {
+        let mut connection = state.cache.get_multiplexed_async_connection().await?;
+        connection
+            .set_ex::<_, _, ()>(key, explicit, SAFETY_CACHE_TTL)
+            .await
+    })
+    .await;
+}
+
+fn sightengine_safety_policy(s: &crate::ai_detect::AiDetectionSettings) -> Value {
+    json!([
+        s.provider,
+        s.url,
+        "nudity-2.1",
+        crate::ai_detect::EXPLICIT_AT
+    ])
+}
+
 /// What the Sightengine pass over a post's media found.
 #[derive(Default)]
 struct MediaPass {
@@ -897,6 +947,7 @@ struct MediaPass {
     labels: Value,
     calls: u32,
     explicit: bool,
+    nudity_missing: bool,
     /// Sightengine could not answer: its problem, and the items whose AI check is queued.
     deferred: Option<(String, Vec<usize>)>,
 }
@@ -907,6 +958,7 @@ struct MediaPass {
 /// device). Stops at the first failure, and is skipped while Sightengine is paused after one.
 async fn media_pass_of(
     state: &AppState,
+    owner: &str,
     media: &Value,
     items: &[(usize, Vec<Image>)],
     declared: &[usize],
@@ -932,42 +984,61 @@ async fn media_pass_of(
             fresh.push(*index);
         }
     }
-    let (mut calls, mut explicit) = (0, false);
+    let (mut calls, mut explicit, mut nudity_missing) = (0, false, false);
+    let mut asked = false;
+    let mut unanswered = false;
+    let policy = sightengine_safety_policy(s);
     let mut failure = crate::provider_health::paused(state, "sightengine")
         .await
         .map(|p| crate::ai_detect::paused_failure(&p));
-    if failure.is_none() {
-        'items: for (index, images) in items {
-            let label = fresh.contains(index);
-            let models = match (ai_only, label) {
-                (true, false) => continue,
-                (true, true) => "genai",
-                (false, true) => "nudity-2.1,genai",
-                (false, false) => "nudity-2.1",
+    for (index, images) in items {
+        let label = fresh.contains(index);
+        let mut best: Option<f64> = None;
+        for image in images {
+            let key =
+                (!ai_only).then(|| safety_cache_key(owner, &policy, std::slice::from_ref(image)));
+            let cached = match &key {
+                Some(key) => cached_explicit(state, key).await,
+                None => None,
             };
-            let mut best: Option<f64> = None;
-            for image in images {
-                // `ai_detection_calls` counts AI checks (genai); nudity rides along anyway.
-                calls += u32::from(label);
-                match crate::ai_detect::analyze_checked(s, image, models).await {
-                    Ok(a) => {
-                        explicit |= a.explicit >= crate::ai_detect::EXPLICIT_AT;
-                        best = Some(best.map_or(a.ai_generated, |b| b.max(a.ai_generated)));
+            explicit |= cached == Some(true);
+            let models = match (!ai_only && cached.is_none(), label) {
+                (false, false) => continue,
+                (false, true) => "genai",
+                (true, true) => "nudity-2.1,genai",
+                (true, false) => "nudity-2.1",
+            };
+            if failure.is_some() {
+                unanswered = true;
+                nudity_missing |= !ai_only && cached.is_none();
+                continue;
+            }
+            // `ai_detection_calls` counts AI checks; nudity uses the same request.
+            asked = true;
+            calls += u32::from(label);
+            match crate::ai_detect::analyze_checked(s, image, models).await {
+                Ok(a) => {
+                    if let Some(key) = key.filter(|_| cached.is_none()) {
+                        let found = a.explicit >= crate::ai_detect::EXPLICIT_AT;
+                        explicit |= found;
+                        remember_explicit(state, &key, found).await;
                     }
-                    Err(f) => {
-                        failure = Some(f);
-                        break 'items;
-                    }
+                    best = Some(best.map_or(a.ai_generated, |b| b.max(a.ai_generated)));
+                }
+                Err(f) => {
+                    failure = Some(f);
+                    unanswered = true;
+                    nudity_missing |= !ai_only && cached.is_none();
                 }
             }
-            if let (true, Some(p)) = (label, best) {
-                labels.push(json!({"index":index,"ai_generated":(p * 1000.0).round() / 1000.0,"ai":p >= s.threshold}));
-                fresh.retain(|i| i != index);
-            }
+        }
+        if let (true, Some(p)) = (label && failure.is_none(), best) {
+            labels.push(json!({"index":index,"ai_generated":(p * 1000.0).round() / 1000.0,"ai":p >= s.threshold}));
+            fresh.retain(|i| i != index);
         }
     }
     labels.sort_by_key(|l| l["index"].as_u64().unwrap_or(0));
-    let deferred = match failure {
+    let deferred = match failure.filter(|_| unanswered) {
         Some(f) => {
             if f.asked() {
                 crate::provider_health::failed(state, "sightengine", f.problem(), &f.detail())
@@ -976,7 +1047,7 @@ async fn media_pass_of(
             Some((f.problem().to_owned(), fresh))
         }
         None => {
-            if items.iter().any(|(_, i)| !i.is_empty()) {
+            if asked {
                 crate::provider_health::worked(state, "sightengine").await;
             }
             None
@@ -986,22 +1057,47 @@ async fn media_pass_of(
         labels: json!(labels),
         calls,
         explicit,
+        nudity_missing,
         deferred,
     }
 }
 
 /// In the beta path a missing safety answer must hold the post, even if AI detection works.
-async fn jev_beta_safety(state: &AppState, items: &[(usize, Vec<Image>)]) -> Option<bool> {
+async fn jev_beta_safety(
+    state: &AppState,
+    owner: &str,
+    items: &[(usize, Vec<Image>)],
+) -> Option<bool> {
     let images: Vec<Image> = items.iter().flat_map(|(_, i)| i.clone()).collect();
+    let s = &state.settings.moderation;
+    let policy = json!([
+        "jev-beta-explicit",
+        s.provider,
+        s.typesafe_url,
+        s.typesafe_model,
+        s.openrouter_url,
+        s.openrouter_model,
+        s.images,
+        s.block_at,
+        s.review_at,
+        crate::ai_detect::EXPLICIT_AT
+    ]);
+    let key = safety_cache_key(owner, &policy, &images);
+    if let Some(explicit) = cached_explicit(state, &key).await {
+        return Some(explicit);
+    }
     let v = check(state, "public_media", "", images).await.ok()?;
-    if v.outcome == Outcome::Block && v.category == "sexual" {
-        return Some(true);
-    }
-    let photo = v.photo?;
-    if photo.explicit >= crate::ai_detect::EXPLICIT_AT {
-        return Some(true);
-    }
-    (v.outcome == Outcome::Allow).then_some(false)
+    let explicit = if v.outcome == Outcome::Block && v.category == "sexual" {
+        true
+    } else {
+        let score = v.photo?.explicit;
+        if score < crate::ai_detect::EXPLICIT_AT && v.outcome != Outcome::Allow {
+            return None;
+        }
+        score >= crate::ai_detect::EXPLICIT_AT
+    };
+    remember_explicit(state, &key, explicit).await;
+    Some(explicit)
 }
 
 /// Jev's reading of a post's pictures for explicit nudity, when Sightengine can't answer (the
@@ -1160,20 +1256,9 @@ pub(crate) async fn recheck_nudity(
 /// answer: the composer shows nothing, and posting checks again.
 pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<Option<Value>> {
     let s = &state.settings.ai_detection;
-    if s.provider == "none" {
+    let beta = state.settings.beta_media_exception();
+    if s.provider == "none" && !beta {
         return Ok(Some(json!({"ai":false,"checked":false})));
-    }
-    if let Some((score, ai)) = cached_ai(state, m).await {
-        return Ok(Some(
-            json!({"ai":ai,"ai_generated":(score * 1000.0).round() / 1000.0,"cached":true}),
-        ));
-    }
-    // Sightengine failed moments ago: show nothing now; posting queues the check.
-    if crate::provider_health::paused(state, "sightengine")
-        .await
-        .is_some()
-    {
-        return Ok(None);
     }
     let Some(collected) = collect(state, &json!([m])).await else {
         return Ok(None);
@@ -1181,19 +1266,28 @@ pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<O
     if collected.mismatch {
         return Err(crate::error::ApiError::invalid("media_variants_mismatch"));
     }
-    let declared = !collected.declared.is_empty();
-    let images = collected
-        .ai
-        .into_iter()
-        .next()
-        .map(|(_, i)| i)
-        .unwrap_or_default();
-    let (labels, calls) = if declared {
-        (json!([{"index":0,"ai_generated":1.0,"ai":true}]), 0)
-    } else {
-        crate::ai_detect::labels(s, &[(0, images)]).await
-    };
-    let Some(label) = labels.as_array().and_then(|l| l.first()).cloned() else {
+    if beta {
+        let _ = jev_beta_safety(state, owner, &collected.ai).await;
+    }
+    if s.provider == "none" {
+        return Ok(Some(json!({"ai":false,"checked":false})));
+    }
+    let known_ai = cached_ai(state, m).await;
+    let pass = media_pass_of(
+        state,
+        owner,
+        &json!([m]),
+        &collected.ai,
+        &collected.declared,
+        beta,
+    )
+    .await;
+    if let Some((score, ai)) = known_ai {
+        return Ok(Some(
+            json!({"ai":ai,"ai_generated":(score * 1000.0).round() / 1000.0,"cached":true}),
+        ));
+    }
+    let Some(label) = pass.labels.as_array().and_then(|labels| labels.first()) else {
         return Ok(None);
     };
     let score = label["ai_generated"].as_f64().unwrap_or(0.0);
@@ -1207,7 +1301,7 @@ pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<O
     .bind(ai_fingerprint(m))
     .bind(score)
     .bind(ai)
-    .bind(calls as i32)
+    .bind(pass.calls as i32)
     .execute(&state.pool)
     .await?;
     Ok(Some(
