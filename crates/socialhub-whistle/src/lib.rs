@@ -47,7 +47,7 @@ mod web {
             ))
         }
 
-        /// 16 kHz mono samples → `{"text","language"}` JSON. `language`: a BCP 47 hint.
+        /// 16 kHz mono samples → `{"text","language","words"}` JSON. `language`: a BCP 47 hint.
         pub fn transcribe(
             &self,
             samples: &[f32],
@@ -55,6 +55,7 @@ mod web {
         ) -> Result<String, JsError> {
             let options = Options {
                 language: super::language_hint(language.as_deref()),
+                word_timestamps: true,
                 ..Default::default()
             };
             let t = self
@@ -63,10 +64,12 @@ mod web {
                 .map_err(|e| JsError::new(&e.to_string()))?;
             let text = super::tidy(&t.text, 60_000);
             let language = t.language.unwrap_or_default();
+            let words = t.words.iter().map(|word| {
+                format!(r#"{{"word":{},"start":{},"end":{}}}"#, json_string(&word.word), word.start, word.end)
+            }).collect::<Vec<_>>().join(",");
             Ok(format!(
-                "{{\"text\":{},\"language\":{}}}",
-                json_string(&text),
-                json_string(&language)
+                r#"{{"text":{},"language":{},"words":[{}]}}"#,
+                json_string(&text), json_string(&language), words,
             ))
         }
     }

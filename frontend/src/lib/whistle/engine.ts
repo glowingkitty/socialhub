@@ -6,8 +6,9 @@
  */
 import { MODEL_CACHE } from "./model";
 
-export interface RoughTranscript { text: string; language?: string }
-type Reply = { id: number; type: "progress"; share: number } | { id: number; type: "done"; text: string; language?: string } | { id: number; type: "error"; error: string };
+export interface TranscriptWord { word: string; start: number; end: number }
+export interface RoughTranscript { text: string; language?: string; words?: TranscriptWord[] }
+type Reply = { id: number; type: "progress"; share: number } | ({ id: number; type: "done" } & RoughTranscript) | { id: number; type: "error"; error: string };
 
 let worker: Worker | null = null;
 let next = 1;
@@ -21,7 +22,7 @@ function start() {
     if (!job) return;
     if (data.type === "progress") return job.progress(data.share);
     waiting.delete(data.id);
-    if (data.type === "done") job.resolve({ text: data.text, language: data.language });
+    if (data.type === "done") job.resolve({ text: data.text, language: data.language, words: data.words });
     else job.reject(new Error(data.error));
   };
   worker.onerror = () => {

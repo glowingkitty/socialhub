@@ -4,7 +4,7 @@ declare module "socialhub-whistle-wasm" {
   export default function init(options?: { module_or_path?: string | URL }): Promise<unknown>;
   export class Transcriber {
     constructor(model: Uint8Array);
-    /** 16 kHz mono samples → `{"text","language"}`. */
+    /** 16 kHz mono samples → `{"text","language","words"}`. */
     transcribe(samples: Float32Array, language?: string): string;
     free(): void;
   }

@@ -20,4 +20,9 @@ export default async (page, { caption, checkpoint }) => {
   caption("The rough transcript, marked; the app replaces it with its own");
   await page.waitForTimeout(1500);
   await checkpoint("rough");
+  await page.getByRole("button", { name: "Play voice message" }).click();
+  const spoken = page.getByLabel("Transcript").locator("mark");
+  await spoken.waitFor();
+  caption("The highlighted word follows the playback position.");
+  await checkpoint("spoken-word");
 };
