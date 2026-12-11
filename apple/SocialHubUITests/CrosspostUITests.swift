@@ -34,6 +34,27 @@ final class CrosspostUITests: SocialHubUITestCase {
     }
 
 
+    func testAudienceCanSelectAChannelFromTheSecondAccount() {
+        let app = preview("crosspostMultiAccount")
+        let studio = element(app, "crosspost-channel-ch_studio")
+        expect(app, "crosspost-channel-ch_studio")
+        XCTAssertTrue(studio.label.contains("Buffer key ending 3c2b"))
+        XCTAssertEqual(element(app, "crosspost-channel-ch_mastodon").value as? String, "On")
+        XCTAssertEqual(studio.value as? String, "Off")
+        snapshot(app, "\(device)-light-buffer-multi-audience")
+        studio.tap()
+        XCTAssertEqual(studio.value as? String, "On")
+    }
+
+    func testSettingsShowsTwoBufferConnections() {
+        let app = launch(section: "posts", extra: ["-SHBufferAccounts"])
+        app.buttons["open-menu"].tap()
+        openSettingsGroup(app, "connected")
+        expect(app, "buffer-add-account")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "buffer-connected").count, 2)
+        snapshot(app, "\(device)-light-buffer-multi-account")
+    }
+
     func testPickerShowsWhatEachPlatformWouldRefuse() {
         let app = preview("crosspostPicker")
         expect(app, "crosspost-picker")

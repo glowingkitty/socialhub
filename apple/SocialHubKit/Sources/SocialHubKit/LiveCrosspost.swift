@@ -18,8 +18,8 @@ extension LiveSession {
     }
 
     /// Reads the channels again (after connecting one in Buffer).
-    public func refreshBuffer() async throws -> BufferConnection {
-        BufferConnection(try await call("buffer_refresh"))
+    public func refreshBuffer(accountId: String? = nil) async throws -> BufferConnection {
+        BufferConnection(try await call("buffer_refresh", accountId.map { ["id": .string($0)] } ?? [:]))
     }
 
     /// The default channels and/or "post now" or "add to queue" (remembered for every device).
@@ -31,8 +31,8 @@ extension LiveSession {
     }
 
     /// Removes the key from the settings (all devices).
-    public func disconnectBuffer() async throws -> BufferConnection {
-        BufferConnection(try await call("buffer_disconnect"))
+    public func disconnectBuffer(accountId: String? = nil) async throws -> BufferConnection {
+        BufferConnection(try await call("buffer_disconnect", accountId.map { ["id": .string($0)] } ?? [:]))
     }
 
     /// What each chosen channel would refuse. `media`: "image" or "video" per attachment.

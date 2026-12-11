@@ -934,6 +934,14 @@ final class PostComposerModel {
     }
 
     /// The previews' Buffer connection (web crosspost-preview.ts `previewConnected`, example.org names).
+    static var previewMultiAccountBuffer: BufferConnection {
+        var buffer = previewBuffer(defaults: ["ch_mastodon", "ch_bluesky"])
+        buffer.accounts = [BufferAccount(id: "original", keyHint: "7f3a"), BufferAccount(id: "studio", keyHint: "3c2b")]
+        for index in buffer.channels.indices { buffer.channels[index].accountHint = "7f3a" }
+        buffer.channels.append(BufferChannel(id: "ch_studio", service: "mastodon", name: "Ada’s studio", accountHint: "3c2b"))
+        return buffer
+    }
+
     static func previewBuffer(defaults: [String]) -> BufferConnection {
         BufferConnection(connected: true, keyHint: "7f3a", channels: [
             BufferChannel(id: "ch_mastodon", service: "mastodon", name: "Ada on Mastodon", handle: "ada@example.social"),
@@ -1130,6 +1138,12 @@ final class PostComposerModel {
                     ? [0x2f6f8f, 0xe0a23a, 0x5a8f52, 0xc45a3c] : [0x7b5ea7, 0xf2c14e, 0x3d9970, 0xe4572e], files: files)
             }
             if !compact { picker = .audience }
+        case "crosspostMultiAccount":
+            text = "Lovely morning at the market."
+            audience = "public"
+            previewPublic = true
+            previewBuffer = Self.previewMultiAccountBuffer
+            picker = .audience
         case "crosspostPublic":
             text = "Lovely morning at the market."
             audience = "public"

@@ -106,8 +106,8 @@ struct ChannelCheckRow: View {
                 ServiceBadge(service: channel.service)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(channel.displayName).font(.lexend(14.4)).foregroundStyle(theme.ink).lineLimit(1)
-                    Text(detail ?? Crosspost.serviceName(channel.service)).font(.lexend(12)).foregroundStyle(theme.muted)
-                        .lineLimit(1)
+                    Text(detail ?? Crosspost.channelNetwork(channel)).font(.lexend(12)).foregroundStyle(theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
@@ -116,7 +116,7 @@ struct ChannelCheckRow: View {
         }
         .buttonStyle(.pressableFlat)
         .disabled(disabled)
-        .accessibilityLabel("\(channel.displayName), \(detail ?? Crosspost.serviceName(channel.service))")
+        .accessibilityLabel("\(channel.displayName), \(detail ?? Crosspost.channelNetwork(channel))")
         .accessibilityValue(on ? "On" : "Off")
         .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
         .accessibilityIdentifier(identifier)
