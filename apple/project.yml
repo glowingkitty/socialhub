@@ -31,6 +31,8 @@ configs:
 packages:
   SocialHubKit:
     path: SocialHubKit
+  ONNXRuntime:
+    path: Vendor/onnxruntime-spm
   # Animated (TGS / Lottie) stickers, docs/specs/stickers.md. lottie-spm is Airbnb's binary
   # distribution of lottie-ios; Apache-2.0 (docs/reports/licence-agpl.md). Pinned exactly.
   Lottie:
@@ -105,6 +107,8 @@ targets:
         product: Face
       - package: DesertAntCore
         product: Moderator
+      - package: ONNXRuntime
+        product: onnxruntime
       - package: WhisperKit
         product: WhisperKit
       - package: LiveKitWebRTC
@@ -333,6 +337,8 @@ targets:
         product: Face
       - package: DesertAntCore
         product: Moderator
+      - package: ONNXRuntime
+        product: onnxruntime
       - package: WhisperKit
         product: WhisperKit
       - package: LiveKitWebRTC

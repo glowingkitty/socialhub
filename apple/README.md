@@ -211,6 +211,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `PhotoConfirmationUITests` exercises the question and captures these three states.
   A signed supported build is required to exercise Apple's App Attest grant. Simulator and older
   macOS builds show an unverified local check.
+- Native read aloud. `ReadAloudTests` covers the unread boundary, expired text and long messages.
+  `ReadAloudUITests.testSpeakMessagePromptsForTheOptionalModel` covers the consent screen.
+  The native-only speaker and model storage controls have no web counterpart by owner decision.
+
 - Native voice summaries (11 Dec 2026). `VoiceSummaryTests` covers eligibility, Unicode chunking
   and bullet limits. `TranscriptionUITests/testLongVoiceSummarySitsAboveTheTranscript` uses a
   synthetic transcript and deterministic bullets for the layout and captures

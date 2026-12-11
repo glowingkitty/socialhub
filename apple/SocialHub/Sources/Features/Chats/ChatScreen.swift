@@ -21,6 +21,7 @@ import UIKit
 struct ChatScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.inContextPane) private var inPane
     @Environment(\.scrollChrome) private var chrome
@@ -41,6 +42,7 @@ struct ChatScreen: View {
     @State private var pinIndex = 0
     @State private var jumpId: String?
     @State private var jumpCount = 0
+    private let readAloud = ReadAloudPlayer.shared
 
     private var focusedMessage: String? {
         if case .actions(let id)? = controls { return id }
@@ -83,6 +85,7 @@ struct ChatScreen: View {
                     .transition(.opacity.combined(with: .scale(scale: reduced ? 1 : 0.96)))
                     .zIndex(3)
             }
+            if readAloud.confirmation, readAloud.requestingChat == conversationId { ReadAloudDownloadDialog().zIndex(4) }
             if groupInfoOpen {
                 GroupInfoView(conversationId: conversationId, close: { animate(reduced, Motion.small(reduced:)) { groupInfoOpen = false } })
                     .transition(.opacity)
@@ -90,6 +93,27 @@ struct ChatScreen: View {
             }
         }
         .animation(Motion.small(reduced: reduced), value: controls)
+    }
+
+    @ViewBuilder private func readNewMessages(_ chat: Conversation) -> some View {
+        let ids = (model.readAloudUnread[chat.id] ?? []).filter { id in
+            chat.messages.first(where: { $0.id == id }).flatMap { ReadAloud.text($0) } != nil
+        }
+        let speaking = readAloud.currentChat == chat.id
+        if readAloud.requestingChat == chat.id, case .downloading(let progress) = readAloud.state {
+            ProgressView(value: progress) { Text("Downloading speech model…") }
+                .padding(.horizontal, 12)
+        } else if !ids.isEmpty || speaking {
+            HStack {
+                Spacer()
+                ProfileButton(title: speaking ? "Stop speaking" : "Read new messages", kind: .outline,
+                              identifier: "read-aloud-new") {
+                    if speaking { readAloud.stop() }
+                    else { model.speak(ids, in: chat.id) }
+                }
+            }
+            .padding(.horizontal, 12)
+        }
     }
 
     private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil) -> some View {
@@ -125,7 +149,11 @@ struct ChatScreen: View {
                         .blur(radius: focusedMessage == nil ? 0 : 7)
                         // The locked call button's hint hangs below the header, over the messages.
                         .zIndex(1)
-                    if let selection { selectionBar(chat, selection) }
+                    if let selection {
+                        selectionBar(chat, selection)
+                    } else if chat.request == nil {
+                        readNewMessages(chat)
+                    }
                     pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
                     ChatMessageLog(conversation: chat, width: proxy.size.width,
                                    openMedia: openMedia,
@@ -199,8 +227,13 @@ struct ChatScreen: View {
             // The `message` moment for notification permission (docs/specs/notification-permission.md).
             askOnOpen()
         }
-        .onChange(of: conversationId) { _, _ in askOnOpen() }
+        .onChange(of: conversationId) { previous, _ in
+            readAloud.leave(previous)
+            askOnOpen()
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { readAloud.leave(conversationId) } }
         .onDisappear {
+            readAloud.leave(conversationId)
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
         }
         .postViewerPresentation(item: $viewer, onDismiss: closeViewer) { target in
@@ -1027,6 +1060,11 @@ struct MessageBubble: View {
     var onAuthor: (() -> Void)? = nil
     /// A mentioned space or event opens its page (docs/specs/chat-mentions.md).
     var onMention: ((ChatMention) -> Void)? = nil
+    private var canSpeak: Bool { chat?.request == nil && chat != nil && ReadAloud.text(message) != nil }
+    private var speaking: Bool {
+        ReadAloudPlayer.shared.currentChat == chat?.id && ReadAloudPlayer.shared.currentMessage == message.id
+    }
+
     private static let authorLight: [UInt32] = [0x9a4233, 0x126568, 0x855116, 0x6352a0, 0x346e42, 0x2f5d91, 0x9c3d66, 0x75501d]
     private static let authorDark: [UInt32] = [0xffa28f, 0x77d6d4, 0xffc776, 0xc0aeff, 0x95d8a2, 0x9fc9ff, 0xf8a5cc, 0xeac395]
 
@@ -1051,7 +1089,7 @@ struct MessageBubble: View {
         })
         // Keep links and media controls independently reachable.
         .accessibilityElement(children: message.sticker == nil && linkAddress == nil && message.callTranscript == nil
-                              && onAuthor == nil && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
+                              && onAuthor == nil && !canSpeak && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
@@ -1161,6 +1199,20 @@ struct MessageBubble: View {
                     // Disappearing messages (docs/specs/disappearing-messages.md): the timer glyph.
                     if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
                     Text(ChatMessages.editLabel(message))
+                    if canSpeak, let chat {
+                        Button {
+                            if speaking { ReadAloudPlayer.shared.stop() }
+                            else { model.speak([message.id], in: chat.id) }
+                        } label: {
+                            Image(systemName: speaking ? "stop.fill" : "speaker.wave.2")
+                                .font(.system(size: 12, weight: .semibold))
+                                .frame(width: 30, height: 28)
+                                .background(theme.ink.opacity(0.08), in: Capsule())
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(speaking ? "Stop speaking" : "Speak message")
+                        .accessibilityIdentifier("read-aloud-message")
+                    }
                 }
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.muted)
