@@ -204,9 +204,9 @@ test('profile Events lists joined events and excludes nearby catalog events', as
   await expect(events.getByText('Neurodivergent Crafting Night', { exact: true })).toHaveCount(0);
 });
 
-for (const [kind, id] of [['event', 'crafting'], ['space', 'xhain']] as const) {
+for (const [kind, id, section] of [['event', 'crafting', 'events'], ['space', 'xhain', 'spaces'], ['project', 'repair-library', 'profile']] as const) {
   test(`sharing someone else’s ${kind} offers recent chats and repost or quote`, async ({ page }) => {
-    await page.goto(`/?panel=${kind}%3A${id}#${kind}s`);
+    await page.goto(`/?panel=${kind}%3A${id}#${section}`);
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     const sharing = page.getByRole('dialog', { name: `Share ${kind}` });
     await expect(sharing.getByRole('button', { name: 'Friday Makers, group' })).toBeVisible();

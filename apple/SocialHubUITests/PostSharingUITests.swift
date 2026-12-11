@@ -348,6 +348,22 @@ final class PostSharingUITests: SocialHubUITestCase {
         waitFor(element(app, "post-dialog"))
     }
 
+    func testGatheringShareOffersTheSameChatAndPublishingChoices() {
+        let cases = [("event", "crafting", "events"), ("space", "xhain", "spaces"), ("project", "repair-library", "profile")]
+        for (kind, id, section) in cases {
+            let url = "https://socialhub-ui-demo.vercel.app/?panel=\(kind)%3A\(id)"
+            let app = launch(appearance: "light", section: section, extra: ["-SHOpenURL", url])
+            let share = app.buttons["share-\(kind)"]
+            reveal(app, share)
+            share.tap()
+            waitFor(app.buttons["post-share-recipient-makers"])
+            waitFor(app.buttons["share-repost"])
+            waitFor(app.buttons["share-quote"])
+            snapshot(app, "\(device)-light-share-\(kind)")
+            app.terminate()
+        }
+    }
+
     // MARK: The link viewer
 
     func testASharedLinkShowsThePostPlainlyAndAStoppedLinkSaysSo() {
