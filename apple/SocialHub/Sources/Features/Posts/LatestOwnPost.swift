@@ -38,8 +38,11 @@ struct LatestOwnRow: View {
 
     var body: some View {
         let visibleText = SharedPostLink.gatheringReferences(in: post.text).text
-        var excerpt = post
-        excerpt.text = visibleText
+        let excerpt = {
+            var copy = post
+            copy.text = visibleText
+            return copy
+        }()
         let media = LatestOwnPosts.hasMedia(post)
         let author = model.person(post.authorId)
         // Two tap targets side by side, together covering the row (web LatestOwnPost.tsx, owner
