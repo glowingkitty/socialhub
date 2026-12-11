@@ -70,6 +70,7 @@ RUN corepack pnpm install --frozen-lockfile
 COPY frontend/index.html frontend/vite.config.ts ./
 COPY frontend/static/ static/
 COPY frontend/src/ src/
+COPY catalog/congress-40c3.json /src/catalog/
 COPY --from=rust-build /src/frontend/src/lib/backend/generated/ ./src/lib/backend/generated/
 COPY --from=rust-build /src/frontend/src/lib/signal-import/generated/ ./src/lib/signal-import/generated/
 # Profile verification: the face-match WASM and the SHA-256 pinned models, served from this origin.
