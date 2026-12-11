@@ -789,8 +789,7 @@ export default function AppShell({
             </div>
           </div>
           {!signedIn && !panel && section === "people" ? (
-            <a className="sc-appshell beta-link" href="https://testflight.apple.com/join/fhNxjpA7"
-              >
+            <a className="sc-appshell beta-link" href="https://testflight.apple.com/join/fhNxjpA7">
               <strong>SocialHub Preview</strong><span>Try the iPhone beta</span>
             </a>
           ) : null}

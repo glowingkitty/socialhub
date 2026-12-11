@@ -125,7 +125,7 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
   }
 
   const connectionForm = (
-      <>
+    <>
         {provider === "buffer" ? <ol className="buffer-steps">
           <li>In Buffer, open <a href={BUFFER_KEY_URL} target="_blank" rel="noreferrer noopener">Settings → API</a> and create a new key.</li>
           <li>Give it the permissions for posts, assets (media) and account.</li>
@@ -161,7 +161,7 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
           <button type="button" className="button outline buffer-paste" disabled={!!busy} onClick={() => void pasteKey()}>Paste from clipboard</button>
           <button type="submit" className="button primary" disabled={!cleanKey(key) || (provider === "telegram" && !target.trim()) || !!busy}>{busy === "connect" ? "Checking…" : "Connect"}</button>
         </form>
-      </>
+    </>
   );
   const directActions = (
     <div className="buffer-actions">

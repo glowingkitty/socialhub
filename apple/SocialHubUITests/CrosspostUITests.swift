@@ -55,6 +55,37 @@ final class CrosspostUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-buffer-multi-account")
     }
 
+    func testManagedChannelsAppearInTheAudience() {
+        let app = preview("crosspostDirect")
+        let discord = element(app, "crosspost-channel-preview_discord")
+        let telegram = element(app, "crosspost-channel-preview_telegram")
+        waitFor(discord)
+        snapshot(app, "\(device)-light-crosspost-direct-audience")
+        discord.tap()
+        telegram.tap()
+        XCTAssertEqual(discord.value as? String, "On")
+        XCTAssertEqual(telegram.value as? String, "On")
+    }
+
+    func testManagedChannelsRequireImmediateDelivery() {
+        let app = preview("crosspostDirectQueue")
+        expect(app, "crosspost-channel-preview_discord")
+        XCTAssertFalse(element(app, "crosspost-channel-preview_discord").isEnabled)
+        XCTAssertFalse(element(app, "crosspost-channel-preview_telegram").isEnabled)
+    }
+
+    func testManagedConnectionsAppearInSettings() {
+        let app = launch(section: "posts", extra: ["-SHCrosspostDirect"])
+        app.buttons["open-menu"].tap()
+        openSettingsGroup(app, "connected")
+        expect(app, "crosspost-connect-discord")
+        expect(app, "crosspost-connect-telegram")
+        snapshot(app, "\(device)-light-crosspost-direct-settings")
+        element(app, "crosspost-connect-telegram").tap()
+        expect(app, "crosspost-telegram-channel")
+        XCTAssertFalse(element(app, "buffer-connect").isEnabled)
+    }
+
     func testPickerShowsWhatEachPlatformWouldRefuse() {
         let app = preview("crosspostPicker")
         expect(app, "crosspost-picker")

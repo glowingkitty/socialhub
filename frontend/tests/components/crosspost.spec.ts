@@ -15,12 +15,12 @@ test('Settings: a wrong key is explained, a right one shows the channels, defaul
   await expect(section.getByRole('link', { name: 'Settings → API' })).toHaveAttribute('href', 'https://publish.buffer.com/settings/api');
   const key = section.getByLabel('Buffer API key');
   await expect(key).toHaveAttribute('type', 'password');
-  await expect(section.getByRole('button', { name: 'Connect' })).toBeDisabled();
+  await expect(section.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled();
   await key.fill('bad-key-123456');
-  await section.getByRole('button', { name: 'Connect' }).click();
+  await section.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(section.getByRole('alert')).toHaveText('Buffer didn’t accept this API key. Check that you copied the whole key.');
   await key.fill('buf_synthetic_key_9b2c');
-  await section.getByRole('button', { name: 'Connect' }).click();
+  await section.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(section).toHaveAttribute('data-state', 'connected');
   // Only the last four characters are ever shown again.
   await expect(section.locator('[data-buffer-connected]')).toContainText('key ending 9b2c');
@@ -60,12 +60,12 @@ test('Settings: "Paste from clipboard" fills in the key, trimmed, and a wrong fo
   await paste.click();
   await expect(key).toHaveValue('buf_synthetic_key_9b2c');
   await expect(section.getByRole('alert')).toHaveCount(0);
-  await expect(section.getByRole('button', { name: 'Connect' })).toBeEnabled();
+  await expect(section.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
   // A whole sentence is not a key: said at once, nothing is sent.
   await setClipboard('my key is buf_synthetic_key_9b2c');
   await paste.click();
   await expect(section.getByRole('alert')).toContainText('has spaces or line breaks');
-  await section.getByRole('button', { name: 'Connect' }).click();
+  await section.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(section).toHaveAttribute('data-state', 'disconnected');
   // A browser that refuses: the reason, and the field is ready for a normal paste.
   await setClipboard(null);
@@ -77,7 +77,7 @@ test('Settings: "Paste from clipboard" fills in the key, trimmed, and a wrong fo
   await key.pressSequentially('buf_typed_key_1234');
   await expect(key).toBeFocused();
   await expect(key).toHaveValue('buf_typed_key_1234');
-  await section.getByRole('button', { name: 'Connect' }).click();
+  await section.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(section).toHaveAttribute('data-state', 'connected');
 });
 

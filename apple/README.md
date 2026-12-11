@@ -205,7 +205,7 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
-- Multi-account Buffer and Spotlight (11 Dec 2026). Added the Buffer account decoder and Spotlight route tests to the kit. Added the iOS settings and Buffer audience XCUITests, with named states `buffer-multi-account`, `buffer-multi-audience` and `spotlight-off`. Buffer reference images were captured from the matching web previews for iPhone, iPad and Mac sizes. The Foundation kit compiled on Linux. Simulator screenshots and Spotlight discovery, open and removal remain unverified.
+- Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). Added the Buffer account decoder and Spotlight route tests to the kit. Added the iOS settings and Buffer audience XCUITests, with named states `buffer-multi-account`, `buffer-multi-audience`, `crosspost-direct-settings`, `crosspost-direct-audience` and `spotlight-off`. Buffer reference images were captured from the matching web previews for iPhone, iPad and Mac sizes. The Foundation kit compiled on Linux. Simulator screenshots and Spotlight discovery, open and removal remain unverified.
 
 - `CongressScheduleTests` checks the Hamburg time conversion, unscheduled room handling and legacy place identity.
 - `CongressScheduleUITests` searches the schedule, opens a session and saves the named `congress-schedule` and `congress-session` screenshots.
@@ -3501,7 +3501,7 @@ UI cases are listed under "Written but unrun".
 
 ## Pending web changes
 
-- Multi-account Buffer and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
+- Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
 
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.

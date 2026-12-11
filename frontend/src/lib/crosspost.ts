@@ -233,10 +233,10 @@ export async function sendCrossposts(
     const channelsText = `${count} ${count === 1 ? "channel" : "channels"}`;
     const direct = result.crossposts.some((row) => isDirect(row.service));
     tell(waiting ? "Some channels are still waiting. See your post for the results." : failed
-      ? `Buffer: ${failed} of ${channelsText} failed. See your post to retry.`
+      ? `${direct ? "" : "Buffer: "}${failed} of ${channelsText} failed. See your post to retry.`
       : pending ? "Buffer is publishing your post. See your post for the result."
       : direct ? `Sent to ${channelsText}.` : mode === "queue" ? `Added to your Buffer queue for ${channelsText}.` : `Sent to Buffer for ${channelsText}.`);
   } catch (error) {
-    tell(bufferError(error, "Couldn’t send to Buffer. You can retry from your post."));
+    tell(bufferError(error, "Couldn’t cross-post. You can retry from your post."));
   }
 }

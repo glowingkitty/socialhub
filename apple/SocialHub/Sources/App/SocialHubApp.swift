@@ -209,6 +209,17 @@ struct RootView: View {
                     spotlightResult = nil
                 }
             }
+            .task(id: spotlightResult) {
+                guard let identifier = spotlightResult, let live = model.guest.live else { return }
+                await live.start()
+                guard !Task.isCancelled, live.isSignedIn, model.spotlightEnabled, !model.appLock.settings.enabled else { return }
+                model.restoreFeedCache()
+                if model.openSpotlightResult(identifier, snapshot: model.spotlightSnapshot) {
+                    spotlightResult = nil
+                    return
+                }
+                if await model.loadSpotlightDestination(identifier, live: live) { spotlightResult = nil }
+            }
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
                 guard model.spotlightEnabled, !model.appLock.settings.enabled,
                       let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }

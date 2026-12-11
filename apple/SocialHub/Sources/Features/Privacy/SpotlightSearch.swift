@@ -70,6 +70,12 @@ extension AppModel {
         }
         // Index only the app's current authorized records. Omit private contact fields,
         // addresses, attachments, chats, drafts and data loaded by a share link.
+        for entry in directory.people where !isBlocked(PublicDirectory.personId(entry, signedIn: true)) {
+            let id = PublicDirectory.personId(entry, signedIn: true)
+            if let person = directoryCard(id) {
+                add(SpotlightEntry(kind: .profile, id: id, title: person.name, text: person.handle))
+            }
+        }
         for person in state.people + [state.me] where !isFiller(person: person) && !isBlocked(person.id) {
             add(SpotlightEntry(kind: .profile, id: person.id, title: person.name, text: person.handle))
         }
@@ -85,6 +91,35 @@ extension AppModel {
             add(SpotlightEntry(kind: .post, id: post.id, title: author.map { "Post by \($0)" } ?? "Post", text: post.text))
         }
         return snapshot
+    }
+
+    /// A result can arrive on a cold launch before its data is loaded. Resolve it through the
+    /// signed-in core and check the same account again before using that data.
+    func loadSpotlightDestination(_ identifier: String, live: LiveSession) async -> Bool {
+        guard let route = SpotlightEntry.route(for: identifier), let account = live.status?.accountId else { return false }
+        switch route.kind {
+        case .profile:
+            guard route.id.hasPrefix(LiveMirror.personPrefix), !isBlocked(route.id),
+                  let entry = try? await live.directoryPerson(route.id),
+                  !Task.isCancelled, spotlightEnabled, !appLock.settings.enabled,
+                  live.isSignedIn, live.status?.accountId == account, !isBlocked(route.id) else { return false }
+            rememberDirectoryPerson(entry)
+            openScannedProfile(route.id)
+            return true
+        case .post:
+            guard let post = try? await live.referencedPost(route.id),
+                  !Task.isCancelled, spotlightEnabled, !appLock.settings.enabled,
+                  live.isSignedIn, live.status?.accountId == account, !isBlocked(post.authorId) else { return false }
+            referencedPosts[post.id] = post
+            if section != .posts { select(.posts) }
+            show(.post(post.id))
+            loadLiveMedia()
+            return true
+        case .event: refreshEvents()
+        case .community: refreshSpaces()
+        }
+        // The root view observes the refreshed snapshot and opens the authorized result.
+        return false
     }
 
     func openSpotlightResult(_ identifier: String, snapshot: SpotlightSearch.Snapshot) -> Bool {

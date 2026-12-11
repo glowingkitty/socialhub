@@ -187,15 +187,23 @@ What we keep after a deletion, and why: records about reports concerning you and
 
 We share data with the police or other authorities only when a court order or another binding legal order requires it, and we check that it is valid first. We hand over only what we actually have; messages and private posts are end-to-end encrypted, so we can't read them. Where the law allows, we tell you about the request. If an order asks us to keep the data of a named account, we keep what we already have for that account until the order ends, even if a normal deletion period passes or the account is deleted; we don't start collecting anything new. We publish the number of requests and orders once a year in a transparency report.
 
+## iOS and iPadOS Spotlight search
+
+While signed in, SocialHub can make profiles, events, communities and posts available in system search. The protected Core Spotlight index stays on the device. It contains limited profile information, event and community titles, and text from posts the app can currently show, including private posts. The index excludes contact details, addresses, attachments and chats. Turn off Show SocialHub in Spotlight under Privacy to remove the index. SocialHub clears it on sign-out and while app lock is enabled.
+
 ## Cross-posting through Buffer (optional)
 
-You can connect your own account at **Buffer** (Buffer Inc., USA), a service that publishes posts on other social networks, so that a public post you make on SocialHub is also posted to the channels you connected there (for example Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook). Nothing is sent to Buffer unless you connect it and choose channels for a post.
+You can connect your own accounts at **Buffer** (Buffer Inc., USA), a service that publishes posts on other social networks, so that a public post you make on SocialHub is also posted to the channels you connected there (for example Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook). Nothing is sent to Buffer unless you connect it and choose channels for a post.
 
-- **What you give us:** a personal API key that you create in your Buffer account. Your app stores it end-to-end encrypted with your other settings, so we can't read it at rest. Buffer doesn't accept requests straight from browsers or apps, so each time you check the key, refresh your channels or cross-post, your app sends the key to our server for that one request and our server passes it on to Buffer. We don't store the key, write it to logs, or keep it after the request.
+- **What you give us:** a personal API key that you create for each Buffer account. Your app stores each key end-to-end encrypted with your other settings, so we can't read it at rest. Buffer doesn't accept requests straight from browsers or apps, so each time you check the key, refresh your channels or cross-post, your app sends the key to our server for that one request and our server passes it on to Buffer. We don't store the key, write it to logs, or keep it after the request.
 - **What we send to Buffer:** only for **public** posts you choose to cross-post: the post's text and its photos or videos in full quality, without hidden metadata such as the location where they were taken, plus the channels you chose and whether to publish now or add the post to your Buffer queue. Met and close-friends posts are never sent. Buffer and the networks you chose then publish the post under their own terms and privacy policies, and it stays there until you delete it there.
 - **What we keep:** for each cross-posted post, which channels you chose (their Buffer id, network and display name), whether sending worked, Buffer's error message if it didn't, and a link to the published post. Only you see this, next to your post. It is deleted with the post or your account.
-- **How to stop:** disconnect Buffer in Settings → Connected accounts. This removes the key from all your devices. Posts already published on other networks stay there; delete them there if you want. You can also revoke the key in your Buffer account at any time.
+- **How to stop:** disconnect Buffer in Settings → Connected accounts. This removes that account’s key from all your devices. Posts already published on other networks stay there; delete them there if you want. You can also revoke the key in your Buffer account at any time.
 - **Why we may do this:** to carry out what you asked for (Art. 6(1)(b) GDPR). Buffer receives the data as the service you chose, under your own agreement with Buffer, not as our processor. [For legal review: confirm this role split and the transfer basis to the USA.]
+
+### Managed Discord and Telegram channels
+
+You can also connect an incoming Discord webhook or a Telegram bot with posting rights in a channel you manage. We store the credential end-to-end encrypted with your settings. When you check a connection or send a chosen public post, our server passes the credential only to the corresponding service and does not keep it. The selected service receives the post and its attachments under its own terms. Disconnect the destination in Settings → Connected accounts to remove the credential from your devices. Previously published posts remain with the destination.
 
 ## Who helps us
 

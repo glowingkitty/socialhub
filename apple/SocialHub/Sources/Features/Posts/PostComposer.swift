@@ -774,7 +774,7 @@ struct PostComposer: View {
             }
             if composer.crossPublic && !composer.crossChannels.isEmpty {
                 CrosspostPickerView(channels: composer.crossChannels, selected: composer.crossSelected,
-                                    media: composer.media, problems: composer.crossProblems,
+                                    media: composer.media, problems: composer.crossProblems, mode: composer.crossModeValue,
                                     toggle: { id, on in composer.chooseCross(defaults: Crosspost.toggled(composer.crossSelected, id, on: on)) })
             }
             if let issue = composer.crossTextIssue {
@@ -787,9 +787,10 @@ struct PostComposer: View {
 
     @ViewBuilder private var crosspostSummary: some View {
         if !composer.crossTargets.isEmpty {
-            let names = composer.crossChannels.filter { composer.crossTargets.contains($0.id) }
-                .map { Crosspost.serviceName($0.service) }.joined(separator: ", ")
-            Text("Also posting to \(names) via Buffer\(composer.crossModeValue == .queue ? " (queue)" : "").")
+            let destinations = composer.crossChannels.filter { composer.crossTargets.contains($0.id) }
+            let names = destinations.map { Crosspost.serviceName($0.service) }.joined(separator: ", ")
+            let viaBuffer = destinations.contains { Crosspost.isDirect($0.service) } ? "" : " via Buffer"
+            Text("Also posting to \(names)\(viaBuffer)\(composer.crossModeValue == .queue ? " (queue)" : "").")
                 .font(.lexend(12.8)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("post-crosspost-summary")

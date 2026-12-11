@@ -130,6 +130,7 @@ struct CrosspostPickerView: View {
     let selected: [String]
     let media: [PreparedPostMedia]
     let problems: [String: [CrosspostProblem]]
+    let mode: CrosspostMode
     let toggle: (String, Bool) -> Void
 
     var body: some View {
@@ -155,11 +156,13 @@ struct CrosspostPickerView: View {
     private func row(_ channel: BufferChannel) -> some View {
         let on = selected.contains(channel.id)
         let all = problems[channel.id] ?? []
-        let blocked = all.contains { $0.blocks && $0.constraint != "text" }
+        let queueBlocked = mode == .queue && Crosspost.isDirect(channel.service)
+        let detail = queueBlocked ? Crosspost.channelNetwork(channel) + " · requires Post immediately" : nil
+        let blocked = queueBlocked || all.contains { $0.blocks && $0.constraint != "text" }
         let note = Crosspost.attachmentNotes(channels: [channel], selected: selected, problems: problems, media: media).first
         let list = on ? all.filter { !$0.blocks || (note == nil && $0.constraint != "text") } : []
         return VStack(alignment: .leading, spacing: 2) {
-            ChannelCheckRow(channel: channel, on: on && !blocked, disabled: blocked, identifier: "crosspost-channel-\(channel.id)") { toggle(channel.id, $0) }
+            ChannelCheckRow(channel: channel, on: on && !blocked, detail: detail, disabled: blocked, identifier: "crosspost-channel-\(channel.id)") { toggle(channel.id, $0) }
             if let note {
                 Text(note).font(.lexend(12.8))
                     .foregroundStyle(Color.hex(theme.isDark ? 0xFF9C8F : 0xA52A2A))
@@ -191,10 +194,11 @@ struct CrosspostStatusView: View {
 
     var body: some View {
         let shown = model.crosspostResults[postId] ?? rows
+        let heading = shown.contains { Crosspost.isDirect($0.service) } ? "Also posted to connected channels" : Crosspost.statusTitle
         let failed = shown.filter { $0.status == .failed }
         if !shown.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                (Text(Crosspost.statusTitle).font(.lexend(13.6, .semibold))
+                (Text(heading).font(.lexend(13.6, .semibold))
                  + Text(" · \(Crosspost.statusOnlyYou)").font(.lexend(12)).foregroundColor(theme.muted))
                     .foregroundStyle(theme.ink)
                 ForEach(shown) { row in line(row) }
@@ -215,7 +219,7 @@ struct CrosspostStatusView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Also posted through Buffer (only you see this)")
+            .accessibilityLabel("\(heading) (only you see this)")
             .accessibilityIdentifier("crosspost-status")
         }
     }
