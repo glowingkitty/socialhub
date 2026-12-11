@@ -87,3 +87,40 @@ clips. The original weights, prompts, and runtime used on iPhone may yield diffe
   and the licence network traffic. After selection, finish the explicit sized download, Wi-Fi-only
   default and Settings → Storage removal. No fallback is bundled or offered in the Apple
   Intelligence implementation.
+
+## Real spoken transcript follow-up
+
+Gemma 4 E2B IT QAT Q4_0 ran locally on the Linux E2B CPU using the same pinned
+GGUF and llama.cpp version as the pre-screen. Each request generated a fresh
+answer with six threads and a 150-token output cap. The 15- and 16-word cases
+are Parakeet output for FLEURS clips. Longer English cases are excerpts from
+the [delivered Energy UK speech](https://www.gov.uk/government/speeches/energy-secretary-speech-to-energy-uk-conference-2025).
+Longer German cases are from the
+[Bundestag's stenographic report, sitting 47](https://dserver.bundestag.de/btp/21/21047.xml),
+speeches `ID214702200` and `ID214702700`. The two shorter German excerpts use
+the first speech. The long case includes part of both speakers' remarks.
+
+| Input | Words | Wall time | Process peak RSS through this request |
+| --- | ---: | ---: | ---: |
+| English STT | 15 | 1.27 s | 4.42 GiB |
+| English short | 90 | 3.51 s | 4.33 GiB |
+| English medium | 339 | 7.58 s | 4.35 GiB |
+| English long | 1,100 | 8.67 s | 4.37 GiB |
+| German STT | 16 | 1.79 s | 4.43 GiB |
+| German short | 83 | 6.03 s | 4.39 GiB |
+| German medium | 350 | 8.83 s | 4.40 GiB |
+| German long | 1,100 | 11.52 s | 4.41 GiB |
+
+Both STT outputs captured the traffic-flow and driver-behaviour point in the
+original language. The long English output identified the grid queue reform
+and demand projection, but incorrectly credited the conference host, Energy
+UK, with government actions. The medium and long German runs hit the output
+cap mid-bullet. The long German output had not represented the second
+speaker's position when decoding stopped. These results leave Gemma as a
+comparison model. They do not qualify it as the app's offline fallback.
+
+RSS is the Linux server process high-water mark, including loaded weights.
+It is cumulative in execution order (English/German speech excerpts first,
+then the two STT cases) and is not an iPhone memory measurement.
+
+`E2B shell passed 7a3cc3421c8e 2m03s`
