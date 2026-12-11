@@ -28,6 +28,16 @@ export function PostsLoudMode() {
     </svg></button>;
 }
 
+/** A confirmed default headphone device which can be pinned without a permission prompt. */
+async function defaultHeadphoneSink(): Promise<string | undefined> {
+  if (!("setSinkId" in HTMLMediaElement.prototype)) return;
+  const devices = await navigator.mediaDevices?.enumerateDevices().catch(() => undefined);
+  const outputs = devices?.filter(({ kind }) => kind === "audiooutput") ?? [];
+  const name = outputs.find(({ deviceId }) => deviceId === "default")?.label.replace(/^Default - /i, "");
+  if (!name || !/headphone|headset|airpods|earbuds/i.test(name)) return;
+  return outputs.find(({ deviceId, label }) => deviceId !== "default" && deviceId !== "communications" && label === name)?.deviceId;
+}
+
 interface Props {
   clip: PostAudioView;
   allowAutoplay?: boolean;
@@ -41,6 +51,7 @@ export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlayin
   const attempt = useRef(0);
   const automatic = useRef(false);
   const [visible, setVisible] = useState(false);
+  const [headphones, setHeadphones] = useState<string>();
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [time, setTime] = useState(0);
@@ -53,7 +64,7 @@ export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlayin
     setWaiting(false);
   }
 
-  async function play(auto: boolean) {
+  async function play(auto: boolean, output?: string) {
     const audio = player.current;
     if (!audio || (auto && current && !current.paused)) return;
     const run = ++attempt.current;
@@ -63,6 +74,10 @@ export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlayin
     try {
       if (!audio.src) audio.src = await clip.source();
       if (attempt.current !== run || player.current !== audio) return;
+      if (typeof audio.setSinkId === "function" && audio.sinkId !== (output ?? "")) await audio.setSinkId(output ?? "");
+      if (attempt.current !== run) return;
+      if (auto && output && output !== await defaultHeadphoneSink()) return;
+      if (attempt.current !== run) return;
       if (auto && current && !current.paused) return;
       if (current !== audio) current?.pause();
       current = audio;
@@ -93,6 +108,22 @@ export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlayin
   }, []);
 
   useEffect(() => {
+    if (!visible || !allowAutoplay) return;
+    let active = true;
+    const update = () => {
+      void defaultHeadphoneSink().then((sink) => { if (active) setHeadphones(sink); });
+    };
+    update();
+    window.addEventListener("focus", update);
+    navigator.mediaDevices?.addEventListener("devicechange", update);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", update);
+      navigator.mediaDevices?.removeEventListener("devicechange", update);
+    };
+  }, [visible, allowAutoplay]);
+
+  useEffect(() => {
     const audio = player.current;
     return () => {
       attempt.current++;
@@ -103,9 +134,11 @@ export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlayin
 
   useEffect(() => {
     if (covered || !visible) stop();
-    else if (allowAutoplay && enabled) void play(true);
-    else if (automatic.current) stop();
-  }, [allowAutoplay, enabled, visible, clip, covered]);
+    else if (allowAutoplay && (enabled || headphones)) {
+      if (automatic.current && player.current?.sinkId && player.current.sinkId !== headphones) stop();
+      void play(true, enabled ? undefined : headphones);
+    } else if (automatic.current) stop();
+  }, [allowAutoplay, enabled, headphones, visible, clip, covered]);
 
   return <div ref={root} className="post-audio" data-component="PostAudioPlayer">
     <div className="cf-voice">

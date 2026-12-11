@@ -776,7 +776,13 @@ impl<T: Transport> Client<T> {
             )?;
             let mut source = MemorySource(&bytes);
             let filename = m["filename"].as_str().map(str::to_owned);
-            let mut fresh = c.prepare_media(&mut source, scope, chat, filename.as_deref())?;
+            let mut fresh = if scope == "post" && m["mime"] == "audio/wav" {
+                let mut clip = c.prepare_post_audio(&bytes)?;
+                attach_post_transcript(&mut clip, &m["transcript"])?;
+                clip
+            } else {
+                c.prepare_media(&mut source, scope, chat, filename.as_deref())?
+            };
             c.upload_media(&fresh, &mut source)?;
             fresh["preview"] = Value::Null;
             uploaded.push(fresh.clone());

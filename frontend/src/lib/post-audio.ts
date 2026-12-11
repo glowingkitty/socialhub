@@ -18,9 +18,9 @@ export interface PreparedPostAudio {
 }
 
 /** Canonical, metadata-free PCM that both browser and native players can open. */
-export async function encodePostAudio(recording: Blob): Promise<{ file: Blob; duration: number }> {
+export function postAudioWav(pcm: Float32Array): { file: Blob; duration: number } {
   const rate = 16_000;
-  const samples = (await samples16k(recording)).subarray(0, rate * MAX_POST_AUDIO_SECONDS);
+  const samples = pcm.subarray(0, rate * MAX_POST_AUDIO_SECONDS);
   if (!samples.length) throw new Error("empty_recording");
   const size = samples.length * 2;
   const bytes = new ArrayBuffer(44 + size);
@@ -45,4 +45,8 @@ export async function encodePostAudio(recording: Blob): Promise<{ file: Blob; du
     header.setInt16(44 + index * 2, Math.max(-32768, Math.min(32767, Math.round(value * 32768))), true);
   });
   return { file: new Blob([bytes], { type: "audio/wav" }), duration: samples.length / rate };
+}
+
+export async function encodePostAudio(recording: Blob) {
+  return postAudioWav(await samples16k(recording));
 }
