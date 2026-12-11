@@ -20,7 +20,11 @@ interface Props {
  * "not available" when the reader can't see it.
  */
 export default function MentionCard({ mention, onOpen }: Props) {
-  const noun = mention.kind === "space" ? "community" : mention.kind;
+  const openLabel = {
+    space: "chats.a11yOpenSpace",
+    event: "chats.a11yOpenEvent",
+    project: "chats.a11yOpenProject",
+  } as const;
   const item = mention.kind === "project"
     ? itemProjects.get(mention.id) ?? demo.projects.find(({ id }) => id === mention.id)
     : (mention.kind === "event" ? demo.events : demo.spaces).find(({ id }) => id === mention.id);
@@ -36,7 +40,7 @@ export default function MentionCard({ mention, onOpen }: Props) {
   if (!onOpen) return <div className="mention-card" data-kind={mention.kind} data-component="MentionCard">{contents}</div>;
   return (
     <button type="button" className="mention-card" data-kind={mention.kind} data-component="MentionCard"
-      aria-label={t(mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: mention.name })}
+      aria-label={t(openLabel[mention.kind], { name: mention.name })}
       onClick={(event) => { event.stopPropagation(); onOpen(mention); }}>
       {contents}
     </button>
