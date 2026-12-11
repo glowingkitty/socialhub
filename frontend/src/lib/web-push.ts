@@ -15,7 +15,10 @@
  * - The snapshot holds chat names and which reminder id belongs to which chat, encrypted with a
  *   non-extractable AES-GCM key kept in this origin's IndexedDB (like the core's master key
  *   wrap), so it is not readable as plain text on disk. It is deleted on sign-out.
+ * - The snapshot also carries the notification texts in the UI language (`workerTexts`), so the
+ *   worker words notifications in it; the worker keeps the English texts as its fallback.
  */
+import { language, subscribeLanguage, t, type MessageKey } from "#lib/i18n";
 import { observable } from "./store";
 
 const SW_URL = "/reminder-sw.js";
@@ -194,6 +197,81 @@ export interface ReminderSnapshot {
   chats: Record<string, { title: string }>;
   /** Manual reminder id → chat id. */
   wakes: Record<string, string>;
+  /** The worker's notification texts in the UI language (`workerTexts`). */
+  texts?: WorkerTexts;
+}
+
+/**
+ * Texts the service worker (static/reminder-sw.js, static/notification-seal.js) words its
+ * notifications with: `{name}`-style placeholders; a plural message is one template per CLDR
+ * category with `{count}` for the number. `$lang` picks the worker's plural rules.
+ */
+export type WorkerTexts = { $lang: string } & Record<string, string | Record<string, string>>;
+const WORKER_PLAIN: MessageKey[] = [
+  "notifications.replyTitle", "notifications.replyUnknownOne", "notifications.manualTitleUnnamed", "notifications.manualBody",
+  "notifications.manualBodyUnnamed", "notifications.callAnswer", "notifications.callDecline", "notifications.newMessage",
+  "notifications.newMessageGroup", "notifications.groupFallback", "notifications.likeGeneric", "notifications.commentGeneric",
+  "notifications.callIncoming", "notifications.callMissed", "notifications.missedBody", "notifications.callBodyVoice",
+  "notifications.callBodyVideo", "notifications.requestTitle", "notifications.requestBody", "notifications.groupJoinToastUnnamed",
+  "notifications.groupJoinBody", "notifications.securityTitle", "notifications.securityFallback", "notifications.testTitle",
+  "notifications.testBodyPush", "notifications.moderationPostHidden", "notifications.moderationCommentHidden",
+  "notifications.moderationBodyPush",
+];
+/** Messages with placeholders: rendered with `{name}` as the value, which keeps the placeholder. */
+const WORKER_TEMPLATES: [MessageKey, string[]][] = [
+  ["notifications.replyOne", ["name"]], ["notifications.replyTwo", ["first", "second"]], ["notifications.manualTitle", ["name"]],
+  ["notifications.groupMessageBody", ["name", "text"]], ["notifications.likeFrom", ["name"]], ["notifications.quotedPost", ["post"]],
+  ["notifications.commentFrom", ["name"]], ["notifications.commentOn", ["post"]], ["notifications.missedVoiceFrom", ["name"]],
+  ["notifications.missedVideoFrom", ["name"]], ["notifications.callingFrom", ["name"]],
+];
+const WORKER_PLURALS: [MessageKey, string[]][] = [
+  ["notifications.replyUnknownMany", []], ["notifications.replyTwoMore", ["first", "second"]],
+  ["notifications.replyOneMore", ["first"]], ["notifications.likeFromOthers", ["name"]],
+];
+const PLURAL_SAMPLES = [1, 2, 0, 3, 5, 6, 11, 21, 102, 1_000_000];
+let workerCache: WorkerTexts | null = null;
+let workerCacheSubscribed = false;
+const render = (key: MessageKey, values: Record<string, unknown>) => (t as (key: MessageKey, values: Record<string, unknown>) => string)(key, values);
+
+/** The worker's texts in the current UI language (recomputed after a language change). */
+export function workerTexts(): WorkerTexts {
+  if (!workerCacheSubscribed) {
+    workerCacheSubscribed = true;
+    subscribeLanguage(() => { workerCache = null; });
+  }
+  if (workerCache) return workerCache;
+  const lang = language();
+  const texts: WorkerTexts = { $lang: lang };
+  const name = (key: MessageKey) => key.slice(key.indexOf(".") + 1);
+  for (const key of WORKER_PLAIN) {
+    const text = render(key, {});
+    if (text) texts[name(key)] = text;
+  }
+  const marks = (fields: string[]) => Object.fromEntries(fields.map((field) => [field, `{${field}}`]));
+  for (const [key, fields] of WORKER_TEMPLATES) {
+    const text = render(key, marks(fields));
+    if (text) texts[name(key)] = text;
+  }
+  let rules: Intl.PluralRules | null = null;
+  try {
+    rules = new Intl.PluralRules(lang);
+  } catch {
+  }
+  if (rules) {
+    const numbers = new Intl.NumberFormat(lang);
+    for (const [key, fields] of WORKER_PLURALS) {
+      const forms: Record<string, string> = {};
+      for (const category of rules.resolvedOptions().pluralCategories) {
+        const sample = PLURAL_SAMPLES.find((n) => rules!.select(n) === category);
+        if (sample === undefined) continue;
+        const text = render(key, { ...marks(fields), count: sample });
+        if (text) forms[category] = text.split(numbers.format(sample)).join("{count}");
+      }
+      if (forms.other) texts[name(key)] = forms;
+    }
+  }
+  workerCache = texts;
+  return texts;
 }
 
 let lastWritten = "";

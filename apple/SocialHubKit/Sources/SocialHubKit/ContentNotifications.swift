@@ -136,11 +136,11 @@ public enum NotificationTexts {
     /// The texts shown when the preview can't be opened (the server sends the same).
     public static func generic(_ payload: NotificationPayload) -> NotificationText? {
         switch NotificationKind(rawValue: payload.kind) {
-        case .message: NotificationText(title: payload.group ? "New message in a group" : "New message", body: "")
-        case .call: NotificationText(title: "Incoming call", body: "")
-        case .missedCall: NotificationText(title: "Missed call", body: "")
-        case .like: NotificationText(title: "Someone liked your post", body: "")
-        case .comment: NotificationText(title: "New comment on your post", body: "")
+        case .message: NotificationText(title: payload.group ? L10n.Notifications.newMessageGroup : L10n.Notifications.newMessage, body: "")
+        case .call: NotificationText(title: L10n.Notifications.callIncoming, body: "")
+        case .missedCall: NotificationText(title: L10n.Notifications.callMissed, body: "")
+        case .like: NotificationText(title: L10n.Notifications.likeGeneric, body: "")
+        case .comment: NotificationText(title: L10n.Notifications.commentGeneric, body: "")
         default: nil
         }
     }
@@ -154,24 +154,27 @@ public enum NotificationTexts {
     /// "Anna is calling" / "End-to-end encrypted video call. Open SocialHub to answer.".
     public static func opened(_ payload: NotificationPayload, _ preview: NotificationPreview) -> NotificationText? {
         let from = preview.from
-        let call = payload.video ? "video call" : "voice call"
         switch NotificationKind(rawValue: payload.kind) {
         case .message:
-            let text = preview.text ?? "New message"
+            let text = preview.text ?? L10n.Notifications.newMessage
             if payload.group || preview.group != nil {
-                return NotificationText(title: preview.group ?? "Group", body: "\(from): \(text)")
+                return NotificationText(title: preview.group ?? L10n.Notifications.groupFallback,
+                                        body: L10n.Notifications.groupMessageBody(name: from, text: text))
             }
             return NotificationText(title: from, body: text)
         case .like:
-            return NotificationText(title: likes(from: from, count: payload.count), body: preview.post.map { "“\($0)”" } ?? "")
+            return NotificationText(title: likes(from: from, count: payload.count),
+                                    body: preview.post.map { L10n.Notifications.quotedPost(post: $0) } ?? "")
         case .comment:
-            let on = preview.post.map { "On “\($0)”" }
+            let on = preview.post.map { L10n.Notifications.commentOn(post: $0) }
             let body = [preview.text, on].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
-            return NotificationText(title: "\(from) commented on your post", body: body)
+            return NotificationText(title: L10n.Notifications.commentFrom(name: from), body: body)
         case .missedCall:
-            return NotificationText(title: "Missed \(call) from \(from)", body: "Tap to open the chat.")
+            let title = payload.video ? L10n.Notifications.missedVideoFrom(name: from) : L10n.Notifications.missedVoiceFrom(name: from)
+            return NotificationText(title: title, body: L10n.Notifications.missedBody)
         case .call:
-            return NotificationText(title: "\(from) is calling", body: "End-to-end encrypted \(call). Open SocialHub to answer.")
+            return NotificationText(title: L10n.Notifications.callingFrom(name: from),
+                                    body: payload.video ? L10n.Notifications.callBodyVideo : L10n.Notifications.callBodyVoice)
         default:
             return nil
         }
@@ -180,15 +183,15 @@ public enum NotificationTexts {
     /// "Anna liked your post", "Anna and 1 other liked your post", "Anna and 3 others …".
     public static func likes(from: String, count: Int) -> String {
         let others = count - 1
-        if others <= 0 { return "\(from) liked your post" }
-        return "\(from) and \(others) \(others == 1 ? "other" : "others") liked your post"
+        if others <= 0 { return L10n.Notifications.likeFrom(name: from) }
+        return L10n.Notifications.likeFromOthers(count: others, name: from)
     }
 
     /// Notifications of one chat (or one post's likes and comments) stack together.
     public static func thread(_ payload: NotificationPayload) -> String? {
         switch NotificationKind(rawValue: payload.kind) {
         case .message, .missedCall, .call, .groupJoinRequest: payload.chat
-        case .like, .comment: payload.post.map { "post:\($0)" }
+        case .like, .comment: payload.post.map { "post:\($0)" } // i18n-ignore
         default: nil
         }
     }
@@ -230,11 +233,11 @@ public struct NotificationSwitches: Equatable, Sendable, Codable {
         /// The switch's label in Settings (the same on the web).
         public var label: String {
             switch self {
-            case .messages: "New messages"
-            case .groups: "Group messages"
-            case .calls: "Calls"
-            case .likes: "Likes"
-            case .comments: "Comments"
+            case .messages: L10n.Notifications.typeMessages
+            case .groups: L10n.Notifications.typeGroups
+            case .calls: L10n.Notifications.typeCalls
+            case .likes: L10n.Notifications.typeLikes
+            case .comments: L10n.Notifications.typeComments
             }
         }
     }
@@ -267,12 +270,10 @@ public struct NotificationSwitches: Equatable, Sendable, Codable {
     /// The note under the switches (web NotificationTypeSettings): an account's are on all its
     /// devices; the demo's and a guest's on this device.
     public static func note(account: Bool) -> String {
-        account
-            ? "On all your devices. Previews are end-to-end encrypted: only your devices can read who wrote and what. Muted chats never notify."
-            : "On this device. Muted chats never notify."
+        account ? L10n.Notifications.typesNoteAccount : L10n.Notifications.typesNoteDevice
     }
 
-    public static let saveFailed = "Couldn’t save the notification setting. Try again."
+    public static var saveFailed: String { L10n.Notifications.typesSaveFailed }
 }
 
 #if canImport(CryptoKit)

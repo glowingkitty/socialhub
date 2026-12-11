@@ -5,6 +5,7 @@
  * here. Guests and the demo: this browser shows a local notification.
  * The Apple app mirrors the wording in `PushTest.swift` (SocialHubKit).
  */
+import { t, type MessageKey, type MessageParams } from "#lib/i18n";
 import { backend } from "./backend";
 import { observable } from "./store";
 import { askPermission, currentEndpoint, ensurePush, pushState } from "./web-push";
@@ -42,30 +43,32 @@ export type PushTestView =
 /** The settings row's state (the last test and its result). */
 export const pushTest = observable({ view: { state: "idle" } as PushTestView });
 
-const DEVICE: Record<string, string> = { ios: "iPhone or iPad", macos: "Mac", web: "Browser" };
+/** Keys of messages without placeholders. */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+const DEVICE: Record<string, PlainKey> = { ios: "notifications.deviceIos", macos: "notifications.deviceMac", web: "notifications.deviceWeb" };
 
 /** The device's name in the list ("This browser" for the device that asked). */
-export function deviceLabel(device: Pick<PushTestWireDevice, "platform" | "this_device">, here = "This browser"): string {
+export function deviceLabel(device: Pick<PushTestWireDevice, "platform" | "this_device">, here = t("notifications.thisBrowser")): string {
   if (device.this_device) return here;
-  return DEVICE[device.platform] ?? device.platform;
+  return DEVICE[device.platform] ? t(DEVICE[device.platform]) : device.platform;
 }
 
 /** What happened to one device's push, in words. */
 export function deviceStatus(device: PushTestWireDevice): string {
-  if (device.ok) return "Sent. It should appear in a few seconds.";
-  if (device.reason === "server_not_configured") return "Not sent: Apple notifications aren’t set up on the server yet.";
-  if (device.removed) return "Not sent: this device’s registration was out of date and was removed. Open SocialHub on it to register again.";
-  const why = device.reason ?? (device.status ? `error ${device.status}` : "no answer");
-  const streak = (device.failures ?? 0) > 1 ? ` (failed ${device.failures} times in a row)` : "";
-  return `Not sent: ${why}${streak}.`;
+  if (device.ok) return t("notifications.testSent");
+  if (device.reason === "server_not_configured") return t("notifications.testNotConfigured");
+  if (device.removed) return t("notifications.testRemoved");
+  const reason = device.reason ?? (device.status ? t("notifications.testErrorStatus", { status: String(device.status) }) : t("notifications.testNoAnswer"));
+  const failures = device.failures ?? 0;
+  return failures > 1 ? t("notifications.testNotSentStreak", { reason, count: failures }) : t("notifications.testNotSent", { reason });
 }
 
 /** The list shown under the button; an empty answer explains how to register a device. */
-export function describe(result: PushTestWire, here = "This browser"): { lines: PushTestLine[]; note?: string } {
+export function describe(result: PushTestWire, here = t("notifications.thisBrowser")): { lines: PushTestLine[]; note?: string } {
   const lines = result.devices.map((device) => ({ label: deviceLabel(device, here), status: deviceStatus(device), ok: device.ok }));
-  if (!lines.length) return { lines, note: "No device gets notifications for this account yet. Allow notifications on a device first." };
+  if (!lines.length) return { lines, note: t("notifications.testNoDevices") };
   if (!result.apns_configured && result.devices.some((device) => device.channel === "apns")) {
-    return { lines, note: "Apple devices are registered, but the server can’t reach them yet." };
+    return { lines, note: t("notifications.testApnsUnreachable") };
   }
   return { lines };
 }
@@ -76,21 +79,21 @@ export async function sendTestNotification(): Promise<PushTestView> {
   const granted = await askPermission();
   if (!api?.available()) {
     // Guests and the demo: no server push; this browser shows one notification itself.
-    if (!granted) return { state: "error", message: "Notifications are blocked for SocialHub in this browser. Allow them in the browser’s site settings." };
+    if (!granted) return { state: "error", message: t("notifications.testBlockedBrowser") };
     try {
-      new Notification("Test notification", { body: "Notifications work in this browser.", tag: "socialhub-test" });
+      new Notification(t("notifications.testTitle"), { body: t("notifications.testBodyBrowser"), tag: "socialhub-test" });
     } catch {
-      return { state: "error", message: "This browser can’t show notifications here." };
+      return { state: "error", message: t("notifications.testCantShow") };
     }
-    return { state: "done", lines: [{ label: "This browser", status: "Shown here (without an account nothing is sent from the server).", ok: true }] };
+    return { state: "done", lines: [{ label: t("notifications.thisBrowser"), status: t("notifications.testShownLocal"), ok: true }] };
   }
   if (granted && !pushState.subscribed) await ensurePush(api);
   try {
     const result = await api.pushTest(await currentEndpoint());
     const view = describe(result);
-    const blocked = granted ? undefined : "Notifications are blocked in this browser, so it gets none.";
+    const blocked = granted ? undefined : t("notifications.testBlockedNote");
     return { state: "done", lines: view.lines, note: [view.note, blocked].filter(Boolean).join(" ") || undefined };
   } catch (error) {
-    return { state: "error", message: error instanceof Error && /limited|429/.test(error.message) ? "Too many tests. Try again in a minute." : "Couldn’t send the test notification." };
+    return { state: "error", message: error instanceof Error && /limited|429/.test(error.message) ? t("notifications.testTooMany") : t("notifications.testSendFailed") };
   }
 }

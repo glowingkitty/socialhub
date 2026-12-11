@@ -11,8 +11,8 @@ struct EventsScreen: View {
         ScrollView {
             LazyVStack(spacing: 10) {
                 MapHeader(points: events.map { ($0.title, Gatherings.eventPoint($0, fixtures: model.fixtures)) },
-                          label: "Map with events")
-                if events.isEmpty { Text("No events to show.").font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
+                          label: L10n.Watch.mapWithEvents)
+                if events.isEmpty { Text(L10n.Watch.noEvents).font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
                 ForEach(events) { event in
                     NavigationLink(value: WatchRoute.event(event.id)) {
                         GatheringCard(image: model.eventImage(event) ?? "", mapImage: CatalogMapImages.url(api: model.publicAPI, event: event),
@@ -39,8 +39,8 @@ struct SpacesScreen: View {
         ScrollView {
             LazyVStack(spacing: 10) {
                 MapHeader(points: spaces.map { ($0.title, Gatherings.point($0, fixtures: model.fixtures)) },
-                          label: "Map with spaces")
-                if spaces.isEmpty { Text("No spaces to show.").font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
+                          label: L10n.Watch.mapWithSpaces)
+                if spaces.isEmpty { Text(L10n.Watch.noSpaces).font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
                 ForEach(spaces) { space in
                     NavigationLink(value: WatchRoute.space(space.id)) {
                         GatheringCard(image: space.image, mapImage: CatalogMapImages.url(api: model.publicAPI, space: space), title: space.title, lines: [space.distance.isEmpty ? space.address : space.distance],
@@ -75,7 +75,7 @@ struct GatheringCard: View {
         VStack(alignment: .leading, spacing: 4) {
             GatheringPicture(image: image, mapImage: mapImage, approximate: approximate, title: title, height: 112)
                 .overlay(alignment: .topTrailing) {
-                    if dummy { Text("Dummy").font(WatchFont.lexend(9, .bold)).padding(4).background(Capsule().fill(.black.opacity(0.55))).padding(6) }
+                    if dummy { Text(L10n.Watch.dummy).font(WatchFont.lexend(9, .bold)).padding(4).background(Capsule().fill(.black.opacity(0.55))).padding(6) }
                 }
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(WatchFont.lexend(16, .bold)).lineLimit(3)
@@ -84,7 +84,7 @@ struct GatheringCard: View {
                 }
                 if !people.isEmpty { StackedAvatars(people: people.map { model.person($0) }, size: 20) }
                 if !label.isEmpty { Text(label).font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted) }
-                if listing { Text("Community listing").font(WatchFont.small).foregroundStyle(WatchColor.muted) }
+                if listing { Text(L10n.Watch.communityListing).font(WatchFont.small).foregroundStyle(WatchColor.muted) }
             }
             .padding(.horizontal, 10).padding(.bottom, 10)
         }
@@ -109,7 +109,7 @@ struct GatheringPicture: View {
             if WatchPhoto.canShow(image, model: model), let image {
                 WatchPhoto(path: image, name: title, initials: false)
             } else if let mapImage {
-                CatalogMapImage(url: mapImage, label: approximate ? "Map of the surrounding area" : "Map of the location",
+                CatalogMapImage(url: mapImage, label: approximate ? L10n.Watch.mapSurroundings : L10n.Watch.mapLocation,
                                 background: WatchColor.surfaceStrong) {
                     WatchPhoto(path: nil, name: title, initials: false)
                 }
@@ -143,17 +143,17 @@ struct EventDetailScreen: View {
                     if dummy {
                         Text(DemoFiller.Hint.event).font(WatchFont.small).foregroundStyle(WatchColor.muted)
                     } else if event.listingSource == nil && (event.live != true || model.signedIn) {
-                        PrimaryButton(title: event.going ? "You’re going" : "Join event", filled: !event.going, identifier: "watch-join") {
+                        PrimaryButton(title: event.going ? L10n.Watch.going : L10n.Watch.joinEvent, filled: !event.going, identifier: "watch-join") {
                             model.toggleGoing(event.id)
                         }
                     }
-                    Text("\(event.date)\n\(event.time.replacingOccurrences(of: "–", with: " – "))")
+                    Text(verbatim: "\(event.date)\n\(event.time.replacingOccurrences(of: "–", with: " – "))") // i18n-ignore: event data
                         .font(WatchFont.lexend(15, .medium)).foregroundStyle(WatchColor.muted)
                     if !event.venue.isEmpty { Label(event.venue, systemImage: "mappin").font(WatchFont.meta) }
                     Text(event.description).font(WatchFont.lexend(14, .medium))
                     if let source = event.listingSource {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Community listing from \(source.name)").font(WatchFont.small)
+                            Text(L10n.Watch.listingFrom(source: source.name)).font(WatchFont.small)
                             let credit = ListingAttribution.text(source)
                             if !credit.isEmpty { Text(credit).font(WatchFont.lexend(10, .medium)) }
                         }
@@ -163,11 +163,11 @@ struct EventDetailScreen: View {
                 }
                 .foregroundStyle(WatchColor.ink)
             }
-            .backHeader("Events")
+            .backHeader(L10n.Common.events)
         } else {
-            Text("This event isn’t available. It may be private, or it isn’t on this watch.")
+            Text(L10n.Watch.eventUnavailable)
                 .font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted)
-                .accessibilityIdentifier("watch-gathering-unavailable").backHeader("Events")
+                .accessibilityIdentifier("watch-gathering-unavailable").backHeader(L10n.Common.events)
         }
     }
 }
@@ -186,7 +186,7 @@ struct SpaceDetailScreen: View {
                     if !space.visitors.isEmpty { StackedAvatars(people: space.visitors.map { model.person($0) }, size: 22) }
                     Text(Gatherings.detailLabel(kind: .space, names: model.names(space.visitors), going: space.saved))
                         .font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted)
-                    PrimaryButton(title: space.saved ? "Saved" : "Save space", filled: !space.saved, identifier: "watch-save-space") {
+                    PrimaryButton(title: space.saved ? L10n.Watch.saved : L10n.Watch.saveSpace, filled: !space.saved, identifier: "watch-save-space") {
                         model.toggleSaved(space.id)
                     }
                     if !space.hours.isEmpty { Label(space.hours, systemImage: "clock").font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
@@ -194,7 +194,7 @@ struct SpaceDetailScreen: View {
                     Text(space.description).font(WatchFont.lexend(14, .medium))
                     if let source = space.listingSource {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Community listing from \(source.name)").font(WatchFont.small)
+                            Text(L10n.Watch.listingFrom(source: source.name)).font(WatchFont.small)
                             let credit = ListingAttribution.text(source)
                             if !credit.isEmpty { Text(credit).font(WatchFont.lexend(10, .medium)) }
                         }
@@ -204,11 +204,11 @@ struct SpaceDetailScreen: View {
                 }
                 .foregroundStyle(WatchColor.ink)
             }
-            .backHeader("Spaces")
+            .backHeader(L10n.Common.spaces)
         } else {
-            Text("This space isn’t available. It may have been removed, or it isn’t on this watch.")
+            Text(L10n.Watch.spaceUnavailable)
                 .font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted)
-                .accessibilityIdentifier("watch-gathering-unavailable").backHeader("Spaces")
+                .accessibilityIdentifier("watch-gathering-unavailable").backHeader(L10n.Common.spaces)
         }
     }
 }
@@ -224,10 +224,10 @@ struct GatheringComposer: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                TextField(kind == .events ? "Event title" : "Space name", text: $title)
-                TextField("Where?", text: $place)
-                if kind == .events { TextField("Time", text: $time) }
-                PrimaryButton(title: "Create", identifier: "watch-create-gathering") {
+                TextField(kind == .events ? L10n.Watch.eventTitle : L10n.Watch.spaceName, text: $title)
+                TextField(L10n.Watch.wherePlaceholder, text: $place)
+                if kind == .events { TextField(L10n.Watch.timePlaceholder, text: $time) }
+                PrimaryButton(title: L10n.Watch.create, identifier: "watch-create-gathering") {
                     if kind == .events { model.addEvent(title: title, place: place, time: time) }
                     else { model.addSpace(title: title, place: place) }
                     model.path.removeAll()

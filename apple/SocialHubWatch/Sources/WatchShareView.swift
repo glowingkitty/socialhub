@@ -15,7 +15,7 @@ struct ShareScreen: View {
         let link = model.shareLink
         ScrollView {
             VStack(spacing: 8) {
-                Text("Scan QR code").font(WatchFont.lexend(15, .bold)).foregroundStyle(WatchColor.ink)
+                Text(L10n.Watch.scanQr).font(WatchFont.lexend(15, .bold)).foregroundStyle(WatchColor.ink)
                 QRCodeView(text: link)
                     .onTapGesture { full = true }
                     .accessibilityIdentifier("watch-qr")
@@ -23,9 +23,9 @@ struct ShareScreen: View {
                     Text(error).font(WatchFont.lexend(12, .medium)).foregroundStyle(WatchColor.ink)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("watch-share-error")
-                    PrimaryButton(title: "Try again", filled: true, identifier: "watch-share-retry") { attempt += 1 }
+                    PrimaryButton(title: L10n.Common.retry, filled: true, identifier: "watch-share-retry") { attempt += 1 }
                 } else {
-                    Text(link.isEmpty ? "Getting your code…" : WatchNavigation.displayLink(link))
+                    Text(link.isEmpty ? L10n.Watch.gettingCode : WatchNavigation.displayLink(link))
                         .font(WatchFont.lexend(12, .semibold)).foregroundStyle(WatchColor.ink)
                         .lineLimit(1)
                         .accessibilityIdentifier("watch-share-link")
@@ -40,7 +40,7 @@ struct ShareScreen: View {
                 let methods = model.shareMethods
                 if !methods.isEmpty {
                     MessengerRow(methods: methods.map { MessengerLink(name: $0.name, symbol: symbol($0.name), value: $0.value, url: nil) })
-                    Button("Select what to share") { choosing = true }
+                    Button(L10n.Watch.selectShare) { choosing = true }
                         .font(WatchFont.lexend(13, .bold)).foregroundStyle(WatchColor.ink).buttonStyle(.plain)
                         .accessibilityIdentifier("watch-share-select")
                 }
@@ -48,7 +48,7 @@ struct ShareScreen: View {
         }
         .backHeader(model.tab.title)
         // Restarts once the account is ready and on Try again (iOS ShareProfileScreen).
-        .task(id: "\(model.ready)-\(model.signedIn)-\(attempt)") { await model.runConnectionCodes() }
+        .task(id: "\(model.ready)-\(model.signedIn)-\(attempt)") // i18n-ignore { await model.runConnectionCodes() }
         .fullScreenCover(isPresented: $full) {
             QRCodeView(text: link, corner: 6)
                 .padding(2)
@@ -100,8 +100,8 @@ struct QRCodeView: View {
                 .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
                 .frame(width: proxy.size.width, height: proxy.size.height)
                 .accessibilityElement()
-                .accessibilityLabel("Your QR code")
-                .accessibilityValue("\(matrix.size) modules, \(String(format: "%.2f", module)) points each, \(Int(drawn)) points wide")
+                .accessibilityLabel(L10n.Watch.yourQrCode)
+                .accessibilityValue("\(matrix.size) modules, \(String(format: "%.2f", module)) points each, \(Int(drawn)) points wide") // i18n-ignore: read by UI tests
             } else {
                 RoundedRectangle(cornerRadius: corner).fill(Color.white.opacity(0.1))
                     .overlay(ProgressView())
@@ -117,7 +117,7 @@ struct ShareChannelsSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Select what to share").font(WatchFont.name)
+                Text(L10n.Watch.selectShare).font(WatchFont.name)
                 ForEach(ProfileShare.channels, id: \.self) { channel in
                     let on = model.sharePreset?.channels.contains(channel) == true
                     Button { model.toggleShareChannel(channel) } label: {

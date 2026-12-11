@@ -9,15 +9,33 @@ import SocialHubKit
 final class WatchCompanion: NSObject, WCSessionDelegate {
     static let shared = WatchCompanion()
     private weak var model: AppModel?
+    private var languageObserver: NSObjectProtocol?
 
     func start(_ model: AppModel) {
         guard WCSession.isSupported() else { return }
         self.model = model
         WCSession.default.delegate = self
         WCSession.default.activate()
+        // The watch follows this app's language choice (docs/i18n.md); sent again when it changes.
+        if languageObserver == nil {
+            languageObserver = NotificationCenter.default.addObserver(forName: L10n.didChange, object: nil, queue: .main) { _ in
+                Task { @MainActor in WatchCompanion.shared.sendLanguage() }
+            }
+        }
     }
 
-    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
+    /// The app's language choice as application context ("" for the system language: the
+    /// watch then follows its own); the watch applies it with `L10n.override`.
+    func sendLanguage() {
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+        try? session.updateApplicationContext(["language": L10n.preference ?? ""])
+    }
+
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        guard activationState == .activated else { return }
+        Task { @MainActor in self.sendLanguage() }
+    }
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
 
@@ -31,22 +49,22 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
 
     private func handle(_ command: WatchCommand?) -> String {
         guard let model, let live = model.guest.live, live.isSignedIn else {
-            return "Sign in to SocialHub on your iPhone."
+            return L10n.Watch.phoneSignIn
         }
         switch command {
         case .pair(let code):
             model.deviceApprovalCode = code
-            return "Open SocialHub on your iPhone and confirm both codes match."
+            return L10n.Watch.phoneConfirmCodes
         case .callOnPhone(let id):
             guard UIApplication.shared.applicationState == .active else {
-                return "Open SocialHub on your iPhone to start the voice call."
+                return L10n.Watch.phoneOpenToCall
             }
-            guard let chat = live.chat(id), chat.group == nil else { return "Open this chat on your iPhone to call." }
+            guard let chat = live.chat(id), chat.group == nil else { return L10n.Watch.phoneOpenChatToCall }
             model.openCallChat(id)
             model.startCall(id, media: .audio)
-            return "Continue the voice call on your iPhone."
+            return L10n.Watch.phoneContinueCall
         case nil:
-            return "Update SocialHub on your iPhone."
+            return L10n.Watch.phoneUpdate
         }
     }
 }

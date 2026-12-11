@@ -225,13 +225,13 @@ struct StackedAvatars: View {
 /// The "Verified" badge on a round picture.
 struct VerifiedBadge: View {
     var body: some View {
-        Text("Verified")
+        Text(L10n.Watch.verified)
             .font(WatchFont.lexend(8, .bold))
             .foregroundStyle(WatchColor.inverse)
             .padding(.horizontal, 5)
             .frame(height: 22)
             .background(Circle().fill(WatchColor.accent).frame(width: 30, height: 30))
-            .accessibilityLabel("Verified")
+            .accessibilityLabel(L10n.Watch.verified)
     }
 }
 
@@ -253,7 +253,7 @@ struct SectionPill: View {
             .background(Capsule().fill(WatchColor.control))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(tab.title), switch section")
+        .accessibilityLabel(L10n.Watch.a11ySwitchSection(section: tab.title))
         .accessibilityIdentifier("watch-section-pill")
     }
 }
@@ -279,7 +279,7 @@ struct BackHeader: ViewModifier {
                         }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Back to \(title)")
+                    .accessibilityLabel(L10n.Watch.a11yBackTo(title: title))
                     .accessibilityIdentifier("watch-back")
                 }
             }
@@ -401,7 +401,7 @@ struct MapCard: View {
         .frame(height: height)
         .watchCard(radius: 14)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(chip.map { "Map, \($0)" } ?? (title.isEmpty ? "Map" : "Map, \(title)"))
+        .accessibilityLabel(chip.map { L10n.Watch.a11yMapOf(place: $0) } ?? (title.isEmpty ? L10n.Watch.map : L10n.Watch.a11yMapOf(place: title)))
     }
 }
 
@@ -410,7 +410,7 @@ struct MapCard: View {
 struct MapHeader: View {
     let points: [(String, GeoPoint)]
     var height: CGFloat = 112
-    var label = "Map"
+    var label = L10n.Watch.map
     @State private var full = false
 
     var body: some View {
@@ -434,7 +434,7 @@ struct MapHeader: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if !points.isEmpty { full = true } }
         .accessibilityLabel(label)
-        .accessibilityHint("Opens the map")
+        .accessibilityHint(L10n.Watch.a11yOpensMap)
         .accessibilityIdentifier("watch-map-header")
         .fullScreenCover(isPresented: $full) {
             // watchOS gives the cover its ✕ close button.

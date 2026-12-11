@@ -99,6 +99,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var hideAiMedia = UserDefaults.standard.bool(forKey: AiMediaFilter.storageKey)
     var searches: [WatchTab: String] = [:]
     var notice: String?
+    /// The UI language in use (docs/i18n.md): the iPhone app's choice when it sent one
+    /// (WatchCompanion), else this watch's system language. The root view is rebuilt when it changes.
+    private(set) var language = L10n.language
 
     // Live extras.
     var directory = PublicDirectoryState()
@@ -132,7 +135,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         testing = arguments.contains("-SHWatchUITest")
         fixtureMode = testing || arguments.contains("-SHFixtures")
         let loaded: DemoFixtures
-        do { loaded = try DemoFixtures.load(from: .main) } catch { fatalError("Fixtures/demo.json is missing: \(error)") }
+        do { loaded = try DemoFixtures.load(from: .main) } catch { fatalError("Fixtures/demo.json is missing: \(error)") } // i18n-ignore
         fixtures = loaded
         let folder = testing ? nil : URL.applicationSupportDirectory.appendingPathComponent(fixtureMode ? "SocialHubWatchDemo" : "SocialHubWatchLive")
         repository = LocalFixtureRepository(fixtures: loaded, directory: folder)
@@ -219,7 +222,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         if let path = picture("poster", hue: 0.2) { video.local = ["poster": path, "thumb": path] }
         var voice = ChatMedia(kind: .audio, width: 0, height: 0, duration: 7, mime: "audio/mp4")
         voice.waveform = (0..<40).map { 40 + ($0 * 53) % 200 }
-        voice.transcript = VoiceTranscript(text: "See you at the garden at six, I’ll bring the seeds.")
+        voice.transcript = VoiceTranscript(text: "See you at the garden at six, I’ll bring the seeds.") // i18n-ignore: sample content
         var calls: [Message] = []
         for (i, record) in [CallRecord(media: "audio", outcome: .completed, seconds: 252, outgoing: true),
                             CallRecord(media: "video", outcome: .missed, seconds: 0, outgoing: false),
@@ -292,7 +295,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             }
             mirrorLive()
         } catch {
-            notice = CoreErrors.message(error, fallback: "Couldn’t reach SocialHub. Showing what’s saved on this watch.")
+            notice = CoreErrors.message(error, fallback: L10n.Watch.offlineSaved)
         }
         await loadDirectory()
         if spaces == nil { await refreshSpaces() }
@@ -548,7 +551,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                 state.contacts.insert(saved, at: 0)
                 return saved
             } catch {
-                notice = CoreErrors.message(error, fallback: "Couldn’t save this contact. Try again.")
+                notice = CoreErrors.message(error, fallback: L10n.Watch.contactSaveFailed)
                 return nil
             }
         }
@@ -612,7 +615,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                 _ = try await live.reply(to: id, audience: post.audience, text: clean)
                 let replies = try await live.replies(id)
                 if let at = state.posts.firstIndex(where: { $0.id == id }) { state.posts[at].comments = replies }
-            } catch { notice = CoreErrors.message(error, fallback: "Couldn’t send the comment. Try again.") }
+            } catch { notice = CoreErrors.message(error, fallback: L10n.Watch.commentFailed) }
             return
         }
         guard await requireProfile(.chat) else { return }
@@ -639,16 +642,16 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                 mirrorLive()
                 return true
             } catch {
-                notice = CoreErrors.message(error, fallback: "Couldn’t share the post. Try again.")
+                notice = CoreErrors.message(error, fallback: L10n.Watch.postShareFailed)
                 return false
             }
         }
         // Post has no public memberwise init: a sample post's shape with every field replaced.
         guard var post = fixtures.posts.first else { return false }
-        post.id = "watch-\(UUID().uuidString)"
+        post.id = "watch-\(UUID().uuidString)" // i18n-ignore
         post.authorId = state.me.id
         post.text = clean
-        post.time = "Just now"
+        post.time = L10n.Watch.justNow
         post.createdAt = Date()
         post.audience = audience
         post.image = nil; post.imageAlt = nil; post.video = nil; post.mediaLayout = nil; post.ai = nil
@@ -714,7 +717,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         }
         guard live != nil else { return nil }
         let wanted: ChatMediaLogic.Part = item.kind == .video ? (part == .full ? .poster : .thumb) : part
-        return "chat-media:\(chatId)|\(message.id)|\(index)|\(wanted.rawValue)"
+        return "chat-media:\(chatId)|\(message.id)|\(index)|\(wanted.rawValue)" // i18n-ignore
     }
 
     /// A chat video as a file AVPlayer can play (decrypted by the core into the temporary folder).
@@ -734,14 +737,14 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     /// A live event's cover ("post-media:<event>/0"), else its picture path (fixtures).
     func eventImage(_ event: EventItem) -> String? {
-        if event.live == true, event.cover != nil { return "post-media:\(event.id)/0" }
+        if event.live == true, event.cover != nil { return "post-media:\(event.id)/0" } // i18n-ignore
         let path = event.cover ?? event.image
         return path.isEmpty ? nil : path
     }
 
     /// The square picture of a post: a sample photo, or the live post's first picture.
     func mediaPath(_ post: Post) -> String? {
-        if post.live == true { return (post.attachments?.isEmpty == false || (post.mediaCount ?? 0) > 0) ? "post-media:\(post.id)/0" : nil }
+        if post.live == true { return (post.attachments?.isEmpty == false || (post.mediaCount ?? 0) > 0) ? "post-media:\(post.id)/0" : nil } // i18n-ignore
         return post.image
     }
 
@@ -861,7 +864,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             }
             mirrorLive()
         } catch {
-            notice = CoreErrors.message(error, fallback: "Couldn’t delete the message.")
+            notice = CoreErrors.message(error, fallback: L10n.Watch.messageDeleteFailed)
         }
     }
 
@@ -894,7 +897,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                 _ = try await live.sendMedia(id, text: "", items: [], files: PostDraftFiles(directory: URL.temporaryDirectory),
                                              attachments: [upload]) { _, _ in }
                 mirrorLive()
-            } catch { notice = CoreErrors.message(error, fallback: "Couldn’t send the voice message. Try again.") }
+            } catch { notice = CoreErrors.message(error, fallback: L10n.Watch.voiceSendFailed) }
             return
         }
         let folder = URL.temporaryDirectory.appendingPathComponent("watch-chat-media", isDirectory: true)
@@ -941,7 +944,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             }
             return try state.createGroup(name: name, personIds: personIds)
         } catch {
-            notice = CoreErrors.message(error, fallback: "Couldn’t create the group. Try again.")
+            notice = CoreErrors.message(error, fallback: L10n.Watch.groupCreateFailed)
             return nil
         }
     }
@@ -996,9 +999,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         hits += allPeople.filter { SearchText.matches(query, $0.name, $0.handle, $0.location) }.prefix(6)
             .map { SearchHit(kind: .person, id: $0.id, title: $0.name, detail: $0.location) }
         hits += state.posts.filter { SearchText.matches(query, $0.text, $0.location?.label) }.prefix(6)
-            .map { SearchHit(kind: .post, id: $0.id, title: person($0.authorId)?.name ?? "Post", detail: $0.text) }
+            .map { SearchHit(kind: .post, id: $0.id, title: person($0.authorId)?.name ?? L10n.Watch.postFallback, detail: $0.text) }
         hits += allEvents.filter { SearchText.matches(query, $0.title, $0.venue, $0.description) }.prefix(6)
-            .map { SearchHit(kind: .event, id: $0.id, title: $0.title, detail: "\($0.date) · \($0.time)") }
+            .map { SearchHit(kind: .event, id: $0.id, title: $0.title, detail: "\($0.date) · \($0.time)") } // i18n-ignore: event data
         hits += allSpaces.filter { SearchText.matches(query, $0.title, $0.address, $0.description) }.prefix(6)
             .map { SearchHit(kind: .space, id: $0.id, title: $0.title, detail: $0.address) }
         hits += state.conversations.filter { SearchText.matches(query, $0.title, $0.messages.last?.text) }.prefix(6)
@@ -1041,7 +1044,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         notice = nil
         defer { busy = false }
         do { pairing = try await live.beginDevicePairing() } catch {
-            notice = "Couldn’t start pairing. Check your connection and try again."
+            notice = L10n.Watch.pairStartFailed
         }
     }
 
@@ -1064,13 +1067,13 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             } catch let error as CoreError where error.raw.hasPrefix("404:") {
                 break
             } catch {
-                if !Task.isCancelled { notice = "Reconnecting to SocialHub…" }
+                if !Task.isCancelled { notice = L10n.Watch.reconnecting }
             }
             try? await Task.sleep(for: .seconds(3))
         }
         if pairing == pair, !Task.isCancelled {
             pairing = nil
-            notice = "This code expired. Start a new pairing."
+            notice = L10n.Watch.codeExpired
         }
     }
 
@@ -1079,7 +1082,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         do {
             try await live.signOut()
             forgetAccount()
-        } catch { notice = "Couldn’t sign out. Try again when online." }
+        } catch { notice = L10n.Watch.signOutFailed }
     }
 
     private func forgetAccount() {
@@ -1097,7 +1100,24 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         let reachable = session.isReachable
-        Task { @MainActor in self.phoneReachable = reachable }
+        let language = session.receivedApplicationContext["language"] as? String
+        Task { @MainActor in
+            self.phoneReachable = reachable
+            self.usePhoneLanguage(language)
+        }
+    }
+
+    /// The iPhone app's language choice (WatchCompanion's application context; empty: the phone
+    /// follows its system language, so this watch follows its own).
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let language = applicationContext["language"] as? String
+        Task { @MainActor in self.usePhoneLanguage(language) }
+    }
+
+    func usePhoneLanguage(_ code: String?) {
+        guard let code else { return }
+        L10n.override(code.isEmpty ? nil : code)
+        if language != L10n.language { language = L10n.language }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
@@ -1116,7 +1136,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                                                   errorHandler: { reply.resume(throwing: $0) })
             }
             notice = String(data: raw, encoding: .utf8)
-        } catch { notice = "Open SocialHub on your iPhone and try again." }
+        } catch { notice = L10n.Watch.openPhoneRetry }
     }
 }
 

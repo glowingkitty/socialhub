@@ -4,7 +4,16 @@ import Foundation
 public enum WatchSection: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
     case people, posts, events, spaces, chats
     public var id: String { rawValue }
-    public var title: String { rawValue.capitalized }
+    /// The section's name in the UI language (the same words as the app's tabs).
+    public var title: String {
+        switch self {
+        case .people: L10n.Common.people
+        case .posts: L10n.Common.posts
+        case .events: L10n.Common.events
+        case .spaces: L10n.Common.spaces
+        case .chats: L10n.Common.chats
+        }
+    }
     public var symbol: String {
         switch self {
         case .people: "person.2.fill"

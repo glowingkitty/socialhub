@@ -19,18 +19,18 @@ struct ReminderSettingsView: View {
     var body: some View {
         let status = ReplyReminders.status(delayMinutes: model.replyDelay, permission: ChatReminders.shared.permission)
         VStack(alignment: .leading, spacing: 8) {
-            ChoiceRow(title: "Reply reminders",
+            ChoiceRow(title: L10n.Notifications.replyRemindersLabel,
                       options: ReplyReminders.choices.map { ($0.minutes, $0.label) },
                       selection: Binding(get: { model.replyDelay }, set: { model.setReplyDelay($0) }),
                       identifier: "reply-reminders")
-            Text("When someone is waiting for your reply and you haven’t set a reminder for that chat. \(status.note)")
+            Text(L10n.Notifications.replyRemindersIntro + " " + status.note)
                 .font(.lexend(10.4))
                 .foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("reply-reminders-note")
             if status.allow {
                 Button { ChatReminders.shared.askPermission() } label: {
-                    Text("Allow notifications")
+                    Text(L10n.Notifications.allowNotifications)
                         .font(.lexend(12, .semibold))
                         .foregroundStyle(theme.accent)
                         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -57,7 +57,7 @@ struct PushTestRow: View {
         let sending = pushes.test == .sending
         VStack(alignment: .leading, spacing: 6) {
             Button { pushes.sendTest() } label: {
-                Text(sending ? "Sending…" : "Send test notification")
+                Text(sending ? L10n.Notifications.testSending : L10n.Notifications.testSend)
                     .font(.lexend(12, .semibold))
                     .foregroundStyle(theme.accent)
                     .padding(.horizontal, 14).padding(.vertical, 8)
@@ -72,7 +72,7 @@ struct PushTestRow: View {
             Group {
                 switch pushes.test {
                 case .idle, .sending:
-                    note("Checks that notifications reach each of your devices.", failed: false)
+                    note(L10n.Notifications.testIdle, failed: false)
                 case .failed(let message):
                     note(message, failed: true)
                 case .done(let lines, let text):

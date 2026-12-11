@@ -136,7 +136,7 @@ struct NotificationsOffBanner: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close")
+                .accessibilityLabel(L10n.Common.close)
                 .accessibilityIdentifier("notifications-off-close")
             }
             .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 4)

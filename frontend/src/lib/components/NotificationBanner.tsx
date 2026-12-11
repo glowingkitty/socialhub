@@ -3,16 +3,20 @@ import { useStore } from "#lib/store";
 import { goto } from "#lib/router";
 import { reducedMotion } from "#lib/motion";
 import { BANNER_MS, banners, dismissBanner, type Banner } from "#lib/notifications";
+import { t, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
 import PersonIcon from "./PersonIcon";
 import "./NotificationBanner.css";
 
-const label: Record<Banner["kind"], string> = {
-  request: "Connection request",
-  "message-request": "Message request",
-  accepted: "Connection accepted",
-  message: "New message",
-  moderation: "Moderation",
+/** Keys of messages without placeholders. */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+const LABELS: Record<Banner["kind"], PlainKey> = {
+  request: "notifications.kindRequest",
+  "message-request": "notifications.kindMessageRequest",
+  accepted: "notifications.kindAccepted",
+  message: "notifications.newMessage",
+  moderation: "notifications.kindModeration",
 };
+const label = (kind: Banner["kind"]) => t(LABELS[kind]);
 
 function Item({ banner, onOpen }: { banner: Banner; onOpen: (banner: Banner) => void }) {
   const [paused, setPaused] = useState(false);
@@ -96,17 +100,17 @@ function Item({ banner, onOpen }: { banner: Banner; onOpen: (banner: Banner) => 
       onBlur={() => setPaused(false)}
       data-component="NotificationBanner"
     >
-      <button type="button" className="notification-open" onClick={() => onOpen(banner)} aria-label={`${label[banner.kind]}: ${banner.title}${banner.body ? `. ${banner.body}` : ""}. Open`}>
+      <button type="button" className="notification-open" onClick={() => onOpen(banner)} aria-label={banner.body ? t("notifications.a11yBannerOpenBody", { kind: label(banner.kind), title: banner.title, body: banner.body }) : t("notifications.a11yBannerOpen", { kind: label(banner.kind), title: banner.title })}>
         <span className="notification-avatar" aria-hidden="true">
           {banner.avatar ? <img src={banner.avatar} alt="" /> : <PersonIcon />}
         </span>
         <span className="notification-text">
-          <small>{label[banner.kind]}</small>
+          <small>{label(banner.kind)}</small>
           <strong>{banner.title}</strong>
           {banner.body ? <span>{banner.body}</span> : null}
         </span>
       </button>
-      <button type="button" className="notification-close" aria-label="Dismiss notification" onClick={leave}>
+      <button type="button" className="notification-close" aria-label={t("notifications.a11yDismiss")} onClick={leave}>
         <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
       </button>
     </div>
@@ -116,6 +120,7 @@ function Item({ banner, onOpen }: { banner: Banner; onOpen: (banner: Banner) => 
 /** The top banner stack. One polite live region announces each banner once. */
 export default function NotificationBanners({ list }: { list?: Banner[] }) {
   useStore();
+  useLanguage();
   // Previews and tests seed the shared queue once; the app pushes through `pushBanner`.
   useState(() => {
     if (list) banners.list = list.map((banner) => ({ ...banner }));
@@ -128,7 +133,7 @@ export default function NotificationBanners({ list }: { list?: Banner[] }) {
     if (banner.href) void goto(banner.href);
   }
   return (
-    <div className="notification-stack" aria-live="polite" aria-relevant="additions" role="region" aria-label="Notifications" data-component="NotificationBanner">
+    <div className="notification-stack" aria-live="polite" aria-relevant="additions" role="region" aria-label={t("notifications.a11yRegion")} data-component="NotificationBanner">
       {shown.map((banner) => <Item key={banner.id} banner={banner} onOpen={open} />)}
     </div>
   );
