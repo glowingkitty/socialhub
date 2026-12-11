@@ -67,6 +67,9 @@ cmd_mount() {
   # Mounting onto an immutable folder works; the flag only stops writes while nothing is mounted.
   if /usr/bin/hdiutil attach "$img" -mountpoint "$mountpoint" -nobrowse -owners on >/dev/null; then
     say "mounted $img on $mountpoint"
+    # The service may still hold the device list it read while nothing was mounted; nothing can
+    # be using a simulator now (the set was unavailable), so let it restart and read the image.
+    killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
   else
     notify "The simulator disk image could not be mounted."
     protect; die "hdiutil attach failed for $img"
