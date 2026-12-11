@@ -429,7 +429,10 @@ impl<T: Transport> Client<T> {
             .map(|m| m["body"]["media"][index].clone())
             .unwrap_or_default();
         let header = json!({"chat": chat, "message": message, "index": index,
-                            "kind": described["kind"], "mime": described["file"]["mime"],
+                            "kind": described["kind"],
+                            // The item's own type (a voice message is audio/mp4); the file
+                            // manifest's is only the fallback.
+                            "mime": if described["mime"].is_string() { &described["mime"] } else { &described["file"]["mime"] },
                             "filename": described["filename"]});
         let sealed = seal_media(key.as_ref(), &context, &header, data)?;
         self.upload_blob_as("backup-media", &id, &sealed, false)?;

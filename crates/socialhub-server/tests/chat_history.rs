@@ -597,7 +597,9 @@ fn cloud_backups_can_carry_photos_and_files_to_a_new_device() {
         json!({"blob":blob,"key":key}),
     );
     assert_eq!(got["message"], json!(message));
-    assert_eq!(got["mime"], "audio/mp4");
+    // The voice message's own type survives the round trip (not its container's).
+    assert_eq!(got["mime"], "audio/mp4", "{}", got["mime"]);
+    assert_eq!(got["kind"], "audio");
     use base64::Engine;
     let data = base64::engine::general_purpose::STANDARD
         .decode(got["data"].as_str().unwrap())
