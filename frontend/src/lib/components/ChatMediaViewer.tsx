@@ -238,8 +238,8 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
       </div>
       <div className="viewer-chrome" data-hidden={focused || undefined} inert={focused} aria-hidden={focused}>
         <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={dismiss}>×</button>
-        {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
-        {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
+        {item.kind !== "file" && onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
+        {item.kind !== "file" && onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
         <div className="viewer-bottom">
           {item.kind === "video" && !expired ? (
             <div className="viewer-playback">
@@ -258,8 +258,8 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
           ) : null}
           <footer className="cmv-footer" data-component="ChatMediaViewer">
             <div className="cmv-meta">
-              <strong>{sender}</strong>
-              <small>{message.time}{count > 1 ? ` · ${position + 1} of ${count}` : ""}</small>
+              <strong>{item.kind === "file" ? item.filename ?? "Document" : sender}</strong>
+              <small>{item.kind === "file" ? `${sender} · ` : ""}{message.time}{count > 1 ? ` · ${position + 1} of ${count}` : ""}</small>
               {message.text ? <p>{message.text}</p> : null}
               {message.expiry?.policy.kind === "timed" && <MediaExpiryTile message={message} onExpire={dismiss} />}
               {message.expiry?.policy.kind === "once" && <small>Browsers can’t prevent screenshots or screen recordings.</small>}

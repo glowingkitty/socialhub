@@ -5,7 +5,7 @@ export default async function steps(page, { caption, checkpoint }) {
   const log = page.getByRole("log", { name: "Messages" });
   await log.waitFor();
   const notification = page.getByRole("button", { name: "Not now", exact: true });
-  if (await notification.isVisible()) await notification.click();
+  await notification.click({ timeout: 2_500 }).catch(() => {});
   await page.getByLabel("Choose an attachment").setInputFiles([...documentFiles, svgFile]);
   const composer = page.getByRole("dialog", { name: /^Send to/ });
   await composer.getByRole("img", { name: "Photo preview" }).waitFor();

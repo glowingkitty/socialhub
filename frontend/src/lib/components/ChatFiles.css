@@ -184,6 +184,17 @@
   text-align: left;
   color: inherit;
 }
+button.cf-file-main[data-component="ChatFiles"] {
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  box-shadow: var(--shadow);
+  transition: background-color 0.15s ease-out, transform 0.15s ease-out;
+}
+button.cf-file-main[data-component="ChatFiles"]:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+button.cf-file-main[data-component="ChatFiles"]:active { transform: scale(0.99); }
 .cf-icon[data-component="ChatFiles"] {
   position: relative;
   flex: 0 0 auto;

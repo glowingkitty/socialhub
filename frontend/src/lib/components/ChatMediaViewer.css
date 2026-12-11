@@ -15,6 +15,9 @@
 }
 .chat-media-viewer .cmv-meta strong {
   font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chat-media-viewer .cmv-meta small {
   color: color-mix(in srgb, #fff 75%, transparent);
