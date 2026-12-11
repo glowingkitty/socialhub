@@ -1,7 +1,6 @@
 import { expect } from "@playwright/test";
 
 export default async function record(page, { caption, checkpoint }) {
-  await page.goto(new URL("/dev/preview/ContactDiscoveryConsent?chrome=0", page.url()).href);
   const consent = page.getByRole("checkbox", { name: "Let people who have my handle/number find me" });
   await expect(consent).not.toBeChecked();
   caption("Contact discovery starts off.");
