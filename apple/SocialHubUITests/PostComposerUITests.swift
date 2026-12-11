@@ -74,6 +74,45 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-post-audio-playback")
     }
 
+    /// Owner bug, 11 Dec 2026: no schedule clock in the post toolbar (web
+    /// tests/flows/post-composer-toolbar.spec.ts); Scheduled posts is in "…".
+    func testToolbarHasNoScheduleButtonAndMoreListsScheduledPosts() {
+        let app = launch(section: "posts")
+        let more = element(app, "post-more")
+        waitFor(more)
+        XCTAssertFalse(element(app, "schedule-clock").exists)
+        more.tap()
+        let scheduled = element(app, "post-scheduled")
+        waitFor(scheduled)
+        scheduled.tap()
+        waitFor(app.staticTexts["Scheduled posts"])
+    }
+
+    /// Owner bug, 11 Dec 2026: the clip renders inside the latest post card, not below it.
+    func testClipSitsInsideTheLatestPostCard() {
+        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
+        let more = element(app, "post-more")
+        waitFor(more)
+        more.tap()
+        let record = element(app, "post-record-audio")
+        waitFor(record)
+        record.tap()
+        let start = element(app, "post-audio-record")
+        waitFor(start)
+        start.tap()
+        waitFor(element(app, "post-audio-elapsed"))
+        start.tap()
+        waitFor(element(app, "post-audio-transcript"))
+        element(app, "share-post").tap()
+        let row = element(app, "latest-own-row")
+        let play = element(app, "post-audio-play")
+        waitFor(play)
+        waitFor(row)
+        XCTAssertLessThan(play.frame.minY - row.frame.maxY, 24, "the clip follows the row inside the card")
+        XCTAssertGreaterThanOrEqual(play.frame.minX, row.frame.minX)
+        snapshot(app, "\(device)-light-post-audio-latest-card")
+    }
+
     func testOutsideTapCollapsesComposerAndKeepsDraft() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")

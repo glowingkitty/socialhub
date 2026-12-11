@@ -1306,8 +1306,6 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             const rect = opener.getBoundingClientRect();
             setMore({ x: rect.right, y: rect.bottom, opener });
           }}><Icon name="more" width={20} height={20} /></button>
-        {!preview && <button type="button" className="composer-schedule-clock post-schedule-clock"
-          aria-label={t("schedule.posts")} onClick={() => setScheduleView("list")} />}
         <button type="submit" {...holdToSchedule} className="button primary composer-submit" data-posting={state.publishing || undefined}
           aria-label={state.publishing ? t("composer.posting") : undefined}
           disabled={!hasDraft || publicAudio || state.picker === "audio" || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
@@ -1324,6 +1322,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             setChoosingProject(true);
             void backend().projects?.of("me").catch(() => undefined);
           } },
+          // Scheduling itself is press-and-hold on Post; this only lists what is already scheduled.
+          ...(!preview ? [{ id: "scheduled", label: t("schedule.posts"), run: () => setScheduleView("list") }] : []),
         ]} />}
       {bar && <div className="composer-posting">
         <div className="composer-bar composer-bar-large" role="progressbar" aria-label={t("composer.a11yPostingProgress")}

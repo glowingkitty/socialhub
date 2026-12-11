@@ -134,6 +134,13 @@ pub fn attach_post_transcript(manifest: &mut Value, transcript: &Value) -> Resul
     Ok(())
 }
 
+/// A photo or video: the only media an outside image check may ever see.
+pub fn checked_visual(manifest: &Value) -> bool {
+    manifest["mime"]
+        .as_str()
+        .is_some_and(|mime| mime.starts_with("image/") || mime.starts_with("video/"))
+}
+
 pub fn post_audio_display_transcript(manifest: &Value) -> Value {
     let transcript = &manifest["transcript"];
     if transcript.is_null() {
@@ -849,6 +856,9 @@ impl<T: Transport> Client<T> {
     pub fn media_ai_check(&mut self, manifest: &Value) -> Result<Value> {
         validate_manifest(manifest)?;
         ensure!(manifest["scope"] == "post", "invalid_media_scope");
+        // Only photos and video frames are ever checked by a provider; audio clips never leave
+        // the device for a check (owner decision, 11 Dec 2026; posting.md "Audio clips").
+        ensure!(checked_visual(manifest), "media_ai_check_visual_only");
         let mut manifest = manifest.clone();
         if let Some(fields) = manifest.as_object_mut() {
             fields.remove("drawing");
@@ -1018,6 +1028,14 @@ impl<T: Transport> Client<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn audio_is_never_sent_to_the_image_check() {
+        assert!(checked_visual(&json!({"mime": "image/jpeg"})));
+        assert!(checked_visual(&json!({"mime": "video/mp4"})));
+        assert!(!checked_visual(&json!({"mime": "audio/wav"})));
+        assert!(!checked_visual(&json!({})));
+    }
 
     #[test]
     fn post_audio_preserves_fractional_timings_in_signed_metadata() {

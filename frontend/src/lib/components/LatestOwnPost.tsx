@@ -53,6 +53,7 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { p
       <Heading id={id} />
       {collapsed ?? <div className="latest-own-row" data-pinned-post data-post-id={post.id} data-author-id={post.authorId}
         data-has-media={media || undefined}
+        data-has-audio={clip ? true : undefined}
         data-post-highlight={post.id === ui.publishedPostId || undefined}
         data-component="LatestOwnPost">
         {/* The picture is its own tap target: your profile on its Posts tab (owner, 6 Dec 2026). */}
@@ -74,8 +75,9 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { p
             </span>
           ) : null}
         </button>
+        {/* The clip is part of the post: inside its card, like photos and videos (owner, 11 Dec 2026). */}
+        {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay covered={covered} />}
       </div>}
-      {!collapsed && clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay covered={covered} />}
     </section>
   );
 }

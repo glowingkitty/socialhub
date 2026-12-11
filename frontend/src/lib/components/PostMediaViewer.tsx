@@ -1,3 +1,4 @@
+import PostAudioPlayer from "./PostAudioPlayer";
 import PostDetails, { hasExternalPosts } from "./PostDetails";
 import { postGatherings } from "#lib/post-gatherings";
 import { savePostFile } from "#lib/post-download";
@@ -6,7 +7,7 @@ import DummyLabel from "./DummyLabel";
 import AudienceIcon from "./AudienceIcon";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { Highlight } from "#lib/search";
-import { loadFullMedia, postMedia, type PostMediaView } from "#lib/demo-post-store";
+import { loadFullMedia, postAudio, postMedia, type PostMediaView } from "#lib/demo-post-store";
 import {
   useEffect,
   useId,
@@ -211,6 +212,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   const clip = attachment?.kind === "video" ? attachment.source || undefined : post.video && !videoOff(post.video) ? post.video : undefined;
   // The full photo or the video loads only now; the feed size stays underneath until it is ready.
   useEffect(() => { if (attachment && !draft) void loadFullMedia(post.id); }, [post.id, attachment, draft]);
+  const audio = draft ? undefined : postAudio(post.id);
   const caption = postGatherings(post.text).text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
@@ -579,6 +581,8 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 </button> : null}
               </div>
             )}
+            {/* The post's audio clip plays here too, inside the post like its photos (owner, 11 Dec 2026). */}
+            {audio ? <PostAudioPlayer key={post.id} clip={audio} /> : null}
             {attachment?.document ? (
               <div className="viewer-document">
                 <span><strong>{attachment.document.filename}</strong><small>{formatBytes(attachment.document.size)}{attachment.document.pages

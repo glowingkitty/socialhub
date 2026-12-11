@@ -24,6 +24,13 @@ there are no keyframes, and the video's own streams are remuxed into a new MP4 (
 100 MB cap; the original file is never uploaded, see "Media metadata").
 "Couldn’t be played on this device" is shown only when not even the container can be read.
 
+### Composer toolbar
+
+Camera, location, audience and "…" on the left, Post on the right; nothing else. Scheduling is
+press-and-hold on Post (and on a chat's send button); there is no separate schedule button. The
+"…" menu lists Scheduled posts, so scheduled posts stay reachable without a draft
+(owner, 11 Dec 2026).
+
 ### Audio clips
 
 The Posts composer’s More menu records one clip of up to three minutes. The browser uses
@@ -40,9 +47,15 @@ inline video sound while the clip plays. Automatic playback requires a confirmed
 route or Loud mode. A browser without an available headphone sink falls back to tap-to-play
 until Loud mode is chosen.
 
-Public posts currently accept the edited transcript through the normal text checks. Raw
-public audio needs an approved check that processes the recording itself. The public media
-validator and shared core reject it while that integration is pending.
+Audio never goes to an outside service (owner decision, 11 Dec 2026). Sightengine checks photos
+and video frames only and never receives audio, and no other provider gets the recording. A post
+for Everyone carries at most the transcript, which goes through the normal text check (Jev) as
+post text: with Include audio on, the composer asks to turn it off before posting to Everyone,
+and the public media validator, the upload-time AI check and the shared core refuse an audio
+clip as public media (tests: `audio_is_never_public_media`, `audio_is_never_sent_to_the_image_check`).
+
+The clip is part of the post: it plays inside the post card after its photos or video, in the
+feed, on the profile, in "Your latest post" and in the full-screen viewer.
 
 ### Media metadata
 

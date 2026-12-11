@@ -1344,6 +1344,27 @@ mod tests {
         json!({"object_id":id,"key":"k","prefix":"p","size":10,"mime":mime,"context":{"object_id":id}})
     }
 
+    /// Sightengine checks photos and video frames only and never receives audio (owner decision,
+    /// 11 Dec 2026): an audio clip is never public media, so neither the AI check nor the
+    /// guideline check can ever be handed one.
+    #[test]
+    fn audio_is_never_public_media() {
+        let a = "00000000-0000-4000-8000-000000000001";
+        let b = "00000000-0000-4000-8000-000000000002";
+        let clip = manifest(a, "audio/wav");
+        assert!(!valid_public_media(&json!([clip]), &[a.into()]));
+        let photo = manifest(b, "image/jpeg");
+        assert!(!valid_public_media_with(
+            &json!([photo, clip]),
+            &[a.into(), b.into()],
+            10,
+            true
+        ));
+        let mut video = manifest(a, "video/mp4");
+        video["preview"] = manifest(b, "audio/wav");
+        assert!(!valid_public_media(&json!([video]), &[a.into(), b.into()]));
+    }
+
     #[test]
     fn public_media_must_match_references() {
         let a = "00000000-0000-4000-8000-000000000001";

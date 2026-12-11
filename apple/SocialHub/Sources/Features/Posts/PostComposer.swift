@@ -753,7 +753,6 @@ struct PostComposer: View {
             Spacer(minLength: 0)
             // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
             // accent shadow; disabled it is plainly different (soft surface, muted text, no shadow).
-            ScheduleClock(label: L10n.Schedule.posts) { openSchedule(picker: false) }
             Button(action: {
                 if holdScheduled { holdScheduled = false } else { publish() }
             }) {
@@ -833,6 +832,8 @@ struct PostComposer: View {
             }
         }
         items.append(PostMenuItem(id: "post-projects", title: L10n.Composer.referenceProject))
+        // Scheduling itself is press-and-hold on Post (web: the same "…" entry lists what is scheduled).
+        items.append(PostMenuItem(id: "post-scheduled", title: L10n.Schedule.posts))
         return items
     }
 
@@ -845,6 +846,7 @@ struct PostComposer: View {
         case "post-projects":
             choosingProject = true
             model.loadProjects(of: "me")
+        case "post-scheduled": openSchedule(picker: false)
         default: break
         }
     }

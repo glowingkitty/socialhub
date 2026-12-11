@@ -3697,8 +3697,13 @@ display available transcripts and currently have no voice transcription engine.
   a confirmed sink; the native app uses the system audio route. The Apple screenshot and
   playback comparison is pending a simulator run. On browsers that reject per-element volume,
   the video stays silent during the clip. Verify an attenuated video track there in follow-up.
-  Raw audio for Everyone is pending a public
-  audio moderation decision on both platforms.
+  Audio never goes to an outside service (owner, 11 Dec 2026): posts for Everyone carry at most
+  the transcript, checked as text, on both platforms. Since 11 Dec 2026 the clip renders inside
+  the post card (feed, profile, Your latest post) and in the full-screen viewer, and the post
+  composer has no clock button: Scheduled posts sits in "…", scheduling is hold on Post.
+  Written but unrun: `PostComposerUITests.testToolbarHasNoScheduleButtonAndMoreListsScheduledPosts`
+  and `testClipSitsInsideTheLatestPostCard` (web: tests/flows/post-composer-toolbar.spec.ts,
+  tests/flows/post-audio.spec.ts).
 
 
 - Scheduling parity (11 Dec 2026). The web date, message list and post date references were
