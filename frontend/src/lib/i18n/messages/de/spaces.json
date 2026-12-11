@@ -1,0 +1,22 @@
+{
+  "nearby": "Spaces in der Nähe",
+  "visitorsOne": "{name} war hier",
+  "visitorsMore": "{count, plural, one {{name} und # weitere Person waren hier} other {{name} und # weitere waren hier}}",
+  "nextPlace": "Mach das zu deinem nächsten Ort",
+  "website": "Website",
+  "navigate": "Route",
+  "saved": "Gespeichert",
+  "save": "Speichern",
+  "noWebsite": "Für diesen Space gibt es keine Website.",
+  "noWebsiteSample": "Für diesen Beispiel-Space gibt es keine Website.",
+  "comeSayHello": "Komm vorbei und sag Hallo",
+  "familiarFaces": "Bekannte Gesichter",
+  "noFamiliarVisits": "Noch keine Besuche von Bekannten.",
+  "communitySpaces": "Community-Spaces",
+  "filterSpaces": "Spaces filtern",
+  "allSpaces": "Alle Spaces",
+  "filterSaved": "Gespeichert",
+  "loadingSpace": "Space wird geladen …",
+  "unavailableTitle": "Dieser Space ist nicht verfügbar",
+  "unavailableBody": "Vielleicht wurde er entfernt oder ist für dich nicht gelistet."
+}

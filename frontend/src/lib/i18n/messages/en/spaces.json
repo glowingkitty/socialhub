@@ -1,0 +1,22 @@
+{
+  "nearby": "Spaces nearby",
+  "visitorsOne": "{name} was here",
+  "visitorsMore": "{count, plural, one {{name} and # other were here} other {{name} and # others were here}}",
+  "nextPlace": "Make this your next place",
+  "website": "website",
+  "navigate": "navigate",
+  "saved": "Saved",
+  "save": "Save",
+  "noWebsite": "No website is available for this space.",
+  "noWebsiteSample": "No website is provided for this sample space.",
+  "comeSayHello": "Come say hello",
+  "familiarFaces": "Familiar faces",
+  "noFamiliarVisits": "No familiar visits recorded yet.",
+  "communitySpaces": "Community spaces",
+  "filterSpaces": "Filter spaces",
+  "allSpaces": "All spaces",
+  "filterSaved": "Saved",
+  "loadingSpace": "Loading the space…",
+  "unavailableTitle": "This space isn’t available",
+  "unavailableBody": "It may have been removed, or it isn’t listed for you."
+}

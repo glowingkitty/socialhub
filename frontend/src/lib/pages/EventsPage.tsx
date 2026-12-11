@@ -16,7 +16,7 @@ import { useStore } from "#lib/store";
 import { useMutableState } from "./page-state";
 import "./EventsPage.css";
 import { AudienceBadge, EventActions, EventLinks, EventRsvp, hiddenAddressText, rsvpSummary } from "#lib/components/EventDetailParts";
-import { ADDRESS_AREA } from "#lib/gatherings";
+import { t, useLanguage } from "#lib/i18n";
 import ItemNotices from "#lib/components/ItemNotices";
 import MediaBadges from "#lib/components/MediaBadges";
 import { postMedia } from "#lib/demo-post-store";
@@ -56,10 +56,12 @@ export default function EventsPage({
   inShell = false,
   panel = false,
   onClose,
-  backLabel = "Events",
+  backLabel,
   profile,
 }: Props) {
   useStore();
+  useLanguage();
+  backLabel ??= t("common.events");
   const inProfile = !!profile;
   const sample = !!useGuestAccount();
   // The live catalog is public. Filler is only used in demo mode.
@@ -175,7 +177,7 @@ export default function EventsPage({
         {selected ? (
           <>
             {!panel && <aside
-              aria-label={"Events nearby"}
+              aria-label={t("events.nearby")}
               className={["sc-eventspage", "detail-rail"]
                 .filter(Boolean)
                 .join(" ")}
@@ -222,7 +224,7 @@ export default function EventsPage({
               </div>
               <button
                 onClick={() => select("")}
-                aria-label={`Back to ${backLabel}`}
+                aria-label={t("events.backTo", { label: backLabel })}
                 className={["sc-eventspage", "back"].filter(Boolean).join(" ")}
               >
                 <Icon name={"memberBack"} width={14} height={24}></Icon>
@@ -265,7 +267,7 @@ export default function EventsPage({
                           href={sectionHref("people", {
                             query: { person: id, panel: `profile:${id}` },
                           })}
-                          aria-label={`View ${personById(id).name}'s profile`}
+                          aria-label={t("events.viewProfile", { name: personById(id).name })}
                           onClick={(e) => {
                             if (panel) {
                               e.preventDefault();
@@ -290,14 +292,14 @@ export default function EventsPage({
                       className={["sc-eventspage"].filter(Boolean).join(" ")}
                     >
                       {familiar.length ? (
-                        <>{`${personById(familiar[0]).name.split(" ")[0]}${familiar.length > 1 ? ` and ${familiar.length - 1} ${familiar.length === 2 ? "other" : "others"}` : ""} ${familiar.length === 1 ? "is going" : "are going"}`}{selected.rsvp ? ` · ${rsvpSummary(selected)}` : ""}</>
+                        <>{/* i18n-ignore: separator */}{familiar.length > 1 ? t("events.familiarGoingMore", { name: personById(familiar[0]).name.split(" ")[0], count: familiar.length - 1 }) : t("events.familiarGoingOne", { name: personById(familiar[0]).name.split(" ")[0] })}{selected.rsvp ? ` · ${rsvpSummary(selected)}` : ""}</>
                       ) : selected.rsvp ? (
                         <>{rsvpSummary(selected)}</>
                       ) : (
                         <>
                           {selected.going
-                            ? "You’re going"
-                            : "Be the first to go"}
+                            ? t("events.youreGoing")
+                            : t("events.beFirst")}
                         </>
                       )}
                     </span>
@@ -330,12 +332,12 @@ export default function EventsPage({
                   <EventLinks event={selected} />
                   {selected.body ? (
                     selected.body.online ? (
-                      <div className="sc-eventspage venue"><span className="sc-eventspage eyebrow">{"Online event"}</span></div>
+                      <div className="sc-eventspage venue"><span className="sc-eventspage eyebrow">{t("events.onlineEvent")}</span></div>
                     ) : (<>
                       <div className="sc-eventspage venue" data-address-hidden={selected.addressHidden || undefined}>
-                        <span className="sc-eventspage eyebrow">{"Where we’re meeting"}</span>
+                        <span className="sc-eventspage eyebrow">{t("events.whereMeeting")}</span>
                         {selected.addressHidden ? (<>
-                          <strong>{ADDRESS_AREA}</strong>
+                          <strong>{t("events.addressArea")}</strong>
                           <p className="sc-eventspage event-muted" data-testid="address-hidden">{hiddenAddressText(selected)}</p>
                         </>) : (<>
                           {selected.venue ? <strong>{selected.venue}</strong> : null}
@@ -357,7 +359,7 @@ export default function EventsPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {"Where we’re meeting"}
+                      {t("events.whereMeeting")}
                     </span>
                     <button
                       onClick={() => venue(selected!.spaceId)}
@@ -378,7 +380,7 @@ export default function EventsPage({
                   ></CommunityMap>
                   </>)}
                   {!selected.listingSource ? <><h3 className={["sc-eventspage"].filter(Boolean).join(" ")}>
-                    {"People you know who are going"}
+                    {t("events.knownGoing")}
                   </h3>
                   <div
                     className={["sc-eventspage", "people"]
@@ -426,7 +428,7 @@ export default function EventsPage({
                             .filter(Boolean)
                             .join(" ")}
                         >
-                          {selected.rsvp ? "None of your connections are going yet." : "No familiar faces have joined yet."}
+                          {selected.rsvp ? t("events.noConnectionsGoing") : t("events.noFamiliarFaces")}
                         </p>
                       </>
                     )}
@@ -441,7 +443,7 @@ export default function EventsPage({
         ) : (
           <>
             {profileView && allItems.length > 0 ? (
-              <div className="profile-view-controls" role="group" aria-label="Profile event views">
+              <div className="profile-view-controls" role="group" aria-label={t("events.profileViews")}>
                 <ViewControls filterId={filterId} search={query} mapOn={mapExpanded}
                   onMap={() => expandMap(!mapExpanded)} />
               </div>
@@ -451,7 +453,7 @@ export default function EventsPage({
               inProfile={inProfile}
               expanded={mapExpanded}
               onCollapse={() => expandMap(false)}
-              listLabel={profile ? "Profile events" : "Community events"}
+              listLabel={profile ? t("events.profileEvents") : t("events.communityEvents")}
               listClassName="sc-eventspage list section-card-width"
               map={!inProfile || allItems.length > 0 ? (
                 <CommunityMap
@@ -469,7 +471,7 @@ export default function EventsPage({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Events"}
+                {t("common.events")}
               </h1>
               {(!inProfile || allItems.length > 0) && <FilterPanel
                 section="events"
@@ -486,7 +488,7 @@ export default function EventsPage({
                 onReset={() => { filters.filter = "all"; state.interests = []; }}
               >
                   <div
-                    aria-label={"Filter events"}
+                    aria-label={t("events.filterEvents")}
                     className={["sc-eventspage", "filters"]
                       .filter(Boolean)
                       .join(" ")}
@@ -501,7 +503,7 @@ export default function EventsPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {"All events"}
+                      {t("events.allEvents")}
                     </button>
                     <button
                       aria-pressed={filters.filter === "going"}
@@ -513,14 +515,14 @@ export default function EventsPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {"Going"}
+                      {t("events.filterGoing")}
                     </button>
                     <button
                       aria-pressed={filters.filter === "interested"}
                       onClick={() => (filters.filter = "interested")}
                       className={["sc-eventspage", filters.filter === "interested" ? "active" : ""].filter(Boolean).join(" ")}
                     >
-                      {"Interested"}
+                      {t("events.rsvpInterested")}
                     </button>
                   </div>
                   <InterestFilter options={interestOptions(allItems.map((item) => item.interests), mine)} selected={state.interests}

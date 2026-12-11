@@ -5,7 +5,8 @@ import { backend } from "#lib/backend";
 import { notify } from "#lib/demo";
 import type { EventAttendee, ReportReason } from "#lib/backend/types";
 import type { EventItem, RsvpStatus } from "#lib/types";
-import { t, type MessageKey } from "#lib/i18n";
+import { t } from "#lib/i18n";
+import type { PlainKey } from "#lib/gatherings";
 import {
   APPROVAL_TEXT, AUDIENCE_BADGE, MAX_ANSWER, RSVP_LABELS,
   checkAnswers, downloadIcs, externalLabel, itemError, needsApproval, needsSignupForm, questionsOf,
@@ -17,7 +18,7 @@ import "./EventDetailParts.css";
 
 const mineOf = (event: EventItem): RsvpStatus | null => event.rsvp?.mine ?? (event.going ? "going" : null);
 
-const RSVP_NOTICE: Record<RsvpStatus | "leave", MessageKey> = {
+const RSVP_NOTICE: Record<RsvpStatus | "leave", PlainKey> = {
   going: "events.rsvpNoticeGoing",
   interested: "events.rsvpNoticeInterested",
   not_going: "events.rsvpNoticeNotGoing",

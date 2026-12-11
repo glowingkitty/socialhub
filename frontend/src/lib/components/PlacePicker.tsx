@@ -5,6 +5,9 @@ import { currentPosition, locationGranted, nearbyPlaces, searchPlaces, type Near
 import { placePinSvg } from "#lib/map-pin-svg";
 import { mergeGatheringVenue, metres, nearestGathering, type GatheringPlace } from "#lib/gathering-geo";
 import type { GeoPoint, MeetingPlace } from "#lib/types";
+import { t, useLanguage } from "#lib/i18n";
+import type { PlainKey } from "#lib/gatherings";
+import { formatNumber } from "#lib/i18n/format";
 
 // The Leaflet map loads with the picker's first opening, not with every form.
 const PlaceMap = lazy(() => import("./PlaceMap"));
@@ -33,20 +36,20 @@ interface Props {
 export type PlacePurpose = "met" | "post";
 
 /** The picker's wording per purpose; lookups, map and choices are the same for both. */
-const COPY: Record<PlacePurpose, { title: string; add: string; search: string; hint: string; map: string }> = {
+const COPY: Record<PlacePurpose, { title: PlainKey; add: PlainKey; search: PlainKey; hint: PlainKey; map: PlainKey }> = {
   met: {
-    title: "Where did you meet?",
-    add: "Add where you met",
-    search: "Search for the place you met",
-    hint: "Search for the place you met, or tap the map to set the pin.",
-    map: "Map: tap to set where you met, or drag the pin",
+    title: "places.metTitle",
+    add: "places.metAdd",
+    search: "places.metSearch",
+    hint: "places.metHint",
+    map: "places.metMap",
   },
   post: {
-    title: "Where is this post from?",
-    add: "Find places near me",
-    search: "Search for a place",
-    hint: "Search for a place, or tap the map to set the pin.",
-    map: "Map: tap to set the post's place, or drag the pin",
+    title: "places.postTitle",
+    add: "places.postAdd",
+    search: "places.postSearch",
+    hint: "places.postHint",
+    map: "places.postMap",
   },
 };
 
@@ -55,7 +58,9 @@ type Stage = "idle" | "locating" | "here" | "search";
 type Nearby = "loading" | "ready" | "failed" | null;
 
 function distanceLabel(metres: number) {
-  return metres < 1000 ? `${Math.max(5, Math.round(metres / 5) * 5)} m` : `${(metres / 1000).toFixed(1)} km`;
+  return metres < 1000
+    ? formatNumber(Math.max(5, Math.round(metres / 5) * 5), { style: "unit", unit: "meter" })
+    : formatNumber(metres / 1000, { style: "unit", unit: "kilometer", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 const located = (place: MeetingPlace | null | undefined): place is MeetingPlace & GeoPoint =>
   typeof place?.latitude === "number" && typeof place?.longitude === "number";
@@ -74,7 +79,9 @@ const DEFAULT_CENTER: GeoPoint = { latitude: 52.52, longitude: 13.405 };
 const PREVIOUS_RADIUS_M = 1_500;
 
 export default function PlacePicker({ value, onChange, onLocated, fallback, photoPosition, autoLocate = false, gatherings = [], purpose = "met", startLocating = false, previousPlaces = [] }: Props) {
-  const copy = COPY[purpose];
+  useLanguage();
+  const keys = COPY[purpose];
+  const copy = { title: t(keys.title), add: t(keys.add), search: t(keys.search), hint: t(keys.hint), map: t(keys.map) };
   const ids = useId();
   const [stage, setStage] = useState<Stage>(value || photoPosition ? "search" : "idle");
   /** Location was refused or unavailable: the composer's "Find places near me" is not offered again. */
@@ -122,7 +129,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
     setNearbyState("loading");
     const previous = previousPlaces
       .filter(located)
-      .map((place) => ({ ...place, id: `previous:${place.name}:${place.latitude}:${place.longitude}`, kind: "Used before", distance: metres(here, place) }))
+      .map((place) => ({ ...place, id: `previous:${place.name}:${place.latitude}:${place.longitude}`, kind: t("places.usedBefore"), distance: metres(here, place) }))
       .filter(({ distance }) => distance <= PREVIOUS_RADIUS_M)
       .sort((a, b) => a.distance - b.distance)
       .filter((place, index, list) => list.findIndex(({ id }) => id === place.id) === index);
@@ -141,14 +148,14 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
       const ranked = [...previous, ...[...(merged.gathering ? [merged.gathering] : []), ...merged.found].filter(notUsed)];
       setNearby(ranked);
       setNearbyState("ready");
-      if (!valueRef.current) onChange(ranked[0] ?? { name: "Here", ...here, source: "here" });
+      if (!valueRef.current) onChange(ranked[0] ?? { name: t("places.here"), ...here, source: "here" });
     } catch {
       if (!open.current) return;
       // Map places failed; the nearby event or space and the places used before still help.
       const kept = [...previous, ...nearGathering.filter(notUsed)];
       setNearbyState("failed");
       setNearby(kept);
-      if (!valueRef.current) onChange(kept[0] ?? { name: "Here", ...here, source: "here" });
+      if (!valueRef.current) onChange(kept[0] ?? { name: t("places.here"), ...here, source: "here" });
     }
   }
 
@@ -201,7 +208,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
   /** A tap on the map or a dragged pin: keep the chosen place's name, move its spot. */
   function pick(point: GeoPoint) {
     const current = valueRef.current;
-    onChange(current ? { ...current, ...point } : { name: "Pinned place", ...point, source: "here" });
+    onChange(current ? { ...current, ...point } : { name: t("places.pinned"), ...point, source: "here" });
   }
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -217,9 +224,9 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
       <div className="place-picker compact" role="group" aria-label={copy.title}>
         <button type="button" className="place-add" onClick={() => void locate()} disabled={stage === "locating"} aria-describedby={`${ids}-add-hint`}>
           <span className="place-pin place-add-pin" aria-hidden="true" dangerouslySetInnerHTML={{ __html: placePinSvg() }} />
-          <span className="place-add-text">{stage === "locating" ? "Finding where you are…" : copy.add}</span>
+          <span className="place-add-text">{stage === "locating" ? t("places.locating") : copy.add}</span>
           <small id={`${ids}-add-hint`} className="place-add-hint">
-            Recommended
+            {t("places.recommended")}
           </small>
         </button>
       </div>
@@ -230,11 +237,11 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
   const message =
     stage === "here"
       ? nearbyState === "loading"
-        ? "Looking for places nearby…"
+        ? t("places.nearbyLoading")
         : nearbyState === "failed"
-          ? "Nearby places couldn't load. Search for the place, or keep this spot."
+          ? t("places.nearbyFailed")
           : nearbyState === "ready" && !nearby.length
-            ? "No named places nearby. Keep this spot or search for the place."
+            ? t("places.nearbyNone")
             : ""
       : "";
 
@@ -248,7 +255,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
       </Suspense>
       <div className="place-picker-controls">
         {value ? (
-          <p className="place-picker-chosen" role="status" aria-label="Selected place">
+          <p className="place-picker-chosen" role="status" aria-label={t("places.selected")}>
             <strong>{value.name}</strong>
             {value.address || value.city ? <small>{[value.address, value.city].filter(Boolean).join(" · ")}</small> : null}
           </p>
@@ -257,7 +264,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
           ref={searchRef}
           aria-label={copy.title}
           aria-describedby={stage === "search" && !value ? `${ids}-hint` : undefined}
-          placeholder={value ? "Search another place" : copy.search}
+          placeholder={value ? t("places.searchAnother") : copy.search}
           value={query}
           autoComplete="off"
           enterKeyHint="done"
@@ -275,7 +282,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
           </p>
         ) : null}
         {query.trim().length >= 3 && results.length ? (
-          <ul className="place-picker-results" aria-label="Place suggestions">
+          <ul className="place-picker-results" aria-label={t("places.suggestions")}>
             {results.map((place, index) => (
               <li key={`${place.name}-${index}`}>
                 <button type="button" onClick={() => choose(place)}>
@@ -286,10 +293,10 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
             ))}
           </ul>
         ) : searching ? (
-          <p className="place-picker-status">Searching…</p>
+          <p className="place-picker-status">{t("places.searching")}</p>
         ) : null}
         {showNearby && nearby.length && !query.trim() ? (
-          <div className="place-picker-nearby" role="radiogroup" aria-label="Nearby places">
+          <div className="place-picker-nearby" role="radiogroup" aria-label={t("places.nearby")}>
             {nearby.slice(0, 6).map((place) => {
               const selected = value?.source === "nearby" && value.name === place.name && value.latitude === place.latitude;
               return (
@@ -305,12 +312,12 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
         ) : null}
         {purpose === "post" && !position && !unavailable ? (
           <button type="button" className="place-picker-locate" onClick={() => void locate(true)} disabled={stage === "locating"}>
-            {stage === "locating" ? "Finding where you are…" : copy.add}
+            {stage === "locating" ? t("places.locating") : copy.add}
           </button>
         ) : null}
         {value ? (
           <button type="button" className="place-picker-clear" onClick={() => { onChange(null); setShowNearby(true); }}>
-            Remove place
+            {t("places.remove")}
           </button>
         ) : null}
       </div>

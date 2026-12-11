@@ -6,7 +6,7 @@
  * Production logic (encryption, signatures, validation, calendar files for real events) lives
  * in the shared Rust core; the fixture path below only keeps the demo usable without a server.
  */
-import { language, t, type MessageKey } from "./i18n";
+import { language, t, type MessageKey, type MessageParams } from "./i18n";
 import { locale } from "./i18n/format";
 import { demo, saveDemo } from "./demo";
 import { showFixtureMedia, forgetRemoteMedia, type PostMediaView } from "./demo-post-store";
@@ -17,15 +17,18 @@ import type { AddressVisibility, EventArea, EventBody, EventItem, ItemAudience, 
 
 // ---- wording (the Apple app uses the same copy) ---------------------------------------------
 
+/** A message key without placeholders (data tables of keys; `t(key)` needs no values). */
+export type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
 /** Audience choices: value, label key, hint key (`t()` them when rendering). */
-export const EVENT_AUDIENCES: [ItemAudience, MessageKey, MessageKey][] = [
+export const EVENT_AUDIENCES: [ItemAudience, PlainKey, PlainKey][] = [
   ["public", "events.audienceEveryone", "events.audiencePublicHint"],
   ["met", "events.audienceMet", "events.audienceMetHint"],
   ["close", "events.audienceClose", "events.audienceCloseHint"],
   ["invited", "events.audienceInvited", "events.audienceInvitedHint"],
 ];
 export const PROJECT_AUDIENCES = EVENT_AUDIENCES.filter(([value]) => value !== "invited");
-export const AUDIENCE_BADGE: Record<ItemAudience, MessageKey> = {
+export const AUDIENCE_BADGE: Record<ItemAudience, PlainKey> = {
   public: "events.badgePublic",
   met: "events.audienceMet",
   close: "events.audienceClose",
@@ -34,7 +37,7 @@ export const AUDIENCE_BADGE: Record<ItemAudience, MessageKey> = {
 export const RSVP_LABELS = {
   join: "events.rsvpJoin", leave: "events.rsvpLeave", interested: "events.rsvpInterested", notGoing: "events.rsvpNotGoing",
   ask: "events.rsvpAsk", pending: "events.rsvpPending", declined: "events.rsvpDeclined",
-} as const satisfies Record<string, MessageKey>;
+} as const satisfies Record<string, PlainKey>;
 export const NOTICE_TEXT: Record<ItemNotice["kind"], (title: string) => string> = {
   invited: (title) => t("events.noticeInvited", { title }),
   changed: (title) => t("events.noticeChanged", { title }),
@@ -49,14 +52,14 @@ export const NOTICE_TEXT: Record<ItemNotice["kind"], (title: string) => string> 
 /** The area circle's radius (the server's `AREA_RADIUS_M`). */
 export const AREA_RADIUS_M = 500;
 /** Who sees the address: value, label key, hint key. */
-export const ADDRESS_CHOICES: [AddressVisibility, MessageKey, MessageKey][] = [
+export const ADDRESS_CHOICES: [AddressVisibility, PlainKey, PlainKey][] = [
   ["attendees", "events.addressAttendees", "events.addressAttendeesHint"],
   ["everyone", "events.addressEveryone", "events.addressEveryoneHint"],
 ];
 export const MAX_QUESTIONS = 10;
 export const MAX_QUESTION = 200;
 export const MAX_ANSWER = 1000;
-export const APPROVAL_TEXT: Record<SignupApproval, MessageKey> = { pending: "events.approvalPending", accepted: "events.approvalAccepted", declined: "events.approvalDeclined" };
+export const APPROVAL_TEXT: Record<SignupApproval, PlainKey> = { pending: "events.approvalPending", accepted: "events.approvalAccepted", declined: "events.approvalDeclined" };
 
 /** An event's sign-up questions (empty when it has no form). */
 export const questionsOf = (event: Pick<EventItem, "body">): SignupQuestion[] => event.body?.signup?.questions ?? [];
@@ -79,7 +82,7 @@ export function checkAnswers(questions: SignupQuestion[], answers: Record<string
   return null;
 }
 
-const ITEM_ERRORS: [RegExp, MessageKey][] = [
+const ITEM_ERRORS: [RegExp, PlainKey][] = [
   [/address_required/, "events.errorAddressRequired"],
   [/online_link_required/, "events.errorOnlineLinkRequired"],
   [/invalid_event_place/, "events.errorInvalidPlace"],

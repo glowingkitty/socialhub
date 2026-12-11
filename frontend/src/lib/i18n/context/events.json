@@ -17,5 +17,9 @@
   "online": "The event happens online (not at an address)",
   "timesAreIn": "{zone} is a time zone name such as Europe/Berlin",
   "signUp": "Button: sign up for an event (not create an account)",
-  "statusGoing": "Host's list: this person is going"
+  "statusGoing": "Host's list: this person is going",
+  "backTo": "{label} is a section or page name, e.g. Events",
+  "familiarGoingOne": "{name} is a first name",
+  "filterGoing": "Filter: events I'm going to",
+  "linkLabel": "Text shown for a link"
 }

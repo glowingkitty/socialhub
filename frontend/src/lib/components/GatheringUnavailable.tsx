@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { backend } from "#lib/backend";
 import Icon from "./Icon";
 import "./GatheringUnavailable.css";
+import { t } from "#lib/i18n";
 
 interface Props {
   kind: "space" | "event";
@@ -22,22 +23,21 @@ export default function GatheringUnavailable({ kind, backLabel, onBack }: Props)
     void (list?.refresh() ?? Promise.resolve()).catch(() => undefined).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [kind]);
-  const noun = kind === "space" ? "space" : "event";
   return (
     <section className="gathering-unavailable" aria-labelledby="gathering-unavailable-title" data-component="GatheringUnavailable">
-      <button type="button" className="gathering-unavailable-back" onClick={onBack} aria-label={`Back to ${backLabel}`} data-component="GatheringUnavailable">
+      <button type="button" className="gathering-unavailable-back" onClick={onBack} aria-label={t("events.backTo", { label: backLabel })} data-component="GatheringUnavailable">
         <Icon name="memberBack" width={14} height={24} />
         {backLabel}
       </button>
       {loading ? (
-        <p role="status" data-component="GatheringUnavailable">Loading the {noun}…</p>
+        <p role="status" data-component="GatheringUnavailable">{kind === "space" ? t("spaces.loadingSpace") : t("events.loadingEvent")}</p>
       ) : (
         <div className="gathering-unavailable-body" role="status" data-component="GatheringUnavailable">
-          <h2 id="gathering-unavailable-title" data-component="GatheringUnavailable">This {noun} isn’t available</h2>
+          <h2 id="gathering-unavailable-title" data-component="GatheringUnavailable">{kind === "space" ? t("spaces.unavailableTitle") : t("events.unavailableTitle")}</h2>
           <p data-component="GatheringUnavailable">
             {kind === "event"
-              ? "It may be private, cancelled or deleted, or it isn’t shared with you."
-              : "It may have been removed, or it isn’t listed for you."}
+              ? t("events.unavailableBody")
+              : t("spaces.unavailableBody")}
           </p>
         </div>
       )}

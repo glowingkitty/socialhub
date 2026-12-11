@@ -9,6 +9,7 @@ import { placePinIcon } from "#lib/map-pin";
 import { watchMapTheme } from "#lib/map-theme";
 import { reducedMotion } from "#lib/motion";
 import type { GeoPoint } from "#lib/types";
+import { t } from "#lib/i18n";
 
 watchMapTheme();
 
@@ -34,7 +35,8 @@ const touchFirst = () => matchMedia("(pointer: coarse)").matches;
  * pinch zooms), so the picker never traps the page. A neutral skeleton shows until the
  * first tiles arrive.
  */
-export default function PlaceMap({ center, pin, zoom = 16, onPick, label = "Map: tap to set where you met, or drag the pin" }: Props) {
+export default function PlaceMap({ center, pin, zoom = 16, onPick, label: givenLabel }: Props) {
+  const label = givenLabel ?? t("places.metMap");
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const marker = useRef<L.Marker | null>(null);

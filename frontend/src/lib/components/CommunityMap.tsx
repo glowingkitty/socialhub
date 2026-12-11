@@ -8,6 +8,7 @@ import { circleContext } from "#lib/circles";
 import { demo } from "#lib/demo";
 import { gatheringPoint } from "#lib/gathering-geo";
 import MapBoundary from "./MapBoundary";
+import { t } from "#lib/i18n";
 import type { EventItem, SpaceItem } from "#lib/types";
 
 // Leaflet loads with the first map on screen, not with the app.
@@ -42,7 +43,7 @@ export default function CommunityMap({ kind, items, selectedId = "", onSelect, o
     return () => element.removeEventListener(pinchExpandEvent, onExpand);
   }, [onExpand, expanded]);
   if (REAL_BACKEND) items = items.filter((item) => item.latitude !== undefined && item.longitude !== undefined);
-  const label = kind === "event" ? "Map of events" : "Map of community spaces";
+  const label = kind === "event" ? t("places.mapOfEvents") : t("places.mapOfSpaces");
   const single = !onExpand && items.length === 1 ? items[0] : null;
   const point = single ? gatheringPoint(single) : null;
   // A hidden address has no spot to open in a maps app (the circle's centre is not the place).
@@ -71,7 +72,7 @@ export default function CommunityMap({ kind, items, selectedId = "", onSelect, o
           href={href}
           target={href.startsWith("http") ? "_blank" : undefined}
           rel="noopener noreferrer"
-          aria-label={`Open ${single.title} in Maps`}
+          aria-label={t("places.openInMapsTitle", { title: single.title })}
           data-component="CommunityMap"
         />
       ) : null}
