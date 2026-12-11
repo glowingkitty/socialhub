@@ -76,9 +76,9 @@ test('event and space card titles use the regular name size and the People name 
     const style = getComputedStyle(element);
     return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
   });
-  for (const [section, label] of [['events', 'Events'], ['spaces', 'Communities']]) {
+  for (const section of ['events', 'spaces']) {
     await page.goto(`/#${section}`);
-    const card = page.getByRole('region', { name: label, exact: true }).locator('.gathering').first();
+    const card = page.locator(`[data-component="SectionOverview"][data-section="${section}"] .gathering`).first();
     await expect(card).toBeVisible();
     const title = card.locator('strong');
     // People grid names scale with the card. Only the weight is shared.
