@@ -19,9 +19,9 @@ struct MeetingDateField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            MeetingDateChoice(title: "When you met", choice: precision.rawValue,
+            MeetingDateChoice(title: L10n.Places.whenMet, choice: precision.rawValue,
                               options: MeetingDate.Precision.allCases.map(\.rawValue),
-                              labels: ["Choose date precision", "Year only", "Month and year", "Date and time"],
+                              labels: [L10n.Places.precisionChoose, L10n.Places.precisionYear, L10n.Places.precisionMonth, L10n.Places.dateAndTime],
                               identifier: "contact-meeting-precision") { selected in
                 guard let next = MeetingDate.Precision(rawValue: selected) else { return }
                 precision = next
@@ -32,8 +32,8 @@ struct MeetingDateField: View {
                 }
             }
             if precision == .year || precision == .month {
-                Text("Year").font(.lexend(14)).foregroundStyle(theme.muted)
-                TextField("Year", text: $year)
+                Text(L10n.Places.year).font(.lexend(14)).foregroundStyle(theme.muted)
+                TextField(L10n.Places.year, text: $year)
                     .fieldBox(fill: theme.surfaceStrong)
                     #if os(iOS)
                     .keyboardType(.numberPad)
@@ -45,15 +45,15 @@ struct MeetingDateField: View {
                     }
             }
             if precision == .month {
-                let months = Calendar.current.monthSymbols
-                MeetingDateChoice(title: "Month", choice: month, options: [""] + (1...12).map { String(format: "%02d", $0) },
-                                  labels: ["Choose month"] + months, identifier: "contact-meeting-month") { selected in
+                let months = { var calendar = Calendar.current; calendar.locale = L10n.locale; return calendar.standaloneMonthSymbols }()
+                MeetingDateChoice(title: L10n.Places.month, choice: month, options: [""] + (1...12).map { String(format: "%02d", $0) },
+                                  labels: [L10n.Places.chooseMonth] + months, identifier: "contact-meeting-month") { selected in
                     month = selected
                     savePartial()
                 }
             }
             if precision == .exact {
-                DatePicker("Date and time", selection: Binding(
+                DatePicker(L10n.Places.dateAndTime, selection: Binding(
                     get: { MeetingDate.parse(value) ?? Date() },
                     set: { date in
                         let encoded = SharedFormatters.isoSeconds(date)

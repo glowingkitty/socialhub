@@ -75,5 +75,10 @@
   "closeFilters": "Fermer les filtres",
   "sort": "Trier",
   "resetFilters": "Réinitialiser les filtres",
-  "showResults": "Voir les résultats"
+  "showResults": "Voir les résultats",
+  "locatingA11y": "Recherche de ta position",
+  "postPlace": "Lieu de la publication",
+  "meetingPlace": "Lieu de rencontre",
+  "previouslyUsed": "Utilisé auparavant",
+  "kindPlace": "Lieu"
 }

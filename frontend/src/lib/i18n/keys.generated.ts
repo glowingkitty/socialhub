@@ -315,10 +315,12 @@ export interface MessageParams {
   "places.gatheringSpaceKind": { "kind": string | number };
   "places.gatheringStartsIn": { "span": string | number };
   "places.here": undefined;
+  "places.kindPlace": undefined;
   "places.legendHome": undefined;
   "places.legendMet": undefined;
   "places.listingData": { "sources": string | number };
   "places.locating": undefined;
+  "places.locatingA11y": undefined;
   "places.mapFailed": undefined;
   "places.mapOf": { "label": string | number };
   "places.mapOfArea": undefined;
@@ -328,6 +330,7 @@ export interface MessageParams {
   "places.mapOfPeople": undefined;
   "places.mapOfSpaces": undefined;
   "places.mapPins": undefined;
+  "places.meetingPlace": undefined;
   "places.metAdd": undefined;
   "places.metAt": { "place": string | number };
   "places.metAtWhen": { "place": string | number; "when": string | number };
@@ -350,11 +353,13 @@ export interface MessageParams {
   "places.postAdd": undefined;
   "places.postHint": undefined;
   "places.postMap": undefined;
+  "places.postPlace": undefined;
   "places.postSearch": undefined;
   "places.postTitle": undefined;
   "places.precisionChoose": undefined;
   "places.precisionMonth": undefined;
   "places.precisionYear": undefined;
+  "places.previouslyUsed": undefined;
   "places.recommended": undefined;
   "places.remove": undefined;
   "places.resetFilters": undefined;

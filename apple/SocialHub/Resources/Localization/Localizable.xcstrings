@@ -9412,6 +9412,36 @@
       },
       "comment": "Name for your current position when no named place is near"
     },
+    "places.kindPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lugar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lieu"
+          }
+        }
+      },
+      "comment": "Kind of a nearby map place when the map gives none"
+    },
     "places.legendHome": {
       "extractionState": "manual",
       "localizations": {
@@ -9527,6 +9557,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recherche de ta position…"
+          }
+        }
+      }
+    },
+    "places.locatingA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding where you are"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Standort wird gesucht"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando dónde estás"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche de ta position"
           }
         }
       }
@@ -9789,6 +9848,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Épingles de la carte"
+          }
+        }
+      }
+    },
+    "places.meetingPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treffpunkt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lugar de encuentro"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lieu de rencontre"
           }
         }
       }
@@ -10433,6 +10521,35 @@
         }
       }
     },
+    "places.postPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort des Beitrags"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lugar de la publicación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lieu de la publication"
+          }
+        }
+      }
+    },
     "places.postSearch": {
       "extractionState": "manual",
       "localizations": {
@@ -10577,6 +10694,36 @@
           }
         }
       }
+    },
+    "places.previouslyUsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previously used"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Früher verwendet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usado anteriormente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisé auparavant"
+          }
+        }
+      },
+      "comment": "A place you picked before (Apple wording)"
     },
     "places.recommended": {
       "extractionState": "manual",

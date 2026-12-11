@@ -642,6 +642,8 @@ extension L10n {
         public static func gatheringStartsIn(span: String) -> String { L10n.format("places.gatheringStartsIn", "Event · starts in %1$@", [L10n.Arg.string(span)]) }
         /// Here
         public static var here: String { L10n.string("places.here", "Here") }
+        /// Place
+        public static var kindPlace: String { L10n.string("places.kindPlace", "Place") }
         /// Home
         public static var legendHome: String { L10n.string("places.legendHome", "Home") }
         /// Where we met
@@ -650,6 +652,8 @@ extension L10n {
         public static func listingData(sources: String) -> String { L10n.format("places.listingData", "Data: %1$@", [L10n.Arg.string(sources)]) }
         /// Finding where you are…
         public static var locating: String { L10n.string("places.locating", "Finding where you are…") }
+        /// Finding where you are
+        public static var locatingA11y: String { L10n.string("places.locatingA11y", "Finding where you are") }
         /// The map couldn’t be shown.
         public static var mapFailed: String { L10n.string("places.mapFailed", "The map couldn’t be shown.") }
         /// Map of {label}
@@ -668,6 +672,8 @@ extension L10n {
         public static var mapOfSpaces: String { L10n.string("places.mapOfSpaces", "Map of community spaces") }
         /// Map pins
         public static var mapPins: String { L10n.string("places.mapPins", "Map pins") }
+        /// Meeting place
+        public static var meetingPlace: String { L10n.string("places.meetingPlace", "Meeting place") }
         /// Add where you met
         public static var metAdd: String { L10n.string("places.metAdd", "Add where you met") }
         /// You met at {place}
@@ -712,6 +718,8 @@ extension L10n {
         public static var postHint: String { L10n.string("places.postHint", "Search for a place, or tap the map to set the pin.") }
         /// Map: tap to set the post's place, or drag the pin
         public static var postMap: String { L10n.string("places.postMap", "Map: tap to set the post's place, or drag the pin") }
+        /// Post place
+        public static var postPlace: String { L10n.string("places.postPlace", "Post place") }
         /// Search for a place
         public static var postSearch: String { L10n.string("places.postSearch", "Search for a place") }
         /// Where is this post from?
@@ -722,6 +730,8 @@ extension L10n {
         public static var precisionMonth: String { L10n.string("places.precisionMonth", "Month and year") }
         /// Year only
         public static var precisionYear: String { L10n.string("places.precisionYear", "Year only") }
+        /// Previously used
+        public static var previouslyUsed: String { L10n.string("places.previouslyUsed", "Previously used") }
         /// Recommended
         public static var recommended: String { L10n.string("places.recommended", "Recommended") }
         /// Remove place

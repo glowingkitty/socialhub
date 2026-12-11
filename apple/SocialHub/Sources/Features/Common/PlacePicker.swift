@@ -93,11 +93,11 @@ struct PlacePicker: View {
         Button { locate() } label: {
             HStack(spacing: 11.2) {
                 PlacePinView(width: 20)
-                Text(stage == .locating ? "Finding where you are…" : copy.add)
+                Text(stage == .locating ? L10n.Places.locating : copy.add)
                     .font(.lexend(16))
                     .foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("Recommended")
+                Text(L10n.Places.recommended)
                     .font(.lexend(11.2, .semibold))
                     .foregroundStyle(theme.accent)
                     .padding(.horizontal, 8.8).padding(.vertical, 3.2)
@@ -109,8 +109,8 @@ struct PlacePicker: View {
         }
         .buttonStyle(.pressable)
         .disabled(stage == .locating)
-        .accessibilityLabel(stage == .locating ? "Finding where you are" : copy.add)
-        .accessibilityHint("Recommended")
+        .accessibilityLabel(stage == .locating ? L10n.Places.locatingA11y : copy.add)
+        .accessibilityHint(L10n.Places.recommended)
         .accessibilityIdentifier("place-add")
     }
 
@@ -126,9 +126,9 @@ struct PlacePicker: View {
     private var statusMessage: String {
         guard stage == .here else { return "" }
         switch nearbyState {
-        case .loading: return "Looking for places nearby…"
-        case .failed: return "Nearby places couldn't load. Search for the place, or keep this spot."
-        case .ready where nearby.isEmpty: return "No named places nearby. Keep this spot or search for the place."
+        case .loading: return L10n.Places.nearbyLoading
+        case .failed: return L10n.Places.nearbyFailed
+        case .ready where nearby.isEmpty: return L10n.Places.nearbyNone
         default: return ""
         }
     }
@@ -156,7 +156,7 @@ struct PlacePicker: View {
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
                 if let pin {
                     let coordinate = CLLocationCoordinate2D(latitude: pin.latitude, longitude: pin.longitude)
-                    Annotation(purpose == .post ? "Post place" : "Meeting place", coordinate: coordinate, anchor: .bottom) {
+                    Annotation(purpose == .post ? L10n.Places.postPlace : L10n.Places.meetingPlace, coordinate: coordinate, anchor: .bottom) {
                         PlacePinView()
                             .offset(pinDrag)
                             .highPriorityGesture(DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.mapSpace))
@@ -204,7 +204,7 @@ struct PlacePicker: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("place-chosen")
             }
-            TextField(copy.title, text: $query, prompt: fieldPrompt(value == nil ? copy.search : "Search another place", theme))
+            TextField(copy.title, text: $query, prompt: fieldPrompt(value == nil ? copy.search : L10n.Places.searchAnother, theme))
                 .fieldBox(fill: theme.page)
                 .focused($searchFocused)
                 .submitLabel(.done)
@@ -222,22 +222,23 @@ struct PlacePicker: View {
                     }
                 }
             } else if searching {
-                status("Searching…")
+                status(L10n.Places.searching)
             }
             if showNearby && !nearby.isEmpty && query.trimmingCharacters(in: .whitespaces).isEmpty {
                 VStack(spacing: 5.6) {
                     ForEach(nearby.prefix(6)) { item in
-                        placeRow(item.place, detail: "\(item.kind) · \(Self.distanceLabel(item.distance))", selected: isSelected(item))
+                        placeRow(item.place, detail: "\(item.kind) · \(Self.distanceLabel(item.distance))", selected: // i18n-ignore: kind and distance are already localised
+                                 isSelected(item))
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Nearby places")
+                .accessibilityLabel(L10n.Places.nearby)
                 .accessibilityIdentifier("place-nearby")
             }
             // The composer reopened at a place chosen earlier: the nearby list on request.
             if purpose == .post && position == nil && !unavailable {
                 Button { locate(again: true) } label: {
-                    Text(stage == .locating ? "Finding where you are…" : copy.add)
+                    Text(stage == .locating ? L10n.Places.locating : copy.add)
                         .font(.lexend(14, .semibold))
                         .foregroundStyle(theme.accent)
                         .padding(.horizontal, 15.2)
@@ -250,7 +251,7 @@ struct PlacePicker: View {
                 .accessibilityIdentifier("place-locate")
             }
             if value != nil {
-                TextLink(title: "Remove place") { change(nil) }
+                TextLink(title: L10n.Places.remove) { change(nil) }
                     .accessibilityIdentifier("place-remove")
             }
         }
@@ -285,8 +286,13 @@ struct PlacePicker: View {
     }
 
     static func distanceLabel(_ metres: Double) -> String {
-        if metres < 1000 { return "\(max(5, Int((metres / 5).rounded()) * 5)) m" }
-        return String(format: "%.1f km", metres / 1000)
+        // "5 m", "1.2 km" in the UI language (web Intl unit format).
+        if metres < 1000 {
+            return Measurement(value: Double(max(5, Int((metres / 5).rounded()) * 5)), unit: UnitLength.meters)
+                .formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(L10n.locale))
+        }
+        return Measurement(value: metres / 1000, unit: UnitLength.kilometers)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))).locale(L10n.locale))
     }
 
     // MARK: Actions
@@ -318,7 +324,7 @@ struct PlacePicker: View {
             current.longitude = point.longitude
             change(current)
         } else {
-            change(MeetingPlace(name: "Pinned place", latitude: point.latitude, longitude: point.longitude, source: "here"))
+            change(MeetingPlace(name: L10n.Places.pinned, latitude: point.latitude, longitude: point.longitude, source: "here"))
         }
     }
 
@@ -390,7 +396,7 @@ struct PlacePicker: View {
                 let distance = position.distance(from: CLLocation(latitude: point.latitude, longitude: point.longitude))
                 let id = place.name.lowercased()
                 guard distance <= 1500, seen.insert(id).inserted else { return nil }
-                return NearbyPlace(id: "history:\(id)", place: place, kind: "Previously used", distance: distance)
+                return NearbyPlace(id: "history:\(id)", place: place, kind: L10n.Places.previouslyUsed, distance: distance)
             }.sorted { $0.distance < $1.distance }
             let preferred = history + (gathering.map { [$0] } ?? [])
             do {
@@ -407,7 +413,7 @@ struct PlacePicker: View {
                 nearby = places
                 nearbyState = .ready
                 if value == nil {
-                    change(places.first?.place ?? MeetingPlace(name: "Here", latitude: here.latitude, longitude: here.longitude, source: "here"))
+                    change(places.first?.place ?? MeetingPlace(name: L10n.Places.here, latitude: here.latitude, longitude: here.longitude, source: "here"))
                 }
             } catch {
                 guard open.value else { return }
@@ -416,7 +422,7 @@ struct PlacePicker: View {
                     nearby = preferred
                     if value == nil { change(first.place) }
                 } else if value == nil {
-                    change(MeetingPlace(name: "Here", latitude: here.latitude, longitude: here.longitude, source: "here"))
+                    change(MeetingPlace(name: L10n.Places.here, latitude: here.latitude, longitude: here.longitude, source: "here"))
                 }
             }
         }

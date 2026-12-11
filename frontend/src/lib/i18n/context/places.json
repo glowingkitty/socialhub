@@ -15,5 +15,7 @@
   "clusterPeople": "Map cluster, screen readers only",
   "clusterPosts": "Map cluster, screen readers only",
   "legendHome": "Map legend: home address pins",
-  "legendMet": "Map legend: where-you-met pins"
+  "legendMet": "Map legend: where-you-met pins",
+  "previouslyUsed": "A place you picked before (Apple wording)",
+  "kindPlace": "Kind of a nearby map place when the map gives none"
 }
