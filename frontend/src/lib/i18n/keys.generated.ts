@@ -51,6 +51,7 @@ export interface MessageParams {
   "addContact.a11yMediaTabs": undefined;
   "addContact.a11yOnlyYou": { "label": string | number };
   "addContact.a11yOpen": { "value": string | number };
+  "addContact.a11yOpenLink": { "name": string | number };
   "addContact.a11yOpenOn": { "platform": string | number; "value": string | number };
   "addContact.a11yPrivate": undefined;
   "addContact.a11yReadNfc": undefined;
@@ -2923,6 +2924,7 @@ export interface MessageParams {
   "people.a11yDummySuffix": undefined;
   "people.a11yFilters": undefined;
   "people.a11yGuestDataNote": undefined;
+  "people.a11yHomeAddressMap": undefined;
   "people.a11yInviteName": { "name": string | number };
   "people.a11yInvitePanel": { "tab": string | number };
   "people.a11yMapMeetingPlace": undefined;
@@ -2932,8 +2934,10 @@ export interface MessageParams {
   "people.a11yOpenMapOf": { "place": string | number };
   "people.a11yView": undefined;
   "people.a11yViewProfile": { "name": string | number };
+  "people.addAnotherHomeCity": undefined;
   "people.addressPlaceholder": undefined;
   "people.addressSearchUnavailable": undefined;
+  "people.addressSearchUnavailableWeb": undefined;
   "people.addressSuggestions": undefined;
   "people.aroundTheWorld": undefined;
   "people.changeAddress": undefined;
@@ -2953,9 +2957,12 @@ export interface MessageParams {
   "people.circlePostsMetNearby": undefined;
   "people.circlePostsOther": undefined;
   "people.circlePostsOtherNearby": undefined;
+  "people.citySuggestions": undefined;
   "people.connections": undefined;
   "people.contactDeletedDevice": undefined;
   "people.contactMissingDevice": undefined;
+  "people.contactSavedBrowser": undefined;
+  "people.contactSavedEncrypted": undefined;
   "people.deleteContact": undefined;
   "people.deleteName": { "name": string | number };
   "people.directoryFailed": undefined;
@@ -3005,10 +3012,13 @@ export interface MessageParams {
   "people.publicCityHelp": undefined;
   "people.publicName": undefined;
   "people.publicProfile": undefined;
+  "people.publicProfileSaveFailed": undefined;
   "people.removeAddress": undefined;
+  "people.removeCity": { "city": string | number };
   "people.savePublicProfile": undefined;
   "people.savedOnlyDevice": undefined;
   "people.searching": undefined;
+  "people.streetPlaceholder": undefined;
   "people.title": undefined;
   "people.toDiscover": undefined;
   "people.unnamedContact": undefined;
@@ -5000,5 +5010,6 @@ export interface MessageParams {
 }
 
 export type MessageKey = keyof MessageParams;
+export type PlainMessageKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
 /** Renders a rich-text tag's children, e.g. `<link>terms</link>`. */
 export type RichTag = (chunks: import("react").ReactNode[]) => import("react").ReactNode;

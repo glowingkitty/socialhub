@@ -5,7 +5,7 @@
   "tabAbout": "profile tab",
   "tabMutual": "profile tab: people both of you have met in person",
   "tabProjects": "profile tab",
-  "a11yBackTo": "{label} is a section name (people, events…), lowercased in English, Spanish and French",
+  "a11yBackTo": "{label} is a section name (people, events…), lowercased in English",
   "guestTag": "tag next to the name of someone who joined without an account",
   "filterGoing": "filter: events you are going to",
   "message": "button: write a message to this person",

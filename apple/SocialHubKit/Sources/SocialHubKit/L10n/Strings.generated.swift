@@ -108,6 +108,8 @@ extension L10n {
         public static func a11yOnlyYou(label: String) -> String { L10n.format("addContact.a11yOnlyYou", "%1$@, only visible to you", [L10n.Arg.string(label)]) }
         /// Open {value}
         public static func a11yOpen(value: String) -> String { L10n.format("addContact.a11yOpen", "Open %1$@", [L10n.Arg.string(value)]) }
+        /// Open {name}
+        public static func a11yOpenLink(name: String) -> String { L10n.format("addContact.a11yOpenLink", "Open %1$@", [L10n.Arg.string(name)]) }
         /// Open {platform} {value}
         public static func a11yOpenOn(platform: String, value: String) -> String { L10n.format("addContact.a11yOpenOn", "Open %1$@ %2$@", [L10n.Arg.string(platform), L10n.Arg.string(value)]) }
         /// private
@@ -5848,6 +5850,8 @@ extension L10n {
         public static var a11yFilters: String { L10n.string("people.a11yFilters", "People filters") }
         /// Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.
         public static var a11yGuestDataNote: String { L10n.string("people.a11yGuestDataNote", "Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.") }
+        /// Map of the home address
+        public static var a11yHomeAddressMap: String { L10n.string("people.a11yHomeAddressMap", "Map of the home address") }
         /// Invite {name} to SocialHub
         public static func a11yInviteName(name: String) -> String { L10n.format("people.a11yInviteName", "Invite %1$@ to SocialHub", [L10n.Arg.string(name)]) }
         /// {tab}: invite
@@ -5866,10 +5870,14 @@ extension L10n {
         public static var a11yView: String { L10n.string("people.a11yView", "People view") }
         /// View {name}'s profile
         public static func a11yViewProfile(name: String) -> String { L10n.format("people.a11yViewProfile", "View %1$@'s profile", [L10n.Arg.string(name)]) }
+        /// Add another home city
+        public static var addAnotherHomeCity: String { L10n.string("people.addAnotherHomeCity", "Add another home city") }
         /// City or street and number
         public static var addressPlaceholder: String { L10n.string("people.addressPlaceholder", "City or street and number") }
         /// Address search isn't available. Type the address and press Return.
         public static var addressSearchUnavailable: String { L10n.string("people.addressSearchUnavailable", "Address search isn't available. Type the address and press Return.") }
+        /// Address search isn't available. Type the address and press Enter.
+        public static var addressSearchUnavailableWeb: String { L10n.string("people.addressSearchUnavailableWeb", "Address search isn't available. Type the address and press Enter.") }
         /// Address suggestions
         public static var addressSuggestions: String { L10n.string("people.addressSuggestions", "Address suggestions") }
         /// Around the world
@@ -5908,12 +5916,18 @@ extension L10n {
         public static var circlePostsOther: String { L10n.string("people.circlePostsOther", "Posts from other people") }
         /// Posts from other people nearby
         public static var circlePostsOtherNearby: String { L10n.string("people.circlePostsOtherNearby", "Posts from other people nearby") }
+        /// City suggestions
+        public static var citySuggestions: String { L10n.string("people.citySuggestions", "City suggestions") }
         /// Connections
         public static var connections: String { L10n.string("people.connections", "Connections") }
         /// Contact deleted from this device.
         public static var contactDeletedDevice: String { L10n.string("people.contactDeletedDevice", "Contact deleted from this device.") }
         /// This contact isn’t saved on this device.
         public static var contactMissingDevice: String { L10n.string("people.contactMissingDevice", "This contact isn’t saved on this device.") }
+        /// Saved only in this browser.
+        public static var contactSavedBrowser: String { L10n.string("people.contactSavedBrowser", "Saved only in this browser.") }
+        /// Saved to your account, end-to-end encrypted.
+        public static var contactSavedEncrypted: String { L10n.string("people.contactSavedEncrypted", "Saved to your account, end-to-end encrypted.") }
         /// Delete contact
         public static var deleteContact: String { L10n.string("people.deleteContact", "Delete contact") }
         /// Delete {name}
@@ -6012,14 +6026,20 @@ extension L10n {
         public static var publicName: String { L10n.string("people.publicName", "Public display name") }
         /// Public profile
         public static var publicProfile: String { L10n.string("people.publicProfile", "Public profile") }
+        /// Couldn’t save your public profile.
+        public static var publicProfileSaveFailed: String { L10n.string("people.publicProfileSaveFailed", "Couldn’t save your public profile.") }
         /// Remove address
         public static var removeAddress: String { L10n.string("people.removeAddress", "Remove address") }
+        /// Remove {city}
+        public static func removeCity(city: String) -> String { L10n.format("people.removeCity", "Remove %1$@", [L10n.Arg.string(city)]) }
         /// Save public profile
         public static var savePublicProfile: String { L10n.string("people.savePublicProfile", "Save public profile") }
         /// Saved only on this device.
         public static var savedOnlyDevice: String { L10n.string("people.savedOnlyDevice", "Saved only on this device.") }
         /// Searching…
         public static var searching: String { L10n.string("people.searching", "Searching…") }
+        /// Street and number
+        public static var streetPlaceholder: String { L10n.string("people.streetPlaceholder", "Street and number") }
         /// People
         public static var title: String { L10n.string("people.title", "People") }
         /// People to discover

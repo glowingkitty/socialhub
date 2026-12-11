@@ -870,6 +870,23 @@
         }
       }
     },
+    "addContact.a11yOpenLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ öffnen"
+          }
+        }
+      }
+    },
     "addContact.a11yOpenOn": {
       "extractionState": "manual",
       "localizations": {
@@ -51644,6 +51661,23 @@
         }
       }
     },
+    "people.a11yHomeAddressMap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of the home address"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte der Wohnadresse"
+          }
+        }
+      }
+    },
     "people.a11yInviteName": {
       "extractionState": "manual",
       "localizations": {
@@ -51799,6 +51833,23 @@
         }
       }
     },
+    "people.addAnotherHomeCity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add another home city"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiteren Wohnort hinzufügen"
+          }
+        }
+      }
+    },
     "people.addressPlaceholder": {
       "extractionState": "manual",
       "localizations": {
@@ -51829,6 +51880,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Adresssuche ist nicht verfügbar. Gib die Adresse ein und drück die Eingabetaste."
+          }
+        }
+      }
+    },
+    "people.addressSearchUnavailableWeb": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Address search isn't available. Type the address and press Enter."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Adresssuche ist gerade nicht verfügbar. Gib die Adresse ein und drück die Eingabetaste."
           }
         }
       }
@@ -52158,6 +52226,23 @@
         }
       }
     },
+    "people.citySuggestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City suggestions"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ortsvorschläge"
+          }
+        }
+      }
+    },
     "people.connections": {
       "extractionState": "manual",
       "localizations": {
@@ -52205,6 +52290,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieser Kontakt ist auf diesem Gerät nicht gespeichert."
+          }
+        }
+      }
+    },
+    "people.contactSavedBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved only in this browser."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur in diesem Browser gespeichert."
+          }
+        }
+      }
+    },
+    "people.contactSavedEncrypted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to your account, end-to-end encrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ende-zu-Ende-verschlüsselt in deinem Konto gespeichert."
           }
         }
       }
@@ -53052,6 +53171,23 @@
         }
       }
     },
+    "people.publicProfileSaveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save your public profile."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein öffentliches Profil konnte nicht gespeichert werden."
+          }
+        }
+      }
+    },
     "people.removeAddress": {
       "extractionState": "manual",
       "localizations": {
@@ -53065,6 +53201,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Adresse entfernen"
+          }
+        }
+      }
+    },
+    "people.removeCity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ entfernen"
           }
         }
       }
@@ -53116,6 +53269,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suche läuft …"
+          }
+        }
+      }
+    },
+    "people.streetPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Street and number"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straße und Hausnummer"
           }
         }
       }
@@ -62520,7 +62690,7 @@
           }
         }
       },
-      "comment": "{label} is a section name (people, events…), lowercased in English, Spanish and French"
+      "comment": "{label} is a section name (people, events…), lowercased in English"
     },
     "profile.a11yBackgroundAiSuffix": {
       "extractionState": "manual",

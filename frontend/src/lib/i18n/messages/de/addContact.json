@@ -294,5 +294,6 @@
   "nfcHold": "Halte dein iPhone an das andere Telefon oder den SocialHub-Tag.",
   "nfcNoText": "Dieser Tag enthält keinen Link und keinen Text, den SocialHub lesen kann.",
   "nfcUnsupported": "Dieses iPhone kann keine NFC-Tags lesen. Scanne den QR-Code oder such unten.",
-  "nfcStopped": "NFC-Lesen wurde beendet. Versuch es noch mal oder scanne den QR-Code."
+  "nfcStopped": "NFC-Lesen wurde beendet. Versuch es noch mal oder scanne den QR-Code.",
+  "a11yOpenLink": "{name} öffnen"
 }

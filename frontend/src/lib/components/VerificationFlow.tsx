@@ -15,7 +15,7 @@ import {
 import { closeVerification, formatDate, refreshVerification, setVerified, verification } from "#lib/verification/state";
 import { notify } from "#lib/demo";
 import VerifiedBadge from "./VerifiedBadge";
-import { t, type MessageKey } from "#lib/i18n";
+import { t, type PlainMessageKey } from "#lib/i18n";
 import "./VerificationFlow.css";
 
 export type FlowStep =
@@ -27,7 +27,7 @@ export type FlowStep =
   | { step: "done"; verifiedAt: number; expiresAt: number; demo: boolean }
   | { step: "error"; error: VerifyError };
 
-export const PROMPT_TEXT: Record<Direction, MessageKey> = {
+export const PROMPT_TEXT: Record<Direction, PlainMessageKey> = {
   left: "verification.promptLeft",
   right: "verification.promptRight",
   up: "verification.promptUp",
@@ -36,7 +36,7 @@ export const PROMPT_TEXT: Record<Direction, MessageKey> = {
 /** Arrows as seen in the mirrored preview: your left is on the left of the screen. */
 const ARROW: Record<Direction, string> = { left: "←", right: "→", up: "↑", down: "↓" };
 
-export const HINT_TEXT: Record<Exclude<Hint, null>, MessageKey> = {
+export const HINT_TEXT: Record<Exclude<Hint, null>, PlainMessageKey> = {
   no_face: "verification.hintNoFace",
   multiple_faces: "verification.hintMultipleFaces",
   too_dark: "verification.hintTooDark",
@@ -45,7 +45,7 @@ export const HINT_TEXT: Record<Exclude<Hint, null>, MessageKey> = {
   too_close: "verification.hintTooClose",
 };
 
-export const ERROR_TEXT: Record<Exclude<VerifyError, "match">, MessageKey> = {
+export const ERROR_TEXT: Record<Exclude<VerifyError, "match">, PlainMessageKey> = {
   warmup_timeout: "verification.errorWarmupTimeout",
   timeout: "verification.errorTimeout",
   wrong_direction: "verification.errorWrongDirection",

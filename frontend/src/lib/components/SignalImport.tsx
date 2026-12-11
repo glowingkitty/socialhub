@@ -4,10 +4,10 @@ import telegramSample from "#lib/signal-import/telegram-sample.json?raw";
 import signalSample from "#lib/signal-import/sample.jsonl?raw";
 import type { ImportContact, ImportOutcome, ImportResult, ImportSource, ImportWorkerMessage, Match } from "#lib/signal-import/types";
 import "./SignalImport.css";
-import { t, tRich, type MessageKey } from "#lib/i18n";
+import { t, tRich, type PlainMessageKey } from "#lib/i18n";
 
 /** Known English error texts of the offline importer (Rust core, worker) → their messages. */
-const IMPORT_ERRORS: Record<string, MessageKey> = {
+const IMPORT_ERRORS: Record<string, PlainMessageKey> = {
   "Could not read the contact export.": "addContact.importReadFailed", // i18n-ignore
   "Export exceeds 512 MiB.": "addContact.importTooLarge", // i18n-ignore
   "No Telegram contacts list found. In Telegram Desktop, select Contacts list and export as JSON.": "addContact.importNoTelegramList", // i18n-ignore

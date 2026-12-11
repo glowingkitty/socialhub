@@ -10,10 +10,10 @@ import { useId, useState } from "react";
 import type { RemovalReason, RemovalReceipt, RemovalRequest } from "#lib/backend/types";
 import { REMOVAL_REASONS } from "#lib/report-reasons";
 import "./RemovalRequestForm.css";
-import { t, type MessageKey } from "#lib/i18n";
+import { t, type PlainMessageKey } from "#lib/i18n";
 
 /** Shown labels of `REMOVAL_REASONS` (report-reasons.ts keeps canonical English). */
-const REASON_TEXT: Record<RemovalReason, MessageKey> = {
+const REASON_TEXT: Record<RemovalReason, PlainMessageKey> = {
   intimate_image: "requests.removalReasonIntimate",
   sextortion: "requests.removalReasonSextortion",
   fake_image: "requests.removalReasonFake",

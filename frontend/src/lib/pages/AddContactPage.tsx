@@ -37,7 +37,7 @@ import { socialHubPerson } from "#lib/contact-input";
 import { formPlatforms } from "#lib/components/ContactForm";
 import type { AccountSource, LinkedAccount, Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
-import { t, type MessageKey } from "#lib/i18n";
+import { t, type PlainMessageKey } from "#lib/i18n";
 
 /** A message with line breaks ("\n") as text lines separated by <br>. */
 function Lines({ text }: { text: string }) {
@@ -112,7 +112,7 @@ function useViewMotion() {
   return { ref, next };
 }
 /** What to show for each camera problem (qr-scanner.ts `cameraProblem`). */
-const CAMERA_TEXT: Record<CameraProblem, MessageKey> = {
+const CAMERA_TEXT: Record<CameraProblem, PlainMessageKey> = {
   unsupported: "addContact.cameraUnsupported",
   insecure: "addContact.cameraInsecure",
   denied: "addContact.cameraDenied",

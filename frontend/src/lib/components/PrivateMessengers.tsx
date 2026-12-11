@@ -7,7 +7,7 @@ import {
   type MessengerEntry, type MessengerField,
 } from "#lib/private-messengers";
 import PlatformIcon, { linkText, type IconPlatform } from "./PlatformIcon";
-import { t, type MessageKey } from "#lib/i18n";
+import { t, type PlainMessageKey } from "#lib/i18n";
 import type { Person, SavedContact } from "#lib/types";
 import "./PrivateMessengers.css";
 
@@ -22,18 +22,18 @@ interface Props {
 
 const icon = ({ field, profilePlatform }: MessengerEntry): IconPlatform =>
   profilePlatform ?? (field === "other" ? "link" : field);
-const FIELD_LABELS: Partial<Record<MessengerField, MessageKey>> = {
+const FIELD_LABELS: Partial<Record<MessengerField, PlainMessageKey>> = {
   phone: "addContact.fieldPhone",
   email: "addContact.fieldEmail",
   other: "addContact.fieldOther",
 };
-const PLACEHOLDERS: Partial<Record<MessengerField, MessageKey>> = {
+const PLACEHOLDERS: Partial<Record<MessengerField, PlainMessageKey>> = {
   signal: "addContact.placeholderUsernamePhoneLink",
   telegram: "addContact.placeholderUsernamePhoneLink",
   whatsapp: "addContact.placeholderInternationalPhone",
   instagram: "addContact.placeholderUsername",
 };
-const ERRORS: Record<string, MessageKey> = {
+const ERRORS: Record<string, PlainMessageKey> = {
   "Type a value first.": "addContact.errorValueFirst", // i18n-ignore
   "Type a phone number, e.g. +49 151 2345678.": "addContact.errorPhone", // i18n-ignore
   "Type an email address, e.g. name@example.org.": "addContact.errorEmail", // i18n-ignore

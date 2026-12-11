@@ -2,7 +2,7 @@ import { siBluesky, siMastodon, siSignal, siTelegram, siTiktok, siWhatsapp } fro
 import type { ContactPlatform } from "#lib/types";
 import { platformInfo } from "#lib/contact-links";
 import "./PlatformIcon.css";
-import { t, type MessageKey } from "#lib/i18n";
+import { t, type PlainMessageKey } from "#lib/i18n";
 
 /**
  * The link parser's (lib/contact-links.ts) fixed labels, notes and typing errors are canonical
@@ -10,7 +10,7 @@ import { t, type MessageKey } from "#lib/i18n";
  * shows them in the UI language. Handles, numbers, host names and other values pass through
  * unchanged.
  */
-const LINK_TEXT: Record<string, MessageKey> = {
+const LINK_TEXT: Record<string, PlainMessageKey> = {
   "Bluesky profile": "addContact.linkBlueskyProfile", // i18n-ignore
   "Instagram app link": "addContact.linkInstagramApp", // i18n-ignore
   "Instagram link": "addContact.linkInstagram", // i18n-ignore

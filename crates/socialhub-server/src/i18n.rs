@@ -323,19 +323,19 @@ mod tests {
     #[test]
     fn languages_normalise_and_fall_back_to_english() {
         assert_eq!(normalize("de-AT"), "de");
-        assert_eq!(normalize("fr_CA"), "fr");
-        assert_eq!(normalize("ES"), "es");
+        assert_eq!(normalize("fr_CA"), "en");
+        assert_eq!(normalize("ES"), "en");
         assert_eq!(normalize("xx"), "en");
         assert_eq!(normalize(""), "en");
         assert_eq!(supported("tlh"), None);
         assert_eq!(
             from_accept_language("nl-NL, de-CH;q=0.8, fr;q=0.9, en;q=0.5"),
-            Some("fr")
+            Some("de")
         );
         assert_eq!(from_accept_language("nl, *;q=0.5"), None);
         let mut h = HeaderMap::new();
         h.insert("accept-language", "es-MX,es;q=0.9".parse().unwrap());
-        assert_eq!(request_language(None, &h), "es");
+        assert_eq!(request_language(None, &h), "en");
         assert_eq!(request_language(Some("de"), &h), "de");
         assert_eq!(request_language(Some("xx"), &HeaderMap::new()), "en");
         // An unsupported language writes English.
@@ -360,7 +360,7 @@ mod tests {
         assert_eq!(short_time("en", at), "6 Dec 14:02 UTC");
         assert_eq!(long_date("en", at), "6 December 2026");
         assert_eq!(long_date("de", at), "6. Dezember 2026");
-        assert_eq!(long_date("es", at), "6 de diciembre de 2026");
-        assert_eq!(short_time("fr", at), "6 déc. 14:02 UTC");
+        assert_eq!(long_date("es", at), "6 December 2026");
+        assert_eq!(short_time("de", at), "6. Dez. 14:02 UTC");
     }
 }

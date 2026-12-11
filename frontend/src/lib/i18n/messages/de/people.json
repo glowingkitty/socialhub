@@ -97,5 +97,14 @@
   "a11yViewProfile": "Profil von {name} ansehen",
   "a11yDummySuffix": ", Beispielprofil",
   "unnamedContact": "Kontakt ohne Namen",
-  "metAt": "Getroffen bei {place}"
+  "metAt": "Getroffen bei {place}",
+  "addressSearchUnavailableWeb": "Die Adresssuche ist gerade nicht verfügbar. Gib die Adresse ein und drück die Eingabetaste.",
+  "streetPlaceholder": "Straße und Hausnummer",
+  "a11yHomeAddressMap": "Karte der Wohnadresse",
+  "addAnotherHomeCity": "Weiteren Wohnort hinzufügen",
+  "citySuggestions": "Ortsvorschläge",
+  "removeCity": "{city} entfernen",
+  "contactSavedEncrypted": "Ende-zu-Ende-verschlüsselt in deinem Konto gespeichert.",
+  "contactSavedBrowser": "Nur in diesem Browser gespeichert.",
+  "publicProfileSaveFailed": "Dein öffentliches Profil konnte nicht gespeichert werden."
 }

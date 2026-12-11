@@ -27,7 +27,7 @@ import { CORE_NAMESPACES, SECTION_NAMESPACES } from "./namespaces";
 import { pseudoText, PSEUDO_LOCALES } from "./pseudo";
 import type { MessageKey, MessageParams } from "./keys.generated";
 
-export type { MessageKey, MessageParams } from "./keys.generated";
+export type { MessageKey, MessageParams, PlainMessageKey } from "./keys.generated";
 export type Language = string;
 export interface LanguageInfo { code: Language; name: string; dir: "ltr" | "rtl"; partial: boolean }
 export const LANGUAGES: readonly LanguageInfo[] = manifest.languages as LanguageInfo[];
@@ -41,7 +41,7 @@ const CACHE = "socialhub-i18n-v1";
 const URLS: Record<string, string> = {};
 let globbed: Record<string, string> = {};
 try {
-  globbed = import.meta.glob<string>(["./messages/*/*.json", "!./messages/*/server.json", "!./messages/*/email.json", "!./messages/*/watch.json"], { eager: true, query: "?url", import: "default" });
+  globbed = import.meta.glob<string>(["./messages/*/*.json", "!./messages/*/server.json", "!./messages/*/email.json", "!./messages/*/watch.json"], { eager: true, query: "?url&no-inline", import: "default" });
 } catch {
   // Outside Vite (Node unit specs): playwright.config.ts preloads English instead (below).
 }
@@ -63,6 +63,7 @@ let current: Language = DEFAULT_LANGUAGE;
 let pseudo: string | null = null;
 let preference: Language | null = null;
 let revision = 0;
+let switchRevision = 0;
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -84,8 +85,12 @@ function storedPreference(): Language | null {
 /** The first supported language in the browser's list (`de-AT` → `de`), else English. */
 export function browserLanguage(list: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language]): Language {
   for (const tag of list) {
-    const base = tag?.toLowerCase().split(/[-_]/)[0];
-    if (base && SUPPORTED.has(base)) return base;
+    const parts = tag.toLowerCase().replaceAll("_", "-").split("-");
+    while (parts.length) {
+      const match = LANGUAGES.find(({ code }) => code.toLowerCase() === parts.join("-"));
+      if (match) return match.code;
+      parts.pop();
+    }
   }
   return DEFAULT_LANGUAGE;
 }
@@ -159,7 +164,7 @@ function allNamespaces(lang: Language) {
 /** After the first render: fetch the active language's other namespaces when the browser is idle. */
 function prefetchRest() {
   if (typeof window === "undefined") return;
-  const run = () => void loadNamespaces(allNamespaces(pseudo ? DEFAULT_LANGUAGE : current));
+  const run = () => void loadNamespaces(allNamespaces(pseudo ? DEFAULT_LANGUAGE : current)).catch(() => {});
   if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 4000 });
   else setTimeout(run, 1500);
 }
@@ -183,7 +188,7 @@ export async function initI18n() {
   current = pseudo ? DEFAULT_LANGUAGE : requested ?? preference ?? browserLanguage();
   const first = [...CORE_NAMESPACES, ...sectionNamespaces(sectionFromUrl())];
   try {
-    await loadNamespaces(first);
+    await Promise.all(first.map((ns) => loadNamespace(current, ns)));
   } catch {
     current = DEFAULT_LANGUAGE;
     await loadNamespaces(first).catch(() => {});
@@ -199,13 +204,31 @@ export async function initI18n() {
 }
 
 async function switchTo(lang: Language) {
-  if (lang === current && !pseudo) return;
-  const wanted = Object.keys(loaded[current] ?? {});
+  const request = ++switchRevision;
+  if (lang === current && !pseudo) {
+    notify();
+    return;
+  }
+  const wanted = new Set([
+    ...CORE_NAMESPACES,
+    ...sectionNamespaces(sectionFromUrl()),
+    ...Object.keys(loaded[current] ?? {}),
+  ]);
+  let target = lang;
+  try {
+    await Promise.all([...wanted].map((ns) => loadNamespace(target, ns)));
+  } catch {
+    target = DEFAULT_LANGUAGE;
+    await Promise.all([...wanted].map((ns) => loadNamespace(target, ns).catch(() => {})));
+  }
+  if (request !== switchRevision) return;
   pseudo = null;
-  await Promise.all([...new Set([...CORE_NAMESPACES, ...wanted])].map((ns) => loadNamespace(lang, ns).catch(() => {})));
-  current = lang;
+  current = target;
   applyDocument();
   notify();
+  if (target === lang) {
+    for (const listener of preferenceListeners) listener(current);
+  }
   prefetchRest();
 }
 
@@ -227,10 +250,9 @@ export async function setLanguagePreference(next: Language | null) {
     // Private mode: the choice lasts for this page.
   }
   await switchTo(preference ?? browserLanguage());
-  for (const listener of preferenceListeners) listener(current);
 }
 const preferenceListeners = new Set<(lang: Language) => void>();
-/** Called after the person changes the language (the account sync tells the server, for emails). */
+/** Called when the active language changes, including when it follows the browser. */
 export function onLanguageChosen(listener: (lang: Language) => void) {
   preferenceListeners.add(listener);
   return () => preferenceListeners.delete(listener);

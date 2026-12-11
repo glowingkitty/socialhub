@@ -97,5 +97,14 @@
   "a11yViewProfile": "View {name}'s profile",
   "a11yDummySuffix": ", dummy profile",
   "unnamedContact": "Unnamed contact",
-  "metAt": "Met at {place}"
+  "metAt": "Met at {place}",
+  "addressSearchUnavailableWeb": "Address search isn't available. Type the address and press Enter.",
+  "streetPlaceholder": "Street and number",
+  "a11yHomeAddressMap": "Map of the home address",
+  "addAnotherHomeCity": "Add another home city",
+  "citySuggestions": "City suggestions",
+  "removeCity": "Remove {city}",
+  "contactSavedEncrypted": "Saved to your account, end-to-end encrypted.",
+  "contactSavedBrowser": "Saved only in this browser.",
+  "publicProfileSaveFailed": "Couldn’t save your public profile."
 }

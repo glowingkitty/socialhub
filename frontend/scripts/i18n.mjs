@@ -174,6 +174,7 @@ function generateTs({ catalog }, parsed) {
     lines.push(`  ${JSON.stringify(key)}: ${all.length ? `{ ${all.join("; ")} }` : "undefined"};`);
   }
   lines.push("}", "", "export type MessageKey = keyof MessageParams;",
+    "export type PlainMessageKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];",
     "/** Renders a rich-text tag's children, e.g. `<link>terms</link>`. */",
     "export type RichTag = (chunks: import(\"react\").ReactNode[]) => import(\"react\").ReactNode;", "");
   return lines.join("\n");

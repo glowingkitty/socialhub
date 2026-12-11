@@ -14,13 +14,13 @@ import "./PeopleGroup.css";
 import type { Person } from "#lib/types";
 import ProfileCard from "./ProfileCard";
 import type { ListGroup } from "#lib/list-groups";
-import { t, type MessageKey } from "#lib/i18n";
+import { t, type PlainMessageKey } from "#lib/i18n";
 
 /**
  * circle-order.ts names its sections in canonical English (unit specs run it without the i18n
  * runtime); these are the shown texts. City names pass through unchanged.
  */
-const CIRCLE_TEXT: Record<string, MessageKey> = {
+const CIRCLE_TEXT: Record<string, PlainMessageKey> = {
   "Close friends nearby": "people.circleCloseNearby", // i18n-ignore: canonical text
   "People you've met nearby": "people.circleMetNearby", // i18n-ignore: canonical text
   "Close friends in other cities": "people.circleCloseElsewhere", // i18n-ignore: canonical text
