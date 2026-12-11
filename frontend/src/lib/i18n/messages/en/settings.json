@@ -203,6 +203,7 @@
   "diagnostics": "Diagnostics",
   "diagnosticsDisclosure": "Messages and files are never collected in diagnostics. Review the description, optional screenshot and recent device logs before sending. Only attach a screenshot you want to share.",
   "diagnosticsReceived": "Report received. Reference: {receipt}",
+  "diagnosticsReviewDisclosure": "Messages and files are excluded from the logs below.",
   "diagnosticsReview": "Review report",
   "diagnosticsFailed": "Couldn’t confirm receipt. Try sending again.",
   "diagnosticsEdit": "Edit report",

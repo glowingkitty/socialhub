@@ -30,11 +30,11 @@ struct ProblemReportView: View {
                 Text(L10n.Settings.diagnosticsReceived(receipt: receipt))
                     .accessibilityIdentifier("diagnostics-received")
             } else {
-                Text(L10n.Settings.diagnosticsDisclosure)
-                    .fixedSize(horizontal: false, vertical: true)
                 if entries != nil {
                     Text(L10n.Settings.diagnosticsReview).font(.lexend(16, .bold))
                         .accessibilityAddTraits(.isHeader)
+                    Text(L10n.Settings.diagnosticsReviewDisclosure)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(description).fixedSize(horizontal: false, vertical: true)
                     screenshotPreview
                     if hasCrashes {
@@ -60,6 +60,8 @@ struct ProblemReportView: View {
                     }
                     .disabled(busy)
                 } else {
+                    Text(L10n.Settings.diagnosticsDisclosure)
+                        .fixedSize(horizontal: false, vertical: true)
                     editor
                 }
             }
@@ -129,7 +131,7 @@ struct ProblemReportView: View {
     @ViewBuilder private var screenshotPreview: some View {
         if let screenshot, let image = PlatformImage.image(screenshot) {
             image
-                .resizable().scaledToFit().frame(maxHeight: 190)
+                .resizable().scaledToFit().frame(maxHeight: 136)
                 .accessibilityLabel(L10n.Settings.diagnosticsScreenshot)
         }
     }
