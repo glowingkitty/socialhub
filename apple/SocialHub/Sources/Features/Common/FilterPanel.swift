@@ -65,8 +65,30 @@ struct FilterPanel<Options: View>: View {
         self.options = options()
     }
 
-    /// Lower-case section name, as the web writes it ("Search people").
-    private var noun: String { section.title.lowercased() }
+    /// "Search people" (web FilterPanel `SEARCH_KEYS`).
+    private var searchLabel: String {
+        switch section {
+        case .people: L10n.Shell.searchPeople
+        case .posts: L10n.Shell.searchPosts
+        case .events: L10n.Shell.searchEvents
+        case .spaces: L10n.Shell.searchSpaces
+        case .chats: L10n.Shell.searchChats
+        case .addContact: L10n.Shell.searchAddContact
+        case .profile: L10n.Shell.searchProfile
+        }
+    }
+    /// "Filter people" (web FilterPanel `FILTER_KEYS`).
+    private var filterLabel: String {
+        switch section {
+        case .people: L10n.Shell.filterPeople
+        case .posts: L10n.Shell.filterPosts
+        case .events: L10n.Shell.filterEvents
+        case .spaces: L10n.Shell.filterSpaces
+        case .chats: L10n.Shell.filterChats
+        case .addContact: L10n.Shell.filterAddContact
+        case .profile: L10n.Shell.filterProfile
+        }
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -108,7 +130,7 @@ struct FilterPanel<Options: View>: View {
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.ink.opacity(0.2), radius: 24, x: 0, y: 12)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Filter \(noun)")
+        .accessibilityLabel(filterLabel)
         .accessibilityIdentifier("filter-panel")
     }
 
@@ -119,7 +141,7 @@ struct FilterPanel<Options: View>: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Text("Filter \(section.title)")
+            Text(filterLabel)
                 .font(.lexend(17.6, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
@@ -132,19 +154,19 @@ struct FilterPanel<Options: View>: View {
                     .background(Circle().fill(theme.surfaceSoft))
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Close filters")
+            .accessibilityLabel(L10n.Shell.closeFilters)
             .accessibilityIdentifier("filter-close")
         }
     }
 
     private var search: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Search \(noun)")
+            Text(searchLabel)
                 .font(.lexend(13.6, .semibold))
                 .foregroundStyle(theme.ink)
                 .accessibilityHidden(true)
             TextField("", text: model.searchBinding(for: section),
-                      prompt: Text("Search \(noun)…").foregroundStyle(theme.muted))
+                      prompt: Text(verbatim: "\(searchLabel)…").foregroundStyle(theme.muted))
                 .textFieldStyle(.plain)
                 .font(.lexend(16, .semibold))
                 .foregroundStyle(theme.ink)
@@ -158,13 +180,13 @@ struct FilterPanel<Options: View>: View {
                 .frame(height: 46)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                .accessibilityLabel("Search \(noun)")
+                .accessibilityLabel(searchLabel)
                 .accessibilityIdentifier("filter-search")
         }
     }
 
     private func sortOptions(_ options: [SortOption], selection: Binding<ListSort>) -> some View {
-        FilterOptionGroup(legend: "Sort") {
+        FilterOptionGroup(legend: L10n.Shell.sort) {
             ForEach(options, id: \.id) { option in
                 FilterChip(title: option.label, selected: selection.wrappedValue == option.id,
                            identifier: "sort-\(option.id.rawValue)") {
@@ -179,7 +201,7 @@ struct FilterPanel<Options: View>: View {
             Rectangle().fill(theme.line).frame(height: 1)
             HStack(spacing: 10) {
                 Button(action: reset) {
-                    Text("Reset filters")
+                    Text(L10n.Shell.resetFilters)
                         .font(.lexend(12.8, .medium))
                         .foregroundStyle(theme.ink)
                         .padding(.horizontal, 14)
@@ -191,7 +213,7 @@ struct FilterPanel<Options: View>: View {
                 .accessibilityIdentifier("filter-reset")
                 Spacer(minLength: 0)
                 Button(action: close) {
-                    Text("Show results")
+                    Text(L10n.Shell.showResults)
                         .font(.lexend(12.8, .semibold))
                         .foregroundStyle(theme.inverse)
                         .padding(.horizontal, 14)
@@ -282,7 +304,7 @@ struct FilterChip: View {
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .audienceGlyphHook(audience)
-        .accessibilityIdentifier(identifier ?? "filter-\(title)")
+        .accessibilityIdentifier(identifier ?? "filter-\(title)") // i18n-ignore: identifier
     }
 }
 
@@ -306,6 +328,6 @@ struct FilterTag: View {
         }
         .buttonStyle(.pressableFlat)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier(identifier ?? "filter-tag-\(title)")
+        .accessibilityIdentifier(identifier ?? "filter-tag-\(title)") // i18n-ignore: identifier
     }
 }

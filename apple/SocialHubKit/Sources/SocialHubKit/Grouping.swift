@@ -17,11 +17,11 @@ public struct SortOption: Hashable, Sendable {
 public enum Sorts {
     public static func options(for section: ListSection) -> [SortOption] {
         switch section {
-        case .people: [SortOption(id: .nearby, label: "Nearby first"), SortOption(id: .name, label: "Name (A–Z)")]
-        case .posts: [SortOption(id: .nearby, label: "Nearby first"), SortOption(id: .newest, label: "Newest")]
-        case .events: [SortOption(id: .nearby, label: "Nearby first"), SortOption(id: .upcoming, label: "Upcoming"),
-                       SortOption(id: .name, label: "Name (A–Z)")]
-        case .spaces: [SortOption(id: .nearby, label: "Nearby first"), SortOption(id: .name, label: "Name (A–Z)")]
+        case .people: [SortOption(id: .nearby, label: L10n.Shell.sortNearby), SortOption(id: .name, label: L10n.Shell.sortName)]
+        case .posts: [SortOption(id: .nearby, label: L10n.Shell.sortNearby), SortOption(id: .newest, label: L10n.Shell.sortNewest)]
+        case .events: [SortOption(id: .nearby, label: L10n.Shell.sortNearby), SortOption(id: .upcoming, label: L10n.Shell.sortUpcoming),
+                       SortOption(id: .name, label: L10n.Shell.sortName)]
+        case .spaces: [SortOption(id: .nearby, label: L10n.Shell.sortNearby), SortOption(id: .name, label: L10n.Shell.sortName)]
         }
     }
 }
@@ -73,7 +73,15 @@ public struct ListGrouper: Sendable {
         sortedCities = knownCities.sorted { $0.key < $1.key }
     }
 
-    static let noun: [ListSection: String] = [.people: "People", .posts: "Posts", .events: "Events", .spaces: "Spaces"]
+    /// Kicker above a city heading: the current city ("Events nearby") or another ("Events around").
+    static func placeKicker(_ section: ListSection, nearby: Bool) -> String {
+        switch section {
+        case .people: nearby ? L10n.Shell.peopleNearby : L10n.Shell.peopleAround
+        case .posts: nearby ? L10n.Shell.postsNearby : L10n.Shell.postsAround
+        case .events: nearby ? L10n.Shell.eventsNearby : L10n.Shell.eventsAround
+        case .spaces: nearby ? L10n.Shell.spacesNearby : L10n.Shell.spacesAround
+        }
+    }
 
     static func normalize(_ value: String?) -> String {
         guard let value else { return "" }
@@ -110,7 +118,7 @@ public struct ListGrouper: Sendable {
 
     /// Group by city, nearest first (Events and Spaces; People and Posts use `CircleOrder.group`).
     public func groupByPlace<T>(_ section: ListSection, items: [T], placeOf: (T) -> Placed?, here: String,
-                                unplaced: (T) -> String = { _ in "Around the world" }) -> [ListGroup<T>] {
+                                unplaced: (T) -> String = { _ in L10n.Shell.aroundTheWorld }) -> [ListGroup<T>] {
         let origin = knownCity(here)
         var cities: [String: ListGroup<T>] = [:]
         var cityOrder: [String] = []
@@ -146,10 +154,9 @@ public struct ListGrouper: Sendable {
         }.map(\.element)
         let others = restOrder.compactMap { rest[$0] }
         // People and Posts use the widening circles instead (CircleOrder.swift).
-        let noun = Self.noun[section] ?? ""
         return sorted.map { group in
             var group = group
-            group.heading = ListHeading(kicker: "\(noun) \(group.distanceKm == 0 ? "nearby" : "around")", title: group.city!)
+            group.heading = ListHeading(kicker: Self.placeKicker(section, nearby: group.distanceKm == 0), title: group.city!)
             return group
         } + others
     }
@@ -208,7 +215,7 @@ public struct ListGrouper: Sendable {
         let (hours, minutes) = clock(clockText) ?? (12, 0)
         let today = calendar.startOfDay(for: now)
         func at(_ base: Date) -> Date { calendar.date(bySettingHour: hours, minute: minutes, second: 0, of: base) ?? base }
-        if first == "just now" { return now }
+        if first == "just now" { return now } // i18n-ignore: parsed fixture text / group id
         if first.range(of: #"^\d{1,2}:\d{2}$"#, options: .regularExpression) != nil || first == "today" { return at(today) }
         if first == "yesterday" { return at(today.addingTimeInterval(-86400)) }
         if let day = weekdays.firstIndex(of: first) {
@@ -223,11 +230,23 @@ public struct ListGrouper: Sendable {
         var groups: [ListGroup<T>] = []
         for (item, time) in dated {
             guard let label = buckets.first(where: { $0.1(time) })?.0 else { continue }
-            if let index = groups.firstIndex(where: { $0.key == "time:\(label)" }) { groups[index].items.append(item) }
-            else { groups.append(ListGroup(key: "time:\(label)", heading: ListHeading(title: label), items: [item])) }
+            if let index = groups.firstIndex(where: { $0.key == "time:\(label)" }) { groups[index].items.append(item) } // i18n-ignore: parsed fixture text / group id
+            else { groups.append(ListGroup(key: "time:\(label)", heading: ListHeading(title: bucketTitle(label)), items: [item])) }
         }
-        let order = buckets.map { "time:\($0.0)" }
+        let order = buckets.map { "time:\($0.0)" } // i18n-ignore: parsed fixture text / group id
         return groups.sorted { (order.firstIndex(of: $0.key) ?? 0) < (order.firstIndex(of: $1.key) ?? 0) }
+    }
+
+    /// The heading of a day bucket (its id stays English: group keys are "time:Today" on both clients).
+    static func bucketTitle(_ id: String) -> String {
+        switch id {
+        case "Today": L10n.Shell.today
+        case "This week": L10n.Shell.thisWeek // i18n-ignore: parsed fixture text / group id
+        case "This weekend": L10n.Shell.thisWeekend // i18n-ignore: parsed fixture text / group id
+        case "Next week": L10n.Shell.nextWeek // i18n-ignore: parsed fixture text / group id
+        case "Later": L10n.Shell.later
+        default: L10n.Shell.earlier
+        }
     }
 
     struct Timed<T> { let index: Int; let item: T; let time: Double }
@@ -247,7 +266,7 @@ public struct ListGrouper: Sendable {
         }
         let buckets: [(String, (Double) -> Bool)] = [
             ("Today", { $0 >= today }),
-            ("This week", { $0 >= today - 6 * 86400 }),
+            ("This week", { $0 >= today - 6 * 86400 }), // i18n-ignore: parsed fixture text / group id
             ("Earlier", { _ in true }),
         ]
         return bucketed(dated.map { (item: $0.item, time: $0.time) }, buckets: buckets)
@@ -265,9 +284,9 @@ public struct ListGrouper: Sendable {
         }
         let buckets: [(String, (Double) -> Bool)] = [
             ("Today", { $0 < today + 86400 }),
-            ("This week", { $0 < saturday }),
-            ("This weekend", { $0 < nextMonday }),
-            ("Next week", { $0 < nextWeek }),
+            ("This week", { $0 < saturday }), // i18n-ignore: parsed fixture text / group id
+            ("This weekend", { $0 < nextMonday }), // i18n-ignore: parsed fixture text / group id
+            ("Next week", { $0 < nextWeek }), // i18n-ignore: parsed fixture text / group id
             ("Later", { _ in true }),
         ]
         return bucketed(dated.map { (item: $0.item, time: $0.time) }, buckets: buckets)

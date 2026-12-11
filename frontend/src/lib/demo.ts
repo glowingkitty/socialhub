@@ -2,6 +2,7 @@ import { clearLocalPosts, loadLocalPosts, storeLocalPost } from "./demo-post-sto
 import { curatedEntry, curatedFor, isCustom } from "./interests";
 import type { PreparedPostMedia } from "./demo-post-media";
 import { observable } from "./store";
+import { t } from "#lib/i18n";
 import { REAL_BACKEND } from "./backend/mode";
 import { repairContacts } from "./contact-recovery";
 import { wellFormed } from "./unicode";
@@ -140,7 +141,7 @@ export function saveDemo() {
   try {
     localStorage.setItem(KEY, JSON.stringify(demo));
   } catch {
-    notify("Your browser could not save these demo changes.");
+    notify(t("shell.demoSaveFailed"));
   }
 }
 /** Demo identities before first names and public handles (for migrating saved data). */
@@ -186,7 +187,7 @@ export function initDemo() {
     const loaded = new Set(stored.map((post) => post.id));
     const others = demo.posts.filter((post) => !post.localDemo && !loaded.has(post.id));
     demo.posts = [...local, ...others];
-  }).catch(() => notify("Posts saved on this device couldn’t be loaded."));
+  }).catch(() => notify(t("shell.localPostsLoadFailed")));
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return;
@@ -348,7 +349,7 @@ export function initDemo() {
     }
     if (changed) saveDemo();
   } catch {
-    notify("Saved demo data could not be loaded. Starting with the examples.");
+    notify(t("shell.demoLoadFailed"));
   }
 }
 export function recoverLocalContacts(resetImported: boolean) {
@@ -377,7 +378,7 @@ export function resetDemo() {
     void clearPhotos();
     resetPopulation();
     saveDemo();
-    notify("Demo data has been reset.");
+    notify(t("settings.resetDone"));
   })().finally(() => { demoReset = undefined; });
   return demoReset;
 }
@@ -398,8 +399,8 @@ export function toggleGoing(id: string) {
     saveDemo();
     notify(
       item.going
-        ? "You’re going! Added to your events."
-        : "You’re no longer marked as going.",
+        ? t("shell.goingAdded")
+        : t("shell.goingRemoved"),
     );
   }
 }
@@ -408,7 +409,7 @@ export function toggleSpace(id: string) {
   if (item) {
     item.saved = !item.saved;
     saveDemo();
-    notify(item.saved ? "Space saved." : "Space removed from saved.");
+    notify(item.saved ? t("shell.spaceSaved") : t("shell.spaceUnsaved"));
   }
 }
 export function startChat(person: Person) {
@@ -511,7 +512,7 @@ export function setContactBackground(id: string, backgroundId?: string) {
 }
 export function contactDisplayName(contact: Pick<SavedContact, "name" | "accounts" | "phone">) {
   const first = contact.accounts?.find((account) => account.handle || account.phone);
-  return contact.name.trim() || first?.label || contact.phone.trim() || "Unnamed contact";
+  return contact.name.trim() || first?.label || contact.phone.trim() || t("shell.unnamedContact");
 }
 /** Create (no id) or update a browser-local contact; the photo Blob must already be stored. */
 export function saveContact(draft: ContactDraft & { photoId?: string }, id?: string): SavedContact {

@@ -5,6 +5,18 @@ import { demo, ui, saveDemo } from "#lib/demo";
 import { useStore } from "#lib/store";
 import type { Section } from "#lib/types";
 import "./FilterPanel.css";
+import { t, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i18n";
+/** A message key without placeholders. */
+type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
+
+const FILTER_KEYS: Record<Section, MessageKey> = {
+  people: "shell.filterPeople", posts: "shell.filterPosts", events: "shell.filterEvents", spaces: "shell.filterSpaces",
+  chats: "shell.filterChats", add_contact: "shell.filterAddContact", profile: "shell.filterProfile",
+};
+const SEARCH_KEYS: Record<Section, MessageKey> = {
+  people: "shell.searchPeople", posts: "shell.searchPosts", events: "shell.searchEvents", spaces: "shell.searchSpaces",
+  chats: "shell.searchChats", add_contact: "shell.searchAddContact", profile: "shell.searchProfile",
+};
 
 interface Props {
   section: Section;
@@ -73,7 +85,7 @@ export default function FilterPanel({ section, active = false, activeCount, coun
         panel.current?.hidePopover();
       }}
       role="dialog"
-      aria-label={`Filter ${section}`}
+      aria-label={t(FILTER_KEYS[section])}
       className="filter-panel"
       onToggle={(event) => {
         const expanded = event.currentTarget.matches(":popover-open");
@@ -82,25 +94,26 @@ export default function FilterPanel({ section, active = false, activeCount, coun
       }}
     >
       <header className="filter-panel-header">
-        <h2>Filter {section}</h2>
-        <button aria-label="Close filters" onClick={() => panel.current?.hidePopover()}>×</button>
+        <h2>{t(FILTER_KEYS[section])}</h2>
+        <button aria-label={t("shell.closeFilters")} onClick={() => panel.current?.hidePopover()}>×</button>
       </header>
       <label className="filter-search">
-        Search {section}
+        {t(SEARCH_KEYS[section])}
         <input
           type="text"
-          aria-label={`Search ${section}`}
-          placeholder={`Search ${section}…`}
+          aria-label={t(SEARCH_KEYS[section])}
+          // i18n-ignore: the translated search label plus an ellipsis
+          placeholder={`${t(SEARCH_KEYS[section])}…`}
           value={local?.query ?? ui.search}
           onChange={(event) => search(event.currentTarget.value)}
         />
       </label>
       {(local?.query ?? ui.search).trim() && count !== undefined ? (
-        <p role="status">{count ? `${count} ${count === 1 ? "result" : "results"}` : "No results"}</p>
+        <p role="status">{count ? t("shell.resultCount", { count }) : t("shell.noResults")}</p>
       ) : null}
       {sorts ? (
         <fieldset className="filter-sort">
-          <legend>Sort</legend>
+          <legend>{t("shell.sort")}</legend>
           <div className="filter-sort-options">
             {sorts.map((option) => (
               <label key={option.id} className="filter-sort-option">
@@ -111,7 +124,7 @@ export default function FilterPanel({ section, active = false, activeCount, coun
                   checked={sort === option.id}
                   onChange={() => changeSort(option.id)}
                 />
-                <span>{option.label}</span>
+                <span>{t(option.labelKey)}</span>
               </label>
             ))}
           </div>
@@ -119,8 +132,8 @@ export default function FilterPanel({ section, active = false, activeCount, coun
       ) : null}
       <div className="filter-panel-options">{children}</div>
       <footer className="filter-panel-footer">
-        <button className="button outline" onClick={() => { search(""); if (sorts) changeSort(DEFAULT_SORT); onReset(); }}>Reset filters</button>
-        <button className="button primary" onClick={() => panel.current?.hidePopover()}>Show results</button>
+        <button className="button outline" onClick={() => { search(""); if (sorts) changeSort(DEFAULT_SORT); onReset(); }}>{t("shell.resetFilters")}</button>
+        <button className="button primary" onClick={() => panel.current?.hidePopover()}>{t("shell.showResults")}</button>
       </footer>
     </div>
   );

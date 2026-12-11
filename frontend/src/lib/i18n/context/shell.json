@@ -7,5 +7,17 @@
   "kindChat": "Back-button label naming the screen behind: a chat",
   "kindContact": "Back-button label naming the screen behind: a contact",
   "kindPost": "Back-button label naming the screen behind: a post (noun)",
-  "kindProjects": "Back-button label naming the screen behind: projects"
+  "kindProjects": "Back-button label naming the screen behind: projects",
+  "peopleNearby": "Small heading above the current city's name",
+  "peopleAround": "Small heading above another city's name (the city follows on the next line)",
+  "postsNearby": "Small heading above the current city's name",
+  "postsAround": "Small heading above another city's name (the city follows on the next line)",
+  "eventsNearby": "Small heading above the current city's name",
+  "eventsAround": "Small heading above another city's name (the city follows on the next line)",
+  "spacesNearby": "Small heading above the current city's name",
+  "spacesAround": "Small heading above another city's name (the city follows on the next line)",
+  "tierYou": "Small heading above a city name: your own profile card",
+  "today": "List heading for items dated today",
+  "filterAddContact": "Rarely shown: the filter panel's name on the Add contact screen",
+  "sort": "Heading of the sort options"
 }

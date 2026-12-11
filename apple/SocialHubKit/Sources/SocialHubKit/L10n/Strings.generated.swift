@@ -267,10 +267,18 @@ extension L10n {
         public static var addSpace: String { L10n.string("shell.addSpace", "Add space") }
         /// Added only to this browser demo.
         public static var addedDemoOnly: String { L10n.string("shell.addedDemoOnly", "Added only to this browser demo.") }
+        /// Around the world
+        public static var aroundTheWorld: String { L10n.string("shell.aroundTheWorld", "Around the world") }
         /// Category
         public static var category: String { L10n.string("shell.category", "Category") }
         /// City
         public static var city: String { L10n.string("shell.city", "City") }
+        /// Close filters
+        public static var closeFilters: String { L10n.string("shell.closeFilters", "Close filters") }
+        /// Close friends around
+        public static var closeFriendsAround: String { L10n.string("shell.closeFriendsAround", "Close friends around") }
+        /// Close friends nearby
+        public static var closeFriendsNearby: String { L10n.string("shell.closeFriendsNearby", "Close friends nearby") }
         /// Couldn’t delete this contact ({error}).
         public static func contactDeleteFailed(error: String) -> String { L10n.format("shell.contactDeleteFailed", "Couldn’t delete this contact (%1$@).", [L10n.Arg.string(error)]) }
         /// Contact deleted from your account.
@@ -281,8 +289,14 @@ extension L10n {
         public static var contactNotSaved: String { L10n.string("shell.contactNotSaved", "This contact isn’t saved in this browser.") }
         /// Date
         public static var date: String { L10n.string("shell.date", "Date") }
+        /// Saved demo data could not be loaded. Starting with the examples.
+        public static var demoLoadFailed: String { L10n.string("shell.demoLoadFailed", "Saved demo data could not be loaded. Starting with the examples.") }
+        /// Your browser could not save these demo changes.
+        public static var demoSaveFailed: String { L10n.string("shell.demoSaveFailed", "Your browser could not save these demo changes.") }
         /// Description
         public static var description: String { L10n.string("shell.description", "Description") }
+        /// Earlier
+        public static var earlier: String { L10n.string("shell.earlier", "Earlier") }
         /// End time
         public static var endTime: String { L10n.string("shell.endTime", "End time") }
         /// Event added.
@@ -293,6 +307,28 @@ extension L10n {
         public static var eventLinkOptional: String { L10n.string("shell.eventLinkOptional", "Event link (optional)") }
         /// Event name
         public static var eventName: String { L10n.string("shell.eventName", "Event name") }
+        /// Events around
+        public static var eventsAround: String { L10n.string("shell.eventsAround", "Events around") }
+        /// Events nearby
+        public static var eventsNearby: String { L10n.string("shell.eventsNearby", "Events nearby") }
+        /// Filter add_contact
+        public static var filterAddContact: String { L10n.string("shell.filterAddContact", "Filter add_contact") }
+        /// Filter chats
+        public static var filterChats: String { L10n.string("shell.filterChats", "Filter chats") }
+        /// Filter events
+        public static var filterEvents: String { L10n.string("shell.filterEvents", "Filter events") }
+        /// Filter people
+        public static var filterPeople: String { L10n.string("shell.filterPeople", "Filter people") }
+        /// Filter posts
+        public static var filterPosts: String { L10n.string("shell.filterPosts", "Filter posts") }
+        /// Filter profile
+        public static var filterProfile: String { L10n.string("shell.filterProfile", "Filter profile") }
+        /// Filter spaces
+        public static var filterSpaces: String { L10n.string("shell.filterSpaces", "Filter spaces") }
+        /// You’re going! Added to your events.
+        public static var goingAdded: String { L10n.string("shell.goingAdded", "You’re going! Added to your events.") }
+        /// You’re no longer marked as going.
+        public static var goingRemoved: String { L10n.string("shell.goingRemoved", "You’re no longer marked as going.") }
         /// Hours
         public static var hours: String { L10n.string("shell.hours", "Hours") }
         /// Interests (optional)
@@ -309,8 +345,16 @@ extension L10n {
         public static var kindProjects: String { L10n.string("shell.kindProjects", "Projects") }
         /// Space
         public static var kindSpace: String { L10n.string("shell.kindSpace", "Space") }
+        /// Later
+        public static var later: String { L10n.string("shell.later", "Later") }
+        /// Posts saved on this device couldn’t be loaded.
+        public static var localPostsLoadFailed: String { L10n.string("shell.localPostsLoadFailed", "Posts saved on this device couldn’t be loaded.") }
         /// Location
         public static var location: String { L10n.string("shell.location", "Location") }
+        /// People you've met around
+        public static var metAround: String { L10n.string("shell.metAround", "People you've met around") }
+        /// People you've met nearby
+        public static var metNearby: String { L10n.string("shell.metNearby", "People you've met nearby") }
         /// A new invitation to get together. Created in this browser demo.
         public static var newEventDescription: String { L10n.string("shell.newEventDescription", "A new invitation to get together. Created in this browser demo.") }
         /// Make a plan. Invite your people.
@@ -319,10 +363,30 @@ extension L10n {
         public static var newSpaceDescription: String { L10n.string("shell.newSpaceDescription", "A new place for people to meet. Created in this browser demo.") }
         /// A new place to connect.
         public static var newSpaceTitle: String { L10n.string("shell.newSpaceTitle", "A new place to connect.") }
+        /// Next week
+        public static var nextWeek: String { L10n.string("shell.nextWeek", "Next week") }
         /// No results
         public static var noResults: String { L10n.string("shell.noResults", "No results") }
+        /// People around
+        public static var peopleAround: String { L10n.string("shell.peopleAround", "People around") }
+        /// People nearby
+        public static var peopleNearby: String { L10n.string("shell.peopleNearby", "People nearby") }
+        /// Posts around
+        public static var postsAround: String { L10n.string("shell.postsAround", "Posts around") }
+        /// Posts from close friends around
+        public static var postsCloseAround: String { L10n.string("shell.postsCloseAround", "Posts from close friends around") }
+        /// Posts from close friends nearby
+        public static var postsCloseNearby: String { L10n.string("shell.postsCloseNearby", "Posts from close friends nearby") }
+        /// Posts from people you've met around
+        public static var postsMetAround: String { L10n.string("shell.postsMetAround", "Posts from people you've met around") }
+        /// Posts from people you've met nearby
+        public static var postsMetNearby: String { L10n.string("shell.postsMetNearby", "Posts from people you've met nearby") }
+        /// Posts nearby
+        public static var postsNearby: String { L10n.string("shell.postsNearby", "Posts nearby") }
         /// This profile isn’t available.
         public static var profileUnavailable: String { L10n.string("shell.profileUnavailable", "This profile isn’t available.") }
+        /// Reset filters
+        public static var resetFilters: String { L10n.string("shell.resetFilters", "Reset filters") }
         /// {count, plural, one {# result} other {# results}}
         public static func resultCount(count: Int) -> String { L10n.plural("shell.resultCount", count: count, english: L10n.Forms(one: "%1$lld result", other: "%1$lld results"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Search add contact
@@ -343,17 +407,49 @@ extension L10n {
         public static var searchThisSection: String { L10n.string("shell.searchThisSection", "Search this section") }
         /// Add contact
         public static var sectionAddContact: String { L10n.string("shell.sectionAddContact", "Add contact") }
+        /// Show results
+        public static var showResults: String { L10n.string("shell.showResults", "Show results") }
+        /// Sort
+        public static var sort: String { L10n.string("shell.sort", "Sort") }
+        /// Name (A–Z)
+        public static var sortName: String { L10n.string("shell.sortName", "Name (A–Z)") }
+        /// Nearby first
+        public static var sortNearby: String { L10n.string("shell.sortNearby", "Nearby first") }
+        /// Newest
+        public static var sortNewest: String { L10n.string("shell.sortNewest", "Newest") }
+        /// Upcoming
+        public static var sortUpcoming: String { L10n.string("shell.sortUpcoming", "Upcoming") }
         /// Space added.
         public static var spaceAdded: String { L10n.string("shell.spaceAdded", "Space added.") }
         /// Your space has been added to the demo.
         public static var spaceAddedDemo: String { L10n.string("shell.spaceAddedDemo", "Your space has been added to the demo.") }
         /// Space name
         public static var spaceName: String { L10n.string("shell.spaceName", "Space name") }
+        /// Space saved.
+        public static var spaceSaved: String { L10n.string("shell.spaceSaved", "Space saved.") }
+        /// Space removed from saved.
+        public static var spaceUnsaved: String { L10n.string("shell.spaceUnsaved", "Space removed from saved.") }
+        /// Spaces around
+        public static var spacesAround: String { L10n.string("shell.spacesAround", "Spaces around") }
+        /// Spaces nearby
+        public static var spacesNearby: String { L10n.string("shell.spacesNearby", "Spaces nearby") }
         /// Start time
         public static var startTime: String { L10n.string("shell.startTime", "Start time") }
+        /// This week
+        public static var thisWeek: String { L10n.string("shell.thisWeek", "This week") }
+        /// This weekend
+        public static var thisWeekend: String { L10n.string("shell.thisWeekend", "This weekend") }
+        /// You
+        public static var tierYou: String { L10n.string("shell.tierYou", "You") }
         /// Time
         public static var time: String { L10n.string("shell.time", "Time") }
+        /// Today
+        public static var today: String { L10n.string("shell.today", "Today") }
+        /// Unnamed contact
+        public static var unnamedContact: String { L10n.string("shell.unnamedContact", "Unnamed contact") }
         /// Visible to signed-in users.
         public static var visibleSignedIn: String { L10n.string("shell.visibleSignedIn", "Visible to signed-in users.") }
+        /// Your posts
+        public static var yourPosts: String { L10n.string("shell.yourPosts", "Your posts") }
     }
 }

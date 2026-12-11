@@ -43,7 +43,6 @@ import LanguageSetting from "./LanguageSetting";
 import { t, tRich, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i18n";
 /** A message key without placeholders. */
 type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
-import { formatDate } from "#lib/i18n/format";
 import {
   demoSettings,
   populationOptions,
@@ -678,11 +677,12 @@ export default function AppShell({
         hostId: demo.me.id,
         title: state.newTitle.trim(),
         venue: state.newLocation,
-        date: formatDate(new Date(state.newDate + "T12:00:00"), {
+        // Stored like the fixtures' dates ("Fri, Oct 30"), which list-groups.ts `eventDate` parses.
+        date: new Intl.DateTimeFormat("en", { // i18n-ignore: stored data format, not display text
           weekday: "short",
           month: "short",
           day: "numeric",
-        }),
+        }).format(new Date(state.newDate + "T12:00:00")),
         time: state.newTime,
         attendees: [],
         going: true,
