@@ -1,0 +1,19 @@
+{
+  "openMenu": "Ouvrir le menu",
+  "openSettings": "Ouvrir les réglages",
+  "shareProfile": "Partager ton profil",
+  "ownProfile": "Ton profil",
+  "ownProfileAi": "Ton profil, image générée par IA",
+  "closeSearch": "Fermer la recherche",
+  "createPost": "Créer une publication",
+  "startNewChat": "Démarrer une nouvelle discussion",
+  "addContact": "Ajouter un contact",
+  "profileDetails": "Détails du profil",
+  "contactDetails": "Détails du contact",
+  "chatDetails": "Détails de la discussion",
+  "eventDetails": "Détails de l’événement",
+  "postDetails": "Détails de la publication",
+  "projectDetails": "Détails du projet",
+  "spaceDetails": "Détails de l’espace",
+  "closeNewItem": "Fermer le nouvel élément"
+}

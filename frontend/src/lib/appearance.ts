@@ -1,13 +1,17 @@
 import { observable } from "./store";
 import { goto } from "./router";
+import type { MessageKey as AnyMessageKey, MessageParams } from "#lib/i18n";
+/** A message key without placeholders. */
+type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
 
 export type AppearancePreference = "light" | "dark" | "system";
 export type EffectiveAppearance = "light" | "dark";
-export const appearanceOptions = [
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  { value: "system", label: "System" },
-] as const;
+/** Labels are message keys, translated where they show (Settings → Appearance). */
+export const appearanceOptions: readonly { value: AppearancePreference; labelKey: MessageKey }[] = [
+  { value: "light", labelKey: "settings.appearanceLight" },
+  { value: "dark", labelKey: "settings.appearanceDark" },
+  { value: "system", labelKey: "settings.appearanceSystem" },
+];
 export const appearance = observable<{
   preference: AppearancePreference;
   effective: EffectiveAppearance;

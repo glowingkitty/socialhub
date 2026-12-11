@@ -1,0 +1,9 @@
+{
+  "usernameNote": "handle is the @username",
+  "appearance": "Label of the light/dark/system choice",
+  "appearanceSystem": "Follow the device's light/dark setting",
+  "paletteTerracotta": "Color palette name",
+  "paletteLagoon": "Color palette name",
+  "paletteOrchid": "Color palette name",
+  "samplePopulation": "Demo setting: how many sample people live nearby"
+}

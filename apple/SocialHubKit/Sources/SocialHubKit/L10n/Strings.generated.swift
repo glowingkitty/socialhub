@@ -8,6 +8,43 @@ extension L10n {
     /// Right-to-left languages among them.
     public static let rightToLeft: Set<String> = []
 
+    public enum A11y {
+        /// Add contact
+        public static var addContact: String { L10n.string("a11y.addContact", "Add contact") }
+        /// Chat details
+        public static var chatDetails: String { L10n.string("a11y.chatDetails", "Chat details") }
+        /// Close new item
+        public static var closeNewItem: String { L10n.string("a11y.closeNewItem", "Close new item") }
+        /// Close search
+        public static var closeSearch: String { L10n.string("a11y.closeSearch", "Close search") }
+        /// Contact details
+        public static var contactDetails: String { L10n.string("a11y.contactDetails", "Contact details") }
+        /// Create post
+        public static var createPost: String { L10n.string("a11y.createPost", "Create post") }
+        /// Event details
+        public static var eventDetails: String { L10n.string("a11y.eventDetails", "Event details") }
+        /// Open menu
+        public static var openMenu: String { L10n.string("a11y.openMenu", "Open menu") }
+        /// Open settings
+        public static var openSettings: String { L10n.string("a11y.openSettings", "Open settings") }
+        /// Your profile
+        public static var ownProfile: String { L10n.string("a11y.ownProfile", "Your profile") }
+        /// Your profile, picture AI generated
+        public static var ownProfileAi: String { L10n.string("a11y.ownProfileAi", "Your profile, picture AI generated") }
+        /// Post details
+        public static var postDetails: String { L10n.string("a11y.postDetails", "Post details") }
+        /// Profile details
+        public static var profileDetails: String { L10n.string("a11y.profileDetails", "Profile details") }
+        /// Project details
+        public static var projectDetails: String { L10n.string("a11y.projectDetails", "Project details") }
+        /// Share your profile
+        public static var shareProfile: String { L10n.string("a11y.shareProfile", "Share your profile") }
+        /// Space details
+        public static var spaceDetails: String { L10n.string("a11y.spaceDetails", "Space details") }
+        /// Start a new chat
+        public static var startNewChat: String { L10n.string("a11y.startNewChat", "Start a new chat") }
+    }
+
     public enum Common {
         /// Add
         public static var add: String { L10n.string("common.add", "Add") }
@@ -92,5 +129,231 @@ extension L10n {
         public static var system: String { L10n.string("language.system", "System default") }
         /// System default ({language})
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
+    }
+
+    public enum Settings {
+        /// SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.
+        public static var aboutText: String { L10n.string("settings.aboutText", "SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.") }
+        /// Account, sync and log out
+        public static var accountSyncLogout: String { L10n.string("settings.accountSyncLogout", "Account, sync and log out") }
+        /// Add a contact
+        public static var addContact: String { L10n.string("settings.addContact", "Add a contact") }
+        /// Add a passkey
+        public static var addPasskey: String { L10n.string("settings.addPasskey", "Add a passkey") }
+        /// Appearance
+        public static var appearance: String { L10n.string("settings.appearance", "Appearance") }
+        /// Dark
+        public static var appearanceDark: String { L10n.string("settings.appearanceDark", "Dark") }
+        /// Light
+        public static var appearanceLight: String { L10n.string("settings.appearanceLight", "Light") }
+        /// System
+        public static var appearanceSystem: String { L10n.string("settings.appearanceSystem", "System") }
+        /// Artboard explorer
+        public static var artboardExplorer: String { L10n.string("settings.artboardExplorer", "Artboard explorer") }
+        /// ‹ Account and profile
+        public static var backToAccount: String { L10n.string("settings.backToAccount", "‹ Account and profile") }
+        /// Back to Settings
+        public static var backToSettings: String { L10n.string("settings.backToSettings", "Back to Settings") }
+        /// Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.
+        public static var callsNotificationNote: String { L10n.string("settings.callsNotificationNote", "Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.") }
+        /// Background with portrait
+        public static var cardBackgroundPortrait: String { L10n.string("settings.cardBackgroundPortrait", "Background with portrait") }
+        /// Full portrait · reveal background
+        public static var cardFullPortrait: String { L10n.string("settings.cardFullPortrait", "Full portrait · reveal background") }
+        /// Close settings
+        public static var closeSettings: String { L10n.string("settings.closeSettings", "Close settings") }
+        /// Color palette
+        public static var colorPalette: String { L10n.string("settings.colorPalette", "Color palette") }
+        /// Component library
+        public static var componentLibrary: String { L10n.string("settings.componentLibrary", "Component library") }
+        /// Contact data recovery
+        public static var contactRecovery: String { L10n.string("settings.contactRecovery", "Contact data recovery") }
+        /// Edit profile
+        public static var editProfile: String { L10n.string("settings.editProfile", "Edit profile") }
+        /// Your contacts, close friends and private profile are end-to-end encrypted.
+        public static var encryptedNote: String { L10n.string("settings.encryptedNote", "Your contacts, close friends and private profile are end-to-end encrypted.") }
+        /// Export my data
+        public static var exportMyData: String { L10n.string("settings.exportMyData", "Export my data") }
+        /// About
+        public static var groupAbout: String { L10n.string("settings.groupAbout", "About") }
+        /// Account and profile
+        public static var groupAccount: String { L10n.string("settings.groupAccount", "Account and profile") }
+        /// Appearance
+        public static var groupAppearance: String { L10n.string("settings.groupAppearance", "Appearance") }
+        /// Connected accounts
+        public static var groupConnected: String { L10n.string("settings.groupConnected", "Connected accounts") }
+        /// Data: export and import
+        public static var groupData: String { L10n.string("settings.groupData", "Data: export and import") }
+        /// Delete account
+        public static var groupDelete: String { L10n.string("settings.groupDelete", "Delete account") }
+        /// Legal
+        public static var groupLegal: String { L10n.string("settings.groupLegal", "Legal") }
+        /// Notifications and reminders
+        public static var groupNotifications: String { L10n.string("settings.groupNotifications", "Notifications and reminders") }
+        /// Privacy and security
+        public static var groupPrivacy: String { L10n.string("settings.groupPrivacy", "Privacy and security") }
+        /// Request removal of content
+        public static var groupRemoval: String { L10n.string("settings.groupRemoval", "Request removal of content") }
+        /// Security
+        public static var groupSecurity: String { L10n.string("settings.groupSecurity", "Security") }
+        /// Storage & data
+        public static var groupStorage: String { L10n.string("settings.groupStorage", "Storage & data") }
+        /// Import contacts
+        public static var importContacts: String { L10n.string("settings.importContacts", "Import contacts") }
+        /// Link a device
+        public static var linkDevice: String { L10n.string("settings.linkDevice", "Link a device") }
+        /// Log in
+        public static var logIn: String { L10n.string("settings.logIn", "Log in") }
+        /// Log out
+        public static var logOut: String { L10n.string("settings.logOut", "Log out") }
+        /// You’re logged out. This device has been cleared.
+        public static var loggedOutCleared: String { L10n.string("settings.loggedOutCleared", "You’re logged out. This device has been cleared.") }
+        /// Moderation status
+        public static var moderationStatus: String { L10n.string("settings.moderationStatus", "Moderation status") }
+        /// Notifications are blocked for SocialHub in this browser. To turn them on, open this site’s settings (the icon next to the address), allow Notifications, then reload SocialHub.
+        public static var notificationsBlocked: String { L10n.string("settings.notificationsBlocked", "Notifications are blocked for SocialHub in this browser. To turn them on, open this site’s settings (the icon next to the address), allow Notifications, then reload SocialHub.") }
+        /// Lagoon
+        public static var paletteLagoon: String { L10n.string("settings.paletteLagoon", "Lagoon") }
+        /// Sea glass, deep teal & a touch of coral
+        public static var paletteLagoonDescription: String { L10n.string("settings.paletteLagoonDescription", "Sea glass, deep teal & a touch of coral") }
+        /// Orchid
+        public static var paletteOrchid: String { L10n.string("settings.paletteOrchid", "Orchid") }
+        /// Lavender, plum & soft rose
+        public static var paletteOrchidDescription: String { L10n.string("settings.paletteOrchidDescription", "Lavender, plum & soft rose") }
+        /// Terracotta
+        public static var paletteTerracotta: String { L10n.string("settings.paletteTerracotta", "Terracotta") }
+        /// Warm cream, forest green & burnt orange
+        public static var paletteTerracottaDescription: String { L10n.string("settings.paletteTerracottaDescription", "Warm cream, forest green & burnt orange") }
+        /// Passkeys, authenticator and devices
+        public static var passkeysDevices: String { L10n.string("settings.passkeysDevices", "Passkeys, authenticator and devices") }
+        /// People card style
+        public static var peopleCardStyle: String { L10n.string("settings.peopleCardStyle", "People card style") }
+        /// {count, plural, one {# person} other {# people}}
+        public static func populationCount(count: Int) -> String { L10n.plural("settings.populationCount", count: count, english: L10n.Forms(one: "%1$lld person", other: "%1$lld people"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Profile verified
+        public static var profileVerified: String { L10n.string("settings.profileVerified", "Profile verified") }
+        /// Couldn’t save the reminder setting.
+        public static var reminderSaveFailed: String { L10n.string("settings.reminderSaveFailed", "Couldn’t save the reminder setting.") }
+        /// Anyone can also use this form without an account at <link>{address}</link>.
+        public static func removalNote(address: String) -> String { L10n.format("settings.removalNote", "Anyone can also use this form without an account at <link>%1$@</link>.", [L10n.Arg.string(address)]) }
+        /// Reset demo data
+        public static var resetDemo: String { L10n.string("settings.resetDemo", "Reset demo data") }
+        /// Demo data has been reset.
+        public static var resetDone: String { L10n.string("settings.resetDone", "Demo data has been reset.") }
+        /// Couldn’t reset demo data on this device.
+        public static var resetFailed: String { L10n.string("settings.resetFailed", "Couldn’t reset demo data on this device.") }
+        /// Demo posts and media stay on this device.
+        public static var resetNote: String { L10n.string("settings.resetNote", "Demo posts and media stay on this device.") }
+        /// Sample population
+        public static var samplePopulation: String { L10n.string("settings.samplePopulation", "Sample population") }
+        /// Could not save these demo changes.
+        public static var saveFailed: String { L10n.string("settings.saveFailed", "Could not save these demo changes.") }
+        /// Settings
+        public static var title: String { L10n.string("settings.title", "Settings") }
+        /// Use {name} palette
+        public static func usePalette(name: String) -> String { L10n.format("settings.usePalette", "Use %1$@ palette", [L10n.Arg.string(name)]) }
+        /// Username <b>{handle}</b><small> · everyone can find you by it; it can’t be changed.</small>
+        public static func usernameNote(handle: String) -> String { L10n.format("settings.usernameNote", "Username <b>%1$@</b><small> · everyone can find you by it; it can’t be changed.</small>", [L10n.Arg.string(handle)]) }
+        /// Verify your profile
+        public static var verifyProfile: String { L10n.string("settings.verifyProfile", "Verify your profile") }
+        /// Watch UI walkthroughs
+        public static var watchWalkthroughs: String { L10n.string("settings.watchWalkthroughs", "Watch UI walkthroughs") }
+    }
+
+    public enum Shell {
+        /// Add event
+        public static var addEvent: String { L10n.string("shell.addEvent", "Add event") }
+        /// Add space
+        public static var addSpace: String { L10n.string("shell.addSpace", "Add space") }
+        /// Added only to this browser demo.
+        public static var addedDemoOnly: String { L10n.string("shell.addedDemoOnly", "Added only to this browser demo.") }
+        /// Category
+        public static var category: String { L10n.string("shell.category", "Category") }
+        /// City
+        public static var city: String { L10n.string("shell.city", "City") }
+        /// Couldn’t delete this contact ({error}).
+        public static func contactDeleteFailed(error: String) -> String { L10n.format("shell.contactDeleteFailed", "Couldn’t delete this contact (%1$@).", [L10n.Arg.string(error)]) }
+        /// Contact deleted from your account.
+        public static var contactDeletedAccount: String { L10n.string("shell.contactDeletedAccount", "Contact deleted from your account.") }
+        /// Contact deleted from this browser.
+        public static var contactDeletedBrowser: String { L10n.string("shell.contactDeletedBrowser", "Contact deleted from this browser.") }
+        /// This contact isn’t saved in this browser.
+        public static var contactNotSaved: String { L10n.string("shell.contactNotSaved", "This contact isn’t saved in this browser.") }
+        /// Date
+        public static var date: String { L10n.string("shell.date", "Date") }
+        /// Description
+        public static var description: String { L10n.string("shell.description", "Description") }
+        /// End time
+        public static var endTime: String { L10n.string("shell.endTime", "End time") }
+        /// Event added.
+        public static var eventAdded: String { L10n.string("shell.eventAdded", "Event added.") }
+        /// Your event has been added to the demo.
+        public static var eventAddedDemo: String { L10n.string("shell.eventAddedDemo", "Your event has been added to the demo.") }
+        /// Event link (optional)
+        public static var eventLinkOptional: String { L10n.string("shell.eventLinkOptional", "Event link (optional)") }
+        /// Event name
+        public static var eventName: String { L10n.string("shell.eventName", "Event name") }
+        /// Hours
+        public static var hours: String { L10n.string("shell.hours", "Hours") }
+        /// Interests (optional)
+        public static var interestsOptional: String { L10n.string("shell.interestsOptional", "Interests (optional)") }
+        /// Chat
+        public static var kindChat: String { L10n.string("shell.kindChat", "Chat") }
+        /// Contact
+        public static var kindContact: String { L10n.string("shell.kindContact", "Contact") }
+        /// Event
+        public static var kindEvent: String { L10n.string("shell.kindEvent", "Event") }
+        /// Post
+        public static var kindPost: String { L10n.string("shell.kindPost", "Post") }
+        /// Projects
+        public static var kindProjects: String { L10n.string("shell.kindProjects", "Projects") }
+        /// Space
+        public static var kindSpace: String { L10n.string("shell.kindSpace", "Space") }
+        /// Location
+        public static var location: String { L10n.string("shell.location", "Location") }
+        /// A new invitation to get together. Created in this browser demo.
+        public static var newEventDescription: String { L10n.string("shell.newEventDescription", "A new invitation to get together. Created in this browser demo.") }
+        /// Make a plan. Invite your people.
+        public static var newEventTitle: String { L10n.string("shell.newEventTitle", "Make a plan. Invite your people.") }
+        /// A new place for people to meet. Created in this browser demo.
+        public static var newSpaceDescription: String { L10n.string("shell.newSpaceDescription", "A new place for people to meet. Created in this browser demo.") }
+        /// A new place to connect.
+        public static var newSpaceTitle: String { L10n.string("shell.newSpaceTitle", "A new place to connect.") }
+        /// No results
+        public static var noResults: String { L10n.string("shell.noResults", "No results") }
+        /// This profile isn’t available.
+        public static var profileUnavailable: String { L10n.string("shell.profileUnavailable", "This profile isn’t available.") }
+        /// {count, plural, one {# result} other {# results}}
+        public static func resultCount(count: Int) -> String { L10n.plural("shell.resultCount", count: count, english: L10n.Forms(one: "%1$lld result", other: "%1$lld results"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Search add contact
+        public static var searchAddContact: String { L10n.string("shell.searchAddContact", "Search add contact") }
+        /// Search chats
+        public static var searchChats: String { L10n.string("shell.searchChats", "Search chats") }
+        /// Search events
+        public static var searchEvents: String { L10n.string("shell.searchEvents", "Search events") }
+        /// Search people
+        public static var searchPeople: String { L10n.string("shell.searchPeople", "Search people") }
+        /// Search posts
+        public static var searchPosts: String { L10n.string("shell.searchPosts", "Search posts") }
+        /// Search profile
+        public static var searchProfile: String { L10n.string("shell.searchProfile", "Search profile") }
+        /// Search spaces
+        public static var searchSpaces: String { L10n.string("shell.searchSpaces", "Search spaces") }
+        /// Search this section
+        public static var searchThisSection: String { L10n.string("shell.searchThisSection", "Search this section") }
+        /// Add contact
+        public static var sectionAddContact: String { L10n.string("shell.sectionAddContact", "Add contact") }
+        /// Space added.
+        public static var spaceAdded: String { L10n.string("shell.spaceAdded", "Space added.") }
+        /// Your space has been added to the demo.
+        public static var spaceAddedDemo: String { L10n.string("shell.spaceAddedDemo", "Your space has been added to the demo.") }
+        /// Space name
+        public static var spaceName: String { L10n.string("shell.spaceName", "Space name") }
+        /// Start time
+        public static var startTime: String { L10n.string("shell.startTime", "Start time") }
+        /// Time
+        public static var time: String { L10n.string("shell.time", "Time") }
+        /// Visible to signed-in users.
+        public static var visibleSignedIn: String { L10n.string("shell.visibleSignedIn", "Visible to signed-in users.") }
     }
 }

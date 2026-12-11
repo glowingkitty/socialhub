@@ -1,0 +1,19 @@
+{
+  "openMenu": "Abrir menú",
+  "openSettings": "Abrir ajustes",
+  "shareProfile": "Compartir tu perfil",
+  "ownProfile": "Tu perfil",
+  "ownProfileAi": "Tu perfil, imagen generada con IA",
+  "closeSearch": "Cerrar búsqueda",
+  "createPost": "Crear publicación",
+  "startNewChat": "Iniciar un chat nuevo",
+  "addContact": "Añadir contacto",
+  "profileDetails": "Detalles del perfil",
+  "contactDetails": "Detalles del contacto",
+  "chatDetails": "Detalles del chat",
+  "eventDetails": "Detalles del evento",
+  "postDetails": "Detalles de la publicación",
+  "projectDetails": "Detalles del proyecto",
+  "spaceDetails": "Detalles del espacio",
+  "closeNewItem": "Cerrar elemento nuevo"
+}

@@ -1,0 +1,19 @@
+{
+  "openMenu": "Open menu",
+  "openSettings": "Open settings",
+  "shareProfile": "Share your profile",
+  "ownProfile": "Your profile",
+  "ownProfileAi": "Your profile, picture AI generated",
+  "closeSearch": "Close search",
+  "createPost": "Create post",
+  "startNewChat": "Start a new chat",
+  "addContact": "Add contact",
+  "profileDetails": "Profile details",
+  "contactDetails": "Contact details",
+  "chatDetails": "Chat details",
+  "eventDetails": "Event details",
+  "postDetails": "Post details",
+  "projectDetails": "Project details",
+  "spaceDetails": "Space details",
+  "closeNewItem": "Close new item"
+}

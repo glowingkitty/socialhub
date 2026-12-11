@@ -40,6 +40,10 @@ import { profileVisit, startProfileVisit } from "#lib/profile-share";
 import { palettes } from "#lib/palettes";
 import { appearance, appearanceOptions, setAppearance } from "#lib/appearance";
 import LanguageSetting from "./LanguageSetting";
+import { t, tRich, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i18n";
+/** A message key without placeholders. */
+type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
+import { formatDate } from "#lib/i18n/format";
 import {
   demoSettings,
   populationOptions,
@@ -127,6 +131,20 @@ type Props = {
 const desktopPointer = "(hover: hover) and (pointer: fine)";
 const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .filter-fab, .map-fab, .grid-fab, .options-fab)";
 const edgeZone = 90;
+/** Back-button names of the sections (a detail opened from the section). */
+const SECTION_BACK_KEYS: Record<Section, MessageKey> = {
+  people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces",
+  chats: "common.chats", add_contact: "shell.sectionAddContact", profile: "common.profile",
+};
+/** The search field's name per section ("Search people"). */
+const SECTION_SEARCH_KEYS: Record<Section, MessageKey> = {
+  people: "shell.searchPeople", posts: "shell.searchPosts", events: "shell.searchEvents", spaces: "shell.searchSpaces",
+  chats: "shell.searchChats", add_contact: "shell.searchAddContact", profile: "shell.searchProfile",
+};
+const PANEL_LABEL_KEYS: Record<Panel["kind"], MessageKey> = {
+  share: "a11y.shareProfile", profile: "a11y.profileDetails", contact: "a11y.contactDetails", chat: "a11y.chatDetails",
+  event: "a11y.eventDetails", post: "a11y.postDetails", project: "a11y.projectDetails", space: "a11y.spaceDetails",
+};
 
 export default function AppShell({
   section,
@@ -231,7 +249,7 @@ export default function AppShell({
   // A shared profile link (/u/…): open that public profile, or say it isn't available.
   useEffect(() => startProfileVisit(), []);
   useEffect(() => {
-    if (profileVisit.phase === "missing") notify(profileVisit.problem || "This profile isn’t available.");
+    if (profileVisit.phase === "missing") notify(profileVisit.problem || t("shell.profileUnavailable"));
     else if (profileVisit.phase === "ready" && profileVisit.problem) notify(profileVisit.problem);
   }, [profileVisit.phase]);
   useEffect(() => {
@@ -306,11 +324,11 @@ export default function AppShell({
   });
   const historyLabel = historyBackLabel();
   const detailBackLabel = historyLabel ?? (parentRoute?.startsWith("project:")
-    ? "Projects"
+    ? t("shell.kindProjects")
     : parentRoute?.startsWith("profile:")
       ? personById(parentRoute.slice("profile:".length)).name
-      : section === "profile" ? "Profile" : undefined);
-  const sectionBackLabel = section[0].toUpperCase() + section.slice(1);
+      : section === "profile" ? t("common.profile") : undefined);
+  const sectionBackLabel = t(SECTION_BACK_KEYS[section]);
   const contactPanel =
     panel?.kind === "contact"
       ? demo.contacts.find((contact) => contact.id === panel.id)
@@ -645,7 +663,7 @@ export default function AppShell({
         state.newCategory = "";
         state.newHours = "";
         state.newInterests = [];
-        notify(isEvent ? "Event added." : "Space added.");
+        notify(isEvent ? t("shell.eventAdded") : t("shell.spaceAdded"));
       };
       state.savingNew = true;
       void create().catch((error: Error) => notify(error.message)).finally(() => { state.savingNew = false; });
@@ -660,17 +678,16 @@ export default function AppShell({
         hostId: demo.me.id,
         title: state.newTitle.trim(),
         venue: state.newLocation,
-        date: new Intl.DateTimeFormat("en", {
+        date: formatDate(new Date(state.newDate + "T12:00:00"), {
           weekday: "short",
           month: "short",
           day: "numeric",
-        }).format(new Date(state.newDate + "T12:00:00")),
+        }),
         time: state.newTime,
         attendees: [],
         going: true,
         interests: state.newInterests.map((item) => item.key),
-        description:
-          "A new invitation to get together. Created in this browser demo.",
+        description: t("shell.newEventDescription"),
       });
     } else {
       demo.spaces.unshift({
@@ -682,8 +699,7 @@ export default function AppShell({
         address: state.newLocation,
         visitors: [],
         interests: state.newInterests.map((item) => item.key),
-        description:
-          "A new place for people to meet. Created in this browser demo.",
+        description: t("shell.newSpaceDescription"),
         saved: true,
       });
     }
@@ -693,8 +709,8 @@ export default function AppShell({
     state.newInterests = [];
     notify(
       section === "events"
-        ? "Your event has been added to the demo."
-        : "Your space has been added to the demo.",
+        ? t("shell.eventAddedDemo")
+        : t("shell.spaceAddedDemo"),
     );
   }
 
@@ -744,7 +760,7 @@ export default function AppShell({
             className={["sc-appshell", "header-left"].filter(Boolean).join(" ")}
           >
             <button
-              aria-label={"Open menu"}
+              aria-label={t("a11y.openMenu")}
               aria-expanded={state.menuOpen}
               hidden={phoneDetail || undefined}
               onClick={() => (state.menuOpen = !state.menuOpen)}
@@ -760,7 +776,7 @@ export default function AppShell({
                 .join(" ")}
             >
               <button
-                aria-label={"Open settings"}
+                aria-label={t("a11y.openSettings")}
                 aria-expanded={state.menuOpen}
                 onClick={() => (state.menuOpen = !state.menuOpen)}
                 className={["sc-appshell", "utility"].filter(Boolean).join(" ")}
@@ -768,7 +784,7 @@ export default function AppShell({
                 <Icon name={"settings"}></Icon>
               </button>
               <button
-                aria-label={"Search this section"}
+                aria-label={t("shell.searchThisSection")}
                 aria-expanded={state.searchOpen}
                 onClick={() => {
                   state.searchOpen = !state.searchOpen;
@@ -788,7 +804,7 @@ export default function AppShell({
             data-own-profile={ownProfile || undefined}
           >
             <button
-              aria-label={"Share your profile"}
+              aria-label={t("a11y.shareProfile")}
               aria-expanded={panel?.kind === "share"}
               aria-hidden={(ownProfile && state.desktop) || undefined}
               inert={(ownProfile && state.desktop) || undefined}
@@ -800,11 +816,11 @@ export default function AppShell({
             >
               <Icon name={"share"}></Icon>
               <span className="sc-appshell share-label" aria-hidden="true">
-                Share
+                {t("common.share")}
               </span>
             </button>
             <button
-              aria-label={demo.me.avatarAi ? "Your profile, picture AI generated" : "Your profile"}
+              aria-label={demo.me.avatarAi ? t("a11y.ownProfileAi") : t("a11y.ownProfile")}
               aria-expanded={ownProfile}
               aria-hidden={ownProfile || undefined}
               tabIndex={ownProfile ? -1 : undefined}
@@ -839,43 +855,46 @@ export default function AppShell({
               onClose={() => (state.menuOpen = false)}
               groups={[
                 {
-                  id: "account", label: "Account and profile", icon: "account",
+                  id: "account", label: t("settings.groupAccount"), icon: "account",
                   content: <SettingsSubpage initial={state.moderationStatus} onShown={() => { state.moderationStatus = false; }}>{(moderation, setModeration) => moderation
-                    ? <div className="sc-appshell moderation-page" role="group" aria-label="Moderation status" data-settings-subpage="moderation">
-                      <button type="button" className="sc-appshell menu-item" onClick={() => setModeration(false)}>‹ Account and profile</button>
-                      <h3 className="sc-appshell">Moderation status</h3>
+                    ? <div className="sc-appshell moderation-page" role="group" aria-label={t("settings.moderationStatus")} data-settings-subpage="moderation">
+                      <button type="button" className="sc-appshell menu-item" onClick={() => setModeration(false)}>{t("settings.backToAccount")}</button>
+                      <h3 className="sc-appshell">{t("settings.moderationStatus")}</h3>
                       <ModerationStatus onNavigate={() => { state.menuOpen = false; }} />
                     </div> : <>
                     {guestAccount ? <button type="button" className="sc-appshell menu-item" onClick={() => {
                       state.menuOpen = false;
                       guestAccount("login");
-                    }}>Log in</button> : null}
+                    }}>{t("settings.logIn")}</button> : null}
                     <button type="button" className="sc-appshell menu-item" onClick={() => {
                       state.menuOpen = false;
                       void openOwn({ kind: "profile", id: "me" }, "profile");
-                    }}>Edit profile</button>
+                    }}>{t("settings.editProfile")}</button>
                     {/* The username lives here; the profile is edited in place (owner request, 5 Dec 2026). */}
                     {signedIn && demo.me.handle ? <p className="sc-appshell menu-note" data-settings-username>
-                      Username <strong>{demo.me.handle.startsWith("@") ? demo.me.handle : `@${demo.me.handle}`}</strong>
-                      <small> · everyone can find you by it; it can’t be changed.</small></p> : null}
+                      {tRich("settings.usernameNote", {
+                        handle: demo.me.handle.startsWith("@") ? demo.me.handle : `@${demo.me.handle}`,
+                        b: (c) => <strong>{c}</strong>,
+                        small: (c) => <small>{c}</small>,
+                      })}</p> : null}
                     {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
-                      Account, sync and log out</button> : null}
+                      {t("settings.accountSyncLogout")}</button> : null}
                     {/* Strikes are private: only here, never on posts, the profile or the composer. */}
                     {!guestAccount && backend().posts.moderation ? <button type="button" className="sc-appshell menu-item" data-moderation-status
-                      onClick={() => setModeration(true)}>Moderation status</button> : null}
+                      onClick={() => setModeration(true)}>{t("settings.moderationStatus")}</button> : null}
                   </>}</SettingsSubpage>,
                 },
                 {
-                  id: "privacy", label: "Privacy and security", icon: "privacy",
+                  id: "privacy", label: t("settings.groupPrivacy"), icon: "privacy",
                   content: <>
                     {backend().verification && backend().verification!.blocker() !== "account_required" ? (
                       <button type="button" className="sc-appshell menu-item verify-menu-item" onClick={() => { state.menuOpen = false; openVerification(); }}>
-                        {verification.status?.state === "verified" ? <>Profile verified <VerifiedBadge /></> : "Verify your profile"}
+                        {verification.status?.state === "verified" ? <>{t("settings.profileVerified")} <VerifiedBadge /></> : t("settings.verifyProfile")}
                       </button>
                     ) : null}
                     {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
-                      Passkeys, authenticator and devices</button> : null}
-                    <p className="sc-appshell">Your contacts, close friends and private profile are end-to-end encrypted.</p>
+                      {t("settings.passkeysDevices")}</button> : null}
+                    <p className="sc-appshell">{t("settings.encryptedNote")}</p>
                     <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
                     <RejectedRequests />
                     <BlockedPeople />
@@ -885,11 +904,11 @@ export default function AppShell({
                   </>,
                 },
                 {
-                  id: "security", label: "Security", icon: "security",
+                  id: "security", label: t("settings.groupSecurity"), icon: "security",
                   content: <SecuritySettings security={backend().security} />,
                 },
                 {
-                  id: "notifications", label: "Notifications and reminders", icon: "notifications",
+                  id: "notifications", label: t("settings.groupNotifications"), icon: "notifications",
                   content: <>
               <ReminderSettings
                 delayMinutes={replySettings.delayMinutes}
@@ -897,7 +916,7 @@ export default function AppShell({
                 permission={pushState.permission}
                 mode={!REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest"}
                 subscribed={pushState.subscribed}
-                onDelay={(minutes) => void setReplyDelay(minutes).catch((error: Error) => notify(friendlyError(error, "Couldn’t save the reminder setting.")))}
+                onDelay={(minutes) => void setReplyDelay(minutes).catch((error: Error) => notify(friendlyError(error, t("settings.reminderSaveFailed"))))}
                 onAllow={() => void allowNotifications()}
                 test={pushTest.view}
                 onTest={() => {
@@ -913,27 +932,26 @@ export default function AppShell({
               />
               {pushState.permission === "denied" ? (
                 <p className="sc-appshell call-notice" data-notification-help>
-                  Notifications are blocked for SocialHub in this browser. To turn them on, open this site’s settings
-                  (the icon next to the address), allow Notifications, then reload SocialHub.
+                  {t("settings.notificationsBlocked")}
                 </p>
               ) : null}
-              <p className="sc-appshell call-notice">Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.</p>
+              <p className="sc-appshell call-notice">{t("settings.callsNotificationNote")}</p>
               <EmailNotificationSettings />
                   </>,
                 },
                 {
                   // Cross-posting public posts through the account's Buffer (docs/specs/crossposting.md).
-                  id: "connected", label: "Connected accounts", icon: "connected",
+                  id: "connected", label: t("settings.groupConnected"), icon: "connected",
                   content: <BufferSettings account={signedIn} />,
                 },
                 {
-                  id: "appearance", label: "Appearance", icon: "appearance",
+                  id: "appearance", label: t("settings.groupAppearance"), icon: "appearance",
                   content: <>
               <LanguageSetting />
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"Appearance"}
+                {t("settings.appearance")}
                 <select
-                  aria-label={"Appearance"}
+                  aria-label={t("settings.appearance")}
                   value={appearance.preference}
                   onChange={(e) => setAppearance(e.currentTarget.value)}
                   className={["sc-appshell"].filter(Boolean).join(" ")}
@@ -944,16 +962,16 @@ export default function AppShell({
                         value={option.value}
                         className={["sc-appshell"].filter(Boolean).join(" ")}
                       >
-                        {option.label}
+                        {t(option.labelKey)}
                       </option>
                     </Fragment>
                   ))}
                 </select>
               </label>
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"Color palette"}
+                {t("settings.colorPalette")}
                 <select
-                  aria-label={"Color palette"}
+                  aria-label={t("settings.colorPalette")}
                   value={ui.palette}
                   onChange={(e) => palette(e.currentTarget.value)}
                   className={["sc-appshell"].filter(Boolean).join(" ")}
@@ -964,7 +982,7 @@ export default function AppShell({
                         value={p.id}
                         className={["sc-appshell"].filter(Boolean).join(" ")}
                       >
-                        {p.name}
+                        {t(p.nameKey)}
                       </option>
                     </Fragment>
                   ))}
@@ -978,8 +996,8 @@ export default function AppShell({
                 {palettes.map((p, __index) => (
                   <Fragment key={__index}>
                     <button
-                      title={p.description}
-                      aria-label={`Use ${p.name} palette`}
+                      title={t(p.descriptionKey)}
+                      aria-label={t("settings.usePalette", { name: t(p.nameKey) })}
                       onClick={() => palette(p.id)}
                       style={{ background: p.swatch }}
                       className={[
@@ -993,9 +1011,9 @@ export default function AppShell({
                 ))}
               </div>
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"People card style"}
+                {t("settings.peopleCardStyle")}
                 <select
-                  aria-label={"People card style"}
+                  aria-label={t("settings.peopleCardStyle")}
                   value={demoSettings.profileCards}
                   onChange={(e) => setProfileCards(e.currentTarget.value)}
                   className={["sc-appshell"].filter(Boolean).join(" ")}
@@ -1004,13 +1022,13 @@ export default function AppShell({
                     value={"background"}
                     className={["sc-appshell"].filter(Boolean).join(" ")}
                   >
-                    {"Background with portrait"}
+                    {t("settings.cardBackgroundPortrait")}
                   </option>
                   <option
                     value={"portrait"}
                     className={["sc-appshell"].filter(Boolean).join(" ")}
                   >
-                    {"Full portrait · reveal background"}
+                    {t("settings.cardFullPortrait")}
                   </option>
                 </select>
               </label>
@@ -1018,13 +1036,13 @@ export default function AppShell({
                 },
                 {
                   // Auto-download and what this browser keeps (docs/specs/media-sync.md).
-                  id: "storage", label: "Storage & data", icon: "storage",
+                  id: "storage", label: t("settings.groupStorage"), icon: "storage",
                   content: <StorageAndData />,
                 },
                 {
-                  id: "data", label: "Data: export and import", icon: "data",
+                  id: "data", label: t("settings.groupData"), icon: "data",
                   content: <>
-                    <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }}>Export my data</button>
+                    <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }}>{t("settings.exportMyData")}</button>
               <a
                 href={sectionHref("add_contact", {
                   palette: ui.palette,
@@ -1034,7 +1052,7 @@ export default function AppShell({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Add a contact "}
+                {t("settings.addContact")}{" "}
                 <span className={["sc-appshell"].filter(Boolean).join(" ")}>
                   {"+"}
                 </span>
@@ -1042,33 +1060,33 @@ export default function AppShell({
               {!REAL_BACKEND && (
                 <>
                   <a href={sectionHref("add_contact", { url: page.url, preservePanel: false, query: { import: "contacts" } })}
-                    className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>Import contacts</a>
+                    className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>{t("settings.importContacts")}</a>
                   <a href={sectionHref("add_contact", { url: page.url, preservePanel: false, query: { recover: "contacts" } })}
-                    className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>Contact data recovery</a>
+                    className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>{t("settings.contactRecovery")}</a>
                 </>
               )}
                   </>,
                 },
                 {
-                  id: "legal", label: "Legal", icon: "legal",
+                  id: "legal", label: t("settings.groupLegal"), icon: "legal",
                   content: <LegalLinks className="sc-appshell menu-legal" onOpen={setLegalDoc} />,
                 },
                 {
                   // DSA Art. 16 notice form, also public at /removal-request (no account needed).
-                  id: "removal", label: "Request removal of content", icon: "removal",
+                  id: "removal", label: t("settings.groupRemoval"), icon: "removal",
                   content: <>
-                    <p className="sc-appshell settings-note">Anyone can also use this form without an account at <a href={REMOVAL_REQUEST_PATH}>{location.host}{REMOVAL_REQUEST_PATH}</a>.</p>
+                    <p className="sc-appshell settings-note">{tRich("settings.removalNote", { address: `${location.host}${REMOVAL_REQUEST_PATH}`, link: (c) => <a href={REMOVAL_REQUEST_PATH}>{c}</a> })}</p>
                     <RemovalRequestForm submit={(request) => backend().removalRequest(request)} />
                   </>,
                 },
                 {
-                  id: "about", label: "About", icon: "about",
+                  id: "about", label: t("settings.groupAbout"), icon: "about",
                   content: <>
-                    <p className="sc-appshell">SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.</p>
+                    <p className="sc-appshell">{t("settings.aboutText")}</p>
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"Sample population"}
+                {t("settings.samplePopulation")}
                 <select
-                  aria-label={"Sample population"}
+                  aria-label={t("settings.samplePopulation")}
                   value={demoSettings.nearbyPeople}
                   onChange={(e) => setNearbyPeople(e.currentTarget.value)}
                   className={["sc-appshell"].filter(Boolean).join(" ")}
@@ -1079,8 +1097,7 @@ export default function AppShell({
                         value={count}
                         className={["sc-appshell"].filter(Boolean).join(" ")}
                       >
-                        {count}
-                        {" people"}
+                        {t("settings.populationCount", { count })}
                       </option>
                     </Fragment>
                   ))}
@@ -1095,7 +1112,7 @@ export default function AppShell({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Search this section "}
+                {t("shell.searchThisSection")}{" "}
                 <span className={["sc-appshell"].filter(Boolean).join(" ")}>
                   {"⌕"}
                 </span>
@@ -1106,7 +1123,7 @@ export default function AppShell({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Artboard explorer "}
+                {t("settings.artboardExplorer")}{" "}
                 <span className={["sc-appshell"].filter(Boolean).join(" ")}>
                   {"↗"}
                 </span>
@@ -1117,7 +1134,7 @@ export default function AppShell({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Component library "}
+                {t("settings.componentLibrary")}{" "}
                 <span className={["sc-appshell"].filter(Boolean).join(" ")}>
                   {"↗"}
                 </span>
@@ -1130,7 +1147,7 @@ export default function AppShell({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {"Watch UI walkthroughs "}
+                  {t("settings.watchWalkthroughs")}{" "}
                   <span className={["sc-appshell"].filter(Boolean).join(" ")}>
                     {"↗"}
                   </span>
@@ -1140,21 +1157,21 @@ export default function AppShell({
               <button
                 onClick={() => {
                   void resetDemo().then(() => { state.menuOpen = false; },
-                    () => notify("Couldn’t reset demo data on this device."));
+                    () => notify(t("settings.resetFailed")));
                 }}
                 className={["sc-appshell", "menu-item reset"]
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Reset demo data"}
+                {t("settings.resetDemo")}
               </button>
               <p className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"Demo posts and media stay on this device."}
+                {t("settings.resetNote")}
               </p>
               </> : null}
                   </>,
                 },
-                { id: "delete", label: "Delete account", icon: "delete", danger: true, onSelect: () => { state.menuOpen = false; setPrivacyDialog("delete"); } },
+                { id: "delete", label: t("settings.groupDelete"), icon: "delete", danger: true, onSelect: () => { state.menuOpen = false; setPrivacyDialog("delete"); } },
               ]}
             />
           </>
@@ -1172,13 +1189,13 @@ export default function AppShell({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {"Search "}
-                  {section.replace("_", " ")}
+                  {t(SECTION_SEARCH_KEYS[section])}
                 </span>
                 <input
                   ref={searchField}
-                  placeholder={`Search ${section.replace("_", " ")}…`}
-                  aria-label={`Search ${section.replace("_", " ")}`}
+                  // i18n-ignore: the translated search label plus an ellipsis
+                  placeholder={`${t(SECTION_SEARCH_KEYS[section])}…`}
+                  aria-label={t(SECTION_SEARCH_KEYS[section])}
                   value={ui.search}
                   onChange={(event) => {
                     ui.search = event.currentTarget.value;
@@ -1189,7 +1206,7 @@ export default function AppShell({
                 />
               </label>
               <button
-                aria-label={"Close search"}
+                aria-label={t("a11y.closeSearch")}
                 onClick={() => {
                   closeSearch();
                 }}
@@ -1199,8 +1216,8 @@ export default function AppShell({
               </button>
               {ui.search.trim() && floating.resultCounts[section] !== undefined ? (
                 <p className="global-search-status" role="status">
-                  {floating.resultCounts[section] === 0 ? "No results" :
-                    `${floating.resultCounts[section]} ${floating.resultCounts[section] === 1 ? "result" : "results"}`}
+                  {floating.resultCounts[section] === 0 ? t("shell.noResults") :
+                    t("shell.resultCount", { count: floating.resultCounts[section]! })}
                 </p>
               ) : null}
             </div>
@@ -1245,14 +1262,14 @@ export default function AppShell({
         <button
           aria-label={
             section === "posts"
-              ? "Create post"
+              ? t("a11y.createPost")
               : section === "events"
-                ? "Add event"
+                ? t("shell.addEvent")
                 : section === "spaces"
-                  ? "Add space"
+                  ? t("shell.addSpace")
                   : section === "chats"
-                    ? "Start a new chat"
-                    : "Add contact"
+                    ? t("a11y.startNewChat")
+                    : t("a11y.addContact")
           }
           aria-hidden={!fabVisible || undefined}
           inert={!fabVisible || covered}
@@ -1307,23 +1324,7 @@ export default function AppShell({
             data-pinch-close={["profile", "contact", "event", "space", "chat"].includes(panel.kind) || undefined}
             data-panel-depth={parentRoutes.length + 1}
             role={"region"}
-            aria-label={
-              panel.kind === "share"
-                ? "Share your profile"
-                : panel.kind === "profile"
-                  ? "Profile details"
-                  : panel.kind === "contact"
-                    ? "Contact details"
-                  : panel.kind === "chat"
-                    ? "Chat details"
-                    : panel.kind === "event"
-                      ? "Event details"
-                      : panel.kind === "post"
-                        ? "Post details"
-                        : panel.kind === "project"
-                          ? "Project details"
-                          : "Space details"
-            }
+            aria-label={t(PANEL_LABEL_KEYS[panel.kind])}
             className={[
               "sc-appshell",
               "context-pane",
@@ -1341,11 +1342,11 @@ export default function AppShell({
               <div className="sc-appshell pane-share-wrap">
                 <button
                   className="sc-appshell pane-share"
-                  aria-label="Share your profile"
+                  aria-label={t("a11y.shareProfile")}
                   onClick={() => void openOwn({ kind: "share" }, "share")}
                 >
                   <Icon name={"share"}></Icon>
-                  <span aria-hidden="true">Share</span>
+                  <span aria-hidden="true">{t("common.share")}</span>
                 </button>
               </div>
             ) : null}
@@ -1360,8 +1361,8 @@ export default function AppShell({
                     onDelete={() => {
                       const data = backend();
                       void data.contacts.remove(contactPanel.id).then(
-                        () => notify(`Contact deleted ${data.deletedWhere}.`),
-                        (error: Error) => notify(`Couldn’t delete this contact (${error.message}).`),
+                        () => notify(data.deletedWhere === "from your account" ? t("shell.contactDeletedAccount") : t("shell.contactDeletedBrowser")),
+                        (error: Error) => notify(t("shell.contactDeleteFailed", { error: error.message })),
                       );
                       closePanel();
                     }}
@@ -1369,9 +1370,9 @@ export default function AppShell({
                 </Fragment>
               ) : (
                 <div className={["sc-appshell", "missing-contact"].join(" ")}>
-                  <p>This contact isn’t saved in this browser.</p>
+                  <p>{t("shell.contactNotSaved")}</p>
                   <button className="button" onClick={closePanel}>
-                    Close
+                    {t("common.close")}
                   </button>
                 </div>
               )
@@ -1456,12 +1457,12 @@ export default function AppShell({
       {state.adding ? (
         <>
           <Modal
-            aria-label={section === "events" ? "Add event" : "Add space"}
+            aria-label={section === "events" ? t("shell.addEvent") : t("shell.addSpace")}
             onClose={() => (state.adding = false)}
             className={["sc-appshell", "modal"].filter(Boolean).join(" ")}
           >
             <button
-              aria-label={"Close new item"}
+              aria-label={t("a11y.closeNewItem")}
               onClick={() => (state.adding = false)}
               className={["sc-appshell", "close"].filter(Boolean).join(" ")}
             >
@@ -1469,15 +1470,15 @@ export default function AppShell({
             </button>
             <h2 className={["sc-appshell"].filter(Boolean).join(" ")}>
               {section === "events"
-                ? "Make a plan. Invite your people."
-                : "A new place to connect."}
+                ? t("shell.newEventTitle")
+                : t("shell.newSpaceTitle")}
             </h2>
             <form
               onSubmit={saveNew}
               className={["sc-appshell", "form-grid"].filter(Boolean).join(" ")}
             >
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {section === "events" ? "Event name" : "Space name"}
+                {section === "events" ? t("shell.eventName") : t("shell.spaceName")}
                 <input
                   required
                   maxLength={120}
@@ -1490,7 +1491,7 @@ export default function AppShell({
               </label>
               {!REAL_BACKEND || section === "spaces" ? (
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"Location"}
+                {t("shell.location")}
                 <input
                   required
                   maxLength={180}
@@ -1505,7 +1506,7 @@ export default function AppShell({
               {section === "events" ? (
                 <>
                   <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                    {"Date"}
+                    {t("shell.date")}
                     <input
                       type={"date"}
                       required
@@ -1517,7 +1518,7 @@ export default function AppShell({
                     />
                   </label>
                   <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                    {REAL_BACKEND ? "Start time" : "Time"}
+                    {REAL_BACKEND ? t("shell.startTime") : t("shell.time")}
                     <input
                       type={REAL_BACKEND ? "time" : "text"}
                       required
@@ -1534,21 +1535,21 @@ export default function AppShell({
                 <>
                   {section === "events" ? (
                     <>
-                      <label>End time<input type="time" value={state.newEndTime} required onChange={(e) => { state.newEndTime = e.currentTarget.value; }} /></label>
-                      <label>Event link (optional)<input type="url" value={state.newExternalUrl} onChange={(e) => { state.newExternalUrl = e.currentTarget.value; }} /></label>
+                      <label>{t("shell.endTime")}<input type="time" value={state.newEndTime} required onChange={(e) => { state.newEndTime = e.currentTarget.value; }} /></label>
+                      <label>{t("shell.eventLinkOptional")}<input type="url" value={state.newExternalUrl} onChange={(e) => { state.newExternalUrl = e.currentTarget.value; }} /></label>
                     </>
                   ) : (
                     <>
-                      <label>City<input maxLength={120} value={state.newCity} onChange={(e) => { state.newCity = e.currentTarget.value; }} /></label>
-                      <label>Category<input maxLength={80} value={state.newCategory} onChange={(e) => { state.newCategory = e.currentTarget.value; }} /></label>
-                      <label>Hours<input maxLength={200} value={state.newHours} onChange={(e) => { state.newHours = e.currentTarget.value; }} /></label>
+                      <label>{t("shell.city")}<input maxLength={120} value={state.newCity} onChange={(e) => { state.newCity = e.currentTarget.value; }} /></label>
+                      <label>{t("shell.category")}<input maxLength={80} value={state.newCategory} onChange={(e) => { state.newCategory = e.currentTarget.value; }} /></label>
+                      <label>{t("shell.hours")}<input maxLength={200} value={state.newHours} onChange={(e) => { state.newHours = e.currentTarget.value; }} /></label>
                     </>
                   )}
-                  <label>Description<textarea maxLength={4000} value={state.newDescription} onChange={(e) => { state.newDescription = e.currentTarget.value; }} /></label>
+                  <label>{t("shell.description")}<textarea maxLength={4000} value={state.newDescription} onChange={(e) => { state.newDescription = e.currentTarget.value; }} /></label>
                 </>
               ) : null}
               <fieldset className="sc-appshell new-interests">
-                <legend>Interests (optional)</legend>
+                <legend>{t("shell.interestsOptional")}</legend>
                 <InterestPicker mode="gathering" value={state.newInterests} onChange={(next) => (state.newInterests = next)} />
               </fieldset>
               <button
@@ -1557,10 +1558,10 @@ export default function AppShell({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {section === "events" ? "Add event" : "Add space"}
+                {section === "events" ? t("shell.addEvent") : t("shell.addSpace")}
               </button>
               <small className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {REAL_BACKEND ? "Visible to signed-in users." : "Added only to this browser demo."}
+                {REAL_BACKEND ? t("shell.visibleSignedIn") : t("shell.addedDemoOnly")}
               </small>
             </form>
           </Modal>

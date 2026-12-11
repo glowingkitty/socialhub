@@ -1,0 +1,11 @@
+{
+  "searchAddContact": "Search field label while the Add contact screen is open (rare)",
+  "hours": "Opening hours of a space",
+  "sectionAddContact": "Back-button label: the Add contact screen",
+  "kindEvent": "Back-button label naming the screen behind: an event",
+  "kindSpace": "Back-button label naming the screen behind: a space",
+  "kindChat": "Back-button label naming the screen behind: a chat",
+  "kindContact": "Back-button label naming the screen behind: a contact",
+  "kindPost": "Back-button label naming the screen behind: a post (noun)",
+  "kindProjects": "Back-button label naming the screen behind: projects"
+}
