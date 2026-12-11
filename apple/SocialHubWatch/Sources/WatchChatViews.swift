@@ -15,13 +15,13 @@ struct ChatsScreen: View {
             LazyVStack(spacing: 10) {
                 if chats.isEmpty && model.chatListLoading {
                     // Never "No chats yet." before a sync confirmed it (docs/specs/chat-list.md).
-                    ProgressView("Loading chats…")
+                    ProgressView(L10n.Watch.chatsLoading)
                         .font(WatchFont.meta).foregroundStyle(WatchColor.muted).padding(.top, 16)
                         .accessibilityIdentifier("watch-chats-loading")
                 } else if chats.isEmpty {
                     Text(model.live != nil && !model.hasProfile
-                         ? "Connect with someone you’ve met to start chatting. Share your QR code from the menu."
-                         : "No chats yet.")
+                         ? L10n.Watch.chatsEmptyGuest
+                         : L10n.Watch.chatsEmpty)
                         .font(WatchFont.meta).foregroundStyle(WatchColor.muted).padding(.top, 16)
                 }
                 ForEach(chats) { chat in
@@ -48,11 +48,11 @@ struct ChatRow: View {
                     Text(ChatList.time(chat)).font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted)
                 }
                 Spacer(minLength: 0)
-                if chat.unread > 0 { Circle().fill(WatchColor.accent).frame(width: 9, height: 9).accessibilityLabel("Unread") }
+                if chat.unread > 0 { Circle().fill(WatchColor.accent).frame(width: 9, height: 9).accessibilityLabel(L10n.Watch.a11yUnread) }
             }
             // A voice message shows its transcript ("🎤 0:07 · Hey, are we…"), also this
             // account's saved one (docs/specs/voice-transcription.md "Previews").
-            Text(ChatList.preview(chat, name: { model.person($0)?.name ?? "Someone" }, transcript: { message, index in
+            Text(ChatList.preview(chat, name: { model.person($0)?.name ?? L10n.Watch.someone }, transcript: { message, index in
                 model.transcripts[chat.id]?[TranscriptionLogic.key(message: message.id, index: index)]?.text
             }))
                 .font(chat.messages.last?.details?.deleted == true ? .system(size: 14).italic() : WatchFont.lexend(14, .medium))
@@ -78,7 +78,7 @@ struct ChatScreen: View {
         ScrollView {
             LazyVStack(spacing: 6) {
                 if chat?.enrolling == true || chat?.group?.pending == true {
-                    Label("This watch is still being added to this chat. Messages you write are sent by themselves once it’s added.",
+                    Label(L10n.Watch.chatEnrolling,
                           systemImage: "hourglass")
                         .font(WatchFont.lexend(11, .medium)).foregroundStyle(WatchColor.muted)
                         .padding(8).watchCard()
@@ -108,14 +108,14 @@ struct ChatScreen: View {
                     && ($0.upload == nil || $0.upload?.phase == .sent) }?.id
                 ForEach(chat?.messages ?? []) { message in
                     MessageBubble(message: message, chatId: id, group: chat?.group != nil,
-                                  sentLabel: message.id == lastSent ? chat.map { ChatReceiptsLogic.label($0, message) } ?? "Sent" : nil)
+                                  sentLabel: message.id == lastSent ? chat.map { ChatReceiptsLogic.label($0, message) } ?? L10n.Watch.sent : nil)
                 }
             }
             .padding(.bottom, 4)
         }
         .defaultScrollAnchor(.bottom)
         .safeAreaInset(edge: .bottom) { composer }
-        .backHeader("Chats") { model.closeChat(); model.path.removeLast() }
+        .backHeader(L10n.Common.chats) { model.closeChat(); model.path.removeLast() }
         .onAppear { model.openChat(id) }
         .task { await model.loadTranscripts(id) }
         .onDisappear { model.closeChat() }
@@ -137,16 +137,16 @@ struct ChatScreen: View {
             if recorder.recording {
                 RecordingBar(recorder: recorder)
             } else {
-                TextFieldLink(prompt: Text("Message")) {
+                TextFieldLink(prompt: Text(L10n.Watch.messagePrompt)) {
                     composerIcon(Image(systemName: "keyboard.fill"))
                 } onSubmit: { text in Task { await model.send(text, in: id) } }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Write a message")
+                .accessibilityLabel(L10n.Watch.a11yWriteMessage)
                 .accessibilityIdentifier("watch-keyboard")
                 Spacer()
                 Button { stickers = true } label: { composerIcon(Image(systemName: "face.smiling.inverse")) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Send a sticker")
+                    .accessibilityLabel(L10n.Watch.a11ySendSticker)
                     .accessibilityIdentifier("watch-sticker")
                 Spacer()
             }
@@ -180,7 +180,7 @@ struct MessageBubble: View {
         if let call = message.call {
             CallLine(record: call, time: message.time)
         } else if let system = message.system {
-            Text(GroupChats.systemText(system, authorId: message.authorId, name: { model.person($0)?.name ?? "Someone" }))
+            Text(GroupChats.systemText(system, authorId: message.authorId, name: { model.person($0)?.name ?? L10n.Watch.someone }))
                 .font(WatchFont.small).foregroundStyle(WatchColor.muted).frame(maxWidth: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 2) {
@@ -193,7 +193,7 @@ struct MessageBubble: View {
                         Text(author?.name ?? "").font(WatchFont.lexend(11, .bold)).foregroundStyle(WatchColor.accent)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(GroupProfiles.openProfileLabel(author?.name ?? "Someone"))
+                    .accessibilityLabel(GroupProfiles.openProfileLabel(author?.name ?? L10n.Watch.someone))
                     .accessibilityIdentifier("watch-message-author")
                 }
                 if let sticker = message.sticker {
@@ -210,15 +210,15 @@ struct MessageBubble: View {
                             WatchVoiceTranscript(text: transcript.text, rough: transcript.isRough)
                         }
                     } else {
-                        Label(entry.item.filename ?? "File", systemImage: "doc.fill").font(WatchFont.lexend(12, .medium)).lineLimit(1)
+                        Label(entry.item.filename ?? L10n.Watch.fileFallback, systemImage: "doc.fill").font(WatchFont.lexend(12, .medium)).lineLimit(1)
                     }
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     if message.details?.deleted == true {
-                        Text("🗑 This message was deleted")
+                        Text(L10n.Watch.messageDeleted)
                             .font(.system(size: 14).italic()).foregroundStyle(WatchColor.ink.opacity(0.75))
                     } else if let attachment = message.attachment {
-                        Text(message.text.isEmpty ? "File: \(attachment)" : "\(message.text)\nFile: \(attachment)")
+                        Text(message.text.isEmpty ? L10n.Watch.fileLine(name: attachment) : L10n.Watch.textWithFile(text: message.text, name: attachment))
                             .font(WatchFont.lexend(14, .medium))
                     } else if message.sticker == nil, !message.text.isEmpty {
                         Text(message.text).font(WatchFont.lexend(14, .medium))
@@ -245,7 +245,7 @@ struct MessageBubble: View {
                         .background(Capsule().fill(WatchColor.surface))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Open \(mention.kind.rawValue) \(mention.name)")
+                    .accessibilityLabel(mention.kind == .event ? L10n.Watch.a11yOpenEvent(name: mention.name) : L10n.Watch.a11yOpenSpace(name: mention.name))
                     .accessibilityIdentifier("watch-mention-\(mention.kind.rawValue)-\(mention.id)")
                 }
             }
@@ -258,8 +258,8 @@ struct MessageBubble: View {
             .onLongPressGesture {
                 if mine && message.isUnsent { confirmingDelete = true }
             }
-            .confirmationDialog("Delete messages", isPresented: $confirmingDelete) {
-                Button("Delete unsent message", role: .destructive) {
+            .confirmationDialog(L10n.Watch.deleteMessagesTitle, isPresented: $confirmingDelete) {
+                Button(L10n.Watch.deleteUnsent, role: .destructive) {
                     Task { await model.deletePending(message.id, in: chatId) }
                 }
             }
@@ -272,17 +272,17 @@ struct MessageBubble: View {
         let phase = message.upload?.phase
         if phase == .failed {
             Button { Task { await model.retrySend(message.id, in: chatId) } } label: {
-                Text("Not sent · Retry").font(WatchFont.lexend(11, .bold)).foregroundStyle(WatchColor.accent)
+                Text(L10n.Watch.notSentRetry).font(WatchFont.lexend(11, .bold)).foregroundStyle(WatchColor.accent)
             }
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .accessibilityIdentifier("watch-message-retry")
         } else if phase == .sending || phase == .uploading || phase == .preparing {
-            Text("Sending…").font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
+            Text(L10n.Watch.sending).font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityIdentifier("watch-message-sending")
         } else if let sentLabel {
-            Text(phase == .sent ? "Sent" : sentLabel).font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
+            Text(phase == .sent ? L10n.Watch.sent : sentLabel).font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityIdentifier("watch-message-sent")
         }
@@ -382,7 +382,7 @@ struct ChatMediaGrid: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(item.kind == .video ? "Video" : "Photo")
+                .accessibilityLabel(item.kind == .video ? L10n.Watch.a11yVideo : L10n.Watch.a11yPhoto)
                 .accessibilityIdentifier("watch-chat-media-\(message.id)-\(index)")
             }
         }
@@ -428,7 +428,7 @@ struct ChatMediaViewer: View {
                             .symbolRenderingMode(.palette).foregroundStyle(Color.black, Color.white)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
+                    .accessibilityLabel(L10n.Common.close)
                     .accessibilityIdentifier("watch-chat-media-close")
                 }
             }
@@ -458,7 +458,7 @@ struct VoiceBubble: View {
                     .frame(width: 28, height: 28).background(Circle().fill(WatchColor.accent)).foregroundStyle(WatchColor.inverse)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(playing ? "Pause voice message" : "Play voice message")
+            .accessibilityLabel(playing ? L10n.Watch.a11yPauseVoice : L10n.Watch.a11yPlayVoice)
             Canvas { context, size in
                 let count = max(8, Int(size.width / 3))
                 let bars = ChatFilesLogic.fit(item.waveform ?? Array(repeating: 60, count: count), count: count)
@@ -482,7 +482,7 @@ struct VoiceBubble: View {
             try? AVAudioSession.sharedInstance().setCategory(.playback)
             try? AVAudioSession.sharedInstance().setActive(true)
             player = try? AVAudioPlayer(data: data)
-            if player == nil, !data.isEmpty { model.notice = "This voice message can’t be played on this watch." }
+            if player == nil, !data.isEmpty { model.notice = L10n.Watch.voiceCantPlay }
         }
         playing = player?.play() ?? false
         if playing {
@@ -546,7 +546,7 @@ final class WatchVoiceRecorder {
             return true
         }
         guard await Self.permission() else {
-            failure = "Allow the microphone for SocialHub in the Watch app’s settings to record voice messages."
+            failure = L10n.Watch.micDenied
             return false
         }
         let session = AVAudioSession.sharedInstance()
@@ -559,12 +559,12 @@ final class WatchVoiceRecorder {
             let recorder = try AVAudioRecorder(url: url, settings: settings)
             recorder.isMeteringEnabled = true
             guard recorder.prepareToRecord(), recorder.record() else {
-                failure = "Couldn’t start recording. Try again."
+                failure = L10n.Watch.recordFailed
                 return false
             }
             self.recorder = recorder
         } catch {
-            failure = "Couldn’t start recording. Try again."
+            failure = L10n.Watch.recordFailed
             return false
         }
         levels = []
@@ -650,7 +650,7 @@ struct MicButton: View {
                             pressedAt = Date()
                             cancelled = false
                             guard WatchVoiceRecorder.permissionDecided || WatchModel.testing else {
-                                Task { if !(await WatchVoiceRecorder.permission()) { model.notice = "Allow the microphone to record voice messages." } }
+                                Task { if !(await WatchVoiceRecorder.permission()) { model.notice = L10n.Watch.micAllow } }
                                 cancelled = true
                                 return
                             }
@@ -687,10 +687,10 @@ struct MicButton: View {
                         }
                     }
             )
-            .accessibilityLabel(locked ? "Send voice message" : "Voice message")
+            .accessibilityLabel(locked ? L10n.Watch.a11ySendVoice : L10n.Watch.a11yVoiceMessage)
             .accessibilityHint(VoiceHold.hint)
             .accessibilityIdentifier("watch-mic")
-            .accessibilityAction(named: "Record") { Task { if await recorder.start() { recorder.lock() } else if let f = recorder.failure { model.notice = f } } }
+            .accessibilityAction(named: L10n.Watch.actionRecord) { Task { if await recorder.start() { recorder.lock() } else if let f = recorder.failure { model.notice = f } } }
     }
 
     private func finish() {
@@ -714,10 +714,10 @@ struct RecordingBar: View {
             Spacer(minLength: 0)
             if recorder.locked {
                 Button { recorder.cancel() } label: { Image(systemName: "trash.fill").frame(width: 30, height: 30) }
-                    .buttonStyle(.plain).accessibilityLabel("Discard")
+                    .buttonStyle(.plain).accessibilityLabel(L10n.Watch.a11yDiscard)
                     .accessibilityIdentifier("watch-recording-discard")
             } else {
-                Text("‹ Cancel · ↑ Lock").font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1).minimumScaleFactor(0.7)
+                Text(L10n.Watch.recordingHint).font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
         .foregroundStyle(WatchColor.ink)
@@ -750,8 +750,8 @@ struct NewChatScreen: View {
                                 .foregroundStyle(WatchColor.accent)
                                 .frame(width: 32, height: 32).background(Circle().fill(WatchColor.page))
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("New group").font(WatchFont.name)
-                                Text("Chat with several people you’ve met").font(WatchFont.small).foregroundStyle(WatchColor.muted)
+                                Text(L10n.Watch.newGroup).font(WatchFont.name)
+                                Text(L10n.Watch.newGroupHint).font(WatchFont.small).foregroundStyle(WatchColor.muted)
                             }
                             Spacer(minLength: 0)
                         }
@@ -760,9 +760,9 @@ struct NewChatScreen: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("watch-new-group")
                 }
-                SearchField(prompt: "Search your people", text: $search, identifier: "watch-new-chat-search")
+                SearchField(prompt: L10n.Watch.searchYourPeople, text: $search, identifier: "watch-new-chat-search")
                 if people.isEmpty {
-                    Text(search.isEmpty ? "Connect with someone first." : "No people match that search.")
+                    Text(search.isEmpty ? L10n.Watch.connectFirst : L10n.Watch.noPeopleMatch)
                         .font(WatchFont.meta).foregroundStyle(WatchColor.muted)
                 }
                 ForEach(people) { person in
@@ -776,7 +776,7 @@ struct NewChatScreen: View {
                 }
             }
         }
-        .backHeader("Chats")
+        .backHeader(L10n.Common.chats)
     }
 }
 
@@ -792,7 +792,7 @@ struct SearchField: View {
                 Text(text.isEmpty ? prompt : text).lineLimit(1)
                 Spacer(minLength: 0)
                 if !text.isEmpty {
-                    Image(systemName: "xmark.circle.fill").onTapGesture { text = "" }.accessibilityLabel("Clear search")
+                    Image(systemName: "xmark.circle.fill").onTapGesture { text = "" }.accessibilityLabel(L10n.Watch.a11yClearSearch)
                 }
             }
             .font(WatchFont.body).foregroundStyle(text.isEmpty ? WatchColor.muted : WatchColor.ink)
@@ -839,16 +839,16 @@ struct NewGroupScreen: View {
         let people = model.groupCandidates(search: search)
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("New group").font(WatchFont.lexend(17, .bold)).foregroundStyle(WatchColor.ink)
-                TextFieldLink(prompt: Text("Group name")) {
-                    Text(name.isEmpty ? "Group name" : name).font(WatchFont.body)
+                Text(L10n.Watch.newGroup).font(WatchFont.lexend(17, .bold)).foregroundStyle(WatchColor.ink)
+                TextFieldLink(prompt: Text(L10n.Watch.groupName)) {
+                    Text(name.isEmpty ? L10n.Watch.groupName : name).font(WatchFont.body)
                         .foregroundStyle(name.isEmpty ? WatchColor.muted : WatchColor.ink)
                         .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading).padding(.horizontal, 10).watchCard()
                 } onSubmit: { name = String($0.prefix(GroupChats.nameMax)) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("watch-group-name")
-                Text("Invite people").font(WatchFont.lexend(12, .bold)).foregroundStyle(WatchColor.muted)
-                SearchField(prompt: "Search your people", text: $search, identifier: "watch-group-search")
+                Text(L10n.Watch.invitePeople).font(WatchFont.lexend(12, .bold)).foregroundStyle(WatchColor.muted)
+                SearchField(prompt: L10n.Watch.searchYourPeople, text: $search, identifier: "watch-group-search")
                 ForEach(people) { person in
                     Button {
                         if let index = picked.firstIndex(of: person.id) { picked.remove(at: index) } else { picked.append(person.id) }
@@ -856,14 +856,14 @@ struct NewGroupScreen: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("watch-group-pick-\(person.id)")
                 }
-                PrimaryButton(title: creating ? "Creating…" : "Create group", filled: true, identifier: "watch-group-create") {
+                PrimaryButton(title: creating ? L10n.Watch.creating : L10n.Watch.createGroup, filled: true, identifier: "watch-group-create") {
                     Task { await create() }
                 }
                 .disabled(creating || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 .opacity(name.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
             }
         }
-        .backHeader("New chat")
+        .backHeader(L10n.Watch.newChat)
     }
 
     private func create() async {
@@ -884,8 +884,8 @@ struct SearchScreen: View {
         let query = model.searches[.search] ?? ""
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                TextFieldLink(prompt: Text("Search SocialHub")) {
-                    Label(query.isEmpty ? "Search SocialHub" : query, systemImage: "magnifyingglass")
+                TextFieldLink(prompt: Text(L10n.Watch.searchSocialHub)) {
+                    Label(query.isEmpty ? L10n.Watch.searchSocialHub : query, systemImage: "magnifyingglass")
                         .font(WatchFont.body).foregroundStyle(WatchColor.ink)
                         .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading).padding(.horizontal, 12)
                         .background(Capsule().fill(WatchColor.surfaceStrong))
@@ -894,7 +894,7 @@ struct SearchScreen: View {
                 .accessibilityIdentifier("watch-search-field")
                 let hits = model.search(query)
                 if !query.isEmpty, hits.isEmpty {
-                    Text("Nothing found for “\(query)”.").font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                    Text(L10n.Watch.nothingFound(query: query)).font(WatchFont.meta).foregroundStyle(WatchColor.muted)
                 }
                 ForEach(hits) { hit in
                     NavigationLink(value: route(hit)) {
@@ -947,7 +947,7 @@ struct WatchVoiceTranscript: View {
                 }
                 .accessibilityIdentifier("watch-voice-transcript")
             if showAll || fullHeight > shownHeight + 1 {
-                Button(showAll ? "Show less" : "Show more") { showAll.toggle() }
+                Button(showAll ? L10n.Common.showLess : L10n.Common.showMore) { showAll.toggle() }
                     .buttonStyle(.plain)
                     .font(WatchFont.lexend(12, .bold)).foregroundStyle(WatchColor.accent)
                     .accessibilityIdentifier("watch-voice-transcript-more")

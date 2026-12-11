@@ -9,7 +9,11 @@ struct SocialHubWatchApp: App {
     @State private var model = WatchModel()
     var body: some Scene {
         WindowGroup {
+            // The UI language (docs/i18n.md): the iPhone app's choice, else this watch's own;
+            // everything is built again in a new language, with dates and numbers in it.
             WatchRoot()
+                .id(model.language)
+                .environment(\.locale, L10n.locale)
                 .environment(model)
                 .preferredColorScheme(.dark)
                 .task { await model.start() }
@@ -173,7 +177,7 @@ struct SectionSwitcher: View {
     private func topRow(button: CGFloat) -> some View {
         let height = button * 0.86
         return HStack(spacing: 10) {
-            RoundButton(size: height, label: "Menu", identifier: "watch-menu", action: { model.show(.menu) }) {
+            RoundButton(size: height, label: L10n.Watch.menu, identifier: "watch-menu", action: { model.show(.menu) }) {
                 Image(systemName: "ellipsis").font(.system(size: height * 0.38, weight: .bold))
             }
             Spacer(minLength: 0)
@@ -186,20 +190,20 @@ struct SectionSwitcher: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Share your profile")
+                    .accessibilityLabel(L10n.Watch.a11yShareProfile)
                     .accessibilityIdentifier("watch-share")
                     Button { model.show(.profile) } label: {
                         WatchAvatar(person: model.me, size: height - 6)
                             .padding(3)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Your profile")
+                    .accessibilityLabel(L10n.Watch.a11yYourProfile)
                     .accessibilityIdentifier("watch-own-profile")
                 }
                 .background(Capsule().fill(WatchColor.surfaceStrong))
             } else {
                 Button { model.show(.login) } label: {
-                    Text("Login")
+                    Text(L10n.Watch.login)
                         .font(WatchFont.lexend(height * 0.4, .bold))
                         .foregroundStyle(WatchColor.ink)
                         .frame(maxWidth: .infinity, minHeight: height)
@@ -306,29 +310,29 @@ struct MenuScreen: View {
                         Text(model.me.name).font(WatchFont.name).foregroundStyle(WatchColor.ink)
                     }
                     if let live = model.live, !live.isSignedIn {
-                        TextFieldLink(prompt: Text("Your name")) { row("Change your name", "pencil") } onSubmit: { name in
+                        TextFieldLink(prompt: Text(L10n.Watch.yourName)) { row(L10n.Watch.changeName, "pencil") } onSubmit: { name in
                             Task { try? await live.rename(name) }
                         }
                     }
-                    NavigationLink(value: WatchRoute.share) { row("Your QR code", "qrcode") }
+                    NavigationLink(value: WatchRoute.share) { row(L10n.Watch.yourQrCode, "qrcode") }
                 }
                 if model.signedIn {
-                    Button { confirmSignOut = true } label: { row("Sign out", "rectangle.portrait.and.arrow.right") }
+                    Button { confirmSignOut = true } label: { row(L10n.Watch.signOut, "rectangle.portrait.and.arrow.right") }
                 } else {
-                    NavigationLink(value: WatchRoute.login) { row("Login", "person.crop.circle.badge.checkmark") }
+                    NavigationLink(value: WatchRoute.login) { row(L10n.Watch.login, "person.crop.circle.badge.checkmark") }
                 }
-                Toggle(isOn: $model.hideAiMedia) { Text("Hide AI images").font(WatchFont.body) }
+                Toggle(isOn: $model.hideAiMedia) { Text(L10n.Watch.hideAiImages).font(WatchFont.body) }
                     .onChange(of: model.hideAiMedia) { _, hide in UserDefaults.standard.set(hide, forKey: AiMediaFilter.storageKey) }
                     .padding(.horizontal, 10).frame(minHeight: 40).watchCard()
-                NavigationLink(value: WatchRoute.legal("terms-of-use")) { row("Terms of Use", "doc.text") }
-                NavigationLink(value: WatchRoute.legal("privacy-policy")) { row("Privacy Policy", "hand.raised") }
-                NavigationLink(value: WatchRoute.legal("community-guidelines")) { row("Community Guidelines", "person.3") }
+                NavigationLink(value: WatchRoute.legal("terms-of-use")) { row(L10n.Watch.termsOfUse, "doc.text") }
+                NavigationLink(value: WatchRoute.legal("privacy-policy")) { row(L10n.Watch.privacyPolicy, "hand.raised") }
+                NavigationLink(value: WatchRoute.legal("community-guidelines")) { row(L10n.Watch.communityGuidelines, "person.3") }
             }
             .buttonStyle(.plain)
         }
         .backHeader(model.tab.title)
-        .confirmationDialog("Sign out of this watch?", isPresented: $confirmSignOut) {
-            Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+        .confirmationDialog(L10n.Watch.signOutConfirm, isPresented: $confirmSignOut) {
+            Button(L10n.Watch.signOut, role: .destructive) { Task { await model.signOut() } }
         }
     }
 
@@ -353,28 +357,28 @@ struct LoginScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if model.live == nil {
-                    Text("Signing in needs the live app. This is the sample demo.").font(WatchFont.body)
+                    Text(L10n.Watch.loginNeedsLive).font(WatchFont.body)
                 } else if model.signedIn {
-                    Text("This watch is signed in.").font(WatchFont.body)
+                    Text(L10n.Watch.signedIn).font(WatchFont.body)
                 } else if let pair = model.pairing {
-                    Text("On your iPhone or a signed-in device, open").font(WatchFont.meta)
+                    Text(L10n.Watch.pairOpen).font(WatchFont.meta)
                     Text(pair.shortURL.absoluteString.replacingOccurrences(of: "https://", with: ""))
                         .font(WatchFont.small).foregroundStyle(WatchColor.muted)
                     Text(DevicePairing.formatted(pair.code))
                         .font(.system(size: 20, weight: .bold, design: .monospaced))
                         .foregroundStyle(WatchColor.accent)
-                        .accessibilityLabel("Pairing code \(pair.code)")
-                    Text("Check that both screens show this code before approving.").font(WatchFont.meta)
+                        .accessibilityLabel(L10n.Watch.a11yPairingCode(code: pair.code))
+                    Text(L10n.Watch.pairCheck).font(WatchFont.meta)
                     if model.phoneReachable {
-                        PrimaryButton(title: "Review on iPhone") { Task { await model.openApprovalOnPhone(pair) } }
+                        PrimaryButton(title: L10n.Watch.reviewOnPhone) { Task { await model.openApprovalOnPhone(pair) } }
                     }
-                    ProgressView().frame(maxWidth: .infinity).accessibilityLabel("Waiting for approval")
+                    ProgressView().frame(maxWidth: .infinity).accessibilityLabel(L10n.Watch.waitingApproval)
                         .task(id: pair.code) { await model.awaitApproval(pair) }
-                    PrimaryButton(title: "Get a new code", filled: false) { Task { await model.beginPairing() } }
+                    PrimaryButton(title: L10n.Watch.newCode, filled: false) { Task { await model.beginPairing() } }
                 } else {
-                    Text("Sign in to sync your posts, events and contacts with this watch. Until then, everything stays on this watch.")
+                    Text(L10n.Watch.loginIntro)
                         .font(WatchFont.meta)
-                    PrimaryButton(title: "Pair with iPhone", identifier: "watch-link-device") { Task { await model.beginPairing() } }
+                    PrimaryButton(title: L10n.Watch.pairWithPhone, identifier: "watch-link-device") { Task { await model.beginPairing() } }
                         .disabled(model.busy)
                 }
             }
@@ -397,19 +401,19 @@ struct ProfilePromptSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Your name").font(WatchFont.title)
+                    Text(L10n.Watch.yourName).font(WatchFont.title)
                     Text(reason.note).font(WatchFont.meta).foregroundStyle(WatchColor.muted)
-                    TextField("Name", text: $name)
+                    TextField(L10n.Watch.namePlaceholder, text: $name)
                         .textContentType(.name)
                         .accessibilityIdentifier("watch-profile-name")
                     Text(ConsentCopy.watch)
                         .font(WatchFont.small).foregroundStyle(WatchColor.muted)
                     HStack {
-                        NavigationLink("Terms", value: "terms-of-use")
-                        NavigationLink("Privacy", value: "privacy-policy")
+                        NavigationLink(L10n.Watch.terms, value: "terms-of-use")
+                        NavigationLink(L10n.Watch.privacy, value: "privacy-policy")
                     }
                     .font(WatchFont.small)
-                    PrimaryButton(title: "Continue", identifier: "watch-profile-continue") { model.acceptProfile(name: name) }
+                    PrimaryButton(title: L10n.Common.continue, identifier: "watch-profile-continue") { model.acceptProfile(name: name) }
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 .foregroundStyle(WatchColor.ink)
@@ -425,12 +429,22 @@ struct LegalScreen: View {
         ScrollView {
             Text(text).font(WatchFont.meta).foregroundStyle(WatchColor.ink).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .navigationTitle(name.replacingOccurrences(of: "-", with: " ").capitalized)
+        .navigationTitle(title)
+    }
+
+    /// The document's title (the menu's wording); the documents themselves stay English (docs/i18n.md "Legal texts").
+    private var title: String {
+        switch name {
+        case "terms-of-use": L10n.Watch.termsOfUse
+        case "privacy-policy": L10n.Watch.privacyPolicy
+        case "community-guidelines": L10n.Watch.communityGuidelines
+        default: name.replacingOccurrences(of: "-", with: " ").capitalized
+        }
     }
 
     private var text: AttributedString {
         guard let url = Bundle.main.url(forResource: name, withExtension: "md", subdirectory: "Legal"),
-              let raw = try? String(contentsOf: url, encoding: .utf8) else { return AttributedString("Not available on this watch.") }
+              let raw = try? String(contentsOf: url, encoding: .utf8) else { return AttributedString(L10n.Watch.legalUnavailable) }
         let cleaned = raw.split(separator: "\n", omittingEmptySubsequences: false)
             .map { $0.replacingOccurrences(of: "#", with: "").trimmingCharacters(in: .whitespaces) }
             .joined(separator: "\n")

@@ -372,4 +372,391 @@ extension L10n {
         /// Couldn’t save the notification setting. Try again.
         public static var typesSaveFailed: String { L10n.string("notifications.typesSaveFailed", "Couldn’t save the notification setting. Try again.") }
     }
+
+    public enum Watch {
+        /// Back to {title}
+        public static func a11yBackTo(title: String) -> String { L10n.format("watch.a11yBackTo", "Back to %1$@", [L10n.Arg.string(title)]) }
+        /// Clear search
+        public static var a11yClearSearch: String { L10n.string("watch.a11yClearSearch", "Clear search") }
+        /// Discard
+        public static var a11yDiscard: String { L10n.string("watch.a11yDiscard", "Discard") }
+        /// Grid view
+        public static var a11yGridView: String { L10n.string("watch.a11yGridView", "Grid view") }
+        /// List view
+        public static var a11yListView: String { L10n.string("watch.a11yListView", "List view") }
+        /// Map, {place}
+        public static func a11yMapOf(place: String) -> String { L10n.format("watch.a11yMapOf", "Map, %1$@", [L10n.Arg.string(place)]) }
+        /// Open the author’s profile
+        public static var a11yOpenAuthorProfile: String { L10n.string("watch.a11yOpenAuthorProfile", "Open the author’s profile") }
+        /// Open event {name}
+        public static func a11yOpenEvent(name: String) -> String { L10n.format("watch.a11yOpenEvent", "Open event %1$@", [L10n.Arg.string(name)]) }
+        /// Open your latest post
+        public static var a11yOpenLatest: String { L10n.string("watch.a11yOpenLatest", "Open your latest post") }
+        /// Open your latest post: {text}
+        public static func a11yOpenLatestText(text: String) -> String { L10n.format("watch.a11yOpenLatestText", "Open your latest post: %1$@", [L10n.Arg.string(text)]) }
+        /// Open {name}’s profile
+        public static func a11yOpenProfileOf(name: String) -> String { L10n.format("watch.a11yOpenProfileOf", "Open %1$@’s profile", [L10n.Arg.string(name)]) }
+        /// Open space {name}
+        public static func a11yOpenSpace(name: String) -> String { L10n.format("watch.a11yOpenSpace", "Open space %1$@", [L10n.Arg.string(name)]) }
+        /// Open your profile
+        public static var a11yOpenYourProfile: String { L10n.string("watch.a11yOpenYourProfile", "Open your profile") }
+        /// Opens the map
+        public static var a11yOpensMap: String { L10n.string("watch.a11yOpensMap", "Opens the map") }
+        /// Pairing code {code}
+        public static func a11yPairingCode(code: String) -> String { L10n.format("watch.a11yPairingCode", "Pairing code %1$@", [L10n.Arg.string(code)]) }
+        /// Pause voice message
+        public static var a11yPauseVoice: String { L10n.string("watch.a11yPauseVoice", "Pause voice message") }
+        /// Photo
+        public static var a11yPhoto: String { L10n.string("watch.a11yPhoto", "Photo") }
+        /// Place: {place}
+        public static func a11yPlace(place: String) -> String { L10n.format("watch.a11yPlace", "Place: %1$@", [L10n.Arg.string(place)]) }
+        /// Play voice message
+        public static var a11yPlayVoice: String { L10n.string("watch.a11yPlayVoice", "Play voice message") }
+        /// Post by {name}
+        public static func a11yPostBy(name: String) -> String { L10n.format("watch.a11yPostBy", "Post by %1$@", [L10n.Arg.string(name)]) }
+        /// Post by someone
+        public static var a11yPostBySomeone: String { L10n.string("watch.a11yPostBySomeone", "Post by someone") }
+        /// Send a sticker
+        public static var a11ySendSticker: String { L10n.string("watch.a11ySendSticker", "Send a sticker") }
+        /// Send voice message
+        public static var a11ySendVoice: String { L10n.string("watch.a11ySendVoice", "Send voice message") }
+        /// Share your profile
+        public static var a11yShareProfile: String { L10n.string("watch.a11yShareProfile", "Share your profile") }
+        /// Shows it on the map
+        public static var a11yShowsOnMap: String { L10n.string("watch.a11yShowsOnMap", "Shows it on the map") }
+        /// {section}, switch section
+        public static func a11ySwitchSection(section: String) -> String { L10n.format("watch.a11ySwitchSection", "%1$@, switch section", [L10n.Arg.string(section)]) }
+        /// Unread
+        public static var a11yUnread: String { L10n.string("watch.a11yUnread", "Unread") }
+        /// Video
+        public static var a11yVideo: String { L10n.string("watch.a11yVideo", "Video") }
+        /// Voice message
+        public static var a11yVoiceMessage: String { L10n.string("watch.a11yVoiceMessage", "Voice message") }
+        /// Write a message
+        public static var a11yWriteMessage: String { L10n.string("watch.a11yWriteMessage", "Write a message") }
+        /// Your profile
+        public static var a11yYourProfile: String { L10n.string("watch.a11yYourProfile", "Your profile") }
+        /// About me
+        public static var aboutMe: String { L10n.string("watch.aboutMe", "About me") }
+        /// Accept
+        public static var accept: String { L10n.string("watch.accept", "Accept") }
+        /// Hide
+        public static var actionHide: String { L10n.string("watch.actionHide", "Hide") }
+        /// Hide text
+        public static var actionHideText: String { L10n.string("watch.actionHideText", "Hide text") }
+        /// Like and comment
+        public static var actionLikeComment: String { L10n.string("watch.actionLikeComment", "Like and comment") }
+        /// Record
+        public static var actionRecord: String { L10n.string("watch.actionRecord", "Record") }
+        /// Show text
+        public static var actionShowText: String { L10n.string("watch.actionShowText", "Show text") }
+        /// Add a comment
+        public static var addComment: String { L10n.string("watch.addComment", "Add a comment") }
+        /// The author marked this picture as made or changed with AI.
+        public static var aiExplain: String { L10n.string("watch.aiExplain", "The author marked this picture as made or changed with AI.") }
+        /// AI generated
+        public static var aiGenerated: String { L10n.string("watch.aiGenerated", "AI generated") }
+        /// Close friends
+        public static var audienceClose: String { L10n.string("watch.audienceClose", "Close friends") }
+        /// Everyone
+        public static var audienceEveryone: String { L10n.string("watch.audienceEveryone", "Everyone") }
+        /// People I’ve met
+        public static var audienceMet: String { L10n.string("watch.audienceMet", "People I’ve met") }
+        /// Change your name
+        public static var changeName: String { L10n.string("watch.changeName", "Change your name") }
+        /// This watch is still being added to this chat. Messages you write are sent by themselves once it’s added.
+        public static var chatEnrolling: String { L10n.string("watch.chatEnrolling", "This watch is still being added to this chat. Messages you write are sent by themselves once it’s added.") }
+        /// No chats yet.
+        public static var chatsEmpty: String { L10n.string("watch.chatsEmpty", "No chats yet.") }
+        /// Connect with someone you’ve met to start chatting. Share your QR code from the menu.
+        public static var chatsEmptyGuest: String { L10n.string("watch.chatsEmptyGuest", "Connect with someone you’ve met to start chatting. Share your QR code from the menu.") }
+        /// Loading chats…
+        public static var chatsLoading: String { L10n.string("watch.chatsLoading", "Loading chats…") }
+        /// This code expired. Start a new pairing.
+        public static var codeExpired: String { L10n.string("watch.codeExpired", "This code expired. Start a new pairing.") }
+        /// Comment
+        public static var comment: String { L10n.string("watch.comment", "Comment") }
+        /// Couldn’t send the comment. Try again.
+        public static var commentFailed: String { L10n.string("watch.commentFailed", "Couldn’t send the comment. Try again.") }
+        /// {count, plural, one {# comment} other {# comments}}
+        public static func commentsCount(count: Int) -> String { L10n.plural("watch.commentsCount", count: count, english: L10n.Forms(one: "%1$lld comment", other: "%1$lld comments"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Community Guidelines
+        public static var communityGuidelines: String { L10n.string("watch.communityGuidelines", "Community Guidelines") }
+        /// Community listing
+        public static var communityListing: String { L10n.string("watch.communityListing", "Community listing") }
+        /// Write, dictate or scribble…
+        public static var composePlaceholder: String { L10n.string("watch.composePlaceholder", "Write, dictate or scribble…") }
+        /// What’s happening?
+        public static var composePrompt: String { L10n.string("watch.composePrompt", "What’s happening?") }
+        /// Connect with someone first.
+        public static var connectFirst: String { L10n.string("watch.connectFirst", "Connect with someone first.") }
+        /// Couldn’t save this contact. Try again.
+        public static var contactSaveFailed: String { L10n.string("watch.contactSaveFailed", "Couldn’t save this contact. Try again.") }
+        /// You can contact me via
+        public static var contactVia: String { L10n.string("watch.contactVia", "You can contact me via") }
+        /// Create
+        public static var create: String { L10n.string("watch.create", "Create") }
+        /// Create group
+        public static var createGroup: String { L10n.string("watch.createGroup", "Create group") }
+        /// Creating…
+        public static var creating: String { L10n.string("watch.creating", "Creating…") }
+        /// Decline
+        public static var decline: String { L10n.string("watch.decline", "Decline") }
+        /// Delete messages
+        public static var deleteMessagesTitle: String { L10n.string("watch.deleteMessagesTitle", "Delete messages") }
+        /// Delete unsent message
+        public static var deleteUnsent: String { L10n.string("watch.deleteUnsent", "Delete unsent message") }
+        /// Dummy
+        public static var dummy: String { L10n.string("watch.dummy", "Dummy") }
+        /// Event title
+        public static var eventTitle: String { L10n.string("watch.eventTitle", "Event title") }
+        /// This event isn’t available. It may be private, or it isn’t on this watch.
+        public static var eventUnavailable: String { L10n.string("watch.eventUnavailable", "This event isn’t available. It may be private, or it isn’t on this watch.") }
+        /// File
+        public static var fileFallback: String { L10n.string("watch.fileFallback", "File") }
+        /// File: {name}
+        public static func fileLine(name: String) -> String { L10n.format("watch.fileLine", "File: %1$@", [L10n.Arg.string(name)]) }
+        /// Follow
+        public static var follow: String { L10n.string("watch.follow", "Follow") }
+        /// Following
+        public static var following: String { L10n.string("watch.following", "Following") }
+        /// Getting your code…
+        public static var gettingCode: String { L10n.string("watch.gettingCode", "Getting your code…") }
+        /// You’re going
+        public static var going: String { L10n.string("watch.going", "You’re going") }
+        /// Going only
+        public static var goingOnly: String { L10n.string("watch.goingOnly", "Going only") }
+        /// Grid
+        public static var grid: String { L10n.string("watch.grid", "Grid") }
+        /// Couldn’t create the group. Try again.
+        public static var groupCreateFailed: String { L10n.string("watch.groupCreateFailed", "Couldn’t create the group. Try again.") }
+        /// Group name
+        public static var groupName: String { L10n.string("watch.groupName", "Group name") }
+        /// Hide AI images
+        public static var hideAiImages: String { L10n.string("watch.hideAiImages", "Hide AI images") }
+        /// Home cities
+        public static var homeCities: String { L10n.string("watch.homeCities", "Home cities") }
+        /// Image is AI generated
+        public static var imageIsAi: String { L10n.string("watch.imageIsAi", "Image is AI generated") }
+        /// Invite people
+        public static var invitePeople: String { L10n.string("watch.invitePeople", "Invite people") }
+        /// Join event
+        public static var joinEvent: String { L10n.string("watch.joinEvent", "Join event") }
+        /// Just now
+        public static var justNow: String { L10n.string("watch.justNow", "Just now") }
+        /// Your latest post
+        public static var latestPost: String { L10n.string("watch.latestPost", "Your latest post") }
+        /// Not available on this watch.
+        public static var legalUnavailable: String { L10n.string("watch.legalUnavailable", "Not available on this watch.") }
+        /// Like
+        public static var like: String { L10n.string("watch.like", "Like") }
+        /// Liked
+        public static var liked: String { L10n.string("watch.liked", "Liked") }
+        /// List
+        public static var list: String { L10n.string("watch.list", "List") }
+        /// Community listing from {source}
+        public static func listingFrom(source: String) -> String { L10n.format("watch.listingFrom", "Community listing from %1$@", [L10n.Arg.string(source)]) }
+        /// Lives in:
+        public static var livesIn: String { L10n.string("watch.livesIn", "Lives in:") }
+        /// Login
+        public static var login: String { L10n.string("watch.login", "Login") }
+        /// Sign in to sync your posts, events and contacts with this watch. Until then, everything stays on this watch.
+        public static var loginIntro: String { L10n.string("watch.loginIntro", "Sign in to sync your posts, events and contacts with this watch. Until then, everything stays on this watch.") }
+        /// Signing in needs the live app. This is the sample demo.
+        public static var loginNeedsLive: String { L10n.string("watch.loginNeedsLive", "Signing in needs the live app. This is the sample demo.") }
+        /// Map
+        public static var map: String { L10n.string("watch.map", "Map") }
+        /// Map of the location
+        public static var mapLocation: String { L10n.string("watch.mapLocation", "Map of the location") }
+        /// Map of the surrounding area
+        public static var mapSurroundings: String { L10n.string("watch.mapSurroundings", "Map of the surrounding area") }
+        /// Map with events
+        public static var mapWithEvents: String { L10n.string("watch.mapWithEvents", "Map with events") }
+        /// Map with spaces
+        public static var mapWithSpaces: String { L10n.string("watch.mapWithSpaces", "Map with spaces") }
+        /// Menu
+        public static var menu: String { L10n.string("watch.menu", "Menu") }
+        /// Message
+        public static var message: String { L10n.string("watch.message", "Message") }
+        /// Couldn’t delete the message.
+        public static var messageDeleteFailed: String { L10n.string("watch.messageDeleteFailed", "Couldn’t delete the message.") }
+        /// 🗑 This message was deleted
+        public static var messageDeleted: String { L10n.string("watch.messageDeleted", "🗑 This message was deleted") }
+        /// Message
+        public static var messagePrompt: String { L10n.string("watch.messagePrompt", "Message") }
+        /// {name}: {value}
+        public static func methodValue(name: String, value: String) -> String { L10n.format("watch.methodValue", "%1$@: %2$@", [L10n.Arg.string(name), L10n.Arg.string(value)]) }
+        /// Allow the microphone to record voice messages.
+        public static var micAllow: String { L10n.string("watch.micAllow", "Allow the microphone to record voice messages.") }
+        /// Allow the microphone for SocialHub in the Watch app’s settings to record voice messages.
+        public static var micDenied: String { L10n.string("watch.micDenied", "Allow the microphone for SocialHub in the Watch app’s settings to record voice messages.") }
+        /// Name
+        public static var namePlaceholder: String { L10n.string("watch.namePlaceholder", "Name") }
+        /// New chat
+        public static var newChat: String { L10n.string("watch.newChat", "New chat") }
+        /// Get a new code
+        public static var newCode: String { L10n.string("watch.newCode", "Get a new code") }
+        /// New group
+        public static var newGroup: String { L10n.string("watch.newGroup", "New group") }
+        /// Chat with several people you’ve met
+        public static var newGroupHint: String { L10n.string("watch.newGroupHint", "Chat with several people you’ve met") }
+        /// No events to show.
+        public static var noEvents: String { L10n.string("watch.noEvents", "No events to show.") }
+        /// No people match that search.
+        public static var noPeopleMatch: String { L10n.string("watch.noPeopleMatch", "No people match that search.") }
+        /// No place for this post.
+        public static var noPlace: String { L10n.string("watch.noPlace", "No place for this post.") }
+        /// No posts to show.
+        public static var noPosts: String { L10n.string("watch.noPosts", "No posts to show.") }
+        /// No posts yet.
+        public static var noPostsYet: String { L10n.string("watch.noPostsYet", "No posts yet.") }
+        /// No connection requests right now.
+        public static var noRequests: String { L10n.string("watch.noRequests", "No connection requests right now.") }
+        /// No spaces to show.
+        public static var noSpaces: String { L10n.string("watch.noSpaces", "No spaces to show.") }
+        /// You haven’t posted yet.
+        public static var notPostedYet: String { L10n.string("watch.notPostedYet", "You haven’t posted yet.") }
+        /// Not sent · Retry
+        public static var notSentRetry: String { L10n.string("watch.notSentRetry", "Not sent · Retry") }
+        /// Nothing found for “{query}”.
+        public static func nothingFound(query: String) -> String { L10n.format("watch.nothingFound", "Nothing found for “%1$@”.", [L10n.Arg.string(query)]) }
+        /// Couldn’t reach SocialHub. Showing what’s saved on this watch.
+        public static var offlineSaved: String { L10n.string("watch.offlineSaved", "Couldn’t reach SocialHub. Showing what’s saved on this watch.") }
+        /// Open SocialHub on your iPhone and try again.
+        public static var openPhoneRetry: String { L10n.string("watch.openPhoneRetry", "Open SocialHub on your iPhone and try again.") }
+        /// Check that both screens show this code before approving.
+        public static var pairCheck: String { L10n.string("watch.pairCheck", "Check that both screens show this code before approving.") }
+        /// On your iPhone or a signed-in device, open
+        public static var pairOpen: String { L10n.string("watch.pairOpen", "On your iPhone or a signed-in device, open") }
+        /// Couldn’t start pairing. Check your connection and try again.
+        public static var pairStartFailed: String { L10n.string("watch.pairStartFailed", "Couldn’t start pairing. Check your connection and try again.") }
+        /// Pair with iPhone
+        public static var pairWithPhone: String { L10n.string("watch.pairWithPhone", "Pair with iPhone") }
+        /// Open SocialHub on your iPhone and confirm both codes match.
+        public static var phoneConfirmCodes: String { L10n.string("watch.phoneConfirmCodes", "Open SocialHub on your iPhone and confirm both codes match.") }
+        /// Continue the voice call on your iPhone.
+        public static var phoneContinueCall: String { L10n.string("watch.phoneContinueCall", "Continue the voice call on your iPhone.") }
+        /// Open this chat on your iPhone to call.
+        public static var phoneOpenChatToCall: String { L10n.string("watch.phoneOpenChatToCall", "Open this chat on your iPhone to call.") }
+        /// Open SocialHub on your iPhone to start the voice call.
+        public static var phoneOpenToCall: String { L10n.string("watch.phoneOpenToCall", "Open SocialHub on your iPhone to start the voice call.") }
+        /// Sign in to SocialHub on your iPhone.
+        public static var phoneSignIn: String { L10n.string("watch.phoneSignIn", "Sign in to SocialHub on your iPhone.") }
+        /// Update SocialHub on your iPhone.
+        public static var phoneUpdate: String { L10n.string("watch.phoneUpdate", "Update SocialHub on your iPhone.") }
+        /// Post
+        public static var postFallback: String { L10n.string("watch.postFallback", "Post") }
+        /// Couldn’t share the post. Try again.
+        public static var postShareFailed: String { L10n.string("watch.postShareFailed", "Couldn’t share the post. Try again.") }
+        /// Privacy
+        public static var privacy: String { L10n.string("watch.privacy", "Privacy") }
+        /// Privacy Policy
+        public static var privacyPolicy: String { L10n.string("watch.privacyPolicy", "Privacy Policy") }
+        /// Reconnecting to SocialHub…
+        public static var reconnecting: String { L10n.string("watch.reconnecting", "Reconnecting to SocialHub…") }
+        /// Couldn’t start recording. Try again.
+        public static var recordFailed: String { L10n.string("watch.recordFailed", "Couldn’t start recording. Try again.") }
+        /// ‹ Cancel · ↑ Lock
+        public static var recordingHint: String { L10n.string("watch.recordingHint", "‹ Cancel · ↑ Lock") }
+        /// Request sent.
+        public static var requestSent: String { L10n.string("watch.requestSent", "Request sent.") }
+        /// Review on iPhone
+        public static var reviewOnPhone: String { L10n.string("watch.reviewOnPhone", "Review on iPhone") }
+        /// Save space
+        public static var saveSpace: String { L10n.string("watch.saveSpace", "Save space") }
+        /// Saved
+        public static var saved: String { L10n.string("watch.saved", "Saved") }
+        /// Saved only
+        public static var savedOnly: String { L10n.string("watch.savedOnly", "Saved only") }
+        /// Saving…
+        public static var saving: String { L10n.string("watch.saving", "Saving…") }
+        /// Scan QR code
+        public static var scanQr: String { L10n.string("watch.scanQr", "Scan QR code") }
+        /// Search chats
+        public static var searchChats: String { L10n.string("watch.searchChats", "Search chats") }
+        /// Search events
+        public static var searchEvents: String { L10n.string("watch.searchEvents", "Search events") }
+        /// Search people
+        public static var searchPeople: String { L10n.string("watch.searchPeople", "Search people") }
+        /// Search posts
+        public static var searchPosts: String { L10n.string("watch.searchPosts", "Search posts") }
+        /// Search SocialHub
+        public static var searchSocialHub: String { L10n.string("watch.searchSocialHub", "Search SocialHub") }
+        /// Search SocialHub…
+        public static var searchSocialHubEllipsis: String { L10n.string("watch.searchSocialHubEllipsis", "Search SocialHub…") }
+        /// Search spaces
+        public static var searchSpaces: String { L10n.string("watch.searchSpaces", "Search spaces") }
+        /// Search your people
+        public static var searchYourPeople: String { L10n.string("watch.searchYourPeople", "Search your people") }
+        /// Select what to share
+        public static var selectShare: String { L10n.string("watch.selectShare", "Select what to share") }
+        /// Sending…
+        public static var sending: String { L10n.string("watch.sending", "Sending…") }
+        /// Sent
+        public static var sent: String { L10n.string("watch.sent", "Sent") }
+        /// Shared with
+        public static var sharedWith: String { L10n.string("watch.sharedWith", "Shared with") }
+        /// Sharing…
+        public static var sharing: String { L10n.string("watch.sharing", "Sharing…") }
+        /// Show posts from
+        public static var showPostsFrom: String { L10n.string("watch.showPostsFrom", "Show posts from") }
+        /// Sign out
+        public static var signOut: String { L10n.string("watch.signOut", "Sign out") }
+        /// Sign out of this watch?
+        public static var signOutConfirm: String { L10n.string("watch.signOutConfirm", "Sign out of this watch?") }
+        /// Couldn’t sign out. Try again when online.
+        public static var signOutFailed: String { L10n.string("watch.signOutFailed", "Couldn’t sign out. Try again when online.") }
+        /// Signal username
+        public static var signalUsername: String { L10n.string("watch.signalUsername", "Signal username") }
+        /// This watch is signed in.
+        public static var signedIn: String { L10n.string("watch.signedIn", "This watch is signed in.") }
+        /// Someone
+        public static var someone: String { L10n.string("watch.someone", "Someone") }
+        /// Sort
+        public static var sort: String { L10n.string("watch.sort", "Sort") }
+        /// Space name
+        public static var spaceName: String { L10n.string("watch.spaceName", "Space name") }
+        /// This space isn’t available. It may have been removed, or it isn’t on this watch.
+        public static var spaceUnavailable: String { L10n.string("watch.spaceUnavailable", "This space isn’t available. It may have been removed, or it isn’t on this watch.") }
+        /// Swipe up
+        public static var swipeUp: String { L10n.string("watch.swipeUp", "Swipe up") }
+        /// Terms
+        public static var terms: String { L10n.string("watch.terms", "Terms") }
+        /// Terms of Use
+        public static var termsOfUse: String { L10n.string("watch.termsOfUse", "Terms of Use") }
+        /// {text} File: {name}
+        public static func textWithFile(text: String, name: String) -> String { L10n.format("watch.textWithFile", "%1$@\nFile: %2$@", [L10n.Arg.string(text), L10n.Arg.string(name)]) }
+        /// Time
+        public static var timePlaceholder: String { L10n.string("watch.timePlaceholder", "Time") }
+        /// To enter a contact
+        public static var toEnterContact: String { L10n.string("watch.toEnterContact", "To enter a contact") }
+        /// Unlike
+        public static var unlike: String { L10n.string("watch.unlike", "Unlike") }
+        /// Unread only
+        public static var unreadOnly: String { L10n.string("watch.unreadOnly", "Unread only") }
+        /// Verified
+        public static var verified: String { L10n.string("watch.verified", "Verified") }
+        /// View
+        public static var view: String { L10n.string("watch.view", "View") }
+        /// This voice message can’t be played on this watch.
+        public static var voiceCantPlay: String { L10n.string("watch.voiceCantPlay", "This voice message can’t be played on this watch.") }
+        /// Couldn’t send the voice message. Try again.
+        public static var voiceSendFailed: String { L10n.string("watch.voiceSendFailed", "Couldn’t send the voice message. Try again.") }
+        /// Waiting for approval
+        public static var waitingApproval: String { L10n.string("watch.waitingApproval", "Waiting for approval") }
+        /// We have met
+        public static var weHaveMet: String { L10n.string("watch.weHaveMet", "We have met") }
+        /// Where you met:
+        public static var whereMet: String { L10n.string("watch.whereMet", "Where you met:") }
+        /// Where met?
+        public static var whereMetPlaceholder: String { L10n.string("watch.whereMetPlaceholder", "Where met?") }
+        /// Where?
+        public static var wherePlaceholder: String { L10n.string("watch.wherePlaceholder", "Where?") }
+        /// Who can see it
+        public static var whoCanSee: String { L10n.string("watch.whoCanSee", "Who can see it") }
+        /// Your name
+        public static var yourName: String { L10n.string("watch.yourName", "Your name") }
+        /// Your QR code
+        public static var yourQrCode: String { L10n.string("watch.yourQrCode", "Your QR code") }
+    }
 }
