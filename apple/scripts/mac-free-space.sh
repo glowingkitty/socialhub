@@ -16,7 +16,8 @@
 #      node_modules, .vite and dist directories, and old apple/build/testflight-* / mac-check-*
 #      run folders (the newest of each stays), ONLY when git reports them as ignored; build
 #      products (dd, derived, rust) of other apple/build run folders and of ad-hoc simulator checks
-#      (~/.socialhub-simulator/*/derived) idle for 6 hours, only under the Xcode lock
+#      (~/.socialhub-simulator/*/derived) idle for 6 hours, only under the Xcode lock. Below the
+#      archive minimum, known DerivedData idle for 30 minutes can go after an open-file check.
 #   6. git worktrees that are fully saved: no changes or untracked files, no stash for their
 #      branch, every commit on a remote branch, not locked, not used by a running process and not
 #      changed in the last 6 hours; removed with `git worktree remove` (never --force) + prune.
@@ -188,6 +189,22 @@ done_early
 # True when nothing in the folder changed in the last 6 hours (stops at the first recent file).
 idle() { [[ -z "$(find "$1" -mmin -360 -print -quit 2>/dev/null)" ]]; }
 
+# At the archive minimum, reclaim only recognizable DerivedData sooner. The Xcode lock
+# excludes concurrent jobs using it. The open-file check also protects ad-hoc processes.
+derived_idle() {
+  local products="$1" age=360 recent open_files
+  if (( $(free_kb) < minimum_gb * 1048576 )) &&
+     [[ -d "$products/Build" && -d "$products/ModuleCache.noindex" ]]; then
+    age=30
+  fi
+  recent="$(find "$products" -mmin "-$age" -print -quit 2>/dev/null)" || return 1
+  [[ -z "$recent" ]] || return 1
+  open_files="$(lsof -Fn 2>/dev/null)" || return 1
+  [[ -n "$open_files" ]] || return 1
+  ! grep -Fxq "n$products" <<<"$open_files" &&
+    ! grep -Fq "n$products/" <<<"$open_files"
+}
+
 # --- 5. rebuildable output in repositories and worktrees -----------------------------------------
 repos="${SOCIALHUB_CLEANUP_REPOS:-$root}"
 trees="$(mktemp)"
@@ -254,15 +271,23 @@ while IFS= read -r tree; do
   # output (`rust`), when git ignores them and nothing in them changed for 6 hours. Logs, screens,
   # proof and XCFrameworks beside them stay. Only under the Xcode lock (no build is using them).
   if [[ "${SOCIALHUB_XCODE_LOCK_HELD:-}" == 1 ]]; then
+    for products in "$tree"/apple/build/*-derived; do
+      [[ -d "$products/Build" && -d "$products/ModuleCache.noindex" &&
+          "$(cd "$products" && pwd -P)" == "$products" &&
+          "$products" != "${SOCIALHUB_CURRENT_RUN_DIR:-}" ]] || continue
+      git -C "$tree" check-ignore -q -- "${products#"$tree"/}" 2>/dev/null || continue
+      derived_idle "$products" || { log "kept $products (recent or in use)"; continue; }
+      remove "$products" "worktree Xcode DerivedData"
+    done
     for products in "$tree"/apple/build/*/dd "$tree"/apple/build/*/dd-* "$tree"/apple/build/*/derived "$tree"/apple/build/*/rust; do
       [[ -d "$products" ]] || continue
       case "$products" in "$tree"/apple/build/core/*) continue ;; esac
       run="$(dirname "$products")"
       [[ "$run" != "${SOCIALHUB_CURRENT_RUN_DIR:-}" ]] || continue
-      idle "$products" || { log "kept $products (changed in the last 6 hours)"; continue; }
-      if git -C "$tree" check-ignore -q -- "${products#"$tree"/}" 2>/dev/null; then
-        remove "$products" "build products of an old run"
-      fi
+      [[ "$(cd "$products" && pwd -P)" == "$products" ]] || continue
+      git -C "$tree" check-ignore -q -- "${products#"$tree"/}" 2>/dev/null || continue
+      derived_idle "$products" || { log "kept $products (recent or in use)"; continue; }
+      remove "$products" "build products of an old run"
     done
     # A retry can rebuild its own intermediates. Keep the resolved packages, simulator
     # framework, logs and recordings so this doesn't repeat downloads or lose evidence.
