@@ -10,7 +10,8 @@ import {
   FEED_MAX_BYTES, MAX_POST_FILE_BYTES, MAX_POST_IMAGES, MAX_POST_VIDEO_SECONDS, MAX_POST_VIDEO_SOURCE_BYTES,
   PHOTO_FEED_EDGE, PHOTO_FULL_EDGE, PHOTO_QUALITY, PHOTO_THUMB_EDGE, THUMB_MAX_BYTES,
 } from "./post-media-limits";
-import { VIDEO_TOO_LONG, VideoCanceled, processPostVideo } from "./post-video";
+import { videoTooLong, VideoCanceled, processPostVideo } from "./post-video";
+import { t } from "./i18n";
 import { PROFILE_PICTURE_MAX_BYTES, profilePictureSize, type ProfilePictureSize } from "./profile-picture-sizes";
 import { cropInk, cropRect, croppedSize, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint, type CropRect, type CropShape } from "./profile-crop";
 
@@ -47,7 +48,7 @@ function dimensions(width: number, height: number, maxEdge: number) {
 
 function encode(canvas: HTMLCanvasElement, type: string, quality: number) {
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Couldn’t create a media preview.")), type, quality);
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(t("composer.previewError"))), type, quality);
   });
 }
 
@@ -64,7 +65,7 @@ async function renderSized(source: CanvasImageSource, size: { width: number; hei
   const canvas = document.createElement("canvas");
   Object.assign(canvas, size);
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Photos and video previews aren’t available here.");
+  if (!context) throw new Error(t("composer.previewUnavailable"));
   if (type === "image/jpeg") {
     // JPEG has no transparency: transparent pixels become white, not black.
     context.fillStyle = "#fff";
@@ -79,7 +80,7 @@ async function renderSized(source: CanvasImageSource, size: { width: number; hei
     quality -= 0.12;
     blob = await encode(canvas, type, quality);
   }
-  if (blob.size > maxBytes) throw new Error("This picture is too detailed to prepare. Try another one.");
+  if (blob.size > maxBytes) throw new Error(t("composer.pictureTooDetailed"));
   return blob;
 }
 
@@ -97,7 +98,7 @@ async function openImage(file: Blob): Promise<{ source: CanvasImageSource; width
       await image.decode();
     } catch {
       URL.revokeObjectURL(url);
-      throw new Error("This image couldn’t be opened on this device.");
+      throw new Error(t("composer.imageUnreadable"));
     }
     return { source: image, width: image.naturalWidth, height: image.naturalHeight, dispose: () => URL.revokeObjectURL(url) };
   }
@@ -128,7 +129,7 @@ async function prepareImage(file: File, photoType?: "image/jpeg" | "image/webp")
 }
 
 /** Only when not even the container of a video can be read here. */
-export const VIDEO_UNREADABLE = "This video couldn’t be played on this device.";
+export const videoUnreadable = () => t("composer.videoUnreadable");
 /** Where the stills of a video come from: the poster is the first frame, then four keyframes. */
 const KEYFRAME_SHARES = [0.15, 0.4, 0.65, 0.9];
 const KEYFRAME_EDGE = 1024;
@@ -150,7 +151,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number) {
 }
 
 async function stillsFrom(frames: CanvasImageSource[], width: number, height: number, duration: number): Promise<VideoStills> {
-  if (duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
+  if (duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(videoTooLong());
   const [first, ...rest] = frames;
   const [poster, feed, thumbnail] = await Promise.all([
     renderFrame(first, width, height, PHOTO_FULL_EDGE, "image/jpeg"),
@@ -181,7 +182,7 @@ async function decodedStills(file: Blob): Promise<{ info: ContainerInfo; stills?
     ]);
     if (!width || !height || !Number.isFinite(duration) || duration <= 0) throw new Unplayable("no picture or duration");
     const info = { width, height, duration };
-    if (duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
+    if (duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(videoTooLong());
     if (!await track.canDecode().catch(() => false)) return { info };
     try {
       const size = dimensions(width, height, PHOTO_FULL_EDGE);
@@ -193,7 +194,7 @@ async function decodedStills(file: Blob): Promise<{ info: ContainerInfo; stills?
       if (!frames.length) return { info };
       return { info, stills: await stillsFrom(frames, width, height, duration) };
     } catch (error) {
-      if (error instanceof Error && error.message === VIDEO_TOO_LONG) throw error;
+      if (error instanceof Error && error.message === videoTooLong()) throw error;
       return { info };
     }
   } finally {
@@ -249,7 +250,7 @@ async function elementStills(file: Blob): Promise<VideoStills> {
     }
     const { duration, videoWidth: width, videoHeight: height } = video;
     if (!width || !height || !Number.isFinite(duration) || duration <= 0) throw new Unplayable("no picture or duration");
-    if (duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
+    if (duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(videoTooLong());
     const frames: CanvasImageSource[] = [];
     const grab = () => {
       const canvas = document.createElement("canvas");
@@ -306,13 +307,13 @@ async function videoStills(file: Blob): Promise<VideoStills> {
     if (decoded.stills) return decoded.stills;
     info = decoded.info;
   } catch (error) {
-    if (error instanceof Error && error.message === VIDEO_TOO_LONG) throw error;
+    if (error instanceof Error && error.message === videoTooLong()) throw error;
   }
   try {
     return await elementStills(file);
   } catch (error) {
-    if (error instanceof Error && error.message === VIDEO_TOO_LONG) throw error;
-    if (!info) throw new Error(VIDEO_UNREADABLE);
+    if (error instanceof Error && error.message === videoTooLong()) throw error;
+    if (!info) throw new Error(videoUnreadable());
     return placeholderStills(info);
   }
 }
@@ -336,12 +337,12 @@ export async function preparePostMedia(file: File, { id = crypto.randomUUID(), o
   const mime = file.type.toLowerCase();
   const isImage = isSvgFile(file) || /^image\/(jpeg|png|webp|gif|hei[cf])$/.test(mime) || /\.(jpe?g|png|webp|gif|hei[cf])$/i.test(file.name);
   const isVideo = isPostVideo(file);
-  if (!isVideo && !isImage) throw new Error("Choose a JPEG, PNG, WebP, GIF, HEIC, SVG, MP4, WebM or MOV file.");
+  if (!isVideo && !isImage) throw new Error(t("composer.chooseMediaType"));
   if (!isVideo) {
-    if (file.size > MAX_POST_FILE_BYTES) throw new Error("Each photo can be up to 40 MB.");
+    if (file.size > MAX_POST_FILE_BYTES) throw new Error(t("composer.eachPhotoMax", { mb: Math.round(MAX_POST_FILE_BYTES / 1024 / 1024) }));
     return { id, ...(await prepareImage(file, photoType)), drawing: drawingOf(file) };
   }
-  if (file.size > MAX_POST_VIDEO_SOURCE_BYTES) throw new Error("This video is too large.");
+  if (file.size > MAX_POST_VIDEO_SOURCE_BYTES) throw new Error(t("composer.videoTooLarge"));
   const processed = await processPostVideo(file, { signal, keepWebm, onProgress: (share) => onProgress?.(share * 0.92) });
   if (signal?.aborted) throw new VideoCanceled();
   const stills = await videoStills(processed.file);
@@ -361,8 +362,8 @@ export const PROFILE_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,
  */
 export async function prepareProfilePhoto(file: File): Promise<{ thumb: Blob; large: Blob; width: number; height: number }> {
   if (!/^image\/(jpeg|png|webp|hei[cf])$/.test(file.type.toLowerCase()) && !/\.(jpe?g|png|webp|hei[cf])$/i.test(file.name))
-    throw new Error("Choose a JPEG, PNG, WebP or HEIC photo.");
-  if (file.size > MAX_POST_FILE_BYTES) throw new Error("A photo can be up to 40 MB.");
+    throw new Error(t("composer.choosePhotoType"));
+  if (file.size > MAX_POST_FILE_BYTES) throw new Error(t("composer.photoMax", { mb: Math.round(MAX_POST_FILE_BYTES / 1024 / 1024) }));
   const { source, width, height, dispose } = await openImage(file);
   try {
     const [large, thumb] = await Promise.all([
@@ -401,8 +402,8 @@ export async function openCropSource(file: Blob, { check = true }: { check?: boo
   if (check) {
     const name = file instanceof File ? file.name : "";
     if (!/^image\/(jpeg|png|webp|hei[cf])$/.test(file.type.toLowerCase()) && !/\.(jpe?g|png|webp|hei[cf])$/i.test(name))
-      throw new Error("Choose a JPEG, PNG, WebP or HEIC photo.");
-    if (file.size > MAX_POST_FILE_BYTES) throw new Error("A photo can be up to 40 MB.");
+      throw new Error(t("composer.choosePhotoType"));
+    if (file.size > MAX_POST_FILE_BYTES) throw new Error(t("composer.photoMax", { mb: Math.round(MAX_POST_FILE_BYTES / 1024 / 1024) }));
   }
   const { source, width, height, dispose } = await openImage(file);
   try {

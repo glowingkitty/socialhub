@@ -10,6 +10,7 @@ import { postMediaFiles } from "./demo-post-store";
 import { postCreatedAt } from "./post-time";
 import { buildZip } from "./privacy/zip";
 import type { Post } from "./types";
+import { t } from "./i18n";
 
 type Kind = "image" | "video";
 
@@ -17,9 +18,9 @@ type Kind = "image" | "video";
 export function downloadLabel(kinds: readonly Kind[]): string {
   const photos = kinds.filter((kind) => kind === "image").length;
   const videos = kinds.length - photos;
-  if (photos && videos) return "Download photos and videos";
-  if (videos) return videos === 1 ? "Download video" : "Download videos";
-  return photos === 1 ? "Download photo" : "Download photos";
+  if (photos && videos) return t("composer.downloadBoth");
+  if (videos) return t(videos === 1 ? "composer.downloadVideo" : "composer.downloadVideos");
+  return t(photos === 1 ? "composer.downloadPhoto" : "composer.downloadPhotos");
 }
 
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" };
@@ -71,5 +72,5 @@ export async function downloadPostMedia(post: Post) {
   const files = await postDownloadFiles(post);
   if (files.length === 1) return save(files[0].blob, files[0].name);
   const zip = await buildZip(files.map(({ name, blob }) => ({ path: name, data: blob })));
-  save(new Blob([zip], { type: "application/zip" }), `SocialHub post ${stamp(post)}.zip`);
+  save(new Blob([zip], { type: "application/zip" }), `SocialHub post ${stamp(post)}.zip` /* i18n-ignore: file name */);
 }

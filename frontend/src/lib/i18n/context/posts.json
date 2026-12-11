@@ -70,5 +70,11 @@
   "here": "Used as {place} in \"3 posts from here\" when the place is unknown",
   "showThem": "Button after \"3 posts with AI media hidden\"",
   "a11yTileText": "{text} is the post's text",
-  "postsHere": "Map cluster label"
+  "postsHere": "Map cluster label",
+  "backPosts": "Used in \"Back to posts\"",
+  "latestVideo": "Stands in for an empty post text",
+  "latestPhoto": "Stands in for an empty post text",
+  "a11yOpenLatestText": "{text} is the post's text",
+  "a11yAllSection": "Label of a list without groups; {section} is people, posts, events or spaces",
+  "itemNoticeEvent": "Stands in for a missing event title"
 }

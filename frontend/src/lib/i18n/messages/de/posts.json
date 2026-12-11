@@ -281,5 +281,16 @@
   "a11yOpensPost": "Öffnet den Beitrag",
   "a11yOpensPosts": "Öffnet diese Beiträge",
   "a11yZoomsIn": "Vergrößert die Karte",
-  "noMediaMatchSearch": "Keine Medienbeiträge passen zu deiner Suche und deinen Filtern."
+  "noMediaMatchSearch": "Keine Medienbeiträge passen zu deiner Suche und deinen Filtern.",
+  "backPosts": "Beiträge",
+  "loadingPost": "Beitrag wird geladen…",
+  "postUnavailable": "Dieser Beitrag ist nicht verfügbar.",
+  "latestVideo": "Video",
+  "latestPhoto": "Foto",
+  "a11yOpenLatestText": "Deinen neuesten Beitrag öffnen: {text}",
+  "a11yAllSection": "{section, select, people {Alle Leute} posts {Alle Beiträge} events {Alle Events} spaces {Alle Spaces} other {Alle {section}}}",
+  "itemNoticesLabel": "Event-Neuigkeiten",
+  "itemNoticeEvent": "Ein Event",
+  "itemNoticeView": "Ansehen",
+  "a11yDismissNotice": "Schließen: {text}"
 }

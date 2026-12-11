@@ -49,7 +49,7 @@ export function downscale(photo: OpenPhoto, maxEdge: number): OpenPhoto {
     height: Math.max(1, Math.round(photo.height * fit)),
   });
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Photo editing isn’t available here.");
+  if (!context) throw new Error(t("composer.photoEditUnavailable"));
   context.imageSmoothingQuality = "high";
   context.drawImage(photo.source, 0, 0, canvas.width, canvas.height);
   return { source: canvas, width: canvas.width, height: canvas.height, dispose: () => {} };
@@ -78,7 +78,7 @@ export function drawEdit(canvas: HTMLCanvasElement, photo: OpenPhoto, edit: Phot
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("Photo editing isn’t available here.");
+  if (!context) throw new Error(t("composer.photoEditUnavailable"));
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.clearRect(0, 0, width, height);
   context.imageSmoothingEnabled = true;

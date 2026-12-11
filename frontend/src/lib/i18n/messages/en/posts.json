@@ -281,5 +281,16 @@
   "a11yOpensPost": "Opens the post",
   "a11yOpensPosts": "Opens these posts",
   "a11yZoomsIn": "Zooms in",
-  "noMediaMatchSearch": "No media posts match your search and filters."
+  "noMediaMatchSearch": "No media posts match your search and filters.",
+  "backPosts": "posts",
+  "loadingPost": "Loading post…",
+  "postUnavailable": "This post is unavailable.",
+  "latestVideo": "Video",
+  "latestPhoto": "Photo",
+  "a11yOpenLatestText": "Open your latest post: {text}",
+  "a11yAllSection": "{section, select, people {All people} posts {All posts} events {All events} spaces {All spaces} other {All {section}}}",
+  "itemNoticesLabel": "Event updates",
+  "itemNoticeEvent": "An event",
+  "itemNoticeView": "View",
+  "a11yDismissNotice": "Dismiss: {text}"
 }

@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import type { ListGroup, ListSection } from "#lib/list-groups";
 import "./SectionList.css";
+import { t } from "#lib/i18n";
 
 interface Props<T> {
   section: ListSection;
@@ -29,7 +30,7 @@ export default function SectionList<T>({ section, idPrefix = section, groups, ch
             className="section-group"
             data-group={group.key}
             aria-labelledby={group.heading ? id : undefined}
-            aria-label={group.heading ? undefined : `All ${section}`}
+            aria-label={group.heading ? undefined : t("posts.a11yAllSection", { section })}
             data-component="SectionList"
           >
             {group.heading ? (

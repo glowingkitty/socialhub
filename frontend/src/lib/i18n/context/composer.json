@@ -52,5 +52,6 @@
   "photoFilterVintage": "Photo filter name",
   "photoFilterNone": "No photo filter",
   "photoCropTo": "{shape} is \"Square\", \"4:5\" or \"16:9\"",
-  "photoFilterStrength": "{filter} is a filter name"
+  "photoFilterStrength": "{filter} is a filter name",
+  "pinnedSpot": "A place picked on the map without a name"
 }

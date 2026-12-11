@@ -281,5 +281,16 @@
   "a11yOpensPost": "Ouvre la publication",
   "a11yOpensPosts": "Ouvre ces publications",
   "a11yZoomsIn": "Zoome sur la carte",
-  "noMediaMatchSearch": "Aucune publication avec médias ne correspond à ta recherche et à tes filtres."
+  "noMediaMatchSearch": "Aucune publication avec médias ne correspond à ta recherche et à tes filtres.",
+  "backPosts": "publications",
+  "loadingPost": "Chargement de la publication…",
+  "postUnavailable": "Cette publication n’est pas disponible.",
+  "latestVideo": "Vidéo",
+  "latestPhoto": "Photo",
+  "a11yOpenLatestText": "Ouvrir ta dernière publication : {text}",
+  "a11yAllSection": "{section, select, people {Toutes les personnes} posts {Toutes les publications} events {Tous les événements} spaces {Tous les espaces} other {Tout {section}}}",
+  "itemNoticesLabel": "Mises à jour des événements",
+  "itemNoticeEvent": "Un événement",
+  "itemNoticeView": "Voir",
+  "a11yDismissNotice": "Fermer : {text}"
 }

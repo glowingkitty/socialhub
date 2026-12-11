@@ -1,7 +1,7 @@
 {
   "latestHeading": "Tu última publicación",
   "a11yOpenYourProfile": "Abrir tu perfil",
-  "a11yOpenLatest": "Abrir tu última publicación",
+  "a11yOpenLatest": "Abrir tu publicación más reciente",
   "a11yOpenLatestWithText": "Abrir tu última publicación: {text}",
   "mediaPhoto": "Foto",
   "mediaVideo": "Vídeo",
@@ -281,5 +281,16 @@
   "a11yOpensPost": "Abre la publicación",
   "a11yOpensPosts": "Abre estas publicaciones",
   "a11yZoomsIn": "Acerca el mapa",
-  "noMediaMatchSearch": "Ninguna publicación con archivos coincide con tu búsqueda y tus filtros."
+  "noMediaMatchSearch": "Ninguna publicación con archivos coincide con tu búsqueda y tus filtros.",
+  "backPosts": "publicaciones",
+  "loadingPost": "Cargando publicación…",
+  "postUnavailable": "Esta publicación no está disponible.",
+  "latestVideo": "Vídeo",
+  "latestPhoto": "Foto",
+  "a11yOpenLatestText": "Abrir tu publicación más reciente: {text}",
+  "a11yAllSection": "{section, select, people {Todas las personas} posts {Todas las publicaciones} events {Todos los eventos} spaces {Todos los espacios} other {Todo {section}}}",
+  "itemNoticesLabel": "Novedades de eventos",
+  "itemNoticeEvent": "Un evento",
+  "itemNoticeView": "Ver",
+  "a11yDismissNotice": "Descartar: {text}"
 }
