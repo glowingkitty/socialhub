@@ -21,7 +21,11 @@ function continuous(samples:{time:number;width:number;layoutWidth:number}[],star
 test('bare AppShell centers share and expands contextual panes with visible-card motion at fixed final left geometry', { tag: '@motion' }, async ({page})=>{
  await bare(page,'AppShell');const header=page.locator('.app-header');const share=header.getByRole('button',{name:'Share your profile',exact:true});const avatar=header.getByRole('button',{name:'Your profile',exact:true});
  const a=await share.boundingBox(),b=await avatar.boundingBox();expect(Math.abs(a!.y+a!.height/2-b!.y-b!.height/2)).toBeLessThan(1);
- const card=page.locator('.people-grid > [data-person-id]').first();const initialCard=(await card.boundingBox())!.width;
+ const card=page.locator('.people-grid > [data-person-id]').first();
+ // Only cards on screen move (layout-motion.ts); the request cards above the grid (5bf226ad,
+ // 9e169ed2) put it below the fold, so bring the first card into view first.
+ if(page.viewportSize()!.width>=900)await card.scrollIntoViewIfNeeded();
+ const initialCard=(await card.boundingBox())!.width;
  const samples=await sample(page,`[data-person-id="${await card.getAttribute('data-person-id')}"]`,()=>share.click());const pane=page.getByRole('region',{name:'Share your profile',exact:true});await expect(pane).toBeVisible();await expect(pane.getByRole('img',{name:/QR code opening/})).toBeVisible();
  if(page.viewportSize()!.width>=900){continuous(samples,initialCard,(await card.boundingBox())!.width,430);expect((await page.locator('#main-content').boundingBox())!.width).toBeCloseTo(430,0);expect((await pane.boundingBox())!.x).toBeCloseTo(430,0);await expect(header.getByRole('button',{name:'Open menu',exact:true})).toBeVisible();await expect(header.getByRole('button',{name:'Open settings',exact:true})).toBeHidden();}
  else expect((await pane.boundingBox())!.width).toBeCloseTo(390,0);
