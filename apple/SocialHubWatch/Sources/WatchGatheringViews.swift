@@ -28,6 +28,7 @@ struct EventsScreen: View {
             }
         }
         .scrollTicks()
+        .task { await model.refreshPublicEvents() }
     }
 }
 
@@ -127,7 +128,7 @@ struct EventDetailScreen: View {
     let id: String
 
     var body: some View {
-        if let event = model.state.events.first(where: { $0.id == id }) {
+        if let event = model.allEvents.first(where: { $0.id == id }) {
             let dummy = model.isFiller(event: event)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
@@ -141,7 +142,7 @@ struct EventDetailScreen: View {
                         .font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted)
                     if dummy {
                         Text(DemoFiller.Hint.event).font(WatchFont.small).foregroundStyle(WatchColor.muted)
-                    } else {
+                    } else if event.listingSource == nil && (event.live != true || model.signedIn) {
                         PrimaryButton(title: event.going ? "You’re going" : "Join event", filled: !event.going, identifier: "watch-join") {
                             model.toggleGoing(event.id)
                         }

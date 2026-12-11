@@ -70,6 +70,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var state: DemoState { didSet { scheduleSave() } }
     let settings = DemoSettings()
     private(set) var live: LiveSession?
+    private var publicEvents: [EventItem] = []
     /// Sample data only (UI tests, screenshots): no network.
     let fixtureMode: Bool
     let testing: Bool
@@ -295,6 +296,19 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         }
         await loadDirectory()
         if spaces == nil { await refreshSpaces() }
+        if tab == .events && !signedIn { await refreshPublicEvents() }
+    }
+
+    func refreshPublicEvents() async {
+        guard live != nil, !signedIn, let url = publicAPI?.appendingPathComponent("public/events"),
+              let reply = try? await URLSession.shared.data(from: url),
+              (reply.1 as? HTTPURLResponse)?.statusCode == 200,
+              let value = try? JSONDecoder().decode(JSONValue.self, from: reply.0),
+              !Task.isCancelled, !signedIn else { return }
+        let rows = (value["events"].array ?? []) + (value["community_events"].array ?? [])
+        publicEvents = rows.compactMap {
+            ItemViews.event($0, ownId: nil, hostPerson: nil, publicAPI: publicAPI, person: ItemPerson.init(id:name:))
+        }
     }
 
     /// The real community listings (the nearest 500 of the catalog to your city, with their
@@ -735,8 +749,14 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     func isFiller(event: EventItem) -> Bool { live != nil && event.live != true && fixtures.events.contains { $0.id == event.id } }
 
+    var allEvents: [EventItem] {
+        guard live != nil, !signedIn else { return state.events }
+        let sampleIDs = Set(fixtures.events.map(\.id))
+        return publicEvents + state.events.filter { $0.live != true && !sampleIDs.contains($0.id) }
+    }
+
     var events: [EventItem] {
-        let list = Gatherings.filterEvents(state.events, search: searches[.events] ?? "", goingOnly: goingOnly,
+        let list = Gatherings.filterEvents(allEvents, search: searches[.events] ?? "", goingOnly: goingOnly,
                                            hostName: { self.person($0)?.name })
         let groups = DemoFiller.trailing(list, isFiller: { self.isFiller(event: $0) }) { items, _ in
             Gatherings.eventGroups(items, sort: .nearby, grouper: self.grouper, here: self.peopleCity,
@@ -977,7 +997,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             .map { SearchHit(kind: .person, id: $0.id, title: $0.name, detail: $0.location) }
         hits += state.posts.filter { SearchText.matches(query, $0.text, $0.location?.label) }.prefix(6)
             .map { SearchHit(kind: .post, id: $0.id, title: person($0.authorId)?.name ?? "Post", detail: $0.text) }
-        hits += state.events.filter { SearchText.matches(query, $0.title, $0.venue, $0.description) }.prefix(6)
+        hits += allEvents.filter { SearchText.matches(query, $0.title, $0.venue, $0.description) }.prefix(6)
             .map { SearchHit(kind: .event, id: $0.id, title: $0.title, detail: "\($0.date) · \($0.time)") }
         hits += allSpaces.filter { SearchText.matches(query, $0.title, $0.address, $0.description) }.prefix(6)
             .map { SearchHit(kind: .space, id: $0.id, title: $0.title, detail: $0.address) }
