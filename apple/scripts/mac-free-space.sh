@@ -2,7 +2,8 @@
 # Free disk space on the Mac that builds the Apple apps, using only items that are safe to delete
 # (owner rule, 27 Nov 2026: low disk space must never stop the Apple workflow).
 #
-#   apple/scripts/mac-free-space.sh [--target-gb 40] [--minimum-gb 10] [--dry-run]
+#   apple/scripts/mac-free-space.sh [--target-gb 40] [--minimum-gb 10]
+#                                 [--reclaim-purgeable] [--dry-run]
 #
 # Every item is measured with du first, then removed; each removal is logged with its size, and
 # the free space before and after is printed. Categories run in this order and stop as soon as
@@ -26,6 +27,8 @@
 #      images in least recently used order. Preserve active devices and the runtime versions
 #      required by the selected Xcode's iOS and watchOS SDKs, even for device archives (only the
 #      most recently used image of a runtime; older duplicate images of it can go).
+#   8. With --reclaim-purgeable and still below the minimum, ask Time Machine to reclaim the
+#      shortfall from local snapshots only after a newer destination backup has completed.
 # Never touched: personal files, keychains, certificates,
 # provisioning profiles, tracked files or any repository with unsaved work.
 #
@@ -40,12 +43,13 @@ self="$root/apple/scripts/mac-free-space.sh"
 # shellcheck source=apple/scripts/mac-env.sh
 source "$root/apple/scripts/mac-env.sh"
 
-target_gb=40 minimum_gb=10 dry=0
+target_gb=40 minimum_gb=10 reclaim_purgeable=0 dry=0
 args=("$@")
 while (( $# )); do
   case "$1" in
     --target-gb) target_gb="${2:?--target-gb needs a number}"; shift ;;
     --minimum-gb) minimum_gb="${2:?--minimum-gb needs a number}"; shift ;;
+    --reclaim-purgeable) reclaim_purgeable=1 ;;
     --dry-run) dry=1 ;;
     *) echo "mac-free-space: unknown option $1" >&2; exit 1 ;;
   esac
@@ -432,6 +436,37 @@ if ! minimum_reached && command -v jq >/dev/null; then
   else
     log "could not list installed simulator runtime images"
   fi
+fi
+
+# --- 8. macOS-managed purgeable Time Machine space -----------------------------------------------
+reclaim_local_snapshots() {
+  local volume=/System/Volumes/Data local_snapshots newest backup status shortfall
+  # Only operate on the volume whose free space the release checks.
+  [[ "$(df -k "$HOME" | awk 'NR==2 {print $1}')" == "$(df -k "$volume" | awk 'NR==2 {print $1}')" ]] || return 0
+  local_snapshots="$(tmutil listlocalsnapshots "$volume" 2>/dev/null)" || return 0
+  newest="$(sed -nE 's/^com\.apple\.TimeMachine\.([0-9-]+)\.local$/\1/p' <<<"$local_snapshots" | sort | tail -1)"
+  [[ "$newest" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}$ ]] || return 0
+  backup="$(tmutil latestbackup 2>/dev/null)" || backup=""
+  backup="${backup##*/}"
+  backup="${backup%.backup}"
+  status="$(tmutil status 2>/dev/null)" || status=""
+  if [[ ! "$backup" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}$ ||
+        ! "$backup" > "$newest" ]] || ! grep -Eq '^[[:space:]]*Running = 0;' <<<"$status"; then
+    log "kept local Time Machine snapshots (a newer completed destination backup could not be verified)"
+    return 0
+  fi
+  shortfall=$(( (minimum_gb * 1048576 - $(free_kb)) * 1024 ))
+  (( shortfall > 0 )) || return 0
+  if (( dry )); then
+    log "would ask Time Machine to reclaim $(human $((shortfall / 1024))) from local snapshots"
+  else
+    log "asking Time Machine to reclaim $(human $((shortfall / 1024))) from local snapshots"
+    tmutil thinlocalsnapshots "$volume" "$shortfall" 1 || log "Time Machine could not reclaim the requested space"
+  fi
+}
+
+if (( reclaim_purgeable )) && ! minimum_reached; then
+  reclaim_local_snapshots
 fi
 
 summary

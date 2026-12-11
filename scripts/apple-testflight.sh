@@ -210,7 +210,7 @@ if (( free_gb < clean_below )); then
     rm -rf "$root/apple/build/core/SocialHubCore.xcframework"
   fi
   SOCIALHUB_KEEP_TESTFLIGHT_BUILD="$keep_build" "$root/apple/scripts/mac-free-space.sh" \
-    --target-gb "${SOCIALHUB_CLEANUP_TARGET_GB:-40}" --minimum-gb "$need_gb" | tee "$out_early/free-space.log"
+    --target-gb "${SOCIALHUB_CLEANUP_TARGET_GB:-40}" --minimum-gb "$need_gb" --reclaim-purgeable | tee "$out_early/free-space.log"
   free_gb="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
 fi
 (( free_gb >= need_gb )) || die "only ${free_gb} GiB free after automatic cleanup, need ${need_gb} GiB. The release agent owns recovery over Tailscale. See the [free-space] lines."
