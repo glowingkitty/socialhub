@@ -112,6 +112,14 @@ test('edit history shows prior versions to a reader in newest-first order', asyn
   await expect(dialog).toHaveCount(0);
 });
 
+test('a guest can view edit history without report or edit actions', async ({ page }) => {
+  await preview(page, 'PostCard', 'guestHistory');
+  await page.getByRole('button', { name: 'Post options' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText('Edit history');
+  await page.getByRole('menuitem', { name: 'Edit history' }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit history' }).getByRole('listitem')).toHaveCount(2);
+});
+
 test('post card: edited mark with the edit time, and the paid partnership label', async ({ page }) => {
   await preview(page, 'PostCard', 'editedPaid');
   const card = page.locator('article.post-card');

@@ -158,6 +158,7 @@ struct PublicPostRow {
     username: String,
     payload: Value,
     created_at: chrono::DateTime<chrono::Utc>,
+    edited_at: Option<chrono::DateTime<chrono::Utc>>,
     signing_public_key: String,
     photo_version: Option<i64>,
     labels: Option<Value>,
@@ -184,7 +185,7 @@ fn public_post_view(row: PublicPostRow) -> Value {
         .collect();
     json!({
         "id": row.id, "author_id": row.author_id, "username": row.username,
-        "text": row.payload["text"], "created_at": row.created_at,
+        "text": row.payload["text"], "created_at": row.created_at, "edited_at": row.edited_at,
         "signing_public_key": row.signing_public_key, "photo_version": row.photo_version,
         "location": row.payload["location"], "media": media, "labels": row.labels,
         "crosspost_links": row.crosspost_links, "profile_pinned_at": row.profile_pinned_at,
@@ -192,7 +193,7 @@ fn public_post_view(row: PublicPostRow) -> Value {
 }
 
 const PUBLIC_POST_SELECT: &str =
-    "SELECT p.id, p.author_id, a.username, p.payload, p.created_at, a.signing_public_key,
+    "SELECT p.id, p.author_id, a.username, p.payload, p.created_at, p.edited_at, a.signing_public_key,
             image.version AS photo_version, p.labels, p.profile_pinned_at, ({links}) AS crosspost_links
      FROM posts p JOIN accounts a ON a.id = p.author_id
      LEFT JOIN profile_images image ON image.account_id=a.id AND image.kind='public'

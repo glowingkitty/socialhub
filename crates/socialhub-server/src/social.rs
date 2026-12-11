@@ -1788,6 +1788,10 @@ async fn post_edit_history(
         }
     }
     let author = account(&mut tx, &p.author_id, false).await?;
+    if reader.is_none() && (author.synthetic || author.username.is_none()) {
+        return Err(ApiError::unavailable());
+    }
+
     let rows: Vec<(i32, chrono::DateTime<chrono::Utc>, Value)> = sqlx::query_as(
         "SELECT revision,version_at,record FROM post_edit_history WHERE post_id=$1 ORDER BY revision DESC",
     )
