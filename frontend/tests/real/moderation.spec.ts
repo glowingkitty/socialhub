@@ -178,9 +178,11 @@ test('readers open previous end-to-end encrypted post versions', async ({ page, 
     const author = await context.newPage();
     await signUp(page, reader);
     await signUp(author, writer);
-    const cli = cliDevice();
-    await cli.login(writer.email);
-    cli.run(['development-entitlement']);
+    for (const account of [reader, writer]) {
+      const cli = cliDevice();
+      await cli.login(account.email);
+      cli.run(['development-entitlement']);
+    }
     await connect(author, page, writer, reader);
 
     const original = 'Meet for tea by the canal on Saturday.';
