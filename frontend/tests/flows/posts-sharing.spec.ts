@@ -178,3 +178,19 @@ test('a share link without its key or with an unknown token shows that it no lon
   await note.getByRole('button', { name: 'Dismiss' }).click();
   await expect(note).toHaveCount(0);
 });
+
+test('a public quote opens the composer with the original reference', async ({ page, baseURL }) => {
+  await page.goto('/#posts');
+  const post = page.locator('#main-content [data-post-id="drawing"]');
+  await post.getByRole('button', { name: 'Share', exact: true }).click();
+  await post.getByRole('button', { name: 'Quote', exact: true }).click();
+  const composer = page.getByRole('dialog', { name: 'Quote' });
+  const link = new URL('/p/drawing', baseURL).href;
+  const field = composer.getByRole('textbox', { name: 'Your post' });
+  await expect(field).toHaveValue(`\n\n${link}`);
+  await field.fill(`A lovely sketch.\n\n${link}`);
+  await composer.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(composer).toHaveCount(0);
+  const own = await openLatestOwnPost(page);
+  await expect(own.getByRole('link', { name: 'Open original' })).toHaveAttribute('href', link);
+});

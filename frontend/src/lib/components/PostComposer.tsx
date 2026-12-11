@@ -687,7 +687,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
 
   /** Abandon the draft: cancel and delete its uploads, forget the stored copy. */
   function discardDraft() {
-    uploads?.discardAll();
+    if (shareReference) state.media.forEach(({ id }) => uploads?.discard(id));
+    else uploads?.discardAll();
     reset();
     if (live && !shareReference) void clearPostDraft();
     field.current?.focus();

@@ -1,3 +1,4 @@
+import { postReference } from "#lib/post-share-route";
 import PostReport from "./PostReport";
 import FeedVideo from "./FeedVideo";
 import MediaThumbnail from "./MediaThumbnail";
@@ -61,6 +62,7 @@ export default function PostCard(props: Props) {
   const now = usePostClock();
   const guest = !!useGuestAccount();
   const author = props.author ?? personById(post.authorId);
+  const reference = postReference(post.text, location.origin);
   const attachments = postMedia(post);
   const first = attachments[0];
   const isVideo = first?.kind === "video" || !!post.video;
@@ -312,7 +314,8 @@ export default function PostCard(props: Props) {
           className={["post-text"].filter(Boolean).join(" ")}
           data-component="PostCard"
         >
-          <Highlight text={post.text} query={query} />
+          <Highlight text={reference?.text ?? post.text} query={query} />
+          {reference && <a className="post-reference" href={reference.url}>Open original</a>}
         </p>
         {pending ? (
           <div className="media-button post-media-pending" role="img" aria-label="Loading media" data-component="PostCard">
