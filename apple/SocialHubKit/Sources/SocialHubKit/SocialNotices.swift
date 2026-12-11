@@ -1,6 +1,6 @@
 // In-app notices for connection requests, accepted connections, new chat messages and your hidden
 // posts (moderation; docs/specs/posting.md "Strikes"): the
-// banner queue (at most 3, 5 s each) and the pending-requests summary and badge. Presentation
+// banner queue (5 s at the front for each banner) and the pending-requests summary and badge. Presentation
 // state only; what to announce is decided by the caller.
 //
 // Web counterparts: frontend/src/lib/notifications.ts, frontend/src/lib/social.ts,
@@ -40,6 +40,8 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
     /// (web real.ts resolves the same with `avatarSrc`); nil shows the person glyph.
     public var personId: String?
     public var groupPhoto: Data? = nil
+    /// The account-wide receipt to claim when this banner reaches the front of the stack.
+    public var acceptanceReceipt: String? = nil
 
     public init(id: String, kind: BannerKind, title: String, body: String? = nil, avatar: String = "", target: BannerTarget? = nil,
                 personId: String? = nil) {
@@ -80,21 +82,19 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
 }
 
 public struct BannerQueue: Equatable, Sendable {
-    /// At most this many banners show at once; older ones leave first.
-    public static let maxBanners = 3
     /// Visible time before a banner leaves by itself (paused while touched or hovered).
     public static let visibleSeconds: Double = 5
     /// Remaining time never drops below this after a pause.
     public static let minimumRemaining: Double = 1.2
 
     public private(set) var list: [InAppBanner] = []
-    public init(_ list: [InAppBanner] = []) { self.list = Array(list.suffix(Self.maxBanners)) }
+    public init(_ list: [InAppBanner] = []) { self.list = list }
 
     /// Adds a banner unless one with the same id shows; returns whether it was added.
     @discardableResult
     public mutating func push(_ banner: InAppBanner) -> Bool {
         guard !list.contains(where: { $0.id == banner.id }) else { return false }
-        list = Array((list + [banner]).suffix(Self.maxBanners))
+        list.append(banner)
         return true
     }
 

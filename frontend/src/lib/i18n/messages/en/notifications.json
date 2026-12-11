@@ -1,5 +1,6 @@
 {
   "a11yRegion": "Notifications",
+  "a11yStackCount": "{count, plural, one {# notification} other {# notifications}}",
   "a11yDismiss": "Dismiss notification",
   "a11yBannerOpen": "{kind}: {title}. Open",
   "a11yBannerOpenBody": "{kind}: {title}. {body}. Open",

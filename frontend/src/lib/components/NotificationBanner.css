@@ -4,12 +4,11 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 260;
-  display: grid;
-  gap: 8px;
   width: min(420px, calc(100% - 24px));
   pointer-events: none;
 }
 .notification-banner {
+  position: relative;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -23,6 +22,27 @@
   touch-action: pan-x pinch-zoom;
   user-select: none;
   transition: transform 160ms ease;
+}
+.notification-peek {
+  position: absolute;
+  inset: 0 8px -6px;
+  border-radius: 20px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.notification-peek[data-depth="2"] { inset: 0 16px -12px; }
+.notification-count {
+  flex: none;
+  min-width: 22px;
+  padding: 3px 4px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .notification-banner:focus-within {
   outline: 2px solid var(--accent);

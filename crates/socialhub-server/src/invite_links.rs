@@ -240,8 +240,8 @@ async fn redeem_contact_invite(
     crate::strikes::check_not_suspended(&s, &peer).await?;
     let connected = crate::social::connected(&mut tx, &actor.id, &owner).await?;
     sqlx::query(
-        "INSERT INTO connection_requests(id,sender_id,recipient_id,state,signed_request,via,intro)
-         VALUES($1,$2,$3,'accepted',$4,'contact',$5)",
+        "INSERT INTO connection_requests(id,sender_id,recipient_id,state,signed_request,via,intro,acceptance_notice_seen)
+         VALUES($1,$2,$3,'accepted',$4,'contact',$5,false)",
     )
     .bind(id)
     .bind(&actor.id)

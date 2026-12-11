@@ -400,8 +400,8 @@ async fn redeem(
     }
     crate::social::charge_request(&s, &actor, &ip).await?;
     crate::strikes::check_not_suspended(&s, &peer).await?;
-    sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,state,signed_request,via,intro,code_expires_at)
-                 VALUES($1,$2,$3,'accepted',$4,'qr',$5,$6)")
+    sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,state,signed_request,via,intro,code_expires_at,acceptance_notice_seen)
+                 VALUES($1,$2,$3,'accepted',$4,'qr',$5,$6,false)")
         .bind(id).bind(&actor.id).bind(&issuer).bind(input.request.value()).bind(&input.intro).bind(expiry)
         .execute(&mut *tx).await?;
     crate::social::activate_connection(&s, &mut tx, id, &actor.id, &issuer, false).await?;

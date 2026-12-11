@@ -5,7 +5,7 @@
  * polls it while the page is visible and turns changes into presentation state.
  */
 import { observable } from "./store";
-import { pushBanner } from "./notifications";
+import { clearBanners, pushBanner } from "./notifications";
 import { sectionHref } from "./navigation";
 import { panels } from "./panels";
 import { t } from "./i18n";
@@ -54,7 +54,6 @@ export const social = observable({
   messageChatNames: {} as Record<string, { personId: string; name: string }>,
   incoming: [] as PendingRequest[],
   outgoing: [] as PendingRequest[],
-  direct: [] as PendingRequest[],
   /** Account/device id → username received end-to-end encrypted from that person. */
   names: {} as Record<string, string>,
   /** Last seen sequence per chat, to notice new messages. */
@@ -63,12 +62,13 @@ export const social = observable({
 });
 
 export interface SocialSource {
-  requests(): Promise<{ incoming: PendingRequest[]; outgoing: PendingRequest[]; direct?: PendingRequest[] }>;
+  requests(): Promise<{ incoming: PendingRequest[]; outgoing: PendingRequest[] }>;
+  acceptanceNotices(): Promise<(PendingRequest & { automatic: boolean })[]>;
+  claimAcceptanceNotice(id: string): Promise<boolean>;
   names(): Promise<Record<string, string>>;
   chats(): Promise<{ id: string; sequence: number }[]>;
   /** Newest message of a chat (sender name, text, own?) for the banner. */
   latest(chatId: string): Promise<{ sender: string; text: string; own: boolean; avatar?: string } | null>;
-  connected(personId: string): boolean;
   /** Accounts only. */
   messageRequests?(): Promise<{ incoming: MessageRequest[]; outgoing: MessageRequest[] }>;
 }
@@ -95,7 +95,7 @@ export async function pollSocial() {
   try {
     const names = await source.names().catch(() => social.names);
     social.names = names;
-    const { incoming, outgoing, direct = [] } = await source.requests();
+    const { incoming, outgoing } = await source.requests();
     if (social.ready) {
       const known = new Set(social.incoming.map(({ id }) => id));
       for (const request of incoming) {
@@ -105,27 +105,20 @@ export async function pollSocial() {
             avatar: request.avatar, href: sectionHref("people", { preservePanel: false, query: { requests: "1" } }),
           });
       }
-      const seen = new Set(social.direct.map(({ id }) => id));
-      for (const connection of direct) {
-        if (!seen.has(connection.id)) pushBanner({
-          id: `connected-${connection.id}`, kind: "accepted", title: t("requests.bannerConnected", { name: connection.name }),
-          body: t("requests.bannerCanChat"), avatar: connection.avatar,
-          href: sectionHref("people", { preservePanel: false, query: { panel: `profile:${connection.personId}` } }),
-        });
-      }
-      const stillOutgoing = new Set(outgoing.map(({ id }) => id));
-      for (const request of social.outgoing) {
-        if (!stillOutgoing.has(request.id) && source.connected(request.personId))
-          pushBanner({
-            id: `accepted-${request.id}`, kind: "accepted", title: t("requests.bannerAccepted", { name: displayName(request.personId.replace(/^acct:/, ""), request.name) }),
-            body: t("requests.bannerCanChat"), avatar: request.avatar,
-            href: sectionHref("people", { preservePanel: false, query: { panel: `profile:${request.personId}` } }),
-          });
-      }
     }
     social.incoming = incoming;
     social.outgoing = outgoing;
-    social.direct = direct;
+    const claimAcceptance = source.claimAcceptanceNotice;
+    const acceptances = await source.acceptanceNotices().catch(() => []);
+    for (const connection of acceptances) {
+      pushBanner({
+        id: `accepted-${connection.id}`, kind: "accepted",
+        claim: () => claimAcceptance(connection.id),
+        title: t(connection.automatic ? "requests.bannerConnected" : "requests.bannerAccepted", { name: connection.name }),
+        body: t("requests.bannerCanChat"), avatar: connection.avatar,
+        href: sectionHref("people", { preservePanel: false, query: { panel: `profile:${connection.personId}` } }),
+      });
+    }
     const messages = await source.messageRequests?.().catch(() => null);
     if (messages) {
       // Message requests arrive quietly (owner, 6 Dec 2026): no banner, no push; they wait at
@@ -187,9 +180,9 @@ export function stopSocial(reset = true) {
   navigator.serviceWorker?.removeEventListener("message", onWorkerMessage);
   if (reset) {
     source = null;
+    clearBanners();
     social.incoming = [];
     social.outgoing = [];
-    social.direct = [];
     social.messageIncoming = [];
     social.messageOutgoing = [];
     social.messageChatNames = {};

@@ -839,8 +839,10 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 json!(rows)
             }
-            "connection_requests" => {
-                let data = self.authed(|c| c.get("/connections/requests"))?;
+            "connection_requests" | "connection_acceptance_notices" => {
+                let notices = op == "connection_acceptance_notices";
+                let path = if notices { "/connections/acceptance-notices" } else { "/connections/requests" };
+                let data = self.authed(|c| c.get(path))?;
                 let account_id = self.client.account["id"].clone();
                 let names = self.client.peer_names();
                 // A guest's card names the request by its private name (guests have no
@@ -850,7 +852,7 @@ impl<T: Transport + Clone> Session<T> {
                 // `{"rejected":true}`: the incoming requests this account silently rejected
                 // (Settings, to review or undo); otherwise the pending ones.
                 let scanned = args["scanned"] == true;
-                let wanted = if scanned { "accepted" } else if args["rejected"] == true { "rejected" } else { "pending" };
+                let wanted = if scanned || notices { "accepted" } else if args["rejected"] == true { "rejected" } else { "pending" };
                 for row in data["requests"].as_array().context("invalid_requests")? {
                     if row["state"] != wanted {
                         continue;
@@ -888,6 +890,11 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.client.persist()?;
                 json!(requests)
+            }
+            "connection_acceptance_notice_claim" => {
+                let path = format!("/connections/{}/acceptance-notice/seen", arg(args, "id")?);
+                let receipt = self.authed(|c| c.post_json(&path, json!({})))?;
+                receipt["claimed"].clone()
             }
             "connection_decline" => self.authed(|c| c.decline_connection(arg(args, "id")?))?,
             // Invite links and silent rejects (docs/specs/invite-links.md).

@@ -3022,6 +3022,7 @@ export interface MessageParams {
   "notifications.a11yDismiss": undefined;
   "notifications.a11yRegion": undefined;
   "notifications.a11yRequestsBadge": { "count": number };
+  "notifications.a11yStackCount": { "count": number };
   "notifications.allowNotifications": undefined;
   "notifications.askBannerLabel": undefined;
   "notifications.askBannerText": undefined;

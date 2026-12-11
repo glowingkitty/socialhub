@@ -53287,6 +53287,48 @@
         }
       }
     },
+    "notifications.a11yStackCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld notification"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld notifications"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Benachrichtigung"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Benachrichtigungen"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Accessible label for the small count of all queued in-app banners"
+    },
     "notifications.allowNotifications": {
       "extractionState": "manual",
       "localizations": {

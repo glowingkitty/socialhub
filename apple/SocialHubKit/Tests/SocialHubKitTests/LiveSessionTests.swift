@@ -34,6 +34,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var signedIn = false
     var anonymous = true
     var requests: [JSONValue] = []
+    var acceptanceNotices: [JSONValue] = []
     /// Incoming requests rejected silently (`connection_requests {rejected: true}`).
     var rejectedRequests: [JSONValue] = []
     /// Profile links (docs/specs/profile-links.md): the link version; the email setting and
@@ -175,6 +176,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 if let mutuals { result["mutuals"] = .object(mutuals) }
                 if let privateNames { result["private_names"] = .object(privateNames) }
                 return .object(result)
+            case "connection_acceptance_notices": return .array(acceptanceNotices)
+            case "connection_acceptance_notice_claim":
+                guard let index = acceptanceNotices.firstIndex(where: { $0["id"] == args["id"] }) else { return .bool(false) }
+                acceptanceNotices.remove(at: index)
+                return .bool(true)
             case "connection_requests": return .array(args["rejected"].bool == true ? rejectedRequests : requests)
             case "profile_link":
                 if args["reset"].bool == true { inviteVersion += 1 }
@@ -769,8 +775,9 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertEqual(shown.last?.body, "Tap to see the request in People")
         XCTAssertEqual(shown.last?.target, .requests)
 
-        // The outgoing request was accepted: it leaves the list and the person is connected.
+        // The shared core delivers the receipt-backed notice for an accepted request.
         bridge.requests.removeFirst()
+        bridge.acceptanceNotices = [["id": "out1", "direction": "outgoing", "peer": ["id": "p2", "username": "river_jo"]]]
         bridge.connections = [["peer": ["id": "p2", "username": "river_jo", "card_name": .null], "close": false]]
         await session.poll()
         XCTAssertEqual(shown.last?.id, "accepted-out1")
@@ -798,7 +805,20 @@ final class LiveSessionTests: XCTestCase {
         await session.poll()
         XCTAssertEqual(shown.count, count, "no banner for the chat on screen")
         XCTAssertEqual(session.chat("c1")?.messages.last?.text, "Open", "the open chat shows the new message")
-        XCTAssertEqual(session.banners.list.count, min(BannerQueue.maxBanners, count))
+        XCTAssertEqual(session.banners.list.count, count)
+    }
+
+    func testFirstPollDisplaysOnlyNewAcceptanceNoticesFromCore() async throws {
+        let session = try await onlineGuest()
+        bridge.acceptanceNotices = [["id": "qr1", "direction": "incoming", "peer": ["id": "p2", "username": "river_jo"]]]
+        await session.poll()
+        XCTAssertEqual(session.banners.list.map(\.title), ["river_jo connected with you"])
+        XCTAssertEqual(session.banners.list.first?.acceptanceReceipt, "qr1")
+        let claimed = try await session.claimAcceptanceNotice("qr1")
+        XCTAssertTrue(claimed)
+        session.dismissBanner("accepted-qr1")
+        await session.poll()
+        XCTAssertTrue(session.banners.list.isEmpty)
     }
 
     func testFirstMessageOfANewlySeenChatRaisesABanner() async throws {

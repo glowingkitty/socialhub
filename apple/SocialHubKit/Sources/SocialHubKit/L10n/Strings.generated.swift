@@ -6043,6 +6043,8 @@ extension L10n {
         public static var a11yRegion: String { L10n.string("notifications.a11yRegion", "Notifications") }
         /// {count, plural, one {# connection request} other {# connection requests}}
         public static func a11yRequestsBadge(count: Int) -> String { L10n.plural("notifications.a11yRequestsBadge", count: count, english: L10n.Forms(one: "%1$lld connection request", other: "%1$lld connection requests"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# notification} other {# notifications}}
+        public static func a11yStackCount(count: Int) -> String { L10n.plural("notifications.a11yStackCount", count: count, english: L10n.Forms(one: "%1$lld notification", other: "%1$lld notifications"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Allow notifications
         public static var allowNotifications: String { L10n.string("notifications.allowNotifications", "Allow notifications") }
         /// Notifications are off

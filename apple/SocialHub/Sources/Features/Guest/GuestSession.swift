@@ -138,7 +138,6 @@ final class GuestSession {
                 PendingRequest(id: "r3", personId: "acct:a3", name: "sam"),
             ]
         }
-        live?.onBanner = { banner in Self.announce(banner) }
     }
 
     // MARK: Local profile gate
@@ -240,14 +239,13 @@ final class GuestSession {
         fixtureRequests.append(request)
     }
 
-    /// Shows a banner once and announces it politely to VoiceOver.
+    /// Adds a banner to the stack.
     func push(_ banner: InAppBanner) {
         if let live {
             live.showBanner(banner)
             return
         }
-        guard fixtureBanners.push(banner) else { return }
-        Self.announce(banner)
+        fixtureBanners.push(banner)
     }
 
     static func announce(_ banner: InAppBanner) {

@@ -853,6 +853,8 @@ STATES.push(
     click: ".header-right .share", measure: [".qr-card", ".invite-pill", ".invite-reset", ".portrait-wrap", 'h1[data-component="ShareProfile"]', ".pending-circle-button"] },
   { id: "guest-banner", path: "/dev/preview/NotificationBanner", query: { chrome: "0", variant: "request" },
     devices: guestSocialDevices, explicit: true, measure: [".notification-stack", ".notification-banner", ".notification-text", ".notification-close"] },
+  { id: "guest-banner-stack", path: "/dev/preview/NotificationBanner", query: { chrome: "0", variant: "stack" },
+    devices: guestSocialDevices, explicit: true, measure: [".notification-banner", ".notification-peek", ".notification-count"] },
   { id: "legal-terms", path: "/legal/terms", devices: guestSocialDevices, explicit: true,
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
 );
