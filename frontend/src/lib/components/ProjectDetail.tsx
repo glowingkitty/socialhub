@@ -33,6 +33,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   const [viewing, setViewing] = useState<{ post: Post; index: number } | null>(null);
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [loadingUpdates, setLoadingUpdates] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const project = demo.projects.find(({ id }) => id === projectId) ?? itemProjects.get(projectId);
   // Real build: a project page opened from a link or after a reload isn't in this session's
@@ -116,6 +117,13 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
               ))}
             </ul>
           </section>}
+          {backend().posts.hasOlder?.() && <button className="button outline" type="button" disabled={loadingUpdates}
+            onClick={async () => {
+              setLoadingUpdates(true);
+              try { await backend().posts.loadOlder?.(); }
+              catch { notify("Couldn’t load older posts. Try again."); }
+              finally { setLoadingUpdates(false); }
+            }}>{loadingUpdates ? "Loading older posts…" : "Look for older updates"}</button>}
           {viewing && <PostMediaViewer post={viewing.post} initialAttachment={viewing.index}
             onAuthor={(id) => { setViewing(null); onOpen("profile", id); }} onClose={() => setViewing(null)} />}
           {media.length > 1 ? (

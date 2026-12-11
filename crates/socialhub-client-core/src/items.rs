@@ -53,7 +53,7 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
                 if let Some(raw) = tag.strip_prefix("custom:") {
                     crate::interests::normalize_tag(raw).as_deref() == Some(raw)
                 } else {
-                    crate::interests::valid_id(tag)
+                    !tag.is_empty() && tag.len() <= 40
                 },
                 "invalid_interest"
             );
