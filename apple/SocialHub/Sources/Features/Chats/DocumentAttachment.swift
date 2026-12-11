@@ -1,4 +1,5 @@
 // Web counterparts: frontend/src/lib/document-preview.ts and components/ChatPdfViewer.tsx.
+import CoreText
 import ImageIO
 import PDFKit
 import QuickLookThumbnailing
@@ -9,8 +10,8 @@ import UniformTypeIdentifiers
 enum DocumentAttachment {
     static func prepare(_ item: ChatFileUpload) async -> ChatFileUpload {
         let suffix = (item.filename as NSString).pathExtension.lowercased()
-        guard ["pdf", "docx", "xlsx", "csv", "pptx"].contains(suffix),
-              item.data.count <= 20 * 1024 * 1024 else { return item }
+        guard ["pdf", "docx", "xlsx", "csv", "tsv", "txt", "md", "markdown", "pptx"].contains(suffix),
+              item.data.count <= ChatFilesLogic.maxDocumentBytes else { return item }
         var result = item
         let pdf = suffix == "pdf" ? PDFDocument(data: item.data) : nil
         if let pdf, !pdf.isLocked, pdf.pageCount > 0 { result.pages = pdf.pageCount }
@@ -23,6 +24,45 @@ enum DocumentAttachment {
         #endif
         if let image = quickThumbnail ?? pdfThumbnail { result.thumbnail = encode(image, type: .jpeg) }
         return result
+    }
+
+    static func readPostDocument(at url: URL) async throws -> Data {
+        try await Task.detached {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= ChatFilesLogic.maxDocumentBytes else { throw ChatFilesLogic.FileError.documentTooLarge }
+            guard size > 0 else { throw ChatFilesLogic.FileError.empty(name: url.lastPathComponent) }
+            return try Data(contentsOf: url)
+        }.value
+    }
+
+    static func preparePost(_ data: Data, filename: String, id: String, files: PostDraftFiles) async throws -> PreparedPostMedia {
+        guard data.count <= ChatFilesLogic.maxDocumentBytes else { throw ChatFilesLogic.FileError.documentTooLarge }
+        let name = ChatFilesLogic.cleanName(filename)
+        guard !data.isEmpty else { throw ChatFilesLogic.FileError.empty(name: name) }
+        let type = UTType(filenameExtension: (name as NSString).pathExtension)?.preferredMIMEType ?? ChatFilesLogic.mime(name)
+        let attachment = await prepare(ChatFileUpload(kind: .file, data: data, filename: name, mime: type))
+        guard let preview = attachment.thumbnail ?? fallbackJPEG(name) else { throw PostMediaError.unreadableImage }
+        var media = try PostMediaProcessing.photo(preview, id: id, files: files)
+        media.document = PostDocument(filename: name, size: data.count, mime: type)
+        try files.write(data, media, .document)
+        return media
+    }
+
+    private static func fallbackJPEG(_ name: String) -> Data? {
+        guard let context = CGContext(data: nil, width: 480, height: 360, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.setFillColor(red: 0.96, green: 0.95, blue: 0.93, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 480, height: 360))
+        context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        context.fill(CGRect(x: 40, y: 35, width: 400, height: 290))
+        let font = CTFontCreateWithName("Helvetica" as CFString, 21, nil)
+        let label = NSAttributedString(string: String(name.prefix(27)), attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+        context.textPosition = CGPoint(x: 64, y: 170)
+        CTLineDraw(CTLineCreateWithAttributedString(label), context)
+        return context.makeImage().flatMap { encode($0, type: .jpeg) }
     }
 
     static func rasterSVG(_ data: Data) async throws -> Data {

@@ -45,6 +45,22 @@ public struct ChatFileUpload: Sendable, Equatable {
 public enum ChatFilesLogic {
     /// Largest file or voice message (server `limits.chat_file_bytes`, core `MAX_CHAT_FILE`).
     public static let maxBytes = 100 * 1024 * 1024
+    public static let maxDocumentBytes = 10 * 1024 * 1024
+    private static let documents: Set<String> = [
+        "pdf", "doc", "docx", "docm", "dot", "dotx", "dotm", "xls", "xlsx", "xlsm", "xlsb", "xlt", "xltx", "xltm",
+        "ppt", "pptx", "pptm", "pps", "ppsx", "ppsm", "pot", "potx", "potm", "csv", "tsv",
+        "txt", "md", "markdown", "rtf", "odt", "ods", "odp", "pages", "numbers", "key"
+    ]
+
+    public static func isDocument(_ name: String, mime: String = "") -> Bool {
+        documents.contains(ext(name)) || ["application/pdf", "application/rtf", "application/msword",
+            "text/csv", "text/plain", "text/markdown", "text/tab-separated-values"].contains(mime.lowercased())
+            || ["application/vnd.openxmlformats", "application/vnd.oasis.opendocument", "application/vnd.ms-excel",
+                "application/vnd.ms-word", "application/vnd.ms-powerpoint", "application/vnd.apple."].contains {
+                mime.lowercased().hasPrefix($0)
+            }
+    }
+
     public static let waveformBars = 64
     /// Soft limit: at 5:00 the recording stops by itself and stays ready to send (web MAX_VOICE_SECONDS).
     public static let maxVoiceSeconds = 5.0 * 60
@@ -56,20 +72,26 @@ public enum ChatFilesLogic {
 
     public enum FileError: LocalizedError, Equatable {
         case tooLarge(name: String, bytes: Int)
+        case documentTooLarge
         case empty(name: String)
         public var errorDescription: String? {
             switch self {
+            case .documentTooLarge: return "Documents can be up to 10 MB."
             case let .tooLarge(name, bytes): return "“\(name)” is \(ChatFilesLogic.format(bytes)). Files can be up to 100 MB."
             case let .empty(name): return "“\(name)” is empty."
             }
         }
     }
     public static func check(_ item: ChatFileUpload) throws {
+        if item.kind == .file && item.data.count > maxDocumentBytes && isDocument(item.filename, mime: item.mime) {
+            throw FileError.documentTooLarge
+        }
         if item.data.count > maxBytes { throw FileError.tooLarge(name: item.filename, bytes: item.data.count) }
         if item.data.isEmpty { throw FileError.empty(name: item.filename) }
     }
     /// The same check before reading a chosen file into memory.
     public static func check(name: String, bytes: Int) throws {
+        if bytes > maxDocumentBytes && isDocument(name) { throw FileError.documentTooLarge }
         if bytes > maxBytes { throw FileError.tooLarge(name: name, bytes: bytes) }
         if bytes <= 0 { throw FileError.empty(name: name) }
     }

@@ -10,7 +10,14 @@ export type StoredPostMedia = Omit<PreparedPostMedia, "file" | "thumbnail" | "fe
   document?: { filename: string; file: StoredBlob };
 };
 
-const bytes = async (blob: Blob) => ({ bytes: await blob.arrayBuffer(), type: blob.type });
+const packed = new WeakMap<Blob, Promise<{ bytes: ArrayBuffer; type: string }>>();
+function bytes(blob: Blob) {
+  const prior = packed.get(blob);
+  if (prior) return prior;
+  const result = blob.arrayBuffer().then((bytes) => ({ bytes, type: blob.type }));
+  packed.set(blob, result);
+  return result;
+}
 const blob = (source: StoredBlob) => source instanceof Blob ? source : new Blob([source.bytes], { type: source.type });
 
 /** Some WebKit storage contexts reject Blobs in IndexedDB. Store their bytes without changing their type. */

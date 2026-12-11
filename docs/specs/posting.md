@@ -141,6 +141,20 @@ everyone who already had their key (a removed person may have kept old keys and 
   cover downloads of close-post previews by every recipient, and anonymous likes.
 - Report metadata (who reported what, when) and the content of reported posts.
 
+## Documents in posts
+
+A document may be attached to a public or private post and may be up to 10 MiB. The sender
+renders a JPEG preview or a fallback image with the filename. The post displays that image.
+Download document retrieves the stripped original separately as an attachment. The filename
+comes from the attachment picker, without copying embedded title or author metadata.
+
+Private post media manifests remain encrypted with the audience. Public posts accept PDF,
+macro-free DOCX/XLSX/PPTX, and UTF-8 text, Markdown, CSV or TSV. The server verifies the
+document format from its bytes before publication, including Office package types, and checks
+the preview and filename through the public post moderation path. These checks cover what
+appears in SocialHub, including the preview, and do not read every page of the original file.
+The public document response uses attachment disposition and disables MIME sniffing.
+
 ## Server API
 
 | Route | Purpose |

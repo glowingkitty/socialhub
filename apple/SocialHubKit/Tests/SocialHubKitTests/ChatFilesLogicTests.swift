@@ -175,4 +175,14 @@ extension LiveSessionTests {
         XCTAssertNil(ChatList.lastVoiceIndex(chat))
         XCTAssertEqual(ChatList.preview(chat, transcript: { _, _ in "never" }), "See you")
     }
+
+    func testDocumentLimitAndPublicFormatPolicy() throws {
+        let max = ChatFilesLogic.maxDocumentBytes
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "plan.pdf", bytes: max))
+        XCTAssertThrowsError(try ChatFilesLogic.check(name: "plan.pdf", bytes: max + 1))
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "backup.zip", bytes: max + 1))
+        XCTAssertTrue(PostDocument(filename: "schedule.xlsx", size: 12, mime: "").allowsPublic)
+        XCTAssertFalse(PostDocument(filename: "schedule.xlsm", size: 12, mime: "").allowsPublic)
+    }
+
 }

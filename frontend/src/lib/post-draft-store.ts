@@ -45,8 +45,9 @@ const KEY = "current";
 export const POST_DRAFT_DISCARDED = "socialhub:post-draft-discarded";
 let pending: Promise<unknown> = Promise.resolve();
 
-function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>, prepare?: () => Promise<void>): Promise<T> {
   const result = pending.then(async () => {
+    await prepare?.();
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, 1);
       request.onupgradeneeded = () => request.result.createObjectStore(STORE);
@@ -78,12 +79,11 @@ export async function loadPostDraft(): Promise<StoredPostDraft | null> {
 }
 
 export function savePostDraft(draft: Omit<StoredPostDraft, "savedAt">) {
-  return transact("readwrite", (store) => store.put({ ...draft, savedAt: new Date().toISOString() }, KEY))
-    .catch(async (error) => {
-      if (!draft.media.some((item) => item.document) || (error instanceof DOMException && error.name === "QuotaExceededError")) return;
-      const media = await Promise.all(draft.media.map(packPostMedia));
-      await transact("readwrite", (store) => store.put({ ...draft, media, savedAt: new Date().toISOString() }, KEY));
-    }).catch(() => {});
+  let media: StoredPostMedia[] = draft.media;
+  const prepare = draft.media.some((item) => item.document)
+    ? async () => { media = await Promise.all(draft.media.map(packPostMedia)); }
+    : undefined;
+  return transact("readwrite", (store) => store.put({ ...draft, media, savedAt: new Date().toISOString() }, KEY), prepare).catch(() => {});
 }
 
 export function clearPostDraft() {

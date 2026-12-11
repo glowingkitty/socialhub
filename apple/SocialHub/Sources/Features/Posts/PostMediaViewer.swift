@@ -786,6 +786,21 @@ struct PostMediaViewer: View {
                 if !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     caption(item, height: height)
                 }
+                if let document = local?.document {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(document.filename).font(.lexend(14, .semibold)).lineLimit(1).truncationMode(.middle)
+                            Text(ChatFilesLogic.format(document.size)).font(.lexend(12))
+                        }
+                        Spacer(minLength: 0)
+                        Button("Download document") {
+                            let position = attachmentIndex
+                            Task { await model.downloadPostDocument(item, position: position, document: document) }
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityIdentifier("post-download-document")
+                    }
+                }
                 authorRow(item)
             }
         }
@@ -914,7 +929,7 @@ struct PostMediaViewer: View {
                     .accessibilityIdentifier("media-draft-status")
             }
             Spacer(minLength: 0)
-            if let item, item.kind == .image, let onEdit = draft.onEdit {
+            if let item, item.kind == .image, item.document == nil, let onEdit = draft.onEdit {
                 Button { onEdit(item.id) } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "pencil").font(.system(size: 15, weight: .semibold))

@@ -23,6 +23,24 @@ import Observation
 
 /// One attachment as prepared on this device. Its files live in a `PostDraftFiles` folder
 /// (Codable, so an unfinished draft can be restored after the app was closed).
+public struct PostDocument: Codable, Hashable, Sendable {
+    public var filename: String
+    public var size: Int
+    public var mime: String
+
+    public init(filename: String, size: Int, mime: String) {
+        self.filename = filename
+        self.size = size
+        self.mime = mime
+    }
+
+    public static let publicError = "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files."
+
+    public var allowsPublic: Bool {
+        ["pdf", "docx", "xlsx", "pptx", "csv", "tsv", "txt", "md", "markdown"].contains((filename as NSString).pathExtension.lowercased())
+    }
+}
+
 public struct PreparedPostMedia: Codable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable { case image, video }
 
@@ -35,6 +53,7 @@ public struct PreparedPostMedia: Codable, Hashable, Identifiable, Sendable {
     public var height: Int
     public var duration: Double?
     public var drawing: DrawingVectors?
+    public var document: PostDocument? = nil
     /// Videos: the poster frame at full size.
     public var hasPoster: Bool
     /// Videos: still frames (JPEG) for the public check.
@@ -55,7 +74,7 @@ public struct PreparedPostMedia: Codable, Hashable, Identifiable, Sendable {
 
 /// One file of a prepared attachment.
 public enum PreparedPart: Hashable, Sendable {
-    case full, thumb, feed, poster
+    case full, thumb, feed, poster, document
     case keyframe(Int)
 }
 
@@ -74,6 +93,7 @@ public struct PostDraftFiles: Sendable, Equatable {
         case .thumb: return folder.appendingPathComponent("thumb.jpg")
         case .feed: return folder.appendingPathComponent("feed.jpg")
         case .poster: return folder.appendingPathComponent("poster.jpg")
+        case .document: return folder.appendingPathComponent("document")
         case .keyframe(let index): return folder.appendingPathComponent("key-\(index).jpg")
         }
     }
@@ -105,6 +125,7 @@ public struct PostDraftFiles: Sendable, Equatable {
     public func complete(_ media: PreparedPostMedia) -> Bool {
         var parts: [PreparedPart] = [.full, .thumb, .feed]
         if media.hasPoster { parts.append(.poster) }
+        if media.document != nil { parts.append(.document) }
         parts += (0..<media.keyframes).map(PreparedPart.keyframe)
         return parts.allSatisfy { exists(media, $0) }
     }
@@ -244,6 +265,10 @@ public final class PostUploadQueue {
                 let args: JSONValue = ["handle": .string(handle)]
                 _ = try await core("media_preview", args, try await read(item, .thumb))
                 if files.exists(item, .feed) { _ = try await core("media_feed", args, try await read(item, .feed)) }
+                if let document = item.document {
+                    _ = try await core("media_document", ["handle": .string(handle), "filename": .string(document.filename)],
+                                       try await read(item, .document))
+                }
                 if item.hasPoster { _ = try await core("media_poster", args, try await read(item, .poster)) }
                 for index in 0..<(chat == nil ? min(item.keyframes, PostMediaLimits.maxKeyframes) : 0) {
                     _ = try await core("media_keyframe", args, try await read(item, .keyframe(index)))

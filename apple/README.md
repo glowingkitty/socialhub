@@ -205,6 +205,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Public and private post documents. `PostComposerUITests.testDocumentPostShowsPreviewAndDownload`
+  covers selecting the synthetic PDF, publishing it, and reaching its preview and download.
+  `ChatFilesLogicTests.testDocumentLimitAndPublicFormatPolicy` covers the 10 MiB limit and
+  destination format policy. The corresponding web state is `post-document-viewer`.
+
+
 - **Combined People and map layers (11 December).** `PeopleTests` checks private ordering, one card per
   met contact, current-city eligibility, and layer migration. The iPhone/iPad and Mac collection UI
   tests name the combined grid, full map, and current-city-off states to match the web references.
@@ -3477,9 +3483,10 @@ UI cases are listed under "Written but unrun".
 - Compare named native screenshots to the web reference on iPhone and iPad simulators. Check
   in particular Quick Look's DOCX/XLSX thumbnail coverage and document text layout against the
   browser's bounded text/cell snapshot. The App Store/TestFlight batch builds iOS and macOS.
-- The post attachment pipeline supports rasterized SVG alongside existing photos and videos.
-  PDF and Office attachments in posts need an audience policy and a moderation design before
-  using the post delivery path.
+- Post documents use the same preview-only presentation and explicit download for public and
+  private audiences. Capture the native `post-document-viewer` state and compare it with the
+  web reference. The system file chooser and save picker are allowed platform differences.
+  Apple Quick Look and web text/cell snapshots can differ in layout.
 
 
 - User-testing fixes. Compared the web references for People density, profile safety, contact crop
