@@ -7,7 +7,7 @@
 //
 // Web counterparts: frontend/tests/flows/widening-circles.spec.ts, frontend/tests/flows/bars-top.spec.ts,
 // frontend/src/lib/components/ProfileHeader.tsx, frontend/src/lib/components/PrivateMessengers.tsx,
-// frontend/src/lib/mutual.ts, frontend/src/lib/scroll-idle.ts
+// frontend/src/lib/mutual.ts, frontend/src/lib/components/ViewControls.tsx
 //
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest

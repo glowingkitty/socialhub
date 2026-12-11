@@ -34,6 +34,7 @@ struct ImageCropUpload: ViewModifier {
 
     @State private var picked: PhotosPickerItem?
     @State private var showingCrop = false
+    @State private var offeredTestPhoto = false
     @State private var source: Data?
     @State private var preview: String?
     @State private var point = CropPoint.center
@@ -42,10 +43,16 @@ struct ImageCropUpload: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .overlay {
+                if picked != nil {
+                    ProgressView("Preparing photo…")
+                        .padding(16)
+                        .background(theme.surface, in: RoundedRectangle(cornerRadius: 16))
+                }
+            }
             .photosPicker(isPresented: $choosing, selection: $picked, matching: .images)
             .task(id: picked) {
                 guard let picked else { return }
-                showingCrop = true
                 do {
                     guard let data = try await picked.loadTransferable(type: Data.self) else {
                         throw ProfilePhotoError.unreadable
@@ -58,9 +65,11 @@ struct ImageCropUpload: ViewModifier {
                     self.error = "Couldn’t open this picture. Choose another one."
                 }
                 self.picked = nil
+                showingCrop = true
             }
             .task {
-                if testPhoto, let data = ContactPhotoImaging.testJPEG() {
+                if testPhoto, !offeredTestPhoto, let data = ContactPhotoImaging.testJPEG() {
+                    offeredTestPhoto = true
                     showingCrop = true
                     do { try prepare(data) }
                     catch { self.error = "Couldn’t open this picture. Choose another one." }
