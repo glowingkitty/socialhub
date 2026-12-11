@@ -4080,4 +4080,3 @@ re-check interval and foreground threshold (web: window focus). Allowed differen
 web's fill is an SVG pulse with a spinner arc, Apple's the theme's strong surface breathing with a
 system `ProgressView` (platform convention), "app becomes active" instead of window focus.
 Remaining difference: the Watch shows no own background (it has no profile header).
-
