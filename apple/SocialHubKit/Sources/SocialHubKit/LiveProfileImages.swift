@@ -114,6 +114,11 @@ extension LiveSession: ProfileImageBackend {
         await refreshVerification()
     }
 
+    public func profileThumbnailKey(_ person: LivePerson) -> String? {
+        guard let entry = peerImages[person.coreId], entry.path == person.picture, entry.kind != nil else { return nil }
+        return entry.key
+    }
+
     /// Starts a people refresh (or queues one after the running refresh).
     func refreshPeerImagesLater() {
         guard online else { return }

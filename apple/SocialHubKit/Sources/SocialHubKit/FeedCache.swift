@@ -50,9 +50,11 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
     /// Decrypted card media: key `FeedSnapshot.mediaKey(id, index, part)`.
     public var media: [String: Data]
     public var people: [ChatListSnapshot.CachedPerson]
+    public var avatarKeys: [String: String]?
 
     public init(account: String, savedAt: Date, posts: [Post], events: [EventItem], spaces: [SpaceItem],
-                mediaItems: [String: [LivePostMedia]], media: [String: Data], people: [ChatListSnapshot.CachedPerson]) {
+                mediaItems: [String: [LivePostMedia]], media: [String: Data], people: [ChatListSnapshot.CachedPerson],
+                avatarKeys: [String: String]? = nil) {
         v = Self.version
         self.account = account
         self.savedAt = savedAt
@@ -62,6 +64,7 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
         self.mediaItems = mediaItems
         self.media = media
         self.people = people
+        self.avatarKeys = avatarKeys
     }
 
     public static func mediaKey(_ id: String, _ index: Int, _ part: PostMediaPart) -> String { "\(id)/\(index)/\(part.rawValue)" }
@@ -71,6 +74,7 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
     public static func make(account: String, now: Date = Date(), posts: [Post], events: [EventItem], spaces: [SpaceItem],
                             mediaItems: [String: [LivePostMedia]], people: [LivePerson],
                             picture: (_ person: LivePerson) -> Data? = { _ in nil },
+                            pictureKey: (_ person: LivePerson) -> String? = { _ in nil },
                             media: (_ id: String, _ index: Int, _ part: PostMediaPart) -> Data?) -> FeedSnapshot {
         let posts = Array(posts.filter { $0.live == true }.prefix(postLimit))
         let events = Array(events.prefix(eventLimit))
@@ -91,14 +95,16 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
             }
         }
         let authors = Set(posts.map(\.authorId))
+        var avatarKeys: [String: String] = [:]
         let cached = people.filter { authors.contains($0.id) }.map { person in
             let bytes = picture(person).flatMap { $0.count <= avatarLimit ? $0 : nil }
+            if bytes != nil { avatarKeys[person.coreId] = pictureKey(person) }
             return ChatListSnapshot.CachedPerson(id: person.id, coreId: person.coreId, username: person.username,
                                                 cardName: person.cardName, name: person.name, connected: person.connected,
                                                 closeFriend: person.closeFriend, picture: bytes, pictureAi: bytes != nil && person.pictureAi)
         }
         return FeedSnapshot(account: account, savedAt: now, posts: posts, events: events, spaces: spaces,
-                            mediaItems: items, media: bytes, people: cached)
+                            mediaItems: items, media: bytes, people: cached, avatarKeys: avatarKeys.isEmpty ? nil : avatarKeys)
     }
 
     public func encoded() throws -> Data {
@@ -130,8 +136,11 @@ extension LiveSession {
                 if let bytes = person.picture, bytes.count <= FeedSnapshot.avatarLimit,
                    peerImages[person.coreId] == nil, existing.map({ people[$0].picture == nil }) ?? true {
                     path = profileImageStore.add(bytes, name: "feed-\(person.coreId)")
-                    peerImages[person.coreId] = PeerProfileImage(key: "cached", path: path, ai: person.pictureAi,
-                                                                 at: snapshot.savedAt, kind: nil)
+                    let revision = snapshot.avatarKeys?[person.coreId]
+                    let parts = revision?.split(separator: ":", maxSplits: 1) ?? []
+                    let kind = parts.count == 2 ? ProfileImageKind(rawValue: String(parts[0])) : nil
+                    peerImages[person.coreId] = PeerProfileImage(key: kind == nil ? "cached" : revision ?? "cached",
+                                                                 path: path, ai: person.pictureAi, at: snapshot.savedAt, kind: kind)
                 }
                 if let existing {
                     if let path {
