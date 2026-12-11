@@ -105,7 +105,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
           <InterestChips items={(project.interests ?? []).map((key) => ({ key, private: false }))} mine={ownMatchKeys(demo.me)} />
           {!!gallery.length && <section className="project-related" aria-label="Project updates">
             <h2>Project updates</h2>
-            <ul className="project-media" aria-label="Photos and videos from posts">
+            <ul className="project-updates-grid" aria-label="Photos and videos from posts">
               {gallery.map(({ post, index, image, video }) => (
                 <li key={`${post.id}:${index}`}>
                   <button type="button" className="project-update-media" aria-label={video ? "Open project update video" : "Open project update photo"}
@@ -193,7 +193,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             {posts.map(({ post, author }) => (
               <button key={post.id} className="project-post" onClick={() => onOpen("post", post.id)}>
                 <strong>{author.name}</strong>
-                <span>{post.text}</span>
+                <span>{postGatherings(post.text).text}</span>
               </button>
             ))}
             {!posts.length && <p>No related posts to show yet.</p>}

@@ -1,3 +1,4 @@
+import { postGatherings } from "#lib/post-gatherings";
 import { postCreatedAt } from "#lib/post-time";
 import { reducedMotion } from "#lib/motion";
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -431,10 +432,11 @@ export default function PostsOverview({
  * height replaces it.
  */
 function PostEstimate({ post, width = 362 }: { post: Post; width?: number }) {
-  const first = postMedia(post)[0];
+  const attachments = postMedia(post);
+  const first = attachments[0];
   // About 9px per character at the card text size, 38px of text padding.
   const perLine = Math.max(16, Math.floor((width - 38) / 9));
-  const lines = post.text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
+  const lines = postGatherings(post.text).text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
   // Wide cards (desktop) have a taller header, more text padding and a taller footer (measured).
   const wide = width > 600;
   const lineHeight = wide ? 22.4 : 20;
@@ -444,7 +446,7 @@ function PostEstimate({ post, width = 362 }: { post: Post; width?: number }) {
     <div className="post-estimate" aria-hidden="true" data-component="PostsOverview"
       style={{ paddingTop: (wide ? 91 : 78) + lines * lineHeight, paddingBottom: (postHasAi(post) ? 30 : 0) + (wide ? 56 : 50) }}>
       {media ? <div className={`post-estimate-media${portrait ? " portrait" : ""}`}
-        style={first ? { aspectRatio: `${first.width} / ${first.height}` } : undefined} /> : null}
+        style={attachments.length > 1 ? { aspectRatio: `2 / ${Math.ceil(attachments.length / 2)}` } : first ? { aspectRatio: `${first.width} / ${first.height}` } : undefined} /> : null}
     </div>
   );
 }

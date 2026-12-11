@@ -1,3 +1,4 @@
+import { postGatherings } from "#lib/post-gatherings";
 import DummyLabel from "./DummyLabel";
 import AudienceIcon from "./AudienceIcon";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
@@ -204,7 +205,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   const clip = attachment?.kind === "video" ? attachment.source || undefined : post.video && !videoOff(post.video) ? post.video : undefined;
   // The full photo or the video loads only now; the feed size stays underneath until it is ready.
   useEffect(() => { if (attachment && !draft) void loadFullMedia(post.id); }, [post.id, attachment, draft]);
-  const caption = post.text.trim();
+  const caption = postGatherings(post.text).text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
   const [panel, setPanel] = useState<"comments" | "share" | null>(null);
