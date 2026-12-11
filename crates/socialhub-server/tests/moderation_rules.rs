@@ -617,3 +617,106 @@ fn paid_partnership_labels_and_the_promotion_nudge() {
         0
     );
 }
+
+#[test]
+fn post_edit_window_closes_after_twelve_hours_or_engagement() {
+    let s = system();
+    let (mut alice, mut bob, mut carol, mut dave) = circle(&s);
+    let expired = id(&alice.post("Let's get tea.", "met", None).unwrap());
+    s.sql(&format!(
+        "UPDATE posts SET created_at=now()-interval '12 hours' WHERE id='{expired}'"
+    ));
+    fail(
+        alice.edit_post(&expired, &json!({"text":"Let's get tea!"})),
+        "post_edit_window_expired",
+    );
+
+    let discussed = id(&alice.post("Tea for all?", "met", None).unwrap());
+    let first = id(&bob.post("Yes", "met", Some(&discussed)).unwrap());
+    carol.post("Yes", "met", Some(&discussed)).unwrap();
+    assert_eq!(
+        alice
+            .edit_post(&discussed, &json!({"text":"Tea for everybody?"}))
+            .unwrap()["applied"],
+        true,
+    );
+    dave.post("Yes", "met", Some(&first)).unwrap();
+    bob.delete_comment(&discussed, &first).unwrap();
+    fail(
+        alice.edit_post(&discussed, &json!({"text":"Tea for everyone?"})),
+        "post_edit_engagement_locked",
+    );
+
+    let popular = id(&alice.post("Coffee?", "public", None).unwrap());
+    let mut eve = s.user("eve", true);
+    for reader in [&mut bob, &mut carol, &mut dave, &mut eve] {
+        reader.like(&popular, true).unwrap();
+    }
+    eve.like(&popular, true).unwrap(); // Repeating a like does not increase the count.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id='{popular}' AND engagement_edit_locked"
+        )),
+        0,
+    );
+    let mut frank = s.user("frank", true);
+    frank.like(&popular, true).unwrap();
+    frank.like(&popular, false).unwrap();
+    fail(
+        alice.edit_post(&popular, &json!({"text":"Coffee!"})),
+        "post_edit_engagement_locked",
+    );
+}
+
+#[test]
+fn public_edit_that_changes_meaning_keeps_the_published_version() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let post = id(&alice.post("Tea on Saturday", "public", None).unwrap());
+    assert_eq!(
+        alice
+            .edit_post(&post, &json!({"text":"Tea on Saturday!"}))
+            .unwrap()["applied"],
+        true,
+    );
+    fail(
+        alice.edit_post(
+            &post,
+            &json!({"text":"Tea on Sunday meaning-change-test-marker"}),
+        ),
+        "post_edit_changes_meaning",
+    );
+    let visible = bob.get(&format!("/posts/{post}")).unwrap();
+    assert_eq!(visible["payload"]["text"], "Tea on Saturday!");
+    assert_eq!(visible["header"]["revision"], 1);
+}
+
+#[test]
+fn post_edit_history_opens_signed_revisions_for_their_original_audience() {
+    let s = system();
+    let (mut alice, mut bob, _, _) = circle(&s);
+    let mut stranger = s.user("stranger", true);
+    let post = id(&alice.post("Meet for tea.", "met", None).unwrap());
+    alice.edit_post(&post, &json!({"text":"Meet for tea!"})).unwrap();
+    alice.edit_post(&post, &json!({"text":"Meet for coffee."})).unwrap();
+
+    let versions = bob.post_edit_history(&post).unwrap();
+    assert_eq!(versions["versions"][0]["text"], "Meet for tea!");
+    assert_eq!(versions["versions"][0]["revision"], 1);
+    assert_eq!(versions["versions"][1]["text"], "Meet for tea.");
+    fail(stranger.post_edit_history(&post), "404");
+
+    alice.change_post_audience(&post, "public").unwrap();
+    assert_eq!(stranger.post_edit_history(&post).unwrap()["versions"], json!([]));
+    alice.edit_post(&post, &json!({"text":"Meet for coffee!"})).unwrap();
+    let history = stranger.post_edit_history(&post).unwrap();
+    assert_eq!(s.client().post_edit_history(&post).unwrap(), history);
+    assert_eq!(history["versions"].as_array().unwrap().len(), 1);
+    assert_eq!(history["versions"][0]["text"], "Meet for coffee.");
+    assert_eq!(bob.post_edit_history(&post).unwrap()["versions"].as_array().unwrap().len(), 3);
+
+    alice.delete_post(&post).unwrap();
+    fail(bob.post_edit_history(&post), "404");
+    assert_eq!(s.count(&format!("SELECT count(*) FROM post_edit_history WHERE post_id='{post}'")), 0);
+}

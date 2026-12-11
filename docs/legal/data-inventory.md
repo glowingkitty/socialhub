@@ -298,7 +298,8 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 | Server hosting | processor | everything in sections 2-5 | **open (F21)**: staging runs on the owner's dev host; Hetzner (EU) is proposed for production | DPA needed |
 | Brevo (Sendinblue SAS, France) | processor | email address, code, email text | EU | DPA needed |
 | TypeSafe AI "Jev" (USA), fallback OpenRouter (USA) | processor | public post text and images; reported content (incl. disclosed private posts); **[branch]** profile images | USA | off by default (`none`); DPA + SCC/DPF needed |
-| **[branch]** Sightengine (France) | processor | public post images/frames, both profile images incl. the **private face photo before encryption** | EU | off by default; DPA needed |
+| **[branch]** Sightengine (France) | processor | public post images/frames and public profile photos | EU | off by default; DPA needed |
+| Desert Ant Labs | SDK licensing | random installation ID, app identity, platform, model and SDK versions, licence key or token, and network headers. [Exact fields](../reports/private-photo-sdk.md) | — | used for on-device model licensing |
 | Shield (C3P, Canada) | known abuse material matching | PDQ hashes of public images and sampled public video frames | Canada | enabled on staging; EU Standard Contractual Clauses where required |
 | Vercel Inc. (USA) | processor | IP and request data when loading the web app | USA | DPA (DPF) needed |
 | OpenStreetMap tiles (OSMF, UK), Photon (komoot, Germany), Overpass API (FOSSGIS, Germany) | **independent controllers**, called from the browser | IP, viewed map area, typed search text, coordinates for "near me"; the contact form reverse-geocodes the current position automatically when permission was granted earlier **(F22)** | UK/DE | to decide: proxy or disclose |

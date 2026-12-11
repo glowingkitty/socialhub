@@ -1,0 +1,37 @@
+import { expect, test } from "@playwright/test";
+
+test("the pinned browser models reject a faceless photo without posting it", async ({ page, context }) => {
+  const unexpected: string[] = [];
+  await context.route(/^https?:\/\//, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin === "http://127.0.0.1:5187" && request.method() === "GET") {
+      await route.continue();
+    } else if (url.href === "https://events.desertant.com/api/v1/license") {
+      const { photo, message, audio } = request.postDataJSON();
+      expect([photo, message, audio]).toEqual([undefined, undefined, undefined]);
+      await route.fulfill({ status: 401, headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" });
+    } else {
+      unexpected.push(request.url());
+      await route.abort();
+    }
+  });
+  await page.goto("/dev/preview/PhotoConfirmation?chrome=0");
+  const result = await page.evaluate(async () => {
+    const url = "/src/lib/private-photo/check.ts";
+    const { checkPrivatePhoto } = await import(url);
+    const canvas = new OffscreenCanvas(256, 256);
+    const drawing = canvas.getContext("2d")!;
+    drawing.fillStyle = "#294ba3";
+    drawing.fillRect(0, 0, canvas.width, canvas.height);
+    const jpeg = await canvas.convertToBlob({ type: "image/jpeg" });
+    try {
+      await checkPrivatePhoto(jpeg);
+      return "passed";
+    } catch (error) {
+      return (error as Error).message;
+    }
+  });
+  expect(result).toBe("image_no_face");
+  expect(unexpected).toEqual([]);
+});

@@ -4,7 +4,7 @@ import { acceptProfileSheet, account, guestName, mailCode, opened, skipProfilePh
 import { proofCaptions } from "./proof";
 
 test("email signup and guest scan open the profile; Message starts a chat and calls @phone", async ({ page, browser }, info) => {
-  test.setTimeout(220_000);
+  test.setTimeout(260_000);
   const captions = proofCaptions(info);
   const owner = account("daily");
   const guestNameText = guestName("dailyguest");
@@ -56,8 +56,9 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     const qr = page.getByRole("img", { name: "Your SocialHub connection QR code" });
     const oldQr = await qr.getAttribute("src");
     await page.bringToFront();
+    // Codes rotate every 60 s (0abee53e, docs/specs/account-free.md): a new one within a slot.
     await expect.poll(async () => !!(await qr.getAttribute("src")) && await qr.getAttribute("src") !== oldQr,
-      { timeout: 40_000, message: "the host’s visible QR rotated while the guest waited" }).toBe(true);
+      { timeout: 75_000, message: "the host’s visible QR rotated while the guest waited" }).toBe(true);
     const banner = page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${guestNameText} connected with you`) });
     const connected = expect(banner).toBeVisible({ timeout: 45_000 });
     const redeemed = guest.waitForResponse((response) =>

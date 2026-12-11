@@ -714,12 +714,15 @@ impl<T: Transport> Client<T> {
         let mut body = json!({"status":"going"});
         if answers.as_object().is_some_and(|a| !a.is_empty()) {
             let host_id = view["author_id"].clone();
-            // A connection: their pinned keys. Anyone else (a public event): the host's public
-            // identity as the event carries it (the same keys `/people/{id}` would return).
-            let host = if self.state["peers"][text(&host_id)?].is_object() {
-                self.person(text(&host_id)?)?
-            } else {
-                record["author"].clone()
+            // A connection: their keys from `/peers` (pinned). Anyone else (a public event): the
+            // host's public identity as the event carries it, already pinned and checked by
+            // `item_views`. Opening any post pins its author in `peers`, so that is no sign of a
+            // connection; `/people/{id}` is only for paid accounts and events are free for every
+            // account (docs/specs/events-projects.md).
+            let host = match self.get(&format!("/peers/{}", text(&host_id)?)) {
+                Ok(peer) => self.pin(&peer)?,
+                Err(e) if e.to_string() == "404: unavailable" => record["author"].clone(),
+                Err(e) => return Err(e),
             };
             ensure!(host["id"] == host_id, "invalid_record");
             let context = answers_context(id, &self.account["id"], &host_id);

@@ -81,6 +81,9 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "profile-photo-question", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0" } },
+  { id: "profile-photo-owner-not-confirmed", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-not-confirmed" } },
+  { id: "profile-photo-owner-attested", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-attested" } },
   { id: "crosspost-direct-settings", path: "/dev/preview/BufferSettings", query: { chrome: "0", variant: "direct" },
     devices: composerDevices, explicit: true, measure: [".buffer-account", ".buffer-actions"] },
   { id: "crosspost-direct-audience", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "crosspostDirect" },
@@ -502,6 +505,14 @@ export const STATES = [
     ],
     measure: [".cf-file", ".cf-document-thumb", ...viewerMeasure, ".cmv-pdf", ".cmv-pdf-controls"],
   })),
+  { id: "chat-video-inline", hash: "chats", devices: composerDevices, fresh: true,
+    steps: [
+      { click: 'role=button[name=/^Open conversation with Christopher/]', waitFor: 'role=log[name="Messages"]' },
+      { upload: 'input[aria-label="Choose an attachment"]', chatVideo: true, waitFor: 'dialog.chat-media-composer' },
+      { fill: 'role=textbox[name="Caption"]', value: "A short video from the walk." },
+      { click: 'dialog.chat-media-composer button:text-is("Send")', waitFor: ".cm-inline-video video.playing" },
+    ],
+    measure: [".cm-grid .cm-tile", ".cm-inline-video video", ".cm-duration"] },
   { id: "chat-video-loop", hash: "chats", devices: composerDevices, fresh: true,
     steps: [
       { click: 'role=button[name=/^Open conversation with Christopher/]', waitFor: 'role=log[name="Messages"]' },
@@ -920,26 +931,6 @@ STATES.push(
     measure: [".security-select select", ".security-pin input", ".security-settings .toggle-row"] },
 );
 
-// Profile verification (28 Nov 2026): the recommendation card on the own profile and the flow's
-// states as bare component previews. Native: VerificationUITests (same state names).
-STATES.push(
-  { id: "verify-card", hash: "profile", devices: guestSocialDevices,
-    measure: [".verify-card", ".verify-card-icon", ".verify-card h2", ".verify-card p", ".verify-card-actions .button", ".verify-card-hide"] },
-  // 5 Dec 2026: after a replaced picture couldn't be confirmed as the same person.
-  { id: "verify-card-replaced", path: "/dev/preview/VerifyProfileCard", query: { chrome: "0", variant: "replaced" }, devices: guestSocialDevices,
-    measure: [".verify-card", ".verify-card-icon", ".verify-card h2", ".verify-card p", ".verify-card-actions .button", ".verify-card-hide"] },
-  { id: "verify-consent", path: "/dev/preview/VerificationFlow", query: { chrome: "0" }, devices: guestSocialDevices,
-    measure: [".verify-flow", ".verify-flow h2", ".verify-points li", ".verify-consent", ".verify-actions .button"] },
-  { id: "verify-prompt", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "prompt" }, devices: guestSocialDevices,
-    measure: [".verify-stage", ".verify-arrow", ".verify-say", ".verify-meter", ".verify-actions .button"] },
-  { id: "verify-done", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "done" }, devices: guestSocialDevices,
-    measure: [".verify-flow h2", ".verified-badge", ".verify-result p", ".verify-actions .button"] },
-  { id: "verify-badge", path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant: "ownVerified" }, devices: guestSocialDevices,
-    measure: ["h1", ".verified-badge"] },
-  { id: "verify-error-no-match", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "no_match" }, devices: guestSocialDevices,
-    measure: [".verify-flow h2", ".verify-result p", ".verify-actions .button"] },
-);
-
 // Post options, reports and moderation notes (27 Nov 2026). Bare component previews (local dev
 // server) with the fixture posts; the native PostActionsUITests take the same names in the app
 // (craft-night for the menu and report, the latest own post for delete and the blocked note).
@@ -986,6 +977,19 @@ STATES.push(
     measure: editDialogMeasure },
   { id: "post-edit-dialog-blocked", path: "/dev/preview/PostEditDialog", query: { chrome: "0", variant: "blocked" },
     devices: guestSocialDevices, explicit: true, measure: [...editDialogMeasure, ".post-edit-blocked", ...statementMeasure] },
+  ...["expired", "engagementLocked", "meaningChanged"].map((variant) => ({
+    id: `post-edit-dialog-${variant}`, path: "/dev/preview/PostEditDialog", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true, steps: [
+      { fill: 'role=textbox[name="Post text"]', value: "Meet for tea on Sunday." },
+      { click: 'role=button[name="Save"]', waitFor: ".report-error" },
+    ], measure: [...editDialogMeasure, ".report-error"],
+  })),
+  ...[["post-edit-history", "previousVersions"], ["post-edit-history-guest", "guestHistory"]].map(([id, variant]) => ({
+    id, path: "/dev/preview/PostCard", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true, steps: [
+      { click: 'role=button[name="Post options"]' },
+      { click: 'role=menuitem[name="Edit history"]', waitFor: ".post-edit-history ol" },
+    ], measure: [".post-edit-history", ".post-edit-history h2", ".post-edit-history li"] })),
   { id: "post-card-edited-paid", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "editedPaid" }, devices: guestSocialDevices,
     explicit: true, measure: [".post-card .author", ".post-edited", ".post-paid-label", ".post-options"] },
   { id: "post-card-own-removed", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "ownRemoved" }, devices: guestSocialDevices,
@@ -1218,7 +1222,7 @@ const profileImageMeasure = [".profile-image-picker", ".pip-avatar", ".pip-avata
   ".pip-body h3", ".pip-intro", ".pip-status", ".pip-error", ".pip-link", ".pip-actions .button", ".pip-note", ".pip-crop",
   ...cropEditorMeasure];
 const variantQuery = (variant) => (variant === "default" ? { chrome: "0" } : { chrome: "0", variant });
-STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "repositioning", "checking", "noFace", "aiGenerated", "explicit",
+STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "faceCrop", "repositioning", "checking", "noFace", "aiGenerated", "explicit",
   "guidelines", "invalid", "notAllowed", "unavailable", "suspended", "done", "privateDoneAi", "publicDone", "publicDoneAi"].map((variant) => ({
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,

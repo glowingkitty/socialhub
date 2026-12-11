@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { CENTER, cleanCrop, cropLayout, cropRect, croppedSize, HEADER_ASPECT, isWholePicture, PICTURE_ASPECT } from '../../src/lib/profile-crop';
+import { CENTER, cleanCrop, cropAroundFace, cropLayout, cropRect, croppedSize, HEADER_ASPECT, isWholePicture, PICTURE_ASPECT } from '../../src/lib/profile-crop';
 
 // docs/specs/profile-images.md "Crop before upload": the same formulas are checked by the Apple
 // kit (ProfileCropTests.swift).
@@ -56,4 +56,12 @@ test('the editor layout shows exactly the crop in the frame and travels across t
   expect(rect.width * scale).toBeCloseTo(300, 6);
   expect(layout.width).toBeCloseTo(900, 6);
   expect(layout.travel).toEqual({ x: 600, y: 300 });
+});
+
+test('the normalized face bounds determine the crop for both avatar shapes', () => {
+  const box = { x0: 0.75, y0: 0.43, x1: 0.85, y1: 0.67 };
+  const rect = cropRect(2000, 1000, PICTURE_ASPECT, cropAroundFace(2000, 1000, box));
+  expect(Math.abs(rect.width - 480)).toBeLessThan(0.1);
+  expect(Math.abs(rect.x + rect.width / 2 - 1600)).toBeLessThan(1);
+  expect(Math.abs(rect.y + rect.height / 2 - 550)).toBeLessThan(1);
 });

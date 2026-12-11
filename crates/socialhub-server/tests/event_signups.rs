@@ -560,3 +560,20 @@ fn card_image_uses_public_area_and_requires_a_published_event() {
         assert_eq!(response.status(), 404);
     });
 }
+
+/// Events are free for every account: a free account answers a free host's form (the host is
+/// no connection, so the answers are sealed to the identity the event carries; `/people/{id}`
+/// is only for paid accounts). Only the host opens them.
+#[test]
+fn free_accounts_sign_up_with_answers_to_a_stranger_s_event() {
+    let s = system();
+    let mut host = s.user("freehost", false);
+    let mut bob = s.user("freebob", false);
+    let e = create(&mut host, party("Courtyard party", form()), "public");
+    bob.event_get(&e).unwrap();
+    let r = bob.event_signup(&e, &json!({"q1":"Lemonade"})).unwrap();
+    assert_eq!(r["mine"], "going");
+    assert_eq!(r["approval"], "pending");
+    let list = host.attendees(&e).unwrap();
+    assert_eq!(list[0]["answers"]["q1"], "Lemonade", "{list}");
+}

@@ -149,6 +149,9 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .await?;
     }
     crate::account_security::maintain(&mut tx).await?;
+    sqlx::query("DELETE FROM private_photo_attest_challenges WHERE expires_at<=now()")
+        .execute(&mut *tx)
+        .await?;
     // Group invite-link join requests nobody handled (or that were refused) within 7 days.
     sqlx::query("DELETE FROM group_join_requests WHERE created_at <= now() - interval '7 days'")
         .execute(&mut *tx)
@@ -210,6 +213,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     // Calls that rang out, old sealed signals and call records (docs/specs/calls.md).
     let calls = crate::calls::maintain(state).await?;
     let likes = crate::notifications::maintain(state).await?;
+    crate::photo_confirmation::notify_due(state).await?;
     let picture_sizes =
         crate::profile_image_backfill::run(state, crate::profile_image_backfill::BATCH).await?;
     Ok(

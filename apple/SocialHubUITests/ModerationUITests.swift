@@ -317,6 +317,58 @@ final class ModerationUITests: SocialHubUITestCase {
         }
     }
 
+    func testEditDialogExplainsCutoffsAndChangesInMeaning() {
+        for (variant, message) in [
+            ("expired", "Posts can only be edited for 12 hours."),
+            ("engagementLocked", "Editing closes after 5 likes or 3 comments."),
+            ("meaningChanged", "Public edits must keep the original meaning."),
+        ] {
+            let app = seeded(variant)
+            openMenu(app, post: variant, item: "edit")
+            let field = element(app, "post-edit-text")
+            waitFor(field)
+            field.tap()
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Meet for tea on Saturday.".count))
+            field.typeText("Meet for tea on Sunday.")
+            app.buttons["post-edit-save"].tap()
+            let error = element(app, "post-edit-error")
+            waitFor(error)
+            XCTAssertEqual(error.label, message)
+            snapshot(app, "\(device)-light-post-edit-dialog-\(variant)")
+            app.terminate()
+        }
+    }
+
+    func testReaderCanOpenEditHistory() {
+        let app = seeded("previousVersions")
+        openMenu(app, post: "seed-edit-history", item: "history")
+        waitFor(element(app, "post-edit-history"))
+        let newest = element(app, "post-edit-version-1")
+        let first = element(app, "post-edit-version-0")
+        waitFor(newest)
+        XCTAssertTrue(newest.label.contains("Meet for tea on Saturday around noon."))
+        XCTAssertTrue(newest.label.contains("Kiez Café"))
+        XCTAssertTrue(first.label.contains("Meet for tea on Saturday."))
+        XCTAssertLessThan(newest.frame.minY, first.frame.minY)
+        snapshot(app, "\(device)-light-post-edit-history")
+        app.buttons["post-edit-history-done"].tap()
+        XCTAssertTrue(element(app, "post-edit-history").waitForNonExistence(timeout: 3))
+    }
+
+    func testPublicHistoryMenuExposesNoAccountActions() {
+        let app = seeded("guestHistory")
+        let options = app.buttons["post-options-seed-edit-history"]
+        reveal(app, options)
+        options.tap()
+        let history = app.buttons["post-menu-history"]
+        waitFor(history)
+        XCTAssertFalse(app.buttons["post-menu-edit"].exists)
+        XCTAssertFalse(app.buttons["post-menu-report"].exists)
+        history.tap()
+        waitFor(element(app, "post-edit-version-1"))
+        snapshot(app, "\(device)-light-post-edit-history-guest")
+    }
+
     // MARK: Comments
 
     func testCommentsDeleteLinksAndTheCheck() {

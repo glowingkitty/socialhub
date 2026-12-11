@@ -460,6 +460,7 @@ export interface PostsBackend {
   /** Hide a post (or comment) for this account. */
   hide?: (target: { id: string; parent?: string }) => Promise<void>;
   /** Edit one's post (text and place; comments: text). A public edit is checked first. */
+  editHistory?: (post: Post) => Promise<import("../types").PostEditVersion[]>;
   edit?: (post: Post, changes: { text?: string; location?: PostLocation | null }) => Promise<EditResult>;
   /** Delete a comment: the post's author any comment under it, a commenter their own. */
   deleteComment?: (post: Post, comment: Comment) => Promise<void>;
@@ -649,8 +650,6 @@ export interface Backend {
   history?: HistoryBackend;
   /** The app-lock PIN check value (real build: the core's Argon2id; demo: WebCrypto). */
   appLockPin?: AppLockPinBackend;
-  /** Optional profile verification: the check runs on this device; only the signed result is sent. */
-  verification?: VerificationBackend;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
   savedWhere: string;
   deletedWhere: string;
@@ -748,12 +747,19 @@ export interface ProfileImagesBackend {
    */
   set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob }): Promise<{ ai: boolean; verification?: PictureVerification }>;
   remove(kind: ProfileImageKind): Promise<void>;
+  confirmation?(person: string): Promise<PhotoConfirmation | null>;
+  confirmPhoto?(person: string, check: string, yes: boolean): Promise<void>;
   /**
    * A larger size of a shown picture as an object URL, loaded once and cached: `person` is "me"
    * or a person id, `shown` the small URL that person's avatar shows now (it picks the own
    * picture's kind and drops stale requests). Null when it can't be loaded.
    */
   sized(person: string, shown: string, size: "medium" | "large"): Promise<string | null>;
+}
+export interface PhotoConfirmation {
+  state: "pending" | "verified" | "not_confirmed";
+  prompt: string | null;
+  local_check: "unverified" | "attested";
 }
 /** How an identity confirms its deletion (`delete_options`). */
 export interface DeleteOptions {
@@ -833,31 +839,7 @@ export interface AppLockPinBackend {
 }
 
 export type PictureVerification = "kept" | "moved" | "removed" | "none";
-/** The own profile verification (docs/specs/profile-verification.md). Times in ms. */
-export interface VerificationStatus {
-  state: "verified" | "expired" | "none";
-  verifiedAt?: number;
-  expiresAt?: number;
-  /**
-   * A verified private picture that was replaced and couldn't be confirmed as the same person:
-   * kept until `until` (30 days) for "Restore previous picture"; `verified`: its badge comes back.
-   */
-  previous?: { until: number; verified: boolean } | null;
-}
-export interface VerificationBackend {
-  /** `live`: the face match runs against the real private photo. `demo`: liveness only, browser-local. */
-  mode: "live" | "demo";
-  /** Whether this identity can verify now (`no_private_photo`, `account_required`) or `null` if it can. */
-  blocker(): "no_private_photo" | "account_required" | null;
-  status(): Promise<VerificationStatus>;
-  /** The private photo to compare with (large variant) and the SHA-256 the server checked. */
-  privatePhoto(): Promise<{ blob: Blob; sha256: string } | null>;
-  /** Send the signed result of a passed check (no images, no face data). */
-  submit(result: { imageSha256: string; challenges: number }): Promise<VerificationStatus>;
-  remove(): Promise<void>;
-  /** Bring back the previous private picture (and its badge, if it had one that still counts). */
-  restorePrevious?(): Promise<VerificationStatus>;
-}
+
 
 /** Profile links (docs/specs/profile-links.md). */
 export interface ProfileLinksBackend {

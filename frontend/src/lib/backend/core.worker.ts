@@ -177,8 +177,13 @@ function request(method: string, url: string, headers: string, body?: Uint8Array
 // ---- the single-owner lease ----------------------------------------------------------------
 
 const LOCK = "socialhub-device";
-/** How long a holder has to answer a ping (a live tab answers in a few ms, even in background). */
-const PING_MS = 800;
+/**
+ * How long a holder has to answer a ping. A live tab usually answers in a few ms, even in the
+ * background, but WebKit took over 300 ms while idle and more while another tab loads (the
+ * real-backend tabs spec lost a live tab's device at 800 ms). A frozen holder only delays the
+ * new tab's first open by this much.
+ */
+const PING_MS = 2500;
 /** How long a live holder gets to finish its queued writes before it is preempted. */
 const RELEASE_MS = 3000;
 type Signal = { type: "ping" | "pong" | "release"; from: string };

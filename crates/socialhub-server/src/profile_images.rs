@@ -1,16 +1,14 @@
 //! Profile images (docs/specs/profile-images.md). Accounts only; guests show the person icon.
 //!
-//! Both images are processed on the device (≈480 px thumb and ≈1280 px large, metadata
-//! stripped) and checked once by `POST /images/check` before they are saved or shown: the
-//! community guidelines (Jev), explicit nudity, AI generation and a clear face (Sightengine), and
-//! known CSAM (hash providers). The check stores only the result and the SHA-256 of each variant.
+//! Clients resize images and strip metadata on the device. Public images go to
+//! `POST /images/check` for community guidelines, nudity, AI generation and known CSAM checks.
+//! The check stores only the result and the SHA-256 of each variant.
 //!
 //! - Public image: uploaded in plaintext with the check id (the hashes must match), shown to
 //!   everyone, labelled "AI generated" when likely generated.
-//! - Private image: must be a clear photo of the person's face and not AI-generated. The client
-//!   then encrypts it (one key per variant) and registers the media ids with the check id; the
-//!   keys travel only in peer cards and the owner's records. Recipients verify the decrypted
-//!   bytes against the check's hashes (`GET /images/checks/{id}`).
+//! - Private image: the browser runs the check locally and registers variant hashes. Images are
+//!   encrypted, with keys in peer cards and the owner's records. Recipients verify decrypted
+//!   bytes against the stored hashes (`GET /images/checks/{id}`).
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
@@ -42,6 +40,7 @@ pub const FACE_MIN_PROB: f64 = 0.8;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/images/check", post(check))
+        .route("/images/private-check", post(private_check))
         .route("/images/checks/{id}", get(check_record))
         .route(
             "/me/profile-image/public",
@@ -145,6 +144,49 @@ async fn record(
     Ok(id)
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PrivateCheck {
+    sha256s: Vec<String>,
+    evidence: Option<crate::photo_app_attest::Evidence>,
+}
+
+/// Register only fixed-length digests. A browser's successful local check is unverified.
+async fn private_check(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<PrivateCheck>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    crate::strikes::check_not_suspended(&s, &a).await?;
+    if d.sha256s.len() != 3
+        || d.sha256s.iter().any(|digest| {
+            digest.len() != 64
+                || !digest
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+    {
+        return Err(ApiError::invalid("invalid_image"));
+    }
+    let mut tx = s.pool.begin().await?;
+    let check = if let Some(evidence) = d.evidence {
+        crate::photo_app_attest::verify(&s, &mut tx, &h, &a.id, evidence, &d.sha256s).await?;
+        "attested"
+    } else {
+        "unverified"
+    };
+    let id = uuid::Uuid::new_v4().to_string();
+    sqlx::query("INSERT INTO image_checks(id,account_id,kind,sha256s,ok,result,created_at) VALUES($1,$2,'private',$3,true,$4,$5)")
+        .bind(&id).bind(&a.id).bind(&d.sha256s).bind(json!({"local_check":check})).bind(s.now())
+        .execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"check_id":id,"local_check":check})))
+}
+
 /// The stateless check. Nothing but the outcome and the hashes is kept.
 async fn check(
     State(s): State<AppState>,
@@ -161,11 +203,12 @@ async fn check(
     // Backgrounds (public and private) are checked like a public image too: no face is
     // required, and an AI-generated one is allowed with the label (a background isn't there to
     // recognise the person by). The private background is encrypted after the check.
-    let private = match d.kind.as_str() {
-        "private" => true,
-        "public" | "group" | BACKGROUND | PRIVATE_BACKGROUND => false,
+    match d.kind.as_str() {
+        // Older clients still send plaintext. Do not decode it or call any moderation provider.
+        "private" => return Err(ApiError::new(503, "image_check_paused")),
+        "public" | "group" | BACKGROUND | PRIVATE_BACKGROUND => {}
         _ => return Err(ApiError::invalid("invalid_image_kind")),
-    };
+    }
     let raw = decode_variants(&d.variants)?;
     let hashes: Vec<String> = raw.iter().map(|b| sha(b)).collect();
     // Decode, compare the variants and make the model renditions.
@@ -247,15 +290,11 @@ async fn check(
         record(&s, &a.id, &d.kind, &hashes, false, &result).await?;
         return Err(reject("image_guidelines"));
     }
-    // 3. Nudity, AI generation and (private) a clear face, on the largest variant: Sightengine,
+    // 3. Nudity and AI generation on the largest variant: Sightengine,
     //    or Jev's reading of the same photo when Sightengine can't answer.
     let ai_settings = &s.settings.ai_detection;
     let largest = images.last().expect("one variant");
-    let models = if private {
-        "genai,nudity-2.1,face-attributes"
-    } else {
-        "genai,nudity-2.1"
-    };
+    let models = "genai,nudity-2.1";
     let analysis = if ai_settings.provider == "none" {
         Err(crate::ai_detect::Failure::NotConfigured)
     } else if let Some(problem) = crate::provider_health::paused(&s, "sightengine").await {
@@ -267,14 +306,12 @@ async fn check(
     // Sightengine's problem when Jev's reading decided instead: a public picture or background
     // is then checked for AI generation again later (ai_recheck.rs) and its label updated.
     let mut deferred: Option<&'static str> = None;
-    let (ai_generated, explicit, face, checked_by) = match analysis {
+    let (ai_generated, explicit, checked_by) = match analysis {
         Ok(analysis) => {
             crate::provider_health::worked(&s, "sightengine").await;
-            let face = !private || face_ok(&analysis.faces);
             (
                 Some(analysis.ai_generated),
                 analysis.explicit,
-                face,
                 "sightengine",
             )
         }
@@ -292,13 +329,8 @@ async fn check(
                 .await;
             }
             match &verdict.photo {
-                Some(p) => (
-                    Some(p.ai_generated),
-                    p.explicit,
-                    !private || p.clear_face >= JEV_FACE_AT,
-                    "jev",
-                ),
-                None if ai_settings.provider == "none" && !private => {
+                Some(p) => (Some(p.ai_generated), p.explicit, "jev"),
+                None if ai_settings.provider == "none" => {
                     // Public images without the AI/nudity service and no photo reading:
                     // guideline check only, no label.
                     let result = json!({"ai_generated":null,"ai":false});
@@ -314,20 +346,15 @@ async fn check(
     let ai = ai_generated.is_some_and(|g| g >= ai_settings.threshold);
     let code = if explicit >= crate::ai_detect::EXPLICIT_AT {
         Some("image_explicit")
-    } else if private && ai {
-        Some("image_ai_generated")
-    } else if private && !face {
-        Some("image_no_face")
     } else {
         None
     };
-    let result = json!({"ai_generated":ai_generated,"ai":ai,"explicit":explicit,"face":face,"by":checked_by,"code":code});
+    let result = json!({"ai_generated":ai_generated,"ai":ai,"explicit":explicit,"face":true,"by":checked_by,"code":code});
     let id = record(&s, &a.id, &d.kind, &hashes, code.is_none(), &result).await?;
     if let Some(code) = code {
         return Err(reject(code));
     }
-    // Only pictures stored readable by the server can be checked again later; a private picture,
-    // private background or group photo is encrypted after this check, so Jev's reading decides.
+    // Only pictures stored readable by the server can be checked again later.
     if let (Some(problem), "public" | BACKGROUND) = (deferred, d.kind.as_str()) {
         if let Err(e) = crate::ai_recheck::enqueue_picture(&s, &a.id, &d.kind, &id, problem).await {
             eprintln!("ai recheck: could not queue a picture: {}", e.detail);
@@ -337,10 +364,6 @@ async fn check(
         json!({"check_id":id,"ok":true,"ai":ai,"ai_generated":ai_generated,"sha256s":hashes}),
     ))
 }
-
-/// Jev's "clear face" probability needed for a private photo (Sightengine's face rule is
-/// [`FACE_MIN_WIDTH`] and [`FACE_MIN_PROB`]).
-pub const JEV_FACE_AT: f64 = 0.6;
 
 /// The picture could not be checked. A provider that needs the owner (a used-up plan, a refused
 /// key, none configured) gives `image_check_paused`: the owner is alerted and people are told the
@@ -484,17 +507,22 @@ async fn set_private(
     if owned != d.object_ids.len() as i64 {
         return Err(ApiError::new(409, "image_upload_incomplete"));
     }
+    let mut tx = s.pool.begin().await?;
+    // QR activation takes this lock too, so both flows see the latest photo and eligible contacts.
+    crate::social::account(&mut tx, &a.id, true).await?;
     // The picture being replaced (for keeping a verified one for "Restore previous picture").
     let old: Option<(String, Vec<String>, Vec<String>)> = sqlx::query_as(
         "SELECT p.check_id, p.objects, c.sha256s FROM profile_images p JOIN image_checks c ON c.id=p.check_id
          WHERE p.account_id=$1 AND p.kind='private'",
     )
     .bind(&a.id)
-    .fetch_optional(&s.pool)
+    .fetch_optional(&mut *tx)
     .await?;
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,updated_at)VALUES($1,'private',$2,$3,$4) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
         .bind(&a.id).bind(&d.check_id).bind(&d.object_ids).bind(s.now())
-        .fetch_one(&s.pool).await?;
+        .fetch_one(&mut *tx).await?;
+    crate::photo_confirmation::schedule(&mut tx, &a.id, s.now()).await?;
+    tx.commit().await?;
     // A new private image: an earlier verification no longer describes it, unless it carries the
     // same large picture (a legacy picture re-registered in three sizes by the owner's device) or
     // the device signed that it clearly shows the same person.
@@ -652,9 +680,7 @@ async fn meta(
         };
         if allowed {
             if out["private"] == true {
-                if let Some(v) = crate::verification::current(&s, &id).await? {
-                    out["verified"] = v;
-                }
+                out["confirmation"] = crate::photo_confirmation::profile(&s, &id, &viewer.id).await?;
             }
             out["private_check"] = checks["private_check"].take();
             out["private_background_check"] = checks["private_background_check"].take();

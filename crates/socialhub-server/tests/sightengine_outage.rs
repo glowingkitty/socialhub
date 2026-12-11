@@ -23,6 +23,7 @@ const EXPLICIT: usize = 4;
 struct Stub {
     mode: Arc<AtomicUsize>,
     calls: Arc<AtomicUsize>,
+    safety_calls: Arc<AtomicUsize>,
     url: String,
 }
 impl Stub {
@@ -38,10 +39,11 @@ impl Stub {
 fn stub() -> Stub {
     let mode = Arc::new(AtomicUsize::new(QUOTA));
     let calls = Arc::new(AtomicUsize::new(0));
+    let safety_calls = Arc::new(AtomicUsize::new(0));
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let url = format!("http://{}/1.0/check.json", listener.local_addr().unwrap());
-    let (m, c) = (mode.clone(), calls.clone());
+    let (m, c, safety) = (mode.clone(), calls.clone(), safety_calls.clone());
     std::thread::spawn(move || {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async move {
@@ -49,8 +51,16 @@ fn stub() -> Stub {
                 .route(
                     "/1.0/check.json",
                     axum::routing::post(move |body: axum::body::Bytes| {
-                        let (m, c) = (m.clone(), c.clone());
-                        async move { answer(m.load(Ordering::SeqCst), &c, &body).await }
+                        let (m, c, safety) = (m.clone(), c.clone(), safety.clone());
+                        async move {
+                            if body
+                                .windows(b"nudity-2.1".len())
+                                .any(|part| part == b"nudity-2.1")
+                            {
+                                safety.fetch_add(1, Ordering::SeqCst);
+                            }
+                            answer(m.load(Ordering::SeqCst), &c, &body).await
+                        }
                     }),
                 )
                 .layer(axum::extract::DefaultBodyLimit::disable());
@@ -59,7 +69,12 @@ fn stub() -> Stub {
                 .unwrap();
         });
     });
-    Stub { mode, calls, url }
+    Stub {
+        mode,
+        calls,
+        safety_calls,
+        url,
+    }
 }
 
 async fn answer(mode: usize, calls: &AtomicUsize, body: &[u8]) -> (axum::http::StatusCode, String) {
@@ -408,7 +423,7 @@ fn pictures_are_saved_during_an_outage_and_relabelled_later_and_csam_is_never_sk
         out.into_inner()
     };
     alice
-        .set_profile_image("private", &face(480, 360), &face(1280, 960))
+        .set_private_profile_image_checked(&face(160, 160), &face(640, 640), &face(1280, 960))
         .unwrap();
     assert_eq!(
         s.count(&format!(
@@ -461,4 +476,35 @@ fn pictures_are_saved_during_an_outage_and_relabelled_later_and_csam_is_never_sk
         alice.profile_image_status("me").unwrap()["public"]["ai"],
         true
     );
+}
+
+#[test]
+fn attachment_safety_reuses_exact_renditions_for_the_same_owner() {
+    let st = stub();
+    st.set(OK);
+    let s = system(&st, &token());
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+
+    let initial = photo(&mut alice, BLUE);
+    assert_eq!(alice.media_ai_check(&initial).unwrap()["ai"], true);
+    assert_eq!(st.safety_calls.load(Ordering::SeqCst), 1);
+
+    let identical = photo(&mut alice, BLUE);
+    assert_ne!(initial["object_id"], identical["object_id"]);
+    assert_eq!(alice.media_ai_check(&identical).unwrap()["ai"], true);
+    assert_eq!(st.safety_calls.load(Ordering::SeqCst), 1);
+    let posted = alice
+        .post_with_media("By the canal", "public", None, &[identical])
+        .unwrap();
+    assert_eq!(posted["status"], "published");
+    assert_eq!(st.safety_calls.load(Ordering::SeqCst), 1);
+
+    let changed = photo(&mut alice, SKY);
+    alice.media_ai_check(&changed).unwrap();
+    assert_eq!(st.safety_calls.load(Ordering::SeqCst), 2);
+
+    let other_owner = photo(&mut bob, BLUE);
+    bob.media_ai_check(&other_owner).unwrap();
+    assert_eq!(st.safety_calls.load(Ordering::SeqCst), 3);
 }

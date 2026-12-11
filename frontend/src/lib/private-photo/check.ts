@@ -1,0 +1,51 @@
+export type FaceBox = { x0: number; y0: number; x1: number; y1: number };
+export type PhotoAction = "profile" | "face" | "moderate";
+type PhotoReply = { id: number; result: "passed" | "image_no_face" | "image_explicit" | "image_check_unavailable"; box?: FaceBox };
+
+let worker: Worker | undefined;
+let nextID = 0;
+const pending = new Map<number, (reply: PhotoReply) => void>();
+
+function resetWorker() {
+  worker?.terminate();
+  worker = undefined;
+  for (const [id, resolve] of pending) resolve({ id, result: "image_check_unavailable" });
+  pending.clear();
+}
+
+function analyze(photo: Blob, action: PhotoAction, timeout = 60_000): Promise<PhotoReply> {
+  const id = ++nextID;
+  return new Promise((resolve) => {
+    if (!worker) {
+      worker = new Worker(new URL("./check.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }: MessageEvent<PhotoReply>) => {
+        pending.get(data.id)?.(data);
+      };
+      worker.onerror = resetWorker;
+      worker.onmessageerror = resetWorker;
+    }
+    const finish = (reply: PhotoReply) => {
+      clearTimeout(timer);
+      pending.delete(id);
+      resolve(reply);
+    };
+    const timer = setTimeout(() => finish({ id, result: "image_check_unavailable" }), timeout);
+    pending.set(id, finish);
+    worker.postMessage({ id, photo, action });
+  });
+}
+
+/** Reuse the audited worker and pinned local assets for each on-device check. */
+export async function checkPrivatePhoto(photo: Blob) {
+  const { result } = await analyze(photo, "profile");
+  if (result !== "passed") throw new Error(result);
+}
+
+export async function locateProfileFace(photo: Blob): Promise<FaceBox | undefined> {
+  return (await analyze(photo, "face", 12_000)).box;
+}
+
+export async function moderateChatPhoto(photo: Blob): Promise<"clear" | "sensitive" | "unavailable"> {
+  const { result } = await analyze(photo, "moderate");
+  return result === "passed" ? "clear" : result === "image_explicit" ? "sensitive" : "unavailable";
+}

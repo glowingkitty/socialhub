@@ -89,7 +89,8 @@ test('invite link: a guest and an account join end to end; text only for guests;
     const urlText = view.getByTestId('group-invite-url');
     await expect(urlText).toHaveText(/\/g\/[A-Za-z0-9_-]{43}#k=[A-Za-z0-9_-]{43}$/, { timeout: 30_000 });
     await expect(view.getByRole('img', { name: `QR code to join ${NAME}` })).toBeVisible();
-    await expect(view.getByText(/Expires in (6|7) days/)).toBeVisible();
+    // Links default to 30 days (d96a98a1, owner 6 Dec 2026).
+    await expect(view.getByText(/Expires in (29|30) days/)).toBeVisible();
     await expect(who.getByRole('radio', { name: 'Approve each person who joins' })).toHaveAttribute('aria-checked', 'true');
     const link = new URL((await urlText.textContent())!);
     const secret = new URLSearchParams(link.hash.slice(1)).get('k')!;

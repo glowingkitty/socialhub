@@ -74,6 +74,18 @@ final class ChatMediaUITests: SocialHubUITestCase {
         }
     }
 
+    func testVisibleVideoPlaysMutedInTheChatBubble() {
+        let app = launch(appearance: "light", section: "chats", extra: ["-SHTestChatMedia"])
+        sendMedia(app, caption: "A short video from the walk.")
+        let tile = app.buttons["chat-media-tile-2"]
+        waitFor(tile)
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Playing muted"), object: tile)
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 8), .completed)
+        snapshot(app, "\(device)-light-chat-video-inline")
+        tile.tap()
+        waitFor(app.buttons["chat-media-mute"])
+    }
+
     func testChatVideoStartsMutedAndResetsBetweenItems() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "chats", extra: ["-SHTestChatMedia"])

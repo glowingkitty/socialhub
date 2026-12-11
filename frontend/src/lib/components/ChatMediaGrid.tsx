@@ -17,6 +17,7 @@ import { chatMediaUrl, isVisual, mediaClock, retryChatMedia } from "#lib/chat-me
 import { formatBytes } from "#lib/chat-files";
 import { allowMedia, availabilityLine, daysLeft, showsAvailability } from "#lib/media-sync";
 import type { Conversation, Message } from "#lib/types";
+import { ChatPhotoProtectionNotice, useChatPhotoProtection } from "./ChatPhotoProtection";
 import "./ChatMediaGrid.css";
 
 interface Props {
@@ -28,11 +29,58 @@ interface Props {
   onRetry?: () => void;
   /** Whether the account has a native app (default: what this browser learned at sign-in). */
   native?: boolean | null;
+  playInline?: boolean;
 }
 
 const SHOWN = 4;
 
-function Tile({ chat, message, index, position, total, onOpen, more }: { chat: Conversation; message: Message; index: number; position: number; total: number; onOpen: () => void; more: number }) {
+/** Play only permitted, non-expiring videos while their chat bubble is in view. */
+function InlineVideo({ chat, message, index }: { chat: Conversation; message: Message; index: number }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const source = visible ? chatMediaUrl(chat, message, index, "full").url : undefined;
+
+  useEffect(() => {
+    const node = box.current;
+    const reducedData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (!node || reducedData) return;
+    let inView = false;
+    const update = () => {
+      const active = inView && document.visibilityState === "visible";
+      setVisible(active);
+      if (!active) setPlaying(false);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = (entry?.intersectionRatio ?? 0) >= 0.5;
+      update();
+    }, { threshold: 0.5 });
+    observer.observe(node);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const player = video.current;
+    if (!source || !player) return;
+    void player.play().catch(() => undefined);
+    return () => { player.pause(); };
+  }, [source]);
+
+  return (
+    <span ref={box} className="cm-inline-video" aria-hidden="true">
+      {source ? <video ref={video} src={source} muted loop playsInline
+        onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setPlaying(false)}
+        className={playing ? "playing" : undefined} /> : null}
+    </span>
+  );
+}
+
+function Tile({ chat, message, index, position, total, onOpen, more, playInline }: { chat: Conversation; message: Message; index: number; position: number; total: number; onOpen: () => void; more: number; playInline: boolean }) {
   const item = message.media![index];
   const image = useRef<HTMLImageElement>(null);
   const [retina, setRetina] = useState(false);
@@ -40,6 +88,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
   const full = item.kind === "image" ? chatMediaUrl(chat, message, index, "full", true) : undefined;
   const feed = retina && !full?.url ? chatMediaUrl(chat, message, index, "feed") : undefined;
   const sharp = full?.url ?? feed?.url ?? thumb.url;
+  const protection = useChatPhotoProtection(chat.id, message, index, sharp);
   useEffect(() => {
     const node = image.current;
     if (!node) return;
@@ -67,7 +116,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
     // Only the blurred preview from the message: nothing was fetched.
     const what = item.kind === "video" ? "video" : "photo";
     return (
-      <div className="cm-tile waiting" data-state={thumb.state} style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined}
+      <div className="cm-tile waiting" data-state={thumb.state} style={item.blur && !protection.covered ? { backgroundImage: `url("${item.blur}")` } : undefined}
         role="group" aria-label={label} data-component="ChatMediaGrid">
         {thumb.state === "tap" ? (
           <button type="button" className="cm-download" onClick={() => allowMedia(chat, message, index)}
@@ -86,10 +135,16 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
       </div>
     );
   }
+  if (protection.status && sharp) {
+    return <div className="cm-tile chat-photo-covered" data-component="ChatMediaGrid" aria-label={label}>
+      <img ref={image} src={sharp} alt="" draggable={false} data-component="ChatMediaGrid" />
+      <ChatPhotoProtectionNotice status={protection.status} reveal={protection.reveal} />
+    </div>;
+  }
   return (
     // The same thumbnail as posts: tap opens the viewer, a pinch opens it with the zoom carrying on.
     <MediaThumbnail className="cm-tile" aria-label={`Open ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onOpen={onOpen}
-      style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state}
+      style={item.blur && !protection.covered ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state}
       data-source={thumb.source} data-component="ChatMediaGrid">
       {sharp ? <img ref={image} src={sharp} alt="" draggable={false} onLoad={() => setLoaded(true)} data-component="ChatMediaGrid" /> : null}
       {thumb.state === "failed" ? (
@@ -97,6 +152,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
       ) : null}
       {item.kind === "video" ? (
         <>
+          {playInline && !message.expiry && !message.upload && thumb.state !== "failed" ? <InlineVideo chat={chat} message={message} index={index} /> : null}
           <span className="cm-play" aria-hidden="true" data-component="ChatMediaGrid">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
           </span>
@@ -108,7 +164,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
   );
 }
 
-export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native }: Props) {
+export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native, playInline = true }: Props) {
   useStore();
   // Photos and videos only (voice messages and files: ChatFiles), with their index in the message.
   const visual = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => isVisual(item));
@@ -128,7 +184,7 @@ export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native }
         style={single ? { aspectRatio: `${ratio}` } : undefined} data-component="ChatMediaGrid">
         {shown.map(({ index }, position) => (
           <Tile key={index} chat={chat} message={message} index={index} position={position} total={media.length} onOpen={() => onOpen(index)}
-            more={position === SHOWN - 1 ? media.length - SHOWN : 0} />
+            more={position === SHOWN - 1 ? media.length - SHOWN : 0} playInline={playInline} />
         ))}
         {upload ? (
           <div className="cm-upload" role="status" data-phase={upload.phase} data-component="ChatMediaGrid">

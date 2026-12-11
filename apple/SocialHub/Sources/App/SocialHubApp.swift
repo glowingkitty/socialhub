@@ -78,10 +78,6 @@ struct SocialHubApp: App {
         if testing, !arguments.contains("-SHKeepAppLock") {
             UserDefaults.standard.removeObject(forKey: AppLockSettings.storageKey)
         }
-        if testing, !arguments.contains("-SHKeepVerification") {
-            UserDefaults.standard.removeObject(forKey: VerifyCard.hiddenKey)
-            DemoVerificationStore().remove()
-        }
         let fixtures: DemoFixtures
         do {
             fixtures = try DemoFixtures.load(from: .main)

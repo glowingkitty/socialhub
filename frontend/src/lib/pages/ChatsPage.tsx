@@ -1326,7 +1326,7 @@ export default function ChatsPage({
                           <MediaExpiryTile message={message} onOpen={() => openMedia(message, 0)} />
                         ) : message.media?.length ? (
                           <>
-                            <ChatMediaGrid chat={selected} message={message}
+                            <ChatMediaGrid chat={selected} message={message} playInline={!state.viewer}
                               onOpen={(index) => openMedia(message, index)}
                               onRetry={message.upload?.phase === "failed" ? () => void upload(message.id) : undefined} />
                             <ChatFiles chat={selected} message={message}

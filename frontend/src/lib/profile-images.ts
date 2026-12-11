@@ -11,8 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
 import { openCropSource, prepareProfilePictureCrop, type CropSource, type ProfilePicture } from "./demo-post-media";
-import { CENTER, cleanCrop, type CropPoint } from "./profile-crop";
-import { pictureReplaced } from "./verification/state";
+import { CENTER, cleanCrop, cropAroundFace, type CropPoint } from "./profile-crop";
 
 export type { ProfileImageKind } from "./backend/types";
 
@@ -85,7 +84,9 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
   /** The prepared crop, kept for "Try again". */
   const prepared = useRef<ProfilePicture | null>(null);
   const urls = useRef<string[]>([]);
+  const openVersion = useRef(0);
   useEffect(() => () => {
+    ++openVersion.current;
     source.current?.dispose();
     // Saved previews belong to the backend's cache; only the prepared ones are ours.
     for (const url of urls.current) if (url !== images?.current(kind)?.url) URL.revokeObjectURL(url);
@@ -96,13 +97,21 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     source.current = null;
   }
   async function open(blob: Blob, fresh: boolean, check: boolean) {
+    const version = ++openVersion.current;
     setState({ step: "preparing" });
     try {
       dropSource();
       prepared.current = null;
-      source.current = await openCropSource(blob, { check });
-      setState({ step: "cropping", preview: source.current.preview, point: CENTER, fresh });
+      const picture = await openCropSource(blob, { check });
+      if (version !== openVersion.current) { picture.dispose(); return; }
+      source.current = picture;
+      const face = fresh ? await import("./private-photo/check")
+        .then(({ locateProfileFace }) => locateProfileFace(blob)).catch(() => undefined) : undefined;
+      if (version !== openVersion.current) return;
+      const point = face ? cropAroundFace(picture.width, picture.height, face) : CENTER;
+      setState({ step: "cropping", preview: picture.preview, point, fresh });
     } catch {
+      if (version !== openVersion.current) return;
       dropSource();
       setState({ step: "rejected", reason: "invalid" });
     }
@@ -145,9 +154,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     if (!images) return;
     setState({ step: "checking", preview });
     try {
-      const { ai, verification } = await images.set(kind, photo);
-      // A verified person's badge was removed (not clearly the same person): the card returns.
-      if (kind === "private") pictureReplaced(verification ?? "none");
+      const { ai } = await images.set(kind, photo);
       prepared.current = null;
       setState({ step: "done", preview: images.current(kind)?.url ?? preview, ai });
     } catch (error) {
@@ -168,6 +175,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
   }
   /** Back to the saved image (or empty) after a rejection or a cancelled crop. */
   function reset() {
+    ++openVersion.current;
     prepared.current = null;
     dropSource();
     const current = images?.current(kind);

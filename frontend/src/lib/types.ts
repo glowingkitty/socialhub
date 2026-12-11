@@ -27,6 +27,12 @@ export interface ModerationStatement {
  */
 export interface CrosspostLink { service: string; url: string }
 export interface PostLocation { precision: 'city' | 'country' | 'exact'; label: string; latitude: number; longitude: number; }
+export interface PostEditVersion {
+  revision: number;
+  createdAt: string;
+  text: string;
+  place?: string;
+}
 export interface Post { /** Demo filler (demo-filler.ts): display only, never sent anywhere. */ dummy?: boolean; id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean;
   /** Media positions (0-based, in attachment order) labelled AI generated; absent = `ai` describes the first media. */
   aiMedia?: number[]; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation;
@@ -41,6 +47,7 @@ export interface Post { /** Demo filler (demo-filler.ts): display only, never se
   crosspostLinks?: CrosspostLink[];
   /** Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited. */
   revision?: number; editedAt?: string;
+  previousVersions?: PostEditVersion[];
   profilePinnedAt?: string;
   /** "Paid partnership" label under the author row. */
   paidPartnership?: boolean;

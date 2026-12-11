@@ -38,6 +38,8 @@ pub mod notices;
 pub mod notifications;
 pub mod pairing;
 pub mod passkeys;
+mod photo_app_attest;
+mod photo_confirmation;
 pub mod privacy;
 mod private_profile;
 pub mod profile_image_backfill;
@@ -88,7 +90,6 @@ pub fn app(state: AppState) -> Router {
         .merge(profile_links::router())
         .merge(message_requests::router())
         .merge(private_profile::router())
-        .merge(verification::router())
         .merge(key_release::router())
         .merge(records::router())
         .merge(telegram_stickers::router())
@@ -106,6 +107,8 @@ pub fn app(state: AppState) -> Router {
         .merge(strikes::router())
         .merge(quota::router())
         .merge(profile_images::router())
+        .merge(photo_confirmation::router())
+        .merge(photo_app_attest::router())
         .merge(interests::router())
         .merge(spaces::router())
         .merge(chat::router())

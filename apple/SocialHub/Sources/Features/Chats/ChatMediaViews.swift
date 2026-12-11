@@ -22,6 +22,7 @@ struct ChatMediaGridView: View {
     let chat: Conversation
     let message: Message
     let width: CGFloat
+    var playInlineVideo = true
     let open: (Int) -> Void
 
     /// Photos and videos only (voice messages and files: ChatFilesView), by their index in the message.
@@ -54,7 +55,8 @@ struct ChatMediaGridView: View {
     }
 
     private func tile(_ index: Int, position: Int) -> some View {
-        ChatMediaTile(chat: chat, message: message, index: index, more: ChatMediaLogic.more(media, at: position)) { open(index) }
+        ChatMediaTile(chat: chat, message: message, index: index, more: ChatMediaLogic.more(media, at: position),
+                      playInlineVideo: playInlineVideo) { open(index) }
     }
 
     private func uploadBar(_ upload: MessageUpload) -> some View {
@@ -94,7 +96,9 @@ private struct DecodedChatThumbnail: @unchecked Sendable {
 struct ChatMediaTile: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppModel.self) private var model
+    @AppStorage("blockStrangerNudes") private var protectStrangers = true
     let chat: Conversation
     let message: Message
     let index: Int
@@ -103,13 +107,25 @@ struct ChatMediaTile: View {
     var accessibility: String? = nil
     var identifier: String? = nil
     var compactVideo = false
+    var playInlineVideo = false
     let open: () -> Void
     @Environment(\.displayScale) private var displayScale
     @State private var tileSize: CGSize = .zero
     @State private var thumb: CGImage?
     @State private var state = "loading"
+    @State private var visible = false
+    @State private var inlinePlayback = MutedInlinePlayback()
+    @State private var temporaryVideo: URL?
+
+    private var startInlineVideo: Bool {
+        visible && playInlineVideo && scenePhase == .active && state == "ready" &&
+        item?.kind == .video && message.details?.expiry == nil && message.upload == nil
+    }
+    private var inlinePlaying: Bool { startInlineVideo && inlinePlayback.ready }
 
     private var item: ChatMedia? { message.media?[safe: index] }
+
+    private var blocksNudity: Bool { protectStrangers && model.isStrangerPhoto(message, index: index) }
 
     private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
     private var cache: ChatMediaCache { ChatMediaCache.shared }
@@ -137,17 +153,51 @@ struct ChatMediaTile: View {
                     // Like post media: a pinch opens the viewer with the zoom carrying on.
                     .onPinchOpen(open)
                     .accessibilityLabel(accessibility ?? label)
+                    .accessibilityValue(inlinePlaying ? "Playing muted" : "")
                     .accessibilityIdentifier(identifier ?? "chat-media-tile-\(index)")
                     // Sensitive Content Warning (system setting): received photos from people who
                     // aren't close friends are checked on this device and blurred with "Show anyway".
                     .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
-                                         check: item?.kind == .image && model.checksImages(from: message.authorId),
+                                         check: item?.kind == .image && !blocksNudity && model.checksImages(from: message.authorId),
                                          image: thumb, compact: true)
+                    .strangerPhotoGuard(key: itemKey, enabled: blocksNudity, image: thumb)
             }
         }
+        .onScrollVisibilityChange(threshold: 0.5) { visible = $0 }
+        .task(id: startInlineVideo) {
+            if startInlineVideo { await loadInlineVideo() }
+            else { stopInlineVideo() }
+        }
+        .onDisappear { stopInlineVideo() }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { tileSize = $0 }
         .task(id: "\(message.id)/\(index)/\(requestedPixels)/\(preferredPart.rawValue)/\(item?.local?["thumb"] ?? "")/\(cache.revisions[itemKey] ?? 0)") {
             await load()
+        }
+    }
+
+    private func loadInlineVideo() async {
+        do {
+            let bytes = try await model.chatMediaData(chat, message, index: index, part: .full)
+            guard !Task.isCancelled else { return }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("chat-inline-\(UUID().uuidString).mp4")
+            try await Task.detached { try bytes.write(to: url, options: .atomic) }.value
+            guard !Task.isCancelled else {
+                try? FileManager.default.removeItem(at: url)
+                return
+            }
+            temporaryVideo = url
+            inlinePlayback.prepare(url, gravity: .resizeAspectFill)
+            inlinePlayback.play(exclusive: false)
+        } catch {
+            // Keep the poster when inline playback cannot load the clip.
+        }
+    }
+
+    private func stopInlineVideo() {
+        inlinePlayback.stop()
+        if let temporaryVideo {
+            try? FileManager.default.removeItem(at: temporaryVideo)
+            self.temporaryVideo = nil
         }
     }
 
@@ -156,7 +206,7 @@ struct ChatMediaTile: View {
     private var tapContent: some View {
         ZStack {
             theme.surfaceStrong
-            if let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
+            if !blocksNudity, let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
                 blur.resizable().aspectRatio(contentMode: .fill).blur(radius: 14)
             }
             VStack(spacing: 4) {
@@ -185,7 +235,7 @@ struct ChatMediaTile: View {
     private var content: some View {
         ZStack {
             theme.surfaceStrong
-            if let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
+            if !blocksNudity, let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
                 blur.resizable().aspectRatio(contentMode: .fill).blur(radius: 10)
             }
             if let thumb {
@@ -205,8 +255,15 @@ struct ChatMediaTile: View {
                     .padding(5.6)
                     .accessibilityIdentifier("chat-info-duration")
             } else if item?.kind == .video {
-                Image(systemName: "play.fill").font(.system(size: 18)).foregroundStyle(.white)
-                    .frame(width: 44, height: 44).background(Circle().fill(.black.opacity(0.45)))
+                if playInlineVideo {
+                    PostVideoSurface(playerLayer: inlinePlayback.layer)
+                        .opacity(inlinePlaying ? 1 : 0)
+                        .accessibilityHidden(true).allowsHitTesting(false)
+                }
+                if !inlinePlaying {
+                    Image(systemName: "play.fill").font(.system(size: 18)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44).background(Circle().fill(.black.opacity(0.45)))
+                }
                 if let duration = item?.duration {
                     Text(ChatMediaLogic.clock(duration)).font(.lexend(11).monospacedDigit()).foregroundStyle(.white)
                         .padding(.horizontal, 6.4).padding(.vertical, 1.6)
@@ -352,6 +409,7 @@ struct ChatMediaViewer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.theme) private var theme
+    @AppStorage("blockStrangerNudes") private var protectStrangers = true
     let chatId: String
     let start: ChatMediaViewerTarget
     let close: () -> Void
@@ -652,6 +710,15 @@ struct ChatMediaViewer: View {
         Task { @MainActor in
             defer { busy = false }
             do {
+                let key = MediaSyncLogic.itemKey(chat: chat.id, message: entry.message.id, index: entry.index)
+                if protectStrangers, model.isStrangerPhoto(entry.message, index: entry.index),
+                   !SensitiveContent.shared.revealed.contains(key) {
+                    let bytes = try await model.chatMediaData(chat, entry.message, index: entry.index, part: .full)
+                    guard (try? await PrivatePhotoChecks.shared.isSensitive(bytes)) == false else {
+                        model.notify("Reveal the photo before sharing it.")
+                        return
+                    }
+                }
                 exportURL = try await model.chatMediaExport(chat, entry.message, index: entry.index)
             } catch {
                 model.notify(entry.message.details?.expiry == nil && MediaSyncLogic.isGone(error) ? MediaSyncLogic.Copy.notAvailable
@@ -668,6 +735,7 @@ private struct ChatMediaPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("blockStrangerNudes") private var protectStrangers = true
     let chat: Conversation
     let message: Message
     let index: Int
@@ -751,8 +819,13 @@ private struct ChatMediaPage: View {
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         // Sensitive Content Warning (system setting): blurred with "Show anyway".
                         .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
-                                             check: item?.kind == .image && model.checksImages(from: message.authorId),
+                                             check: item?.kind == .image
+                                                 && !(protectStrangers && model.isStrangerPhoto(message, index: index))
+                                                 && model.checksImages(from: message.authorId),
                                              data: full ?? preview)
+                        .strangerPhotoGuard(key: "\(chat.id)/\(message.id)/\(index)",
+                                            enabled: protectStrangers && model.isStrangerPhoto(message, index: index),
+                                            data: full ?? preview)
                         .gesture(MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }
                             .onEnded { value in
                                 switch ViewerZoom.afterPinch(current: Double(scale), magnification: Double(value.magnification)) {
