@@ -265,8 +265,8 @@ struct VoiceMessageView: View {
     /// The first two lines of the transcript (Marco, 7 Dec 2026); Show more opens all of it, only
     /// when it is longer than two lines (web `Transcript` in ChatFiles.tsx).
     @ViewBuilder private var transcript: some View {
-        if let text = model.transcript(for: message, index: index)?.text {
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let found = model.transcript(for: message, index: index) {
+            let trimmed = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
             VStack(alignment: .leading, spacing: 4) {
                 Text(trimmed).font(.lexend(13.6)).foregroundStyle(theme.ink)
                     .lineLimit(showAll ? nil : 2).truncationMode(.tail)
@@ -286,6 +286,11 @@ struct VoiceMessageView: View {
                         .buttonStyle(.pressableFlat)
                         .accessibilityValue(showAll ? "Expanded" : "Collapsed")
                         .accessibilityIdentifier("voice-transcript-more")
+                }
+                // Made in a browser (web `.cf-rough`); this device replaces it with its own.
+                if found.isRough {
+                    Text(VoiceTranscript.roughLabel).font(.lexend(10)).italic().foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("voice-transcript-rough")
                 }
             }
         } else if received, case .downloading(let share) = model.transcriptionModelState {

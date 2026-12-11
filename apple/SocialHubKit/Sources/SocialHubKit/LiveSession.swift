@@ -1538,9 +1538,16 @@ public final class LiveSession {
 
     /// This account's transcripts of a chat: `"<message id>/<index>" → text` (docs/specs/chat-files.md).
     public func transcripts(_ chatId: String) async throws -> [String: String] {
+        try await savedTranscripts(chatId).mapValues(\.text)
+    }
+    /// This account's saved transcripts of a chat with their language and `rough` mark.
+    public func savedTranscripts(_ chatId: String) async throws -> [String: VoiceTranscript] {
         let all = try await call("chat_transcripts", ["id": .string(chatId)])
-        var out: [String: String] = [:]
-        for (key, value) in all.object ?? [:] { if let text = value["text"].text { out[key] = text } }
+        var out: [String: VoiceTranscript] = [:]
+        for (key, value) in all.object ?? [:] {
+            guard let text = value["text"].text else { continue }
+            out[key] = VoiceTranscript(text: text, lang: value["language"].text, rough: value["rough"] == .bool(true) ? true : nil)
+        }
         return out
     }
     /// Saves the receiver's own transcript, end-to-end encrypted for the account.

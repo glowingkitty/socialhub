@@ -120,7 +120,8 @@ export interface ChatMedia {
   stored?: { thumb?: string; feed?: string; full: string; poster?: string };
 }
 /** Made on a device with the app (docs/specs/voice-transcription.md); `lang` is a BCP 47 tag. */
-export interface VoiceTranscript { text: string; lang?: string }
+/** `rough`: made by the web's smaller in-browser model (docs/specs/voice-transcription.md "Web"). */
+export interface VoiceTranscript { text: string; lang?: string; rough?: boolean }
 /**
  * The sender's own message until the server's copy is back on this device: media progress, "sending",
  * "sent" (the server has it; its copy is read back next) or "failed" with a retry

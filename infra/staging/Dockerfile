@@ -27,7 +27,7 @@ COPY crates/ crates/
 COPY frontend/src/lib/interests/catalog.json frontend/src/lib/interests/catalog.json
 # The server and core embed the About me story prompts (crates/*/src/about_story.rs).
 COPY frontend/src/lib/story-prompts.json frontend/src/lib/story-prompts.json
-COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/build-face.sh scripts/pack-face-model.sh scripts/
+COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/build-face.sh scripts/build-whistle.sh scripts/pack-face-model.sh scripts/
 RUN set -eu; triple="$(cat /target-triple)"; \
     if [ "$TARGETARCH" != "$BUILDARCH" ]; then \
       gnu="$(echo "$triple" | sed 's/-unknown//')"; upper="$(echo "$triple" | tr 'a-z-' 'A-Z_')"; \
@@ -44,7 +44,8 @@ RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""
     && cargo install --locked wasm-bindgen-cli --version "$version" \
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-web-core.sh \
     && scripts/build-signal-import.sh \
-    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-face.sh
+    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-face.sh \
+    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-whistle.sh
 
 FROM mwader/static-ffmpeg:8.1.1@sha256:735f84b905e00d5c618b667f0b053f83b1096f5fc404c607e6134bf2275a0e0a AS video-tools
 
@@ -73,8 +74,10 @@ COPY --from=rust-build /src/frontend/src/lib/signal-import/generated/ ./src/lib/
 COPY --from=rust-build /src/frontend/src/lib/verification/generated/ ./src/lib/verification/generated/
 # The packed SFace model (face-pack, scripts/build-face.sh); YuNet comes from fetch-face-models.
 COPY --from=rust-build /src/frontend/static/models/face/ ./static/models/face/
-COPY frontend/scripts/fetch-face-models.mjs scripts/
-RUN node scripts/fetch-face-models.mjs --real
+# Rough browser transcripts: the Whistle WASM; its SHA-256 pinned model is fetched below.
+COPY --from=rust-build /src/frontend/src/lib/whistle/generated/ ./src/lib/whistle/generated/
+COPY frontend/scripts/fetch-face-models.mjs frontend/scripts/fetch-whistle-model.mjs scripts/
+RUN node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs
 ARG SOCIALHUB_ORIGIN
 ARG SOCIALHUB_PUBLIC_API_URL
 RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL="${SOCIALHUB_PUBLIC_API_URL:-${SOCIALHUB_ORIGIN}/api}" \

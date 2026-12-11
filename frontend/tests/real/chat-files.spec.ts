@@ -82,9 +82,13 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     // The sender's waveform came inside the encrypted message.
     // The sender's waveform, resampled to the bubble's width (every bar visible, none cut off).
     await expect.poll(() => voice.locator('.cf-bars[data-layer="base"] > span').count()).toBeGreaterThanOrEqual(16);
-    // Received on the web without a transcript: the native app makes them (the web never transcribes).
-    await expect(voice.getByText('Open the app to transcribe')).toBeVisible();
-    await expect(bobPage.getByRole('button', { name: /Transcribe/ })).toHaveCount(0);
+    // Received on the web without a transcript: a rough one can be made in this browser (the real
+    // Whistle WASM and model, built and fetched for this suite; docs/specs/voice-transcription.md
+    // "Web"). The fake microphone records a beep: either no speech is found or a rough transcript
+    // shows; never "Open the app" (that would mean the transcriber did not load).
+    await voice.getByRole('button', { name: 'Transcribe here' }).click();
+    await expect(voice.getByText('No speech found').or(voice.getByText('Rough transcript'))).toBeVisible({ timeout: 120_000 });
+    await expect(voice.getByText('Open the app to transcribe')).toHaveCount(0);
     await voice.getByRole('button', { name: 'Play voice message' }).click();
     await expect.poll(() => voice.getByRole('slider').getAttribute('aria-valuenow').then(Number), { timeout: 30_000 }).toBeGreaterThan(0);
 

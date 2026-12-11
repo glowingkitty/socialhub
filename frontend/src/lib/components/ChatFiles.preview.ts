@@ -36,5 +36,13 @@ export default { chat, message: message("v-short", [voice(4, short)]), onOpen };
 export const variants = {
   long: { chat, message: message("v-long", [voice(12, long)]), onOpen },
   untranscribed: { chat, message: message("v-none", [voice(6)]), onOpen },
+  /**
+   * Proof recordings of the real transcriber only: its audio is served by the proof steps
+   * (frontend/scripts/proof-steps/whistle.mjs, a synthetic speech clip fetched at run time,
+   * never committed); elsewhere it does not load.
+   */
+  speech: { chat, message: message("v-speech", [{ ...voice(5), local: { full: "/dev/proof-speech.wav" } }]), onOpen },
+  /** Made by the web's in-browser model (docs/specs/voice-transcription.md "Web"). */
+  rough: { chat, message: message("v-rough", [voice(6, { text: "Bin gleich da, bring die Lampe mit.", lang: "de", rough: true })]), onOpen },
   mine: { chat, message: message("v-mine", [voice(5, short)], { authorId: "me" }), onOpen },
 };

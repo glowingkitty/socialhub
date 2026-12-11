@@ -1346,18 +1346,20 @@ impl<T: Transport + Clone> Session<T> {
             // Photos and videos (docs/specs/chat-media.md): `media` lists `{handle, kind, width,
             // height, duration?, blur?, filename?}`; each handle was uploaded with `media_begin`
             // (`chat`) and got its `media_preview`/`media_feed`/`media_poster` sizes.
-            // Voice message transcripts the receiver made on their own device (native apps only;
-            // docs/specs/chat-files.md), saved end-to-end encrypted for the account.
+            // Voice message transcripts the receiver made on their own device (docs/specs/
+            // chat-files.md; `rough`: the web's in-browser model, voice-transcription.md "Web"),
+            // saved end-to-end encrypted for the account.
             "chat_transcripts" => self.authed(|c| c.transcripts(arg(args, "id")?))?,
             "chat_transcript_save" => {
                 let index = args["index"].as_u64().context("invalid_transcript")? as usize;
                 self.authed(|c| {
-                    c.save_transcript(
+                    c.save_transcript_as(
                         arg(args, "id")?,
                         arg(args, "message")?,
                         index,
                         arg(args, "text")?,
                         args["language"].as_str(),
+                        args["rough"].as_bool().unwrap_or(false),
                     )
                 })?
             }

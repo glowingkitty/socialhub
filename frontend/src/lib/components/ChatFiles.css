@@ -124,6 +124,40 @@
   font-size: 0.62rem;
   color: var(--muted);
 }
+/* Rough browser transcripts (docs/specs/voice-transcription.md "Web"): quiet, like the note. */
+.cf-transcribe-here[data-component="ChatFiles"],
+.cf-rough-busy[data-component="ChatFiles"] {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.cf-transcribe-here[data-component="ChatFiles"] > button {
+  padding: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.cf-transcribe-here[data-component="ChatFiles"] > small {
+  font-size: 0.62rem;
+}
+.cf-rough-busy[data-component="ChatFiles"] > progress {
+  width: 4rem;
+  height: 0.3rem;
+  accent-color: var(--accent);
+}
+.cf-transcript[data-component="ChatFiles"] > .cf-rough {
+  font-size: 0.62rem;
+  color: var(--muted);
+  font-style: italic;
+}
 .cf-spinner[data-component="ChatFiles"] {
   width: 1rem;
   height: 1rem;

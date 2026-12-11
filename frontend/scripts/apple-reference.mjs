@@ -167,6 +167,9 @@ export const STATES = [
   })),
   { id: "chats-voice-preview", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "voiceList" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".chat-item", ".excerpt"] },
+  // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").
+  { id: "chat-voice-rough", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "rough" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".cf-transcript", ".cf-rough"] },
   // Calls only between people marked as met (docs/specs/calls.md "Who can call whom"): the dimmed
   // call button, tapped, with its explanation. Apple: `LockedChatCallButton` (CallViews.swift);
   // UI test ChatCallLockedUITests (`call-locked`).
