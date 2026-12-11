@@ -806,6 +806,11 @@ export default function AppShell({
               </button>
             </div>
           </div>
+          {!signedIn && !panel && section === "people" ? (
+            <a className="sc-appshell beta-link" href="https://testflight.apple.com/join/fhNxjpA7">
+              <strong>{t("shell.betaBrand")}</strong><span>{t("shell.tryIphoneBeta")}</span>
+            </a>
+          ) : null}
           {/* Own profile: the photo shrinks and fades out and Share widens with its label
               (reversed on leaving); other profiles keep the normal top bar. */}
           <div

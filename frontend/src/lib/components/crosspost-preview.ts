@@ -16,7 +16,31 @@ export const previewChannels: BufferChannel[] = [
 ];
 
 export const previewConnected: BufferView = {
-  connected: true, key_hint: "7f3a", channels: previewChannels, defaults: ["ch_mastodon", "ch_bluesky"], mode: "now",
+  connected: true, key_hint: "7f3a", accounts: [{ id: "original", key_hint: "7f3a" }],
+  channels: previewChannels.map((channel) => ({ ...channel, account_id: "original" })), defaults: ["ch_mastodon", "ch_bluesky"], mode: "now",
+};
+
+export const previewDirect: BufferView = {
+  ...previewConnected,
+  accounts: [
+    ...previewConnected.accounts!,
+    { id: "preview_discord", key_hint: "", provider: "discord", name: "Announcements" },
+    { id: "preview_telegram", key_hint: "", provider: "telegram", name: "@market_news" },
+  ],
+  channels: [
+    ...previewConnected.channels!,
+    { id: "preview_discord", account_id: "preview_discord", organization_id: "preview_discord", service: "discord", name: "Announcements", supported: true },
+    { id: "preview_telegram", account_id: "preview_telegram", organization_id: "preview_telegram", service: "telegram", name: "@market_news", supported: true },
+  ],
+};
+
+export const previewMultiAccount: BufferView = {
+  ...previewConnected,
+  accounts: [...previewConnected.accounts!, { id: "studio", key_hint: "3c2b" }],
+  channels: [
+    ...previewConnected.channels!.map((channel) => ({ ...channel, account_hint: "7f3a" })),
+    { ...previewChannels[0], id: "ch_studio", account_id: "studio", account_hint: "3c2b", name: "Ada’s studio" },
+  ],
 };
 
 const LIMITS: Record<string, [string, number]> = { mastodon: ["Mastodon", 500], bluesky: ["Bluesky", 300], instagram: ["Instagram", 2196], linkedin: ["LinkedIn", 3000] };
@@ -28,10 +52,43 @@ export function previewApi(start: BufferView = { connected: false }, delay = 250
   const results = new Map<string, Crosspost[]>();
   return {
     get: () => wait(view),
-    connect: (key) => key.startsWith("bad") || key.length < 8 ? fail("422: buffer_key_invalid") : wait(view = { ...previewConnected, defaults: [], key_hint: key.slice(-4) }),
+    connect(key, provider = "buffer", target) {
+      if (provider !== "buffer") {
+        const name = provider === "discord" ? "Announcements" : target;
+        if (!name || key.length < 8) return fail("422: crosspost_destination_invalid");
+        const id = "preview_" + provider;
+        const accounts = (view.accounts ?? []).filter((account) => account.id !== id);
+        const channels = (view.channels ?? []).filter((channel) => channel.id !== id);
+        return wait(view = { ...view, connected: true,
+          accounts: [...accounts, { id, key_hint: "", provider, name }],
+          channels: [...channels, { id, account_id: id, organization_id: id, service: provider, name, supported: true }],
+        });
+      }
+      if (key.startsWith("bad") || key.length < 8) return fail("422: buffer_key_invalid");
+      const key_hint = key.slice(-4);
+      if (!view.connected) {
+        return wait(view = { ...previewConnected, defaults: [], key_hint, accounts: [{ id: "original", key_hint }] });
+      }
+      const accounts = view.accounts ?? [];
+      if (accounts.some((account) => account.key_hint === key_hint)) return wait(view);
+      const id = "studio-" + key_hint;
+      return wait(view = { ...view, accounts: [...accounts, { id, key_hint }], channels: [
+        ...(view.channels ?? []).map((channel) => ({
+          ...channel, account_hint: accounts.find((account) => account.id === channel.account_id)?.key_hint,
+        })),
+        { ...previewChannels[0], id, account_id: id, account_hint: key_hint, name: "Ada’s studio" },
+      ] });
+    },
     refresh: () => wait(view),
     choose: (choice) => wait(view = { ...view, ...(choice.defaults ? { defaults: choice.defaults } : {}), ...(choice.mode ? { mode: choice.mode } : {}) }),
-    disconnect: () => wait(view = { connected: false }),
+    disconnect(id) {
+      const accounts = (view.accounts ?? []).filter((account) => id && account.id !== id);
+      if (!accounts.length) return wait(view = { connected: false });
+      const channels = (view.channels ?? []).filter((channel) => channel.account_id !== id)
+        .map((channel) => accounts.length === 1 ? { ...channel, account_hint: undefined } : channel);
+      return wait(view = { ...view, accounts, channels, key_hint: accounts[0].key_hint,
+        defaults: view.defaults?.filter((id) => channels.some((channel) => channel.id === id)) });
+    },
     async check(channels, text, media) {
       const out: Record<string, CrosspostProblem[]> = {};
       for (const id of channels) {

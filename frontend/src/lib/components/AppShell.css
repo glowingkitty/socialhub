@@ -982,3 +982,24 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
 }
 .menu-note.sc-appshell { margin: 4px 12px 8px; color: var(--muted); font-size: 0.875rem; }
 .menu-note.sc-appshell strong { color: var(--ink); font-weight: 600; }
+
+.beta-link.sc-appshell {
+  border-radius: 999px;
+  padding: 6px 12px;
+  display: grid;
+  text-align: center;
+  line-height: 1.15;
+  background: var(--surface-strong);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.beta-link.sc-appshell span { font-size: 0.75rem; font-weight: 400; }
+.beta-link.sc-appshell:hover { text-decoration: underline; }
+
+@media (max-width: 360px) {
+  .beta-link.sc-appshell { padding-inline: 8px; font-size: 0.75rem; }
+  .beta-link.sc-appshell span { font-size: 0.6875rem; }
+}

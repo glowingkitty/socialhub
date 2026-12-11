@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 /**
  * On the author's own public post: where it was cross-posted through Buffer and how that went
  * (sent, queued with its time, waiting for the post to be published, failed with the reason),
@@ -6,8 +7,7 @@
  */
 import { useState } from "react";
 import { useStore } from "#lib/store";
-import { t } from "#lib/i18n";
-import { serviceName, bufferError, crosspostApi, crosspostResults, statusText, type Crosspost, type CrosspostBackend } from "#lib/crosspost";
+import { isDirect, serviceName, bufferError, crosspostApi, crosspostResults, statusText, type Crosspost, type CrosspostBackend } from "#lib/crosspost";
 import { ServiceBadge } from "./BufferSettings";
 import "./CrosspostStatus.css";
 import type { CrosspostLink } from "#lib/types";
@@ -54,9 +54,10 @@ export default function CrosspostStatus({ postId, rows: initial, api = crosspost
     }
   }
 
+  const heading = rows.some((row) => isDirect(row.service)) ? t("crosspost.statusTitleDirect") : t("crosspost.statusTitle");
   return (
-    <section className="crosspost-status" aria-label={t("crosspost.a11yStatus")} data-component="CrosspostStatus">
-      <p className="crosspost-status-head">{t("crosspost.statusTitle")} <small>{t("crosspost.statusOnlyYouSmall")}</small></p>
+    <section className="crosspost-status" aria-label={t(rows.some((row) => isDirect(row.service)) ? "crosspost.a11yStatusDirect" : "crosspost.a11yStatus")} data-component="CrosspostStatus">
+      <p className="crosspost-status-head">{heading} <small>{t("crosspost.statusOnlyYouSmall")}</small></p>
       <ul>
         {rows.map((row) => (
           <li key={row.channel_id} data-status={row.status} data-channel={row.channel_id}>

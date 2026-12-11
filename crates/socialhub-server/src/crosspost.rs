@@ -25,13 +25,15 @@ use crate::{
     security::{current, opaque_id},
     state::AppState,
 };
+mod direct;
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{OriginalUri, Path, State},
     http::HeaderMap,
     routing::{get, post},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
+use direct::{Destination, Provider};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -41,7 +43,7 @@ use std::{collections::BTreeMap, time::Duration};
 pub const MAX_TARGETS: usize = 10;
 /// Buffer services SocialHub can post to (others need fields SocialHub has no input for, such
 /// as a Pinterest board or a YouTube title).
-pub const SERVICES: [&str; 7] = [
+pub const SERVICES: [&str; 9] = [
     "bluesky",
     "facebook",
     "instagram",
@@ -49,6 +51,8 @@ pub const SERVICES: [&str; 7] = [
     "mastodon",
     "threads",
     "twitter",
+    "discord",
+    "telegram",
 ];
 const TIMEOUT: Duration = Duration::from_secs(120);
 /// One tus request carries at most 100 MB; larger videos go in parts.
@@ -64,9 +68,19 @@ const MAX_VIDEO: u64 = 300 * 1024 * 1024;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/crosspost/buffer/channels", post(channels))
+        .route("/crosspost/direct/channels", post(channels))
         .route("/posts/{id}/crossposts", get(list).put(plan))
         .route("/posts/{id}/crossposts/send", post(send))
+        .route("/posts/{id}/crossposts/send-direct", post(send))
         .route("/crossposts/pending", get(pending))
+}
+
+/// Keep credentials out of the legacy routes, including during a staggered deployment.
+fn require_provider_route(provider: Provider, direct: bool) -> Result<()> {
+    if direct != (provider != Provider::Buffer) {
+        return Err(ApiError::invalid("crosspost_destination_invalid"));
+    }
+    Ok(())
 }
 
 /// The key from the request body: printable ASCII without spaces, bounded.
@@ -326,16 +340,27 @@ fn failure_text(error: &ApiError) -> String {
 #[derive(Deserialize)]
 struct KeyOnly {
     buffer_key: String,
+    #[serde(default)]
+    provider: Provider,
+    #[serde(default)]
+    target: String,
 }
 
 async fn channels(
     State(s): State<AppState>,
+    OriginalUri(uri): OriginalUri,
     headers: HeaderMap,
     ApiJson(body): ApiJson<KeyOnly>,
 ) -> Result<Json<Value>> {
+    require_provider_route(body.provider, uri.path().ends_with("/direct/channels"))?;
     let account = current(&s, &headers).await?;
     crate::security::rate(&s, &format!("buffer-channels:{}", account.id), 20).await?;
-    let buffer = Buffer::new(&s, key(&body.buffer_key)?)?;
+    let key = key(&body.buffer_key)?;
+    if body.provider != Provider::Buffer {
+        let destination = Destination::new(body.provider, &key, &body.target)?;
+        return Ok(Json(json!({"channels": [destination.channel().await?]})));
+    }
+    let buffer = Buffer::new(&s, key)?;
     let data = buffer
         .graphql("query { account { organizations { id name } } }", json!({}))
         .await?;
@@ -371,7 +396,7 @@ async fn channels(
                 "paused": c["isQueuePaused"] == true,
                 "max_characters": c["metadata"]["maxCharacters"],
                 "notification_only": notification_only(service, kind),
-                "supported": SERVICES.contains(&service),
+                "supported": SERVICES.contains(&service) && !matches!(service, "discord" | "telegram"),
             }));
         }
     }
@@ -511,6 +536,7 @@ async fn plan(
             !buffer_id(&t.id)
                 || !buffer_id(&t.organization_id)
                 || !SERVICES.contains(&t.service.as_str())
+                || (matches!(t.service.as_str(), "discord" | "telegram") && body.mode != "now")
                 || t.label.chars().count() > 120
         })
     {
@@ -552,6 +578,10 @@ async fn plan(
 #[derive(Deserialize)]
 struct Send {
     buffer_key: String,
+    #[serde(default)]
+    provider: Provider,
+    #[serde(default)]
+    target: String,
     /// Only these channels (a retry); all waiting ones when empty.
     #[serde(default)]
     channels: Vec<String>,
@@ -614,10 +644,12 @@ async fn post_media(s: &AppState, payload: &Value) -> std::result::Result<Vec<Me
 /// Pass a published public post on to the claimed Buffer channels.
 async fn send(
     State(s): State<AppState>,
+    OriginalUri(uri): OriginalUri,
     headers: HeaderMap,
     Path(id): Path<String>,
     ApiJson(body): ApiJson<Send>,
 ) -> Result<Json<Value>> {
+    require_provider_route(body.provider, uri.path().ends_with("/send-direct"))?;
     let account = current(&s, &headers).await?;
     let key = key(&body.buffer_key)?;
     let post = own_public_post(&s, &id, &account.id).await?;
@@ -645,23 +677,54 @@ async fn send(
         ));
     }
     crate::security::rate(&s, &format!("buffer-send:{}", account.id), 30).await?;
-    let buffer = Buffer::new(&s, key)?;
-    if body.pending_only {
-        refresh_delivery(&mut c, &buffer, &id, &account.id).await?;
+    let direct = if body.provider == Provider::Buffer {
+        None
+    } else {
+        let direct = Destination::new(body.provider, &key, &body.target)?;
+        if only.len() != 1 || !direct.matches(&only[0]) {
+            return Err(ApiError::invalid("crosspost_destination_invalid"));
+        }
+        Some(direct)
+    };
+    let buffer = if direct.is_none() {
+        Some(Buffer::new(&s, key)?)
+    } else {
+        None
+    };
+    if let Some(buffer) = buffer.as_ref().filter(|_| body.pending_only) {
+        refresh_delivery(&mut c, buffer, &id, &account.id, &only).await?;
+    }
+    // A direct API may have accepted a request that was interrupted locally.
+    // Ask the author to check the destination before retrying an ambiguous delivery.
+    if direct.is_some() {
+        sqlx::query(
+            "UPDATE crossposts SET status='failed', updated_at=now(),
+            message='Delivery was interrupted. Check the destination before retrying.'
+            WHERE post_id=$1 AND author_id=$2 AND channel_id = ANY($3::text[])
+            AND service=$4 AND status='sending' AND updated_at < now() - interval '10 minutes'",
+        )
+        .bind(&id)
+        .bind(&account.id)
+        .bind(&only)
+        .bind(body.provider.service())
+        .execute(&mut *c)
+        .await?;
     }
     // Claim the rows, so two devices never send the same post twice.
     let claimed: Vec<Row> = sqlx::query_as(&format!(
         "UPDATE crossposts SET status='sending', attempts=attempts+1, message=NULL, updated_at=now()
          WHERE post_id=$1 AND author_id=$2
            AND (status='pending' OR (status='failed' AND NOT $4)
-                OR (status='sending' AND updated_at < now() - interval '10 minutes'))
+                OR ($5 = 'buffer' AND status='sending' AND updated_at < now() - interval '10 minutes'))
            AND (cardinality($3::text[]) = 0 OR channel_id = ANY($3::text[]))
+           AND CASE WHEN $5 = 'buffer' THEN service NOT IN ('discord','telegram') ELSE service = $5 END
          RETURNING {COLUMNS}"
     ))
     .bind(&id)
     .bind(&account.id)
     .bind(&only)
     .bind(body.pending_only)
+    .bind(body.provider.service())
     .fetch_all(&mut *c)
     .await?;
     if claimed.is_empty() {
@@ -679,35 +742,42 @@ async fn send(
             }
         }
         Ok(media) => {
-            // Upload each file once per Buffer organization.
-            let mut assets: BTreeMap<String, std::result::Result<Vec<(bool, String)>, String>> =
-                BTreeMap::new();
-            for row in &claimed {
-                if assets.contains_key(&row.organization_id) {
-                    continue;
+            if let Some(direct) = direct {
+                for row in &claimed {
+                    let outcome = direct.publish(&text, &media).await;
+                    results.insert(row.channel_id.clone(), outcome);
                 }
-                let mut ids = Vec::new();
-                let mut failed = None;
-                for item in &media {
-                    match buffer
-                        .upload(&row.organization_id, &item.filename, &item.bytes)
-                        .await
-                    {
-                        Ok(asset) => ids.push((item.video, asset)),
-                        Err(message) => {
-                            failed = Some(message);
-                            break;
+            } else if let Some(buffer) = &buffer {
+                // Upload each file once per Buffer organization.
+                let mut assets: BTreeMap<String, std::result::Result<Vec<(bool, String)>, String>> =
+                    BTreeMap::new();
+                for row in &claimed {
+                    if assets.contains_key(&row.organization_id) {
+                        continue;
+                    }
+                    let mut ids = Vec::new();
+                    let mut failed = None;
+                    for item in &media {
+                        match buffer
+                            .upload(&row.organization_id, &item.filename, &item.bytes)
+                            .await
+                        {
+                            Ok(asset) => ids.push((item.video, asset)),
+                            Err(message) => {
+                                failed = Some(message);
+                                break;
+                            }
                         }
                     }
+                    assets.insert(row.organization_id.clone(), failed.map_or(Ok(ids), Err));
                 }
-                assets.insert(row.organization_id.clone(), failed.map_or(Ok(ids), Err));
-            }
-            for row in &claimed {
-                let outcome = match &assets[&row.organization_id] {
-                    Err(message) => Outcome::failed(message.clone()),
-                    Ok(ids) => create_post(&buffer, row, &text, ids).await,
-                };
-                results.insert(row.channel_id.clone(), outcome);
+                for row in &claimed {
+                    let outcome = match &assets[&row.organization_id] {
+                        Err(message) => Outcome::failed(message.clone()),
+                        Ok(ids) => create_post(buffer, row, &text, ids).await,
+                    };
+                    results.insert(row.channel_id.clone(), outcome);
+                }
             }
         }
     }
@@ -721,7 +791,7 @@ async fn send(
         .bind(&account.id)
         .bind(channel)
         .bind(outcome.status)
-        .bind(outcome.message.as_deref().map(|m| buffer.clean(m)))
+        .bind(outcome.message.as_deref().map(|m| buffer.as_ref().map_or_else(|| m.to_owned(), |buffer| buffer.clean(m))))
         .bind(&outcome.remote_id)
         .bind(&outcome.url)
         .bind(outcome.due_at)
@@ -827,14 +897,17 @@ async fn refresh_delivery(
     buffer: &Buffer,
     post: &str,
     author: &str,
+    channels: &[String],
 ) -> Result<()> {
     let updates: Vec<Row> = sqlx::query_as(&format!(
         "UPDATE crossposts SET updated_at=now() WHERE post_id=$1 AND author_id=$2
          AND status='queued' AND remote_id IS NOT NULL AND COALESCE(due_at,created_at)<=now()
-         AND updated_at < now() - interval '1 minute' RETURNING {COLUMNS}"
+         AND updated_at < now() - interval '1 minute'
+         AND (cardinality($3::text[]) = 0 OR channel_id = ANY($3::text[])) RETURNING {COLUMNS}"
     ))
     .bind(post)
     .bind(author)
+    .bind(channels)
     .fetch_all(&mut *c)
     .await?;
     for row in updates {

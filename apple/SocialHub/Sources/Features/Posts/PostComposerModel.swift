@@ -219,7 +219,11 @@ final class PostComposerModel {
     }
     var crossModeValue: CrosspostMode { crossConnection?.mode ?? .now }
     /// Chosen channels the platforms would accept (a blocking problem skips one).
-    var crossTargets: [String] { Crosspost.targets(crossSelected, problems: crossProblems) }
+    var crossTargets: [String] {
+        Crosspost.targets(crossSelected, problems: crossProblems).filter { id in
+            crossModeValue != .queue || !crossChannels.contains { $0.id == id && Crosspost.isDirect($0.service) }
+        }
+    }
     var crossTextIssue: CrosspostProblem? {
         crossPublic ? Crosspost.textIssue(crossSelected, problems: crossProblems) : nil
     }
@@ -229,7 +233,7 @@ final class PostComposerModel {
     /// Changes when the check has to run again (debounced in the view).
     var crossCheckKey: String {
         guard crossPublic, !crossSelected.isEmpty else { return "" }
-        return crossSelected.joined(separator: ",") + "|" + trimmed + "|" + media.map(\.id).joined(separator: ",")
+        return crossModeValue.rawValue + "|" + crossSelected.joined(separator: ",") + "|" + trimmed + "|" + media.map(\.id).joined(separator: ",")
     }
     var pausedNote: Bool { paused && blocked == nil && (picker == .audience || audience == "public") }
     /// The first quota this draft would go over (checked before sending, web `overQuota`).
@@ -934,6 +938,28 @@ final class PostComposerModel {
     }
 
     /// The previews' Buffer connection (web crosspost-preview.ts `previewConnected`, example.org names).
+    static var previewMultiAccountBuffer: BufferConnection {
+        var buffer = previewBuffer(defaults: ["ch_mastodon", "ch_bluesky"])
+        buffer.accounts = [BufferAccount(id: "original", keyHint: "7f3a"), BufferAccount(id: "studio", keyHint: "3c2b")]
+        for index in buffer.channels.indices { buffer.channels[index].accountHint = "7f3a" }
+        buffer.channels.append(BufferChannel(id: "ch_studio", service: "mastodon", name: "Ada’s studio", accountHint: "3c2b"))
+        return buffer
+    }
+
+    static var previewDirectChannels: BufferConnection {
+        var buffer = previewBuffer(defaults: ["ch_mastodon", "ch_bluesky"])
+        buffer.accounts = [
+            BufferAccount(id: "original", keyHint: "7f3a"),
+            BufferAccount(id: "preview_discord", keyHint: "", provider: .discord, name: "Announcements"),
+            BufferAccount(id: "preview_telegram", keyHint: "", provider: .telegram, name: "@market_news"),
+        ]
+        buffer.channels += [
+            BufferChannel(id: "preview_discord", service: "discord", name: "Announcements"),
+            BufferChannel(id: "preview_telegram", service: "telegram", name: "@market_news"),
+        ]
+        return buffer
+    }
+
     static func previewBuffer(defaults: [String]) -> BufferConnection {
         BufferConnection(connected: true, keyHint: "7f3a", channels: [
             BufferChannel(id: "ch_mastodon", service: "mastodon", name: "Ada on Mastodon", handle: "ada@example.social"),
@@ -1078,7 +1104,7 @@ final class PostComposerModel {
             publishing = true
             posting = .uploading(done: 10, total: 14, file: 2, files: 2)
         case "checking":
-            text = "Lovely morning at the market." // i18n-ignore: preview fixture
+            text = "Lovely morning at the market." // i18n-ignore: sample post body // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             media = Array(photos.suffix(1))
@@ -1130,8 +1156,22 @@ final class PostComposerModel {
                     ? [0x2f6f8f, 0xe0a23a, 0x5a8f52, 0xc45a3c] : [0x7b5ea7, 0xf2c14e, 0x3d9970, 0xe4572e], files: files)
             }
             if !compact { picker = .audience }
+        case "crosspostDirect", "crosspostDirectQueue":
+            text = "Lovely morning at the market." // i18n-ignore: sample post body
+            audience = "public"
+            previewPublic = true
+            var connection = Self.previewDirectChannels
+            if name == "crosspostDirectQueue" { connection.mode = .queue }
+            previewBuffer = connection
+            picker = .audience
+        case "crosspostMultiAccount":
+            text = "Lovely morning at the market." // i18n-ignore: sample post body
+            audience = "public"
+            previewPublic = true
+            previewBuffer = Self.previewMultiAccountBuffer
+            picker = .audience
         case "crosspostPublic":
-            text = "Lovely morning at the market." // i18n-ignore: preview fixture
+            text = "Lovely morning at the market." // i18n-ignore: sample post body // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             previewBuffer = Self.previewBuffer(defaults: ["ch_mastodon", "ch_bluesky"])
@@ -1159,7 +1199,7 @@ final class PostComposerModel {
             previewPublic = true
             if name == "paidQuestion" { paidQuestion = "" }
         case "normalPublicDraft":
-            text = "Lovely morning at the market." // i18n-ignore: preview fixture
+            text = "Lovely morning at the market." // i18n-ignore: sample post body // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
         case "restored":
@@ -1174,7 +1214,7 @@ final class PostComposerModel {
         // The quota note near the limit and the limit-reached notes (web PostComposer.preview.ts).
         // Near the limit: 2 public posts left today.
         case "quota":
-            text = "Lovely morning at the market." // i18n-ignore: preview fixture
+            text = "Lovely morning at the market." // i18n-ignore: sample post body // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             media = Array(photos.suffix(1))

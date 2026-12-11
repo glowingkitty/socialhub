@@ -24133,6 +24133,23 @@
         }
       }
     },
+    "crosspost.a11yStatusDirect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also posted to connected channels (only you see this)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch in verbundenen Kanälen veröffentlicht (nur für dich sichtbar)"
+          }
+        }
+      }
+    },
     "crosspost.a11yUnsupportedChannels": {
       "extractionState": "manual",
       "localizations": {
@@ -24150,6 +24167,40 @@
         }
       }
     },
+    "crosspost.accountKeyEnding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer key ending %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer-Schlüssel endet auf %1$@"
+          }
+        }
+      }
+    },
+    "crosspost.addBuffer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add another Buffer account"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiteres Buffer-Konto hinzufügen"
+          }
+        }
+      }
+    },
     "crosspost.alsoPostedOn": {
       "extractionState": "manual",
       "localizations": {
@@ -24163,6 +24214,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Auch gepostet auf"
+          }
+        }
+      }
+    },
+    "crosspost.alsoPostingDirect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also posting to %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auch auf %1$@ veröffentlicht."
+          }
+        }
+      }
+    },
+    "crosspost.alsoPostingDirectQueue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also posting to %1$@ (queue)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auch auf %1$@ veröffentlicht (Warteschlange)."
           }
         }
       }
@@ -24221,6 +24306,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Auch posten auf…"
+          }
+        }
+      }
+    },
+    "crosspost.cancelAdding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel adding account"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto nicht hinzufügen"
+          }
+        }
+      }
+    },
+    "crosspost.channel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Channel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanal"
           }
         }
       }
@@ -24310,6 +24429,57 @@
         }
       }
     },
+    "crosspost.connectBuffer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect Buffer account"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer-Konto verbinden"
+          }
+        }
+      }
+    },
+    "crosspost.connectDiscord": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect Discord channel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discord-Kanal verbinden"
+          }
+        }
+      }
+    },
+    "crosspost.connectTelegram": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect Telegram channel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram-Kanal verbinden"
+          }
+        }
+      }
+    },
     "crosspost.connected": {
       "extractionState": "manual",
       "localizations": {
@@ -24344,6 +24514,23 @@
         }
       }
     },
+    "crosspost.connectedProvider": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ connected."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ verbunden."
+          }
+        }
+      }
+    },
     "crosspost.defaultChannels": {
       "extractionState": "manual",
       "localizations": {
@@ -24374,6 +24561,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Für jeden neuen öffentlichen Beitrag ausgewählt. Der Editor merkt sich hier deine letzte Auswahl."
+          }
+        }
+      }
+    },
+    "crosspost.delivery": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cross-post delivery"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeitpunkt der Veröffentlichung"
           }
         }
       }
@@ -24468,6 +24672,40 @@
       },
       "comment": "Channel detail after \"Pinterest · \""
     },
+    "crosspost.directNotice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts you choose are sent directly to that channel. SocialHub stores the credential with your encrypted settings and forwards it only to that service when needed."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Beiträge, die du auswählst, werden direkt an diesen Kanal gesendet. SocialHub speichert die Zugangsdaten mit deinen verschlüsselten Einstellungen und leitet sie bei Bedarf nur an diesen Dienst weiter."
+          }
+        }
+      }
+    },
+    "crosspost.directNowOnlyHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discord and Telegram are available with Post immediately."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Discord und Telegram steht „Sofort posten“ zur Verfügung."
+          }
+        }
+      }
+    },
     "crosspost.disconnectBuffer": {
       "extractionState": "manual",
       "localizations": {
@@ -24508,13 +24746,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disconnecting removes the key from all your devices. Posts already sent stay on the other platforms; delete them there if you want."
+            "value": "Disconnecting removes the key from all your devices. Posts already sent stay on the other platforms."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beim Trennen wird der Schlüssel von all deinen Geräten entfernt. Bereits gesendete Beiträge bleiben auf den anderen Plattformen; lösche sie dort, wenn du willst."
+            "value": "Beim Trennen wird der Schlüssel von all deinen Geräten entfernt. Bereits gesendete Beiträge bleiben auf den anderen Plattformen."
+          }
+        }
+      }
+    },
+    "crosspost.disconnectProvider": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung zu %1$@ trennen"
           }
         }
       }
@@ -24525,13 +24780,81 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buffer disconnected. Your key was removed from all your devices."
+            "value": "Buffer account disconnected."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buffer getrennt. Dein Schlüssel wurde von all deinen Geräten entfernt."
+            "value": "Verbindung zum Buffer-Konto getrennt."
+          }
+        }
+      }
+    },
+    "crosspost.disconnectedProvider": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ disconnected."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung zu %1$@ getrennt."
+          }
+        }
+      }
+    },
+    "crosspost.discordSetup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create an incoming webhook for a Discord channel you manage and paste its URL."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstelle einen eingehenden Webhook für einen Discord-Kanal, den du verwaltest, und füge seine URL ein."
+          }
+        }
+      }
+    },
+    "crosspost.discordUrl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discord webhook URL"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discord-Webhook-URL"
+          }
+        }
+      }
+    },
+    "crosspost.errorAccountLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can connect up to five accounts or channels."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst bis zu fünf Konten oder Kanäle verbinden."
           }
         }
       }
@@ -24549,6 +24872,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buffer braucht ein SocialHub-Konto."
+          }
+        }
+      }
+    },
+    "crosspost.errorDirectCredential": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the webhook URL or bot token and channel’s posting permissions."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe die Webhook-URL oder den Bot-Token und die Berechtigung zum Posten im Kanal."
+          }
+        }
+      }
+    },
+    "crosspost.errorDirectNowOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discord and Telegram require Post immediately in Connected accounts."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle für Discord und Telegram unter „Verbundene Konten“ die Option „Sofort posten“."
+          }
+        }
+      }
+    },
+    "crosspost.errorDirectRateLimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This service is rate limiting the channel. Try again in a few minutes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Dienst begrenzt gerade Anfragen für den Kanal. Versuch es in ein paar Minuten noch einmal."
           }
         }
       }
@@ -24918,13 +25292,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When you choose Buffer channels for a <strong>public</strong> post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never stores it."
+            "value": "When you choose Buffer channels for a <strong>public</strong> post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your keys are stored end-to-end encrypted with your settings; SocialHub’s server passes the matching key to Buffer for each request and never stores it."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn du Buffer-Kanäle für einen <strong>öffentlichen</strong> Beitrag auswählst, sendet SocialHub den Text des Beitrags und seine Fotos oder sein Video (volle Qualität, ohne Metadaten wie den Ort) an Buffer, das sie auf den gewählten Plattformen nach deren eigenen Regeln veröffentlicht. Beiträge für Getroffen und enge Freunde werden nie gesendet. Dein Schlüssel wird Ende-zu-Ende-verschlüsselt mit deinen Einstellungen gespeichert; der Server von SocialHub gibt ihn für jede Anfrage an Buffer weiter und speichert ihn nie."
+            "value": "Wenn du Buffer-Kanäle für einen <strong>öffentlichen</strong> Beitrag auswählst, sendet SocialHub den Text des Beitrags und seine Fotos oder sein Video (volle Qualität, ohne Metadaten wie den Ort) an Buffer, das sie auf den gewählten Plattformen nach deren eigenen Regeln veröffentlicht. Beiträge für Getroffen und enge Freunde werden nie gesendet. Deine Schlüssel werden Ende-zu-Ende-verschlüsselt mit deinen Einstellungen gespeichert; der Server von SocialHub gibt für jede Anfrage den passenden Schlüssel an Buffer weiter und speichert ihn nie."
           }
         }
       },
@@ -24936,13 +25310,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When you choose Buffer channels for a public post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never stores it."
+            "value": "When you choose Buffer channels for a public post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your keys are stored end-to-end encrypted with your settings; SocialHub’s server passes the matching key to Buffer for each request and never stores it."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn du Buffer-Kanäle für einen öffentlichen Beitrag auswählst, sendet SocialHub den Text des Beitrags und seine Fotos oder sein Video (volle Qualität, ohne Metadaten wie den Ort) an Buffer, das sie auf den gewählten Plattformen nach deren eigenen Regeln veröffentlicht. Beiträge für Getroffen und enge Freunde werden nie gesendet. Dein Schlüssel wird Ende-zu-Ende-verschlüsselt mit deinen Einstellungen gespeichert; der Server von SocialHub gibt ihn für jede Anfrage an Buffer weiter und speichert ihn nie."
+            "value": "Wenn du Buffer-Kanäle für einen öffentlichen Beitrag auswählst, sendet SocialHub den Text des Beitrags und seine Fotos oder sein Video (volle Qualität, ohne Metadaten wie den Ort) an Buffer, das sie auf den gewählten Plattformen nach deren eigenen Regeln veröffentlicht. Beiträge für Getroffen und enge Freunde werden nie gesendet. Deine Schlüssel werden Ende-zu-Ende-verschlüsselt mit deinen Einstellungen gespeichert; der Server von SocialHub gibt für jede Anfrage den passenden Schlüssel an Buffer weiter und speichert ihn nie."
           }
         }
       },
@@ -24978,6 +25352,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aus Zwischenablage einfügen"
+          }
+        }
+      }
+    },
+    "crosspost.pasteWebhook": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the webhook URL"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Webhook-URL einfügen"
           }
         }
       }
@@ -25101,6 +25492,23 @@
         }
       }
     },
+    "crosspost.requiredNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "requires Post immediately"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "erfordert „Sofort posten“"
+          }
+        }
+      }
+    },
     "crosspost.retry": {
       "extractionState": "manual",
       "localizations": {
@@ -25186,19 +25594,60 @@
         }
       }
     },
+    "crosspost.sendDirect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sent to %1$lld channel."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sent to %1$lld channels."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "An %1$lld Kanal gesendet."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "An %1$lld Kanäle gesendet."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "crosspost.sendError": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t send to Buffer. You can retry from your post."
+            "value": "Couldn’t cross-post. You can retry from your post."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Senden an Buffer fehlgeschlagen. Du kannst es bei deinem Beitrag erneut versuchen."
+            "value": "Der Beitrag konnte nicht auf den anderen Plattformen geteilt werden. Versuch es über deinen Beitrag noch einmal."
           }
         }
       }
@@ -25255,6 +25704,67 @@
                     "stringUnit": {
                       "state": "translated",
                       "value": "Buffer: %2$@ von %arg Kanälen fehlgeschlagen. Öffne deinen Beitrag, um es erneut zu versuchen."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "crosspost.sendFailedDirect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@total@"
+          },
+          "substitutions": {
+            "total": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ of %arg channel failed. See your post to retry."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ of %arg channels failed. See your post to retry."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@total@"
+          },
+          "substitutions": {
+            "total": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ von %arg Kanal fehlgeschlagen. Versuch es über deinen Beitrag noch einmal."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ von %arg Kanälen fehlgeschlagen. Versuch es über deinen Beitrag noch einmal."
                     }
                   }
                 }
@@ -25363,6 +25873,23 @@
         }
       }
     },
+    "crosspost.sendSomeWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some channels are still waiting. See your post for the results."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einige Kanäle warten noch. Das Ergebnis siehst du an deinem Beitrag."
+          }
+        }
+      }
+    },
     "crosspost.sendTo": {
       "extractionState": "manual",
       "localizations": {
@@ -25386,13 +25913,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your post goes to Buffer once it’s published."
+            "value": "Your post will be cross-posted once it’s published."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein Beitrag geht an Buffer, sobald er veröffentlicht ist."
+            "value": "Dein Beitrag wird auf den anderen Plattformen geteilt, sobald er veröffentlicht ist."
           }
         }
       }
@@ -25627,6 +26154,23 @@
         }
       }
     },
+    "crosspost.statusTitleDirect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also posted to connected channels"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch in verbundenen Kanälen veröffentlicht"
+          }
+        }
+      }
+    },
     "crosspost.statusWaiting": {
       "extractionState": "manual",
       "localizations": {
@@ -25751,19 +26295,87 @@
         }
       }
     },
+    "crosspost.telegramChannel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram channel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram-Kanal"
+          }
+        }
+      }
+    },
+    "crosspost.telegramChannelHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@channel or channel ID"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@kanal oder Kanal-ID"
+          }
+        }
+      }
+    },
+    "crosspost.telegramSetup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your Telegram bot to a channel as an administrator with permission to post messages, then enter its token and channel."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge deinen Telegram-Bot als Administrator zu einem Kanal hinzu und erlaube ihm, Nachrichten zu posten. Gib dann seinen Token und den Kanal ein."
+          }
+        }
+      }
+    },
+    "crosspost.telegramToken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram bot token"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram-Bot-Token"
+          }
+        }
+      }
+    },
     "crosspost.title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buffer"
+            "value": "Cross-posting"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buffer"
+            "value": "Beiträge auf anderen Plattformen teilen"
           }
         }
       },
@@ -80286,6 +80898,91 @@
         }
       }
     },
+    "settings.spotlightPaused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotlight search is paused while SocialHub app lock is on."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Spotlight-Suche ist pausiert, solange die App-Sperre für SocialHub aktiv ist."
+          }
+        }
+      }
+    },
+    "settings.spotlightPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag"
+          }
+        }
+      }
+    },
+    "settings.spotlightPostBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post by %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag von %1$@"
+          }
+        }
+      }
+    },
+    "settings.spotlightSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profiles, events, communities and posts can appear in system search. The index stays on this device. Turning this off removes it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile, Events, Communitys und Beiträge können in der Systemsuche erscheinen. Das Suchverzeichnis bleibt auf diesem Gerät. Wenn du die Funktion ausschaltest, wird es entfernt."
+          }
+        }
+      }
+    },
+    "settings.spotlightTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show SocialHub in Spotlight"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub in Spotlight anzeigen"
+          }
+        }
+      }
+    },
     "settings.storageAppleNote": {
       "extractionState": "manual",
       "localizations": {
@@ -81054,6 +81751,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rund um die Welt"
+          }
+        }
+      }
+    },
+    "shell.betaBrand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub Preview"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub-Vorschau"
           }
         }
       }
@@ -82929,6 +83643,23 @@
         }
       },
       "comment": "List heading for items dated today"
+    },
+    "shell.tryIphoneBeta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try the iPhone beta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone-Beta ausprobieren"
+          }
+        }
+      }
     },
     "shell.unnamedContact": {
       "extractionState": "manual",

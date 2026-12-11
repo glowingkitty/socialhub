@@ -122,6 +122,8 @@ targets:
             CFBundleURLSchemes: [socialhub]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSUserActivityTypes:
+          - com.apple.corespotlightitem
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:

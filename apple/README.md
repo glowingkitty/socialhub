@@ -208,6 +208,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Localization: `LocalizationTests` checks supported-language selection and fallback.
   `LocalizationUITests` checks manual German selection, the matching
   `settings-language-german` web reference state, and persistence after relaunch.
+- Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). Added the Buffer account decoder and Spotlight route tests to the kit. Added the iOS settings and Buffer audience XCUITests, with named states `buffer-multi-account`, `buffer-multi-audience`, `crosspost-direct-settings`, `crosspost-direct-audience` and `spotlight-off`. Buffer reference images were captured from the matching web previews for iPhone, iPad and Mac sizes. The Foundation kit compiled on Linux. Simulator screenshots and Spotlight discovery, open and removal remain unverified.
+
 - Native read aloud. `ReadAloudTests` covers the unread boundary, expired text and long messages.
   `ReadAloudUITests.testSpeakMessagePromptsForTheOptionalModel` covers the consent screen.
   The native-only speaker and model storage controls have no web counterpart by owner decision.
@@ -3530,6 +3532,8 @@ UI cases are listed under "Written but unrun".
   and review its macOS layout. The Watch and notification extension still need native display
   verification. System-owned permission prompts and pickers follow the OS language, an allowed
   platform difference.
+- Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
+
 - Voice summaries are an owner-approved native-only feature on iPhone, iPad and Mac. They appear
   before the existing transcript on eligible Apple Intelligence devices. Web keeps its transcript
   without the summary. The optional model for devices without Apple Intelligence requires the

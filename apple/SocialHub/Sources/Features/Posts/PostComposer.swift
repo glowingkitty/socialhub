@@ -774,7 +774,7 @@ struct PostComposer: View {
             }
             if composer.crossPublic && !composer.crossChannels.isEmpty {
                 CrosspostPickerView(channels: composer.crossChannels, selected: composer.crossSelected,
-                                    media: composer.media, problems: composer.crossProblems,
+                                    media: composer.media, problems: composer.crossProblems, mode: composer.crossModeValue,
                                     toggle: { id, on in composer.chooseCross(defaults: Crosspost.toggled(composer.crossSelected, id, on: on)) })
             }
             if let issue = composer.crossTextIssue {
@@ -787,9 +787,13 @@ struct PostComposer: View {
 
     @ViewBuilder private var crosspostSummary: some View {
         if !composer.crossTargets.isEmpty {
-            let names = composer.crossChannels.filter { composer.crossTargets.contains($0.id) }
-                .map { Crosspost.serviceName($0.service) }.joined(separator: ", ")
-            Text(composer.crossModeValue == .queue ? L10n.Composer.alsoPostingToQueue(services: names) : L10n.Composer.alsoPostingTo(services: names))
+            let destinations = composer.crossChannels.filter { composer.crossTargets.contains($0.id) }
+            let names = destinations.map { Crosspost.serviceName($0.service) }.joined(separator: ", ")
+            let direct = destinations.contains { Crosspost.isDirect($0.service) }
+            let queued = composer.crossModeValue == .queue
+            Text(direct
+                 ? (queued ? L10n.Crosspost.alsoPostingDirectQueue(services: names) : L10n.Crosspost.alsoPostingDirect(services: names))
+                 : (queued ? L10n.Composer.alsoPostingToQueue(services: names) : L10n.Composer.alsoPostingTo(services: names)))
                 .font(.lexend(12.8)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("post-crosspost-summary")

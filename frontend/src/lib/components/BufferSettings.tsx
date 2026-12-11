@@ -11,7 +11,7 @@ import { useStore } from "#lib/store";
 import { t, tRich } from "#lib/i18n";
 import {
   BUFFER_KEY_URL, bufferError, cleanKey, keyProblem, bufferState, channelName, crosspostApi, serviceName, usable,
-  type BufferChannel, type BufferView, type CrosspostBackend, type CrosspostMode,
+  isDirect, type CrosspostProvider, type BufferChannel, type BufferView, type CrosspostBackend, type CrosspostMode,
 } from "#lib/crosspost";
 import "./BufferSettings.css";
 
@@ -46,7 +46,11 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
   const [busy, setBusy] = useState<"" | "connect" | "refresh" | "save" | "disconnect">("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [adding, setAdding] = useState<CrosspostProvider | null>(null);
+  const [target, setTarget] = useState("");
+  const provider = adding ?? "buffer";
+  const providerName = serviceName(provider);
   const keyInput = useRef<HTMLInputElement>(null);
 
   /** A pasted key, cleaned (whitespace, quotes) and checked at once. */
@@ -54,10 +58,10 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
     const clean = cleanKey(text);
     setKey(clean);
     setStatus("");
-    setError(keyProblem(clean));
+    setError(provider === "buffer" ? keyProblem(clean) : "");
   }
 
-  /** "Paste from clipboard": one tap where the browser allows reading it, otherwise the field. */
+  /** t("crosspost.pasteFromClipboard"): one tap where the browser allows reading it, otherwise the field. */
   async function pasteKey() {
     try {
       const text = await navigator.clipboard?.readText?.();
@@ -110,28 +114,34 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
     );
   }
 
-  if (!view?.connected) {
-    const working = busy === "connect";
-    return (
-      <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="disconnected">
-        <h3 id={id + "-title"}>{t("crosspost.title")}</h3>
-        <p className="note">{t("crosspost.intro")}</p>
-        <ol className="buffer-steps">
+  function startConnection(provider: CrosspostProvider | null) {
+    setAdding(provider);
+    setKey("");
+    setTarget("");
+    setError("");
+  }
+
+  const connectionForm = (
+    <>
+        {provider === "buffer" ? <ol className="buffer-steps">
           <li>{tRich("crosspost.step1", { link: (chunks) => <a href={BUFFER_KEY_URL} target="_blank" rel="noreferrer noopener">{chunks}</a> })}</li>
           <li>{t("crosspost.step2")}</li>
           <li>{t("crosspost.step3")}</li>
-        </ol>
-        <BufferNotice />
+        </ol> : <p className="note">{provider === "discord"
+          ? t("crosspost.discordSetup")
+          : t("crosspost.telegramSetup")}
+          {" "}{t("crosspost.directNotice")}</p>}
         <form className="buffer-connect" onSubmit={(event) => {
           event.preventDefault();
           const clean = cleanKey(key);
-          if (!clean || working) return;
-          const problem = keyProblem(clean);
+          if (!clean || busy) return;
+          const problem = provider === "buffer" ? keyProblem(clean) : "";
           if (problem) { setError(problem); return; }
-          void run("connect", () => api.connect(clean), t("crosspost.connected")).then((ok) => { if (ok) setKey(""); });
+          void run("connect", () => api.connect(clean, provider, target.trim()), t("crosspost.connectedProvider", { provider: providerName }))
+            .then((ok) => { if (ok) startConnection(null); });
         }}>
-          <label htmlFor={id + "-key"}>{t("crosspost.keyLabel")}</label>
-          <input id={id + "-key"} ref={keyInput} type="password" autoComplete="off" spellCheck={false} value={key} disabled={working}
+          <label htmlFor={id + "-key"}>{provider === "discord" ? t("crosspost.discordUrl") : provider === "telegram" ? t("crosspost.telegramToken") : t("crosspost.keyLabel")}</label>
+          <input id={id + "-key"} ref={keyInput} type="password" autoComplete="off" spellCheck={false} value={key} disabled={!!busy}
             aria-invalid={!!error || undefined} aria-describedby={error ? id + "-error" : undefined}
             onChange={(event) => { setKey(event.currentTarget.value); setError(""); setStatus(""); }}
             onPaste={(event) => {
@@ -139,16 +149,40 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
               if (!text) return;
               event.preventDefault();
               fill(text);
-            }} placeholder={t("crosspost.keyPlaceholder")} />
-          <button type="button" className="button outline buffer-paste" disabled={working} onClick={() => void pasteKey()}>{t("crosspost.pasteFromClipboard")}</button>
-          <button type="submit" className="button primary" disabled={!cleanKey(key) || working}>{t(working ? "crosspost.checking" : "crosspost.connect")}</button>
+            }} placeholder={provider === "discord" ? t("crosspost.pasteWebhook") : t("crosspost.keyPlaceholder")} />
+          {provider === "telegram" ? <>
+            <label htmlFor={id + "-target"}>{t("crosspost.telegramChannel")}</label>
+            <input id={id + "-target"} placeholder={t("crosspost.telegramChannelHint")} value={target} disabled={!!busy}
+              autoComplete="off" spellCheck={false} onChange={(event) => setTarget(event.currentTarget.value)} />
+          </> : null}
+          <button type="button" className="button outline buffer-paste" disabled={!!busy} onClick={() => void pasteKey()}>{t("crosspost.pasteFromClipboard")}</button>
+          <button type="submit" className="button primary" disabled={!cleanKey(key) || (provider === "telegram" && !target.trim()) || !!busy}>{busy === "connect" ? t("crosspost.checking") : t("crosspost.connect")}</button>
         </form>
+    </>
+  );
+  const directActions = (
+    <div className="buffer-actions">
+      <button type="button" className="button outline" disabled={!!busy || (view?.accounts?.length ?? 0) >= 5} onClick={() => startConnection("discord")}>{t("crosspost.connectDiscord")}</button>
+      <button type="button" className="button outline" disabled={!!busy || (view?.accounts?.length ?? 0) >= 5} onClick={() => startConnection("telegram")}>{t("crosspost.connectTelegram")}</button>
+    </div>
+  );
+  const cancel = (
+    <button type="button" className="button outline" disabled={!!busy} onClick={() => startConnection(null)}>{t("crosspost.cancelAdding")}</button>
+  );
+  if (!view?.connected) {
+    return (
+      <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="disconnected">
+        <h3 id={id + "-title"}>{t("crosspost.title")}</h3>
+        {provider === "buffer" ? <BufferNotice /> : null}
+        {connectionForm}
+        {adding ? cancel : directActions}
         {status ? <p className="note" role="status">{status}</p> : null}
         {error ? <p id={id + "-error"} className="buffer-error" role="alert">{error}</p> : null}
       </section>
     );
   }
 
+  const accounts = view.accounts ?? [{ id: "", key_hint: view.key_hint ?? "", provider: "buffer" as const }];
   const channels = view.channels ?? [];
   const defaults = view.defaults ?? [];
   const mode: CrosspostMode = view.mode ?? "now";
@@ -168,11 +202,39 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
   return (
     <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="connected">
       <h3 id={id + "-title"}>{t("crosspost.title")}</h3>
-      <p className="buffer-connected" data-buffer-connected>
-        <span className="buffer-dot" aria-hidden="true" />{t("crosspost.connectedLabel")} <span className="note">{t("crosspost.keyEnding", { hint: view.key_hint ?? "" })}</span>
-      </p>
       <BufferNotice />
-      <fieldset className="buffer-channels" disabled={busy === "refresh" || busy === "disconnect"}>
+      {accounts.map((account) => {
+        const direct = account.provider && isDirect(account.provider);
+        const label = serviceName(account.provider ?? "buffer");
+        return (
+        <div key={account.id} className="buffer-account">
+          <p className="buffer-connected" data-buffer-connected>
+            <span className="buffer-dot" aria-hidden="true" />{direct ? label : t("crosspost.connectedLabel")} <span className="note">{direct ? "· " + (account.name || t("crosspost.channel")) : t("crosspost.keyEnding", { hint: account.key_hint })}</span>
+          </p>
+          <div className="buffer-actions">
+            <button type="button" className="button outline" disabled={!!busy} onClick={() => void run("refresh", () => api.refresh(account.id || undefined), t("crosspost.channelsUpdated"))}>
+              {busy === "refresh" ? t("crosspost.refreshing") : t("crosspost.refreshChannels")}
+            </button>
+            {confirm === account.id ? <>
+              <button type="button" className="button danger" disabled={!!busy} onClick={() => void run("disconnect", () => api.disconnect(account.id || undefined), direct ? t("crosspost.disconnectedProvider", { provider: label }) : t("crosspost.disconnected")).then(() => setConfirm(null))}>
+                {t("crosspost.disconnectProvider", { provider: label })}</button>
+              <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(null)}>{t("common.cancel")}</button>
+            </> : <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(account.id)}>{t("crosspost.disconnectEllipsis")}</button>}
+          </div>
+          {confirm === account.id ? <p className="note" role="note">{t("crosspost.disconnectNote")}</p> : null}
+        </div>
+        );
+      })}
+      {adding ? <>
+        {connectionForm}
+        {cancel}
+      </> : <>
+        <button type="button" className="button outline" disabled={!!busy || accounts.length >= 5} onClick={() => startConnection("buffer")}>
+          {accounts.some((account) => !account.provider || account.provider === "buffer") ? t("crosspost.addBuffer") : t("crosspost.connectBuffer")}
+        </button>
+        {directActions}
+      </>}
+      <fieldset className="buffer-channels" disabled={!!busy}>
         <legend>{t("crosspost.defaultChannels")}</legend>
         <p className="note">{t("crosspost.defaultsHint")}</p>
         {choosable.length ? <ul>
@@ -181,7 +243,7 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
               <label className="buffer-channel">
                 <input type="checkbox" checked={defaults.includes(channel.id)} onChange={(event) => toggle(channel, event.currentTarget.checked)} />
                 <ServiceBadge service={channel.service} />
-                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.notification_only ? <>{" · "}{t("crosspost.detailReminder")}</> : null}{channel.paused ? <>{" · "}{t("crosspost.detailPaused")}</> : null}</small></span>
+                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.account_hint ? " · " + t("crosspost.accountKeyEnding", { hint: channel.account_hint }) : ""}{channel.notification_only ? " · " + t("crosspost.detailReminder") : ""}{channel.paused ? " · " + t("crosspost.detailPaused") : ""}</small></span>
               </label>
             </li>
           ))}
@@ -191,14 +253,15 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
             <li key={channel.id}>
               <span className="buffer-channel" aria-disabled="true">
                 <ServiceBadge service={channel.service} />
-                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)} · {t(!channel.supported ? "crosspost.detailUnsupported" : channel.disconnected ? "crosspost.detailDisconnected" : "crosspost.detailLocked")}</small></span>
+                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.account_hint ? " · " + t("crosspost.accountKeyEnding", { hint: channel.account_hint }) : ""} · {!channel.supported ? t("crosspost.detailUnsupported") : channel.disconnected ? t("crosspost.detailDisconnected") : t("crosspost.detailLocked")}</small></span>
               </span>
             </li>
           ))}
         </ul> : null}
       </fieldset>
       <fieldset className="buffer-mode" disabled={busy === "refresh" || busy === "disconnect"}>
-        <legend>{t("crosspost.sendTo")}</legend>
+        <legend>{channels.some((channel) => isDirect(channel.service)) ? t("crosspost.delivery") : t("crosspost.sendTo")}</legend>
+        {channels.some((channel) => isDirect(channel.service)) ? <p className="note">{t("crosspost.directNowOnlyHint")}</p> : null}
         {([["now", "crosspost.modeNow"], ["queue", "crosspost.modeQueue"]] as const).map(([value, label]) => (
           <label key={value} className="buffer-radio">
             <input type="radio" name={id + "-mode"} value={value} checked={mode === value}
@@ -207,18 +270,7 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
           </label>
         ))}
       </fieldset>
-      <div className="buffer-actions">
-        <button type="button" className="button outline" disabled={!!busy} onClick={() => void run("refresh", () => api.refresh(), t("crosspost.channelsUpdated"))}>
-          {t(busy === "refresh" ? "crosspost.refreshing" : "crosspost.refreshChannels")}
-        </button>
-        {confirm ? <>
-          <button type="button" className="button danger" disabled={!!busy} onClick={() => void run("disconnect", () => api.disconnect(), t("crosspost.disconnected")).then(() => setConfirm(false))}>
-            {t("crosspost.disconnectBuffer")}</button>
-          <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(false)}>{t("common.cancel")}</button>
-        </> : <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(true)}>{t("crosspost.disconnectEllipsis")}</button>}
-      </div>
-      {confirm ? <p className="note" role="note">{t("crosspost.disconnectNote")}</p> : null}
-      {error ? <p className="buffer-error" role="alert">{error}</p> : null}
+      {error ? <p id={id + "-error"} className="buffer-error" role="alert">{error}</p> : null}
       <p className="status" role="status">{status}</p>
     </section>
   );

@@ -193,5 +193,10 @@
   "backups": "Sicherungen",
   "keepMediaUpTo": "Speicherlimit für Medien",
   "mediaCapNote": "Wenn der Speicher voll ist, werden die ältesten Fotos, Videos, Sprachnachrichten und Dateien zuerst von diesem Gerät entfernt. Nachrichten bleiben erhalten.",
-  "limitedMedia": "Der freie Speicher auf diesem Gerät begrenzt die Größe auf {size}."
+  "limitedMedia": "Der freie Speicher auf diesem Gerät begrenzt die Größe auf {size}.",
+  "spotlightTitle": "SocialHub in Spotlight anzeigen",
+  "spotlightPaused": "Die Spotlight-Suche ist pausiert, solange die App-Sperre für SocialHub aktiv ist.",
+  "spotlightSummary": "Profile, Events, Communitys und Beiträge können in der Systemsuche erscheinen. Das Suchverzeichnis bleibt auf diesem Gerät. Wenn du die Funktion ausschaltest, wird es entfernt.",
+  "spotlightPost": "Beitrag",
+  "spotlightPostBy": "Beitrag von {name}"
 }
