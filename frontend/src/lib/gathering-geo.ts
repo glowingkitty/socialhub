@@ -1,5 +1,6 @@
 /** Map positions for events and spaces (fixture coordinates in Berlin), and the events and spaces
  * the shared place picker suggests while they are relevant. */
+import { t } from "./i18n";
 import { spaces as fixtureSpaces, events as fixtureEvents } from "./fixtures";
 import type { EventItem, GeoPoint, MeetingPlace, SpaceItem } from "./types";
 
@@ -43,7 +44,7 @@ export const GATHERING_RADIUS_M = 300;
 
 const MINUTE = 60 * 1000;
 /** "40 min" under an hour, else whole hours ("1 h", "2 h"). */
-const span = (ms: number) => (ms < 60 * MINUTE ? `${Math.max(1, Math.round(ms / MINUTE))} min` : `${Math.round(ms / (60 * MINUTE))} h`);
+const span = (ms: number) => (ms < 60 * MINUTE ? t("places.spanMinutes", { count: Math.max(1, Math.round(ms / MINUTE)) }) : t("places.spanHours", { count: Math.round(ms / (60 * MINUTE)) }));
 
 /**
  * The picker's label for an event or space at `now` ("Event · now", "Event · starts in 40 min",
@@ -55,7 +56,7 @@ const span = (ms: number) => (ms < 60 * MINUTE ? `${Math.max(1, Math.round(ms / 
 export function gatheringLabel(gathering: GatheringTiming, now: Date): string | null {
   if (gathering.type === "space") {
     const kind = gathering.kind?.trim().toLocaleLowerCase();
-    return kind ? `Space · ${kind}` : "Space";
+    return kind ? t("places.gatheringSpaceKind", { kind }) : t("places.gatheringSpace");
   }
   const start = gathering.startsAt ? Date.parse(gathering.startsAt) : NaN;
   if (Number.isNaN(start)) return null;
@@ -63,9 +64,9 @@ export function gatheringLabel(gathering: GatheringTiming, now: Date): string | 
   const end = Number.isNaN(givenEnd) || givenEnd < start ? start + ASSUMED_EVENT_DURATION_MS : givenEnd;
   const at = now.getTime();
   if (at < start - EVENT_RELEVANCE_MARGIN_MS || at > end + EVENT_RELEVANCE_MARGIN_MS) return null;
-  if (at < start) return `Event · starts in ${span(start - at)}`;
-  if (at < end) return "Event · now";
-  return at - end < MINUTE ? "Event · just ended" : `Event · ended ${span(at - end)} ago`;
+  if (at < start) return t("places.gatheringStartsIn", { span: span(start - at) });
+  if (at < end) return t("places.gatheringNow");
+  return at - end < MINUTE ? t("places.gatheringJustEnded") : t("places.gatheringEndedAgo", { span: span(at - end) });
 }
 
 /** The closest event or space within 300 m of `here` that is relevant at `now`, with its label. */

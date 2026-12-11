@@ -1,0 +1,12 @@
+{
+  "spanMinutes": "{count, plural, other {# min}}",
+  "spanHours": "{count, plural, other {# h}}",
+  "gatheringSpace": "Space",
+  "gatheringSpaceKind": "Space · {kind}",
+  "gatheringStartsIn": "Event · starts in {span}",
+  "gatheringNow": "Event · now",
+  "gatheringJustEnded": "Event · just ended",
+  "gatheringEndedAgo": "Event · ended {span} ago",
+  "metAt": "You met at {place}",
+  "metAtWhen": "You met at {place} · {when}"
+}

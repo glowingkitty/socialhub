@@ -83,6 +83,345 @@ extension L10n {
         public static var yes: String { L10n.string("common.yes", "Yes") }
     }
 
+    public enum Events {
+        /// Accept
+        public static var accept: String { L10n.string("events.accept", "Accept") }
+        /// Accept {name}
+        public static func acceptName(name: String) -> String { L10n.format("events.acceptName", "Accept %1$@", [L10n.Arg.string(name)]) }
+        /// Add a cover photo or video
+        public static var addCover: String { L10n.string("events.addCover", "Add a cover photo or video") }
+        /// Add a question
+        public static var addQuestion: String { L10n.string("events.addQuestion", "Add a question") }
+        /// Add to calendar
+        public static var addToCalendar: String { L10n.string("events.addToCalendar", "Add to calendar") }
+        /// Address
+        public static var address: String { L10n.string("events.address", "Address") }
+        /// Somewhere in this area
+        public static var addressArea: String { L10n.string("events.addressArea", "Somewhere in this area") }
+        /// Only people who sign up
+        public static var addressAttendees: String { L10n.string("events.addressAttendees", "Only people who sign up") }
+        /// Everyone else sees an area of about 500 m on the map, not the exact place.
+        public static var addressAttendeesHint: String { L10n.string("events.addressAttendeesHint", "Everyone else sees an area of about 500 m on the map, not the exact place.") }
+        /// Who sees the address
+        public static var addressChoiceLegend: String { L10n.string("events.addressChoiceLegend", "Who sees the address") }
+        /// Show it to everyone
+        public static var addressEveryone: String { L10n.string("events.addressEveryone", "Show it to everyone") }
+        /// Anyone who can see the event sees the address.
+        public static var addressEveryoneHint: String { L10n.string("events.addressEveryoneHint", "Anyone who can see the event sees the address.") }
+        /// The exact address is shown to people who sign up.
+        public static var addressHidden: String { L10n.string("events.addressHidden", "The exact address is shown to people who sign up.") }
+        /// You’ll see the exact address once the host accepts your sign-up.
+        public static var addressPending: String { L10n.string("events.addressPending", "You’ll see the exact address once the host accepts your sign-up.") }
+        /// Only the people who can see this event see the address.
+        public static var addressPrivateHint: String { L10n.string("events.addressPrivateHint", "Only the people who can see this event see the address.") }
+        /// Required: events are about meeting in person. Find it on the map so people nearby see it.
+        public static var addressRequiredHint: String { L10n.string("events.addressRequiredHint", "Required: events are about meeting in person. Find it on the map so people nearby see it.") }
+        /// (optional)
+        public static var answerOptional: String { L10n.string("events.answerOptional", "(optional)") }
+        /// (required)
+        public static var answerRequired: String { L10n.string("events.answerRequired", "(required)") }
+        /// These answers can’t be opened on this device.
+        public static var answersUnreadable: String { L10n.string("events.answersUnreadable", "These answers can’t be opened on this device.") }
+        /// Accepted
+        public static var approvalAccepted: String { L10n.string("events.approvalAccepted", "Accepted") }
+        /// Declined
+        public static var approvalDeclined: String { L10n.string("events.approvalDeclined", "Declined") }
+        /// People who sign up wait until you accept them.
+        public static var approvalHint: String { L10n.string("events.approvalHint", "People who sign up wait until you accept them.") }
+        /// Approve each sign-up
+        public static var approvalLabel: String { L10n.string("events.approvalLabel", "Approve each sign-up") }
+        /// Waiting for you
+        public static var approvalPending: String { L10n.string("events.approvalPending", "Waiting for you") }
+        /// Asked the host. You’ll get a notice when they decide.
+        public static var askedHost: String { L10n.string("events.askedHost", "Asked the host. You’ll get a notice when they decide.") }
+        /// At an address
+        public static var atAddress: String { L10n.string("events.atAddress", "At an address") }
+        /// Close friends
+        public static var audienceClose: String { L10n.string("events.audienceClose", "Close friends") }
+        /// End-to-end encrypted: only your close friends.
+        public static var audienceCloseHint: String { L10n.string("events.audienceCloseHint", "End-to-end encrypted: only your close friends.") }
+        /// Everyone
+        public static var audienceEveryone: String { L10n.string("events.audienceEveryone", "Everyone") }
+        /// Who can see it stays as it was created.
+        public static var audienceFixed: String { L10n.string("events.audienceFixed", "Who can see it stays as it was created.") }
+        /// Only people I invite
+        public static var audienceInvited: String { L10n.string("events.audienceInvited", "Only people I invite") }
+        /// End-to-end encrypted: only the people you pick.
+        public static var audienceInvitedHint: String { L10n.string("events.audienceInvitedHint", "End-to-end encrypted: only the people you pick.") }
+        /// People you’ve met
+        public static var audienceMet: String { L10n.string("events.audienceMet", "People you’ve met") }
+        /// End-to-end encrypted: only people you’ve met in person.
+        public static var audienceMetHint: String { L10n.string("events.audienceMetHint", "End-to-end encrypted: only people you’ve met in person.") }
+        /// Public: anyone can find it, also on the map.
+        public static var audiencePublicHint: String { L10n.string("events.audiencePublicHint", "Public: anyone can find it, also on the map.") }
+        /// Invited only
+        public static var badgeInvited: String { L10n.string("events.badgeInvited", "Invited only") }
+        /// Public
+        public static var badgePublic: String { L10n.string("events.badgePublic", "Public") }
+        /// Make a plan. Invite your people.
+        public static var composerHeading: String { L10n.string("events.composerHeading", "Make a plan. Invite your people.") }
+        /// Connect with people first to invite them.
+        public static var connectFirst: String { L10n.string("events.connectFirst", "Connect with people first to invite them.") }
+        /// Create event
+        public static var createEvent: String { L10n.string("events.createEvent", "Create event") }
+        /// {name} can come. They get a notice.
+        public static func decisionAccepted(name: String) -> String { L10n.format("events.decisionAccepted", "%1$@ can come. They get a notice.", [L10n.Arg.string(name)]) }
+        /// {name}’s sign-up was declined.
+        public static func decisionDeclined(name: String) -> String { L10n.format("events.decisionDeclined", "%1$@’s sign-up was declined.", [L10n.Arg.string(name)]) }
+        /// Decline
+        public static var decline: String { L10n.string("events.decline", "Decline") }
+        /// Decline {name}
+        public static func declineName(name: String) -> String { L10n.format("events.declineName", "Decline %1$@", [L10n.Arg.string(name)]) }
+        /// Delete this event? People who answered are told it was cancelled.
+        public static var deleteConfirmBody: String { L10n.string("events.deleteConfirmBody", "Delete this event? People who answered are told it was cancelled.") }
+        /// Delete this event?
+        public static var deleteConfirmTitle: String { L10n.string("events.deleteConfirmTitle", "Delete this event?") }
+        /// Delete event
+        public static var deleteEvent: String { L10n.string("events.deleteEvent", "Delete event") }
+        /// Edit event
+        public static var editEvent: String { L10n.string("events.editEvent", "Edit event") }
+        /// End date
+        public static var endDate: String { L10n.string("events.endDate", "End date") }
+        /// End time
+        public static var endTime: String { L10n.string("events.endTime", "End time") }
+        /// Create an account to create events and projects or to answer invitations.
+        public static var errorAccountRequired: String { L10n.string("events.errorAccountRequired", "Create an account to create events and projects or to answer invitations.") }
+        /// Only public events can hide the address.
+        public static var errorAddressChoicePublic: String { L10n.string("events.errorAddressChoicePublic", "Only public events can hide the address.") }
+        /// Add the address where you’ll meet. Events are about meeting in person.
+        public static var errorAddressRequired: String { L10n.string("events.errorAddressRequired", "Add the address where you’ll meet. Events are about meeting in person.") }
+        /// Answers can be at most 1,000 characters.
+        public static var errorAnswerTooLong: String { L10n.string("events.errorAnswerTooLong", "Answers can be at most 1,000 characters.") }
+        /// Answer the required questions.
+        public static var errorAnswersRequired: String { L10n.string("events.errorAnswersRequired", "Answer the required questions.") }
+        /// Who can see it can’t be changed after it was created. Delete it and create it again.
+        public static var errorAudienceChange: String { L10n.string("events.errorAudienceChange", "Who can see it can’t be changed after it was created. Delete it and create it again.") }
+        /// You’ve made a lot of changes recently. Try again in a few minutes.
+        public static var errorEditRateLimited: String { L10n.string("events.errorEditRateLimited", "You’ve made a lot of changes recently. Try again in a few minutes.") }
+        /// This event is already over.
+        public static var errorEventOver: String { L10n.string("events.errorEventOver", "This event is already over.") }
+        /// You’ve created a lot of events recently. Try again later. Your draft is still here.
+        public static var errorEventRateLimited: String { L10n.string("events.errorEventRateLimited", "You’ve created a lot of events recently. Try again later. Your draft is still here.") }
+        /// Something went wrong. Try again.
+        public static var errorGeneric: String { L10n.string("events.errorGeneric", "Something went wrong. Try again.") }
+        /// Only the host sees who is coming.
+        public static var errorHostOnly: String { L10n.string("events.errorHostOnly", "Only the host sees who is coming.") }
+        /// Links have to start with https://.
+        public static var errorInvalidLink: String { L10n.string("events.errorInvalidLink", "Links have to start with https://.") }
+        /// Choose either an address or an online link.
+        public static var errorInvalidPlace: String { L10n.string("events.errorInvalidPlace", "Choose either an address or an online link.") }
+        /// Check the times: the event has to end after it starts, and it can’t be over already.
+        public static var errorInvalidTime: String { L10n.string("events.errorInvalidTime", "Check the times: the event has to end after it starts, and it can’t be over already.") }
+        /// You can only invite people you’re connected with.
+        public static var errorInviteNotConnected: String { L10n.string("events.errorInviteNotConnected", "You can only invite people you’re connected with.") }
+        /// Choose at least one person to invite.
+        public static var errorInvitesRequired: String { L10n.string("events.errorInvitesRequired", "Choose at least one person to invite.") }
+        /// This sign-up is no longer there.
+        public static var errorNoSignup: String { L10n.string("events.errorNoSignup", "This sign-up is no longer there.") }
+        /// This can’t be changed while it’s being checked. Try again in a moment.
+        public static var errorNotEditable: String { L10n.string("events.errorNotEditable", "This can’t be changed while it’s being checked. Try again in a moment.") }
+        /// Add the link people use to join online (starting with https://).
+        public static var errorOnlineLinkRequired: String { L10n.string("events.errorOnlineLinkRequired", "Add the link people use to join online (starting with https://).") }
+        /// You’ve created a lot of projects recently. Try again later. Your draft is still here.
+        public static var errorProjectRateLimited: String { L10n.string("events.errorProjectRateLimited", "You’ve created a lot of projects recently. Try again later. Your draft is still here.") }
+        /// Public posting is paused for your account. Choose People you’ve met or Close friends, or try later. Your draft is still here.
+        public static var errorPublicPaused: String { L10n.string("events.errorPublicPaused", "Public posting is paused for your account. Choose People you’ve met or Close friends, or try later. Your draft is still here.") }
+        /// Each question needs some text.
+        public static var errorQuestionRequired: String { L10n.string("events.errorQuestionRequired", "Each question needs some text.") }
+        /// That was a lot of answers at once. Try again in a moment.
+        public static var errorRsvpRateLimited: String { L10n.string("events.errorRsvpRateLimited", "That was a lot of answers at once. Try again in a moment.") }
+        /// The host declined your sign-up for this event.
+        public static var errorSignupDeclined: String { L10n.string("events.errorSignupDeclined", "The host declined your sign-up for this event.") }
+        /// Your account is suspended, so you can’t create anything right now.
+        public static var errorSuspended: String { L10n.string("events.errorSuspended", "Your account is suspended, so you can’t create anything right now.") }
+        /// Give it a title.
+        public static var errorTitleRequired: String { L10n.string("events.errorTitleRequired", "Give it a title.") }
+        /// Events have one cover photo or video.
+        public static var errorTooManyMedia: String { L10n.string("events.errorTooManyMedia", "Events have one cover photo or video.") }
+        /// An event can have at most 10 questions.
+        public static var errorTooManyQuestions: String { L10n.string("events.errorTooManyQuestions", "An event can have at most 10 questions.") }
+        /// The server can’t be reached. Check your connection.
+        public static var errorTransport: String { L10n.string("events.errorTransport", "The server can’t be reached. Check your connection.") }
+        /// This event wasn’t published: it breaks the community guidelines.
+        public static var eventBlocked: String { L10n.string("events.eventBlocked", "This event wasn’t published: it breaks the community guidelines.") }
+        /// This event wasn’t published: {reason}
+        public static func eventBlockedReason(reason: String) -> String { L10n.format("events.eventBlockedReason", "This event wasn’t published: %1$@", [L10n.Arg.string(reason)]) }
+        /// Event created.
+        public static var eventCreated: String { L10n.string("events.eventCreated", "Event created.") }
+        /// Event deleted. People who answered were told.
+        public static var eventDeleted: String { L10n.string("events.eventDeleted", "Event deleted. People who answered were told.") }
+        /// Your event is waiting for a person to review it. Only you can see it until then.
+        public static var eventHeld: String { L10n.string("events.eventHeld", "Your event is waiting for a person to review it. Only you can see it until then.") }
+        /// This event is over.
+        public static var eventOver: String { L10n.string("events.eventOver", "This event is over.") }
+        /// Your event is being checked. It appears once the check is done.
+        public static var eventPending: String { L10n.string("events.eventPending", "Your event is being checked. It appears once the check is done.") }
+        /// Event updated. People who answered get a notice.
+        public static var eventUpdated: String { L10n.string("events.eventUpdated", "Event updated. People who answered get a notice.") }
+        /// This event is on an external platform
+        public static var externalCheck: String { L10n.string("events.externalCheck", "This event is on an external platform") }
+        /// Add the link to the event page. SocialHub never opens or copies that page: you enter the details here yourself.
+        public static var externalHint: String { L10n.string("events.externalHint", "Add the link to the event page. SocialHub never opens or copies that page: you enter the details here yourself.") }
+        /// Tickets / details
+        public static var externalLink: String { L10n.string("events.externalLink", "Tickets / details") }
+        /// Tickets / details on {host}
+        public static func externalLinkOn(host: String) -> String { L10n.format("events.externalLinkOn", "Tickets / details on %1$@", [L10n.Arg.string(host)]) }
+        /// The host added this link. SocialHub doesn’t check that page.
+        public static var externalNote: String { L10n.string("events.externalNote", "The host added this link. SocialHub doesn’t check that page.") }
+        /// Link to the event page
+        public static var externalPageLink: String { L10n.string("events.externalPageLink", "Link to the event page") }
+        /// Description
+        public static var fieldDescription: String { L10n.string("events.fieldDescription", "Description") }
+        /// Event name
+        public static var fieldName: String { L10n.string("events.fieldName", "Event name") }
+        /// Find on the map
+        public static var findOnMap: String { L10n.string("events.findOnMap", "Find on the map") }
+        /// Hidden after a report
+        public static var hiddenAfterReport: String { L10n.string("events.hiddenAfterReport", "Hidden after a report") }
+        /// Only you as the host see this list and the answers.
+        public static var hostListHint: String { L10n.string("events.hostListHint", "Only you as the host see this list and the answers.") }
+        /// Interests (optional)
+        public static var interestsOptional: String { L10n.string("events.interestsOptional", "Interests (optional)") }
+        /// Invite
+        public static var invite: String { L10n.string("events.invite", "Invite") }
+        /// Join online
+        public static var joinOnline: String { L10n.string("events.joinOnline", "Join online") }
+        /// Keep it
+        public static var keepIt: String { L10n.string("events.keepIt", "Keep it") }
+        /// Meet in person instead
+        public static var meetInPerson: String { L10n.string("events.meetInPerson", "Meet in person instead") }
+        /// Nobody has answered yet.
+        public static var nobodyAnswered: String { L10n.string("events.nobodyAnswered", "Nobody has answered yet.") }
+        /// Nothing found. You can keep the address as typed.
+        public static var nothingFound: String { L10n.string("events.nothingFound", "Nothing found. You can keep the address as typed.") }
+        /// You’re in! The host accepted your sign-up for {title}.
+        public static func noticeAccepted(title: String) -> String { L10n.format("events.noticeAccepted", "You’re in! The host accepted your sign-up for %1$@.", [L10n.Arg.string(title)]) }
+        /// {title} was cancelled.
+        public static func noticeCancelled(title: String) -> String { L10n.format("events.noticeCancelled", "%1$@ was cancelled.", [L10n.Arg.string(title)]) }
+        /// {title} has changed. Check the time and place.
+        public static func noticeChanged(title: String) -> String { L10n.format("events.noticeChanged", "%1$@ has changed. Check the time and place.", [L10n.Arg.string(title)]) }
+        /// The host declined your sign-up for {title}.
+        public static func noticeDeclined(title: String) -> String { L10n.format("events.noticeDeclined", "The host declined your sign-up for %1$@.", [L10n.Arg.string(title)]) }
+        /// You’re invited to {title}.
+        public static func noticeInvited(title: String) -> String { L10n.format("events.noticeInvited", "You’re invited to %1$@.", [L10n.Arg.string(title)]) }
+        /// Someone asked to join {title}.
+        public static func noticeSignup(title: String) -> String { L10n.format("events.noticeSignup", "Someone asked to join %1$@.", [L10n.Arg.string(title)]) }
+        /// On the map.
+        public static var onTheMap: String { L10n.string("events.onTheMap", "On the map.") }
+        /// Online
+        public static var online: String { L10n.string("events.online", "Online") }
+        /// Link to join online
+        public static var onlineLink: String { L10n.string("events.onlineLink", "Link to join online") }
+        /// People who meet face to face get to know each other far better. Could this happen somewhere you can all meet? If it really has to be online, add the link people use to join.
+        public static var onlineNudge: String { L10n.string("events.onlineNudge", "People who meet face to face get to know each other far better. Could this happen somewhere you can all meet? If it really has to be online, add the link people use to join.") }
+        /// Events work noticeably better in person
+        public static var onlineNudgeTitle: String { L10n.string("events.onlineNudgeTitle", "Events work noticeably better in person") }
+        /// Open {title}
+        public static func openTitle(title: String) -> String { L10n.format("events.openTitle", "Open %1$@", [L10n.Arg.string(title)]) }
+        /// Places found
+        public static var placesFound: String { L10n.string("events.placesFound", "Places found") }
+        /// End-to-end encrypted. Reports are still possible.
+        public static var privateEncrypted: String { L10n.string("events.privateEncrypted", "End-to-end encrypted. Reports are still possible.") }
+        /// Checking against the community guidelines…
+        public static var progressChecking: String { L10n.string("events.progressChecking", "Checking against the community guidelines…") }
+        /// Saving your event…
+        public static var progressSavingEvent: String { L10n.string("events.progressSavingEvent", "Saving your event…") }
+        /// Uploading the cover… {percent}%
+        public static func progressUploadingCover(percent: String) -> String { L10n.format("events.progressUploadingCover", "Uploading the cover… %1$@%%", [L10n.Arg.string(percent)]) }
+        /// Uploading file {file} of {files}… {percent}%
+        public static func progressUploadingFile(file: String, files: String, percent: String) -> String { L10n.format("events.progressUploadingFile", "Uploading file %1$@ of %2$@… %3$@%%", [L10n.Arg.string(file), L10n.Arg.string(files), L10n.Arg.string(percent)]) }
+        /// Public events are checked against the <link>community guidelines</link>.
+        public static var publicChecked: String { L10n.string("events.publicChecked", "Public events are checked against the <link>community guidelines</link>.") }
+        /// Question {number}
+        public static func questionNumber(number: String) -> String { L10n.format("events.questionNumber", "Question %1$@", [L10n.Arg.string(number)]) }
+        /// What should people tell you?
+        public static var questionPlaceholder: String { L10n.string("events.questionPlaceholder", "What should people tell you?") }
+        /// Only you see the answers. They’re deleted 30 days after the event.
+        public static var questionsHint: String { L10n.string("events.questionsHint", "Only you see the answers. They’re deleted 30 days after the event.") }
+        /// Questions for people who sign up (optional)
+        public static var questionsLabel: String { L10n.string("events.questionsLabel", "Questions for people who sign up (optional)") }
+        /// Remove question {number}
+        public static func removeQuestion(number: String) -> String { L10n.format("events.removeQuestion", "Remove question %1$@", [L10n.Arg.string(number)]) }
+        /// Report event
+        public static var reportEvent: String { L10n.string("events.reportEvent", "Report event") }
+        /// Thanks. The event is hidden for you and a person will look at it.
+        public static var reportThanks: String { L10n.string("events.reportThanks", "Thanks. The event is hidden for you and a person will look at it.") }
+        /// Required
+        public static var required: String { L10n.string("events.required", "Required") }
+        /// Ask to join
+        public static var rsvpAsk: String { L10n.string("events.rsvpAsk", "Ask to join") }
+        /// The host declined your sign-up.
+        public static var rsvpDeclined: String { L10n.string("events.rsvpDeclined", "The host declined your sign-up.") }
+        /// Interested
+        public static var rsvpInterested: String { L10n.string("events.rsvpInterested", "Interested") }
+        /// Join event
+        public static var rsvpJoin: String { L10n.string("events.rsvpJoin", "Join event") }
+        /// Going · Leave event
+        public static var rsvpLeave: String { L10n.string("events.rsvpLeave", "Going · Leave event") }
+        /// Not going
+        public static var rsvpNotGoing: String { L10n.string("events.rsvpNotGoing", "Not going") }
+        /// You’re going! Added to your events.
+        public static var rsvpNoticeGoing: String { L10n.string("events.rsvpNoticeGoing", "You’re going! Added to your events.") }
+        /// Marked as interested.
+        public static var rsvpNoticeInterested: String { L10n.string("events.rsvpNoticeInterested", "Marked as interested.") }
+        /// You’re no longer marked as going.
+        public static var rsvpNoticeLeave: String { L10n.string("events.rsvpNoticeLeave", "You’re no longer marked as going.") }
+        /// Thanks for letting the host know.
+        public static var rsvpNoticeNotGoing: String { L10n.string("events.rsvpNoticeNotGoing", "Thanks for letting the host know.") }
+        /// Waiting for the host · Withdraw
+        public static var rsvpPending: String { L10n.string("events.rsvpPending", "Waiting for the host · Withdraw") }
+        /// {going} going · {interested} interested
+        public static func rsvpSummary(going: String, interested: String) -> String { L10n.format("events.rsvpSummary", "%1$@ going · %2$@ interested", [L10n.Arg.string(going), L10n.Arg.string(interested)]) }
+        /// Save changes
+        public static var saveChanges: String { L10n.string("events.saveChanges", "Save changes") }
+        /// Saving…
+        public static var saving: String { L10n.string("events.saving", "Saving…") }
+        /// Searching…
+        public static var searching: String { L10n.string("events.searching", "Searching…") }
+        /// See who’s coming
+        public static var seeComing: String { L10n.string("events.seeComing", "See who’s coming") }
+        /// {count, plural, other {See who’s coming (# waiting)}}
+        public static func seeComingWaiting(count: Int) -> String { L10n.plural("events.seeComingWaiting", count: count, english: L10n.Forms(other: "See who’s coming (%1$lld waiting)"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Sending…
+        public static var sending: String { L10n.string("events.sending", "Sending…") }
+        /// Sign up
+        public static var signUp: String { L10n.string("events.signUp", "Sign up") }
+        /// Sign up for {title}
+        public static func signupFor(title: String) -> String { L10n.format("events.signupFor", "Sign up for %1$@", [L10n.Arg.string(title)]) }
+        /// Only the host sees your answers.
+        public static var signupFormHint: String { L10n.string("events.signupFormHint", "Only the host sees your answers.") }
+        /// Only the host sees your answers. The host accepts each sign-up.
+        public static var signupFormHintApproval: String { L10n.string("events.signupFormHintApproval", "Only the host sees your answers. The host accepts each sign-up.") }
+        /// Sign-ups
+        public static var signupLegend: String { L10n.string("events.signupLegend", "Sign-ups") }
+        /// None of these, create mine
+        public static var similarDismiss: String { L10n.string("events.similarDismiss", "None of these, create mine") }
+        /// Is it one of these?
+        public static var similarHeading: String { L10n.string("events.similarHeading", "Is it one of these?") }
+        /// Join an event that already exists instead of creating it twice.
+        public static var similarHint: String { L10n.string("events.similarHint", "Join an event that already exists instead of creating it twice.") }
+        /// Start date
+        public static var startDate: String { L10n.string("events.startDate", "Start date") }
+        /// Start time
+        public static var startTime: String { L10n.string("events.startTime", "Start time") }
+        /// Going
+        public static var statusGoing: String { L10n.string("events.statusGoing", "Going") }
+        /// Times are in {zone}.
+        public static func timesAreIn(zone: String) -> String { L10n.format("events.timesAreIn", "Times are in %1$@.", [L10n.Arg.string(zone)]) }
+        /// Waiting for review
+        public static var waitingReview: String { L10n.string("events.waitingReview", "Waiting for review") }
+        /// When
+        public static var when: String { L10n.string("events.when", "When") }
+        /// Where
+        public static var `where`: String { L10n.string("events.where", "Where") }
+        /// Who can see it
+        public static var whoCanSee: String { L10n.string("events.whoCanSee", "Who can see it") }
+        /// Who’s coming
+        public static var whoComing: String { L10n.string("events.whoComing", "Who’s coming") }
+        /// Your answer
+        public static var yourAnswer: String { L10n.string("events.yourAnswer", "Your answer") }
+    }
+
     public enum Language {
         /// Changes the app’s menus and buttons. Posts and chats stay as people wrote them.
         public static var hint: String { L10n.string("language.hint", "Changes the app’s menus and buttons. Posts and chats stay as people wrote them.") }
@@ -92,5 +431,28 @@ extension L10n {
         public static var system: String { L10n.string("language.system", "System default") }
         /// System default ({language})
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
+    }
+
+    public enum Places {
+        /// Event · ended {span} ago
+        public static func gatheringEndedAgo(span: String) -> String { L10n.format("places.gatheringEndedAgo", "Event · ended %1$@ ago", [L10n.Arg.string(span)]) }
+        /// Event · just ended
+        public static var gatheringJustEnded: String { L10n.string("places.gatheringJustEnded", "Event · just ended") }
+        /// Event · now
+        public static var gatheringNow: String { L10n.string("places.gatheringNow", "Event · now") }
+        /// Space
+        public static var gatheringSpace: String { L10n.string("places.gatheringSpace", "Space") }
+        /// Space · {kind}
+        public static func gatheringSpaceKind(kind: String) -> String { L10n.format("places.gatheringSpaceKind", "Space · %1$@", [L10n.Arg.string(kind)]) }
+        /// Event · starts in {span}
+        public static func gatheringStartsIn(span: String) -> String { L10n.format("places.gatheringStartsIn", "Event · starts in %1$@", [L10n.Arg.string(span)]) }
+        /// You met at {place}
+        public static func metAt(place: String) -> String { L10n.format("places.metAt", "You met at %1$@", [L10n.Arg.string(place)]) }
+        /// You met at {place} · {when}
+        public static func metAtWhen(place: String, when: String) -> String { L10n.format("places.metAtWhen", "You met at %1$@ · %2$@", [L10n.Arg.string(place), L10n.Arg.string(when)]) }
+        /// {count, plural, other {# h}}
+        public static func spanHours(count: Int) -> String { L10n.plural("places.spanHours", count: count, english: L10n.Forms(other: "%1$lld h"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, other {# min}}
+        public static func spanMinutes(count: Int) -> String { L10n.plural("places.spanMinutes", count: count, english: L10n.Forms(other: "%1$lld min"), [L10n.Arg.int(count)], countIndex: 0) }
     }
 }

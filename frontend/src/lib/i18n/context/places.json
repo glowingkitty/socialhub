@@ -1,0 +1,9 @@
+{
+  "spanMinutes": "Short duration inside 'starts in …' / 'ended … ago'",
+  "spanHours": "Short duration in hours inside 'starts in …' / 'ended … ago'",
+  "gatheringSpace": "Place picker: the suggested place is a space",
+  "gatheringSpaceKind": "{kind} is the space's own category, e.g. hackerspace",
+  "gatheringStartsIn": "{span} is e.g. '40 min' or '2 h'",
+  "metAt": "{place} is the meeting place's name",
+  "metAtWhen": "{when} is a formatted date or 'last week'"
+}

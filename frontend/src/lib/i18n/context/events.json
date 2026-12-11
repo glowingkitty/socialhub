@@ -1,0 +1,21 @@
+{
+  "audienceEveryone": "Audience choice: anyone can see the event or project",
+  "audienceMet": "Audience: people you have met in person",
+  "badgePublic": "Badge: the event or project is public",
+  "rsvpJoin": "RSVP button",
+  "rsvpLeave": "RSVP button when already going; tapping leaves",
+  "rsvpPending": "RSVP button while the host has not decided; tapping withdraws the sign-up",
+  "noticeInvited": "{title} is the event title",
+  "required": "Checkbox: this sign-up question must be answered",
+  "approvalPending": "Host's list: this sign-up waits for the host's decision",
+  "approvalAccepted": "A sign-up's state",
+  "approvalDeclined": "A sign-up's state",
+  "externalLinkOn": "{host} is a website name such as lu.ma",
+  "eventBlockedReason": "{reason} is the moderation reason from the server",
+  "createEvent": "Button and dialog title",
+  "openTitle": "{title} is an event or place name",
+  "online": "The event happens online (not at an address)",
+  "timesAreIn": "{zone} is a time zone name such as Europe/Berlin",
+  "signUp": "Button: sign up for an event (not create an account)",
+  "statusGoing": "Host's list: this person is going"
+}
