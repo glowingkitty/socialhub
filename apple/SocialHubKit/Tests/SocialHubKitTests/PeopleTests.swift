@@ -15,6 +15,8 @@ final class PeopleTests: XCTestCase {
         XCTAssertEqual(pole.longitude, 0.02)
         XCTAssertNil(PeopleMapClusters.cameraSpan(latitude: .nan, longitude: 10))
         XCTAssertNil(PeopleMapClusters.cameraSpan(latitude: 10, longitude: .infinity))
+        XCTAssertEqual(PeopleMapClusters.zoom(longitudeDelta: .infinity, width: 390), 11)
+        XCTAssertEqual(PeopleMapClusters.zoom(longitudeDelta: 0, width: 390), 11)
     }
 
     private func build(_ fixtures: DemoFixtures, contacts: [SavedContact] = [], query: PeopleDirectory.Query = .init()) -> PeopleDirectory.Result {
