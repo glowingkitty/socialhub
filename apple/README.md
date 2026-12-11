@@ -243,6 +243,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   Core ML and device cache counters, iPhone/iPad shake and screenshot cues, and the optional
   consent for MetricKit crash summaries. MetricKit's real delivery requires a physical device.
 
+- `DetailNavigationUITests.testEventSpacePersonAndChatKeepTheTabBar` checks all five tab targets
+  on detail screens and uses the existing `detail-event-tabbar` and `detail-profile-tabbar`
+  screenshots. The split layout uses the same center, width and relative tab widths as the web.
+
 - Notification stack coverage in `GuestSocialUITests.testBannersDismissSwipeAutoDismissAndOpen`
   and the kit's `LocalProfileTests` and `LiveSessionTests`. The shared-core QR acceptance
   regression in `device_enrolment.rs` exercises two paired devices and a fresh bridge restored
