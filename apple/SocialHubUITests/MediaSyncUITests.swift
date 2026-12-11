@@ -115,7 +115,7 @@ final class MediaSyncUITests: SocialHubUITestCase {
             let deleteChat = app.buttons["storage-delete-chat-makers"].firstMatch
             for _ in 0..<6 where !deleteChat.isHittable { menu.swipeDown(velocity: .slow) }
             deleteChat.tap()
-            waitFor(any(app, "storage-confirm"))
+            waitFor(any(app, "storage-confirm-body"))
             XCTAssertTrue(any(app, "storage-confirm-body").label.hasSuffix("leave this device. Messages stay, and other people and your other devices keep their copies."))
             app.buttons["storage-confirm-delete"].tap()
             XCTAssertTrue(any(app, "storage-chat-makers").waitForNonExistence(timeout: 3))

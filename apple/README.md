@@ -3216,15 +3216,24 @@ Parity pass against web `StorageAndData.tsx`, `StorageSettings.tsx`, `AutoDownlo
 `ChatMediaGrid.tsx`, `media-sync.ts`, `demo-media-sync.ts`. Differences:
 - Web keeps photos only (browser storage) and says "Open on your phone" for the rest; the app keeps
   all kinds and asks "Request from your other device" (allowed: browser storage).
-- The per-chat delete confirmation sits inside the settings card instead of a modal (custom UI
-  primitives; same copy and buttons).
+- The per-chat delete confirmation is the app's dialog card over a dimmed backdrop
+  (`ChatDialogCard` through `coverPresentation`), like the web `Modal`; same copy and buttons
+  (fixed 11 Dec 2026, was inside the settings card).
+- The transfer banner on Chats is native-only (allowed: the browser never receives a transfer).
 - Background download (iPhone/iPad background refresh) has no web counterpart (allowed: platform).
 - Demo states start with a launch argument instead of a URL parameter (allowed: URL routing).
 - Known chats still load thumbnails lazily on screen as before; the auto-download policy applies
   to the background pass and the tap rule to unknown senders, like web.
 - Not done: removing stored files of messages deleted later (the store keeps them until the chat's
-  media is deleted or sign-out); the five web reference states in
-  `frontend/scripts/apple-reference.mjs` (frontend/ was out of scope).
+  media is deleted or sign-out). Web reference states: `chat-media-not-available`,
+  `chat-media-requested`, `chat-media-unknown-sender`, `settings-storage` in
+  `frontend/scripts/apple-reference.mjs` (`chats-media-transfer` is native-only).
+- Built: TestFlight 0.2.0 (202612070309 and 202612071546) contain it. Simulator check (7 Dec):
+  the Mac run spent its 90 minutes on kit tests, three of which fail outside media sync
+  (`ChatsTests.testListSplitsRecentAndEarlierLikeTheWeb`,
+  `ContactInputTests.testContactPhotoReachesCardsAndMapPins`,
+  `GroupInvitesTests.testDemoRequestsAcceptDeclineAndOpenJoining`); `MediaSyncUITests` and
+  `ChatMediaUITests` have not run yet.
 ## Priority reports, removal requests and nude image blurring (7 Dec 2026)
 
 Same as web (docs/specs/removal-requests.md): the priority reasons "Intimate image shared without

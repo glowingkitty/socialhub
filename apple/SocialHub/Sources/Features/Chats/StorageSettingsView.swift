@@ -15,8 +15,14 @@ struct StorageSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @State private var usage = MediaSyncLogic.usage([])
-    /// The chat whose "Delete media in this chat" is showing.
-    @State private var openChat: String?
+    /// The chat whose "Delete media in this chat?" dialog is showing.
+    @State private var confirming: Confirm?
+
+    private struct Confirm: Identifiable {
+        let chat: MediaSyncLogic.ChatUsage
+        let title: String
+        var id: String { chat.chat }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -24,6 +30,9 @@ struct StorageSettingsView: View {
             storage
         }
         .task(id: model.mediaSync.storeRevision) { await reload() }
+        .coverPresentation(item: $confirming) { item in
+            confirm(item.chat, title: item.title)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("storage-settings")
     }
@@ -152,7 +161,7 @@ struct StorageSettingsView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("storage-chat-\(chat.chat)")
                 Spacer(minLength: 8)
-                Button { withAnimation(Motion.fade) { openChat = chat.chat } } label: {
+                Button { confirming = Confirm(chat: chat, title: title) } label: {
                     Text(MediaSyncLogic.Copy.deleteChat).font(.lexend(12, .semibold)).foregroundStyle(Color.hex(0xB3261E))
                         .multilineTextAlignment(.trailing)
                         .padding(.horizontal, 10).frame(minHeight: 32)
@@ -163,45 +172,31 @@ struct StorageSettingsView: View {
                 .accessibilityIdentifier("storage-delete-chat-\(chat.chat)")
             }
             .frame(minHeight: 52)
-            if openChat == chat.chat { confirm(chat, title: title) }
         }
         .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
     }
 
-    /// "Delete media in this chat?" (web: a small dialog; here inside the settings card).
+    /// "Delete media in this chat?": the app's dialog card over a dimmed backdrop, like the web
+    /// `Modal` (`.storage-confirm`).
     private func confirm(_ chat: MediaSyncLogic.ChatUsage, title: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(MediaSyncLogic.Copy.deleteChatTitle).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
+        ChatDialogCard(label: MediaSyncLogic.Copy.deleteChatTitle, close: { confirming = nil }) {
+            ChatDialogTitle(text: MediaSyncLogic.Copy.deleteChatTitle)
             Text(MediaSyncLogic.Copy.deleteChatBody(files: chat.files, bytes: chat.size, title: title))
-                .font(.lexend(12.8)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
+                .font(.lexend(14)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("storage-confirm-body")
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                Button { withAnimation(Motion.fade) { openChat = nil } } label: {
-                    Text(MediaSyncLogic.Copy.cancel).font(.lexend(13.3, .semibold)).foregroundStyle(theme.ink)
-                        .padding(.horizontal, 14).frame(minHeight: 36)
-                        .background(Capsule().fill(theme.surface))
+                ChatDialogButton(title: MediaSyncLogic.Copy.cancel, identifier: "storage-confirm-cancel") {
+                    confirming = nil
                 }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("storage-confirm-cancel")
-                Button {
-                    openChat = nil
+                ChatDialogButton(title: MediaSyncLogic.Copy.deleteFile, kind: .danger, identifier: "storage-confirm-delete") {
+                    confirming = nil
                     model.deleteStoredChatMedia(chat.chat)
-                } label: {
-                    Text(MediaSyncLogic.Copy.deleteFile).font(.lexend(13.3, .semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 14).frame(minHeight: 36)
-                        .background(Capsule().fill(Color.hex(0xB3261E)))
                 }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("storage-confirm-delete")
             }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
-        .padding(.bottom, 10)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("storage-confirm")
+        .presentationBackground(.clear)
     }
 
     private func fileRow(_ item: MediaSyncLogic.UsageItem) -> some View {
