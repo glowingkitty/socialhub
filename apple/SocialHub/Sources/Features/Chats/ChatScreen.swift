@@ -65,12 +65,13 @@ struct ChatScreen: View {
                             }
                         }
                         #endif
-                        if let id = focusedMessage, let anchor = anchors[id], let controls,
-                           let chat = model.conversation(conversationId) {
-                            let bubble = proxy[anchor]
-                            let bottom = anchors[MessageBubbleBounds.status(id)].map { proxy[$0].maxY } ?? bubble.maxY
-                            let target = CGRect(x: bubble.minX, y: bubble.minY, width: bubble.width,
-                                                height: max(bubble.maxY, bottom) - bubble.minY)
+                        if let id = focusedMessage, let controls, let chat = model.conversation(conversationId) {
+                            let target = anchors[id].map { anchor in
+                                let bubble = proxy[anchor]
+                                let bottom = anchors[MessageBubbleBounds.status(id)].map { proxy[$0].maxY } ?? bubble.maxY
+                                return CGRect(x: bubble.minX, y: bubble.minY, width: bubble.width,
+                                              height: max(bubble.maxY, bottom) - bubble.minY)
+                            }
                             messageControls(controls, chat: chat, anchor: target)
                                 .id(controls)
                         }
@@ -900,9 +901,9 @@ struct ChatMessageLog: View {
         .background(RoundedRectangle(cornerRadius: 8).fill(highlighted == message.id || selection?.contains(message.id) == true
             ? theme.accentSoft : Color.clear))
         .simultaneousGesture(TapGesture().onEnded { if selection != nil { onSelect(message.id) } })
-        .onLongPressGesture(minimumDuration: 0.44) {
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.44).onEnded { _ in
             if selection == nil { showActions(message) }
-        }
+        }, including: selection == nil ? .all : .none)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-message-row-\(message.id)")
         .accessibilityAction(named: Text("Message actions")) {

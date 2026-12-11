@@ -397,6 +397,18 @@ final class TranscriptStore {
         UserDefaults.standard.removeObject(forKey: Self.noticesKey)
     }
 
+    /// Reset the synthetic transcription as well, so repeat simulator runs exercise a real
+    /// first-transcription event through the fixture engine.
+    func resetNoticeFixture(chatId: String, messageId: String) {
+        notices.removeValue(forKey: "demo")
+        UserDefaults.standard.set(notices, forKey: Self.noticesKey)
+        let key = Self.key(messageId, 0)
+        var stored = UserDefaults.standard.dictionary(forKey: demoKey) ?? [:]
+        stored.removeValue(forKey: "\(chatId)/\(key)")
+        UserDefaults.standard.set(stored, forKey: demoKey)
+        saved.removeValue(forKey: key)
+    }
+
     private struct Request {
         var chatId: String
         var message: Message

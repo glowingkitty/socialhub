@@ -3552,6 +3552,10 @@ UI cases are listed under "Written but unrun".
   and system photo pickers are native input differences. The Apple views and Pencil input still
   need runtime confirmation from the batched build and simulator proof. Persisted vectors support
   future editing; this change adds no editor for already published attachments.
+- Chat message states (7 Dec 2026). TestFlight build `202612071310` contains the initial
+  implementation. On iPhone and iPad simulators the media and deleted-preview checks passed.
+  The unsent long-press and first-transcription notice cases failed. Retest both on the
+  simulator after applying the message-gesture and transcription-fixture fixes.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.
