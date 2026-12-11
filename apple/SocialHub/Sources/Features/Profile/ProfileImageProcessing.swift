@@ -133,13 +133,15 @@ enum ProfileImageProcessing {
         }
     }
 
-    static func prepareContact(_ data: Data, shape: CropShape, crop: CropPoint) async throws -> Data {
+    static func prepareContact(_ data: Data, shape: CropShape, crop: CropPoint, strokes: [InkStroke] = []) async throws -> Data {
         try await Task.detached(priority: .userInitiated) {
             let (source, oriented) = try open(data)
             let rect = ProfileCrop.rect(width: Double(oriented.width), height: Double(oriented.height),
                                         aspect: shape.aspect, point: crop)
             let size = ProfileCrop.croppedSize(rect, longEdge: 1024)
-            let image = try cropped(source, oriented: oriented, rect: rect, size: size)
+            let base = try cropped(source, oriented: oriented, rect: rect, size: size)
+            let projected = strokes.map { $0.projected(width: Double(oriented.width), height: Double(oriented.height), crop: rect) }
+            let image = projected.isEmpty ? base : try DrawingRendering.flatten(base, width: base.width, height: base.height, strokes: projected)
             return try PostMediaProcessing.encodeJPEG(image, maxBytes: ProfileImageSize.large.maxBytes)
         }.value
     }

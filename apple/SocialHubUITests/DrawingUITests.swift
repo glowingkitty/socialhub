@@ -37,6 +37,16 @@ final class DrawingUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-chat-sketch-editor")
     }
 
+    func testContactPhotoCanBeAnnotatedInTheCropEditor() {
+        let app = launch(section: "add_contact", extra: ["-SHNoLocation", "-SHTestContactCrop"])
+        waitFor(app.buttons["manual-entry"])
+        app.buttons["manual-entry"].tap()
+        waitFor(app.buttons["profile-draw"])
+        app.buttons["profile-draw"].tap()
+        waitFor(canvas(app))
+        snapshot(app, "\(device)-light-contact-crop-drawing")
+    }
+
     func testPrivateProfileCropStaysClean() {
         let privatePhoto = launch(extra: ["-SHProfileImagePreview", "cropping"])
         waitFor(privatePhoto.descendants(matching: .any)["profile-crop-editor-picture"])
