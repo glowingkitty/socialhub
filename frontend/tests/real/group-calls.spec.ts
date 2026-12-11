@@ -82,6 +82,22 @@ test('three browsers: a relayed mesh voice call, frames encrypted per sender, sa
   const bob = account('gcb');
   const carol = account('gcc');
   const contexts = await Promise.all([context(browser), context(browser), context(browser)]);
+  await Promise.all(contexts.map((context) => context.addInitScript(() => {
+    const getStats = RTCPeerConnection.prototype.getStats;
+    const reported = new WeakSet<RTCPeerConnection>();
+    RTCPeerConnection.prototype.getStats = async function (...args) {
+      const firstConnectedReport = this.connectionState === 'connected' && !reported.has(this);
+      if (firstConnectedReport) reported.add(this);
+      const stats = await getStats.apply(this, args);
+      if (!firstConnectedReport) return stats;
+      // The first connected report can arrive before the browser exposes a selected ICE pair.
+      const early = new Map<string, RTCStats>();
+      stats.forEach((value, id) => {
+        if (value.type !== 'candidate-pair') early.set(id, value);
+      });
+      return early as RTCStatsReport;
+    };
+  })));
   try {
     const [a, b, c] = await Promise.all(contexts.map((x) => x.newPage()));
     await signUp(a, alice);
@@ -131,11 +147,14 @@ test('three browsers: a relayed mesh voice call, frames encrypted per sender, sa
     captions.endStep('Alice calls the group; Bob and Carol join: three people, one mesh.');
 
     // The mesh: two connections per device, all connected and relayed (nobody has met).
-    for (const p of [a, b, c]) {
+    for (const [index, p] of [a, b, c].entries()) {
       await expect.poll(async () => {
         const mesh = await hook(p, (h) => h.group());
-        return mesh?.peers.filter((x) => x.state === 'connected' && x.relayed === true).length;
-      }, LONG).toBe(2);
+        return mesh?.peers.map(({ state, relayed }) => ({ state, relayed }));
+      }, { ...LONG, message: `group-call mesh in browser ${index + 1}` }).toEqual([
+        { state: 'connected', relayed: true },
+        { state: 'connected', relayed: true },
+      ]);
       const mesh = (await hook(p, (h) => h.group()))!;
       for (const peer of mesh.peers) {
         const stats = await p.evaluate(`window.__socialhubCalls.groupStats(${JSON.stringify(peer.id)})`) as Record<string, unknown>[];

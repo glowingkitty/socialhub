@@ -26,6 +26,7 @@ import { t } from "#lib/i18n";
 import { calls, type CallEnd, type CallMedia, type CallParticipant, type CallView, GROUP_SEATS } from "./state";
 import { endTone, startTone, stopTone } from "./ringtone";
 import { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel } from "./group-levels";
+import { selectedIcePair } from "./ice-stats";
 export { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel };
 
 type Core = <T = unknown>(op: string, args?: object) => Promise<T>;
@@ -408,11 +409,9 @@ export function createGroupCalls(deps: GroupDeps) {
   }
   async function relayed(s: Session, p: Peer) {
     const report = await p.pc.getStats().catch(() => null);
-    let pairId: string | undefined;
-    report?.forEach((e) => { if (e.type === "transport" && e.selectedCandidatePairId) pairId = e.selectedCandidatePairId; });
-    let local: string | undefined;
-    report?.forEach((e) => { if (e.type === "candidate-pair" && e.id === pairId) local = e.localCandidateId; });
-    report?.forEach((e) => { if (e.id === local) p.relayed = e.candidateType === "relay"; });
+    if (!report || session !== s || s.peers.get(p.id) !== p) return;
+    const { type } = selectedIcePair(report);
+    if (type) p.relayed = type === "relay";
     render(s);
   }
   /** Every 2 s: who is speaking; every 4 s: the video level per connection. */
@@ -429,20 +428,24 @@ export function createGroupCalls(deps: GroupDeps) {
         let level = 0;
         let available: number | undefined;
         let cpu = false;
-        let pair: RTCIceCandidatePairStats | undefined;
         report.forEach((e) => {
           if (e.type === "inbound-rtp" && e.kind === "audio" && typeof e.audioLevel === "number") level = e.audioLevel;
-          if (e.type === "candidate-pair" && e.nominated) {
-            pair = e as RTCIceCandidatePairStats;
-            if (e.availableOutgoingBitrate) available = e.availableOutgoingBitrate;
-          }
+          if (e.type === "candidate-pair" && e.nominated && e.availableOutgoingBitrate) available = e.availableOutgoingBitrate;
           if (e.type === "outbound-rtp" && e.kind === "video" && e.qualityLimitationReason === "cpu") cpu = true;
         });
-        if (pair && tick % 2 === 0) recordRTC(pair, report.get(pair.localCandidateId)?.candidateType);
+        const { pair, type } = selectedIcePair(report);
+        if (pair && tick % 2 === 0) recordRTC(pair, type);
         const speaking = level > 0.04;
         if (speaking !== p.speaking) {
           p.speaking = speaking;
           changed = true;
+        }
+        // Connection state can arrive before ICE statistics have their selected pair.
+        if (p.state === "connected") {
+          if (type && p.relayed !== (type === "relay")) {
+            p.relayed = type === "relay";
+            changed = true;
+          }
         }
         if (tick % 2 === 0 && p.senders.camera?.track) {
           p.cpuStrikes = cpu ? p.cpuStrikes + 1 : 0;

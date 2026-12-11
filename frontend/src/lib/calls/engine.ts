@@ -21,6 +21,7 @@ import { calls, type CallEnd, type CallEngine, type CallMedia, type CallView } f
 import { endTone, startTone, stopTone } from "./ringtone";
 import { toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
 import { createGroupCalls, type GroupCallRecord } from "./group";
+import { selectedIcePair } from "./ice-stats";
 
 type Core = <T = unknown>(op: string, args?: object) => Promise<T>;
 export interface EngineDeps {
@@ -313,15 +314,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   async function selectedPair(s: Session) {
     const report = await s.pc?.getStats().catch(() => null);
     if (!report) return null;
-    let pairId: string | undefined;
-    report.forEach((e) => { if (e.type === "transport" && e.selectedCandidatePairId) pairId = e.selectedCandidatePairId; });
-    let pair: RTCIceCandidatePairStats | undefined;
-    report.forEach((e) => {
-      if (e.type === "candidate-pair" && (e.id === pairId || (!pairId && e.nominated && e.state === "succeeded"))) pair = e as RTCIceCandidatePairStats;
-    });
-    let type: string | undefined;
-    report.forEach((e) => { if (pair && e.id === pair.localCandidateId) type = e.candidateType; });
+    const { pair, type } = selectedIcePair(report);
     if (pair) recordRTC(pair, type);
+    return { pair, type };
     return { pair, type };
   }
   async function relayed(s: Session) {
