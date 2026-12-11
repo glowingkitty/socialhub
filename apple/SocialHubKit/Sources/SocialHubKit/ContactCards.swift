@@ -64,6 +64,10 @@ public enum ContactBook {
             contact.accounts?.contains { $0.platform == .signal && $0.href == "https://signal.me/#p/\(contact.phone)" } == true)
     }
 
+    public static func importedWithoutMeeting(_ contact: SavedContact) -> Bool {
+        (contact.notMet == true || contact.importSource != nil) && contact.meetingPlace == nil
+    }
+
     public static func isoNow(_ date: Date = Date()) -> String {
         SharedFormatters.isoMilliseconds(date)
     }
@@ -226,7 +230,7 @@ public enum ContactBook {
                       location: city ?? contact.meetingPlace?.city ?? "",
                       tagline: metAt.isEmpty ? "" : "Met at \(metAt)", about: "",
                       avatar: photoPath(contact.photoId), cover: photoPath(contact.backgroundId),
-                      connected: true, following: false, mutual: 0, interests: [],
+                      connected: !importedWithoutMeeting(contact), following: false, mutual: 0, interests: [],
                       currentCity: known, homeCity: city, closeFriend: contact.closeFriend == true)
     }
 

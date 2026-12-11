@@ -291,6 +291,7 @@ public final class LiveSession {
     public var signupBackgroundStep = false
     /// After the backgrounds step of a new signup: the optional interests step (step 4 of 4).
     public var signupInterestsStep = false
+    public var signupPeopleStep = false
     /// Own profile backgrounds on this device (accounts only; LiveProfileBackgrounds.swift).
     public internal(set) var ownBackgrounds: [ProfileImageKind: ProfileBackground] = [:]
 

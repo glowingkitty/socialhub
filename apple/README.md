@@ -205,6 +205,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Contact import. `SignalImportUITests` covers the People entry, the synthetic Contacts review,
+  duplicate detection, and the profile screenshot chooser. `ProfileScreenshotTests` covers
+  suggestion parsing and the relationship state before and after a meeting. Named captures include
+  `contact-import-people`, `device-contacts-review` and `profile-screenshot-import`.
+
 - Document attachments. `SVGAttachmentTests` checks the static SVG allowlist, canvas limits and
   thumbnail storage acknowledgements. `ChatFilesUITests.testDocumentPreviewsAndRasterizedSVG`
   covers PDF, DOCX, XLSX and SVG through the synthetic file-picker seam. Reference states match
@@ -3421,6 +3426,12 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
+  and system file and permission pickers are allowed platform differences. Verify the native
+  review layouts and real Contacts authorization on iPhone and iPad simulators. The Apple
+  screenshot crop uses Vision, and the browser uses the existing local YuNet detector when
+  available. Both allow correcting the square crop manually and retain only the selected crop.
 - Compare named native screenshots to the web reference on iPhone and iPad simulators. Check
   in particular Quick Look's DOCX/XLSX thumbnail coverage and document text layout against the
   browser's bounded text/cell snapshot. The App Store/TestFlight batch builds iOS and macOS.
