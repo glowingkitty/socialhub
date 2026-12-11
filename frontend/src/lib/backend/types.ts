@@ -460,6 +460,7 @@ export interface PostsBackend {
   /** Hide a post (or comment) for this account. */
   hide?: (target: { id: string; parent?: string }) => Promise<void>;
   /** Edit one's post (text and place; comments: text). A public edit is checked first. */
+  editHistory?: (post: Post) => Promise<import("../types").PostEditVersion[]>;
   edit?: (post: Post, changes: { text?: string; location?: PostLocation | null }) => Promise<EditResult>;
   /** Delete a comment: the post's author any comment under it, a commenter their own. */
   deleteComment?: (post: Post, comment: Comment) => Promise<void>;

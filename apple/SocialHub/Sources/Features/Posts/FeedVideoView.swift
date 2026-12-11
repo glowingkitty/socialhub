@@ -5,8 +5,8 @@ import SocialHubKit
 
 @MainActor
 @Observable
-private final class FeedPlayback {
-    static weak var current: FeedPlayback?
+final class MutedInlinePlayback {
+    static weak var current: MutedInlinePlayback?
     let layer = AVPlayerLayer()
     private var player: AVQueuePlayer?
     private var loadedURL: URL?
@@ -15,7 +15,7 @@ private final class FeedPlayback {
     private var preparation: NSKeyValueObservation?
     private(set) var ready = false
 
-    func prepare(_ url: URL) {
+    func prepare(_ url: URL, gravity: AVLayerVideoGravity = .resizeAspect) {
         guard loadedURL != url else { return }
         stop()
         loadedURL = url
@@ -23,7 +23,7 @@ private final class FeedPlayback {
         queue.isMuted = true
         loop = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
         player = queue
-        layer.videoGravity = .resizeAspect
+        layer.videoGravity = gravity
         layer.player = queue
         preparation = queue.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in
             Task { @MainActor in
@@ -40,10 +40,13 @@ private final class FeedPlayback {
         }
     }
 
-    func play() {
-        guard let player, Self.current !== self else { return }
-        Self.current?.pause()
-        Self.current = self
+    func play(exclusive: Bool = true) {
+        guard let player else { return }
+        if exclusive {
+            guard Self.current !== self else { return }
+            Self.current?.pause()
+            Self.current = self
+        }
         player.cancelPendingPrerolls()
         player.play()
     }
@@ -69,7 +72,7 @@ private final class FeedPlayback {
 struct FeedVideoView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
-    @State private var playback = FeedPlayback()
+    @State private var playback = MutedInlinePlayback()
     @State private var visible = false
     @State private var nearby = false
 

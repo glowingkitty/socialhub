@@ -40,6 +40,16 @@ test('AutoDownloadSettings: a switch per type and network with the fixed rules',
   await expect(page.getByText('Media from people you haven’t accepted never downloads by itself.')).toBeVisible();
 });
 
+test('a visible chat video loops silently inside its bubble', async ({ page }) => {
+  await preview(page, 'ChatMediaGrid', 'inlineVideo');
+  const tile = page.getByRole('button', { name: /^Open video/ });
+  const video = tile.locator('video');
+  await expect(video).toBeVisible();
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => ({
+    muted: element.muted, loop: element.loop, playing: !element.paused,
+  }))).toEqual({ muted: true, loop: true, playing: true });
+});
+
 test('ChatMediaGrid: unknown sender blurred with Tap to download, gone without the app, web-only line', async ({ page }) => {
   await preview(page, 'ChatMediaGrid', 'tapToDownload');
   await expect(page.getByRole('button', { name: 'Tap to download photo 1 of 2, 402 KB' })).toBeVisible();

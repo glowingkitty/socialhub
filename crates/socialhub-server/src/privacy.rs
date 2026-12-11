@@ -140,6 +140,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("followers_count", "SELECT count(*) AS n FROM follow_edges WHERE peer_id=$1"),
         ("audiences", "SELECT id, kind, version FROM audience_epochs WHERE owner_id=$1 ORDER BY kind, version"),
         ("posts", "SELECT p.id, p.kind, p.revision, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
+        ("post_edit_history", "SELECT v.post_id, v.revision, v.version_at, v.record FROM post_edit_history v JOIN posts p ON p.id=v.post_id WHERE p.author_id=$1 ORDER BY p.sequence, v.revision"),
         ("likes", "SELECT post_id, created_at FROM post_likes WHERE account_id=$1"),
         ("hidden_posts", "SELECT post_id, created_at FROM post_hides WHERE account_id=$1"),
         ("events", "SELECT id, title, description, starts_at, ends_at, external_url FROM events WHERE owner_id=$1"),

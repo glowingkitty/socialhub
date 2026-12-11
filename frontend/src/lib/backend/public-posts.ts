@@ -11,6 +11,7 @@ export interface PublicPost {
   photo_version?: number | null;
   text: string;
   created_at: string;
+  edited_at?: string | null;
   profile_pinned_at?: string | null;
   location?: CorePost["location"];
   media?: RemoteMediaItem[];
@@ -38,6 +39,7 @@ export function publicPostView(post: PublicPost, authorId: string): Post {
   const aiMedia = (post.media ?? []).flatMap((item, index) => labels.has(item.index) ? [index] : []);
   return {
     id: post.id, authorId, text: post.text, createdAt: post.created_at, time: "",
+    editedAt: post.edited_at ?? undefined,
     profilePinnedAt: post.profile_pinned_at ?? undefined,
     audience: "public", likes: 0, liked: false, comments: [], crosspostLinks: post.crosspost_links,
     ...(location ? { location: { precision: location.precision, label: location.label, latitude: location.lat_e6 / 1e6, longitude: location.lon_e6 / 1e6 } } : {}),

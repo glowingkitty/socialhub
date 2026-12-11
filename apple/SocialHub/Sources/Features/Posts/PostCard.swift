@@ -406,7 +406,11 @@ struct PostCard: View {
     }
 
     /// Delete your own post or report someone else's (web `canManage`).
-    private func showsOptions(_ item: Post) -> Bool { !shared && !PublicPreviewAPI.isPublicAuthor(item.authorId) && model.canManagePost(item) }
+    private func showsOptions(_ item: Post) -> Bool {
+        guard !shared else { return false }
+        if PublicPreviewAPI.isPublicAuthor(item.authorId) { return item.editedAt != nil }
+        return model.canManagePost(item)
+    }
 
     /// The author, time and place; who can see it is only on the author's own icons (web, 29 Nov 2026).
     private func headerLabel(_ item: Post, time: String) -> String {

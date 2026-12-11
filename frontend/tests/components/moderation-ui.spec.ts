@@ -85,6 +85,41 @@ test('edit dialog: a blocked public edit shows the statement and keeps the dialo
   await expect(page.getByText('Waiting for review. Your post shows the previous version')).toBeVisible();
 });
 
+test('edit dialog explains edit cutoffs and changes in meaning', async ({ page }) => {
+  for (const [variant, message] of [
+    ['expired', 'Posts can only be edited for 12 hours.'],
+    ['engagementLocked', 'Editing closes after 5 likes or 3 comments.'],
+    ['meaningChanged', 'Public edits must keep the original meaning.'],
+  ]) {
+    await preview(page, 'PostEditDialog', variant);
+    const dialog = page.getByRole('dialog', { name: 'Edit post' });
+    await dialog.getByRole('textbox', { name: 'Post text' }).fill('Meet for tea on Sunday.');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(message);
+  }
+});
+
+test('edit history shows prior versions to a reader in newest-first order', async ({ page }) => {
+  await preview(page, 'PostCard', 'previousVersions');
+  await page.getByRole('button', { name: 'Post options' }).click();
+  await page.getByRole('menuitem', { name: 'Edit history' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit history' });
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await expect(dialog.getByRole('listitem').first()).toContainText('Meet for tea on Saturday around noon.');
+  await expect(dialog.getByRole('listitem').first()).toContainText('Kiez Café');
+  await expect(dialog.getByRole('listitem').last()).toContainText('Meet for tea on Saturday.');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('a guest can view edit history without report or edit actions', async ({ page }) => {
+  await preview(page, 'PostCard', 'guestHistory');
+  await page.getByRole('button', { name: 'Post options' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText('Edit history');
+  await page.getByRole('menuitem', { name: 'Edit history' }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit history' }).getByRole('listitem')).toHaveCount(2);
+});
+
 test('post card: edited mark with the edit time, and the paid partnership label', async ({ page }) => {
   await preview(page, 'PostCard', 'editedPaid');
   const card = page.locator('article.post-card');

@@ -71,10 +71,13 @@ export default function PostEditDialog({ post, onSave, onAppeal, onClose, outcom
       else setOutcome(result);
     } catch (failure) {
       const message = String((failure as Error)?.message ?? failure);
-      setError(t(/moderation_unavailable|503/.test(message) ? "posts.editUnavailable"
-        : /rate_limited|429/.test(message) ? "posts.editRateLimited"
-        : /account_suspended/.test(message) ? "posts.editSuspended"
-        : "posts.editError"));
+      setError(/post_edit_window_expired/.test(message) ? t("posts.editWindowExpired")
+        : /post_edit_engagement_locked/.test(message) ? t("posts.editEngagementLocked")
+        : /post_edit_changes_meaning/.test(message) ? t("posts.editChangesMeaning")
+        : /moderation_unavailable|post_edit_meaning_unavailable|503/.test(message) ? t("posts.editUnavailable")
+        : /rate_limited|429/.test(message) ? t("posts.editRateLimited")
+        : /account_suspended/.test(message) ? t("posts.editSuspended")
+        : t("posts.editError"));
     } finally {
       setSaving(false);
     }

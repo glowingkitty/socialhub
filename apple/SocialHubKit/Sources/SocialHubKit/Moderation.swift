@@ -377,7 +377,10 @@ public enum EditCopy {
 
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
-        if raw.contains("moderation_unavailable") || raw.contains("503") { return L10n.Posts.editUnavailable }
+        if raw.contains("post_edit_window_expired") { return L10n.Posts.editWindowExpired }
+        if raw.contains("post_edit_engagement_locked") { return L10n.Posts.editEngagementLocked }
+        if raw.contains("post_edit_changes_meaning") { return L10n.Posts.editChangesMeaning }
+        if raw.contains("moderation_unavailable") || raw.contains("post_edit_meaning_unavailable") || raw.contains("503") { return L10n.Posts.editUnavailable }
         if raw.contains("rate_limited") || raw.contains("429") { return L10n.Posts.editRateLimited }
         if raw.contains("account_suspended") { return L10n.Posts.editSuspended }
         return L10n.Posts.editError

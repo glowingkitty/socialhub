@@ -317,5 +317,12 @@
   "downloadSpeechModel": "Lade das Transkriptionsmodell unter Einstellungen → Speicher herunter.",
   "transcriptionFailed": "Audio konnte nicht transkribiert werden.",
   "hideSubtitles": "Untertitel ausblenden",
-  "showSubtitles": "Untertitel anzeigen"
+  "showSubtitles": "Untertitel anzeigen",
+  "editWindowExpired": "Beiträge lassen sich nur 12 Stunden lang bearbeiten.",
+  "editEngagementLocked": "Nach 5 Likes oder 3 Kommentaren lässt sich der Beitrag nicht mehr bearbeiten.",
+  "editChangesMeaning": "Bei Änderungen an öffentlichen Beiträgen muss die ursprüngliche Aussage erhalten bleiben.",
+  "editHistory": "Bearbeitungsverlauf",
+  "editHistoryLoading": "Versionen werden geladen …",
+  "editHistoryFailed": "Der Bearbeitungsverlauf konnte nicht geladen werden.",
+  "editHistoryEmpty": "Es sind keine früheren Versionen verfügbar."
 }

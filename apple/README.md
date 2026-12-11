@@ -208,6 +208,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Localization: `LocalizationTests` checks supported-language selection and fallback.
   `LocalizationUITests` checks manual German selection, the matching
   `settings-language-german` web reference state, and persistence after relaunch.
+- Post edit cutoffs and history. Kit `ModerationTests` checks the three rejection messages and
+  dates and fields in the history response. `ModerationUITests` drives all three rejection states
+  and opens two versions as a reader, with names matching the web reference screenshots.
+
 - Image protection. `ProfileCropTests.testNormalizedFaceBoundsDetermineTheSquareCrop` covers the
   shared face geometry. `ProfileImagesUITests` includes the `faceCrop` picker state.
   `SettingsMenuUITests.testStrangerPhotoProtectionIsOnByDefault` covers the local privacy setting.
@@ -3543,6 +3547,11 @@ UI cases are listed under "Written but unrun".
   and review its macOS layout. The Watch and notification extension still need native display
   verification. System-owned permission prompts and pickers follow the OS language, an allowed
   platform difference.
+- Post edit rules and history. Phone and laptop web captures show the three rejection messages and
+  the reader’s list of prior versions. The SwiftUI source uses the same menu order, text, dated
+  rows and Done action. History spacing, typography, and focus still need a native simulator
+  comparison. Private share links still show the latest revision only on both platforms.
+
 - Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
 
 - Voice summaries are an owner-approved native-only feature on iPhone, iPad and Mac. They appear
@@ -3553,6 +3562,11 @@ UI cases are listed under "Written but unrun".
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.
 - Follow-up parity work: Apple still needs native keyboard navigation for the post mention picker, full project mention discovery beyond the current account and locally loaded items, and verification of multi-place Communities on the native map. Watch shows project mentions as readable chips.
+- Inline chat video. `ChatMediaUITests.testVisibleVideoPlaysMutedInTheChatBubble` drives the
+  `chat-video-inline` reference state. Web and Apple start eligible videos muted and looping
+  in visible bubbles. The poster stays in place for expiring media and unavailable downloads.
+  Geometry, timing, and scrolling interruptions need a native simulator comparison.
+
 - Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
   playback muted, repeat the clip and reset sound on navigation. Both expose play and pause,
   elapsed time, seeking, duration and a sound toggle above the caption. The native slider

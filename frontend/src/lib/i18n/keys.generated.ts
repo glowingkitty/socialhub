@@ -939,6 +939,7 @@ export interface MessageParams {
   "chats.photosAndVideo": { "count": number };
   "chats.photosAndVideos": { "photos": string | number; "videos": string | number };
   "chats.pinnedMessage": undefined;
+  "chats.playingMuted": undefined;
   "chats.positionOf": { "position": string | number; "count": string | number };
   "chats.preparing": undefined;
   "chats.previewOf": { "file": string | number };
@@ -3642,11 +3643,17 @@ export interface MessageParams {
   "posts.edit": undefined;
   "posts.editAddPlace": undefined;
   "posts.editChangePlace": undefined;
+  "posts.editChangesMeaning": undefined;
   "posts.editCount": { "count": string | number; "limit": string | number };
   "posts.editDisclosurePrivate": undefined;
   "posts.editDisclosurePublic": undefined;
+  "posts.editEngagementLocked": undefined;
   "posts.editError": undefined;
   "posts.editHeld": undefined;
+  "posts.editHistory": undefined;
+  "posts.editHistoryEmpty": undefined;
+  "posts.editHistoryFailed": undefined;
+  "posts.editHistoryLoading": undefined;
   "posts.editNoPlace": undefined;
   "posts.editNotPublished": undefined;
   "posts.editPlaceGroup": undefined;
@@ -3657,6 +3664,7 @@ export interface MessageParams {
   "posts.editTitle": undefined;
   "posts.editUnavailable": undefined;
   "posts.editUpdated": undefined;
+  "posts.editWindowExpired": undefined;
   "posts.editedAt": { "date": string | number };
   "posts.editedMark": undefined;
   "posts.expiredBody": undefined;

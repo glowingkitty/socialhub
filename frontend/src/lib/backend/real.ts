@@ -2001,6 +2001,12 @@ const realBackend: Backend = {
     async hide({ id }) {
       await core("post_hide", { id });
     },
+    async editHistory(post) {
+      const { versions } = await core<{ versions: { revision: number; created_at: string; text: string; place: string | null }[] }>(
+        "post_edit_history", { id: post.id },
+      );
+      return versions.map(({ revision, created_at, text, place }) => ({ revision, createdAt: created_at, text, place: place ?? undefined }));
+    },
     async edit(post, changes) {
       const args: Record<string, unknown> = { id: post.id };
       if (changes.text !== undefined) args.text = changes.text;

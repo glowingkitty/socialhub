@@ -317,5 +317,12 @@
   "downloadSpeechModel": "Download the transcription model in Settings → Storage.",
   "transcriptionFailed": "Couldn't transcribe audio.",
   "hideSubtitles": "Hide subtitles",
-  "showSubtitles": "Show subtitles"
+  "showSubtitles": "Show subtitles",
+  "editWindowExpired": "Posts can only be edited for 12 hours.",
+  "editEngagementLocked": "Editing closes after 5 likes or 3 comments.",
+  "editChangesMeaning": "Public edits must keep the original meaning.",
+  "editHistory": "Edit history",
+  "editHistoryLoading": "Loading versions…",
+  "editHistoryFailed": "Couldn’t load edit history.",
+  "editHistoryEmpty": "No previous versions are available."
 }

@@ -2295,6 +2295,14 @@ impl<T: Transport + Clone> Session<T> {
                 let (id, note) = (arg(args, "id")?, args["note"].as_str().unwrap_or(""));
                 self.authed(|c| c.appeal_post(id, note))?
             }
+            "post_edit_history" => {
+                let id = arg(args, "id")?;
+                if self.signed_in {
+                    self.authed(|c| c.post_edit_history(id))?
+                } else {
+                    self.client.post_edit_history(id)?
+                }
+            }
             // Edit one's post or comment: `{id, text?, location? (null removes),
             // paid_partnership?}`; media stay.
             "post_edit" => {

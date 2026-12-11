@@ -1890,6 +1890,8 @@ extension L10n {
         public static func photosAndVideos(photos: String, videos: String) -> String { L10n.format("chats.photosAndVideos", "%1$@ photos and %2$@ videos", [L10n.Arg.string(photos), L10n.Arg.string(videos)]) }
         /// Pinned message
         public static var pinnedMessage: String { L10n.string("chats.pinnedMessage", "Pinned message") }
+        /// Playing muted
+        public static var playingMuted: String { L10n.string("chats.playingMuted", "Playing muted") }
         /// {position} of {count}
         public static func positionOf(position: String, count: String) -> String { L10n.format("chats.positionOf", "%1$@ of %2$@", [L10n.Arg.string(position), L10n.Arg.string(count)]) }
         /// Preparing…
@@ -7295,16 +7297,28 @@ extension L10n {
         public static var editAddPlace: String { L10n.string("posts.editAddPlace", "Add place") }
         /// Change place
         public static var editChangePlace: String { L10n.string("posts.editChangePlace", "Change place") }
+        /// Public edits must keep the original meaning.
+        public static var editChangesMeaning: String { L10n.string("posts.editChangesMeaning", "Public edits must keep the original meaning.") }
         /// {count} / {limit}
         public static func editCount(count: String, limit: String) -> String { L10n.format("posts.editCount", "%1$@ / %2$@", [L10n.Arg.string(count), L10n.Arg.string(limit)]) }
         /// Photos and videos stay as they are. Your post shows an “edited” mark.
         public static var editDisclosurePrivate: String { L10n.string("posts.editDisclosurePrivate", "Photos and videos stay as they are. Your post shows an “edited” mark.") }
         /// Photos and videos stay as they are. Public edits are checked before anyone sees them.
         public static var editDisclosurePublic: String { L10n.string("posts.editDisclosurePublic", "Photos and videos stay as they are. Public edits are checked before anyone sees them.") }
+        /// Editing closes after 5 likes or 3 comments.
+        public static var editEngagementLocked: String { L10n.string("posts.editEngagementLocked", "Editing closes after 5 likes or 3 comments.") }
         /// Couldn’t save your edit. Try again.
         public static var editError: String { L10n.string("posts.editError", "Couldn’t save your edit. Try again.") }
         /// Waiting for review. Your post shows the previous version until a person has looked at it.
         public static var editHeld: String { L10n.string("posts.editHeld", "Waiting for review. Your post shows the previous version until a person has looked at it.") }
+        /// Edit history
+        public static var editHistory: String { L10n.string("posts.editHistory", "Edit history") }
+        /// No previous versions are available.
+        public static var editHistoryEmpty: String { L10n.string("posts.editHistoryEmpty", "No previous versions are available.") }
+        /// Couldn’t load edit history.
+        public static var editHistoryFailed: String { L10n.string("posts.editHistoryFailed", "Couldn’t load edit history.") }
+        /// Loading versions…
+        public static var editHistoryLoading: String { L10n.string("posts.editHistoryLoading", "Loading versions…") }
         /// No place
         public static var editNoPlace: String { L10n.string("posts.editNoPlace", "No place") }
         /// Your edit wasn’t published. Your post shows the previous version.
@@ -7325,6 +7339,8 @@ extension L10n {
         public static var editUnavailable: String { L10n.string("posts.editUnavailable", "Your edit couldn’t be checked right now. Nothing changed. Try again later.") }
         /// Post updated.
         public static var editUpdated: String { L10n.string("posts.editUpdated", "Post updated.") }
+        /// Posts can only be edited for 12 hours.
+        public static var editWindowExpired: String { L10n.string("posts.editWindowExpired", "Posts can only be edited for 12 hours.") }
         /// Edited {date}
         public static func editedAt(date: String) -> String { L10n.format("posts.editedAt", "Edited %1$@", [L10n.Arg.string(date)]) }
         /// · edited

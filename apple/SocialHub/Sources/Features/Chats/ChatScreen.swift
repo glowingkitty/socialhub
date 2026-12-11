@@ -156,7 +156,7 @@ struct ChatScreen: View {
                     }
                     pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
                     ChatMessageLog(conversation: chat, width: proxy.size.width,
-                                   openMedia: openMedia,
+                                   playInlineVideo: viewer == nil, openMedia: openMedia,
                                    // A request chat is not on the server: nothing to reply to, edit or react.
                                    showActions: { message in if chat.request == nil { controls = .actions(message.id) } },
                                    showReaction: showReaction, expireMedia: expireMedia,
@@ -631,6 +631,7 @@ struct ChatMessageLog: View {
     @Environment(\.scrollChrome) private var chrome
     let conversation: Conversation
     let width: CGFloat
+    var playInlineVideo = true
     /// Opens the viewer at a photo or video of a message.
     var openMedia: (Message, Int) -> Void = { _, _ in }
     var showActions: (Message) -> Void = { _ in }
@@ -876,7 +877,7 @@ struct ChatMessageLog: View {
                 if own { selectionCheck(message) }
                 MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(author) : nil,
                               authorColorSlot: authorColor, maxWidth: bubbleWidth,
-                              chat: conversation, openMedia: { openMedia(message, $0) }, quote: quote,
+                              chat: conversation, playInlineVideo: playInlineVideo, openMedia: { openMedia(message, $0) }, quote: quote,
                               jump: { if let id = message.details?.replyTo { jump(id) } },
                               expire: { expireMedia(message.id) },
                               onAuthor: groupSender ? { openAuthor(message.authorId) } : nil,
@@ -1052,6 +1053,7 @@ struct MessageBubble: View {
     let maxWidth: CGFloat
     /// Photos and videos (ChatMediaGridView) above the caption.
     var chat: Conversation? = nil
+    var playInlineVideo = true
     var openMedia: (Int) -> Void = { _ in }
     var quote: Message? = nil
     var jump: () -> Void = {}
@@ -1135,7 +1137,8 @@ struct MessageBubble: View {
                 GridRow { ChatExpiryIndicator(message: message, open: { openMedia(0) }) }
             } else if let chat, let media = message.media, media.contains(where: ChatMediaLogic.isVisual) {
                 GridRow {
-                    ChatMediaGridView(chat: chat, message: message, width: min(280, maxWidth * 0.8), open: openMedia)
+                    ChatMediaGridView(chat: chat, message: message, width: min(280, maxWidth * 0.8),
+                                      playInlineVideo: playInlineVideo, open: openMedia)
                         .padding(.bottom, message.text.isEmpty ? 2 : 6)
                 }
             }

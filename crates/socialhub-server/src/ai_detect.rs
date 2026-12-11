@@ -290,10 +290,14 @@ pub async fn analyze_checked(
                 return Err(sightengine_failure(&v));
             }
             let n = &v["nudity"];
-            let explicit = ["sexual_activity", "sexual_display", "erotica"]
+            let mut explicit = ["sexual_activity", "sexual_display", "erotica"]
                 .iter()
                 .filter_map(|k| n[*k].as_f64())
-                .fold(0.0, f64::max);
+                .peekable();
+            if models.split(',').any(|model| model == "nudity-2.1") && explicit.peek().is_none() {
+                return Err(Failure::BadResponse("missing nudity result".into()));
+            }
+            let explicit = explicit.fold(0.0, f64::max);
             let faces = v["faces"]
                 .as_array()
                 .into_iter()

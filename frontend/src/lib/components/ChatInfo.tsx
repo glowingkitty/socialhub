@@ -202,7 +202,10 @@ function ChatHistoryMedia({ chat, message, index, open }: {
   const item = message.media![index];
   const thumb = chatMediaUrl(chat, message, index, "thumb");
   const protection = useChatPhotoProtection(chat.id, message, index, thumb.url);
-  const label = `${item.kind === "video" ? "Video" : "Photo"} from ${message.authorId === "me" ? "you" : personById(message.authorId).name}, ${message.time}`;
+  const time = message.time;
+  const label = message.authorId === "me"
+    ? t(item.kind === "video" ? "chats.videoFromYou" : "chats.photoFromYou", { time })
+    : t(item.kind === "video" ? "chats.videoFrom" : "chats.photoFrom", { name: personById(message.authorId).name, time });
   return <li data-component="ChatInfo">
     {protection.status && thumb.url ? <div className="ci-thumb chat-photo-covered" aria-label={label} data-component="ChatInfo">
       <img src={thumb.url} alt="" loading="lazy" data-component="ChatInfo" />

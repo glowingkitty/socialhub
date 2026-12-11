@@ -149,6 +149,7 @@ export const fixtureBackend: Backend = {
     async hide() {},
     async moderation() { return demoStanding(); },
     async noticesSeen(ids) { demoNoticesSeen(ids); },
+    async editHistory(post) { return post.previousVersions ?? []; },
     async edit(post, changes) {
       const text = changes.text ?? post.text;
       if (post.audience === "public") {
@@ -163,6 +164,12 @@ export const fixtureBackend: Backend = {
             moderation: { outcome: "block", category: check.category, reason: check.reason, statement: why, flagged: { text: true, media: [] }, attempt: { strike } } };
         }
       }
+      post.previousVersions = [{
+        revision: post.revision ?? 0,
+        createdAt: post.editedAt ?? post.createdAt ?? new Date().toISOString(),
+        text: post.text,
+        place: post.location?.label,
+      }, ...(post.previousVersions ?? [])];
       post.text = text;
       if (changes.location !== undefined) {
         if (changes.location) post.location = changes.location;

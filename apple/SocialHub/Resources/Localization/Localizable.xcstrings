@@ -16673,6 +16673,23 @@
         }
       }
     },
+    "chats.playingMuted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing muted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiedergabe ohne Ton"
+          }
+        }
+      }
+    },
     "chats.positionOf": {
       "extractionState": "manual",
       "localizations": {
@@ -64599,6 +64616,23 @@
         }
       }
     },
+    "posts.editChangesMeaning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public edits must keep the original meaning."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Änderungen an öffentlichen Beiträgen muss die ursprüngliche Aussage erhalten bleiben."
+          }
+        }
+      }
+    },
     "posts.editCount": {
       "extractionState": "manual",
       "localizations": {
@@ -64651,6 +64685,23 @@
         }
       }
     },
+    "posts.editEngagementLocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editing closes after 5 likes or 3 comments."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach 5 Likes oder 3 Kommentaren lässt sich der Beitrag nicht mehr bearbeiten."
+          }
+        }
+      }
+    },
     "posts.editError": {
       "extractionState": "manual",
       "localizations": {
@@ -64685,6 +64736,74 @@
         }
       },
       "comment": "moderation/legal wording"
+    },
+    "posts.editHistory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeitungsverlauf"
+          }
+        }
+      }
+    },
+    "posts.editHistoryEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No previous versions are available."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es sind keine früheren Versionen verfügbar."
+          }
+        }
+      }
+    },
+    "posts.editHistoryFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load edit history."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Bearbeitungsverlauf konnte nicht geladen werden."
+          }
+        }
+      }
+    },
+    "posts.editHistoryLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading versions…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versionen werden geladen …"
+          }
+        }
+      }
     },
     "posts.editNoPlace": {
       "extractionState": "manual",
@@ -64854,6 +64973,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beitrag aktualisiert."
+          }
+        }
+      }
+    },
+    "posts.editWindowExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts can only be edited for 12 hours."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beiträge lassen sich nur 12 Stunden lang bearbeiten."
           }
         }
       }

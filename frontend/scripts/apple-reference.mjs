@@ -505,6 +505,14 @@ export const STATES = [
     ],
     measure: [".cf-file", ".cf-document-thumb", ...viewerMeasure, ".cmv-pdf", ".cmv-pdf-controls"],
   })),
+  { id: "chat-video-inline", hash: "chats", devices: composerDevices, fresh: true,
+    steps: [
+      { click: 'role=button[name=/^Open conversation with Christopher/]', waitFor: 'role=log[name="Messages"]' },
+      { upload: 'input[aria-label="Choose an attachment"]', chatVideo: true, waitFor: 'dialog.chat-media-composer' },
+      { fill: 'role=textbox[name="Caption"]', value: "A short video from the walk." },
+      { click: 'dialog.chat-media-composer button:text-is("Send")', waitFor: ".cm-inline-video video.playing" },
+    ],
+    measure: [".cm-grid .cm-tile", ".cm-inline-video video", ".cm-duration"] },
   { id: "chat-video-loop", hash: "chats", devices: composerDevices, fresh: true,
     steps: [
       { click: 'role=button[name=/^Open conversation with Christopher/]', waitFor: 'role=log[name="Messages"]' },
@@ -972,6 +980,19 @@ STATES.push(
     measure: editDialogMeasure },
   { id: "post-edit-dialog-blocked", path: "/dev/preview/PostEditDialog", query: { chrome: "0", variant: "blocked" },
     devices: guestSocialDevices, explicit: true, measure: [...editDialogMeasure, ".post-edit-blocked", ...statementMeasure] },
+  ...["expired", "engagementLocked", "meaningChanged"].map((variant) => ({
+    id: `post-edit-dialog-${variant}`, path: "/dev/preview/PostEditDialog", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true, steps: [
+      { fill: 'role=textbox[name="Post text"]', value: "Meet for tea on Sunday." },
+      { click: 'role=button[name="Save"]', waitFor: ".report-error" },
+    ], measure: [...editDialogMeasure, ".report-error"],
+  })),
+  ...[["post-edit-history", "previousVersions"], ["post-edit-history-guest", "guestHistory"]].map(([id, variant]) => ({
+    id, path: "/dev/preview/PostCard", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true, steps: [
+      { click: 'role=button[name="Post options"]' },
+      { click: 'role=menuitem[name="Edit history"]', waitFor: ".post-edit-history ol" },
+    ], measure: [".post-edit-history", ".post-edit-history h2", ".post-edit-history li"] })),
   { id: "post-card-edited-paid", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "editedPaid" }, devices: guestSocialDevices,
     explicit: true, measure: [".post-card .author", ".post-edited", ".post-paid-label", ".post-options"] },
   { id: "post-card-own-removed", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "ownRemoved" }, devices: guestSocialDevices,

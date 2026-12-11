@@ -26,25 +26,27 @@ enum PostDialog: Identifiable, Equatable {
     case stopSharing(String)
     /// Edit post (PostEditSheet.swift).
     case edit(String)
+    case editHistory(String)
     /// A comment under a post: the report sheet, or "Delete this comment?".
     case reportComment(String, Comment)
     case deleteComment(String, Comment)
 
     var id: String {
         switch self {
-        case .report(let post): "report-\(post)" // i18n-ignore: id
-        case .delete(let post): "delete-\(post)" // i18n-ignore: id
-        case .audience(let post): "audience-\(post)" // i18n-ignore: id
-        case .stopSharing(let post): "stop-sharing-\(post)" // i18n-ignore: id
-        case .edit(let post): "edit-\(post)" // i18n-ignore: id
-        case .reportComment(_, let comment): "report-comment-\(comment.id)" // i18n-ignore: id
-        case .deleteComment(_, let comment): "delete-comment-\(comment.id)" // i18n-ignore: id
+        case .report(let post): "report-\(post)" // i18n-ignore: automation identifier
+        case .delete(let post): "delete-\(post)" // i18n-ignore: automation identifier
+        case .audience(let post): "audience-\(post)" // i18n-ignore: automation identifier
+        case .stopSharing(let post): "stop-sharing-\(post)" // i18n-ignore: automation identifier
+        case .edit(let post): "edit-\(post)" // i18n-ignore: automation identifier
+        case .editHistory(let post): "edit-history-\(post)" // i18n-ignore: automation identifier
+        case .reportComment(_, let comment): "report-comment-\(comment.id)" // i18n-ignore: automation identifier
+        case .deleteComment(_, let comment): "delete-comment-\(comment.id)" // i18n-ignore: automation identifier
         }
     }
 
     var postId: String {
         switch self {
-        case .report(let post), .delete(let post), .audience(let post), .stopSharing(let post), .edit(let post),
+        case .report(let post), .delete(let post), .audience(let post), .stopSharing(let post), .edit(let post), .editHistory(let post),
              .reportComment(let post, _), .deleteComment(let post, _): post
         }
     }
@@ -70,10 +72,16 @@ struct PostMenuItem: Identifiable, Equatable {
     /// met or close-friends posts) and delete; someone else's: report (web PostCard `actions`).
     @MainActor
     static func items(for post: Post, model: AppModel) -> [PostMenuItem] {
-        guard model.isOwnPost(post) else {
-            return [PostMenuItem(id: "report", title: L10n.Posts.reportPost, danger: true, dialog: .report(post.id))]
+        var items: [PostMenuItem] = []
+        if post.editedAt != nil && (post.status == nil || post.status == "published") {
+            items.append(PostMenuItem(id: "history", title: L10n.Posts.editHistory, dialog: .editHistory(post.id)))
         }
-        var items = [
+        if PublicPreviewAPI.isPublicAuthor(post.authorId) { return items }
+        guard model.isOwnPost(post) else {
+            return items + [PostMenuItem(id: "report", title: L10n.Posts.reportPost, danger: true, dialog: .report(post.id))]
+        }
+        let count = items.count
+        items += [
             PostMenuItem(id: "edit", title: EditCopy.menuItem, dialog: .edit(post.id)),
             PostMenuItem(id: "paid", title: PaidPartnershipCopy.menuItem(paid: post.paidPartnership == true), action: .togglePaid(post.id)),
             PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id)),
@@ -81,7 +89,7 @@ struct PostMenuItem: Identifiable, Equatable {
         if post.status == nil || post.status == "published" {
             items.insert(PostMenuItem(id: "profile-pin",
                                       title: post.profilePinnedAt == nil ? L10n.Posts.pinProfile : L10n.Posts.unpinProfile,
-                                      action: .toggleProfilePin(post.id)), at: 1)
+                                      action: .toggleProfilePin(post.id)), at: count + 1)
         }
         if post.sharedByLink == true && post.audience != "public" {
             items.append(PostMenuItem(id: "stop-sharing", title: ShareLinkCopy.menuItem, dialog: .stopSharing(post.id)))
@@ -609,6 +617,10 @@ struct PostDialogLayer: View {
             if let post = model.postById(id) {
                 PostEditSheet(post: post, close: close)
             }
+        case .editHistory(let id):
+            if let post = model.postById(id) {
+                PostEditHistorySheet(post: post, close: close)
+            }
         case .delete(let id):
             DeletePostDialog(close: close) { try await model.deletePost(id) }
         case .audience(let id):
@@ -774,7 +786,7 @@ struct DeleteCommentDialog: View {
     }
 }
 
-/// "Report post": eleven reasons, an optional note, what leaves the device, Cancel / Send report
+/// L10n.Posts.reportPost: eleven reasons, an optional note, what leaves the device, Cancel / Send report
 /// (web ReportDialog.tsx; profile and message reports reuse it with another `kind`).
 struct ReportPostDialog: View {
     @Environment(\.theme) private var theme

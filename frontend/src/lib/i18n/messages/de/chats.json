@@ -531,5 +531,6 @@
   "photoProtectionSensitive": "Das Foto könnte Nacktheit zeigen",
   "photoProtectionUnavailable": "Das Foto konnte nicht geprüft werden",
   "photoProtectionReveal": "Tippen zum Anzeigen",
-  "photoRevealBeforeSharing": "Zeig das Foto an, bevor du es teilst."
+  "photoRevealBeforeSharing": "Zeig das Foto an, bevor du es teilst.",
+  "playingMuted": "Wiedergabe ohne Ton"
 }
