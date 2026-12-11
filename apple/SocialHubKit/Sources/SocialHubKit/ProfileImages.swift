@@ -554,6 +554,7 @@ public final class ProfileImagePickerModel {
     public typealias PrepareAnnotated = @Sendable (Data, CropPoint, [InkStroke]) async throws -> PreparedProfilePicture
     /// Checks a chosen file before the editor opens (type and size); throws to refuse it.
     public typealias Validate = @Sendable (Data) async throws -> Void
+    public typealias InitialCrop = @Sendable (Data) async -> CropPoint
 
     public let kind: ProfileImageKind
     public private(set) var state: ProfileImagePickerState
@@ -561,6 +562,7 @@ public final class ProfileImagePickerModel {
     @ObservationIgnored private let prepare: Prepare
     @ObservationIgnored private let prepareAnnotated: PrepareAnnotated?
     @ObservationIgnored private let validate: Validate
+    @ObservationIgnored private let initialCrop: InitialCrop
     /// The picture being cropped (in memory only; never uploaded).
     @ObservationIgnored private var source: Data?
     @ObservationIgnored private var prepared: PreparedProfilePicture?
@@ -569,12 +571,14 @@ public final class ProfileImagePickerModel {
     @ObservationIgnored private let store: ProfileImageStore
 
     public init(kind: ProfileImageKind, backend: ProfileImageBackend?, store: ProfileImageStore = .shared,
-                validate: @escaping Validate = { _ in }, prepare: @escaping Prepare, prepareAnnotated: PrepareAnnotated? = nil) {
+                validate: @escaping Validate = { _ in }, initialCrop: @escaping InitialCrop = { _ in .center },
+                prepare: @escaping Prepare, prepareAnnotated: PrepareAnnotated? = nil) {
         self.kind = kind
         self.backend = backend
         self.prepare = prepare
         self.prepareAnnotated = prepareAnnotated
         self.validate = validate
+        self.initialCrop = initialCrop
         self.store = backend?.profileImageStore ?? store
         if let saved = backend?.currentProfileImage(kind) {
             state = .done(preview: saved.path, ai: saved.ai)
@@ -585,12 +589,12 @@ public final class ProfileImagePickerModel {
 
     public var canRetry: Bool { prepared != nil }
 
-    private func open(_ data: Data, fresh: Bool) {
+    private func open(_ data: Data, fresh: Bool, point: CropPoint = .center) {
         source = data
         prepared = nil
         let preview = store.add(data, name: "crop-\(kind.rawValue)")
         previews.append(preview)
-        state = .cropping(preview: preview, point: .center, fresh: fresh)
+        state = .cropping(preview: preview, point: point, fresh: fresh)
     }
 
     /// A photo from the system picker: `load` reads its bytes; then the square crop editor opens.
@@ -600,7 +604,9 @@ public final class ProfileImagePickerModel {
         do {
             let data = try await load()
             try await validate(data)
-            open(data, fresh: true)
+            let point = await initialCrop(data)
+            guard !Task.isCancelled, state == .preparing else { return }
+            open(data, fresh: true, point: point)
         } catch {
             source = nil
             prepared = nil

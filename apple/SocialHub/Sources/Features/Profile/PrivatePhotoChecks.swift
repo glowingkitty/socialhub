@@ -105,35 +105,59 @@ actor PrivatePhotoChecks {
     private let session = URLSession(configuration: modelSessionConfiguration(),
                                      delegate: PrivatePhotoRedirects(allowModelHosts: true),
                                      delegateQueue: nil)
-    private var loading: Task<(FaceDetector, Moderator), Error>?
+    private var faceLoading: Task<FaceDetector, Error>?
+    private var moderatorLoading: Task<Moderator, Error>?
 
     func check(_ jpeg: Data) async throws {
-        let work = loading ?? Task { try await self.load() }
-        loading = work
-        let detector: FaceDetector
-        let moderator: Moderator
-        do {
-            (detector, moderator) = try await work.value
-        } catch {
-            loading = nil
-            throw CoreError("503: image_check_unavailable")
-        }
+        if try await isSensitive(jpeg) { throw CoreError("422: image_explicit") }
+        let detector = try await faceDetector()
         let faces = try await detector.faces(data: jpeg, options: .init(maxFaces: 1))
-        let result = try await moderator.analyze(data: jpeg, options: .init(policy: .standard, quality: .accurate))
-        guard !result.isNSFW else { throw CoreError("422: image_explicit") }
         guard !faces.isEmpty else { throw CoreError("422: image_no_face") }
     }
 
-    private func load() async throws -> (FaceDetector, Moderator) {
-        _ = DesertAntSetup.configured
-        let face = try await files(model: "face", revision: "v1.0.0", entries: Self.faceFiles)
-        let moderation = try await files(model: "moderator", revision: "v1.1.0", entries: Self.moderation)
-        let detector = FaceDetector(directory: face.path)
-        let moderator = Moderator(directory: moderation.path)
-        guard detector.isDownloaded(), moderator.isDownloaded() else { throw URLError(.cannotDecodeContentData) }
-        try await detector.download()
-        try await moderator.download()
-        return (detector, moderator)
+    func face(in data: Data) async throws -> Box? {
+        let detector = try await faceDetector()
+        let faces = try await detector.faces(data: data, options: .init(maxFaces: 2))
+        return faces.count == 1 ? faces.first?.box : nil
+    }
+
+    func isSensitive(_ data: Data) async throws -> Bool {
+        let work = moderatorLoading ?? Task {
+            _ = DesertAntSetup.configured
+            let folder = try await files(model: "moderator", revision: "v1.1.0", entries: Self.moderation)
+            let moderator = Moderator(directory: folder.path)
+            guard moderator.isDownloaded() else { throw URLError(.cannotDecodeContentData) }
+            try await moderator.download()
+            return moderator
+        }
+        moderatorLoading = work
+        let moderator: Moderator
+        do {
+            moderator = try await work.value
+        } catch {
+            moderatorLoading = nil
+            throw CoreError("503: image_check_unavailable")
+        }
+        try Task.checkCancellation()
+        return try await moderator.analyze(data: data, options: .init(policy: .standard, quality: .accurate)).isNSFW
+    }
+
+    private func faceDetector() async throws -> FaceDetector {
+        let work = faceLoading ?? Task {
+            _ = DesertAntSetup.configured
+            let folder = try await files(model: "face", revision: "v1.0.0", entries: Self.faceFiles)
+            let detector = FaceDetector(directory: folder.path)
+            guard detector.isDownloaded() else { throw URLError(.cannotDecodeContentData) }
+            try await detector.download()
+            return detector
+        }
+        faceLoading = work
+        do {
+            return try await work.value
+        } catch {
+            faceLoading = nil
+            throw CoreError("503: image_check_unavailable")
+        }
     }
 
     private func files(model: String, revision: String, entries: [Entry]) async throws -> URL {

@@ -209,6 +209,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   dates and fields in the history response. `ModerationUITests` drives all three rejection states
   and opens two versions as a reader, with names matching the web reference screenshots.
 
+- Image protection. `ProfileCropTests.testNormalizedFaceBoundsDetermineTheSquareCrop` covers the
+  shared face geometry. `ProfileImagesUITests` includes the `faceCrop` picker state.
+  `SettingsMenuUITests.testStrangerPhotoProtectionIsOnByDefault` covers the local privacy setting.
+
 
 - Private profile photos. `ProfilePhotoConfirmationTests` checks the native licence allowlist and
   keeps peer status independent of Apple attestation. The browser references are

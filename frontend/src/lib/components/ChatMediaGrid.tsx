@@ -17,6 +17,7 @@ import { chatMediaUrl, isVisual, mediaClock, retryChatMedia } from "#lib/chat-me
 import { formatBytes } from "#lib/chat-files";
 import { allowMedia, availabilityLine, daysLeft, showsAvailability } from "#lib/media-sync";
 import type { Conversation, Message } from "#lib/types";
+import { ChatPhotoProtectionNotice, useChatPhotoProtection } from "./ChatPhotoProtection";
 import "./ChatMediaGrid.css";
 
 interface Props {
@@ -87,6 +88,7 @@ function Tile({ chat, message, index, position, total, onOpen, more, playInline 
   const full = item.kind === "image" ? chatMediaUrl(chat, message, index, "full", true) : undefined;
   const feed = retina && !full?.url ? chatMediaUrl(chat, message, index, "feed") : undefined;
   const sharp = full?.url ?? feed?.url ?? thumb.url;
+  const protection = useChatPhotoProtection(chat.id, message, index, sharp);
   useEffect(() => {
     const node = image.current;
     if (!node) return;
@@ -114,7 +116,7 @@ function Tile({ chat, message, index, position, total, onOpen, more, playInline 
     // Only the blurred preview from the message: nothing was fetched.
     const what = item.kind === "video" ? "video" : "photo";
     return (
-      <div className="cm-tile waiting" data-state={thumb.state} style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined}
+      <div className="cm-tile waiting" data-state={thumb.state} style={item.blur && !protection.covered ? { backgroundImage: `url("${item.blur}")` } : undefined}
         role="group" aria-label={label} data-component="ChatMediaGrid">
         {thumb.state === "tap" ? (
           <button type="button" className="cm-download" onClick={() => allowMedia(chat, message, index)}
@@ -133,10 +135,16 @@ function Tile({ chat, message, index, position, total, onOpen, more, playInline 
       </div>
     );
   }
+  if (protection.status && sharp) {
+    return <div className="cm-tile chat-photo-covered" data-component="ChatMediaGrid" aria-label={label}>
+      <img ref={image} src={sharp} alt="" draggable={false} data-component="ChatMediaGrid" />
+      <ChatPhotoProtectionNotice status={protection.status} reveal={protection.reveal} />
+    </div>;
+  }
   return (
     // The same thumbnail as posts: tap opens the viewer, a pinch opens it with the zoom carrying on.
     <MediaThumbnail className="cm-tile" aria-label={`Open ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onOpen={onOpen}
-      style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state}
+      style={item.blur && !protection.covered ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state}
       data-source={thumb.source} data-component="ChatMediaGrid">
       {sharp ? <img ref={image} src={sharp} alt="" draggable={false} onLoad={() => setLoaded(true)} data-component="ChatMediaGrid" /> : null}
       {thumb.state === "failed" ? (

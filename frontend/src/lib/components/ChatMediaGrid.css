@@ -57,7 +57,8 @@
   opacity: 0;
   transition: opacity 0.25s ease-out;
 }
-.cm-tile[data-state="ready"][data-component] > img {
+.cm-tile[data-state="ready"][data-component] > img,
+.cm-tile.chat-photo-covered[data-component] > img {
   opacity: 1;
 }
 .cm-inline-video {

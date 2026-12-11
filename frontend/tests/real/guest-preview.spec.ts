@@ -101,11 +101,12 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect(samplePosts.first().locator(".dummy-label")).toHaveText("Dummy");
   expect(await samplePosts.locator(".dummy-label").count()).toBe(await samplePosts.count());
   const nav = page.getByRole("navigation", { name: "Main navigation" });
+  // Events and Communities show the live public catalog only, no samples (25e3762e, a30172fb).
   for (const section of ["Events", "Communities"]) {
     await nav.getByRole("link", { name: section }).click();
     const cards = page.locator(".collection-card-list button[data-component=GatheringCard]");
-    await expect(cards.first().locator(".dummy-label")).toHaveText("Dummy");
-    expect(await cards.locator(".dummy-label").count()).toBe(await cards.count());
+    await expect(cards.first().or(page.getByText(`There are no ${section.toLowerCase()} yet.`, { exact: true }))).toBeVisible();
+    await expect(cards.locator(".dummy-label")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Dummy data", exact: true })).toHaveCount(0);
   }
   captions.endStep("Close signup and keep browsing recent public posts.");
@@ -160,9 +161,13 @@ test("pinching photo and video previews opens fullscreen media without zooming t
     const photo = (await revealPost(page, "drawing")).getByRole("button", { name: "Open photo fullscreen" });
     await pinch(photo);
     await expect(viewer).toBeVisible();
-    await expect(stage).toHaveAttribute("data-zoom", "1");
+    // The opening pinch carries on in the viewer (5d663522, Marco 29 Nov 2026): it starts at the
+    // pinch's own scale (66 / 28 px spread), not at fit; the page itself stays unzoomed.
+    await expect.poll(() => stage.getAttribute("data-zoom").then(Number)).toBeCloseTo(66 / 28, 2);
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+    const opened = Number(await stage.getAttribute("data-zoom"));
     await pinch(stage);
-    await expect.poll(() => stage.getAttribute("data-zoom").then(Number)).toBeGreaterThan(1.5);
+    await expect.poll(() => stage.getAttribute("data-zoom").then(Number)).toBeGreaterThan(opened);
     await page.keyboard.press("Escape");
     await expect(viewer).toHaveCount(0);
 
@@ -171,7 +176,7 @@ test("pinching photo and video previews opens fullscreen media without zooming t
     const video = page.locator('button.post-grid-tile[data-post-id="studio-motion"]');
     await pinch(video);
     await expect(viewer).toBeVisible();
-    await expect(stage).toHaveAttribute("data-zoom", "1");
+    await expect.poll(() => stage.getAttribute("data-zoom").then(Number)).toBeCloseTo(66 / 28, 2);
     await expect(viewer.getByRole("button", { name: /^(Play|Pause) video$/ })).toBeVisible();
     expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
   } finally {
