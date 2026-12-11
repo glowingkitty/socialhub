@@ -1,7 +1,13 @@
 //! Binary format for opaque, large saved-contact buckets.
 use crate::contact_discovery::{Digest32, ACCOUNT_BOX_BYTES};
 use anyhow::{ensure, Result};
-use rand::{rngs::OsRng, seq::SliceRandom};
+use hmac::{Hmac, Mac};
+use rand::{
+    rngs::{OsRng, StdRng},
+    seq::SliceRandom,
+    SeedableRng,
+};
+use sha2::Sha256;
 use std::collections::BTreeSet;
 
 pub const MIN_BUCKET_ENTRIES: usize = 2_000;
@@ -47,11 +53,20 @@ pub fn prefix(digest: &Digest32, prefix_bits: u8) -> Result<u16> {
 }
 
 /// One real bucket plus two distinct uniform decoys, with the real position shuffled.
-pub fn lookup_indices(real: u16, prefix_bits: u8) -> Result<[u16; BUCKETS_PER_LOOKUP]> {
+pub fn lookup_indices(
+    real: u16,
+    prefix_bits: u8,
+    cover_seed: &[u8; 32],
+) -> Result<[u16; BUCKETS_PER_LOOKUP]> {
     let count = bucket_count(prefix_bits)?;
     ensure!(real < count, "invalid_discovery_bucket");
     let candidates: Vec<_> = (0..count).filter(|index| *index != real).collect();
-    let mut decoys = candidates.choose_multiple(&mut OsRng, BUCKETS_PER_LOOKUP - 1);
+    let mut hmac = Hmac::<Sha256>::new_from_slice(cover_seed).expect("fixed key");
+    hmac.update(b"socialhub/contact-bucket-cover/v1\0");
+    hmac.update(&[prefix_bits]);
+    hmac.update(&real.to_be_bytes());
+    let mut cover_rng = StdRng::from_seed(hmac.finalize().into_bytes().into());
+    let mut decoys = candidates.choose_multiple(&mut cover_rng, BUCKETS_PER_LOOKUP - 1);
     let mut indices = [real, *decoys.next().unwrap(), *decoys.next().unwrap()];
     indices.shuffle(&mut OsRng);
     Ok(indices)
@@ -61,6 +76,7 @@ pub fn lookup_indices(real: u16, prefix_bits: u8) -> Result<[u16; BUCKETS_PER_LO
 pub fn lookup_plan(
     indices: impl IntoIterator<Item = u16>,
     prefix_bits: u8,
+    cover_seed: &[u8; 32],
 ) -> Result<Vec<(u16, [u16; BUCKETS_PER_LOOKUP])>> {
     let mut real: Vec<_> = indices
         .into_iter()
@@ -69,7 +85,7 @@ pub fn lookup_plan(
         .collect();
     real.shuffle(&mut OsRng);
     real.into_iter()
-        .map(|index| Ok((index, lookup_indices(index, prefix_bits)?)))
+        .map(|index| Ok((index, lookup_indices(index, prefix_bits, cover_seed)?)))
         .collect()
 }
 
@@ -123,12 +139,14 @@ mod tests {
     fn requests_always_mix_two_distinct_decoys() {
         for size in [2, 5] {
             for real in 0..(1 << size) {
-                let indices = lookup_indices(real, size).unwrap();
+                let indices = lookup_indices(real, size, &[12; 32]).unwrap();
+                let again = lookup_indices(real, size, &[12; 32]).unwrap();
+                assert_eq!(BTreeSet::from(indices), BTreeSet::from(again));
                 assert!(indices.contains(&real));
                 validate_indices(&indices, size).unwrap();
             }
         }
-        let plan = lookup_plan([1, 0, 1, 2, 3], 2).unwrap();
+        let plan = lookup_plan([1, 0, 1, 2, 3], 2, &[12; 32]).unwrap();
         assert_eq!(
             plan.iter().map(|(real, _)| *real).collect::<BTreeSet<_>>(),
             BTreeSet::from([0, 1, 2, 3])

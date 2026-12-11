@@ -145,7 +145,12 @@ fn boxes_open_only_on_exact_matches_and_requests_have_no_account_credentials() {
     let extra = permits.pop().unwrap();
     let secret_nonce = extra.nonce;
     let transport = AnonymousHttp::new(&server.base);
-    let mut service = PlainBucketLookup::new(transport, 2, permits);
+    let mut service = PlainBucketLookup::new(
+        transport,
+        2,
+        permits,
+        viewer.contact_discovery_cover_seed().unwrap(),
+    );
 
     let matched = viewer
         .discover_contact_accounts(
@@ -167,7 +172,7 @@ fn boxes_open_only_on_exact_matches_and_requests_have_no_account_credentials() {
             && !body.contains(&socialhub_client_core::encoded(material.digest))
             && !body.contains(&socialhub_client_core::encoded(secret_nonce))));
 
-    let indices = lookup_indices(prefix(&material.digest, 2).unwrap(), 2).unwrap();
+    let indices = lookup_indices(prefix(&material.digest, 2).unwrap(), 2, &[71; 32]).unwrap();
     let extra = extra.request(indices);
     let http = AnonymousHttp::new(&server.base);
     assert!(!extra
@@ -290,7 +295,9 @@ fn load_large_buckets_at_10k_and_100k() {
             .into_iter()
             .enumerate()
             .map(|(index, permit): (usize, LookupPermit)| {
-                permit.request(lookup_indices((index % (1 << bits)) as u16, bits).unwrap())
+                permit.request(
+                    lookup_indices((index % (1 << bits)) as u16, bits, &[index as u8; 32]).unwrap(),
+                )
             })
             .collect();
 

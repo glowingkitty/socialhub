@@ -204,6 +204,18 @@ impl<T: Transport> Client<T> {
         Ok(handles)
     }
 
+    /// Reuse a device-local secret across scans so repeated lookups keep the same cover set.
+    pub fn contact_discovery_cover_seed(&mut self) -> Result<[u8; 32]> {
+        if self.state["contact_discovery_cover"].is_null() {
+            self.state["contact_discovery_cover"] =
+                crate::crypto(json!({}), "random_key")?["key"].clone();
+            self.persist()?;
+        }
+        decoded(&self.state["contact_discovery_cover"])?
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("invalid_contact_discovery_cover"))
+    }
+
     pub fn contact_discovery_settings(&mut self) -> Result<Value> {
         self.get("/settings/contact-discovery")
     }
@@ -237,14 +249,21 @@ pub struct PlainBucketLookup<T> {
     transport: T,
     prefix_bits: u8,
     permits: VecDeque<LookupPermit>,
+    cover_seed: [u8; 32],
 }
 
 impl<T> PlainBucketLookup<T> {
-    pub fn new(transport: T, prefix_bits: u8, permits: Vec<LookupPermit>) -> Self {
+    pub fn new(
+        transport: T,
+        prefix_bits: u8,
+        permits: Vec<LookupPermit>,
+        cover_seed: [u8; 32],
+    ) -> Self {
         Self {
             transport,
             prefix_bits,
             permits: permits.into(),
+            cover_seed,
         }
     }
 }
@@ -253,7 +272,7 @@ impl<T: AnonymousBucketTransport> BucketLookup for PlainBucketLookup<T> {
     type Connect = [u8; ACCOUNT_BOX_BYTES];
 
     fn fetch(&mut self, indices: &[u16]) -> Result<BTreeMap<u16, Vec<BucketEntry<Self::Connect>>>> {
-        let plan = lookup_plan(indices.iter().copied(), self.prefix_bits)?;
+        let plan = lookup_plan(indices.iter().copied(), self.prefix_bits, &self.cover_seed)?;
         ensure!(
             self.permits.len() >= plan.len(),
             "contact_discovery_permits_exhausted"

@@ -159,6 +159,7 @@ async fn buckets(
     State(s): State<AppState>,
     h: HeaderMap,
     uri: Uri,
+    ip: crate::limits::ClientIp,
     body: Bytes,
 ) -> Result<Response> {
     credentialless(&h, &uri)?;
@@ -180,6 +181,7 @@ async fn buckets(
     if epoch(&s) != permit.epoch {
         return Err(ApiError::new(401, "discovery_permit_expired"));
     }
+    crate::limits::check_discovery_ingress(&s, &ip).await?;
     let input = LookupPermit::input(permit.epoch, &permit.nonce);
     let expected = schedule
         .key(permit.epoch)

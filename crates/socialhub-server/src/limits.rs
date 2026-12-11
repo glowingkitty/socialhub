@@ -948,6 +948,37 @@ pub async fn check_contact_discovery(
         ],
         now(),
     );
+    charge_discovery(s, &keys, units).await
+}
+
+/// Bound anonymous work before doing any permit cryptography. Window-specific keys prevent
+/// the counters from becoming cross-window address identifiers.
+pub(crate) async fn check_discovery_ingress(s: &AppState, ip: &ClientIp) -> Result<()> {
+    let now = now();
+    let who = crate::security::keyed(
+        "contact-discovery-ingress",
+        &format!("{}:{}", now / MINUTE, ip.0),
+    );
+    let keys = keys_of(
+        s,
+        &[
+            Subject {
+                scope: "contact-discovery-ingress-source",
+                who: &who,
+                window: &Window::new(Some(256), None, None),
+            },
+            Subject {
+                scope: "contact-discovery-ingress-global",
+                who: "all",
+                window: &Window::new(Some(20_000), None, None),
+            },
+        ],
+        now,
+    );
+    charge_discovery(s, &keys, 1).await
+}
+
+async fn charge_discovery(s: &AppState, keys: &[(String, u32, u64)], units: u32) -> Result<()> {
     if keys.is_empty() {
         return Ok(());
     }
@@ -972,7 +1003,7 @@ pub async fn check_contact_discovery(
     );
     let mut invocation = script.prepare_invoke();
     invocation.arg(units);
-    for (key, limit, reset) in &keys {
+    for (key, limit, reset) in keys {
         invocation.key(key).arg(limit).arg(reset);
     }
     let retry: u64 = tokio::time::timeout(std::time::Duration::from_millis(600), async {
