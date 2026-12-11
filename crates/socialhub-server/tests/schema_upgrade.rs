@@ -63,16 +63,28 @@ async fn exercise_upgrade(state: &AppState) -> Result<()> {
         .bind(&account).bind(&bundle).execute(&state.pool).await?;
     sqlx::query("INSERT INTO encrypted_records(owner_id,id,purpose,revision,envelope,updated_at)VALUES($1,$2,'contact',5,$3,now())").bind(&account).bind(&record).bind(&envelope).execute(&state.pool).await?;
     sqlx::query("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash,created_at)VALUES($1,$2,NULL,$1,NULL,'public','{}','retained-signature','retained-notice','{\"text\":\"retained body\"}',NULL,'published','retained-request-hash',now())").bind(&post).bind(&account).execute(&state.pool).await?;
-    let before: Value = sqlx::query_scalar("SELECT json_build_object('account',(to_jsonb(a)-'device_origin'-'last_seen_at'-'synthetic'-'discovery_listed'-'message_requests_open'-'pq_identity'-'password_verifier'-'second_factor'-'expires_at'),'record',(to_jsonb(r)-'seq'-'deleted'-'write_id'-'object_refs'),'post',(to_jsonb(p)-'moderation'-'deleted_at'-'labels'-'kind'-'revision'-'updated_at'-'previous'-'edited_at'-'paid_partnership')) FROM accounts a JOIN encrypted_records r ON r.owner_id=a.id JOIN posts p ON p.author_id=a.id WHERE a.id=$1").bind(&account).fetch_one(&state.pool).await?;
+    let before: Value = sqlx::query_scalar("SELECT json_build_object('account',(to_jsonb(a)-'device_origin'-'last_seen_at'-'synthetic'-'discovery_listed'-'message_requests_open'-'pq_identity'-'password_verifier'-'second_factor'-'expires_at'-'language'),'record',(to_jsonb(r)-'seq'-'deleted'-'write_id'-'object_refs'),'post',(to_jsonb(p)-'moderation'-'deleted_at'-'labels'-'kind'-'revision'-'updated_at'-'previous'-'edited_at'-'paid_partnership'-'profile_pinned_at'-'engagement_edit_locked')) FROM accounts a JOIN encrypted_records r ON r.owner_id=a.id JOIN posts p ON p.author_id=a.id WHERE a.id=$1").bind(&account).fetch_one(&state.pool).await?;
     let identity: i64 = sqlx::query_scalar("SELECT sequence FROM posts WHERE id=$1")
         .bind(&post)
         .fetch_one(&state.pool)
         .await?;
     state.migrate().await?;
-    let after: Value = sqlx::query_scalar("SELECT json_build_object('account',(to_jsonb(a)-'device_origin'-'last_seen_at'-'synthetic'-'discovery_listed'-'message_requests_open'-'pq_identity'-'password_verifier'-'second_factor'-'expires_at'),'record',(to_jsonb(r)-'seq'-'deleted'-'write_id'-'object_refs'),'post',(to_jsonb(p)-'moderation'-'deleted_at'-'labels'-'kind'-'revision'-'updated_at'-'previous'-'edited_at'-'paid_partnership')) FROM accounts a JOIN encrypted_records r ON r.owner_id=a.id JOIN posts p ON p.author_id=a.id WHERE a.id=$1").bind(&account).fetch_one(&state.pool).await?;
+    let after: Value = sqlx::query_scalar("SELECT json_build_object('account',(to_jsonb(a)-'device_origin'-'last_seen_at'-'synthetic'-'discovery_listed'-'message_requests_open'-'pq_identity'-'password_verifier'-'second_factor'-'expires_at'-'language'),'record',(to_jsonb(r)-'seq'-'deleted'-'write_id'-'object_refs'),'post',(to_jsonb(p)-'moderation'-'deleted_at'-'labels'-'kind'-'revision'-'updated_at'-'previous'-'edited_at'-'paid_partnership'-'profile_pinned_at'-'engagement_edit_locked')) FROM accounts a JOIN encrypted_records r ON r.owner_id=a.id JOIN posts p ON p.author_id=a.id WHERE a.id=$1").bind(&account).fetch_one(&state.pool).await?;
     ensure!(
         before == after,
         "SQLx adoption changed retained account, encrypted record or post"
+    );
+    // Columns added after Alembic 0001 start empty for retained rows: English (0103), not pinned
+    // (0067) and, for a post below the engagement thresholds, still editable (0073).
+    let added = sqlx::query("SELECT a.language, p.profile_pinned_at IS NULL AS unpinned, p.engagement_edit_locked FROM accounts a JOIN posts p ON p.author_id=a.id WHERE a.id=$1")
+        .bind(&account)
+        .fetch_one(&state.pool)
+        .await?;
+    ensure!(
+        added.get::<Option<String>, _>("language").is_none()
+            && added.get::<bool, _>("unpinned")
+            && !added.get::<bool, _>("engagement_edit_locked"),
+        "SQLx adoption gave retained rows non-default values in later columns"
     );
     let alembic: String = sqlx::query_scalar("SELECT version_num FROM alembic_version")
         .fetch_one(&state.pool)
