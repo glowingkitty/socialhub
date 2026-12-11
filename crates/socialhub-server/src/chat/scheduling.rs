@@ -381,7 +381,11 @@ async fn release_one(s: &AppState, id: &str, now: DateTime<Utc>) -> Result<bool>
         Err(e) if e.status.as_u16() == 429 => true,
         Err(e) => return Err(e),
     };
-    if daily_limited || recent >= 5 || group_message_limited(&mut tx, &c, &a.id, now).await? {
+    if daily_limited
+        || recent >= 5
+        || group_message_limited(&mut tx, &c, &a.id, now).await?
+        || community_message_limited(&mut tx, &c, &a.id, now).await?
+    {
         sqlx::query("UPDATE scheduled_messages SET next_attempt_at=$2 WHERE id=$1")
             .bind(id)
             .bind(now + RETRY_DELAY)

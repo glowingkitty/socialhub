@@ -1128,6 +1128,31 @@ async fn group_message_limited(
     Ok(used >= i64::from(limit))
 }
 
+/// Run after the account lock in `check_daily_message_limit` to serialize sends across channels.
+async fn community_message_limited(
+    conn: &mut PgConnection,
+    c: &Conversation,
+    sender: &str,
+    now: DateTime<Utc>,
+) -> Result<bool> {
+    let Some(community) = &c.community_id else {
+        return Ok(false);
+    };
+    // The send log keeps accepted messages after their relay ciphertext is collected.
+    Ok(sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM chat_send_log l
+            JOIN conversations c ON c.id=l.conversation_id WHERE c.community_id=$1
+            AND l.sender_id=$2 AND l.kind='application' AND l.created_at>$3)
+         >= coalesce((SELECT messages_per_minute FROM community_moderation_policies WHERE community_id=$1), $4)",
+    )
+    .bind(community)
+    .bind(sender)
+    .bind(now - Duration::minutes(1))
+    .bind(COMMUNITY_MESSAGES_PER_MINUTE)
+    .fetch_one(conn)
+    .await?)
+}
+
 async fn store_chat_packet(
     conn: &mut PgConnection,
     c: &Conversation,
@@ -1378,24 +1403,8 @@ async fn chat_send(
         if group_message_limited(&mut tx, &c, &a.id, Utc::now()).await? {
             return Err(ApiError::new(429, "message_rate_limited"));
         }
-        if let Some(community) = &c.community_id {
-            // The account row lock above serializes sends across devices and channels. The
-            // send log includes accepted ciphertext even after the relay has collected it.
-            let too_many: bool = sqlx::query_scalar(
-                "SELECT (SELECT count(*) FROM chat_send_log l
-                    JOIN conversations c ON c.id=l.conversation_id WHERE c.community_id=$1
-                    AND l.sender_id=$2 AND l.kind='application' AND l.created_at>$3)
-                 >= coalesce((SELECT messages_per_minute FROM community_moderation_policies WHERE community_id=$1), $4)",
-            )
-            .bind(community)
-            .bind(&a.id)
-            .bind(Utc::now() - Duration::minutes(1))
-            .bind(COMMUNITY_MESSAGES_PER_MINUTE)
-            .fetch_one(&mut *tx)
-            .await?;
-            if too_many {
-                return Err(ApiError::new(429, "community_message_limit"));
-            }
+        if community_message_limited(&mut tx, &c, &a.id, Utc::now()).await? {
+            return Err(ApiError::new(429, "community_message_limit"));
         }
         if m["epoch_id"] != json!(c.epoch_id) || m["archive"].is_null() {
             return Err(ApiError::new(409, "stale_archive_epoch"));

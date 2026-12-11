@@ -38,6 +38,49 @@ fn texts(client: &mut Sdk, chat: &str) -> Vec<String> {
 }
 
 #[test]
+fn scheduled_messages_respect_the_community_rate_across_channels() {
+    let s = System::configured(|settings| settings.moderation.provider = "mock".into());
+    let mut alice = s.user("alice", true);
+    alice.publish_device().unwrap();
+    let community = socialhub_client_core::uid();
+    alice
+        .post_json("/spaces", json!({"id":community,"title":"Workshop"}))
+        .unwrap();
+    let woodworking = alice
+        .create_community_channel(&community, "Woodworking", &[])
+        .unwrap();
+    let sewing = alice
+        .create_community_channel(&community, "Sewing", &[])
+        .unwrap();
+    let schedule = queue(&mut alice, &sewing, "Spare thread");
+    alice
+        .call(
+            "PUT",
+            &format!("/chats/{woodworking}/community-moderation"),
+            Some(json!({"enabled":true,"moderators_only":false,"messages_per_minute":1})),
+            Default::default(),
+        )
+        .unwrap();
+    // Age the setup events so that the immediate send is the only one in the current window.
+    s.sql("UPDATE chat_send_log SET created_at=now()-interval '2 minutes'");
+    alice
+        .send_chat(&woodworking, "Workbench available")
+        .unwrap();
+    due(&s, &schedule, 2);
+    assert_eq!(s.maintain()["scheduled_messages"], 0);
+    assert_eq!(
+        alice.scheduled_messages(Some(&sewing)).unwrap()["items"][0]["status"],
+        "scheduled"
+    );
+    assert!(texts(&mut alice, &sewing).is_empty());
+
+    s.sql("UPDATE chat_send_log SET created_at=now()-interval '2 minutes'");
+    due(&s, &schedule, 2);
+    assert_eq!(s.maintain()["scheduled_messages"], 1);
+    assert_eq!(texts(&mut alice, &sewing), ["Spare thread"]);
+}
+
+#[test]
 fn unchanged_epoch_releases_while_sender_is_offline_and_starts_the_timer_at_delivery() {
     let s = System::new();
     let mut alice = s.user("alice", false);
