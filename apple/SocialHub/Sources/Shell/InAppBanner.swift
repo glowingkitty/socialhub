@@ -66,12 +66,13 @@ struct InAppBannerStack: View {
     }
 
     private func dismiss(_ id: String) {
+        if claimedID == id { claimedID = nil }
         model.guest.dismissBanner(id)
     }
 
     private func open(_ banner: InAppBanner) {
         guard model.guest.banners.list.first?.id == banner.id else { return }
-        model.guest.dismissBanner(banner.id)
+        dismiss(banner.id)
         model.openBannerTarget(banner.target, reduced: reduced)
     }
 }
