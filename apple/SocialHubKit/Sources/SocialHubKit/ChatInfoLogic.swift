@@ -11,20 +11,20 @@ public enum ChatInfoTab: String, CaseIterable, Sendable, Hashable {
 
     public var label: String {
         switch self {
-        case .media: "Media"
-        case .files: "Files"
-        case .voice: "Voice messages"
-        case .links: "Links"
+        case .media: L10n.Chats.infoTabMedia
+        case .files: L10n.Chats.infoTabFiles
+        case .voice: L10n.Chats.infoTabVoice
+        case .links: L10n.Chats.infoTabLinks
         }
     }
 
     /// The tab's empty state (web `CHAT_INFO_EMPTY`).
     public var empty: (title: String, body: String) {
         switch self {
-        case .media: ("No photos or videos yet", "Photos and videos you send each other in this chat show up here.")
-        case .files: ("No files yet", "Documents and other files from this chat show up here.")
-        case .voice: ("No voice messages yet", "Voice messages from this chat show up here.")
-        case .links: ("No links yet", "Links you send each other in this chat show up here.")
+        case .media: (L10n.Chats.infoEmptyMediaTitle, L10n.Chats.infoEmptyMediaBody)
+        case .files: (L10n.Chats.infoEmptyFilesTitle, L10n.Chats.infoEmptyFilesBody)
+        case .voice: (L10n.Chats.infoEmptyVoiceTitle, L10n.Chats.infoEmptyVoiceBody)
+        case .links: (L10n.Chats.infoEmptyLinksTitle, L10n.Chats.infoEmptyLinksBody)
         }
     }
 }
@@ -122,7 +122,7 @@ public enum ChatInfoLogic {
 
     /// "You · 12:04" or "Lena · 12:04" (web `metaLine`).
     public static func meta(_ message: Message, name: (String) -> String) -> String {
-        let author = message.authorId == "me" ? "You" : (name(message.authorId).split(separator: " ").first.map(String.init) ?? "Someone")
+        let author = message.authorId == "me" ? L10n.Calls.groupSelf : (name(message.authorId).split(separator: " ").first.map(String.init) ?? L10n.Chats.someone)
         return "\(author) · \(message.time)"
     }
 
@@ -132,27 +132,27 @@ public enum ChatInfoLogic {
     }
 
     /// "Block Lena?" and its body (web ChatInfo ConfirmSheet).
-    public static func blockQuestion(_ first: String) -> String { "Block \(first)?" }
+    public static func blockQuestion(_ first: String) -> String { L10n.Chats.blockTitle(name: first) }
     public static func blockBody(_ first: String) -> String {
-        "\(first) will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people."
+        L10n.Chats.blockBody(name: first)
     }
     /// The note in place of the composer in a blocked chat (web `.chat-blocked`).
-    public static func blockedNote(_ first: String) -> String { "You blocked \(first). You can’t message or call each other." }
-    public static func blocked(_ first: String) -> String { "\(first) is blocked. They won’t be told." }
-    public static func unblocked(_ first: String) -> String { "\(first) is unblocked." }
-    public static let blockFailed = "Couldn’t block them. Try again."
-    public static let unblockFailed = "Couldn’t unblock them. Try again."
+    public static func blockedNote(_ first: String) -> String { L10n.Chats.blockedBanner(name: first) }
+    public static func blocked(_ first: String) -> String { L10n.Chats.blocked(name: first) }
+    public static func unblocked(_ first: String) -> String { L10n.Chats.unblocked(name: first) }
+    public static var blockFailed: String { L10n.Chats.blockError }
+    public static var unblockFailed: String { L10n.Chats.unblockError }
 }
 
 /// Settings → Privacy and security → Blocked people (web ConnectionSettings `BlockedPeople`).
 public enum BlockedPeopleCopy {
-    public static let title = "Blocked people"
-    public static let note = "They can’t message you, call you or send you a request, and they aren’t told that you blocked them."
-    public static let empty = "No one is blocked."
+    public static var title: String { L10n.Requests.blockedTitle }
+    public static var note: String { L10n.Requests.blockedNote }
+    public static var empty: String { L10n.Requests.blockedEmpty }
     public static func unblocked(_ name: String) -> String {
-        "\(name) is unblocked. You aren’t connected again; you can send a new “We’ve met”."
+        L10n.Requests.unblocked(name: name)
     }
-    public static func unblockLabel(_ name: String) -> String { "Unblock \(name)" }
+    public static func unblockLabel(_ name: String) -> String { L10n.Chats.unblockName(name: name) }
 }
 
 extension BlockedPeople {
