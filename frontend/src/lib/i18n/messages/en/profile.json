@@ -360,5 +360,10 @@
   "livesIn": "Lives in {place}",
   "following": "Following",
   "follow": "Follow",
-  "a11ySharePublicProfile": "Share {name}’s public profile"
+  "a11ySharePublicProfile": "Share {name}’s public profile",
+  "publicBannerLead": "Stay in touch with people you met.",
+  "publicBannerPrivacy": "With privacy, encryption & no ads.",
+  "publicBannerLearn": "Click here to learn more",
+  "publicBannerMoreTitle": "Meet, connect and stay in touch.",
+  "publicBannerMoreBody": "This interactive UI uses sample people and browser-local data. Create a demo profile to explore the connected screens."
 }

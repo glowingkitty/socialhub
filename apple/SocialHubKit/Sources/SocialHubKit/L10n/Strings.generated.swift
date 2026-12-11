@@ -2334,6 +2334,40 @@ extension L10n {
         public static func publicPausedDetails(date: String) -> String { L10n.format("composer.publicPausedDetails", "Public posting is paused for your account. You can post publicly again on %1$@. Details are in Settings → Account and profile → Moderation status.", [L10n.Arg.string(date)]) }
         /// Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.
         public static var publicPausedPrivateOk: String { L10n.string("composer.publicPausedPrivateOk", "Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.") }
+        /// Free
+        public static var quotaFreePlan: String { L10n.string("composer.quotaFreePlan", "Free") }
+        /// You’ve reached a limit of your plan for now. Your draft is still here.
+        public static var quotaLimit: String { L10n.string("composer.quotaLimit", "You’ve reached a limit of your plan for now. Your draft is still here.") }
+        /// This post has more photos and videos than you have left {period}: {left, number} of {limit, number}. Remove some, or post them {reset}. Your draft is still here.
+        public static func quotaLimitPrivateMedia(period: String, left: Int, limit: Int, reset: String) -> String { L10n.format("composer.quotaLimitPrivateMedia", "This post has more photos and videos than you have left %1$@: %2$lld of %3$lld. Remove some, or post them %4$@. Your draft is still here.", [L10n.Arg.string(period), L10n.Arg.int(left), L10n.Arg.int(limit), L10n.Arg.string(reset)]) }
+        /// You’ve shared all {limit, number} posts to Met and Close friends for {period}. You can post again {reset}. Your draft is still here.
+        public static func quotaLimitPrivatePosts(limit: Int, period: String, reset: String) -> String { L10n.format("composer.quotaLimitPrivatePosts", "You’ve shared all %1$lld posts to Met and Close friends for %2$@. You can post again %3$@. Your draft is still here.", [L10n.Arg.int(limit), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
+        /// This post has more public photos than you have left {period}: {left, number} of {limit, number}{video}. Remove some, share it with Met or Close friends, or post it publicly {reset}. Your draft is still here.
+        public static func quotaLimitPublicMedia(period: String, left: Int, limit: Int, video: String, reset: String) -> String { L10n.format("composer.quotaLimitPublicMedia", "This post has more public photos than you have left %1$@: %2$lld of %3$lld%4$@. Remove some, share it with Met or Close friends, or post it publicly %5$@. Your draft is still here.", [L10n.Arg.string(period), L10n.Arg.int(left), L10n.Arg.int(limit), L10n.Arg.string(video), L10n.Arg.string(reset)]) }
+        /// You’ve shared all {limit, number} public posts for {period}. You can post publicly again {reset}, or share this with Met or Close friends now. Your draft is still here.
+        public static func quotaLimitPublicPosts(limit: Int, period: String, reset: String) -> String { L10n.format("composer.quotaLimitPublicPosts", "You’ve shared all %1$lld public posts for %2$@. You can post publicly again %3$@, or share this with Met or Close friends now. Your draft is still here.", [L10n.Arg.int(limit), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
+        /// You’ve uploaded {size} {period}, the limit of your plan. Uploads open again {reset}. Your draft is still here.
+        public static func quotaLimitUploads(size: String, period: String, reset: String) -> String { L10n.format("composer.quotaLimitUploads", "You’ve uploaded %1$@ %2$@, the limit of your plan. Uploads open again %3$@. Your draft is still here.", [L10n.Arg.string(size), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
+        /// This video is longer than the {left, number} of {limit, number} video minutes you have left {period}. Choose a shorter video, or post it {reset}. Your draft is still here.
+        public static func quotaLimitVideoMinutes(left: Int, limit: Int, period: String, reset: String) -> String { L10n.format("composer.quotaLimitVideoMinutes", "This video is longer than the %1$lld of %2$lld video minutes you have left %3$@. Choose a shorter video, or post it %4$@. Your draft is still here.", [L10n.Arg.int(left), L10n.Arg.int(limit), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
+        /// You’ve shared all {limit, number} videos for {period}. You can add a video again {reset}, or post photos now. Your draft is still here.
+        public static func quotaLimitVideos(limit: Int, period: String, reset: String) -> String { L10n.format("composer.quotaLimitVideos", "You’ve shared all %1$lld videos for %2$@. You can add a video again %3$@, or post photos now. Your draft is still here.", [L10n.Arg.int(limit), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
+        /// this month
+        public static var quotaMonth: String { L10n.string("composer.quotaMonth", "this month") }
+        /// on {date}
+        public static func quotaOnDate(date: String) -> String { L10n.format("composer.quotaOnDate", "on %1$@", [L10n.Arg.string(date)]) }
+        /// {count, plural, one {# post to Met and Close friends left {period}. More {reset}.} other {# posts to Met and Close friends left {period}. More {reset}.}}
+        public static func quotaPrivateLeft(count: Int, period: String, reset: String) -> String { L10n.plural("composer.quotaPrivateLeft", count: count, english: L10n.Forms(one: "%1$lld post to Met and Close friends left %2$@. More %3$@.", other: "%1$lld posts to Met and Close friends left %2$@. More %3$@."), [L10n.Arg.int(count), L10n.Arg.string(period), L10n.Arg.string(reset)], countIndex: 0) }
+        /// {plan} until {date}, a launch gift.
+        public static func quotaPromo(plan: String, date: String) -> String { L10n.format("composer.quotaPromo", "%1$@ until %2$@, a launch gift.", [L10n.Arg.string(plan), L10n.Arg.string(date)]) }
+        /// {count, plural, one {# public post left {period}. More {reset}.} other {# public posts left {period}. More {reset}.}}
+        public static func quotaPublicLeft(count: Int, period: String, reset: String) -> String { L10n.plural("composer.quotaPublicLeft", count: count, english: L10n.Forms(one: "%1$lld public post left %2$@. More %3$@.", other: "%1$lld public posts left %2$@. More %3$@."), [L10n.Arg.int(count), L10n.Arg.string(period), L10n.Arg.string(reset)], countIndex: 0) }
+        /// today
+        public static var quotaToday: String { L10n.string("composer.quotaToday", "today") }
+        /// tomorrow
+        public static var quotaTomorrow: String { L10n.string("composer.quotaTomorrow", "tomorrow") }
+        ///  (a video counts as {units, number})
+        public static func quotaVideoUnits(units: Int) -> String { L10n.format("composer.quotaVideoUnits", " (a video counts as %1$lld)", [L10n.Arg.int(units)]) }
         /// Remove this image
         public static var removeFlaggedImage: String { L10n.string("composer.removeFlaggedImage", "Remove this image") }
         /// Remove this video
@@ -7618,6 +7652,16 @@ extension L10n {
         public static var projectsEmpty: String { L10n.string("profile.projectsEmpty", "No projects yet.") }
         /// You haven’t added any projects yet. Tap + to create one.
         public static var projectsEmptyOwn: String { L10n.string("profile.projectsEmptyOwn", "You haven’t added any projects yet. Tap + to create one.") }
+        /// Stay in touch with people you met.
+        public static var publicBannerLead: String { L10n.string("profile.publicBannerLead", "Stay in touch with people you met.") }
+        /// Click here to learn more
+        public static var publicBannerLearn: String { L10n.string("profile.publicBannerLearn", "Click here to learn more") }
+        /// This interactive UI uses sample people and browser-local data. Create a demo profile to explore the connected screens.
+        public static var publicBannerMoreBody: String { L10n.string("profile.publicBannerMoreBody", "This interactive UI uses sample people and browser-local data. Create a demo profile to explore the connected screens.") }
+        /// Meet, connect and stay in touch.
+        public static var publicBannerMoreTitle: String { L10n.string("profile.publicBannerMoreTitle", "Meet, connect and stay in touch.") }
+        /// With privacy, encryption & no ads.
+        public static var publicBannerPrivacy: String { L10n.string("profile.publicBannerPrivacy", "With privacy, encryption & no ads.") }
         /// QR code opening the displayed sample SocialHub profile
         public static var qrAltDemo: String { L10n.string("profile.qrAltDemo", "QR code opening the displayed sample SocialHub profile") }
         /// Your SocialHub connection QR code

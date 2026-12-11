@@ -5,6 +5,9 @@
  * same shape from the posts saved in this browser (`fixtureQuota`).
  */
 import type { Post } from "./types";
+import { t } from "./i18n";
+import { formatNumber } from "./i18n/format";
+import { longDate } from "./moderation-copy";
 
 export type QuotaName = "public_posts" | "public_media" | "private_posts" | "private_media" | "videos" | "video_minutes" | "upload_bytes";
 export type QuotaPlan = "free" | "plus" | "pro" | "max";
@@ -24,7 +27,7 @@ export type QuotaCost = Partial<Record<QuotaName, number>>;
 interface DraftMedia { kind: "image" | "video"; duration?: number }
 
 export const QUOTA_NAMES: QuotaName[] = ["public_posts", "public_media", "private_posts", "private_media", "videos", "video_minutes", "upload_bytes"];
-const PLAN_NAMES: Record<QuotaPlan, string> = { free: "Free", plus: "Plus", pro: "Pro", max: "Max" };
+const PAID_PLAN_NAMES = { plus: "Plus", pro: "Pro", max: "Max" } as const;
 
 /** Minutes a post's videos count, rounded up per video (a video counts at least one). */
 export function videoMinutes(media: DraftMedia[]) {
@@ -63,22 +66,24 @@ export function exceeded(quota: PostQuota | null | undefined, cost: QuotaCost): 
   return null;
 }
 
-const longDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-const dayMonth = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
-const span = (period: "month" | "day") => period === "day" ? "today" : "this month";
-/** When a period starts again, in words: "tomorrow" or "on 1 December". */
+const span = (period: "month" | "day") => period === "day" ? t("composer.quotaToday") : t("composer.quotaMonth");
+
 export function resetWords(period: QuotaPeriod & { period: "month" | "day" }) {
-  return period.period === "day" ? "tomorrow" : `on ${dayMonth(period.resets_at)}`;
-}
-export function formatBytes(bytes: number) {
-  const gib = bytes / 1024 ** 3;
-  if (gib >= 1) return `${Number.isInteger(gib) ? gib : gib.toFixed(1)} GB`;
-  return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+  return period.period === "day" ? t("composer.quotaTomorrow") : t("composer.quotaOnDate", {
+    date: longDate(period.resets_at, { withYear: false, timeZone: "UTC" }),
+  });
 }
 
-/** "Plus until 28 December 2026" while the launch promo lasts. */
+export function formatBytes(bytes: number) {
+  const gib = bytes / 1024 ** 3;
+  if (gib >= 1) return formatNumber(gib, { style: "unit", unit: "gigabyte", maximumFractionDigits: 1 });
+  return formatNumber(Math.max(1, Math.round(bytes / 1024 ** 2)), { style: "unit", unit: "megabyte" });
+}
+
 export function promoNote(quota: PostQuota | null | undefined) {
-  return quota?.promo_until ? `${PLAN_NAMES[quota.plan]} until ${longDate(quota.promo_until)}, a launch gift.` : "";
+  if (!quota?.promo_until) return "";
+  const plan = quota.plan === "free" ? t("composer.quotaFreePlan") : PAID_PLAN_NAMES[quota.plan];
+  return t("composer.quotaPromo", { plan, date: longDate(quota.promo_until) });
 }
 
 /** Posts left for this audience at which the composer starts to say so (owner request, 29 Nov 2026). */
@@ -90,11 +95,10 @@ export const QUOTA_NOTE_AT = 2;
  */
 export function quotaNote(quota: PostQuota | null | undefined, audience: string) {
   if (!quota?.enforced) return "";
-  const t = tightest(quota.quotas[audience === "public" ? "public_posts" : "private_posts"]);
-  if (!t || t.left <= 0 || t.left > QUOTA_NOTE_AT || Date.parse(t.resets_at) <= Date.now()) return "";
-  const noun = audience === "public" ? "public post" : "post to Met and Close friends";
-  const plural = audience === "public" ? "public posts" : "posts to Met and Close friends";
-  return `${t.left} ${t.left === 1 ? noun : plural} left ${span(t.period)}. More ${resetWords(t)}.`;
+  const available = tightest(quota.quotas[audience === "public" ? "public_posts" : "private_posts"]);
+  if (!available || available.left <= 0 || available.left > QUOTA_NOTE_AT || Date.parse(available.resets_at) <= Date.now()) return "";
+  const key = audience === "public" ? "composer.quotaPublicLeft" : "composer.quotaPrivateLeft";
+  return t(key, { count: available.left, period: span(available.period), reset: resetWords(available) });
 }
 
 /** @deprecated The always-visible quota line is gone; kept for the Apple reference parity check. */
@@ -104,25 +108,28 @@ export function quotaLine(quota: PostQuota | null | undefined, audience: string)
 
 /** A friendly sentence for a used-up quota (from the composer's check or a server `quota_*` error). */
 export function limitMessage(name: QuotaName, quota: PostQuota | null | undefined, hasVideo = false) {
-  const t = quota ? tightest(quota.quotas[name]) : null;
-  const draft = "Your draft is still here.";
-  if (!t) return `You’ve reached a limit of your plan for now. ${draft}`;
-  const when = resetWords(t);
+  const available = quota && tightest(quota.quotas[name]);
+  if (!quota || !available) return t("composer.quotaLimit");
+  const { left, limit } = available;
+  const period = span(available.period);
+  const reset = resetWords(available);
   switch (name) {
     case "public_posts":
-      return `You’ve shared all ${t.limit} public posts for ${span(t.period)}. You can post publicly again ${when}, or share this with Met or Close friends now. ${draft}`;
-    case "public_media":
-      return `This post has more public photos than you have left ${span(t.period)}: ${t.left} of ${t.limit}${hasVideo ? ` (a video counts as ${quota!.units.video})` : ""}. Remove some, share it with Met or Close friends, or post it publicly ${when}. ${draft}`;
+      return t("composer.quotaLimitPublicPosts", { limit, period, reset });
+    case "public_media": {
+      const video = hasVideo ? t("composer.quotaVideoUnits", { units: quota.units.video }) : "";
+      return t("composer.quotaLimitPublicMedia", { left, limit, period, video, reset });
+    }
     case "private_posts":
-      return `You’ve shared all ${t.limit} posts to Met and Close friends for ${span(t.period)}. You can post again ${when}. ${draft}`;
+      return t("composer.quotaLimitPrivatePosts", { limit, period, reset });
     case "private_media":
-      return `This post has more photos and videos than you have left ${span(t.period)}: ${t.left} of ${t.limit}. Remove some, or post them ${when}. ${draft}`;
+      return t("composer.quotaLimitPrivateMedia", { left, limit, period, reset });
     case "videos":
-      return `You’ve shared all ${t.limit} videos for ${span(t.period)}. You can add a video again ${when}, or post photos now. ${draft}`;
+      return t("composer.quotaLimitVideos", { limit, period, reset });
     case "video_minutes":
-      return `This video is longer than the ${t.left} of ${t.limit} video minutes you have left ${span(t.period)}. Choose a shorter video, or post it ${when}. ${draft}`;
+      return t("composer.quotaLimitVideoMinutes", { left, limit, period, reset });
     case "upload_bytes":
-      return `You’ve uploaded ${formatBytes(t.limit)} ${span(t.period)}, the limit of your plan. Uploads open again ${when}. ${draft}`;
+      return t("composer.quotaLimitUploads", { size: formatBytes(limit), period, reset });
   }
 }
 

@@ -187,5 +187,22 @@
   "videoTooLarge": "Dieses Video ist zu groß.",
   "choosePhotoType": "Wähle ein JPEG-, PNG-, WebP- oder HEIC-Foto.",
   "photoMax": "Ein Foto darf bis zu {mb} MB groß sein.",
-  "photoEditUnavailable": "Fotobearbeitung ist hier nicht verfügbar."
+  "photoEditUnavailable": "Fotobearbeitung ist hier nicht verfügbar.",
+  "quotaFreePlan": "Kostenlos",
+  "quotaToday": "heute",
+  "quotaMonth": "diesen Monat",
+  "quotaTomorrow": "morgen",
+  "quotaOnDate": "am {date}",
+  "quotaPromo": "{plan} bis {date}, ein Geschenk zum Start.",
+  "quotaPublicLeft": "{count, plural, one {Du kannst {period} noch # öffentlichen Beitrag teilen. Mehr geht {reset}.} other {Du kannst {period} noch # öffentliche Beiträge teilen. Mehr geht {reset}.}}",
+  "quotaPrivateLeft": "{count, plural, one {Du kannst {period} noch # Beitrag mit Leuten teilen, die du getroffen hast, und mit engen Freunden. Mehr geht {reset}.} other {Du kannst {period} noch # Beiträge mit Leuten teilen, die du getroffen hast, und mit engen Freunden. Mehr geht {reset}.}}",
+  "quotaLimit": "Du hast ein Limit deines Tarifs erreicht. Dein Entwurf bleibt gespeichert.",
+  "quotaLimitPublicPosts": "Du hast {period} schon alle {limit, number} öffentlichen Beiträge geteilt. Du kannst {reset} wieder öffentlich posten oder diesen Beitrag jetzt mit Leuten teilen, die du getroffen hast, oder mit engen Freunden. Dein Entwurf bleibt gespeichert.",
+  "quotaLimitPublicMedia": "Dieser Beitrag enthält mehr Fotos, als du {period} öffentlich teilen kannst: {left, number} von {limit, number}{video}. Entferne einige Fotos, teile den Beitrag mit Leuten, die du getroffen hast, oder mit engen Freunden, oder poste ihn {reset} öffentlich. Dein Entwurf bleibt gespeichert.",
+  "quotaVideoUnits": " (ein Video zählt als {units, number})",
+  "quotaLimitPrivatePosts": "Du hast {period} schon alle {limit, number} Beiträge mit Leuten geteilt, die du getroffen hast, und mit engen Freunden. Du kannst {reset} wieder posten. Dein Entwurf bleibt gespeichert.",
+  "quotaLimitPrivateMedia": "Dieser Beitrag enthält mehr Fotos und Videos, als du {period} teilen kannst: {left, number} von {limit, number}. Entferne einige davon oder poste sie {reset}. Dein Entwurf bleibt gespeichert.",
+  "quotaLimitVideos": "Du hast {period} schon alle {limit, number} Videos geteilt. Du kannst {reset} wieder ein Video hinzufügen oder jetzt Fotos posten. Dein Entwurf bleibt gespeichert.",
+  "quotaLimitVideoMinutes": "Dieses Video ist länger als die {left, number} von {limit, number} Videominuten, die du {period} noch hast. Wähle ein kürzeres Video oder poste es {reset}. Dein Entwurf bleibt gespeichert.",
+  "quotaLimitUploads": "Du hast {period} schon {size} hochgeladen und damit dein Tariflimit erreicht. Du kannst {reset} wieder Dateien hochladen. Dein Entwurf bleibt gespeichert."
 }
