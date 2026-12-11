@@ -66,15 +66,16 @@ extension AppModel {
     // MARK: Media cap (native only)
 
     /// Free space on this device for important data (nil when unknown).
-    nonisolated static func freeSpace() -> Int? {
+    nonisolated static func freeSpace() -> Int64? {
         let url = URL(fileURLWithPath: NSHomeDirectory())
         #if os(iOS) || os(macOS)
         if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
            let free = values.volumeAvailableCapacityForImportantUsage {
-            return Int(clamping: free)
+            return free
         }
         #endif
-        return (try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity
+        let available = (try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity
+        return available.map(Int64.init)
     }
 
     func setMediaCap(_ gb: Int) {

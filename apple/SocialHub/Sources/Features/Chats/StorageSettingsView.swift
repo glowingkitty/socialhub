@@ -174,9 +174,9 @@ struct StorageSettingsView: View {
     }
 
     /// The cap free space allows, when it is less than the chosen size.
-    private var capLimit: Int? {
-        let chosen = model.mediaCapGB * MediaCacheCap.gb
-        let effective = MediaCacheCap.effective(chosenGB: model.mediaCapGB, used: usage.total, free: AppModel.freeSpace())
+    private var capLimit: Int64? {
+        let chosen = Int64(model.mediaCapGB) * MediaCacheCap.gb
+        let effective = MediaCacheCap.effective(chosenGB: model.mediaCapGB, used: Int64(usage.total), free: AppModel.freeSpace())
         return effective < chosen ? effective : nil
     }
 

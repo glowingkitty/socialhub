@@ -346,6 +346,8 @@ final class MediaCacheCapTests: XCTestCase {
         XCTAssertEqual(MediaCacheCap.effective(chosenGB: 10, used: 1 * gb, free: 5 * gb), 4 * gb, "media kept plus free space after the reserve")
         XCTAssertEqual(MediaCacheCap.effective(chosenGB: 10, used: 3 * gb, free: 1 * gb), 3 * gb, "never asks to grow past the free space")
         XCTAssertEqual(MediaCacheCap.effective(chosenGB: 1, used: 0, free: 500 * gb), 1 * gb)
+        XCTAssertEqual(MediaCacheCap.effective(chosenGB: 50, used: 10 * gb, free: 44 * gb), 50 * gb)
+        XCTAssertEqual(MediaSyncLogic.format(50 * gb), "50 GB")
         XCTAssertEqual(MediaCacheCap.Copy.choice(10), "10 GB")
     }
 
@@ -353,11 +355,12 @@ final class MediaCacheCapTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let day: TimeInterval = 86_400
         let store = [
-            (file: MediaSyncLogic.StoredFile(chat: "c", message: "old", index: 0, part: "thumb", size: 1 * gb / 2, kind: .image, at: now - 30 * day), stored: now - 20 * day),
-            (file: MediaSyncLogic.StoredFile(chat: "c", message: "old", index: 0, part: "full", size: 1 * gb / 2, kind: .image, at: now - 30 * day), stored: now - 20 * day),
-            (file: MediaSyncLogic.StoredFile(chat: "c", message: "opened", index: 0, part: "full", size: 2 * gb, kind: .video, at: now - 40 * day), stored: now - 60),
-            (file: MediaSyncLogic.StoredFile(chat: "c", message: "mid", index: 0, part: "full", size: 1 * gb, kind: .file, at: now - 10 * day), stored: now - 9 * day),
-            (file: MediaSyncLogic.StoredFile(chat: "c", message: "new", index: 0, part: "full", size: 1 * gb, kind: .audio, at: now - 1 * day), stored: now - day),
+            (file: MediaSyncLogic.StoredFile(chat: "c", message: "old", index: 0, part: "thumb", size: Int(gb / 2), kind: .image, at: now - 30 * day), stored: now - 20 * day),
+            (file: MediaSyncLogic.StoredFile(chat: "c", message: "old", index: 0, part: "full", size: Int(gb / 2), kind: .image, at: now - 30 * day), stored: now - 20 * day),
+            (file: MediaSyncLogic.StoredFile(chat: "c", message: "opened", index: 0, part: "full", size: Int(gb), kind: .video, at: now - 40 * day), stored: now - 60),
+            (file: MediaSyncLogic.StoredFile(chat: "c", message: "opened", index: 0, part: "feed", size: Int(gb), kind: .video, at: now - 40 * day), stored: now - 60),
+            (file: MediaSyncLogic.StoredFile(chat: "c", message: "mid", index: 0, part: "full", size: Int(gb), kind: .file, at: now - 10 * day), stored: now - 9 * day),
+            (file: MediaSyncLogic.StoredFile(chat: "c", message: "new", index: 0, part: "full", size: Int(gb), kind: .audio, at: now - 1 * day), stored: now - day),
         ]
         let items = MediaCacheCap.items(store)
         XCTAssertEqual(items.count, 4)

@@ -253,7 +253,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `history_requests`/`history_export`), `HistoryCommitOrderTests` (import → commit → complete →
   commit → ack → commit; nothing to ack; a failed ack stays pending; the backup file's time is
   committed first), `HistoryBackupMediaTests` (newest first until the cap, one per item, the
-  item limit, status and demo) and `MediaCacheCapTests`. UI: `ChatHistoryUITests` (settings with key, cloud
+  item limit, status and demo) and `MediaCacheCapTests` (large byte totals and localized cap labels,
+  including the 50 GB choice). UI: `ChatHistoryUITests` (settings with key, cloud
   and the iPad; bringing history by code; the chat list banner with `-SHHistorySetupDue`; the
   media cap chips). Compiled on Linux (`swift build --build-tests`); the Linux runner still crashes
   in test discovery, so not run.

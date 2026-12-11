@@ -227,9 +227,13 @@ public enum MediaSyncLogic {
 
     /// "820 KB", "4.2 MB", "1.3 GB".
     public static func format(_ bytes: Int) -> String {
-        let gb = 1024 * 1024 * 1024
+        format(Int64(bytes))
+    }
+
+    public static func format(_ bytes: Int64) -> String {
+        let gb = MediaCacheCap.gb
         if bytes >= gb { return "\(L10nFormat.number(Double(bytes) / Double(gb), fractionDigits: 1)) GB" } // i18n-ignore: unit
-        return ChatFilesLogic.format(bytes)
+        return ChatFilesLogic.format(Int(clamping: bytes))
     }
 
     // MARK: Storage screen

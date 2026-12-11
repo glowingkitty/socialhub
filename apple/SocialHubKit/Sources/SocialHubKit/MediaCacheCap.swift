@@ -10,19 +10,19 @@ import Foundation
 
 public enum MediaCacheCap {
     public static let defaultsKey = "socialhub-media-cap-gb"
-    public static let gb = 1024 * 1024 * 1024
+    public static let gb: Int64 = 1024 * 1024 * 1024
     /// The choices in GB; 10 is the start.
     public static let choices = [1, 2, 5, 10, 20, 50]
     public static let defaultGB = 10
     /// Room left for the system and the message journal when free space bounds the cap.
-    public static let reserve = 2 * 1024 * 1024 * 1024
+    public static let reserve = 2 * gb
     /// Something opened or requested in the last minutes stays even when it is old.
     public static let keepRecent: TimeInterval = 10 * 60
 
     public enum Copy {
         public static var title: String { L10n.Settings.keepMediaUpTo }
         public static var note: String { L10n.Settings.mediaCapNote }
-        public static func limited(_ bytes: Int) -> String { L10n.Settings.limitedMedia(size: MediaSyncLogic.format(bytes)) }
+        public static func limited(_ bytes: Int64) -> String { L10n.Settings.limitedMedia(size: MediaSyncLogic.format(bytes)) }
         public static func choice(_ gb: Int) -> String { "\(gb) GB" }
     }
 
@@ -37,8 +37,8 @@ public enum MediaCacheCap {
 
     /// The cap in bytes: the chosen size, but never more than the media kept now plus the free
     /// space left after the reserve. `free` nil (unknown) leaves the chosen size.
-    public static func effective(chosenGB: Int, used: Int, free: Int?) -> Int {
-        let chosen = chosenGB * gb
+    public static func effective(chosenGB: Int, used: Int64, free: Int64?) -> Int64 {
+        let chosen = Int64(chosenGB) * gb
         guard let free else { return chosen }
         return max(0, min(chosen, used + max(0, free - reserve)))
     }
@@ -48,13 +48,13 @@ public enum MediaCacheCap {
         public var chat: String
         public var message: String
         public var index: Int
-        public var size: Int
+        public var size: Int64
         /// The message's date: the oldest go first.
         public var at: Date
         /// When its newest size was written here.
         public var stored: Date
         public var key: String { MediaSyncLogic.itemKey(chat: chat, message: message, index: index) }
-        public init(chat: String, message: String, index: Int, size: Int, at: Date, stored: Date) {
+        public init(chat: String, message: String, index: Int, size: Int64, at: Date, stored: Date) {
             self.chat = chat; self.message = message; self.index = index; self.size = size; self.at = at; self.stored = stored
         }
     }
@@ -65,11 +65,11 @@ public enum MediaCacheCap {
         for entry in entries {
             let file = entry.file
             if var item = items[file.itemKey] {
-                item.size += file.size
+                item.size += Int64(file.size)
                 item.stored = max(item.stored, entry.stored)
                 items[file.itemKey] = item
             } else {
-                items[file.itemKey] = Item(chat: file.chat, message: file.message, index: file.index, size: file.size, at: file.at, stored: entry.stored)
+                items[file.itemKey] = Item(chat: file.chat, message: file.message, index: file.index, size: Int64(file.size), at: file.at, stored: entry.stored)
             }
         }
         return Array(items.values)
@@ -77,7 +77,7 @@ public enum MediaCacheCap {
 
     /// The items to remove so the rest fits under `cap`: oldest message first, never one stored in
     /// the last `keepRecent` seconds. Empty when everything fits.
-    public static func evictions(_ items: [Item], cap: Int, now: Date = Date(), keepRecent: TimeInterval = keepRecent) -> [Item] {
+    public static func evictions(_ items: [Item], cap: Int64, now: Date = Date(), keepRecent: TimeInterval = keepRecent) -> [Item] {
         var total = items.reduce(0) { $0 + $1.size }
         guard total > cap else { return [] }
         var out: [Item] = []
