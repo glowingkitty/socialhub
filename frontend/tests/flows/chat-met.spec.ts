@@ -31,8 +31,8 @@ test('the chat list and header show where you met; nothing for others or groups;
 
   // Search matches the place: "Garden" finds Lena, not Christopher.
   await page.goto('/#chats');
-  await expect(page.locator('#main-content')).toBeAttached();
-  await page.keyboard.press('Control+f');
+  await expect(header).toHaveCount(0);
+  await page.getByRole('button', { name: 'Search and filter', exact: true }).press('Control+f');
   const field = page.getByRole('textbox', { name: 'Search chats', exact: true });
   await field.fill('Neighbourhood Garden');
   await expect(page.locator('.chat-item').filter({ hasText: 'Lena' })).toBeVisible();
