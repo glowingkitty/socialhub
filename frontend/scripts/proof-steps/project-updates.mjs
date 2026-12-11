@@ -30,12 +30,20 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   await page.goto(new URL(`/p/${postId}#posts`, page.url()).href);
   const grid = page.getByLabel("Post photos and videos").filter({ visible: true }).first();
   await expect(grid.getByRole("button")).toHaveCount(2);
+  const postTiles = await grid.getByRole("button").all();
+  const postPositions = await Promise.all(postTiles.map((tile) => tile.boundingBox()));
+  expect(postPositions[0]?.y).toBe(postPositions[1]?.y);
+  expect(postPositions[0]?.x).toBeLessThan(postPositions[1]?.x ?? 0);
   await grid.scrollIntoViewIfNeeded();
   caption("Both photos appear side by side in the published post.");
   await checkpoint("post-grid");
   await page.getByRole("button", { name: "Open project An open sketchbook" }).filter({ visible: true }).first().click();
   const gallery = page.getByRole("region", { name: "Project updates" });
-  await expect(gallery.getByRole("button", { name: "Open project update photo" }).first()).toBeVisible();
+  const galleryPhotos = gallery.getByRole("button", { name: "Open project update photo" });
+  await expect(galleryPhotos.first()).toBeVisible();
+  const [firstPhoto, secondPhoto] = await Promise.all([galleryPhotos.nth(0).boundingBox(), galleryPhotos.nth(1).boundingBox()]);
+  expect(firstPhoto?.y).toBe(secondPhoto?.y);
+  expect(firstPhoto?.x).toBeLessThan(secondPhoto?.x ?? 0);
   await gallery.scrollIntoViewIfNeeded();
   caption("The project collects photos and videos from its updates.");
 }
