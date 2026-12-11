@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { mockPlaces } from "../contact-helpers";
 
 async function pincher(page: Page) {
   const session = await page.context().newCDPSession(page);
@@ -105,15 +106,18 @@ test("trackpad pinch opens and closes a detail without changing the browser scal
 });
 
 test("a minimized Events or Spaces map expands when pinched", async ({ page }) => {
+  await mockPlaces(page);
   const pinch = await pincher(page);
   for (const [section, label] of [["events", "Map of events"], ["spaces", "Map of communities"]]) {
     await page.goto("about:blank");
     await page.goto("/#" + section);
     const map = page.getByRole("region", { name: label }).first();
     await expect(map).toHaveAttribute("data-pinch-expand", "true");
+    await expect(map.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
     const mini = (await map.boundingBox())!.height;
     await pinch(map, true);
     await expect.poll(async () => (await map.boundingBox())?.height).toBeGreaterThan(mini + 100);
+    await expect(map).not.toHaveAttribute("data-pinch-expand", "true");
     expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
   }
 });
