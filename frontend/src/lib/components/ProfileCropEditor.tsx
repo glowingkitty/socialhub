@@ -1,5 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
-import { cleanCrop, CROP_ASPECT, cropLayout, HEADER_CURVE, MAX_ZOOM, type CropPoint, type CropShape } from "#lib/profile-crop";
+import { cleanCrop, CROP_ASPECT, cropInk, cropRect, cropLayout, HEADER_CURVE, MAX_ZOOM, type CropPoint, type CropShape } from "#lib/profile-crop";
+import DrawingSurface, { DrawingInk, DrawingTools, useDrawing } from "./DrawingSurface";
+import type { InkStroke } from "#lib/drawing";
+import { EditorIconSvg } from "./PhotoEditorIcons";
 import "./ProfileCropEditor.css";
 
 interface Props {
@@ -14,6 +17,7 @@ interface Props {
   alt: string;
   disabled?: boolean;
   className?: string;
+  annotation?: { strokes: InkStroke[]; onChange: (strokes: InkStroke[]) => void };
 }
 
 const PAD = 0.08;
@@ -27,7 +31,8 @@ const PAD = 0.08;
  * bottom edge (background) is outlined, with the corners that never show dimmed lighter.
  * Drag to move, pinch, the wheel, the slider or + and − to zoom; the arrow keys move it.
  */
-export default function ProfileCropEditor({ src, shape, point, onChange, label, alt, disabled = false, className = "" }: Props) {
+export default function ProfileCropEditor({ src, shape, point, onChange, label, alt, disabled = false, className = "", annotation }: Props) {
+  const [drawing, setDrawing] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -51,6 +56,13 @@ export default function ProfileCropEditor({ src, shape, point, onChange, label, 
   const frameWidth = Math.max(0, Math.min(room.width, room.height * aspect));
   const frame = { width: frameWidth, height: frameWidth / aspect, left: (size.width - frameWidth) / 2, top: (size.height - frameWidth / aspect) / 2 };
   const layout = natural && frame.width > 0 ? cropLayout(natural, frame, point) : null;
+  const rectInImage = natural && cropRect(natural.width, natural.height, aspect, point);
+  const projected = annotation && natural && rectInImage ? cropInk(annotation.strokes, natural.width, natural.height, rectInImage) : [];
+  const tools = useDrawing(projected, (strokes) => {
+    if (natural && rectInImage) annotation?.onChange(cropInk(strokes, natural.width, natural.height, rectInImage, true));
+  });
+  const drawingEnabled = drawing && !!annotation && !disabled;
+
 
   const change = (next: CropPoint) => onChange(cleanCrop(next));
   function moveBy(dx: number, dy: number, from: CropPoint) {
@@ -58,7 +70,7 @@ export default function ProfileCropEditor({ src, shape, point, onChange, label, 
     change({ ...from, x: t.x > 0.5 ? from.x - dx / t.x : from.x, y: t.y > 0.5 ? from.y - dy / t.y : from.y });
   }
   function down(event: ReactPointerEvent<HTMLDivElement>) {
-    if (disabled) return;
+    if (disabled || drawingEnabled) return;
     // Keep the gesture away from the sheet's swipe-to-close and the viewer's gestures.
     event.stopPropagation();
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -88,12 +100,12 @@ export default function ProfileCropEditor({ src, shape, point, onChange, label, 
     if (drag.current?.id === event.pointerId) drag.current = null;
   }
   function wheel(event: WheelEvent<HTMLDivElement>) {
-    if (disabled || Math.abs(event.deltaY) < 1) return;
+    if (disabled || drawingEnabled || Math.abs(event.deltaY) < 1) return;
     event.stopPropagation();
     change({ ...point, zoom: point.zoom * Math.exp(-event.deltaY / 400) });
   }
   function keys(event: KeyboardEvent<HTMLDivElement>) {
-    if (disabled) return;
+    if (disabled || drawingEnabled) return;
     const step = event.shiftKey ? 0.1 : 0.02;
     const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (moves[event.key]) {
@@ -150,6 +162,12 @@ export default function ProfileCropEditor({ src, shape, point, onChange, label, 
           style={layout ? { width: layout.width, height: layout.height, left: f.left + layout.left, top: f.top + layout.top } : { visibility: "hidden" }}
           onLoad={(event) => setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
           data-component="ProfileCropEditor" />
+        {annotation && layout && f.width > 0 && <div className="pce-drawing" data-active={drawingEnabled || undefined}
+          style={{ left: f.left, top: f.top, width: f.width, height: f.height }}>
+          {drawingEnabled ? <DrawingSurface strokes={projected} tools={tools} width={f.width} height={f.height} zoomable>
+            <img src={src} alt="" draggable={false} style={{ width: layout.width, height: layout.height, left: layout.left, top: layout.top }} data-component="ProfileCropEditor" />
+          </DrawingSurface> : <DrawingInk strokes={projected} width={f.width} height={f.height} />}
+        </div>}
         {W > 0 ? (
           <svg className="pce-overlay" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" data-component="ProfileCropEditor">
             <defs>
@@ -170,12 +188,15 @@ export default function ProfileCropEditor({ src, shape, point, onChange, label, 
         ) : null}
       </div>
       <span id={hintId} className="sr-only">Only the part inside the frame is used. Drag or use the arrow keys to move the picture; plus and minus zoom.</span>
-      <label className="pce-zoom" data-component="ProfileCropEditor">
+      {annotation && <button type="button" className="button outline pce-draw-toggle" aria-pressed={drawingEnabled}
+        disabled={disabled || !natural} onClick={() => { tools.reset(); setDrawing(!drawing); }}><EditorIconSvg name="draw" size={18} />Draw</button>}
+      {drawingEnabled && <DrawingTools tools={tools} />}
+      {!drawingEnabled && <label className="pce-zoom" data-component="ProfileCropEditor">
         <span data-component="ProfileCropEditor">Zoom</span>
         <input type="range" min={100} max={MAX_ZOOM * 100} step={1} value={percent(point.zoom)} disabled={disabled}
           aria-label={`${label} zoom`} aria-valuetext={`${percent(point.zoom)} %`}
           onChange={(event) => change({ ...point, zoom: Number(event.currentTarget.value) / 100 })} data-component="ProfileCropEditor" />
-      </label>
+      </label>}
     </div>
   );
 }

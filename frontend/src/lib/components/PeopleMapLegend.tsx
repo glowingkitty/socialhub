@@ -1,4 +1,4 @@
-import { HANDSHAKE_ICON, HOUSE_ICON } from "./PeopleMap";
+import { PIN_ICONS } from "./PeopleMap";
 import type { MapLayers } from "#lib/people-map";
 
 interface Props {
@@ -8,10 +8,10 @@ interface Props {
   onChange: (layers: MapLayers) => void;
 }
 
-const LABELS: Record<keyof MapLayers, string> = { home: "Home", met: "Where we met" };
+const LABELS: Record<keyof MapLayers, string> = { home: "Home", current: "Current city", met: "Where we met" };
 
 /**
- * The People map legend: what the two badges mean, and a toggle for each kind of pin
+ * The People map legend: what the badges mean, and a toggle for each kind of pin
  * (docs/specs/people-map.md). Turning one off hides those pins; the choice stays on this device.
  */
 export default function PeopleMapLegend({ kinds, layers, onChange }: Props) {
@@ -21,7 +21,7 @@ export default function PeopleMapLegend({ kinds, layers, onChange }: Props) {
     <div className="people-map-legend" role="group" aria-label="Map pins" data-component="PeopleMapLegend">
       {shown.map((kind) => (
         <button key={kind} type="button" aria-pressed={layers[kind]} onClick={() => onChange({ ...layers, [kind]: !layers[kind] })}>
-          <span className={`people-map-legend-icon ${kind}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: kind === "home" ? HOUSE_ICON : HANDSHAKE_ICON }} />
+          <span className={`people-map-legend-icon ${kind}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: PIN_ICONS[kind] }} />
           {LABELS[kind]}
         </button>
       ))}

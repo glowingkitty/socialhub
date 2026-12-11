@@ -13,6 +13,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
 
+import { documentFiles, svgFile } from "../tests/fixtures/document-attachments.mjs";
+
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
   const index = args.indexOf(`--${name}`);
@@ -79,6 +81,14 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "people-combined", hash: "people", fresh: true, devices: composerDevices,
+    steps: [{ scroll: '[data-group="connections"] .group-title' }],
+    measure: ['[data-group="connections"] .group-title', '.people-grid', '.profile-card'] },
+  { id: "people-combined-map", hash: "people", fresh: true, devices: composerDevices, click: ".map-fab",
+    measure: [".people-map", ".people-map-legend", "[data-badge=current]"] },
+  { id: "people-current-city-hidden", hash: "people", fresh: true, devices: composerDevices,
+    click: [".map-fab", 'role=button[name="Current city"]'],
+    measure: [".people-map", ".people-map-legend"] },
   { id: "people-bars-top-restored", hash: "people", fresh: true, devices: ["iphone", "ipad"],
     steps: [{ wheel: ".people-grid .profile-card", deltaY: 220, waitFor: ".app-shell[data-chrome-hidden]" },
       { top: ".app-shell", waitFor: ".app-shell:not([data-chrome-hidden])" }],
@@ -96,6 +106,11 @@ export const STATES = [
       { upload: 'input[aria-label="Take or choose a photo of you two"]', waitFor: "dialog.contact-image-crop" }],
     measure: ["dialog.contact-image-crop", ".contact-image-crop-actions"] },
 
+  { id: "contact-crop-drawing", hash: "add_contact", fresh: true, devices: composerDevices,
+    steps: [{ click: ".manual-entry button" },
+      { upload: 'input[aria-label="Take or choose a photo of you two"]', waitFor: "dialog.contact-image-crop" },
+      { click: 'role=button[name="Draw"]', waitFor: ".drawing-surface" }],
+    measure: ["dialog.contact-image-crop", ".drawing-surface", ".drawing-tools"] },
   { id: "community-listing-source", path: "/dev/preview/CommunityListingSource", query: { chrome: "0" },
     devices: composerDevices, measure: ["[data-component=CommunityListingSource]", "[data-component=CommunityListingSource] a"] },
   { id: "post-author-profile", hash: "posts", fresh: true, devices: composerDevices,
@@ -162,12 +177,21 @@ export const STATES = [
   })),
   { id: "chats-voice-preview", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "voiceList" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".chat-item", ".excerpt"] },
+  // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").
+  { id: "chat-voice-rough", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "rough" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".cf-transcript", ".cf-rough"] },
   // Calls only between people marked as met (docs/specs/calls.md "Who can call whom"): the dimmed
   // call button, tapped, with its explanation. Apple: `LockedChatCallButton` (CallViews.swift);
   // UI test ChatCallLockedUITests (`call-locked`).
   { id: "call-locked", path: "/dev/preview/ChatCallButton", query: { chrome: "0", variant: "notMetLink" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".chat-call", waitFor: ".chat-call-hint.shown" }],
     measure: [".chat-call", ".chat-call-hint.shown"] },
+  // Group calls (docs/specs/calls.md "Group calls"): the grid, video seats, the incoming sheet and
+  // the full-video note. Apple: GroupCallViews.swift (`group-call-screen`, `group-call-incoming`);
+  // UI test GroupCallsUITests (group-call-active / -video / -incoming).
+  ...[["active", "active"], ["video", "video"], ["six", "six"], ["incoming", "incoming"], ["incoming-video-full", "incomingVideoFull"], ["audio-only", "audioOnly"]].map(([name, variant]) => ({
+    id: `group-call-${name}`, path: "/dev/preview/GroupCallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".group-grid", ".group-tile", ".call-controls", ".group-incoming-who", ".group-incoming-full", ".group-seat-note"] })),
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
@@ -181,6 +205,9 @@ export const STATES = [
     steps: [composerFocusDraft, { scroll: "#main-content article.post-card >> nth=3",
       waitFor: '#main-content .post-composer:not([data-expanded="true"])' }], measure: [...composerMeasure, ".post-card"] },
   { id: "posts-composer", hash: "posts", devices: composerDevices, fresh: true, measure: [...shell, ...composerMeasure] },
+  { id: "post-sketch-editor", hash: "posts", devices: composerDevices, fresh: true,
+    steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
+    measure: ["dialog.sketch-editor", ".drawing-surface", ".drawing-tools"] },
   { id: "posts-composer-attachment", hash: "posts", devices: composerDevices, fresh: true,
     steps: [postMediaUpload], measure: [...composerMeasure, ".composer-media-preview"] },
   { id: "posts-pinned-grid", hash: "posts", devices: composerDevices, fresh: true, click: ".app-shell > .grid-fab",
@@ -302,6 +329,10 @@ export const STATES = [
   // Events and projects (docs/specs/events-projects.md): composer, online nudge, external link,
   // invited audience, RSVP on the event page, project composer and a created project.
   { id: "events-add", hash: "events", fresh: true, click: ".add-fab", measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-times", ".item-where", ".item-audience", ".item-audience-option"] },
+  { id: "event-cover-drawing", hash: "events", fresh: true, devices: composerDevices, click: ".add-fab",
+    steps: [{ upload: ".item-media-field input[type=file]", generatedPost: true, waitFor: ".item-media-edit" },
+      { click: 'role=button[name="Edit photo"]', waitFor: ".drawing-surface" }],
+    measure: [".photo-editor", ".drawing-surface", ".drawing-tools"] },
   { id: "event-composer-online", hash: "events", fresh: true, click: ".add-fab", steps: [{ click: 'role=radio[name="Online"]' }, { scroll: ".item-nudge" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-nudge", ".item-nudge strong", ".item-nudge p", ".item-nudge .button"] },
   { id: "event-composer-external", hash: "events", fresh: true, click: ".add-fab", steps: [{ click: 'role=checkbox[name="This event is on an external platform"]' }, { scroll: ".item-audience" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-check", ".item-hint"] },
   { id: "event-composer-similar", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Crafting night", waitFor: ".item-similar" }], measure: ["dialog.item-composer", ".item-similar", ".item-similar > strong", ".item-similar > small", ".item-similar li > button", ".item-similar img", ".item-similar > .button"] },
@@ -412,6 +443,29 @@ export const STATES = [
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ press: '[data-message-id="m3"]', key: "Shift+F10" }],
     measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
+  { id: "chat-sketch-editor", hash: "chats", devices: composerDevices, fresh: true,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
+    measure: ["dialog.sketch-editor", ".drawing-surface", ".drawing-tools"] },
+  ...[
+    ["chat-document-card"],
+    ["chat-document-pdf-page-one", "Workshop plan.pdf", "canvas"],
+    ["chat-document-pdf-page-two", "Workshop plan.pdf", "canvas", "Next page"],
+    ["chat-document-word", "Workshop agenda.docx", ".cmv-pdf-page img"],
+    ["chat-document-sheet", "Workshop supplies.xlsx", ".cmv-pdf-page img"],
+    ["chat-document-svg", undefined, '.viewer-media img[alt*="Workshop sign"]'],
+  ].map(([id, name, ready, button]) => ({
+    id, hash: "chats", devices: composerDevices, fresh: true,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [
+      { upload: 'input[aria-label="Choose an attachment"]', documents: true, waitFor: 'dialog.chat-media-composer' },
+      { click: 'dialog.chat-media-composer button:text-is("Send")', waitFor: ".cf-document-thumb" },
+      ...(name ? [{ click: `button[aria-label^="Open ${name}"]`, waitFor: ready }] : []),
+      ...(button ? [{ click: `role=button[name="${button}"]`, waitFor: 'canvas[aria-label$="page 2"]' }] : []),
+      ...(id === "chat-document-svg" ? [{ click: ".cm-grid .cm-tile", waitFor: ready }] : []),
+    ],
+    measure: [".cf-file", ".cf-document-thumb", ...viewerMeasure, ".cmv-pdf", ".cmv-pdf-controls"],
+  })),
   { id: "chat-media-composer", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [
@@ -432,7 +486,7 @@ export const STATES = [
       { upload: 'input[aria-label="Choose an attachment"]', generatedPost: true, waitFor: "dialog.chat-media-composer" },
       { click: 'role=button[name="Draw"]' },
     ],
-    measure: [".chat-media-stage", ".chat-pen-options", ".chat-media-strip"] },
+    measure: [".photo-editor", ".drawing-surface", ".drawing-tools"] },
   ...[
     ["chat-reply-draft", "Reply", [".chat-reply-draft", ".chat-quote", ".composer-wrap"]],
     ["chat-message-pin", "Pin", [".chat-pinned-message", ".chat-header", ".messages"]],
@@ -536,6 +590,19 @@ export const STATES = [
       { click: 'role=button[name="Add Mastodon @robin@social.example.org"]' },
       { click: 'role=button[name="Mastodon linked: @robin@social.example.org"]' }],
     measure: [".contact-form .platforms", ".contact-form .platform-details"] },
+  { id: "contact-import-onboarding", path: "/profile", query: { view: "public" }, fresh: true,
+    steps: [
+      { click: 'role=button[name="Signup"s]' },
+      { fill: 'role=textbox[name="Name"s]', value: "Robin Example" },
+      { fill: 'role=textbox[name="Email"s]', value: "robin@example.test" },
+      { click: 'role=button[name="Create demo profile"s]' },
+      { click: 'role=button[name="Skip for now"s]', waitFor: 'dialog .signal-sources' },
+    ], measure: ["dialog .signal-import h1", "dialog .signal-sources", "dialog .contact-import-privacy"] },
+  { id: "contact-import-people", hash: "people", fresh: true,
+    click: ".people-import-link", measure: [".signal-import h1", ".signal-sources", ".contact-import-privacy"] },
+  { id: "profile-screenshot-import", hash: "people", fresh: true,
+    click: [".people-import-link", 'role=button[name="Profile screenshot"s]'],
+    measure: [".screenshot-import h1", ".screenshot-platform", ".screenshot-picker"] },
   { id: "contact-import-source", hash: "add_contact", fresh: true, click: ".scan-import-link",
     measure: [".signal-import h1", ".signal-sources"] },
   { id: "signal-import", hash: "add_contact", fresh: true, click: [".scan-import-link", 'role=button[name="Signal"s]'],
@@ -1078,6 +1145,14 @@ STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "re
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,
 })));
+STATES.push(
+  { id: "public-profile-drawing", path: "/dev/preview/ProfileImagePicker", query: variantQuery("publicCropping"),
+    devices: composerDevices, explicit: true, steps: [{ click: 'role=button[name="Draw"]', waitFor: ".drawing-surface" }],
+    measure: [...profileImageMeasure, ".drawing-surface", ".drawing-tools"] },
+  { id: "profile-background-drawing", path: "/dev/preview/ProfileBackgroundPicker", query: variantQuery("cropping"),
+    devices: composerDevices, explicit: true, steps: [{ click: 'role=button[name="Draw"]', waitFor: ".drawing-surface" }],
+    measure: [...cropEditorMeasure, ".drawing-surface", ".drawing-tools"] },
+);
 // Private name (28 Nov 2026): signup step 1 asks for it with the private photo; Edit profile shows
 // it next to the username (ProfileNamesForm). Apple: `-SHProfilePhotosStepPreview <variant>` and
 // `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.
@@ -1151,6 +1226,19 @@ STATES.push(
   { ...securityPreview, id: "security-second-factor-off", steps: [
     { click: 'role=radio[name=/^Password only/]', waitFor: 'role=dialog[name="Turn off the second step?"]' },
   ] },
+);
+
+const designDevices = ["iphone", "ipad", "mac"];
+STATES.push(
+  { id: "design-foundations", path: "/design", devices: designDevices, explicit: true,
+    measure: [".design-header", ".design-type", ".design-swatches", ".design-index"] },
+  { id: "design-sheet", path: "/design", devices: ["iphone", "ipad"], explicit: true,
+    steps: [{ click: 'role=button[name="Try report error"]', waitFor: 'role=dialog[name="Report post"]' }],
+    measure: [".post-sheet", ".report-sheet-categories"] },
+  { id: "design-sheet-error", path: "/design", devices: ["iphone", "ipad"], explicit: true,
+    steps: [{ click: 'role=button[name="Try report error"]' },
+            { click: 'role=button[name="Harassment"]', waitFor: ".report-sheet-error" }],
+    measure: [".post-sheet", ".report-sheet-error"] },
 );
 
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
@@ -1255,6 +1343,7 @@ async function main() {
               }
               else if (step.pinch) await target.dispatchEvent("wheel", { ctrlKey: true, deltaY: 60, bubbles: true, cancelable: true });
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+              else if (step.upload && step.documents) await target.setInputFiles([...documentFiles, svgFile]);
               else if (step.upload && step.generatedPost) await target.setInputFiles(await generatedPostPhoto(page));
               else if (step.upload) {
                 const photo = await page.evaluate(() => {

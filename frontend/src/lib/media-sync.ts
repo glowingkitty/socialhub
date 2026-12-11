@@ -184,22 +184,23 @@ function demoPolicy(kind: string, size: number, network: string, settings: AutoD
  * Whether one item of a message loads by itself: "auto", "tap" (blurred with a download button),
  * or "pending" while the core answers. Own messages, timed media and items you tapped always load.
  */
-export function mediaPolicy(chat: Conversation, message: Message, index: number): "auto" | "tap" | "pending" {
+export function mediaPolicy(chat: Conversation, message: Message, index: number, documentPreview = false): "auto" | "tap" | "pending" {
   const item: ChatMedia | undefined = message.media?.[index];
   if (!item || message.authorId === "me" || message.expiry || message.upload || item.local || item.stored) return "auto";
   if (tapped.has(itemKey(chat.id, message.id, index))) return "auto";
   const known = chatKnown(chat);
   const network = currentNetwork();
   const settings = effectiveSettings();
-  const size = item.size ?? 0;
+  const kind = documentPreview ? "image" : item.kind;
+  const size = documentPreview ? 0 : item.size ?? 0;
   const sync = backend().chats?.mediaSync;
-  if (!sync) return demoPolicy(item.kind, size, network, settings, known);
-  const cacheKey = `${item.kind}|${size > BIG_FILE_BYTES}|${network}|${known}`;
+  if (!sync) return demoPolicy(kind, size, network, settings, known);
+  const cacheKey = `${kind}|${size > BIG_FILE_BYTES}|${network}|${known}`;
   const cached = policies.get(cacheKey);
   if (cached) return cached;
   if (!asking.has(cacheKey)) {
     asking.add(cacheKey);
-    void sync.policy({ kind: item.kind, size, network, settings, known })
+    void sync.policy({ kind, size, network, settings, known })
       .then(({ policy }) => policies.set(cacheKey, policy), () => policies.set(cacheKey, known ? "auto" : "tap"))
       .finally(() => { asking.delete(cacheKey); changed(); });
   }

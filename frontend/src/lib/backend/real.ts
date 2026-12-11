@@ -808,10 +808,10 @@ type ChatMessage = {
   /** Spaces and events named with "@" (core snapshot, snake_case). */
   mentions?: { kind: "space" | "event"; id: string; name: string; starts_at?: string; area?: string }[] | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
-  call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
+  call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
   call_transcript?: { media: "audio" | "video"; truncated?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
-  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -1090,13 +1090,14 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
         ...(m.blur ? { blur: m.blur } : {}), ...(m.filename ? { filename: m.filename } : {}), ...(m.mime ? { mime: m.mime } : {}),
         // Voice messages: the sender's waveform; files: their size (docs/specs/chat-files.md).
         ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
+        ...(m.thumbnail ? { thumbnail: true } : {}), ...(m.pages ? { pages: m.pages } : {}),
         ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}) } } : {}),
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
     ...(message.expires_at ? { expiresAt: message.expires_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
-    ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id } } : {}),
+    ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id, ...(message.call.group === true ? { group: true } : {}) } } : {}),
     ...(message.call_transcript ? {
       callTranscript: {
         media: message.call_transcript.media,
@@ -1834,6 +1835,13 @@ const realBackend: Backend = {
       void syncNow();
       return demo.contacts.find((c) => c.id === saved.id) ?? toSavedContact(saved);
     },
+    async importLocal(draft, id) {
+      if (session.phase === "signed_out") await ensureGuestIdentity("contact");
+      const existing = id ? demo.contacts.find((contact) => contact.id === id) : undefined;
+      const saved = await core<CoreContact>("contact_import", { id, form: toCoreForm(draft, existing) }, await draft.photo?.arrayBuffer());
+      await refreshContacts();
+      return demo.contacts.find((contact) => contact.id === saved.id) ?? toSavedContact(saved);
+    },
     async remove(id: string) {
       await core("contact_delete", { id });
       demo.contacts = demo.contacts.filter((c) => c.id !== id);
@@ -1968,7 +1976,7 @@ const realBackend: Backend = {
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress, audience === "public");
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, video_minutes: videoMinutes(items), ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: items.map((item) => item.drawing && JSON.stringify(item.drawing)), video_minutes: videoMinutes(items), ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
       const status = (result.status as PostStatus | undefined) ?? "published";
@@ -2482,10 +2490,11 @@ const realBackend: Backend = {
         media: items.map((item, index) => item.kind === "audio"
           ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename }
           : item.kind === "file"
-          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename }
+          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename, pages: item.pages }
           : ((visual: import("../chat-media").PreparedChatMedia) => ({
             handle: handles[index], kind: visual.kind, width: visual.width, height: visual.height,
             duration: visual.duration ?? null, blur: visual.blur, filename: visual.filename,
+            drawing: visual.drawing && JSON.stringify(visual.drawing),
           }))(item as import("../chat-media").PreparedChatMedia)),
       }, undefined, { signal: options?.signal, onStart: options?.onSubmit });
       uploads.consumed(items.map((item) => item.id));
@@ -2513,9 +2522,13 @@ const realBackend: Backend = {
     },
     async voiceTranscripts(chat) {
       if (session.phase !== "signed_in") return {};
-      const saved = await core<Record<string, { text?: string; language?: string | null }>>("chat_transcripts", { id: chat });
+      const saved = await core<Record<string, { text?: string; language?: string | null; rough?: boolean }>>("chat_transcripts", { id: chat });
       return Object.fromEntries(Object.entries(saved ?? {}).filter(([, t]) => t?.text)
-        .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}) }]));
+        .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}), ...(t.rough ? { rough: true } : {}) }]));
+    },
+    async saveVoiceTranscript(chat, message, index, transcript) {
+      if (session.phase !== "signed_in") throw new Error("signed_out");
+      await core("chat_transcript_save", { id: chat, message, index, text: transcript.text, language: transcript.lang ?? null, rough: !!transcript.rough });
     },
     mediaSync: {
       policy: (args) => core("media_policy", args),

@@ -56,7 +56,7 @@ import { asDemoFiller, FILLER_MIXED, fillerGroups, isDemoFiller } from "#lib/dem
 import { isProfileLink } from "#lib/private-messengers";
 import { peopleDensityEvent } from "#lib/pinch-navigation";
 import ProfileCard from "#lib/components/ProfileCard";
-import { contactCards, contactPerson, CONTACT_PREFIX } from "#lib/contact-cards";
+import { contactCards, contactPerson, CONTACT_PREFIX, importedWithoutMeeting } from "#lib/contact-cards";
 import { contactCities } from "#lib/contact-cards";
 import ProfilePage from "./ProfilePage";
 import { loadLayers, mapPins, pinKinds, saveLayers, type MapLayers } from "#lib/people-map";
@@ -169,7 +169,7 @@ export default function PeoplePage({
   // Filler has no relationship with anyone: it shows under Nearby and Discover only.
   const fillerMatches = state.filter === "all" || state.filter === "discover" ? fillerPool.filter(personMatches) : [];
 
-  // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
+  // Imported contacts appear in All until a meeting is recorded.
   const contactsShown =
     (state.filter === "all" || state.filter === "met" || (REAL_BACKEND && state.filter === "close")) && !state.interests.length;
   // Private records linked to a SocialHub profile show on that person, not as their own card.
@@ -180,6 +180,7 @@ export default function PeoplePage({
   const query = ui.search.trim();
   const contactMatches = contactsShown
     ? savedContacts.filter((contact) => {
+        if (state.filter !== "all" && importedWithoutMeeting(contact)) return false;
         const { home, met } = contactCities(contact);
         return matchesSearch(query, contactPerson(contact).name, home.join(" "), met ?? undefined, contact.meetingPlace?.name);
       })
@@ -211,17 +212,29 @@ export default function PeoplePage({
   // always after every real group.
   const sort = sortOf("people");
   const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
+  const nearbyGroups = () => {
+    const groups = groupByCircles("people", shown, (person) => person, context.city).map((group) => ({
+      ...group,
+      items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
+        ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, relationOf(person) !== "other")),
+    }));
+    const ordered = groups.flatMap(({ items }) => items);
+    const seen = new Set<string>();
+    const connections = [
+      ...ordered.filter((person) => relationOf(person) === "close"),
+      ...ordered.filter((person) => relationOf(person) === "met"),
+    ].filter(({ id }) => !seen.has(id) && seen.add(id));
+    const combined: ListGroup<Person>[] = connections.length
+      ? [{ key: "connections", heading: { title: "Close friends & people you met" }, items: connections }]
+      : [];
+    return [...combined, ...groups.filter(({ items }) => relationOf(items[0]) === "other"),
+      ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city))];
+  };
   const listGroups: ListGroup<Person>[] = searching
     ? shown.length + filler.length ? [{ key: "discover", heading: { title: query ? `People matching “${query}”` : "People to discover" }, items: [...shown, ...filler] }] : []
     : sort === "name"
       ? [...flatList(shown, byName), ...fillerGroups(flatList(filler, byName))]
-      // Inside each circle, more interests in common first (a secondary signal, on this device only).
-      // Your saved contacts keep their place at the front (newest first); they carry no interests.
-      : [...groupByCircles("people", shown, (person) => person, context.city).map((group) => ({
-          ...group,
-          items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
-            ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, relationOf(person) !== "other")),
-        })), ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city))];
+      : nearbyGroups();
   const entries = [...shown, ...filler];
   // The full map (map button): real home addresses (house) and where you met (handshake), as
   // round photo pins; the legend toggles each kind (docs/specs/people-map.md).
@@ -339,7 +352,7 @@ export default function PeoplePage({
             mini={false}
             expanded={mapOn}
             onCollapse={() => setMapView("people", false)}
-            listLabel={view === "travel" ? "People for your upcoming visit" : "People by city"}
+            listLabel={view === "travel" ? "People for your upcoming visit" : "People list"}
             listClassName="sc-peoplepage page-content people-list section-card-width"
             map={
               <div className="map osm" data-component="SectionMap">
@@ -352,6 +365,8 @@ export default function PeoplePage({
             }
           >
             <h1 className="sc-peoplepage sr-only">People</h1>
+            {!inAddContact && <a className="button outline people-import-link"
+              href={sectionHref("add_contact", { preservePanel: false, query: { import: "contacts", from: "people" } })}>Add your people</a>}
             {/* "These people say you've met" (docs/specs/invite-links.md): one card at a time. */}
             {/* "Wants to message you" (docs/specs/message-requests.md): its own stack, first. */}
             {!guestPreview ? <MessageRequestCards /> : null}

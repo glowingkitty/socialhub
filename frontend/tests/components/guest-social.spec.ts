@@ -45,9 +45,33 @@ test("banners leave after five seconds unless hovered", async ({ page }) => {
 });
 
 test("banners slide in from the top with full motion", { tag: "@motion" }, async ({ page }) => {
+  // The 280 ms entrance can be over before the page has loaded, so watch the banner from the
+  // moment it is inserted: its vertical offset on every frame until it comes to rest.
+  await page.addInitScript(() => {
+    const frames: { y: number; running: number }[] = [];
+    (window as unknown as { __bannerFrames: typeof frames }).__bannerFrames = frames;
+    new MutationObserver((_records, observer) => {
+      const banner = document.querySelector<HTMLElement>(".notification-banner");
+      if (!banner) return;
+      observer.disconnect();
+      const start = performance.now();
+      const tick = () => {
+        frames.push({ y: new DOMMatrixReadOnly(getComputedStyle(banner).transform).m42, running: banner.getAnimations().filter((animation) => animation.playState === "running").length });
+        if (performance.now() - start < 600) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }).observe(document, { childList: true, subtree: true });
+  });
   await page.goto("/dev/preview/NotificationBanner?chrome=0&variant=request");
-  const start = await page.locator(".notification-banner").evaluate((element) => element.getAnimations().length);
-  expect(start).toBeGreaterThan(0);
+  await expect(page.locator(".notification-banner")).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __bannerFrames: unknown[] }).__bannerFrames.length), { timeout: 3000 }).toBeGreaterThan(20);
+  const frames = await page.evaluate(() => (window as unknown as { __bannerFrames: { y: number; running: number }[] }).__bannerFrames);
+  const moving = frames.filter((frame) => frame.running > 0);
+  // It starts above its place and moves down over several frames, then rests at 0.
+  expect(moving.length, JSON.stringify(frames)).toBeGreaterThan(3);
+  expect(Math.min(...moving.map((frame) => frame.y))).toBeLessThan(-10);
+  for (let index = 1; index < moving.length; index++) expect(moving[index].y).toBeGreaterThanOrEqual(moving[index - 1].y - 0.5);
+  expect(frames.at(-1)).toEqual({ y: 0, running: 0 });
 });
 
 test("the guest sheet asks only for the name and the consent checkbox, with links to both documents", async ({ page }) => {

@@ -1,4 +1,8 @@
+import { rasterAttachment } from "#lib/svg-attachments";
 import { UploadIcon } from "./ImageUpload";
+import { withDrawing } from "#lib/drawing";
+import SketchEditor from "./SketchEditor";
+import { EditorIconSvg } from "./PhotoEditorIcons";
 import { flushSync } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
@@ -319,6 +323,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const processing = useRef<Promise<void> | null>(null);
   const controllers = useRef(new Map<string, AbortController>());
   const draftReady = useRef(false);
+  const [sketch, setSketch] = useState(false);
   const [hasCamera, setHasCamera] = useState(false);
   const [guidelines, setGuidelines] = useState(false);
   /** The attachment open in the viewer (-1: none) and the ids whose photo edits are being applied. */
@@ -804,8 +809,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       controllers.current.set(tile.id, controller);
       state.preparing = [...state.preparing, tile];
       try {
-        const gps = !video ? await photoGPS(file) : undefined;
-        const prepared = await preparePostMedia(file, {
+        const source = video ? file : await rasterAttachment(file);
+        const gps = !video ? await photoGPS(source) : undefined;
+        const prepared = await preparePostMedia(source, {
           id: tile.id,
           signal: controller.signal,
           keepWebm: !REAL_BACKEND,
@@ -815,7 +821,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           },
         });
         if (!mounted.current || controller.signal.aborted) continue;
-        originals.current.set(prepared.id, { source: file, edit: null, kept: true });
+        originals.current.set(prepared.id, { source, edit: null, kept: true });
         // Known content hashes first: an item the check flagged in this draft is never uploaded.
         await hashItem(prepared);
         if (!mounted.current || controller.signal.aborted) continue;
@@ -861,7 +867,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   function editMedia(mediaId: string, edit: PhotoEdit | null) {
     const current = state.media.find((item) => item.id === mediaId);
     if (!current) return;
-    const original = originals.current.get(mediaId) ?? { source: current.file, edit: null, kept: false };
+    const original = originals.current.get(mediaId) ?? { source: withDrawing(current.file, current.drawing?.strokes ?? []), edit: null, kept: false };
     if (sameEdit(edit, original.edit)) return;
     setApplying((ids) => [...ids, mediaId]);
     const apply = async () => {
@@ -1119,6 +1125,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             if (matchMedia("(pointer: coarse)").matches) camera.current?.click();
             else state.picker = state.picker === "camera" ? "" : "camera";
           }}><Icon name="camera" width={20} height={20} /></button>
+        <button type="button" aria-label="Add a sketch" title="Add a sketch"
+          disabled={working || suspended || state.media.length >= MAX_POST_IMAGES || state.media.some(({ kind }) => kind === "video")}
+          onClick={() => setSketch(true)}><EditorIconSvg name="draw" size={20} /></button>
         <button type="button" aria-label="Add location" title="Add location" aria-controls={state.picker === "location" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><Icon name="spaces" width={18} height={20} /></button>
@@ -1141,6 +1150,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         </div>
         <p className="composer-status" role="status">{bar.label}</p>
       </div>}
+      {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); attach([file]); }} />}
       {state.picker === "camera" && <CameraPreview onClose={() => { state.picker = ""; }} onPhoto={(photo) => {
         state.picker = "";
         attach([photo]);

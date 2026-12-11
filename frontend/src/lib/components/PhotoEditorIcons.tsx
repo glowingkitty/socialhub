@@ -10,9 +10,12 @@ import type { AspectPreset } from "#lib/photo-edit";
 
 export type EditorIcon =
   | "cancel" | "done" | "reset" | "crop" | "rotate" | "adjust" | "filters"
-  | "straighten" | "brightness" | "contrast" | "saturation" | "warmth";
+  | "draw" | "eraser" | "shapes" | "straighten" | "brightness" | "contrast" | "saturation" | "warmth";
 
 const PATHS: Record<EditorIcon, ReactNode> = {
+  draw: <><path d="m4 20 1-5L16 4l4 4L9 19l-5 1Z" /><path d="m14 6 4 4" /></>,
+  eraser: <><path d="m3 14 9-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-7 8H8l-5-4a2 2 0 0 1 0-2Z" /><path d="m8 9 8 8m-3 3h8" /></>,
+  shapes: <><rect x="3" y="3" width="10" height="10" rx="1" /><circle cx="15" cy="15" r="6" /></>,
   cancel: <path d="M6 6l12 12M18 6 6 18" />,
   done: <path d="m4.5 12.5 5 5 10-11" />,
   reset: <><path d="M4 12a8 8 0 1 0 2.3-5.7" /><path d="M4 4v5h5" /></>,

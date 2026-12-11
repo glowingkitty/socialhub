@@ -1,16 +1,17 @@
-# People map: home and where-we-met pins
+# People map
 
 Owner request: Marco, 7 Dec 2026. Web first, then Apple (iOS, iPadOS, macOS); parity.
 
-The People map (map button in People) shows people as round photo pins. There are two kinds of
+The People map (map button in People) shows people as round photo pins. There are three kinds of
 pin, each with its own badge at the pin's bottom right, so a place is never mistaken for another:
 
 | Pin | Badge | Where | Who you see |
 | --- | --- | --- | --- |
 | Home | house | a home address | contacts you created with an address you saved; people whose profile address they share with you |
+| Current city | crosshair | the centre of a shared city | connections who explicitly share their current city and whose city has coordinates in the app |
 | Where you met | handshake (dashed ring) | the place you met | everyone you've met, at the saved place with a map point |
 
-Neither kind is ever a guess (no home-city fallback) and neither says where someone is now.
+Home and meeting pins refer to their saved places. A current-city pin shows the city centre, with no home or meeting fallback.
 
 ## Home addresses
 
@@ -47,12 +48,13 @@ Neither kind is ever a guess (no home-city fallback) and neither says where some
 ## Legend and filters
 
 - A legend over the map (under the top bar on phones, centred at the top on wide screens) names
-  both kinds with their badges and toggles each one (**Home**, **Where we met**, `aria-pressed`).
+  the kinds with their badges and toggles each one (**Home**, **Current city**, **Where we met**, `aria-pressed`).
   Only kinds that exist get a toggle. The choice is remembered on this device
-  (`socialhub.peopleMapLayers`, only the two switches; nothing when both are on).
+  (`socialhub.peopleMapLayers`, switch states only; nothing when all are on).
 - Clusters: nearby pins merge into a numbered cluster as before. The cluster's badges say what
   it holds: a house at the bottom right, a handshake there alone or at the top right next to the
-  house.
+  house. The current-city badge sits at the top left. People sharing a city remain selectable
+  from their cluster when zooming cannot separate them.
 
 ## Privacy
 

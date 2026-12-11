@@ -127,7 +127,7 @@ extension AppModel {
             try await PostComposerModel.process(source, id: id, files: files) { share in Task { @MainActor in progress(share) } }
         }.value
         let blur = (try? files.data(prepared, .thumb)).flatMap(ChatMediaImaging.blur)
-        let name = ChatMediaLogic.sendName(nil, kind: prepared.kind == .video ? .video : .image, fileExtension: prepared.fileExtension)
+        let name = ChatMediaLogic.sendName(source.filename, kind: prepared.kind == .video ? .video : .image, fileExtension: prepared.fileExtension)
         return PreparedChatItem(prepared: prepared, blur: blur, filename: name, thumb: files.url(prepared, .thumb))
     }
     /// A tile removed before sending: its prepared files go.
@@ -173,6 +173,14 @@ extension AppModel {
                                   filename: item.filename, mime: item.mime, local: ["full": url.path])
             entry.waveform = item.waveform
             entry.size = item.data.count
+            entry.pages = item.pages
+            if let thumbnail = item.thumbnail {
+                let thumbURL = url.appendingPathExtension("preview.jpg")
+                if (try? thumbnail.write(to: thumbURL)) != nil {
+                    entry.local?["thumb"] = thumbURL.path
+                    entry.thumbnail = true
+                }
+            }
             return entry
         }
         let placeholders = (early.map { $0.map { ChatMediaLogic.item($0.prepared, files: files, blur: $0.blur, filename: $0.filename) } }
@@ -218,7 +226,7 @@ extension AppModel {
                     let id = UUID().uuidString
                     let prepared = try await Task.detached { try await PostComposerModel.process(source, id: id, files: files) { _ in } }.value
                     let blur = (try? files.data(prepared, .thumb)).flatMap(ChatMediaImaging.blur)
-                    let name = ChatMediaLogic.sendName(nil, kind: prepared.kind == .video ? .video : .image, fileExtension: prepared.fileExtension)
+                    let name = ChatMediaLogic.sendName(source.filename, kind: prepared.kind == .video ? .video : .image, fileExtension: prepared.fileExtension)
                     items.append((prepared, blur, name))
                 }
             } catch {
@@ -306,7 +314,7 @@ extension AppModel {
 
     private func removeTemporaryAttachments(_ media: [ChatMedia]) {
         for item in media where item.kind == .audio || item.kind == .file {
-            if let file = item.local?["full"] { try? FileManager.default.removeItem(atPath: file) }
+            for file in item.local?.values ?? [:].values { try? FileManager.default.removeItem(atPath: file) }
         }
     }
 
@@ -373,7 +381,7 @@ extension AppModel {
             if keeps {
                 if part != .full { ChatMediaCache.shared.data[key] = data }
                 await storeMediaPart(data, chat: chat.id, message: message.id, index: index, part: part,
-                                     kind: item.kind, at: message.sentAt ?? Date())
+                                     kind: item.kind, at: message.sentAt ?? Date(), thumbnail: item.thumbnail == true)
             }
             ChatMediaCache.shared.failed.remove(key)
             return data
@@ -427,8 +435,14 @@ extension AppModel {
             for (offset, item) in attachments.enumerated() {
                 let index = items.count + offset
                 let kind: ChatMedia.Kind = item.kind == .audio ? .audio : .file
-                if (try? store.write(item.data, chat: chatId, message: id, index: index, part: .full, kind: kind, at: now)) != nil {
+                do {
+                    if let thumbnail = item.thumbnail {
+                        try store.write(thumbnail, chat: chatId, message: id, index: index, part: .thumb, kind: kind, at: now)
+                    }
+                    try store.write(item.data, chat: chatId, message: id, index: index, part: .full, kind: kind, at: now)
                     complete.append(index)
+                } catch {
+                    continue
                 }
             }
             return complete

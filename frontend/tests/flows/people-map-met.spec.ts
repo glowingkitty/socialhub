@@ -23,6 +23,7 @@ test('where we met: handshake pin, tap shows place and date, View profile opens 
   await expect(legend.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-pressed', 'true');
   await expect(legend.getByRole('button', { name: 'Where we met' })).toHaveAttribute('aria-pressed', 'true');
 
+  await legend.getByRole('button', { name: 'Current city' }).click();
   const lena = map.getByRole('button', { name: 'Lena, where you met' });
   await expect(lena).toBeVisible();
   await expect(lena.locator('[data-badge="met"]')).toBeVisible();
@@ -49,6 +50,10 @@ test('legend: each kind toggles on its own and the choice is remembered on this 
   const legend = map.getByRole('group', { name: 'Map pins' });
   const met = legend.getByRole('button', { name: 'Where we met' });
   const home = legend.getByRole('button', { name: 'Home' });
+  const current = legend.getByRole('button', { name: 'Current city' });
+  await expect(map.locator('[data-badge="current"]').first()).toBeVisible();
+  await current.click();
+  await expect(map.locator('[data-badge="current"]')).toHaveCount(0);
 
   await met.click();
   await expect(met).toHaveAttribute('aria-pressed', 'false');
@@ -64,9 +69,11 @@ test('legend: each kind toggles on its own and the choice is remembered on this 
   await expect(home).toHaveAttribute('aria-pressed', 'false');
   await expect(map.getByRole('button', { name: 'Lena, where you met' })).toBeVisible();
   await expect(map.locator('[data-badge="home"]')).toHaveCount(0);
-  // The stored choice holds no place or person, only the two switches.
-  expect(await page.evaluate(() => localStorage.getItem('socialhub.peopleMapLayers'))).toBe('{"home":false,"met":true}');
+  // The stored choice holds no place or person, only the switches.
+  expect(await page.evaluate(() => localStorage.getItem('socialhub.peopleMapLayers'))).toBe('{"home":false,"met":true,"current":false}');
   await home.click();
+  await current.click();
+  await expect(map.locator('[data-badge="current"]').first()).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('socialhub.peopleMapLayers'))).toBeNull();
 });
 

@@ -81,7 +81,7 @@ export interface CoreContact {
   phone: string | null;
   email: string | null;
   notes: string | null;
-  relationship: "met" | "close_friend";
+  relationship: "met" | "close_friend" | "contact";
   photo: { object_id: string; size: number; mime: string } | null;
   accounts: CoreAccount[];
   home_cities: CorePlace[];
@@ -153,6 +153,7 @@ export interface ContactsBackend {
   setBackground(id: string, file?: Blob): Promise<void>;
   /** Create (no id) or update a contact. `draft.photo` is a new image to store. */
   save(draft: ContactDraft, id?: string): Promise<SavedContact>;
+  importLocal(draft: ContactDraft, id?: string): Promise<SavedContact>;
   remove(id: string): Promise<void>;
 }
 /** Posts: publishing from the composer (the feed itself is read from `demo.posts`). */
@@ -270,6 +271,8 @@ export interface ChatBackend {
    * without one (end-to-end encrypted owner records), keyed `messageId/index`. Accounts only.
    */
   voiceTranscripts?(chatId: string): Promise<Record<string, import("../types").VoiceTranscript>>;
+  /** Saves this account's rough browser transcript, end-to-end encrypted (docs/specs/voice-transcription.md "Web"). */
+  saveVoiceTranscript?(chatId: string, messageId: string, index: number, transcript: import("../types").VoiceTranscript): Promise<void>;
 }
 /** Auto-download per type and network (`true`: downloads by itself); the core's `default_settings`. */
 export type AutoDownloadType = "voice" | "photo" | "video" | "file";

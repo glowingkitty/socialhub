@@ -167,7 +167,7 @@ extension AppModel {
         var decisions: [String: Bool] = [:]
         var queue: [MediaSyncItem] = []
         for item in items where !mediaSync.skipped.contains(item.key) && !store.isRemoved(item.key) {
-            if store.isComplete(item.chat, item.message, item.index, kind: item.kind) {
+            if store.isComplete(item.chat, item.message, item.index, kind: item.kind, thumbnail: item.thumbnail) {
                 if !store.isAcked(item.key) { await acknowledge(item.chat, item.message, item.index) }
                 continue
             }
@@ -205,7 +205,7 @@ extension AppModel {
         guard let live = guest.live else { return false }
         let store = mediaStore
         let at = item.at ?? state.conversations.first { $0.id == item.chat }?.messages.first { $0.id == item.message }?.sentAt ?? Date()
-        for part in MediaSyncLogic.neededParts(item.kind) where !store.has(item.chat, item.message, item.index, part) {
+        for part in MediaSyncLogic.neededParts(item.kind, thumbnail: item.thumbnail) where !store.has(item.chat, item.message, item.index, part) {
             do {
                 let data = try await live.chatMedia(item.chat, message: item.message, index: item.index, part: part)
                 try await Task.detached(priority: .utility) {
@@ -226,14 +226,14 @@ extension AppModel {
 
     /// One size downloaded for the screen: kept, and acknowledged once the item is complete.
     func storeMediaPart(_ data: Data, chat: String, message: String, index: Int, part: ChatMediaLogic.Part,
-                        kind: ChatMedia.Kind, at: Date) async {
+                        kind: ChatMedia.Kind, at: Date, thumbnail: Bool = false) async {
         let store = mediaStore
         let written = (try? await Task.detached(priority: .utility) {
             try store.write(data, chat: chat, message: message, index: index, part: part, kind: kind, at: at)
         }.value) != nil
         guard written else { return }
         mediaSync.storeRevision += 1
-        if guest.live?.isSignedIn == true, store.isComplete(chat, message, index, kind: kind),
+        if guest.live?.isSignedIn == true, store.isComplete(chat, message, index, kind: kind, thumbnail: thumbnail),
            !store.isAcked(MediaSyncLogic.itemKey(chat: chat, message: message, index: index)) {
             await acknowledge(chat, message, index)
         }

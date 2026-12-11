@@ -32,8 +32,9 @@ import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
 import CallTranscript from "#lib/components/CallTranscript";
 
-import { callInChat, calls, startCall } from "#lib/calls/state";
+import { callInChat, callRunningIn, calls, joinCall, joinableCall, startCall } from "#lib/calls/state";
 import { callLockedReason } from "#lib/calls/met";
+import JoinCallButton from "#lib/components/JoinCallButton";
 import { CallHeaderControl } from "#lib/components/CallPill";
 import { scrollEdges } from "#lib/scrollEdges";
 import { sectionHref } from "#lib/navigation";
@@ -74,6 +75,7 @@ import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupA
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
+import { makeDocumentPreview } from "#lib/document-preview";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
 import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
@@ -295,7 +297,7 @@ export default function ChatsPage({
           pinned={!!conversation.pinned}
           muted={isMuted(conversation, now)}
           unanswered={isUnanswered(conversation)}
-          inCall={callInChat(conversation.id)}
+          inCall={callRunningIn(conversation.id)}
           onOpen={() => select(conversation.id)}
         ></ChatListItem>
         {conversation.reminder ? (
@@ -464,6 +466,11 @@ export default function ChatsPage({
     try {
       // The composer prepared them already (thumbnails while you type); else prepare now.
       const visual = !media.length ? [] : prepared?.length === media.length ? prepared : await prepareChatMedia(media);
+      for (const item of fileItems) {
+        if (item.kind === "audio") continue;
+        const result = await makeDocumentPreview(item.file, item.filename, item.mime).catch(() => undefined);
+        if (result) Object.assign(item, result);
+      }
       items = [...visual, ...fileItems];
     } catch (error) {
       if (!chat.messages.some(({ id }) => id === pending.id)) return;
@@ -475,7 +482,14 @@ export default function ChatsPage({
     if (!chat.messages.some(({ id }) => id === pending.id)) return;
     if (!remoteChats) {
       // The demo: kept in this browser.
-      const stored = await storeDemoChatMedia(items);
+      let stored: Awaited<ReturnType<typeof storeDemoChatMedia>>;
+      try {
+        stored = await storeDemoChatMedia(items);
+      } catch {
+        removePending(chat, pending);
+        notify("The attachments couldn’t be saved in this browser. Free some space and try again.");
+        throw new Error("storage_failed");
+      }
       if (!chat.messages.some(({ id }) => id === pending.id)) {
         await Promise.all(stored.flatMap((item) => Object.values(item.stored ?? {}).filter((id): id is string => !!id)).map(deletePhoto));
         return;
@@ -486,8 +500,9 @@ export default function ChatsPage({
       saveDemo();
       return;
     }
-    if (!ready) releasePendingURLs(pending);
-    const local = ready ? pending.media ?? [] : localChatMedia(items);
+    const reuse = ready && !fileItems.some((item) => item.thumbnail);
+    if (!reuse) releasePendingURLs(pending);
+    const local = reuse ? pending.media ?? [] : localChatMedia(items);
     chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: local, upload: { phase: "uploading", done: 0, total: 0 } } : m));
     sendingMedia.set(pending.id, { chatId: chat.id, text: caption, items, media: local, submitted: false, controller: new AbortController(), expiry, replyTo });
     void upload(pending.id);
@@ -1168,13 +1183,17 @@ export default function ChatsPage({
                     <CallIcon name="more" size={22} />
                   </button>
                 )}
-                {!isGroup(selected) && !isRequestChat(selected) && !isBlocked(selected.personIds[0]) ? (
+                {/* Group chats call the whole group (mesh, up to 6; docs/specs/calls.md "Group calls"). */}
+                {!isRequestChat(selected) && (isGroup(selected) ? !selected.group?.pending : !isBlocked(selected.personIds[0])) ? (
                   calls.minimized && callInChat(selected.id) ? (
                     <CallHeaderControl call={calls.current!} />
+                  ) : isGroup(selected) && joinableCall(selected.id) ? (
+                    <JoinCallButton call={joinableCall(selected.id)!} title={selected.title}
+                      onJoin={(media) => void joinCall(selected!.id, media)} />
                   ) : (
                     <ChatCallButton name={selected.title}
                       disabled={!!calls.current && calls.current.phase !== "ended"}
-                      lockedReason={callLockedReason(selected)}
+                      lockedReason={isGroup(selected) ? undefined : callLockedReason(selected)}
                       onCall={(media) => void startCall(selected!.id, media)} />
                   )
                 ) : null}
@@ -1272,7 +1291,7 @@ export default function ChatsPage({
                     const person = hasAuthor ? personById(message.authorId) : undefined;
                     const author = person?.id === message.authorId ? person : undefined;
                     return message.call ? (
-                    <CallLine key={message.id} message={message} />
+                    <CallLine key={message.id} message={message} by={author?.name} />
                   ) : message.system ? (
                     <p key={message.id} className="sc-chatspage system-line" data-system={message.system.type}>
                       {systemText(message.system, message.authorId)}

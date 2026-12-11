@@ -211,6 +211,7 @@ extension LiveSession: ProfileImageBackend {
         signupPhotoStep = nil
         signupBackgroundStep = false
         signupInterestsStep = false
+        signupPeopleStep = false
         forgetBackgrounds()
         verification = nil
     }

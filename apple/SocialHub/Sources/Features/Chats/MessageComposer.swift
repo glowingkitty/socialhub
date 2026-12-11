@@ -42,6 +42,8 @@ struct MessageComposer: View {
     /// A tile removed before sending.
     var discardMedia: ((PreparedChatItem) -> Void)? = nil
     var onSendEditedMedia: ((String, [PostAttachSource], [PreparedChatItem], [ChatFileUpload], ChatMediaPolicy?) -> Void)? = nil
+    @State private var sketch = false
+    @State private var sketched: PostAttachSource?
     @State private var fullScreenMedia: ChatMediaComposerRequest?
     /// The camera (web ChatCamera): iPhone and iPad open the system camera, the Mac an in-app one.
     @State private var cameraRequest: ChatCameraRequest?
@@ -164,7 +166,17 @@ struct MessageComposer: View {
                     }
                     choice("File", id: "attach-other-file") {
                         // UI tests: a small PDF and a script (the system file picker can't be driven).
-                        if ProcessInfo.processInfo.arguments.contains("-SHTestChatFile") {
+                        if ProcessInfo.processInfo.arguments.contains("-SHTestDocumentAttachments") {
+                            attachChoices = false
+                            Task { @MainActor in
+                                for item in DocumentAttachmentFixtures.files {
+                                    fileItems.append(await DocumentAttachment.prepare(item))
+                                }
+                                if let raster = try? await DocumentAttachment.rasterSVG(DocumentAttachmentFixtures.svg) {
+                                    add([.rasterSVG(raster, filename: "Workshop sign.svg")])
+                                }
+                            }
+                        } else if ProcessInfo.processInfo.arguments.contains("-SHTestChatFile") {
                             fileItems += [ChatFileUpload(kind: .file, data: Data("%PDF-1.4\n%%EOF".utf8), filename: "Plan.pdf", mime: "application/pdf"),
                                           ChatFileUpload(kind: .file, data: Data("#!/bin/sh\necho hi\n".utf8), filename: "setup.sh", mime: "text/x-sh")]
                             attachChoices = false
@@ -208,6 +220,18 @@ struct MessageComposer: View {
             }
             HStack(alignment: .bottom, spacing: 7.2) {
                 attachButton
+                if onSendMedia != nil {
+                    Button { focused = false; panelOpen = false; sketch = true } label: {
+                        Image(systemName: "pencil").font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(theme.accent)
+                            .frame(width: 40, height: 44)
+                            .background(Ellipse().fill(theme.surfaceStrong))
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(attachLockedReason != nil || mediaItems.count + fileItems.count >= ChatMediaLogic.maxItems)
+                    .accessibilityLabel("Add a sketch")
+                    .accessibilityIdentifier("chat-add-sketch")
+                }
                 // While held, the field row stays (the microphone keeps its gesture) and shows
                 // the hold strip; once locked or stopped, the recording strip takes its place.
                 if (live != nil && !holding) || voice != nil { voiceStrip } else { inputWrap }
@@ -260,6 +284,16 @@ struct MessageComposer: View {
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
             attachChoices = false
             guard case .success(let url) = result else { return }
+            if onSendMedia != nil, url.pathExtension.lowercased() == "svg" {
+                Task { @MainActor in
+                    do {
+                        add([.rasterSVG(try await DocumentAttachment.rasterSVG(at: url), filename: url.lastPathComponent)])
+                    } catch {
+                        fileError = SVGAttachment.Failure.unreadable.errorDescription
+                    }
+                }
+                return
+            }
             // A photo or video file goes the media way (prepared on this device, with thumbnails).
             let type = UTType(filenameExtension: url.pathExtension)
             // Accounts: any other file goes as a chat file (encrypted chunks, up to 100 MB).
@@ -278,8 +312,14 @@ struct MessageComposer: View {
                             return
                         }
                         let clean = ChatFilesLogic.cleanName(name)
-                        fileItems.append(ChatFileUpload(kind: .file, data: data, filename: clean,
-                                                        mime: type?.preferredMIMEType ?? ChatFilesLogic.mime(clean)))
+                        let item = ChatFileUpload(kind: .file, data: data, filename: clean,
+                                                  mime: type?.preferredMIMEType ?? ChatFilesLogic.mime(clean))
+                        let prepared = await DocumentAttachment.prepare(item)
+                        guard mediaItems.count + fileItems.count < ChatMediaLogic.maxItems else {
+                            fileTooMany = true
+                            return
+                        }
+                        fileItems.append(prepared)
                     } catch {
                         fileError = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read."
                     }
@@ -312,6 +352,17 @@ struct MessageComposer: View {
             ChatCameraView(onPhoto: { data in add([.photo(data)]) },
                            onVideo: { url in add([.videoFile(url)]) },
                            onClose: { cameraRequest = nil })
+        }
+        .coverPresentation(isPresented: $sketch, onDismiss: {
+            if let sketched {
+                self.sketched = nil
+                add([sketched])
+            }
+        }) {
+            SketchEditorView(onCancel: { sketch = false }) { image, vectors in
+                sketched = .drawnPhoto(image, vectors, filename: "Sketch.png")
+                sketch = false
+            }
         }
         .coverPresentation(item: $fullScreenMedia) { request in
             ChatMediaComposer(chatName: voiceChat?.title ?? "chat", sources: request.sources, caption: draft,

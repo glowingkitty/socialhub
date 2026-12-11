@@ -18,10 +18,11 @@ struct PressableStyle: ButtonStyle {
     var shadow = true
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
-            .shadow(color: shadow ? theme.buttonShadow.opacity(configuration.isPressed ? 1.1 : 1) : .clear,
-                    radius: configuration.isPressed ? 0.5 : 1, x: 0, y: configuration.isPressed ? 1 : 2)
+        let elevation = configuration.isPressed ? DesignTokens.buttonShadowPressed : DesignTokens.buttonShadow
+        return configuration.label
+            .scaleEffect(configuration.isPressed && !reduced ? DesignTokens.scalePressed : 1)
+            .shadow(color: shadow ? theme.ink.opacity(elevation.opacity) : .clear,
+                    radius: elevation.blur / 2, x: elevation.x, y: elevation.y)
             .animation(reduced ? nil : Motion.press, value: configuration.isPressed)
             .contentShape(Rectangle())
     }
@@ -43,7 +44,7 @@ struct UtilityCircle<Content: View>: View {
             .foregroundStyle(selected ? theme.inverse : theme.accent)
             .frame(width: size, height: size)
             .background(Circle().fill(selected ? theme.accent : theme.surfaceStrong))
-            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+            .shadow(color: theme.shadow, radius: DesignTokens.shadow.blur / 2, x: DesignTokens.shadow.x, y: DesignTokens.shadow.y)
     }
 }
 
@@ -53,13 +54,14 @@ struct PrimaryPill: View {
     let title: String
     var icon: ShIcon?
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DesignTokens.space8) {
             if let icon { IconView(icon, size: 20) }
-            Text(title).font(.lexend(16, .bold))
+            Text(title).font(.lexend(DesignTokens.buttonLabelSize, LexendWeight(cssWeight: DesignTokens.buttonLabelWeight)))
         }
         .foregroundStyle(theme.inverse)
-        .padding(.horizontal, 19)
-        .frame(minHeight: 44)
+        .padding(.horizontal, DesignTokens.buttonPaddingInline)
+        .padding(.vertical, DesignTokens.buttonPaddingBlock)
+        .frame(minHeight: DesignTokens.touchTarget)
         .background(Capsule().fill(theme.accent))
     }
 }

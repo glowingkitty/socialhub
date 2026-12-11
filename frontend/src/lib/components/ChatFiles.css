@@ -124,6 +124,40 @@
   font-size: 0.62rem;
   color: var(--muted);
 }
+/* Rough browser transcripts (docs/specs/voice-transcription.md "Web"): quiet, like the note. */
+.cf-transcribe-here[data-component="ChatFiles"],
+.cf-rough-busy[data-component="ChatFiles"] {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.cf-transcribe-here[data-component="ChatFiles"] > button {
+  padding: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.cf-transcribe-here[data-component="ChatFiles"] > small {
+  font-size: 0.62rem;
+}
+.cf-rough-busy[data-component="ChatFiles"] > progress {
+  width: 4rem;
+  height: 0.3rem;
+  accent-color: var(--accent);
+}
+.cf-transcript[data-component="ChatFiles"] > .cf-rough {
+  font-size: 0.62rem;
+  color: var(--muted);
+  font-style: italic;
+}
 .cf-spinner[data-component="ChatFiles"] {
   width: 1rem;
   height: 1rem;
@@ -150,6 +184,17 @@
   text-align: left;
   color: inherit;
 }
+button.cf-file-main[data-component="ChatFiles"] {
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  box-shadow: var(--shadow);
+  transition: background-color 0.15s ease-out, transform 0.15s ease-out;
+}
+button.cf-file-main[data-component="ChatFiles"]:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+button.cf-file-main[data-component="ChatFiles"]:active { transform: scale(0.99); }
 .cf-icon[data-component="ChatFiles"] {
   position: relative;
   flex: 0 0 auto;
@@ -253,4 +298,13 @@ dialog.cf-risky[data-component="ChatFiles"] p {
   font-size: 0.6875rem;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+.cf-document-thumb {
+  flex: 0 0 auto;
+  width: 3.25rem;
+  height: 3.75rem;
+  border-radius: 0.3rem;
+  background: #fff;
+  object-fit: contain;
 }

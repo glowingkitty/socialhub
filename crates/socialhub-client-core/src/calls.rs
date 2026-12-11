@@ -38,6 +38,12 @@ pub const SIGNAL_KINDS: &[&str] = &[
     "media",
     "restart",
     "transcribe",
+    // Group calls (mesh): a device announces itself (`join`) and goes (`leave`); a device already
+    // in the call answers a `join` with an `offer` or, when the newcomer is the one to offer
+    // (the smaller participant id offers), with `hello`.
+    "join",
+    "hello",
+    "leave",
 ];
 /// The states a `transcribe` signal carries (docs/specs/voice-transcription.md "D. Calls"):
 /// someone asks (`request`), the others `allow` or `decline`, the transcribing device says it
@@ -188,16 +194,23 @@ fn signal_context(chat: &str, call: &str, epoch: &str) -> Value {
 /// A call's line in the history (the encrypted message's `text`, also what older apps show):
 /// "Voice call started", "Voice call · 4 min 12 s", "Missed video call", "Declined voice call", …
 pub fn call_line(media: &str, outcome: &str, seconds: u64) -> String {
-    let kind = if media == "video" {
-        "video call"
-    } else {
-        "voice call"
+    line(media, outcome, seconds, false)
+}
+/// A group call's line: "Group voice call started", "Group video call · 12 min", "Missed group
+/// voice call".
+pub fn group_call_line(media: &str, outcome: &str, seconds: u64) -> String {
+    line(media, outcome, seconds, true)
+}
+fn line(media: &str, outcome: &str, seconds: u64, group: bool) -> String {
+    let video = media == "video";
+    let kind = match (group, video) {
+        (true, true) => "group video call",
+        (true, false) => "group voice call",
+        (false, true) => "video call",
+        (false, false) => "voice call",
     };
-    let title = if media == "video" {
-        "Video call"
-    } else {
-        "Voice call"
-    };
+    let mut title = kind.to_owned();
+    title[..1].make_ascii_uppercase();
     match outcome {
         "started" => format!("{title} started"),
         "completed" => format!("{title} · {}", call_duration(seconds)),
@@ -239,7 +252,12 @@ impl<T: Transport> Client<T> {
         {
             return Ok(key);
         }
-        ensure!(self.hybrid_call_chat(chat)?, "call_needs_update");
+        // One-to-one calls need the hybrid suite; a group call also runs in a classical group
+        // (Marco, 6 Dec 2026), and then says "End-to-end encrypted" instead of "Post-quantum".
+        ensure!(
+            self.hybrid_call_chat(chat)? || self.group_call_chat(chat)?,
+            "call_needs_update"
+        );
         let key = self.archive_key(chat, epoch)?;
         if let Ok(mut keys) = ARCHIVE_KEYS.lock() {
             if keys.len() > 64 {
@@ -259,6 +277,10 @@ impl<T: Transport> Client<T> {
         }
         Ok(self.get(&format!("/chats/{chat}"))?["adapter"] == "openmls-pq")
     }
+    /// Whether a chat is a group (its calls are group calls), from the server's chat record.
+    fn group_call_chat(&mut self, chat: &str) -> Result<bool> {
+        Ok(self.get(&format!("/chats/{chat}"))?["kind"] == "group")
+    }
     fn signal_key(&mut self, chat: &str, call: &str, epoch: &str) -> Result<Value> {
         let key = self.call_archive_key(chat, epoch)?;
         Ok(crypto(
@@ -272,6 +294,9 @@ impl<T: Transport> Client<T> {
     /// The server checks who may call whom and rings the other person's devices.
     pub fn call_start(&mut self, chat_id: &str, media: &str) -> Result<Value> {
         ensure!(matches!(media, "audio" | "video"), "invalid_media");
+        if self.group_call_chat(chat_id)? {
+            return self.group_call_start(chat_id, media);
+        }
         self.hybrid_for_call(chat_id)?;
         let info = self.get(&format!("/chats/{chat_id}"))?;
         let epoch = text(&info["epoch_id"])?.to_owned();
@@ -290,6 +315,48 @@ impl<T: Transport> Client<T> {
         started["media"] = json!(media);
         Ok(started)
     }
+    /// Start a group call (docs/specs/calls.md "Group calls"): every member may; the server rings
+    /// the others and returns the call as members see it (`participants`, `direct`, seats,
+    /// `transport`) with relay credentials. A group that can move to the hybrid suite does so
+    /// first; one that can't yet still calls, labelled "End-to-end encrypted".
+    fn group_call_start(&mut self, chat_id: &str, media: &str) -> Result<Value> {
+        let _ = self.hybrid_for_call(chat_id);
+        let info = self.get(&format!("/chats/{chat_id}"))?;
+        let epoch = text(&info["epoch_id"])?.to_owned();
+        self.call_archive_key(chat_id, &epoch)?;
+        let id = uid();
+        let participant = self.call_participant();
+        let previews = self.call_previews(chat_id);
+        let mut started = self.post_json(
+            "/calls",
+            json!({"id":id,"conversation_id":chat_id,"media":media,"previews":previews,"epoch_id":epoch,"participant":participant}),
+        )?;
+        started["participant"] = json!(participant);
+        started["post_quantum"] = json!(self.hybrid_call_chat(chat_id)?);
+        Ok(started)
+    }
+
+    /// Join a running group call with this device's participant id, or check in (every few
+    /// seconds while in it) and change whether this device sends video. Errors: `call_full`,
+    /// `video_full` (then audio only may still fit), `call_ended`.
+    pub fn call_join(&mut self, call_id: &str, participant: &str, media: &str) -> Result<Value> {
+        ensure!(matches!(media, "audio" | "video"), "invalid_media");
+        let mut joined = self.post_json(
+            &format!("/calls/{call_id}/join"),
+            json!({"participant":participant,"media":media}),
+        )?;
+        let chat = text(&joined["conversation_id"])?.to_owned();
+        let epoch = text(&joined["epoch_id"])?.to_owned();
+        self.call_archive_key(&chat, &epoch)?;
+        joined["post_quantum"] = json!(self.hybrid_call_chat(&chat)?);
+        Ok(joined)
+    }
+
+    /// Leave a group call: `{ended, answered, seconds, reason}` (`ended` for the last one out).
+    pub fn call_leave(&mut self, call_id: &str) -> Result<Value> {
+        self.post_json(&format!("/calls/{call_id}/leave"), json!({}))
+    }
+
     /// Make sure the chat runs on the hybrid suite before a call: a classical chat this device
     /// owns, whose members all have hybrid key packages, is re-established on it now (the same
     /// one-way step as a recovery; earlier messages stay readable). Anything else can't call yet.
@@ -339,12 +406,14 @@ impl<T: Transport> Client<T> {
             request["fingerprints"] = json!(f);
         }
         let mut keys = crypto(request, "call_keys")?;
+        let post_quantum = self.hybrid_call_chat(chat_id)?;
         if let Some(map) = keys.as_object_mut() {
             map.remove("signal_key");
-            // `call_archive_key` only hands out keys of chats on the hybrid suite (a cached key
-            // passed the same check), and the frame keys are AES-256-GCM: the call screen says
-            // "This call is post-quantum end-to-end encrypted." from this, not from a fixed string.
-            map.insert("post_quantum".into(), json!(true));
+            // Keys of a chat on the hybrid suite, with AES-256-GCM frame keys: the call screen
+            // says "This call is post-quantum end-to-end encrypted." from this, not from a fixed
+            // string. A group call in a classical group (allowed for groups) says
+            // "end-to-end encrypted" instead.
+            map.insert("post_quantum".into(), json!(post_quantum));
         }
         Ok(keys)
     }
@@ -357,6 +426,19 @@ impl<T: Transport> Client<T> {
         call_id: &str,
         epoch_id: &str,
         signal: &Value,
+    ) -> Result<Value> {
+        self.call_signal_to(chat_id, call_id, epoch_id, signal, None)
+    }
+    /// The same, delivered only to one account (`to_account`): a group call's offers, answers
+    /// and candidates for one device. Still sealed with the call's key; the server learns only
+    /// which member it goes to, which it knows from the call anyway.
+    pub fn call_signal_to(
+        &mut self,
+        chat_id: &str,
+        call_id: &str,
+        epoch_id: &str,
+        signal: &Value,
+        to_account: Option<&str>,
     ) -> Result<Value> {
         ensure!(signal_ok(signal), "invalid_signal");
         let message = purpose(
@@ -372,10 +454,11 @@ impl<T: Transport> Client<T> {
         let envelope = encoded(canonical(
             &json!({"v":1,"epoch_id":epoch_id,"sealed":sealed}),
         )?);
-        self.post_json(
-            &format!("/calls/{call_id}/signals"),
-            json!({"envelope":envelope}),
-        )
+        let mut body = json!({"envelope":envelope});
+        if let Some(to) = to_account {
+            body["to"] = json!(to);
+        }
+        self.post_json(&format!("/calls/{call_id}/signals"), body)
     }
 
     /// Open one envelope from `GET /calls/signals`: checks the seal, the sender's signature and
@@ -483,10 +566,14 @@ impl<T: Transport> Client<T> {
             "invalid_reason"
         );
         ensure!(matches!(media, "audio" | "video"), "invalid_media");
-        let body = json!({
-            "text": call_line(media, outcome, seconds),
+        let group = self.group_call_chat(chat_id)?;
+        let mut body = json!({
+            "text": if group { group_call_line(media, outcome, seconds) } else { call_line(media, outcome, seconds) },
             "call": {"id": call_id, "media": media, "outcome": outcome, "seconds": seconds, "caller": self.account["id"]},
         });
+        if group {
+            body["call"]["group"] = json!(true);
+        }
         self.send_chat_body(chat_id, body)
     }
 
@@ -554,6 +641,22 @@ mod tests {
         assert_eq!(call_line("audio", "missed", 0), "Missed voice call");
         assert_eq!(call_line("video", "declined", 0), "Declined video call");
         assert_eq!(call_line("audio", "cancelled", 0), "Voice call cancelled");
+        assert_eq!(
+            group_call_line("audio", "started", 0),
+            "Group voice call started"
+        );
+        assert_eq!(
+            group_call_line("video", "completed", 720),
+            "Group video call · 12 min"
+        );
+        assert_eq!(
+            group_call_line("audio", "missed", 0),
+            "Missed group voice call"
+        );
+        assert_eq!(
+            group_call_line("video", "cancelled", 0),
+            "Group video call cancelled"
+        );
     }
 
     #[test]

@@ -20,7 +20,7 @@ final class SignalImportUITests: SocialHubUITestCase {
         juniper.tap()
         app.buttons["signal-save"].tap()
         waitFor(app.staticTexts["1 contact added."])
-        app.buttons["Close"].tap()
+        app.buttons["Done"].tap()
         open.tap()
         app.buttons["Signal"].tap()
         app.buttons["signal-sample"].tap()
@@ -28,6 +28,40 @@ final class SignalImportUITests: SocialHubUITestCase {
         XCTAssertFalse(juniper.isEnabled)
         XCTAssertTrue(juniper.label.contains("Already added"))
         XCTAssertFalse(app.buttons["signal-save"].isEnabled)
+    }
+
+    func testPeopleEntryAndDeviceContactsReview() {
+        let app = launch(extra: ["-SHDeviceContactsFixture"])
+        let entry = app.buttons["people-contact-import"]
+        waitFor(entry)
+        entry.tap()
+        waitFor(app.staticTexts["Add your people"])
+        snapshot(app, "\(device)-light-contact-import-people")
+        app.buttons["Contacts"].tap()
+        app.buttons["Read contacts"].tap()
+        waitFor(app.staticTexts["2 contacts found"])
+        snapshot(app, "\(device)-light-device-contacts-review")
+        app.buttons["signal-contact-fixture-juniper"].tap()
+        app.buttons["signal-save"].tap()
+        waitFor(app.staticTexts["1 contact imported."])
+        app.buttons["Done"].tap()
+        waitFor(entry)
+        entry.tap()
+        app.buttons["Contacts"].tap()
+        app.buttons["Read contacts"].tap()
+        let juniper = app.buttons["signal-contact-fixture-juniper"]
+        waitFor(juniper)
+        XCTAssertFalse(juniper.isEnabled)
+    }
+
+    func testScreenshotSourceOpensFromTheSamePicker() {
+        let app = launch()
+        app.buttons["people-contact-import"].tap()
+        app.buttons["Profile screenshot"].tap()
+        waitFor(app.buttons["Choose screenshot"])
+        snapshot(app, "\(device)-light-profile-screenshot-import")
+        app.buttons["Change source"].tap()
+        waitFor(app.staticTexts["Add your people"])
     }
 
     func testSettingsEntryAndSignalImportScreenshots() {
@@ -63,7 +97,7 @@ final class SignalImportUITests: SocialHubUITestCase {
             app.buttons["signal-select-all"].tap()
             app.buttons["signal-save"].tap()
             waitFor(app.staticTexts["3 contacts added."])
-            app.buttons["Close"].tap()
+            app.buttons["Done"].tap()
             app.buttons["Close add contact"].tap()
             app.buttons["open-menu"].tap()
             tapMenuItem(app, "Contact data recovery")

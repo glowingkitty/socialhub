@@ -3,8 +3,22 @@
 Status: phase 2 (one-to-one video) and screen sharing were built on 30 Nov 2026 (Marco expanded
 the scope after voice worked); see [docs/specs/calls.md](../specs/calls.md). The phase 2 section
 below is kept as the record of the plan; the spec describes what was built (camera and screen as
-two fixed transceivers switched with `replaceTrack`, so no renegotiation). Group calls (phase 3)
-stay postponed until the 6 December 2026 reminder; LiveKit is not set up.
+two fixed transceivers switched with `replaceTrack`, so no renegotiation). **Group calls (phase 3)
+were built on 6–7 Dec 2026 as a peer-to-peer mesh** (Marco: no media server; 3 with video, 6 in a
+call; every member may join), not with LiveKit; see docs/specs/calls.md "Group calls" and
+"Server-routed mode" (the SFU switch point, evaluated on 14 Dec 2026). The phase 3 section below
+is the earlier SFU plan, kept for that evaluation.
+
+Open after the mesh (7 Dec 2026):
+- **Hardware video encoding.** The frame format's clear header is defined for VP8 only, and VP8
+  encodes in software on iPhone, iPad and Mac (VideoToolbox has H.264 and HEVC). Hardware
+  encoding needs an H.264 mode of the frame format: the clear part must keep the NAL unit headers
+  (and the first bytes of each slice) so the packetiser and the receiver's depacketiser still
+  work, which the web frame worker, Apple's `RTCFrameCryptor` (it has an H.264 path that keeps NAL
+  headers) and the Rust reference must agree on. Worth doing before raising the video seats.
+- **Screen sharing and call transcription in group calls.**
+- **Re-keying mid-call** when the group's epoch changes (members added during a call join the
+  next call).
 
 Still open from phase 2: **iPhone and iPad screen sharing** needs a ReplayKit Broadcast Upload
 Extension (a second target in `apple/project.yml`, `RPBroadcastSampleHandler` that writes frames

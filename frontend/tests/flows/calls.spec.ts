@@ -240,14 +240,12 @@ test('call bubbles are chronological and align by call direction', async ({ page
   await expect(log(page).getByRole('button', { name: /call/i })).toHaveCount(0);
 });
 
-test('no call buttons in group chats; the relay setting is remembered', async ({ page }) => {
+test('group chats have a group call button (Marco, 6 Dec 2026); the relay setting is remembered', async ({ page }) => {
+  // Group calls themselves: tests/flows/group-calls.spec.ts.
   await page.goto('/#chats');
-  const group = page.getByRole('button', { name: /^Open conversation with .*, group/ }).first();
-  if (await group.count()) {
-    await group.click();
-    await log(page).waitFor();
-    await expect(page.getByRole('button', { name: /^Call / })).toHaveCount(0);
-  }
+  await page.getByRole('button', { name: /^Open conversation with Friday Makers, group/ }).click();
+  await log(page).waitFor();
+  await expect(page.getByRole('button', { name: 'Call Friday Makers' })).toBeVisible();
   await page.goto('/#people');
   await openSettings(page, 'Privacy and security');
   const relay = page.getByRole('switch', { name: 'Always relay calls to hide my IP address' });

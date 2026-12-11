@@ -1,7 +1,7 @@
 .post-card[data-component="PostCard"] {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 23px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
   width: 100%;
@@ -24,7 +24,7 @@ header[data-component="PostCard"] {
   gap: 2px;
 }
 .author[data-component="PostCard"] strong[data-component="PostCard"] {
-  font-size: 1rem;
+  font-size: var(--font-body);
 }
 .author[data-component="PostCard"] small[data-component="PostCard"] {
   font-size: 0.875rem;
@@ -37,9 +37,9 @@ header[data-component="PostCard"] {
 }
 .post-text[data-component="PostCard"] {
   padding: 7px 19px 14px;
-  font-size: 1rem;
+  font-size: var(--font-body);
   line-height: 1.25;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
@@ -223,7 +223,7 @@ footer[data-component="PostCard"] {
   .play-symbol[data-component="PostCard"] {
     width: 38px;
     height: 38px;
-    font-size: 1rem;
+    font-size: var(--font-body);
   }
 }
 .post-location[data-component="PostCard"] {

@@ -46,11 +46,39 @@ test('the transcript shows its first two lines; Show more opens all of it', asyn
   expect(await transcript.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(line * 2.5);
 });
 
-test('a short transcript needs no Show more; without one the web says to open the app', async ({ page }) => {
+test('a short transcript needs no Show more', async ({ page }) => {
   await preview(page, 'ChatFiles');
   await expect(page.getByLabel('Transcript')).toHaveText('Bin gleich da, bring die Lampe mit!');
   await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+  await expect(page.getByText('Rough transcript')).toHaveCount(0);
+});
+
+// Marco, 7 Dec 2026 (docs/specs/voice-transcription.md "Web"): without a transcript the web can
+// make a rough one in the browser (Whistle, lazily loaded). Test builds have no WASM: a stand-in
+// answers (window.__socialhubRoughTranscript, VITE_SOCIALHUB_TEST only).
+test('without a transcript, Transcribe here makes a rough one in this browser', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__socialhubRoughTranscript = async (language?: string) => {
+      (window as any).__roughLanguage = language;
+      return { text: 'Bin gleich da, bring die Lampe mit.', language: 'de' };
+    };
+  });
   await preview(page, 'ChatFiles', 'untranscribed');
-  await expect(page.getByText('Open the app to transcribe')).toBeVisible();
+  await expect(page.getByText('Rough, made in this browser', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Transcribe here' }).click();
+  await expect(page.getByLabel('Transcript')).toHaveText('Bin gleich da, bring die Lampe mit.');
+  await expect(page.getByLabel('Transcript')).toHaveAttribute('lang', 'de');
+  await expect(page.getByText('Rough transcript')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Transcribe here' })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__roughLanguage)).toBeTruthy();
+});
+
+test('a build without the transcriber says to open the app; a rough transcript is marked', async ({ page }) => {
+  await preview(page, 'ChatFiles', 'untranscribed');
+  await page.getByRole('button', { name: 'Transcribe here' }).click();
+  await expect(page.getByText('Open the app to transcribe')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel('Transcript')).toHaveCount(0);
+  await preview(page, 'ChatFiles', 'rough');
+  await expect(page.getByLabel('Transcript')).toHaveText('Bin gleich da, bring die Lampe mit.');
+  await expect(page.getByText('Rough transcript')).toBeVisible();
 });

@@ -111,7 +111,10 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
         emit();
       }
       if (entry.cancelled) return drop(entry);
-      if (!entry.attached && plain(item)) entry.attached = true;
+      if (!entry.attached && plain(item)) {
+        if (item.thumbnail) await core("media_preview", { handle: entry.handle }, await item.thumbnail.arrayBuffer());
+        entry.attached = true;
+      }
       if (!entry.attached && !plain(item)) {
         const handle = entry.handle;
         await core("media_preview", { handle }, await item.thumbnail.arrayBuffer());

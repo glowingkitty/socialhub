@@ -88,6 +88,7 @@ run_suite() {
       step "wasm32 check"
       cargo check --locked -p socialhub-client-core --no-default-features --target wasm32-unknown-unknown
       cargo clippy --locked -p socialhub-web-core --target wasm32-unknown-unknown -- -D warnings
+      cargo clippy --locked -p socialhub-whistle --target wasm32-unknown-unknown -- -D warnings
       step "node --check"; node --check web/client.js && node --check web/app.js && node --check tests/browser-parity.mjs ;;
     rust-test)
       rust_toolchain; wasm_bindgen
@@ -109,6 +110,7 @@ run_suite() {
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
       scripts/build-signal-import.sh
       step "face-match WASM (profile verification)"; scripts/build-face.sh
+      step "Whistle WASM (rough browser transcripts)"; scripts/build-whistle.sh
       browsers chromium firefox webkit
       step "Caddy (loopback in E2B)"
       if ! command -v caddy >/dev/null; then
@@ -118,7 +120,7 @@ run_suite() {
       fi
       step "real-backend test build"
       (cd frontend && VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_SYNC_MS=1000 \
-        VITE_SOCIALHUB_API_URL=http://localhost:5188/api sh -c 'corepack pnpm check && node scripts/fetch-face-models.mjs --real && corepack pnpm exec vite build --outDir build-real')
+        VITE_SOCIALHUB_API_URL=http://localhost:5188/api sh -c 'corepack pnpm check && node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs && corepack pnpm exec vite build --outDir build-real')
       step "server and maintenance worker"
       source scripts/e2b/web-stack.sh
       start_web_stack
@@ -200,6 +202,16 @@ run_suite() {
       # has a stub when its WASM is missing.
       rust_toolchain; wasm_bindgen
       step "Signal-import WASM"; scripts/build-signal-import.sh
+      if [[ " $* " == *"proof-steps/whistle.mjs"* ]]; then
+        # The real transcriber for its proof: WASM, pinned model, and a synthetic speech clip
+        # from whistle-rust's test data (fetched for this run, never committed).
+        step "Whistle WASM, model and speech clip"
+        scripts/build-whistle.sh
+        (cd frontend && node scripts/fetch-whistle-model.mjs)
+        export SOCIALHUB_PROOF_SPEECH=/tmp/proof-speech.wav
+        curl -fsSL -o "$SOCIALHUB_PROOF_SPEECH" \
+          https://raw.githubusercontent.com/larsbrubaker/whistle-rust/8ade7ab7920183dfa145bf7f04d9685ab6c839d8/test-data/clips/en_samantha.wav
+      fi
       browsers chromium webkit
       step "ffmpeg"
       command -v ffmpeg >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null

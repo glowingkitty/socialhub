@@ -5,7 +5,7 @@ function Picker({ kind }: { kind: ProfileImageKind }) {
   const picker = useProfileImagePicker(kind);
   return (
     <ProfileImagePicker kind={kind} state={picker.state} onChoose={(file) => void picker.choose(file)}
-      onSave={(point) => void picker.save(point)} onRemove={() => void picker.remove()}
+      onSave={(point, strokes) => void picker.save(point, strokes)} onRemove={() => void picker.remove()}
       onReposition={() => void picker.reposition()} onCancel={picker.reset} />
   );
 }

@@ -270,16 +270,19 @@ final class InterestsUITests: SocialHubUITestCase {
         waitFor(step)
         XCTAssertEqual(any(app, "profile-interests-progress").label, "Optional")
         XCTAssertEqual(any(app, "profile-interests-title").label, "What are you into?")
-        XCTAssertEqual(app.buttons["profile-interests-skip"].label, "Skip and finish")
+        XCTAssertEqual(app.buttons["profile-interests-skip"].label, "Skip for now")
         search(app, "jogging")
         let running = app.buttons["interest-option-running"]
         waitFor(running)
         XCTAssertEqual(running.label, "Running matches “jogging”")
         running.tap()
         let save = app.buttons["interests-save"]
-        XCTAssertEqual(save.label, "Save and finish")
+        XCTAssertEqual(save.label, "Save and continue")
         save.tap()
         XCTAssertTrue(step.waitForNonExistence(timeout: 3))
+        waitFor(app.staticTexts["Add your people"])
+        snapshot(app, "\(device)-light-contact-import-onboarding")
+        app.buttons["Skip for now"].tap()
         openOwnProfile(app)
         waitFor(any(app, "interest-chip-running"))
     }

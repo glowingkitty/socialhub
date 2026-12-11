@@ -11,7 +11,7 @@
 // that drives the flow at human speed (motion is on: the recording shows the real animation).
 // Needs a running app (pnpm --dir frontend dev) or --base with a preview/production URL.
 import { chromium, webkit } from "@playwright/test";
-import { mkdir, rm, readdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, rm, rename, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -90,15 +90,17 @@ try {
     const shot = path.join(out, `${name}-${device}.png`);
     await page.screenshot({ path: shot, scale: "css" });
     files.push(shot);
-    await context.close(); // finalises the recording
-    const [webm] = (await readdir(videoDir)).filter((file) => file.endsWith(".webm"));
+    const video = page.video();
+    await context.close(); // finalises the recordings
+    if (!video) throw new Error("The walkthrough page did not record video.");
+    const webm = await video.path();
     const mp4 = path.join(out, `${name}-${device}.mp4`);
-    const encoded = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-i", path.join(videoDir, webm), "-c:v", "libx264",
+    const encoded = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-i", webm, "-c:v", "libx264",
       "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", mp4], { stdio: "inherit" });
     let recording = mp4;
     if (encoded.status !== 0) {
       recording = path.join(out, `${name}-${device}.webm`);
-      await rename(path.join(videoDir, webm), recording);
+      await rename(webm, recording);
     }
     files.push(recording);
     if (captions.length) {

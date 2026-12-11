@@ -112,6 +112,7 @@ export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "
  * `filename`, `mime` and `size`. Voice messages and files have the `full` part only.
  */
 export interface ChatMedia {
+  thumbnail?: boolean; pages?: number;
   kind: "image" | "video" | "audio" | "file"; width: number; height: number; duration?: number; blur?: string; filename?: string; mime?: string;
   waveform?: number[]; size?: number;
   /** Voice messages: the sender's on-device transcript, sent encrypted with the audio (native apps). */
@@ -120,7 +121,8 @@ export interface ChatMedia {
   stored?: { thumb?: string; feed?: string; full: string; poster?: string };
 }
 /** Made on a device with the app (docs/specs/voice-transcription.md); `lang` is a BCP 47 tag. */
-export interface VoiceTranscript { text: string; lang?: string }
+/** `rough`: made by the web's smaller in-browser model (docs/specs/voice-transcription.md "Web"). */
+export interface VoiceTranscript { text: string; lang?: string; rough?: boolean }
 /**
  * The sender's own message until the server's copy is back on this device: media progress, "sending",
  * "sent" (the server has it; its copy is read back next) or "failed" with a retry
@@ -128,7 +130,7 @@ export interface VoiceTranscript { text: string; lang?: string }
  */
 export interface MessageUpload { phase: "preparing" | "uploading" | "sending" | "sent" | "failed"; done: number; total: number; error?: string }
 /** A call in the chat history (docs/specs/calls.md). `outgoing`: this account called. */
-export interface CallRecord { media: "audio" | "video"; outcome: "started" | "completed" | "declined" | "missed" | "cancelled" | "busy" | "failed"; seconds: number; outgoing: boolean }
+export interface CallRecord { media: "audio" | "video"; outcome: "started" | "completed" | "declined" | "missed" | "cancelled" | "busy" | "failed"; seconds: number; outgoing: boolean; /** A group call's line ("Group voice call · 12 min"). */ group?: boolean }
 /**
  * A call's transcript (docs/specs/voice-transcription.md "D. Calls"): sections made on the device
  * of the person who turned transcription on, synced end-to-end encrypted after the call. `speaker`
@@ -274,4 +276,4 @@ export interface GeoPoint { latitude: number; longitude: number; }
 /** Home address picked from street-level search (Photon) or typed. Sensitive: kept in browser storage only, never in URLs or logs. */
 export interface HomeAddress { label: string; street?: string; housenumber?: string; postcode?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'search' | 'typed'; }
 /** Browser-local contact. Older entries may only carry name/email/phone/notes (manual form) or context/location (first quick-add prototype). */
-export interface SavedContact { importSource?: "signal" | "telegram"; id: string; name: string; email: string; phone: string; notes: string; accounts?: LinkedAccount[]; addedAt?: string; updatedAt?: string; photoId?: string; backgroundId?: string; homeCities?: string[]; meetingPlace?: MeetingPlace | null; homeAddress?: HomeAddress | null; homeCityPoints?: Record<string, GeoPoint>; context?: string; location?: ContactLocation | null; /** Highlighted as a close friend (ring + star badge) in the profile, grid and map. */ closeFriend?: boolean; }
+export interface SavedContact { notMet?: boolean; importSource?: "signal" | "telegram" | "screenshot"; id: string; name: string; email: string; phone: string; notes: string; accounts?: LinkedAccount[]; addedAt?: string; updatedAt?: string; photoId?: string; backgroundId?: string; homeCities?: string[]; meetingPlace?: MeetingPlace | null; homeAddress?: HomeAddress | null; homeCityPoints?: Record<string, GeoPoint>; context?: string; location?: ContactLocation | null; /** Highlighted as a close friend (ring + star badge) in the profile, grid and map. */ closeFriend?: boolean; }

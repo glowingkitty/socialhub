@@ -1,3 +1,4 @@
+import type { InkStroke } from "#lib/drawing";
 import { useEffect, useId, useState } from "react";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import ImageUpload from "./ImageUpload";
@@ -14,7 +15,7 @@ interface Props {
   state: ProfileImagePickerState;
   onChoose: (file: File) => void;
   /** Prepare the square crop (only those pixels), check and save it; no crop: try the prepared one again. */
-  onSave: (point?: CropPoint) => void;
+  onSave: (point?: CropPoint, strokes?: InkStroke[]) => void;
   onRemove: () => void;
   /** Crop the saved picture again. */
   onReposition?: () => void;
@@ -47,9 +48,10 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
   const id = useId();
   const [guidelines, setGuidelines] = useState(false);
   const copy = COPY[kind];
+  const [strokes, setStrokes] = useState<InkStroke[]>([]);
   const [point, setPoint] = useState<CropPoint>(state.step === "cropping" ? state.point : CENTER);
   useEffect(() => {
-    if (state.step === "cropping") setPoint(state.point);
+    if (state.step === "cropping") { setPoint(state.point); setStrokes([]); }
   }, [state.step === "cropping" ? state.preview : ""]);
   const chosen = "preview" in state ? state.preview : undefined;
   // A 96 px circle: the medium size of a saved picture (docs/specs/profile-images.md "Sizes").
@@ -62,7 +64,7 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
     <section className={`profile-image-picker ${kind}`} aria-labelledby={`${id}-title`} data-step={state.step} data-component="ProfileImagePicker">
       {state.step === "cropping" ? (
         <ProfileCropEditor key={state.preview} className="pip-crop" src={state.preview} shape="picture" point={point} onChange={setPoint}
-          label={`Crop your ${kind} photo`} alt={copy.alt} />
+          annotation={kind === "public" ? { strokes, onChange: setStrokes } : undefined} label={`Crop your ${kind} photo`} alt={copy.alt} />
       ) : null}
       <div className="pip-avatar" data-component="ProfileImagePicker">
         {state.step === "cropping" ? null : preview ? (
@@ -94,7 +96,7 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
         <div className="pip-actions" data-component="ProfileImagePicker">
           {state.step === "cropping" ? (
             <>
-              <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileImagePicker">{state.fresh ? "Use this photo" : "Save position"}</button>
+              <button type="button" className="button primary" onClick={() => onSave(point, strokes)} data-component="ProfileImagePicker">{state.fresh ? "Use this photo" : "Save position"}</button>
               {onCancel ? <button type="button" className="button outline" onClick={onCancel} data-component="ProfileImagePicker">Cancel</button> : null}
             </>
           ) : null}

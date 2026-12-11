@@ -18,6 +18,8 @@ public struct ChatFileUpload: Sendable, Equatable {
     public var mime: String
     public var duration: Double?
     public var waveform: [Int]?
+    public var thumbnail: Data? = nil
+    public var pages: Int? = nil
     /// Voice messages: made on this device right after recording (Voz), sent encrypted with the audio.
     public var transcript: VoiceTranscript?
     public init(kind: Kind, data: Data, filename: String, mime: String, duration: Double? = nil, waveform: [Int]? = nil,
@@ -34,7 +36,8 @@ public struct ChatFileUpload: Sendable, Equatable {
                     "waveform": .array((waveform ?? []).map { .number(Double($0)) }), "mime": .string(mime), "filename": .string(filename),
                     "transcript": transcript.map { ["text": .string($0.text), "lang": $0.lang.map(JSONValue.string) ?? .null] } ?? .null]
         case .file:
-            return ["handle": .string(handle), "kind": .string("file"), "mime": .string(mime), "filename": .string(filename)]
+            return ["handle": .string(handle), "kind": .string("file"), "mime": .string(mime), "filename": .string(filename),
+                    "pages": pages.map { .number(Double($0)) } ?? .null]
         }
     }
 }
@@ -202,5 +205,11 @@ public struct VoiceTranscript: Codable, Hashable, Sendable {
     public var text: String
     /// BCP 47 language tag when known.
     public var lang: String?
-    public init(text: String, lang: String? = nil) { self.text = text; self.lang = lang }
+    /// Made by the web's smaller in-browser model (docs/specs/voice-transcription.md "Web"):
+    /// shown with "Rough transcript", and this device replaces it with its own.
+    public var rough: Bool?
+    public init(text: String, lang: String? = nil, rough: Bool? = nil) { self.text = text; self.lang = lang; self.rough = rough }
+    public var isRough: Bool { rough == true }
+    /// The small mark under a rough transcript (web `.cf-rough`).
+    public static let roughLabel = "Rough transcript"
 }

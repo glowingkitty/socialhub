@@ -114,6 +114,11 @@ extension LiveSessionTests {
         XCTAssertEqual(save["text"], "Bring the drill")
         let listed = try await session.transcripts("c1")
         XCTAssertEqual(listed, ["m1/0": "Bring the drill"])
+        // A rough one saved by the web keeps its mark and language.
+        bridge.transcripts["m2/0"] = ["text": "Bring the dril", "language": "en", "rough": true]
+        let saved = try await session.savedTranscripts("c1")
+        XCTAssertEqual(saved["m2/0"], VoiceTranscript(text: "Bring the dril", lang: "en", rough: true))
+        XCTAssertEqual(saved["m1/0"]?.isRough, false)
     }
 
     func testVoiceAndFilesUploadAsChatFilesInChunksThenOneMessage() async throws {

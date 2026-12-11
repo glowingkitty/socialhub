@@ -130,6 +130,8 @@ final class AppModel: DemoStateHolder {
     var onlyMine: Set<AppSection> = []
     /// The fixture demo's optional interests step (web ProfilePage demo signup, "Optional");
     /// opened in UI tests with `-SHSignupInterests`. Live signups get it as step 3 of 3.
+    var contactImportOpen = false
+    var signupImportOpen = false
     var signupInterestsOpen = ProcessInfo.processInfo.arguments.contains("-SHUITest")
         && ProcessInfo.processInfo.arguments.contains("-SHSignupInterests")
     /// Per-visit shuffle seed for people order (web `circleVisitSeed`); fixed in UI tests.

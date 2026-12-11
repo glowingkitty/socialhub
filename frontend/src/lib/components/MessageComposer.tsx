@@ -1,5 +1,8 @@
+import SketchEditor from "./SketchEditor";
+import { EditorIconSvg } from "./PhotoEditorIcons";
 import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { isChatMediaFile, mediaClock, MAX_CHAT_MEDIA, type PreparedChatMedia } from "#lib/chat-media";
+import { isSvgFile } from "#lib/svg-attachments";
 import { useStore } from "#lib/store";
 import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
@@ -104,6 +107,7 @@ export default function MessageComposer(props: Props) {
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const previewAudio = useRef<HTMLAudioElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [sketch, setSketch] = useState(false);
   const [mediaDraft, setMediaDraft] = useState<File[]>();
   const jobs = useRef(new Map<string, Promise<void>>());
   // The latest list (preparations finish while Send waits for them).
@@ -430,7 +434,7 @@ export default function MessageComposer(props: Props) {
       }
       const id = crypto.randomUUID();
       added.push({ id, file, kind, status: kind === "file" || !prepareMedia ? "ready" : "preparing", progress: 0,
-        thumb: kind === "image" && !prepareMedia ? URL.createObjectURL(file) : undefined });
+        thumb: kind === "image" && !prepareMedia && !isSvgFile(file) ? URL.createObjectURL(file) : undefined });
       if (kind !== "file" && prepareMedia) {
         jobs.current.set(id, prepareMedia(file, (share) => update(id, { progress: share })).then(
           (prepared) => update(id, { status: "ready", prepared, progress: 1, thumb: URL.createObjectURL(prepared.thumbnail), duration: prepared.duration }),
@@ -638,6 +642,7 @@ export default function MessageComposer(props: Props) {
         {/* Phones without a live camera view: the system camera (photo or video). */}
         <input ref={cameraInputRef} type="file" accept="image/*,video/*" capture="environment" hidden
           aria-label="System camera" onChange={attach} data-component="MessageComposer" />
+        {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); addFiles([file]); }} />}
         {cameraOpen ? <ChatCamera onClose={() => setCameraOpen(false)} onCapture={(file) => addFiles([file])} /> : null}
         <button
           type="button"
@@ -658,6 +663,9 @@ export default function MessageComposer(props: Props) {
         >
           <Icon name="attachment"></Icon>
         </button>
+        {onSendFile && <button type="button" aria-label="Add a sketch" title="Add a sketch" className="icon-button"
+          data-component="MessageComposer" disabled={disabled || sendingRef.current || !!attachLockedReason || attachments.length >= MAX_CHAT_MEDIA}
+          onClick={() => setSketch(true)}><EditorIconSvg name="draw" size={20} /></button>}
         {attachLockedReason ? (
           <span id="composer-attach-hint" role="status" className={["attach-hint", attachHint.current ? "shown" : "sr-only"].join(" ")} data-component="MessageComposer">
             {attachLockedReason}

@@ -1,3 +1,4 @@
+import type { InkStroke } from "#lib/drawing";
 import { useEffect, useId, useState } from "react";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import ImageUpload from "./ImageUpload";
@@ -12,7 +13,7 @@ interface Props {
   state: BackgroundPickerState;
   onChoose: (file: File) => void;
   /** Prepare the crop (only those pixels), check and save it. */
-  onSave: (point: CropPoint) => void;
+  onSave: (point: CropPoint, strokes?: InkStroke[]) => void;
   onReposition: () => void;
   onRemove: () => void;
   /** Back to the saved background (cancel cropping, dismiss a rejection). */
@@ -47,9 +48,10 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
   const copy = BACKGROUND_COPY[kind];
   const [guidelines, setGuidelines] = useState(false);
   // The crop being edited (cropping and while checking).
+  const [strokes, setStrokes] = useState<InkStroke[]>([]);
   const [point, setPoint] = useState<CropPoint | null>("point" in state && state.point ? state.point : null);
   useEffect(() => {
-    if (state.step === "cropping") setPoint(state.point);
+    if (state.step === "cropping") { setPoint(state.point); setStrokes([]); }
   }, [state.step === "cropping" ? state.preview : "", state.step]);
   const busy = state.step === "preparing" || state.step === "checking";
   const editing = state.step === "cropping" || state.step === "checking" || (state.step === "rejected" && !!state.preview && !!state.point);
@@ -61,7 +63,7 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
       <h3 id={`${id}-title`} className={compact ? "pbp-audience" : ""} data-component="ProfileBackgroundPicker">{compact ? copy.audience : copy.title}</h3>
       {editing && preview && point ? (
         <ProfileCropEditor key={preview} src={preview} shape="header" point={point} onChange={setPoint} disabled={busy || state.step === "rejected"}
-          label={`Crop your ${kind} background`} alt={copy.alt} />
+          annotation={{ strokes, onChange: setStrokes }} label={`Crop your ${kind} background`} alt={copy.alt} />
       ) : (
         <div className="pbp-preview" data-component="ProfileBackgroundPicker">
           {state.step === "done" ? (
@@ -92,12 +94,12 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
       <div className="pbp-actions" data-component="ProfileBackgroundPicker">
         {state.step === "cropping" && point ? (
           <>
-            <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileBackgroundPicker">{fresh ? "Use this picture" : "Save position"}</button>
+            <button type="button" className="button primary" onClick={() => onSave(point, strokes)} data-component="ProfileBackgroundPicker">{fresh ? "Use this picture" : "Save position"}</button>
             <button type="button" className="button outline" onClick={onCancel} data-component="ProfileBackgroundPicker">Cancel</button>
           </>
         ) : null}
         {state.step === "rejected" && preview && point && (state.reason === "unavailable" || state.reason === "failed") ? (
-          <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileBackgroundPicker">Try again</button>
+          <button type="button" className="button primary" onClick={() => onSave(point, strokes)} data-component="ProfileBackgroundPicker">Try again</button>
         ) : null}
         {state.step !== "cropping" ? (
           <ImageUpload component="ProfileBackgroundPicker" className={["button", state.step === "empty" ? "primary" : "outline", "pbp-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={`Choose a ${kind} background`} disabled={busy} onChoose={onChoose}>{chooseLabel}</ImageUpload>
