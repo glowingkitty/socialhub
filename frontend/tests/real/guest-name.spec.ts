@@ -86,7 +86,8 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await expect(page.locator('html')).toHaveAttribute('data-signed-in', a.username, { timeout: 30_000 });
     // Step 1 keeps the name from the guest phase (editable).
     const first = page.getByRole('dialog', { name: 'Introduce yourself' });
-    await expect(first.getByText('Step 1 of 4 · photo optional')).toBeVisible();
+    // Five steps since the contact-import step (f2b92855).
+    await expect(first.getByText('Step 1 of 5 · photo optional')).toBeVisible();
     await expect(first.getByRole('textbox', { name: 'Private name' })).toHaveValue(marco);
     await page.screenshot({ path: info.outputPath('signup-keeps-guest-name-phone.png') });
     await first.getByRole('button', { name: 'Continue' }).click();
