@@ -39,6 +39,7 @@ interface Props {
 }
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+const validPoint = ({ latitude, longitude }: GeoPoint) => Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
 type PinProps = { pin: MapPin };
 type ClusterKinds = { home: number; met: number };
 // Badges (bottom right): a house for a home address, two hands meeting for where you met.
@@ -270,17 +271,18 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
       map: ({ pin }) => ({ home: pin.badge === "home" ? 1 : 0, met: pin.badge === "met" ? 1 : 0 }),
       reduce: (into, from) => { into.home += from.home; into.met += from.met; },
     });
-    standalone.current = pins.filter((pin) => pin.highlight);
-    clusters.load(pins.filter((pin) => !pin.highlight).map((pin) => ({ type: "Feature", geometry: { type: "Point", coordinates: [pin.longitude, pin.latitude] }, properties: { pin } })));
+    const validPins = pins.filter(validPoint);
+    standalone.current = validPins.filter((pin) => pin.highlight);
+    clusters.load(validPins.filter((pin) => !pin.highlight).map((pin) => ({ type: "Feature", geometry: { type: "Point", coordinates: [pin.longitude, pin.latitude] }, properties: { pin } })));
     index.current = clusters;
     // Fit once per set of people (first view, or after the filters change it), not on every update.
-    const key = pins.map((pin) => pin.id).sort().join("|");
+    const key = validPins.map((pin) => pin.id).sort().join("|");
     fit.current = () => {
       const size = instance.getSize();
       // A hidden or zero-size map cannot fit yet: try again once it has a size.
       if (!size.x || !size.y) return;
       const wanted = focusRef.current;
-      if (wanted && wanted.stamp && wanted.stamp !== focused.current) {
+      if (wanted && validPoint(wanted) && wanted.stamp && wanted.stamp !== focused.current) {
         // A tapped post place: that spot, close up, instead of fitting all pins.
         focused.current = wanted.stamp;
         fitted.current = key;
@@ -290,7 +292,8 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
       if (key === fitted.current) return;
       fitted.current = key;
       // The first view: the pins around the current city (farther ones join on zoom-out).
-      const focus = initialPins(pins, center);
+      const city = center && validPoint(center) ? center : undefined;
+      const focus = initialPins(validPins, city);
       // Clear the floating top bar (and on the full map the tab bar).
       const full = mode.current.gestures === "full";
       if (focus.length > 1)
@@ -302,7 +305,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
           animate: false,
         });
       else if (focus.length === 1) instance.setView([focus[0].latitude, focus[0].longitude], 14, { animate: false });
-      else instance.setView(center ? [center.latitude, center.longitude] : [52.52, 13.405], 11, { animate: false });
+      else instance.setView(city ? [city.latitude, city.longitude] : [52.52, 13.405], 11, { animate: false });
     };
     fit.current();
     render();

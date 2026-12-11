@@ -96,8 +96,7 @@ test('scrolling just the text field above the viewport releases focus before the
   const { composer, field } = await openComposer(page);
   await field.fill('Keep this draft');
   await field.evaluate((input) => {
-    const scroll = input.closest('#main-content')!;
-    scroll.scrollTop += input.getBoundingClientRect().bottom - scroll.getBoundingClientRect().top + 2;
+    window.scrollBy({ top: input.getBoundingClientRect().bottom + 2, behavior: 'instant' });
   });
   await expect(field).not.toBeFocused();
   await expect(composer).toBeInViewport();
