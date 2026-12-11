@@ -26,6 +26,8 @@ pub struct Http {
     pub requests: u64,
     pub bytes_up: u64,
     pub bytes_down: u64,
+    /// Wall time inside completed HTTP requests, counting a parallel batch once.
+    pub http_time: std::time::Duration,
     /// Headers added to every request (e.g. `X-Forwarded-For`).
     pub headers: BTreeMap<String, String>,
     /// Simulated network round trip added to every request (benchmarks; zero by default).
@@ -47,6 +49,7 @@ impl Http {
             requests: 0,
             bytes_up: 0,
             bytes_down: 0,
+            http_time: std::time::Duration::ZERO,
             headers: BTreeMap::new(),
             latency: std::time::Duration::ZERO,
         }
@@ -96,9 +99,11 @@ impl Transport for Http {
             self.bytes_up += value.len() as u64;
             builder = builder.body(value.clone());
         }
+        let started = std::time::Instant::now();
         let result = builder.send()?;
         let status = result.status().as_u16();
         let body = result.bytes()?.to_vec();
+        self.http_time += started.elapsed();
         self.bytes_down += body.len() as u64;
         if let Some(mut hook) = self.after.take() {
             hook(&request)?;
@@ -156,6 +161,7 @@ impl Transport for Http {
             std::thread::sleep(self.latency);
         }
         let (inner, base, extra) = (&self.inner, &self.base, &self.headers);
+        let started = std::time::Instant::now();
         let out = socialhub_client_core::native::parallel_requests(requests, parallel, |request| {
             let method = reqwest::Method::from_bytes(request.method.as_bytes())?;
             let mut builder = inner
@@ -179,6 +185,7 @@ impl Transport for Http {
                 body,
             })
         });
+        self.http_time += started.elapsed();
         for r in out.iter().flatten() {
             self.bytes_down += r.body.len() as u64;
         }
