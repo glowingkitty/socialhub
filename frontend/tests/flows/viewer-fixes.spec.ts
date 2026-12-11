@@ -97,7 +97,8 @@ test('the comments drawer eases in and out', { tag: '@motion' }, async ({ page }
   const drawer = v.locator('.comment-drawer');
   const sample = () => drawer.evaluate(element => {
     const [animation] = element.getAnimations();
-    const duration = animation.effect!.getComputedTiming().activeDuration;
+    const duration = animation?.effect?.getComputedTiming().activeDuration;
+    if (typeof duration !== 'number') throw new Error('Expected a timed drawer animation');
     const positions = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 0.999].map(fraction => {
       animation.currentTime = fraction * duration;
       // The drawer slides up on phones and left on wider windows.
