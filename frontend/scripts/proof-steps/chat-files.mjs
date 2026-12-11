@@ -20,12 +20,12 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("The microphone sits right of the sticker button");
   await pause(page, 1200);
   await recordHandsFree(page); // press and slide up to lock (voice-hold.mjs)
-  caption("Recording: live level and time; Stop or the bin");
+  caption("Recording shows the live waveform and timer");
   await pause(page, 2600);
   await checkpoint?.("recording");
   await page.getByRole("button", { name: "Pause recording" }).click();
   await page.getByRole("button", { name: "Play recording" }).waitFor({ timeout: 10_000 });
-  caption("A preview with the waveform from this device, then Send");
+  caption("Pause to preview, then send");
   await pause(page, 1500);
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const voice = log.locator(".cf-voice").last();

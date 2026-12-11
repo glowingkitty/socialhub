@@ -1,5 +1,5 @@
 // Marco, 5 Dec 2026 (docs/specs/chat-files.md "Voice messages"): hold the microphone to record,
-// release sends, slide left cancels, slide up locks; a tap shows "Hold to record"; the waveform
+// release sends, slide left cancels, slide up locks; a tap starts hands-free; the waveform
 // fits the bubble. Recorded with real pointer motion (the mouse works like a finger).
 const pause = (page, ms) => page.waitForTimeout(ms);
 
@@ -34,10 +34,11 @@ export default async function steps(page, { caption, checkpoint }) {
   const log = page.getByRole("log", { name: "Messages" });
   await log.waitFor();
 
-  caption("A quick tap only shows how it works");
+  caption("A quick tap starts hands-free recording");
   await page.getByRole("button", { name: "Record a voice message" }).click();
   await pause(page, 1600);
   await checkpoint?.("tap-hint");
+  await page.getByRole("button", { name: "Cancel recording" }).click();
 
   caption("Hold to record: slide left to cancel, up to lock");
   let at = await pressMic(page);
@@ -56,7 +57,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await page.mouse.up();
   await pause(page, 1200);
 
-  caption("Slide up: locked, hands-free with cancel, pause, stop and Send");
+  caption("Slide up: locked, hands-free with cancel, pause and Send");
   at = await pressMic(page);
   await pause(page, 700);
   await page.mouse.move(at.x, at.y - 60, { steps: 8 });

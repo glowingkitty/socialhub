@@ -11,6 +11,7 @@ import { chromium } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { recordHandsFree } from "./proof-steps/voice-hold.mjs";
 import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
 
 import { documentFiles, svgFile } from "../tests/fixtures/document-attachments.mjs";
@@ -85,6 +86,7 @@ const openReportProblem = { click: '[data-settings-group="report-problem"]' };
 const describeProblem = { fill: '.diagnostics textarea', value: "Synthetic call connected without audio." };
 const openVoiceChat = { click: 'role=button[name=/^Open conversation with Christopher/]' };
 const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitFor: 'role=button[name="Pause recording"]' };
+const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked"];
 const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
 export const STATES = [
   { id: "voice-tap-hint", hash: "chats", devices: composerDevices, explicit: true, steps: [openVoiceChat, tapVoiceMic],
@@ -93,7 +95,7 @@ export const STATES = [
     click: [openVoiceChat.click, tapVoiceMic.click], steps: [{ click: 'role=button[name="Pause recording"]', waitFor: ".voice-play:enabled" }],
     measure: voiceComposer },
   { id: "voice-locked", hash: "chats", devices: composerDevices, explicit: true,
-    steps: [openVoiceChat, { press: 'role=button[name="Record a voice message"]', value: "Enter", waitFor: ".voice-pause" }],
+    click: openVoiceChat.click, voiceLock: true,
     measure: voiceComposer },
   { id: "diagnostics-report", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics"], steps: [openDiagnosticsSettings, openReportProblem] },
   { id: "diagnostics-review", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics", ".diagnostic-entries"],
@@ -1416,7 +1418,7 @@ async function main() {
             else localStorage.clear();
           } catch {}
         }, SEED);
-        if (only?.some((id) => ["voice-tap-hint", "voice-paused", "voice-locked"].includes(id))) {
+        if (only?.some((id) => voiceStates.includes(id))) {
           await context.addInitScript(() => {
             navigator.mediaDevices.getUserMedia = async () => {
               const context = new AudioContext();
@@ -1450,6 +1452,13 @@ async function main() {
           if (state.motion) await page.emulateMedia({ reducedMotion: "no-preference" });
           await page.goto(url.href);
           // States that leave shell state behind (open dialog, map mode) start from a reload.
+          if (voiceStates.includes(state.id)) {
+            await page.evaluate(() => new Promise((resolve, reject) => {
+              const request = indexedDB.deleteDatabase("socialhub-voice-drafts");
+              request.onsuccess = () => resolve();
+              request.onerror = () => reject(request.error);
+            }));
+          }
           if (state.fresh) {
             await page.evaluate(() => new Promise((resolve, reject) => {
               const request = indexedDB.deleteDatabase("socialhub-ui-demo-posts");
@@ -1474,6 +1483,10 @@ async function main() {
           for (const target of [state.click ?? []].flat()) {
             await page.locator(target).first().click({ timeout: 8000 });
             await page.waitForTimeout(600);
+          }
+          if (state.voiceLock) {
+            await recordHandsFree(page);
+            await page.locator(".voice-pause").waitFor();
           }
           if (state.wheel) {
             const owner = await page.locator(state.wheel.owner).boundingBox();

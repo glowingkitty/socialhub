@@ -17,7 +17,11 @@ export default async function steps(page, { caption, checkpoint, armAudio }) {
   await page.reload();
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const dismiss = button("Not now");
+  if (await dismiss.isVisible()) await dismiss.click();
   const mic = button("Record a voice message");
+  await mic.waitFor();
+  await checkpoint("ready");
   await mic.click();
   await page.getByText("Tap to record, hold to talk").waitFor();
   caption("Tap the mic once to record hands-free.");
