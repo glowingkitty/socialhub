@@ -7,6 +7,7 @@
  */
 import type { PictureReply } from "./backend/types";
 import { observable } from "./store";
+import { t } from "./i18n";
 
 export interface PictureReplyDraft extends PictureReply {
   /** The owner's first name for "Replying to Ana’s profile picture". */
@@ -26,8 +27,8 @@ export function clearPictureReplyDraft(chatId: string) {
 export function pictureReplyLabel(reply: PictureReply, name: string, ownMessage: boolean, ownerIsMe: boolean): string {
   // The owner's copy names "your" picture; the sender's (and anyone else's) names the owner.
   void reply; void ownMessage;
-  return ownerIsMe ? "Replied to your profile picture" : `Replied to ${name}’s profile picture`;
+  return ownerIsMe ? t("pictures.repliedToYours") : t("pictures.repliedTo", { name });
 }
 /** The picture's possessive name for the composer. */
-export const draftLabel = (draft: PictureReplyDraft) => `Replying to ${draft.name}’s profile picture`;
-export const UNAVAILABLE_PICTURE = "Profile picture no longer available";
+export const draftLabel = (draft: PictureReplyDraft) => t("pictures.replying", { name: draft.name });
+export const unavailablePicture = () => t("pictures.unavailable");

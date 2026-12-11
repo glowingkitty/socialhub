@@ -110,3 +110,15 @@ test('replacing your picture keeps the old one as a past picture, only for you',
   await expect(viewer.getByRole('radiogroup', { name: 'Who can see this picture' }).getByRole('radio', { name: 'Only me' }))
     .toHaveAttribute('aria-checked', 'true');
 });
+
+test('the viewer and the reply quote are translated (German)', async ({ page }) => {
+  await page.goto('/people?person=christopher&lang=de');
+  await page.getByRole('region', { name: 'Profile details' }).or(page.getByRole('region', { name: 'Profildetails' }))
+    .locator('.portrait-edit').first().click();
+  const viewer = page.locator('dialog.avatar-viewer');
+  await expect(viewer.getByText('1 von 3')).toBeVisible();
+  await viewer.getByRole('button', { name: 'Nächstes Bild' }).click();
+  await expect(viewer.getByText(/^Von \S+ \d{4}$/)).toBeVisible();
+  await viewer.getByRole('button', { name: 'Auf das Bild antworten' }).click();
+  await expect(page.getByTestId('picture-reply-draft')).toContainText('Antwort auf das Profilbild von Christopher');
+});

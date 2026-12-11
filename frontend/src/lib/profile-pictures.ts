@@ -15,24 +15,29 @@ import { demo, personById } from "./demo";
 import { generatedAvatarSrc } from "./generated-avatar";
 import { avatarSrc } from "./media";
 import { observable, useStore } from "./store";
+import { t } from "./i18n";
+import { formatDate, formatNumber } from "./i18n/format";
 
 export type { PictureLiker, PictureVisibility, ProfilePicture } from "./backend/types";
 
-export const VISIBILITY_LABELS: Record<PictureVisibility, string> = {
-  owner: "Only me",
-  met: "People I’ve met",
-  everyone: "Everyone",
-};
+/** "Only me", "People I’ve met", "Everyone" in the UI language. */
+export function visibilityLabel(visibility: PictureVisibility): string {
+  if (visibility === "owner") return t("pictures.visibilityOwner");
+  return visibility === "met" ? t("pictures.visibilityMet") : t("pictures.visibilityEveryone");
+}
 export const VISIBILITIES: PictureVisibility[] = ["owner", "met", "everyone"];
 
 /** "From March 2026" under a past picture (when it was set). */
 export function pictureFrom(picture: Pick<ProfilePicture, "setAt">): string {
-  return `From ${new Date(picture.setAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}`;
+  return t("pictures.from", { date: formatDate(picture.setAt, { month: "long", year: "numeric" }) });
 }
 /** "2 of 5". */
-export const pictureCounter = (index: number, count: number) => `${index + 1} of ${count}`;
+export const pictureCounter = (index: number, count: number) =>
+  t("pictures.counter", { index: formatNumber(index + 1), count: formatNumber(count) });
 /** "1 like", "3 likes". */
-export const likesLabel = (count: number) => `${count} ${count === 1 ? "like" : "likes"}`;
+export const likesLabel = (count: number) => t("pictures.likes", { count });
+/** "3 likes. Show who liked it" (the owner's count button). */
+export const showLikersLabel = (count: number) => t("pictures.showLikers", { count });
 
 /** The pictures of `personId` this viewer may see, loaded once per open viewer. */
 export function useProfilePictures(personId: string | undefined, enabled = true) {

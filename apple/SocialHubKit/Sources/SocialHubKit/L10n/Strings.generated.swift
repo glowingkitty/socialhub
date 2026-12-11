@@ -6759,6 +6759,81 @@ extension L10n {
         public static var weMetHere: String { L10n.string("people.weMetHere", "We met here") }
     }
 
+    public enum Pictures {
+        /// Couldn’t change this picture. Try again.
+        public static var changeFailed: String { L10n.string("pictures.changeFailed", "Couldn’t change this picture. Try again.") }
+        /// {index} of {count}
+        public static func counter(index: String, count: String) -> String { L10n.format("pictures.counter", "%1$@ of %2$@", [L10n.Arg.string(index), L10n.Arg.string(count)]) }
+        /// Delete
+        public static var delete: String { L10n.string("pictures.delete", "Delete") }
+        /// Delete picture
+        public static var deleteA11y: String { L10n.string("pictures.deleteA11y", "Delete picture") }
+        /// Couldn’t delete the picture. Try again.
+        public static var deleteFailed: String { L10n.string("pictures.deleteFailed", "Couldn’t delete the picture. Try again.") }
+        /// Deleted.
+        public static var deleted: String { L10n.string("pictures.deleted", "Deleted.") }
+        /// From {date}
+        public static func from(date: String) -> String { L10n.format("pictures.from", "From %1$@", [L10n.Arg.string(date)]) }
+        /// Like picture
+        public static var like: String { L10n.string("pictures.like", "Like picture") }
+        /// Couldn’t save your like. Try again.
+        public static var likeFailed: String { L10n.string("pictures.likeFailed", "Couldn’t save your like. Try again.") }
+        /// Liked by
+        public static var likedBy: String { L10n.string("pictures.likedBy", "Liked by") }
+        /// {count, plural, one {# like} other {# likes}}
+        public static func likes(count: Int) -> String { L10n.plural("pictures.likes", count: count, english: L10n.Forms(one: "%1$lld like", other: "%1$lld likes"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Couldn’t load the likes. Try again.
+        public static var likesFailed: String { L10n.string("pictures.likesFailed", "Couldn’t load the likes. Try again.") }
+        /// Next picture
+        public static var next: String { L10n.string("pictures.next", "Next picture") }
+        /// No likes yet.
+        public static var noLikes: String { L10n.string("pictures.noLikes", "No likes yet.") }
+        /// No past pictures.
+        public static var noPast: String { L10n.string("pictures.noPast", "No past pictures.") }
+        /// Past profile picture
+        public static var pastA11y: String { L10n.string("pictures.pastA11y", "Past profile picture") }
+        /// Your past profile picture
+        public static var pastAlt: String { L10n.string("pictures.pastAlt", "Your past profile picture") }
+        /// Past ({count})
+        public static func pastTab(count: String) -> String { L10n.format("pictures.pastTab", "Past (%1$@)", [L10n.Arg.string(count)]) }
+        /// Previous picture
+        public static var previous: String { L10n.string("pictures.previous", "Previous picture") }
+        /// Profile picture
+        public static var profilePicture: String { L10n.string("pictures.profilePicture", "Profile picture") }
+        /// Remove picture quote
+        public static var removeQuote: String { L10n.string("pictures.removeQuote", "Remove picture quote") }
+        /// Replied to {name}’s profile picture
+        public static func repliedTo(name: String) -> String { L10n.format("pictures.repliedTo", "Replied to %1$@’s profile picture", [L10n.Arg.string(name)]) }
+        /// Replied to your profile picture
+        public static var repliedToYours: String { L10n.string("pictures.repliedToYours", "Replied to your profile picture") }
+        /// Reply
+        public static var reply: String { L10n.string("pictures.reply", "Reply") }
+        /// Reply to picture
+        public static var replyA11y: String { L10n.string("pictures.replyA11y", "Reply to picture") }
+        /// Replying to {name}’s profile picture
+        public static func replying(name: String) -> String { L10n.format("pictures.replying", "Replying to %1$@’s profile picture", [L10n.Arg.string(name)]) }
+        /// Making it public…
+        public static var revealing: String { L10n.string("pictures.revealing", "Making it public…") }
+        /// {count, plural, one {# like. Show who liked it} other {# likes. Show who liked it}}
+        public static func showLikers(count: Int) -> String { L10n.plural("pictures.showLikers", count: count, english: L10n.Forms(one: "%1$lld like. Show who liked it", other: "%1$lld likes. Show who liked it"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Someone
+        public static var someone: String { L10n.string("pictures.someone", "Someone") }
+        /// Profile picture no longer available
+        public static var unavailable: String { L10n.string("pictures.unavailable", "Profile picture no longer available") }
+        /// Unlike picture
+        public static var unlike: String { L10n.string("pictures.unlike", "Unlike picture") }
+        /// Everyone
+        public static var visibilityEveryone: String { L10n.string("pictures.visibilityEveryone", "Everyone") }
+        /// Couldn’t change who sees it. Try again.
+        public static var visibilityFailed: String { L10n.string("pictures.visibilityFailed", "Couldn’t change who sees it. Try again.") }
+        /// People I’ve met
+        public static var visibilityMet: String { L10n.string("pictures.visibilityMet", "People I’ve met") }
+        /// Only me
+        public static var visibilityOwner: String { L10n.string("pictures.visibilityOwner", "Only me") }
+        /// Who can see this picture
+        public static var whoCanSee: String { L10n.string("pictures.whoCanSee", "Who can see this picture") }
+    }
+
     public enum Places {
         /// Nearby places and search use Apple Maps on this device. Only the place you choose goes into the post.
         public static var appleMapsSearch: String { L10n.string("places.appleMapsSearch", "Nearby places and search use Apple Maps on this device. Only the place you choose goes into the post.") }

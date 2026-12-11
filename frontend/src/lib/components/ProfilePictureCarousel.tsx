@@ -12,7 +12,8 @@ import { backend } from "#lib/backend";
 import type { PictureVisibility, ProfilePicture } from "#lib/backend/types";
 import { friendlyError } from "#lib/backend/errors";
 import { notify } from "#lib/demo";
-import { VISIBILITIES, VISIBILITY_LABELS, likesLabel, pictureCounter, pictureFrom, usePictureImage } from "#lib/profile-pictures";
+import { VISIBILITIES, likesLabel, pictureCounter, pictureFrom, showLikersLabel, usePictureImage, visibilityLabel } from "#lib/profile-pictures";
+import { t } from "#lib/i18n";
 import { animateLike } from "./like-motion";
 import PictureLikers from "./PictureLikers";
 import ProfileZoomImage from "./ProfileZoomImage";
@@ -85,7 +86,7 @@ export default function ProfilePictureCarousel({ personId, own, pictures, alt, o
       await api.like(picture.id, liked);
     } catch (error) {
       replace(before, before.id);
-      notify(friendlyError(error, "Couldn’t save your like. Try again."));
+      notify(friendlyError(error, t("pictures.likeFailed")));
     }
   }
   async function setVisibility(visibility: PictureVisibility) {
@@ -98,7 +99,7 @@ export default function ProfilePictureCarousel({ personId, own, pictures, alt, o
       await api.setVisibility(picture.id, visibility);
     } catch (error) {
       replace(before, before.id);
-      notify(friendlyError(error, "Couldn’t change who sees it. Try again."));
+      notify(friendlyError(error, t("pictures.visibilityFailed")));
     } finally {
       setBusy(false);
     }
@@ -110,15 +111,15 @@ export default function ProfilePictureCarousel({ personId, own, pictures, alt, o
     try {
       await api.remove(picture.id);
       replace(null, picture.id);
-      notify("Deleted.");
+      notify(t("pictures.deleted"));
     } catch (error) {
-      notify(friendlyError(error, "Couldn’t delete the picture. Try again."));
+      notify(friendlyError(error, t("pictures.deleteFailed")));
     } finally {
       setBusy(false);
     }
   }
 
-  if (!picture) return <p className="av-empty ppc-empty" data-component="ProfilePictureCarousel">No past pictures.</p>;
+  if (!picture) return <p className="av-empty ppc-empty" data-component="ProfilePictureCarousel">{t("pictures.noPast")}</p>;
   const past = !picture.current;
   const ownPast = own && past;
   return (
@@ -127,9 +128,9 @@ export default function ProfilePictureCarousel({ personId, own, pictures, alt, o
       {src ? <ProfileZoomImage key={`${picture.id}|${src}`} src={src} alt={alt} /> : <span data-avatar-pending hidden />}
       {pictures.length > 1 ? (
         <>
-          <button type="button" className="ppc-nav ppc-prev av-chrome" aria-label="Previous picture" disabled={safeIndex === 0}
+          <button type="button" className="ppc-nav ppc-prev av-chrome" aria-label={t("pictures.previous")} disabled={safeIndex === 0}
             onClick={() => go(-1)} data-component="ProfilePictureCarousel">‹</button>
-          <button type="button" className="ppc-nav ppc-next av-chrome" aria-label="Next picture" disabled={safeIndex === pictures.length - 1}
+          <button type="button" className="ppc-nav ppc-next av-chrome" aria-label={t("pictures.next")} disabled={safeIndex === pictures.length - 1}
             onClick={() => go(1)} data-component="ProfilePictureCarousel">›</button>
         </>
       ) : null}
@@ -146,12 +147,12 @@ export default function ProfilePictureCarousel({ personId, own, pictures, alt, o
         <div className="ppc-actions" data-component="ProfilePictureCarousel">
           {own ? (
             <button type="button" className="ppc-likes" onClick={() => setLikers(picture)} disabled={!picture.likes}
-              aria-label={`${likesLabel(picture.likes)}. Show who liked it`} data-component="ProfilePictureCarousel">
+              aria-label={showLikersLabel(picture.likes)} data-component="ProfilePictureCarousel">
               <HeartIcon /> <span>{likesLabel(picture.likes)}</span>
             </button>
           ) : (
             <button type="button" className={["ppc-like", picture.liked ? "liked" : ""].filter(Boolean).join(" ")}
-              aria-label={picture.liked ? "Unlike picture" : "Like picture"} aria-pressed={picture.liked}
+              aria-label={picture.liked ? t("pictures.unlike") : t("pictures.like")} aria-pressed={picture.liked}
               onClick={() => void like()} data-component="ProfilePictureCarousel">
               <span className="heart-wrap">
                 <span ref={burst} className="like-burst" aria-hidden="true" />
@@ -161,23 +162,23 @@ export default function ProfilePictureCarousel({ personId, own, pictures, alt, o
             </button>
           )}
           {onReply ? (
-            <button type="button" className="ppc-reply" aria-label="Reply to picture" onClick={() => onReply(picture)}
+            <button type="button" className="ppc-reply" aria-label={t("pictures.replyA11y")} onClick={() => onReply(picture)}
               data-component="ProfilePictureCarousel">
-              <BubbleIcon /> <span>Reply</span>
+              <BubbleIcon /> <span>{t("pictures.reply")}</span>
             </button>
           ) : null}
         </div>
         {ownPast ? (
           <div className="ppc-owner" data-component="ProfilePictureCarousel">
-            <div className="ppc-visibility" role="radiogroup" aria-label="Who can see this picture" data-component="ProfilePictureCarousel">
+            <div className="ppc-visibility" role="radiogroup" aria-label={t("pictures.whoCanSee")} data-component="ProfilePictureCarousel">
               {VISIBILITIES.map((value) => (
                 <button key={value} type="button" role="radio" aria-checked={picture.visibility === value} disabled={busy}
                   className="button outline" aria-pressed={picture.visibility === value}
-                  onClick={() => void setVisibility(value)} data-component="ProfilePictureCarousel">{VISIBILITY_LABELS[value]}</button>
+                  onClick={() => void setVisibility(value)} data-component="ProfilePictureCarousel">{visibilityLabel(value)}</button>
               ))}
             </div>
-            <button type="button" className="button outline ppc-delete" aria-label="Delete picture" disabled={busy}
-              onClick={() => void remove()} data-component="ProfilePictureCarousel">Delete</button>
+            <button type="button" className="button outline ppc-delete" aria-label={t("pictures.deleteA11y")} disabled={busy}
+              onClick={() => void remove()} data-component="ProfilePictureCarousel">{t("pictures.delete")}</button>
           </div>
         ) : null}
       </div>

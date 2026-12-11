@@ -93,7 +93,7 @@ struct ProfilePictureCarouselView: View {
                     ProgressView().tint(.white)
                 }
             }
-            .accessibilityLabel("Profile picture")
+            .accessibilityLabel(ProfilePictureCopy.profilePicture)
             .accessibilityAddTraits(.isImage)
         }
         // A new page per picture (zoom starts over); the first stays while the list arrives.
@@ -272,7 +272,7 @@ struct OwnPastPicturesView: View {
                     Text(ProfilePictureCopy.noPast).font(.lexend(15, .medium)).foregroundStyle(.white)
                 }
             }
-            .accessibilityLabel(carousel.current == nil ? ProfilePictureCopy.noPast : "Past profile picture")
+            .accessibilityLabel(carousel.current == nil ? ProfilePictureCopy.noPast : ProfilePictureCopy.pastPicture)
             .accessibilityAddTraits(.isImage)
         }
         .id(carousel.current?.id ?? "none")
@@ -496,9 +496,15 @@ struct PictureReplyButton: View {
             Haptics.tap()
             action()
         } label: {
-            IconView(.comment, size: 22)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.12)))
+            // Icon and word, like the web's Reply button.
+            HStack(spacing: 6) {
+                IconView(.comment, size: 22)
+                Text(ProfilePictureCopy.replyTitle).font(.lexend(14.4, .medium))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(ProfilePictureCopy.reply)
@@ -611,7 +617,7 @@ struct PictureReplyQuote: View {
     private var title: String {
         if let draftName { return ProfilePictureCopy.replying(to: draftName) }
         if model.ownsPicture(reply) { return ProfilePictureCopy.repliedToYours }
-        let name = model.pictureOwner(reply).map { ProfileInfo.firstName($0.name) } ?? "Someone"
+        let name = model.pictureOwner(reply).map { ProfileInfo.firstName($0.name) } ?? ProfilePictureCopy.someone
         return ProfilePictureCopy.replied(to: name)
     }
 

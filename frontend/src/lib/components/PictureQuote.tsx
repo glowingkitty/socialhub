@@ -8,7 +8,8 @@
 import { useEffect, useState } from "react";
 import { backend } from "#lib/backend";
 import type { PictureReply, ProfilePicture } from "#lib/backend/types";
-import { UNAVAILABLE_PICTURE } from "#lib/picture-reply";
+import { unavailablePicture } from "#lib/picture-reply";
+import { t } from "#lib/i18n";
 import "./PictureQuote.css";
 
 /** Lists by owner for a minute, so a chat full of replies asks once. */
@@ -50,14 +51,14 @@ export default function PictureQuote({ reply, label, onDismiss, onOpen }: {
         : <span className="pq-thumb pq-empty" aria-hidden="true" data-component="PictureQuote" />}
       <span className="pq-text" data-component="PictureQuote">
         <strong data-component="PictureQuote">{label}</strong>
-        {gone ? <span data-component="PictureQuote">{UNAVAILABLE_PICTURE}</span> : null}
+        {gone ? <span data-component="PictureQuote">{unavailablePicture()}</span> : null}
       </span>
     </>
   );
   return (
     <div className="picture-quote" data-component="PictureQuote" data-gone={gone || undefined} data-testid="picture-quote">
       {onOpen && !gone ? <button type="button" className="pq-open" onClick={onOpen} data-component="PictureQuote">{body}</button> : body}
-      {onDismiss ? <button type="button" className="pq-dismiss" aria-label="Remove picture quote" onClick={onDismiss} data-component="PictureQuote">×</button> : null}
+      {onDismiss ? <button type="button" className="pq-dismiss" aria-label={t("pictures.removeQuote")} onClick={onDismiss} data-component="PictureQuote">×</button> : null}
     </div>
   );
 }

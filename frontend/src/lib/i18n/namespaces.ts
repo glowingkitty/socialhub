@@ -7,11 +7,11 @@
 export const CORE_NAMESPACES: readonly string[] = ["common", "language", "shell", "settings", "onboarding", "errors", "notifications", "history", "a11y"];
 
 export const SECTION_NAMESPACES: Readonly<Record<string, readonly string[]>> = {
-  people: ["people", "requests", "profile"],
+  people: ["people", "requests", "profile", "pictures"],
   add_contact: ["addContact", "verification", "people"],
   posts: ["posts", "composer", "moderation"],
   events: ["events", "places"],
   spaces: ["spaces", "events", "places"],
-  chats: ["chats", "groups", "calls"],
-  profile: ["profile", "interests", "story", "posts"],
+  chats: ["chats", "groups", "calls", "pictures"],
+  profile: ["profile", "interests", "story", "posts", "pictures"],
 };

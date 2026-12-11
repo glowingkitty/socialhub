@@ -13,9 +13,9 @@ public enum ProfilePictureVisibility: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .owner: "Only me"
-        case .met: "People I’ve met"
-        case .everyone: "Everyone"
+        case .owner: L10n.Pictures.visibilityOwner
+        case .met: L10n.Pictures.visibilityMet
+        case .everyone: L10n.Pictures.visibilityEveryone
         }
     }
 }
@@ -113,54 +113,55 @@ public struct PictureReply: Codable, Hashable, Sendable {
 
 /// The viewer's and the own sheet's exact copy (web ProfilePictureCarousel / PictureLikes).
 public enum ProfilePictureCopy {
-    public static let like = "Like picture"
-    public static let unlike = "Unlike picture"
-    public static let reply = "Reply to picture"
-    public static let delete = "Delete picture"
-    public static let deleteTitle = "Delete"
-    public static let deleted = "Deleted."
-    public static let previous = "Previous picture"
-    public static let next = "Next picture"
-    public static let likedBy = "Liked by"
-    public static let noLikes = "No likes yet"
-    public static let close = "Close"
-    public static let revealing = "Making it public…"
-    public static let unavailable = "Profile picture no longer available"
-    public static let repliedToYours = "Replied to your profile picture"
-    public static let dropReply = "Remove picture quote"
+    public static var like: String { L10n.Pictures.like }
+    public static var unlike: String { L10n.Pictures.unlike }
+    /// The reply button's accessibility label; `replyTitle` is its visible word.
+    public static var reply: String { L10n.Pictures.replyA11y }
+    public static var replyTitle: String { L10n.Pictures.reply }
+    public static var delete: String { L10n.Pictures.deleteA11y }
+    public static var deleteTitle: String { L10n.Pictures.delete }
+    public static var deleted: String { L10n.Pictures.deleted }
+    public static var previous: String { L10n.Pictures.previous }
+    public static var next: String { L10n.Pictures.next }
+    public static var likedBy: String { L10n.Pictures.likedBy }
+    public static var noLikes: String { L10n.Pictures.noLikes }
+    public static var close: String { L10n.Common.close }
+    public static var revealing: String { L10n.Pictures.revealing }
+    public static var unavailable: String { L10n.Pictures.unavailable }
+    public static var repliedToYours: String { L10n.Pictures.repliedToYours }
+    public static var dropReply: String { L10n.Pictures.removeQuote }
     /// The Past tab after the last past picture was deleted (web: the same line).
-    public static let noPast = "No past pictures."
-    public static let visibilityLabel = "Who can see this picture"
-    public static let changeFailed = "Couldn’t change this picture. Try again."
+    public static var noPast: String { L10n.Pictures.noPast }
+    public static var visibilityLabel: String { L10n.Pictures.whoCanSee }
+    public static var changeFailed: String { L10n.Pictures.changeFailed }
+    public static var profilePicture: String { L10n.Pictures.profilePicture }
+    public static var pastPicture: String { L10n.Pictures.pastA11y }
+    public static var someone: String { L10n.Pictures.someone }
 
     /// The tab of past pictures, with the count: "Past (3)".
-    public static func pastTab(_ count: Int) -> String { "Past (\(count))" }
+    public static func pastTab(_ count: Int) -> String { L10n.Pictures.pastTab(count: L10nFormat.number(count)) }
 
     /// "2 of 5" (nothing for a single picture).
     public static func position(_ index: Int, of count: Int) -> String {
-        count > 1 ? "\(index + 1) of \(count)" : ""
+        count > 1 ? L10n.Pictures.counter(index: L10nFormat.number(index + 1), count: L10nFormat.number(count)) : ""
     }
 
-    /// "From March 2026" on a past picture.
+    /// "From March 2026" on a past picture (month and year in the UI language).
     public static func from(_ date: Date, timeZone: TimeZone = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "LLLL yyyy"
-        return "From \(formatter.string(from: date))"
+        L10n.Pictures.from(date: L10nFormat.date(date, template: "MMMMy", timeZone: timeZone))
     }
 
     /// The heart's count: "1 like", "3 likes".
-    public static func likes(_ count: Int) -> String { count == 1 ? "1 like" : "\(count) likes" }
+    public static func likes(_ count: Int) -> String { L10n.Pictures.likes(count: count) }
 
     /// The owner's count button: "1 like. Show who liked it".
-    public static func showLikers(_ count: Int) -> String { "\(likes(count)). Show who liked it" }
+    public static func showLikers(_ count: Int) -> String { L10n.Pictures.showLikers(count: count) }
 
     /// Above the composer: "Replying to Ana’s profile picture".
-    public static func replying(to name: String) -> String { "Replying to \(name)’s profile picture" }
+    public static func replying(to name: String) -> String { L10n.Pictures.replying(name: name) }
 
     /// In a sent bubble: "Replied to Ana’s profile picture" (the owner reads `repliedToYours`).
-    public static func replied(to name: String) -> String { "Replied to \(name)’s profile picture" }
+    public static func replied(to name: String) -> String { L10n.Pictures.repliedTo(name: name) }
 }
 
 /// The full-screen viewer's pictures (current first), swiped sideways (web ProfilePictureCarousel).

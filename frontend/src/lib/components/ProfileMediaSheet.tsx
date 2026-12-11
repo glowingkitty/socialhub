@@ -15,9 +15,10 @@ import { CENTER, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint } from "#lib/prof
 import { useCroppedImage } from "#lib/use-cropped-image";
 import ProfileCropEditor from "./ProfileCropEditor";
 import { t } from "#lib/i18n";
+import { formatNumber } from "#lib/i18n/format";
 import ProfilePictureCarousel from "./ProfilePictureCarousel";
 import PictureLikers from "./PictureLikers";
-import { likesLabel, useProfilePictures } from "#lib/profile-pictures";
+import { likesLabel, showLikersLabel, useProfilePictures } from "#lib/profile-pictures";
 import type { ProfilePicture } from "#lib/backend/types";
 import "./ProfileMediaSheet.css";
 
@@ -81,14 +82,14 @@ export default function ProfileMediaSheet({ kind, origin, onClose }: {
     <div className="profile-media-tabs" role="group" aria-label={t("profile.a11yPictureAudience")}>
         {(kind === "picture" ? tabOrder : ["private", "public"] as const).map((value) =>
           <button key={value} type="button" className="button outline" aria-pressed={audience === value}
-            onClick={() => setAudience(value)}>{value === "private" ? t("profile.audiencePrivateShort") : value === "public" ? t("profile.audiencePublicShort") : `Past (${past.length})`}</button>)}
+            onClick={() => setAudience(value)}>{value === "private" ? t("profile.audiencePrivateShort") : value === "public" ? t("profile.audiencePublicShort") : t("pictures.pastTab", { count: formatNumber(past.length) })}</button>)}
     </div>
   );
   if (kind === "picture") return (
     <AvatarViewer origin={origin} aria-labelledby={titleId} onClose={onClose} onTouchStart={startSwipe} onTouchEnd={endSwipe}
       header={(close) => <><div className="av-heading">{heading(close)}</div>{tabs}</>}>
       {audience === "past" ? (
-        <ProfilePictureCarousel personId="me" own pictures={past} alt="Your past profile picture"
+        <ProfilePictureCarousel personId="me" own pictures={past} alt={t("pictures.pastAlt")}
           onChange={(next) => setPictures([...(pictures ?? []).filter((p) => p.current), ...next])} />
       ) : <PictureSlot key={audience} kind={audience} picture={pictures?.find((p) => p.current && p.kind === audience)} />}
     </AvatarViewer>
@@ -159,7 +160,7 @@ function PictureSlot({ kind, picture }: { kind: ProfileImageKind; picture?: Prof
       <p id={`${id}-title`} data-component="ProfileMediaSheet">{audienceLine(kind)}</p>
       {picture && state.step === "done" ? (
         <button type="button" className="pms-likes" disabled={!picture.likes} onClick={() => setLikers(true)}
-          aria-label={`${likesLabel(picture.likes)}. Show who liked it`} data-component="ProfileMediaSheet">♥ {likesLabel(picture.likes)}</button>
+          aria-label={showLikersLabel(picture.likes)} data-component="ProfileMediaSheet">♥ {likesLabel(picture.likes)}</button>
       ) : null}
       {likers && picture ? <PictureLikers picture={picture} onClose={() => setLikers(false)} /> : null}
       <p className="pms-status" role="status" data-component="ProfileMediaSheet">

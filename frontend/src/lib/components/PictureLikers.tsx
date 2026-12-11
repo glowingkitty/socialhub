@@ -8,6 +8,7 @@ import { backend } from "#lib/backend";
 import type { PictureLiker, ProfilePicture } from "#lib/backend/types";
 import { personById } from "#lib/demo";
 import { avatarSrc } from "#lib/media";
+import { t } from "#lib/i18n";
 
 export default function PictureLikers({ picture, onClose }: { picture: ProfilePicture; onClose: () => void }) {
   const [likers, setLikers] = useState<PictureLiker[] | null>(null);
@@ -18,14 +19,14 @@ export default function PictureLikers({ picture, onClose }: { picture: ProfilePi
     return () => { live = false; };
   }, [picture.id]);
   return (
-    <Modal className="modal picture-likers" aria-label="Liked by" onClose={onClose} data-component="PictureLikers">
+    <Modal className="modal picture-likers" aria-label={t("pictures.likedBy")} onClose={onClose} data-component="PictureLikers">
       <header className="pl-head" data-component="PictureLikers">
-        <h2 data-component="PictureLikers">Liked by</h2>
-        <button type="button" className="button outline" onClick={onClose} data-component="PictureLikers">Close</button>
+        <h2 data-component="PictureLikers">{t("pictures.likedBy")}</h2>
+        <button type="button" className="button outline" onClick={onClose} data-component="PictureLikers">{t("common.close")}</button>
       </header>
-      {failed ? <p role="alert" data-component="PictureLikers">Couldn’t load the likes. Try again.</p>
-        : !likers ? <p role="status" data-component="PictureLikers">Loading…</p>
-        : !likers.length ? <p data-component="PictureLikers">No likes yet.</p>
+      {failed ? <p role="alert" data-component="PictureLikers">{t("pictures.likesFailed")}</p>
+        : !likers ? <p role="status" data-component="PictureLikers">{t("common.loading")}</p>
+        : !likers.length ? <p data-component="PictureLikers">{t("pictures.noLikes")}</p>
         : (
           <ul className="pl-list" data-component="PictureLikers">
             {likers.map((l) => {
