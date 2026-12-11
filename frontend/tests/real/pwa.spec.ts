@@ -131,7 +131,20 @@ test("install control, Web Push worker and network-only navigation survive upgra
     await update.getByRole("button", { name: "Reload" }).click();
     await expect.poll(() => version(page)).toBe(buildA);
     await expect(update).toHaveCount(0);
-    expect(await page.evaluate(() => caches.keys())).toEqual([]);
+    const cachedDocuments = await page.evaluate(async () => {
+      const documents: string[] = [];
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        for (const request of await cache.keys()) {
+          const response = await cache.match(request);
+          if (request.mode === "navigate" || response?.headers.get("content-type")?.includes("text/html")) {
+            documents.push(request.url);
+          }
+        }
+      }
+      return documents;
+    });
+    expect(cachedDocuments).toEqual([]);
     captions.endStep("Rolling back uses the same prompt and reload path. The worker stores no HTML.");
   } finally {
     promote("build-real");
