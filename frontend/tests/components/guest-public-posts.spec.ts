@@ -19,7 +19,10 @@ test('a guest public post keeps its location and platform links, and opens its m
   await page.goto('/dev/preview/pages/PostsPage?chrome=0&variant=guest');
   await expect(page.locator('[data-group="city:berlin"]').getByRole('heading', { name: 'Berlin', exact: true })).toBeVisible();
   const post = page.locator('[data-post-id="guest-1"]');
-  await expect(post.getByRole('link', { name: 'Mastodon' })).toHaveAttribute('href', 'https://example.com/post/1');
+  await post.getByRole('button', { name: 'Post details', exact: true }).click();
+  const details = page.getByRole('dialog', { name: 'Post details', exact: true });
+  await expect(details.getByRole('link', { name: 'Mastodon' })).toHaveAttribute('href', 'https://example.com/post/1');
+  await details.getByRole('button', { name: 'Close', exact: true }).click();
   await post.getByRole('button', { name: 'Show Berlin on the map' }).focus();
   await page.keyboard.press('Enter');
   const map = page.getByRole('region', { name: 'Map of posts' });

@@ -106,6 +106,10 @@ test('People map toggle: grid ↔ full map, OSM tiles with attribution, choice r
   await expect(page.getByRole('heading', { name: /Friends around/ })).toHaveCount(0);
   await expect.poll(async () => Math.round((await map.boundingBox())!.height)).toBe(page.viewportSize()!.height);
   await expect(page.locator('.people-grid').first()).toBeHidden();
+  // Isolate home pins so a current-city pin cannot mask a private-address assertion.
+  await map.getByRole('button', { name: 'Current city', exact: true }).click();
+  const met = map.getByRole('button', { name: 'Where we met', exact: true });
+  if (await met.count()) await met.click();
   // Only visible addresses: Marco shares his as a close friend; Christopher has one but is
   // not a close friend; people without an address are never guessed from their home city.
   await expect(map.getByRole('button', { name: 'Marco', exact: true })).toBeVisible();

@@ -52,7 +52,7 @@ for (const [kind, start, open, back] of DETAILS) {
 test('scrolling a detail screen hides the bars; they come back at the top of the pane', async ({ page }) => {
   test.skip(!phone(page), 'Phones: the pane scrolls on its own.');
   await page.goto('/#events');
-  await page.getByRole('button', { name: /^View / }).first().click();
+  await page.getByRole('button', { name: /^View 40C3: Chaos Communication Congress/ }).click();
   await tabBarUsable(page);
   await page.mouse.move(200, 500);
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 150);

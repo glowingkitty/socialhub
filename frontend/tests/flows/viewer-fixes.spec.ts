@@ -11,7 +11,9 @@ const viewer = (page: Page) => page.getByRole('dialog', { name: 'Fullscreen post
 
 /** Media posts of the first feed batch, in order. */
 async function mediaPosts(page: Page) {
-  return page.locator('#main-content .post-card .media-button').evaluateAll((buttons) =>
+  const media = page.locator('#main-content .post-card .media-button');
+  await expect(media.first()).toBeVisible();
+  return media.evaluateAll((buttons) =>
     buttons.map((button) => button.closest<HTMLElement>('[data-post-id]')?.dataset.postId ?? ''));
 }
 

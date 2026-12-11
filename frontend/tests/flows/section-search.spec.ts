@@ -87,6 +87,7 @@ for (const [section, query, expected, mapName] of [
   test(`${section} search highlights the matching card and filters its map pins`, async ({ page }) => {
     await mockPlaces(page);
     await page.goto(`/#${section}`);
+    await expect(page.locator('.gathering').first()).toBeVisible();
     await shortcut(page, section, query);
     const main = page.locator('#main-content');
     await expect(main.locator('.gathering mark').first()).toHaveText(expected);

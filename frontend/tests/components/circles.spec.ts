@@ -111,10 +111,15 @@ test('profile origins and post audiences stay explicit in bare profiles',async({
   // Others see each post's audience, read-only (c31b912f; it was hidden from 29 Nov 2026): the
   // public view shows public posts only, and never the author's change-audience controls.
   await expect(page.locator('.post-card').first()).toBeVisible();
-  await expect(page.locator('.post-card .post-own-icons, .post-card [data-post-action=audience]')).toHaveCount(0);
+  await expect(page.locator('.post-card .post-own-icons')).toHaveCount(0);
   const cards = page.locator('.post-card');
   await expect(cards.locator('.post-audience-icon')).toHaveCount(await cards.count());
   await expect(cards.locator('.post-audience-icon:not([data-audience=public])')).toHaveCount(0);
+  await cards.first().getByRole('button',{name:'Post details',exact:true}).click();
+  const details = page.getByRole('dialog',{name:'Post details',exact:true});
+  await expect(details).toBeVisible();
+  await expect(details.getByRole('button',{name:'Change who can see this'})).toHaveCount(0);
+  await details.getByRole('button',{name:'Close',exact:true}).click();
  };
  await preview(page,'pages/ProfilePage','public');await expectPublic();
  await preview(page,'pages/ProfilePage','own');

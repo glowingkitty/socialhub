@@ -87,7 +87,7 @@ test('opening a profile slides in from the right; back slides it out to the righ
   expect(Math.max(...closing.map((sample) => sample.overflow))).toBeLessThanOrEqual(1);
 });
 
-test('plus → scan screen slides in from the right; camera starts only after it is in place', { tag: '@motion' }, async ({ page }) => {
+test('Add contact action → scan screen slides in from the right; camera starts only after it is in place', { tag: '@motion' }, async ({ page }) => {
   await page.addInitScript(() => {
     const record = (window as unknown as { __cameraAt?: number });
     const original = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
@@ -100,9 +100,12 @@ test('plus → scan screen slides in from the right; camera starts only after it
   await page.goto('/#people');
   const fab = page.getByRole('button', { name: 'Add contact', exact: true });
   await expect(fab).toBeVisible();
+  await fab.click();
+  const action = page.getByRole('menuitem', { name: 'Add contact', exact: true });
+  await expect(action).toBeVisible();
   const surface = desktop(page) ? '.contact-panel' : '.add-page';
   await startSampling(page, surface);
-  await fab.click();
+  await action.click();
   await page.evaluate((surface) => {
     const animation = document.querySelector(surface)!.getAnimations()[0];
     void animation.finished.then(() => ((window as unknown as { __slideDone: number }).__slideDone = performance.now()));
@@ -112,7 +115,7 @@ test('plus → scan screen slides in from the right; camera starts only after it
   expect(slide.some((sample) => sample.x! > 100)).toBe(true);
   expect(await settledX(page, surface)).toBeCloseTo(0, 0);
   expect(Math.max(...slide.map((sample) => sample.overflow))).toBeLessThanOrEqual(1);
-  // The plus opens the scanner directly on every device; the camera starts after the slide.
+  // Choosing Add contact opens the scanner. The camera starts after the slide.
   await expect.poll(() => page.evaluate(() => (window as unknown as { __cameraAt?: number }).__cameraAt)).toBeTruthy();
   const { cameraAt, slideDone } = await page.evaluate(() => ({ cameraAt: (window as unknown as { __cameraAt: number }).__cameraAt, slideDone: (window as unknown as { __slideDone: number }).__slideDone }));
   expect(cameraAt, 'camera requested after the slide finished').toBeGreaterThanOrEqual(slideDone - 2);
