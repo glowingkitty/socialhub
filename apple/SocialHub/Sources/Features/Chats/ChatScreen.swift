@@ -1029,7 +1029,7 @@ struct MessageBubble: View {
                 if let mention = mentions.first(where: { Self.mentionURL($0) == url }) { onMention?(mention) }
                 return .handled
             }
-            guard SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil
+            guard SharedPostLink.postID(from: url) != nil || SharedPostLink.gathering(from: url) != nil || ShareLinks.target(url) != nil
                     || PublicProfileShare.personId(url) != nil else { return .systemAction }
             model.openPostURL(url)
             return .handled

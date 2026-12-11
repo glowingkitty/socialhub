@@ -67,13 +67,30 @@ extension AppModel {
         state.sendMessage(message, to: conversationId)
     }
 
-    func sendSharedPost(_ url: URL, to conversationIDs: [String]) {
+    func recentShareChats(audience: ItemAudience, authorId: String?, own: Bool) -> [Conversation] {
+        guard !guest.active else { return [] }
+        return ShareRecipients.eligible(state.conversations, audience: audience, own: own,
+                                        author: authorId.flatMap { person($0) }, people: shownPeople,
+                                        fixtureConnections: fixtures.fixtureConnections ?? [])
+    }
+
+    func sendSharedReference(_ url: URL, to conversationIDs: [String]) async -> [String] {
+        if let live = guest.live, live.isSignedIn {
+            var failed: [String] = []
+            for id in conversationIDs {
+                do { try await live.send(url.absoluteString, in: id) }
+                catch { failed.append(id) }
+            }
+            mirrorLive()
+            return failed
+        }
         let sentAt = Date()
         var updated = state
         for id in conversationIDs {
             updated.sendMessage(ChatMessages.make(text: url.absoluteString, at: sentAt), to: id)
         }
         state = updated
+        return []
     }
 
     /// A sticker is its own message; its text ("Sticker: …") is what previews show.

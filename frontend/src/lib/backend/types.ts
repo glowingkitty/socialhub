@@ -138,6 +138,7 @@ export interface CorePost {
   shared_by_link?: boolean;
   /** Own public posts: where they were cross-posted through Buffer (author only). */
   crossposts?: import("../crosspost").Crosspost[];
+  crosspost_links?: import("../types").CrosspostLink[];
 }
 export interface CoreSyncResult {
   pulled: number;
@@ -438,6 +439,7 @@ export interface MediaUploads {
 /** The upload-time AI check of one item; a failure shows nothing (posting checks again). */
 export type MediaAiCheck = { phase: "checking" } | { phase: "done"; ai: boolean } | { phase: "failed" };
 export interface PostsBackend {
+  get?(id: string): Promise<import("../types").Post | null>;
   refresh?: () => Promise<void>;
   publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; paidPartnership?: boolean },
     progress?: (progress: PublishProgress) => void): Promise<PublishResult | string | undefined>;

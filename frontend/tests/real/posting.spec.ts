@@ -82,7 +82,8 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
   const alice = account('poster');
   const bob = account('metfriend');
   const carol = account('closefriend');
-  const contexts = [await browser.newContext(), await browser.newContext()];
+  const video = process.env.SOCIALHUB_EXPORT_PROOF === '1' ? { dir: info.outputPath('recipient-video'), size: { width: 1440, height: 900 } } : undefined;
+  const contexts = [await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: video }), await browser.newContext()];
   try {
     const [b, c] = await Promise.all(contexts.map((context) => context.newPage()));
     await signUp(page, alice);
@@ -115,6 +116,12 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(article(b, metText)).toBeVisible();
     await expect(article(b, metText).locator('img.post-media')).toHaveAttribute('src', /^blob:/);
     await expect(article(b, closeText)).toHaveCount(0);
+    await article(b, metText).getByRole('button', { name: 'Share', exact: true }).click();
+    const sharing = article(b, metText).getByRole('region', { name: 'Share post' });
+    await expect(sharing).toContainText('No eligible recent chats are available.');
+    await expect(sharing.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
+    await b.screenshot({ path: info.outputPath('met-friend-sharing.png'), scale: 'css' });
+    await article(b, metText).getByRole('button', { name: 'Share', exact: true }).click();
     await c.goto('/#posts');
     await expect(article(c, metText)).toBeVisible();
     await expect(article(c, closeText)).toBeVisible();
@@ -201,7 +208,9 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
 
-    await article(b, metText).getByRole('button', { name: 'Post options' }).click();
+    await article(b, metText).getByRole('button', { name: /Open photo fullscreen/ }).click();
+    const fullscreen = b.getByRole('dialog', { name: 'Fullscreen post media' });
+    await fullscreen.getByRole('button', { name: 'Post options' }).click();
     await b.getByRole('menuitem', { name: 'Report post' }).click();
     const report = b.getByRole('dialog', { name: 'Report post' });
     await expect(report).toContainText('end-to-end encrypted');

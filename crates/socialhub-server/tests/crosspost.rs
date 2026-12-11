@@ -5,7 +5,7 @@
 //! refused, and the key never stored by the server or echoed in a result.
 mod common;
 use common::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use socialhub_client_core::media::MemorySource;
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -289,10 +289,12 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
     let masto = row(&result, "c_masto");
     assert_eq!(masto["status"], "queued");
     assert_eq!(masto["label"], "Mastodon · Me on Mastodon");
-    assert!(masto["due_at"]
-        .as_str()
-        .unwrap()
-        .starts_with("2026-12-06T09:00:00"));
+    assert!(
+        masto["due_at"]
+            .as_str()
+            .unwrap()
+            .starts_with("2026-12-06T09:00:00")
+    );
     let sky = row(&result, "c_sky");
     assert_eq!(sky["status"], "failed");
     let message = sky["message"].as_str().unwrap();
@@ -339,6 +341,18 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
     assert_eq!(row(&retried, "c_sky")["status"], "queued");
     assert_eq!(row(&retried, "c_masto")["status"], "queued");
     assert_eq!(api.posts().len(), 3);
+    s.sql(&format!(
+        "UPDATE crossposts SET status='sent',remote_url='https://mastodon.example/@author/post' WHERE post_id='{post}' AND channel_id='c_masto'"
+    ));
+    let linked = bob.post_get(&post).unwrap();
+    let mine = &linked["posts"][0];
+    assert!(mine["crossposts"].is_null());
+    assert_eq!(
+        mine["crosspost_links"],
+        json!([{
+            "service": "mastodon", "url": "https://mastodon.example/@author/post"
+        }])
+    );
 
     // A post held for review waits; once published, the author's device sends it.
     let held = alice.post("Shut up, idiot.", "public", None).unwrap();

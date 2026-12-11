@@ -198,10 +198,8 @@ struct ProfileTabContent: View {
 
     // MARK: Events and projects
 
-    @State private var eventOrigin: GeoPoint?
-
     @ViewBuilder private var events: some View {
-        let items = model.profileEvents(of: person, own: own, origin: eventOrigin)
+        let items = model.profileEvents(of: person, own: own)
         let events = Gatherings.filterEvents(items, search: views.eventsSearch, goingOnly: views.eventsGoing, hostName: { model.person($0)?.name })
         let groups = Gatherings.eventGroups(events, sort: views.eventsSort, grouper: model.grouper, here: model.here,
                                             pointOf: { model.point(of: $0) })
@@ -210,7 +208,7 @@ struct ProfileTabContent: View {
                                        emptyText: GatheringEmpty.text(.event, search: views.eventsSearch,
                                                                       filter: views.eventsGoing ? .going : .all, interests: [],
                                                                       nothingText: own ? "You haven’t added any events yet. Tap + to create one." : "No events yet."),
-                                       center: eventOrigin ?? model.hereCenter, large: largeEvents, cardColumns: eventColumns,
+                                       center: model.hereCenter, large: largeEvents, cardColumns: eventColumns,
                                        onSelect: { id in
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
                                        },
@@ -233,12 +231,6 @@ struct ProfileTabContent: View {
         .animation(Motion.page(reduced: reduced), value: views.eventsMap)
         .task(id: own && model.guest.isLive) {
             model.refreshEvents()
-            if own && model.guest.isLive && LocationFetcher.isGranted {
-                let fetcher = LocationFetcher()
-                if let location = try? await fetcher.current(), !Task.isCancelled {
-                    eventOrigin = GeoPoint(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
-                }
-            }
         }
     }
 

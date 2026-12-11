@@ -6,9 +6,25 @@
  */
 import { useState } from "react";
 import { useStore } from "#lib/store";
-import { bufferError, crosspostApi, crosspostResults, statusText, type Crosspost, type CrosspostBackend } from "#lib/crosspost";
+import { serviceName, bufferError, crosspostApi, crosspostResults, statusText, type Crosspost, type CrosspostBackend } from "#lib/crosspost";
 import { ServiceBadge } from "./BufferSettings";
 import "./CrosspostStatus.css";
+import type { CrosspostLink } from "#lib/types";
+
+export function CrosspostLinks({ links }: { links: CrosspostLink[] }) {
+  const valid = links.filter(({ url }) => /^https?:\/\//i.test(url));
+  if (!valid.length) return null;
+  return (
+    <section className="crosspost-status" aria-label="Also posted on">
+      <p className="crosspost-status-head">Also posted on</p>
+      <ul>{valid.map(({ service, url }, index) => (
+        <li key={index}><ServiceBadge service={service} />
+          <a href={url} target="_blank" rel="noopener noreferrer">{serviceName(service)}</a>
+        </li>
+      ))}</ul>
+    </section>
+  );
+}
 
 export interface CrosspostStatusProps {
   postId: string;

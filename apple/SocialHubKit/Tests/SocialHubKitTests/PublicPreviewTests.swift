@@ -64,6 +64,12 @@ final class PublicPreviewTests: XCTestCase {
         XCTAssertTrue(PublicPreviewAPI.posts(preview, filterAll: true, visibilityAllOrPublic: false, search: "").isEmpty)
     }
 
+    func testPublishedCrosspostLinksArePartOfThePublicCard() throws {
+        let data = Data(#"{"id":"p1","username":"mika","text":"Berlin","created_at":"2026-12-03T10:00:00Z","crosspost_links":[{"service":"mastodon","url":"https://example.org/post/1"}]}"#.utf8)
+        let post = PublicPreviewAPI.post(try JSONDecoder().decode(PublicPost.self, from: data))
+        XCTAssertEqual(post.crosspostLinks, [.init(service: "mastodon", url: "https://example.org/post/1")])
+    }
+
     func testRepliesDecodeAndTheURLsMatchTheServerRoutes() throws {
         let replies = try PublicPreviewAPI.decodeReplies(Data(#"{"replies":[{"id":"r1","author":"jo","text":"Hi"}]}"#.utf8))
         XCTAssertEqual(replies, [Comment(id: "r1", author: "jo", text: "Hi")])

@@ -114,6 +114,7 @@ struct PostComposer: View {
     @Environment(\.reducedMotion) private var reduced
     var focusRequest = 0
     var pageTap: PostComposerTap?
+    var shareReference: String?
     var onPublished: (Bool) -> Void = { _ in }
 
     @State private var composer = PostComposerModel()
@@ -300,7 +301,7 @@ struct PostComposer: View {
             composer.picker = nil
             return .handled
         }
-        .onAppear { composer.connect(model) }
+        .onAppear { composer.connect(model, shareReference: shareReference) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Create a post")
         .accessibilityValue(pickerTrace)

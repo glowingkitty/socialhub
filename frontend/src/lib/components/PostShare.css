@@ -123,3 +123,25 @@
   font-size: 0.9rem;
   color: var(--muted);
 }
+
+.post-share-link-and-qr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(72px, 17dvh, 132px);
+  align-items: start;
+  gap: 8px;
+}
+.post-share-link-and-qr .post-share-link { flex-wrap: wrap; }
+.post-share-link-and-qr input { flex-basis: 100%; }
+.post-share-link-and-qr .post-share-qr { grid-column: 2; grid-row: 1 / span 2; width: 100%; }
+.post-share-link-and-qr .post-share-status { grid-column: 1; }
+.post-share-publish { display: flex; flex-wrap: wrap; gap: 6px; }
+.share-modal, .share-compose {
+  width: min(calc(100% - 24px), 440px);
+  border: 0;
+  border-radius: 20px;
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+.share-modal .post-share { position: relative; }
+.share-modal-close { position: absolute; inset: 4px 8px auto auto; }

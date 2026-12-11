@@ -1,12 +1,12 @@
 import { sectionHasItems } from "#lib/section-items";
 import AudienceIcon from "#lib/components/AudienceIcon";
 import { rememberIdentityKey } from "#lib/generated-avatar";
-import { publicPhotoUrl, publicPostView, type PublicPost } from "#lib/backend/public-posts";
+import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "#lib/backend/public-posts";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
 import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
 import PostsOverview from "#lib/components/PostsOverview";
-import { DEMO_TODAY, groupByNewest, postDate, type ListGroup } from "#lib/list-groups";
+import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
 import { groupByCircles } from "#lib/circle-order";
 import { FILLER_MIXED, fillerGroups, fillerPeople, fillerPosts } from "#lib/demo-filler";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -30,7 +30,7 @@ import { usePage } from "#lib/router";
 import { demo, ui, notify } from "#lib/demo";
 import PostCard from "#lib/components/PostCard";
 import { me as sampleMe } from "#lib/fixtures";
-import type { Post } from "#lib/types";
+import type { Person, Post } from "#lib/types";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import { personById } from "#lib/demo";
 import { aiFilter, hasAiMedia, setHideAiMedia, withoutAiMedia } from "#lib/ai-filter";
@@ -45,6 +45,8 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
   const page = usePage();
   const composer = useRef<HTMLDivElement>(null);
   const signedOut = !!guestPreview;
+  const guestPosts = guestPreview?.posts;
+  useEffect(() => { guestPosts?.forEach(registerPublicPostMedia); }, [guestPosts]);
   useEffect(() => {
     if (!REAL_BACKEND) return;
     void backend().events?.refresh().catch(() => undefined);
@@ -59,7 +61,18 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
     visibility: "all" as PostAudienceFilter,
     openPosts: [] as string[],
   }));
-  const now = REAL_BACKEND && !guestPreview ? new Date() : DEMO_TODAY;
+  const now = REAL_BACKEND ? new Date() : DEMO_TODAY;
+  const publicAuthors = new Map<string, Person>();
+  const publicPosts = (guestPosts ?? []).filter(({ username, text, location }) =>
+    (state.filter === "all" || state.filter === "discover") && (state.visibility === "all" || state.visibility === "public") &&
+    `${username} ${text} ${location?.label ?? ""}`.toLocaleLowerCase().includes(ui.search.trim().toLocaleLowerCase()))
+    .map((entry) => {
+      const id = entry.author_id ?? entry.username;
+      rememberIdentityKey(id, entry.signing_public_key);
+      publicAuthors.set(id, { ...sampleMe, id, name: entry.username, handle: entry.username,
+        avatar: publicPhotoUrl(entry.author_id, entry.photo_version), closeFriend: false });
+      return publicPostView(entry, id);
+    });
   // Real posts (none in the guest preview), then the demo filler's public posts (demo-filler.ts).
   // People you blocked are left out (lib/blocks.ts).
   const source = guestPreview ? [] : demo.posts.filter((post) => !isBlocked(post.authorId));
@@ -89,7 +102,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
   // The list: nearby first (widening circles a–e by author), newest (by day) or flat.
   const sort = sortOf("posts");
   // "Hide AI-generated media": only posts that carry the AI label (lib/ai-filter.ts).
-  const realAi = withoutAiMedia(shown.filter((post) => post.authorId !== me.id), aiFilter.hide);
+  const realAi = withoutAiMedia(guestPreview ? publicPosts : shown.filter((post) => post.authorId !== me.id), aiFilter.hide);
   const fillerAi = withoutAiMedia(shownFiller, aiFilter.hide);
   const realEntries = realAi.kept;
   const keptFiller = fillerAi.kept;
@@ -106,10 +119,12 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
     sort === "newest"
       ? [...groupByNewest(realEntries, (post) => dateOfPost(post), now),
         ...fillerGroups(groupByNewest(keptFiller, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, DEMO_TODAY), DEMO_TODAY))]
-      : [...groupByCircles("posts", realEntries, authorOf, circleContext(me).city),
+      : [...(guestPreview
+        ? groupByPlace("posts", realEntries, (post) => post.location ? { city: post.location.label, point: post.location } : null, circleContext(me).city)
+        : groupByCircles("posts", realEntries, authorOf, circleContext(me).city)),
         ...fillerGroups(groupByCircles("posts", keptFiller, authorOf, circleContext(me).city))];
 
-  const openPosts = state.openPosts.map((id) => [...source, ...filler].find((post) => post.id === id)).filter((post) => !!post);
+  const openPosts = state.openPosts.map((id) => [...source, ...publicPosts, ...filler].find((post) => post.id === id)).filter((post) => !!post);
 
   const filters: [CircleFilter, string][] = [
     ["all", "Nearby"],
@@ -212,9 +227,6 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
       </div>
     </>
   );
-  const publicPosts = (guestPreview?.posts ?? []).filter(({ username, text }) =>
-    (state.filter === "all" || state.filter === "discover") && (state.visibility === "all" || state.visibility === "public") &&
-    `${username} ${text}`.toLocaleLowerCase().includes(ui.search.trim().toLocaleLowerCase()));
   return (
     <>
       {connectivity.offline && <OfflineBanner text={OFFLINE_FEED} />}
@@ -225,32 +237,19 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
           onClose={() => (state.openPosts = [])}
         >
           {openPosts.map((post) => (
-            <PostCard key={post!.id} post={post!} dummy={!!guestPreview} onAuthor={(id) => { state.openPosts = []; void openAuthorPosts(id); }} />
+            <PostCard key={post!.id} post={post!} author={publicAuthors.get(post!.authorId)} guestPublic={publicAuthors.has(post!.authorId)} onAuthor={(id) => { state.openPosts = []; void openAuthorPosts(id); }} />
           ))}
         </PostSheet>
       ) : null}
       <h1 className="sc-postspage sr-only">Posts</h1>
       {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}
-      <PostsOverview query={ui.search} dummy={!!guestPreview}
+      <PostsOverview query={ui.search} publicAuthors={publicAuthors}
         top={<SharedVisitPost where="feed" />}
         pinned={pinned}
         ownMedia={ownMedia}
         pinnedCollapsed={!!pinned && aiFilter.hide && hasAiMedia(pinned)}
         aiHidden={aiHidden}
-        notice={guestPreview ? <>
-          {guestPreview.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : null}
-          {publicPosts.length ? <section aria-label="Public posts" className="guest-public-posts sc-postspage stack post-feed">
-            <h2 className="guest-data-label">Public posts</h2>
-            {publicPosts.map((entry) => {
-              const { id, username, author_id, signing_public_key, photo_version } = entry;
-              const authorId = author_id ?? username;
-              rememberIdentityKey(authorId, signing_public_key);
-              return <PostCard key={id} guestPublic post={publicPostView(entry, authorId)}
-                author={{ ...sampleMe, id: authorId, name: username, handle: username, avatar: publicPhotoUrl(author_id, photo_version), closeFriend: false }}
-                onAuthor={() => {}} />;
-            })}
-          </section> : null}
-        </> : undefined}
+        notice={guestPreview?.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : undefined}
         groups={listGroups}
         map={(guestPreview || FILLER_MIXED || sectionHasItems("posts")) && !!floating.maps.posts}
         grid={floating.postsGrid}
