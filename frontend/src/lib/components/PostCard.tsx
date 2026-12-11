@@ -1,4 +1,4 @@
-import { gatheringLink, postGatherings, resolveGathering } from "#lib/post-gatherings";
+import { gatheringLink, postGatherings, projectMentionsInPost, resolveGathering } from "#lib/post-gatherings";
 import { openPanel } from "#lib/panels";
 import MentionCard from "./MentionCard";
 import { postReference } from "#lib/post-share-route";
@@ -67,6 +67,8 @@ export default function PostCard(props: Props) {
   const author = props.author ?? personById(post.authorId);
   const gatherings = postGatherings(post.text);
   const reference = postReference(gatherings.text, location.origin);
+  const links = [...gatherings.links, ...projectMentionsInPost(gatherings.text)
+    .filter((mention) => !gatherings.links.some((target) => target.kind === "project" && target.id === mention.id))];
   const attachments = postMedia(post);
   const first = attachments[0];
   const isVideo = first?.kind === "video" || !!post.video;
@@ -382,8 +384,8 @@ export default function PostCard(props: Props) {
             <span title="This media is labelled as generated with AI." className="info" data-component="PostCard">?</span>
           </p>
         ) : null}
-        {!!gatherings.links.length && <div className="post-gathering-cards">
-          {gatherings.links.map((target) => {
+        {!!links.length && <div className="post-gathering-cards">
+          {links.map((target) => {
             const mention = resolveGathering(target);
             const key = `${target.kind}:${target.id}`;
             return mention && (!shared || post.audience === "public")

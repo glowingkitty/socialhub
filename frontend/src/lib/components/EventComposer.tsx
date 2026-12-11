@@ -70,6 +70,9 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
   const [title, setTitle] = useState(body?.title ?? event?.title ?? preview?.title ?? "");
   const [text, setText] = useState(body?.text ?? event?.description ?? "");
   const [startDate, setStartDate] = useState(start.date || tomorrow());
+  const [parent, setParent] = useState(body?.parent_event_id ?? "");
+  const parentEvents = demo.events.filter((item) => item.id !== event?.id && !item.parentEventId
+    && (item.own || item.hostId === demo.me.id) && item.body);
   const [startTime, setStartTime] = useState(start.time || "18:00");
   const [endDate, setEndDate] = useState(end.date || start.date || tomorrow());
   const [endTime, setEndTime] = useState(end.time || "20:00");
@@ -162,6 +165,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
     const form = questions.map((q) => ({ id: q.id, text: q.text.trim(), required: q.required }));
     const draft: EventBody = {
       title: title.trim(), text: text.trim(), starts_at, ends_at, timezone: zone,
+      ...(parent ? { parent_event_id: parent } : {}),
       ...(online ? { online: { url: onlineUrl.trim() } } : { place: { address: address.trim(), ...(point ?? {}), ...(audience === "public" ? { visibility: addressFor } : {}) } }),
       ...(approval || form.length ? { signup: { approval, questions: form } } : {}),
       ...(external ? { external: { url: externalUrl.trim() } } : {}),
@@ -233,6 +237,13 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
         <label>Description
           <textarea maxLength={4000} rows={3} value={text} onChange={(e) => setText(e.currentTarget.value)} />
         </label>
+        {(parentEvents.length > 0 || parent) && <label>Conference or festival (optional)
+          <select value={parent} onChange={(event) => setParent(event.currentTarget.value)}>
+            <option value="">Standalone event</option>
+            {parent && !parentEvents.some((event) => event.id === parent) && <option value={parent}>Current conference</option>}
+            {parentEvents.map((event) => <option value={event.id} key={event.id}>{event.title}</option>)}
+          </select>
+        </label>}
         <fieldset className="item-times">
           <legend>When</legend>
           <label>Start date<input type="date" required value={startDate} onChange={(e) => { setStartDate(e.currentTarget.value); setDateSet(true); if (endDate < e.currentTarget.value) setEndDate(e.currentTarget.value); }} /></label>

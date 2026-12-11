@@ -217,13 +217,15 @@ async fn space_create(
     if created.rows_affected() != 0 {
         for place in d.meeting_places {
             let city = place.city.as_ref().or(d.city.as_ref());
-            sqlx::query("INSERT INTO community_meeting_places(community_id,place_key,address,city)
-                         VALUES($1,community_place_key($2,$3),$2,$3) ON CONFLICT DO NOTHING")
-                .bind(&d.id)
-                .bind(place.address.trim())
-                .bind(city)
-                .execute(&mut *tx)
-                .await?;
+            sqlx::query(
+                "INSERT INTO community_meeting_places(community_id,place_key,address,city)
+                         VALUES($1,community_place_key($2,$3),$2,$3) ON CONFLICT DO NOTHING",
+            )
+            .bind(&d.id)
+            .bind(place.address.trim())
+            .bind(city)
+            .execute(&mut *tx)
+            .await?;
         }
     }
     tx.commit().await?;

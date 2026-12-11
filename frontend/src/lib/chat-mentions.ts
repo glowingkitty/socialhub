@@ -121,8 +121,7 @@ export function eventMention(event: EventItem): MessageMention {
 /** What a mention card shows under the name: the date (events) or the area (spaces). */
 export function mentionDetail(mention: MessageMention): string {
   if (mention.kind === "space") return mention.area ?? "Community";
-  if (mention.kind === "project") return mention.area ?? "Project";
-  return [mentionDate(mention.startsAt), mention.area].filter(Boolean).join(" · ") || "Event";
+  return [mentionDate(mention.startsAt), mention.area].filter(Boolean).join(" · ") || (mention.kind === "project" ? "Project" : "Event");
 }
 
 interface Ranked { candidate: MentionCandidate; tier: number; match: number; distance: number; when: number; name: string }
@@ -137,7 +136,8 @@ function order(a: Ranked, b: Ranked) {
  * `here`; events by date. Past events come last in their section.
  */
 export function projectMention(project: Project): MessageMention {
-  return { kind: "project", id: project.id, name: project.title.trim() };
+  return { kind: "project", id: project.id, name: project.title.trim(),
+    startsAt: project.body?.starts_at, area: project.body?.location };
 }
 
 export function mentionCandidates(
@@ -195,8 +195,9 @@ export function mentionCandidates(
     if (match === null) continue;
     seen.add(`p:${project.id}`);
     const mine = project.own || project.ownerId === data.meId || project.memberIds.includes(data.meId);
+    const mention = projectMention(project);
     projects.push({
-      candidate: { mention: projectMention(project), mine, past: false, detail: "Project" },
+      candidate: { mention, mine, past: false, detail: mentionDetail(mention) },
       tier: mine ? 0 : 1, match, distance: 0, when: 0, name: project.title,
     });
   }

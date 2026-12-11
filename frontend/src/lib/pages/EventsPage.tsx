@@ -111,9 +111,10 @@ export default function EventsPage({
         .filter((host): host is string => !!host && matchesSearch(query, host))
     : [];
   const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
+  const visibleParentIds = new Set(allItems.filter((item) => !item.parentEventId).map((item) => item.id));
   const items = allItems.filter(
     (item) =>
-      !item.parentEventId &&
+      (!item.parentEventId || !visibleParentIds.has(item.parentEventId)) &&
       (filters.filter === "all" || !item.dummy && (filters.filter === "going" ? item.going : (item.rsvp?.mine === "interested"))) &&
       matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
@@ -337,14 +338,14 @@ export default function EventsPage({
                     .join(" ")}
                 >
                   {selected.description && <p className="sc-eventspage"><Highlight text={selected.description} query={query} /></p>}
-                  {selected.parentEventId && <button type="button" className="button outline conference-back" onClick={() => openScheduleItem(selected.parentEventId!)}>
+                  {selected.parentEventId && visibleParentIds.has(selected.parentEventId) && <button type="button" className="button outline conference-back" onClick={() => openScheduleItem(selected.parentEventId!)}>
                     View conference schedule
                   </button>}
                   {!!sessions.length && <EventSchedule key={selected.id} sessions={sessions} onOpen={openScheduleItem} />}
                   <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <EventLinks event={selected} />
-                  {selected.parentEventId ? (
+                  {selected.parentEventId && selected.listingSource ? (
                     <div className="sc-eventspage venue">
                       <span className="sc-eventspage eyebrow">Location</span>
                       <strong>{selected.venue || "Room to be announced"}</strong>

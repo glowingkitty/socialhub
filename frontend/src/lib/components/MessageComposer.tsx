@@ -139,8 +139,13 @@ export default function MessageComposer(props: Props) {
   const [mentionActive, setMentionActive] = useState(0);
   const chosenMentions = useRef<MessageMention[]>([]);
   const mentionListId = useId();
+  const selectedMentions = mentionsInText(draftRef.current, chosenMentions.current);
+  const available = (kind: MessageMention["kind"], id: string) => !selectedMentions.some((item) => item.kind === kind && item.id === id);
   const mentionResults = mention && props.mentions ? mentionCandidates(mention.query, {
-    spaces: demo.spaces, events: [...demo.events, ...congressEvents], projects: [...demo.projects, ...itemProjects.values()], meId: demo.me.id, here: knownCity(circleContext(demo.me).city),
+    spaces: demo.spaces.filter(({ id }) => available("space", id)),
+    events: [...demo.events, ...congressEvents].filter(({ id }) => available("event", id)),
+    projects: [...demo.projects, ...itemProjects.values()].filter(({ id }) => available("project", id)),
+    meId: demo.me.id, here: knownCity(circleContext(demo.me).city),
   }) : null;
   const mentionRows: MentionCandidate[] = mentionResults ? [...mentionResults.spaces, ...mentionResults.events, ...mentionResults.projects] : [];
   const mentionsLoaded = useRef(false);

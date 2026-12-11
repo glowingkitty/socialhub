@@ -33,6 +33,18 @@ export function projectOptions() {
   return [...new Map([...itemProjects, ...demo.projects.map((project) => [project.id, project] as const)]).values()];
 }
 
+export function projectNamedInPost(text: string, title: string) {
+  const pattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const name = title.trim();
+  if (!name) return false;
+  const forms = [...new Set([name, name.replace(/\s+/g, "")])];
+  return new RegExp(`(?:^|[^\\p{L}\\p{N}_.])@(?:${forms.map(pattern).join("|")})(?![\\p{L}\\p{N}_])`, "iu").test(text);
+}
+
+export function projectMentionsInPost(text: string) {
+  return projectOptions().filter((project) => projectNamedInPost(text, project.title)).map(projectMention);
+}
+
 export function resolveGathering({ kind, id }: Pick<MessageMention, "kind" | "id">): MessageMention | undefined {
   if (kind === "project") {
     const item = itemProjects.get(id) ?? demo.projects.find((project) => project.id === id);

@@ -67,7 +67,7 @@ export interface SignupQuestion { id: string; text: string; required: boolean }
 export interface EventSignup { approval?: boolean; questions?: SignupQuestion[] }
 /** The body of an event as the core stores it (encrypted for private audiences). A place only
  * attendees see comes back as `{visibility: "attendees", hidden: true, area}` for everyone else. */
-export interface EventBody { title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number; visibility?: AddressVisibility; hidden?: boolean; area?: EventArea }; online?: { url: string }; external?: { url: string }; interests?: string[]; signup?: EventSignup; }
+export interface EventBody { parent_event_id?: string; title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number; visibility?: AddressVisibility; hidden?: boolean; area?: EventArea }; online?: { url: string }; external?: { url: string }; interests?: string[]; signup?: EventSignup; }
 /** A community listing's source; open-directory listings also name the licence and every
  * contributing source (docs/reports/community-spaces-europe.md). */
 export interface ListingSource { name: string; url: string; licence?: string; sources?: { name: string; url: string; licence: string }[]; }
@@ -271,7 +271,7 @@ export interface Project {
   status?: PostStatus;
   moderationReason?: string;
 }
-export interface ProjectBody { title: string; text: string; links?: { url: string; label?: string }[]; interests?: string[]; }
+export interface ProjectBody { starts_at?: string; location?: string; title: string; text: string; links?: { url: string; label?: string }[]; interests?: string[]; }
 
 export type ContactPlatform = 'instagram' | 'whatsapp' | 'signal' | 'telegram' | 'linkedin' | 'tiktok' | 'bluesky' | 'mastodon' | 'link' | 'text';
 /** How an account was added; `shared` = the person shared it in their encrypted private profile (QR scan). */

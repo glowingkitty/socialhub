@@ -1,4 +1,5 @@
-import { postGatherings } from "#lib/post-gatherings";
+import { mentionDetail, projectMention } from "#lib/chat-mentions";
+import { postGatherings, projectNamedInPost } from "#lib/post-gatherings";
 import { ownMatchKeys } from "#lib/interests";
 import InterestChips from "./InterestChips";
 import PostMediaViewer from "./PostMediaViewer";
@@ -53,7 +54,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   const media = project?.mediaCount ? postMedia({ id: project.id } as Post) : [];
   const real = !!project?.body;
   const posts = project ? demo.posts.flatMap((post) => {
-    const linked = project.postIds?.includes(post.id)
+    const linked = project.postIds?.includes(post.id) || projectNamedInPost(post.text, project.title)
       || postGatherings(post.text).links.some((item) => item.kind === "project" && item.id === project.id);
     if (!linked || post.dummy || (post.status && post.status !== "published")) return [];
     const author = personById(post.authorId);
@@ -98,6 +99,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             </button>)}
           </header>
           <GatheringShare kind="project" id={project.id} audience={project.audience} authorId={project.ownerId} own={project.own || project.ownerId === demo.me.id} />
+          {(project.body?.starts_at || project.body?.location) && <p>{mentionDetail(projectMention(project))}</p>}
           <p className="project-description">{project.description}</p>
           <InterestChips items={(project.interests ?? []).map((key) => ({ key, private: false }))} mine={ownMatchKeys(demo.me)} />
           {!!gallery.length && <section className="project-related" aria-label="Project updates">

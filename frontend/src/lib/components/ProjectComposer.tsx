@@ -5,7 +5,7 @@ import { backend } from "#lib/backend";
 import type { ItemMedia, PublishProgress } from "#lib/backend/types";
 import { notify } from "#lib/demo";
 import type { ItemAudience, Project, ProjectBody } from "#lib/types";
-import { PROJECT_AUDIENCES, itemError, validHttps } from "#lib/gatherings";
+import { PROJECT_AUDIENCES, fromRfc3339, itemError, toRfc3339, validHttps } from "#lib/gatherings";
 import { MAX_POST_IMAGES } from "#lib/demo-post-media";
 import TagEditor, { useTags } from "./TagEditor";
 import ItemMediaField from "./ItemMediaField";
@@ -28,6 +28,9 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
   const body = project?.body;
   const [title, setTitle] = useState(body?.title ?? project?.title ?? "");
   const [text, setText] = useState(body?.text ?? project?.description ?? "");
+  const localStart = fromRfc3339(body?.starts_at);
+  const [start, setStart] = useState(localStart.date ? `${localStart.date}T${localStart.time}` : "");
+  const [place, setPlace] = useState(body?.location ?? "");
   const [links, setLinks] = useState<{ url: string; label: string }[]>((body?.links ?? []).map((l) => ({ url: l.url, label: l.label ?? "" })));
   const [audience, setAudience] = useState<ItemAudience>(preview?.audience ?? project?.audience ?? "public");
   const [media, setMedia] = useState<ItemMedia[]>(Array.from({ length: project?.mediaCount ?? 0 }, (_, keep) => ({ keep })));
@@ -48,7 +51,12 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
     setError("");
     const kept = links.filter((l) => l.url.trim());
     if (kept.some((l) => !validHttps(l.url))) return setError(itemError("invalid_link"));
+    const [day, time] = start.split("T");
+    const startsAt = start ? toRfc3339(day, time) : "";
+    if (start && !startsAt) return setError("Enter a valid date and time.");
     const draft: ProjectBody = {
+      ...(startsAt ? { starts_at: startsAt } : {}),
+      ...(place.trim() ? { location: place.trim() } : {}),
       title: title.trim(), text: text.trim(),
       ...(kept.length ? { links: kept.map((l) => ({ url: l.url.trim(), ...(l.label.trim() ? { label: l.label.trim() } : {}) })) } : {}),
       ...(tags.tags.length ? { interests: tags.tags } : {}),
@@ -86,6 +94,8 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
         <label>Description
           <textarea maxLength={4000} rows={4} value={text} onChange={(e) => setText(e.currentTarget.value)} />
         </label>
+        <label>Date and time (optional)<input type="datetime-local" value={start} onChange={(event) => setStart(event.currentTarget.value)} /></label>
+        <label>Place (optional)<input maxLength={300} value={place} onChange={(event) => setPlace(event.currentTarget.value)} /></label>
         </div>
         <div className="item-compose-step" hidden={!editing && step !== 1}>
         <ItemMediaField max={Math.min(10, MAX_POST_IMAGES)} value={media} onChange={setMedia} itemId={project?.id} label="Add photos or videos" disabled={saving} preview={!!preview} onBusy={setBusy} />

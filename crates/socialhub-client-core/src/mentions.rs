@@ -88,7 +88,7 @@ pub fn attached_to(text: &str, value: &Value) -> Vec<Mention> {
         {
             continue;
         }
-        let starts_at = (kind == MentionKind::Event)
+        let starts_at = (kind != MentionKind::Space)
             .then(|| clean(&item["starts_at"], 40))
             .flatten()
             .filter(|date| valid_date(date));

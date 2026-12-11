@@ -46,13 +46,18 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
     );
     if let Some(i) = p.get("interests") {
         let list = i.as_array().context("invalid_interest")?;
-        ensure!(
-            list.len() <= 5
-                && list
-                    .iter()
-                    .all(|x| x.as_str().is_some_and(|x| !x.is_empty() && x.len() <= 40)),
-            "invalid_interest"
-        );
+        ensure!(list.len() <= 5, "invalid_interest");
+        for entry in list {
+            let tag = entry.as_str().context("invalid_interest")?;
+            ensure!(
+                if let Some(raw) = tag.strip_prefix("custom:") {
+                    crate::interests::normalize_tag(raw).as_deref() == Some(raw)
+                } else {
+                    crate::interests::valid_id(tag)
+                },
+                "invalid_interest"
+            );
+        }
     }
     let allowed: &[&str] = match kind {
         "event" => &[
@@ -67,8 +72,17 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
             "media",
             "interests",
             "signup",
+            "parent_event_id",
         ],
-        "project" => &["title", "text", "media", "links", "interests"],
+        "project" => &[
+            "title",
+            "text",
+            "media",
+            "links",
+            "interests",
+            "starts_at",
+            "location",
+        ],
         _ => bail!("invalid_item"),
     };
     ensure!(
@@ -88,6 +102,17 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
         }
     }
     if kind == "project" {
+        if let Some(start) = p.get("starts_at") {
+            time(start)?;
+        }
+        if let Some(place) = p.get("location") {
+            ensure!(
+                place
+                    .as_str()
+                    .is_some_and(|value| !value.trim().is_empty() && value.chars().count() <= 300),
+                "invalid_item"
+            );
+        }
         if let Some(l) = p.get("links") {
             let l = l.as_array().context("invalid_link")?;
             ensure!(
@@ -96,6 +121,15 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
             );
         }
         return Ok(());
+    }
+    if let Some(parent) = p.get("parent_event_id") {
+        ensure!(
+            parent
+                .as_str()
+                .and_then(|id| uuid::Uuid::parse_str(id).ok())
+                .is_some(),
+            "invalid_parent_event"
+        );
     }
     let (start, end) = (time(&p["starts_at"])?, time(&p["ends_at"])?);
     ensure!(
