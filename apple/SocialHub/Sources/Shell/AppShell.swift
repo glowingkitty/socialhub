@@ -393,7 +393,7 @@ struct AppShell: View {
                 if let prompt = model.guest.prompt {
                     LocalProfileSheet(prompt: prompt)
                         .id(prompt)
-                        .zIndex(30)
+                        .zIndex(33)
                 }
                 if let dialog = model.postDialog, model.postActionCovers == 0 {
                     PostDialogLayer(dialog: dialog)
