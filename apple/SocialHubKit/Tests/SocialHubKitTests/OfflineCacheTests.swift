@@ -95,6 +95,7 @@ final class OfflineCacheTests: XCTestCase {
         let bytes = Data([1, 2, 3])
         let snapshot = FeedSnapshot.make(account: "me1", posts: [post(1)], events: [], spaces: [],
                                          mediaItems: [:], people: [author], picture: { _ in bytes },
+                                         pictureKey: { _ in "public:2" },
                                          media: { _, _, _ in nil })
         XCTAssertEqual(snapshot.people.first?.picture, bytes)
         var other = snapshot
@@ -103,6 +104,7 @@ final class OfflineCacheTests: XCTestCase {
         XCTAssertNil(session.person(author.id)?.picture)
         XCTAssertTrue(session.restoreFeed(snapshot))
         XCTAssertEqual(session.profileImageStore.data(session.person(author.id)?.picture), bytes)
+        XCTAssertEqual(session.person(author.id).flatMap(session.profileThumbnailKey), "public:2")
         let oversized = FeedSnapshot.make(account: "me1", posts: [post(1)], events: [], spaces: [],
                                           mediaItems: [:], people: [author],
                                           picture: { _ in Data(count: FeedSnapshot.avatarLimit + 1) },

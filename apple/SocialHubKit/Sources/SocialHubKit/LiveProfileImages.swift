@@ -149,7 +149,7 @@ extension LiveSession: ProfileImageBackend {
             }
             guard generation == imageGeneration else { return }
             let status = ProfileImageStatus(json)
-            let privateVersion = peerPrivateImageVersions[person.coreId]
+            let privateVersion = json["private_revision"].text ?? peerPrivateImageVersions[person.coreId]
             let key = status.shownKind == .private
                 ? "private:" + (privateVersion ?? "")
                 : status.shownKey
