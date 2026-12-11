@@ -74,6 +74,7 @@ import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupA
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
+import { makeDocumentPreview } from "#lib/document-preview";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
 import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
@@ -459,6 +460,11 @@ export default function ChatsPage({
     try {
       // The composer prepared them already (thumbnails while you type); else prepare now.
       const visual = !media.length ? [] : prepared?.length === media.length ? prepared : await prepareChatMedia(media);
+      for (const item of fileItems) {
+        if (item.kind === "audio") continue;
+        const result = await makeDocumentPreview(item.file, item.filename, item.mime).catch(() => undefined);
+        if (result) Object.assign(item, result);
+      }
       items = [...visual, ...fileItems];
     } catch (error) {
       if (!chat.messages.some(({ id }) => id === pending.id)) return;
@@ -481,8 +487,9 @@ export default function ChatsPage({
       saveDemo();
       return;
     }
-    if (!ready) releasePendingURLs(pending);
-    const local = ready ? pending.media ?? [] : localChatMedia(items);
+    const reuse = ready && !fileItems.some((item) => item.thumbnail);
+    if (!reuse) releasePendingURLs(pending);
+    const local = reuse ? pending.media ?? [] : localChatMedia(items);
     chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: local, upload: { phase: "uploading", done: 0, total: 0 } } : m));
     sendingMedia.set(pending.id, { chatId: chat.id, text: caption, items, media: local, submitted: false, controller: new AbortController(), expiry, replyTo });
     void upload(pending.id);

@@ -225,6 +225,8 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
   const [busy, setBusy] = useState(false);
   const name = item.filename ?? chatMediaFilename(message, index);
   const pdf = isPdf(name, item.mime);
+  const thumb = item.thumbnail ? chatMediaUrl(chat, message, index, "thumb").url : undefined;
+  const viewable = pdf || !!item.thumbnail;
   async function save() {
     setWarning(false);
     setBusy(true);
@@ -250,17 +252,16 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
       {(() => {
         const body = (
           <>
-            <FileIcon name={name} mime={item.mime} />
+            {thumb ? <img className="cf-document-thumb" src={thumb} alt="" /> : <FileIcon name={name} mime={item.mime} />}
             <span className="cf-file-text" data-component="ChatFiles">
               <strong data-component="ChatFiles">{name}</strong>
-              <small data-component="ChatFiles">{[item.size ? formatBytes(item.size) : null, riskyFile(name) ? "Check before opening" : null].filter(Boolean).join(" · ")}</small>
+              <small data-component="ChatFiles">{[item.size ? formatBytes(item.size) : null, item.pages ? `${item.pages} ${item.pages === 1 ? "page" : "pages"}` : null, riskyFile(name) ? "Check before opening" : null].filter(Boolean).join(" · ")}</small>
             </span>
           </>
         );
-        // A PDF opens in the full-screen viewer; other files have the Download button only.
-        return pdf ? (
+        return viewable ? (
           <button type="button" className="cf-file-main" onClick={onOpen}
-            aria-label={`Open ${name}, ${item.size ? formatBytes(item.size) : "PDF"}`} data-component="ChatFiles">{body}</button>
+            aria-label={`Open ${name}, ${item.size ? formatBytes(item.size) : "file"}`} data-component="ChatFiles">{body}</button>
         ) : <span className="cf-file-main" data-component="ChatFiles">{body}</span>;
       })()}
       <button type="button" className="cf-download" aria-label={`Download ${name}`} onClick={download} disabled={busy} data-component="ChatFiles">

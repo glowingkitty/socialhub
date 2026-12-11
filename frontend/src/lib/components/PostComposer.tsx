@@ -1,3 +1,4 @@
+import { rasterAttachment } from "#lib/svg-attachments";
 import { flushSync } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
@@ -797,8 +798,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
       controllers.current.set(tile.id, controller);
       state.preparing = [...state.preparing, tile];
       try {
-        const gps = !video ? await photoGPS(file) : undefined;
-        const prepared = await preparePostMedia(file, {
+        const source = video ? file : await rasterAttachment(file);
+        const gps = !video ? await photoGPS(source) : undefined;
+        const prepared = await preparePostMedia(source, {
           id: tile.id,
           signal: controller.signal,
           keepWebm: !REAL_BACKEND,
@@ -808,7 +810,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           },
         });
         if (!mounted.current || controller.signal.aborted) continue;
-        originals.current.set(prepared.id, { source: file, edit: null, kept: true });
+        originals.current.set(prepared.id, { source, edit: null, kept: true });
         // Known content hashes first: an item the check flagged in this draft is never uploaded.
         await hashItem(prepared);
         if (!mounted.current || controller.signal.aborted) continue;

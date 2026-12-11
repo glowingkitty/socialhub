@@ -254,3 +254,12 @@ dialog.cf-risky[data-component="ChatFiles"] p {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+.cf-document-thumb {
+  flex: 0 0 auto;
+  width: 3.25rem;
+  height: 3.75rem;
+  border-radius: 0.3rem;
+  background: #fff;
+  object-fit: contain;
+}

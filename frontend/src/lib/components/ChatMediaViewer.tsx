@@ -20,6 +20,9 @@ import type { Conversation } from "#lib/types";
 import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
 import "./ChatMediaViewer.css";
+import { isPdf, riskyFile } from "#lib/chat-files";
+import { RiskyFileDialog } from "./ChatFiles";
+import ChatPdfViewer from "./ChatPdfViewer";
 import { MediaExpiryTile } from "./ChatMessageActions";
 
 interface Props {
@@ -102,6 +105,8 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState({ time: 0, duration: item.duration ?? 0 });
   const [busy, setBusy] = useState("");
+  const [warning, setWarning] = useState<"download" | "share">();
+  const pdf = item.kind === "file" && isPdf(item.filename, item.mime);
   const gesture = useViewerGestures({
     tap: () => {
       setFocused((hidden) => !hidden);
@@ -119,12 +124,12 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   });
   // Underneath: the feed size (or the video's poster); on top, the full file once decrypted.
   const feed = chatMediaUrl(chat, message, index, item.kind === "video" ? "poster" : "feed");
-  const full = chatMediaUrl(chat, message, index, "full");
+  const full = item.kind === "file" && !pdf ? { state: "ready", url: undefined } : chatMediaUrl(chat, message, index, "full");
   const thumb = chatMediaUrl(chat, message, index, "thumb");
   const sender = message.authorId === "me" ? "You" : personById(message.authorId).name;
-  const expired = thumb.state === "expired" || full.state === "expired";
+  const expired = full.state === "expired" || (!pdf && thumb.state === "expired");
   // Media sync (docs/specs/media-sync.md): waiting for a tap, or gone from the server.
-  const waiting = [thumb.state, full.state].find((state) => state === "tap" || state === "requested" || state === "unavailable");
+  const waiting = (pdf ? [full.state] : [thumb.state, full.state]).find((state) => state === "tap" || state === "requested" || state === "unavailable");
 
   useLayoutEffect(() => {
     const stage = gesture.stage.current;
@@ -148,6 +153,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   }, [full.url]);
 
   async function save(action: "download" | "share") {
+    setWarning(undefined);
     setBusy(action);
     try {
       if (action === "download") await downloadChatMedia(chat, message, index);
@@ -160,12 +166,17 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
       setBusy("");
     }
   }
+  function requestSave(action: "download" | "share") {
+    if (item.kind === "file" && item.filename && riskyFile(item.filename)) setWarning(action);
+    else void save(action);
+  }
   function togglePlayback() {
     const element = video.current;
     if (!element) return;
     if (element.paused) void element.play(); else element.pause();
   }
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (item.kind === "file") return;
     if (event.key === "ArrowUp" || event.key === "ArrowLeft") { if (gesture.navigate(-1)) event.preventDefault(); }
     else if (event.key === "ArrowDown" || event.key === "ArrowRight") { if (gesture.navigate(1)) event.preventDefault(); }
     else if (item.kind === "video" && event.key === " ") { event.preventDefault(); togglePlayback(); }
@@ -174,7 +185,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const backdrop = feed.url ?? thumb.url ?? item.blur;
   return (
     <div className="viewer-item" data-focus-mode={focused || undefined} onKeyDown={onKeyDown}>
-      <div ref={gesture.stage} {...gesture.stageHandlers} className="stage" role="group" aria-label="Fullscreen media surface" tabIndex={-1} data-component="PostMediaViewer">
+      <div ref={gesture.stage} {...(item.kind === "file" ? {} : gesture.stageHandlers)} className="stage" data-document={item.kind === "file" || undefined} role="group" aria-label="Fullscreen media surface" tabIndex={-1} data-component="PostMediaViewer">
         <div ref={gesture.reel} className="viewer-reel">
           <div className="viewer-media">
             {expired ? (
@@ -185,15 +196,14 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               <p className="cmv-expired" role="status" data-component="ChatMediaViewer">Requested · waiting for your other device</p>
             ) : waiting === "unavailable" ? (
               <p className="cmv-expired" role="status" data-component="ChatMediaViewer">Not available on this device. Open on your phone.</p>
-            ) : item.kind === "file" ? (
-              // A PDF, decrypted on this device and shown by the browser's own PDF viewer. Without
-              // one (some browsers, headless ones) the frame would download it under a random name,
-              // so say so and leave it to Download.
-              typeof navigator !== "undefined" && navigator.pdfViewerEnabled === false ? (
-                <p className="cmv-expired" data-component="ChatMediaViewer">This browser can't show PDFs. Use Download to open {item.filename ?? "it"}.</p>
-              ) : full.url ? (
-                <iframe className="cmv-pdf" src={full.url} title={item.filename ?? "PDF"} data-component="ChatMediaViewer" />
-              ) : <p className="cmv-expired" data-component="ChatMediaViewer">Opening {item.filename ?? "the PDF"}…</p>
+            ) : item.kind === "file" && !pdf ? (
+              <section className="cmv-pdf" aria-label={item.filename ?? "Document"}>
+                {thumb.url ? <div className="cmv-pdf-page"><img src={thumb.url} alt={`Preview of ${item.filename ?? "document"}`} /></div>
+                  : <p role="status">{thumb.state === "failed" ? "Preview unavailable. Use Download to open the file." : "Opening preview…"}</p>}
+              </section>
+            ) : pdf ? (
+              full.url ? <ChatPdfViewer key={full.url} url={full.url} name={item.filename ?? "PDF"} />
+                : <p className="cmv-expired" role="status" data-component="ChatMediaViewer">{full.state === "failed" ? "This PDF couldn’t be loaded. Try Download." : "Opening PDF…"}</p>
             ) : item.kind === "video" ? (
               <video
                 ref={video}
@@ -256,11 +266,11 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
             </div>
             {!expired && !message.expiry ? (
               <div className="cmv-actions">
-                <button type="button" className="button" onClick={() => void save("download")} disabled={!!busy || !!message.upload}>
+                <button type="button" className="button" onClick={() => requestSave("download")} disabled={!!busy || !!message.upload}>
                   {busy === "download" ? "Saving…" : "Download"}
                 </button>
                 {canShareFiles() ? (
-                  <button type="button" className="button" onClick={() => void save("share")} disabled={!!busy || !!message.upload}>
+                  <button type="button" className="button" onClick={() => requestSave("share")} disabled={!!busy || !!message.upload}>
                     {busy === "share" ? "Opening…" : "Share"}
                   </button>
                 ) : null}
@@ -269,6 +279,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
           </footer>
         </div>
       </div>
+      {warning && item.filename ? <RiskyFileDialog name={item.filename} onCancel={() => setWarning(undefined)} onConfirm={() => void save(warning)} /> : null}
     </div>
   );
 }

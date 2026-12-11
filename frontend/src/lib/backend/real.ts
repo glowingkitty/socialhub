@@ -750,7 +750,7 @@ type ChatMessage = {
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
   call_transcript?: { media: "audio" | "video"; truncated?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
-  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -1029,6 +1029,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
         ...(m.blur ? { blur: m.blur } : {}), ...(m.filename ? { filename: m.filename } : {}), ...(m.mime ? { mime: m.mime } : {}),
         // Voice messages: the sender's waveform; files: their size (docs/specs/chat-files.md).
         ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
+        ...(m.thumbnail ? { thumbnail: true } : {}), ...(m.pages ? { pages: m.pages } : {}),
         ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}) } } : {}),
       })),
     } : {}),
@@ -2416,7 +2417,7 @@ const realBackend: Backend = {
         media: items.map((item, index) => item.kind === "audio"
           ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename }
           : item.kind === "file"
-          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename }
+          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename, pages: item.pages }
           : ((visual: import("../chat-media").PreparedChatMedia) => ({
             handle: handles[index], kind: visual.kind, width: visual.width, height: visual.height,
             duration: visual.duration ?? null, blur: visual.blur, filename: visual.filename,

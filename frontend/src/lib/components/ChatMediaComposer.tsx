@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Modal from "#lib/Modal";
 import { isChatMediaFile } from "#lib/chat-media";
+import { rasterAttachment } from "#lib/svg-attachments";
 import type { ChatMediaPolicy } from "#lib/types";
 import { exportEdit, openPhoto } from "#lib/photo-edit-canvas";
 import { ORIGINAL_EDIT } from "#lib/photo-edit";
@@ -46,8 +47,9 @@ function paint(canvas: HTMLCanvasElement, strokes: Stroke[]) {
 }
 
 async function render(item: Draft) {
-  if (!item.strokes.length) return item.file;
-  const photo = await openPhoto(item.file);
+  const file = await rasterAttachment(item.file);
+  if (!item.strokes.length) return file;
+  const photo = await openPhoto(file);
   try {
     const scale = Math.min(1, 2560 / Math.max(photo.width, photo.height));
     const canvas = document.createElement("canvas");
@@ -66,9 +68,15 @@ async function render(item: Draft) {
 function Asset({ file, thumbnail = false }: { file: File; thumbnail?: boolean }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setUrl(url);
-    return () => URL.revokeObjectURL(url);
+    let disposed = false;
+    let url = "";
+    setUrl("");
+    void rasterAttachment(file).then((source) => {
+      if (disposed) return;
+      url = URL.createObjectURL(source);
+      setUrl(url);
+    }).catch(() => {});
+    return () => { disposed = true; if (url) URL.revokeObjectURL(url); };
   }, [file]);
   if (!url) return null;
   return video(file)

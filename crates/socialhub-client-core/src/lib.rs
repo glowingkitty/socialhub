@@ -2259,13 +2259,14 @@ impl<T: Transport> Client<T> {
             "full" => file,
             _ => anyhow::bail!("invalid_media_part"),
         };
-        // Voice messages and files have one size only.
-        let manifest = if matches!(item["kind"].as_str(), Some("audio" | "file")) {
-            ensure!(part == "full", "invalid_media_part");
-            file
-        } else {
-            manifest
-        };
+        // A document preview is a separate encrypted object. Its full file is never a fallback
+        // for the preview request.
+        if item["kind"] == "audio" || item["kind"] == "file" {
+            ensure!(
+                part == "full" || (item["kind"] == "file" && part == "thumb"),
+                "invalid_media_part"
+            );
+        }
         ensure!(!manifest.is_null(), "404: media_part_unavailable");
         let manifest = manifest.clone();
         let mut out = vec![];
@@ -2277,6 +2278,12 @@ impl<T: Transport> Client<T> {
             },
             &mut crate::media::NoCache,
         )?;
+        if item["kind"] == "file" && part == "thumb" {
+            ensure!(
+                crate::media::media_mime(&out)? == "image/jpeg",
+                "invalid_media_preview"
+            );
+        }
         Ok(out)
     }
 
@@ -2742,7 +2749,15 @@ fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
                         .is_some_and(|f| !f.trim().is_empty())
                     && name_ok(&item["filename"])
                     && mime_ok(&item["mime"])
-                    && item["size"].as_u64() == file["size"].as_u64(),
+                    && item["size"].as_u64() == file["size"].as_u64()
+                    && (item["pages"].is_null() || item["pages"].as_u64().is_some_and(|n| n > 0))
+                    && (file["preview"].is_null()
+                        || (file["preview"]["scope"] == "chat_file"
+                            && file["preview"]["conversation_id"] == chat_id
+                            && file["preview"]["mime"] == "image/jpeg"
+                            && file["preview"]["size"]
+                                .as_u64()
+                                .is_some_and(|n| n <= crate::media::MAX_PREVIEW))),
                 "invalid_chat_media"
             );
             return Ok(());
