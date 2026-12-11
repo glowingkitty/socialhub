@@ -216,6 +216,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `PhotoConfirmationUITests` exercises the question and captures these three states.
   A signed supported build is required to exercise Apple's App Attest grant. Simulator and older
   macOS builds show an unverified local check.
+- Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). Added the Buffer account decoder and Spotlight route tests to the kit. Added the iOS settings and Buffer audience XCUITests, with named states `buffer-multi-account`, `buffer-multi-audience`, `crosspost-direct-settings`, `crosspost-direct-audience` and `spotlight-off`. Buffer reference images were captured from the matching web previews for iPhone, iPad and Mac sizes. The Foundation kit compiled on Linux. Simulator screenshots and Spotlight discovery, open and removal remain unverified.
+
+- Native read aloud. `ReadAloudTests` covers the unread boundary, expired text and long messages.
+  `ReadAloudUITests.testSpeakMessagePromptsForTheOptionalModel` covers the consent screen.
+  The native-only speaker and model storage controls have no web counterpart by owner decision.
+
 - Native voice summaries (11 Dec 2026). `VoiceSummaryTests` covers eligibility, Unicode chunking
   and bullet limits. `TranscriptionUITests/testLongVoiceSummarySitsAboveTheTranscript` uses a
   synthetic transcript and deterministic bullets for the layout and captures
@@ -3528,6 +3534,8 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
 
 - Voice summaries are an owner-approved native-only feature on iPhone, iPad and Mac. They appear
   before the existing transcript on eligible Apple Intelligence devices. Web keeps its transcript

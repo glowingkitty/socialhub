@@ -2,9 +2,9 @@
 //! encrypted owner record (`preferences`) the server cannot read, e.g. `hide_ai_media` (hide
 //! posts whose media carry the AI label) and `blocked_people` (people whose posts and comments
 //! this account doesn't want to see). Guests keep such settings on the device only.
-use crate::{array, Client, Transport};
-use anyhow::{bail, ensure, Result};
-use serde_json::{json, Map, Value};
+use crate::{Client, Transport, array};
+use anyhow::{Result, bail, ensure};
+use serde_json::{Map, Value, json};
 
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
@@ -67,14 +67,23 @@ impl<T: Transport> Client<T> {
 
     /// Set one private setting on every device (merged with other devices' changes).
     pub fn set_preference(&mut self, key: &str, value: Value) -> Result<Value> {
+        self.update_preference(key, |_| Ok(value.clone()))
+    }
+
+    pub(crate) fn update_preference(
+        &mut self,
+        key: &str,
+        mut update: impl FnMut(&Value) -> Result<Value>,
+    ) -> Result<Value> {
         if self.is_anonymous() {
             bail!("403: account_required");
         }
         ensure!(KEYS.contains(&key), "unknown_preference");
-        ensure!(valid(key, &value), "invalid_preference");
         let mut last = None;
         for _ in 0..ATTEMPTS {
             let (id, revision, mut settings) = self.preference_record()?;
+            let value = update(settings.get(key).unwrap_or(&Value::Null))?;
+            ensure!(valid(key, &value), "invalid_preference");
             if value.is_null() {
                 settings.remove(key);
             } else {

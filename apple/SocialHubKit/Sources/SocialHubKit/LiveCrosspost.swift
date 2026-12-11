@@ -13,13 +13,13 @@ extension LiveSession {
     }
 
     /// Checks the key with Buffer, lists its channels and stores it in the encrypted settings.
-    public func connectBuffer(key: String) async throws -> BufferConnection {
-        BufferConnection(try await call("buffer_connect", ["key": .string(key)]))
+    public func connectBuffer(key: String, provider: CrosspostProvider = .buffer, target: String = "") async throws -> BufferConnection {
+        BufferConnection(try await call("buffer_connect", ["key": .string(key), "provider": .string(provider.rawValue), "target": .string(target)]))
     }
 
     /// Reads the channels again (after connecting one in Buffer).
-    public func refreshBuffer() async throws -> BufferConnection {
-        BufferConnection(try await call("buffer_refresh"))
+    public func refreshBuffer(accountId: String? = nil) async throws -> BufferConnection {
+        BufferConnection(try await call("buffer_refresh", accountId.map { ["id": .string($0)] } ?? [:]))
     }
 
     /// The default channels and/or "post now" or "add to queue" (remembered for every device).
@@ -31,8 +31,8 @@ extension LiveSession {
     }
 
     /// Removes the key from the settings (all devices).
-    public func disconnectBuffer() async throws -> BufferConnection {
-        BufferConnection(try await call("buffer_disconnect"))
+    public func disconnectBuffer(accountId: String? = nil) async throws -> BufferConnection {
+        BufferConnection(try await call("buffer_disconnect", accountId.map { ["id": .string($0)] } ?? [:]))
     }
 
     /// What each chosen channel would refuse. `media`: "image" or "video" per attachment.

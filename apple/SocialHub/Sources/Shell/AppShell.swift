@@ -529,7 +529,6 @@ struct AppShell: View {
             .onChange(of: model.guest.signupOpen) { _, open in
                 if !open { model.guest.signupTab = "Sign up" }
             }
-            // The own verification status for the settings menu and the badge (web VerificationFlowHost).
             // Private settings synced from the account's other devices (hide posts with AI media).
             .task(id: model.guest.live?.isSignedIn) { await model.syncAiFilter() }
             // The Buffer connection for cross-posting, and sending what waited (web syncBuffer).

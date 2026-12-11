@@ -9,6 +9,7 @@ fn legacy_profile_liveness_submission_is_closed() {
         settings.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
     });
     let mut alice = s.user("alice", true);
-    fail(put(&mut alice, "/me/verification", json!({})), "404");
+    // The static web fallback accepts GET only once the legacy API is removed.
+    fail(put(&mut alice, "/me/verification", json!({})), "405");
     assert_eq!(s.count("SELECT count(*) FROM profile_verifications"), 0);
 }

@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { useStore } from "#lib/store";
-import { serviceName, bufferError, crosspostApi, crosspostResults, statusText, type Crosspost, type CrosspostBackend } from "#lib/crosspost";
+import { isDirect, serviceName, bufferError, crosspostApi, crosspostResults, statusText, type Crosspost, type CrosspostBackend } from "#lib/crosspost";
 import { ServiceBadge } from "./BufferSettings";
 import "./CrosspostStatus.css";
 import type { CrosspostLink } from "#lib/types";
@@ -53,9 +53,10 @@ export default function CrosspostStatus({ postId, rows: initial, api = crosspost
     }
   }
 
+  const heading = rows.some((row) => isDirect(row.service)) ? "Also posted to connected channels" : "Also posted through Buffer";
   return (
-    <section className="crosspost-status" aria-label="Also posted through Buffer (only you see this)" data-component="CrosspostStatus">
-      <p className="crosspost-status-head">Also posted through Buffer <small>· only you see this</small></p>
+    <section className="crosspost-status" aria-label={`${heading} (only you see this)`} data-component="CrosspostStatus">
+      <p className="crosspost-status-head">{heading} <small>· only you see this</small></p>
       <ul>
         {rows.map((row) => (
           <li key={row.channel_id} data-status={row.status} data-channel={row.channel_id}>

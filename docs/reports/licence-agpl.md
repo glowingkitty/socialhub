@@ -204,3 +204,14 @@ licence traffic and enforced network restrictions.
   **MIT**; its `swift-transformers` dependency is Apache-2.0. The Whisper model
   (`argmaxinc/whisperkit-coreml`, `openai_whisper-small_216MB`) is MIT.
 - `LiveKitWebRTC` 150.7871.06 (calls, already in `apple/project.yml`): **BSD-3-Clause**.
+
+
+## Native read-aloud model
+
+Marco approved the Supertonic 3 weights on 11 December 2026. The app downloads the
+OpenRAIL-M weights only after consent and keeps them outside the app bundle. They
+are removable under Settings → Storage. The bundled Swift DSP helper is MIT,
+and the pinned Apple ONNX Runtime package and its Objective-C bindings are MIT.
+The download catalog pins the upstream revision and SHA-256 for each asset. The
+speech runtime accepts only an installed directory and synthesizes message text
+locally into an in-memory WAV.

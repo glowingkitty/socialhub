@@ -12,7 +12,6 @@ import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
 import { openCropSource, prepareProfilePictureCrop, type CropSource, type ProfilePicture } from "./demo-post-media";
 import { CENTER, cleanCrop, cropAroundFace, type CropPoint } from "./profile-crop";
-import { pictureReplaced } from "./verification/state";
 
 export type { ProfileImageKind } from "./backend/types";
 
@@ -155,9 +154,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     if (!images) return;
     setState({ step: "checking", preview });
     try {
-      const { ai, verification } = await images.set(kind, photo);
-      // A verified person's badge was removed (not clearly the same person): the card returns.
-      if (kind === "private") pictureReplaced(verification ?? "none");
+      const { ai } = await images.set(kind, photo);
       prepared.current = null;
       setState({ step: "done", preview: images.current(kind)?.url ?? preview, ai });
     } catch (error) {
