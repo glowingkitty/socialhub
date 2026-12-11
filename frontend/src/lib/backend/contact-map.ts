@@ -57,6 +57,7 @@ export function toSavedContact(c: CoreContact): SavedContact {
     meetingPlace: met,
     homeAddress: home,
     ...(Object.keys(homeCityPoints).length ? { homeCityPoints } : {}),
+    notMet: c.relationship === "contact",
     closeFriend: c.relationship === "close_friend",
   };
 }

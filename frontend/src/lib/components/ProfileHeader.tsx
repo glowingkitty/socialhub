@@ -18,6 +18,7 @@ import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
 import { UploadIcon } from "./ImageUpload";
 import { useAvatarSrc } from "#lib/use-avatar-src";
+import { importedWithoutMeeting } from "#lib/contact-cards";
 import { relationOf } from "#lib/circle-order";
 import { displayProfileBackground } from "#lib/profile-backgrounds";
 import { backend } from "#lib/backend";
@@ -449,7 +450,7 @@ export default function ProfileHeader(props: Props) {
               {icons.message}
               <span data-component="ProfileHeader">Message</span>
             </button>
-            <RelationMenu relation={relation} onRelation={onRelation} />
+            {!importedWithoutMeeting(contact) && <RelationMenu relation={relation} onRelation={onRelation} />}
           </>
         ) : person ? (
           <>

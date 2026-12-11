@@ -81,7 +81,7 @@ export interface CoreContact {
   phone: string | null;
   email: string | null;
   notes: string | null;
-  relationship: "met" | "close_friend";
+  relationship: "met" | "close_friend" | "contact";
   photo: { object_id: string; size: number; mime: string } | null;
   accounts: CoreAccount[];
   home_cities: CorePlace[];
@@ -153,6 +153,7 @@ export interface ContactsBackend {
   setBackground(id: string, file?: Blob): Promise<void>;
   /** Create (no id) or update a contact. `draft.photo` is a new image to store. */
   save(draft: ContactDraft, id?: string): Promise<SavedContact>;
+  importLocal(draft: ContactDraft, id?: string): Promise<SavedContact>;
   remove(id: string): Promise<void>;
 }
 /** Posts: publishing from the composer (the feed itself is read from `demo.posts`). */

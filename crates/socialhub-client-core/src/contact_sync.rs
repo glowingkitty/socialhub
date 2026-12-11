@@ -82,20 +82,23 @@ impl<T: Transport> Client<T> {
         let s = self.contacts();
         let known = &s["known"][id];
         let pending = &s["pending"][id];
+        let local = &s["device_only"][id];
         if known["deleted"] == true || pending["delete"] == true {
             return Ok(None);
         }
-        if known.is_null() && pending.is_null() {
+        if known.is_null() && pending.is_null() && local.is_null() {
             return Ok(None);
         }
         Ok(Some(
-            doc_of(&known["doc"])?.merge(&doc_of(&pending["doc"])?),
+            doc_of(&known["doc"])?
+                .merge(&doc_of(&pending["doc"])?)
+                .merge(&doc_of(local)?),
         ))
     }
     pub(crate) fn visible_ids(&mut self) -> Vec<String> {
         let s = self.contacts();
         let mut ids: BTreeSet<String> = BTreeSet::new();
-        for k in ["known", "pending"] {
+        for k in ["known", "pending", "device_only"] {
             if let Some(o) = s[k].as_object() {
                 ids.extend(o.keys().cloned());
             }
@@ -153,6 +156,11 @@ impl<T: Transport> Client<T> {
         Ok(self.contact_view(&id, &doc))
     }
 
+    /// The encrypted device journal is the only destination for private imports and their edits.
+    pub fn contact_is_device_only(&mut self, id: &str) -> bool {
+        !self.contacts()["device_only"][id].is_null()
+    }
+
     /// Encrypt a photo locally and queue it for upload with the record that references it.
     fn queue_photo(&mut self, data: &[u8]) -> Result<Value> {
         ensure!(data.len() <= PHOTO_LIMIT, "photo_limit_4_mib");
@@ -185,7 +193,7 @@ impl<T: Transport> Client<T> {
         photo: Option<&[u8]>,
         remove_photo: bool,
     ) -> Result<String> {
-        let id = self.contact_edit_unsaved(id, edit, photo, remove_photo)?;
+        let id = self.contact_edit_unsaved(id, edit, photo, remove_photo, false)?;
         self.persist()?;
         Ok(id)
     }
@@ -199,17 +207,30 @@ impl<T: Transport> Client<T> {
     pub fn contacts_import(&mut self, items: Vec<(Edit, Option<Vec<u8>>)>) -> Result<Vec<String>> {
         let mut ids = Vec::with_capacity(items.len());
         for (e, photo) in items {
-            ids.push(self.contact_edit_unsaved(None, e, photo.as_deref(), false)?);
+            ids.push(self.contact_edit_unsaved(None, e, photo.as_deref(), false, false)?);
         }
         self.persist()?;
         Ok(ids)
     }
+    pub(crate) fn contact_edit_device_only(
+        &mut self,
+        id: Option<&str>,
+        edit: Edit,
+        photo: Option<&[u8]>,
+        remove_photo: bool,
+    ) -> Result<String> {
+        let id = self.contact_edit_unsaved(id, edit, photo, remove_photo, true)?;
+        self.persist()?;
+        Ok(id)
+    }
+
     fn contact_edit_unsaved(
         &mut self,
         id: Option<&str>,
         mut edit: Edit,
         photo: Option<&[u8]>,
         remove_photo: bool,
+        device_only: bool,
     ) -> Result<String> {
         let (id, base, creating) = match id {
             Some(prefix) => {
@@ -219,7 +240,15 @@ impl<T: Transport> Client<T> {
             }
             None => (uid(), ContactDoc::new(), true),
         };
-        if let Some(data) = photo {
+        let device_only = device_only || self.contact_is_device_only(&id);
+        let private_photo = photo.filter(|_| device_only);
+        if let Some(data) = private_photo {
+            ensure!(data.len() <= PHOTO_LIMIT, "photo_limit_4_mib");
+            edit.fields.insert("photo".into(), json!({
+                "object_id": uid(), "key": "device-only", "context": {}, "mime": model::photo_mime(data)?,
+                "digest": format!("{:x}", Sha256::digest(data)), "size": data.len(),
+            }));
+        } else if let Some(data) = photo {
             let manifest = self.queue_photo(data)?;
             edit.fields.insert("photo".into(), manifest);
         } else if remove_photo {
@@ -243,6 +272,18 @@ impl<T: Transport> Client<T> {
                 },
             );
         }
+        if device_only {
+            let local = doc_of(&self.contacts()["device_only"][&id])?.merge(&partial);
+            self.contacts()["device_only"][&id] = as_value(&local);
+            if let Some(data) = private_photo {
+                self.contacts()["device_photos"][&id] = json!(encoded(data));
+            } else if remove_photo {
+                if let Some(photos) = self.contacts()["device_photos"].as_object_mut() {
+                    photos.remove(&id);
+                }
+            }
+            return Ok(id);
+        }
         let pending = self.contacts()["pending"][&id].clone();
         let merged = doc_of(&pending["doc"])?.merge(&partial);
         self.contacts()["pending"][&id] = json!({"doc":as_value(&merged),"delete":false});
@@ -254,6 +295,11 @@ impl<T: Transport> Client<T> {
     }
     pub fn contact_delete(&mut self, prefix: &str) -> Result<String> {
         let id = self.resolve_contact(prefix)?;
+        for key in ["device_only", "device_photos"] {
+            if let Some(entries) = self.contacts()[key].as_object_mut() {
+                entries.remove(&id);
+            }
+        }
         let never_uploaded = self.contacts()["known"][&id].is_null();
         if never_uploaded {
             self.contacts()["pending"]
@@ -324,6 +370,9 @@ impl<T: Transport> Client<T> {
         let photo = doc.field("photo").clone();
         ensure!(!photo.is_null(), "no_photo");
         let object_id = text(&photo["object_id"])?.to_owned();
+        if photo["key"] == "device-only" {
+            return crate::decoded(&self.contacts()["device_photos"][&id]);
+        }
         let queued = self.contacts()["uploads"][&object_id]["blob"].clone();
         if queued.is_string() {
             let blob = crate::decoded(&queued)?;
@@ -693,7 +742,7 @@ impl<T: Transport> Client<T> {
             place["date"] = json!(date);
             let mut edit = Edit::default();
             edit.fields.insert("met".into(), place);
-            self.contact_edit_unsaved(Some(&id), edit, None, false)?;
+            self.contact_edit_unsaved(Some(&id), edit, None, false, false)?;
         }
         Ok(())
     }

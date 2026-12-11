@@ -209,6 +209,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   a newly sent video, the sound control and the mute reset after browsing to another item and
   back. The `chat-video-loop` screenshots match the corresponding web reference state.
 
+- Contact import. `SignalImportUITests` covers the People entry, the synthetic Contacts review,
+  duplicate detection, and the profile screenshot chooser. `ProfileScreenshotTests` covers
+  suggestion parsing and the relationship state before and after a meeting. Named captures include
+  `contact-import-people`, `device-contacts-review` and `profile-screenshot-import`.
+
 - Design system. `DesignTokensTests` checks palette fallback, appearance values and aliases.
   `DesignCatalogUITests` covers both appearances on iPhone, iPad and Mac and the report error on
   iPhone and iPad. Reference states use `design-foundations`, `design-sheet` and `design-sheet-error`.
@@ -3442,6 +3447,12 @@ UI cases are listed under "Written but unrun".
   controls with a separate sound button. Matching the browser’s custom playback bar is a
   parity defect. Verify the loop, preloading and the named screenshots in a simulator when
   the batched build is available. The system share sheet is an allowed platform difference.
+
+- Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
+  and system file and permission pickers are allowed platform differences. Verify the native
+  review layouts and real Contacts authorization on iPhone and iPad simulators. The Apple
+  screenshot crop uses Vision, and the browser uses the existing local YuNet detector when
+  available. Both allow correcting the square crop manually and retain only the selected crop.
 
 - Design system parity review. The hidden native catalog opens with `socialhub://design` and
   uses the same palette roles, typography scale, fixtures and report states as `/design`. The

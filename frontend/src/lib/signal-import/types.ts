@@ -19,7 +19,7 @@ export interface ImportOutcome {
   updated: number;
 }
 
-export type Match = "new" | "already-added" | "add-link";
+export type Match = "new" | "already-added" | "add-link" | "conflict";
 
 export type ImportResult = {
   contacts: SignalContact[];
