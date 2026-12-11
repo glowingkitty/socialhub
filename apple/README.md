@@ -205,6 +205,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Saved-contact discovery. The kit tests account consent on signup and the settings call.
+  `ContactDiscoveryUITests` covers the default-off toggle and a synthetic match with a retriable
+  Connect error. Screenshot states match `contact-discovery-consent-off`,
+  `contact-discovery-consent-on`, and `contact-discovery-match` in the web reference script.
+
 - Localization: `LocalizationTests` checks supported-language selection and fallback.
   `LocalizationUITests` checks manual German selection, the matching
   `settings-language-german` web reference state, and persistence after relaunch.
@@ -3611,6 +3616,12 @@ Translation (11 Dec 2026): all of it is in the `pictures` namespace (web `t("pic
 locale formatters. Apple's Reply button now shows its word next to the icon, like the web.
 
 ## Pending web changes
+
+- Saved-contact discovery has matching signup and Privacy controls on web and Apple. Both use the
+  shared Rust preference API and match a synthetic result in the component preview. The simulator
+  comparison and TestFlight build are pending. The live match notice, background schedule and
+  Connect action on both apps depend on the selected bucket transport and verified enrollment.
+  No platform-specific behavior is expected for the current consent or match controls.
 
 - Localization. The `settings-language-german` web references and SwiftUI Appearance source use
   wrap-capable choice buttons. Confirm the named German state in the iPhone and iPad simulators

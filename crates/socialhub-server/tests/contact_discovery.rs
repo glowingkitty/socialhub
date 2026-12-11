@@ -37,10 +37,42 @@ fn consent_is_off_by_default_and_can_be_revoked() {
         json!({ "enabled": true })
     );
     assert_eq!(
-        bob.export_server().unwrap()["identity"]["contact_discovery"],
+        bob.get("/me/export").unwrap()["identity"]["contact_discovery"],
         true
     );
     assert!(system.client().contact_discovery_settings().is_err());
+}
+
+#[test]
+fn signed_guest_upgrade_persists_consent_and_can_use_device_quota() {
+    use socialhub_crypto::contact_discovery::DiscoveryKey;
+
+    let seed = [18; 32];
+    let system = System::configured(|settings| {
+        settings.anonymous_pow_bits = 0;
+        settings.contact_discovery_seed = Some(hex::encode(seed));
+    });
+    let mut guest = system.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("cli").unwrap();
+    assert!(guest.contact_discovery_settings().is_err());
+    let email = format!("guest-{}@example.test", system.schema);
+    let verification = guest.request_email_code(&email).unwrap();
+    let id = field(&verification, "verification_id");
+    guest
+        .upgrade_with_contact_discovery(&email, "opted_guest", &id, &mailbox_code(&id), true)
+        .unwrap();
+    assert_eq!(
+        guest.contact_discovery_settings().unwrap(),
+        json!({ "enabled": true })
+    );
+    let key = DiscoveryKey::from_seed(&seed).unwrap();
+    assert_eq!(
+        guest
+            .evaluate_discovery_handles(&["synthetic"], &key.public_key())
+            .unwrap(),
+        [key.enrolled_digest(b"synthetic").unwrap()]
+    );
 }
 
 #[test]

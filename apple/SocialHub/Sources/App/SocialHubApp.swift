@@ -201,7 +201,14 @@ struct RootView: View {
         #if os(iOS)
         let spotlight = model.spotlightSnapshot
         #endif
-        AppShell()
+        Group {
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-SHUITest") && arguments.contains("-SHContactDiscoveryPreview") {
+                ContactDiscoveryPreview(match: arguments.contains("-SHContactDiscoveryMatch"))
+            } else {
+                AppShell()
+            }
+        }
             #if os(iOS)
             .onChange(of: spotlight, initial: true) { _, snapshot in
                 SpotlightSearch.shared.update(snapshot)

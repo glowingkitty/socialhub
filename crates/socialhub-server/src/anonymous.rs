@@ -285,7 +285,14 @@ async fn upgrade(
         .bind(&device.id)
         .execute(&mut *tx)
         .await?;
-    let token = token_for(&mut tx, &actor.id).await?;
+    let token = crate::account_security::issue(
+        &mut tx,
+        &actor.id,
+        &headers,
+        crate::account_security::Login::Signup,
+    )
+    .await?
+    .token;
     tx.commit().await?;
     Ok(Json(
         json!({"token":token,"account":public(&actor),"revision":actor.revision}),

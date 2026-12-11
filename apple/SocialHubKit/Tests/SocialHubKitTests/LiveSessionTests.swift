@@ -1149,11 +1149,28 @@ final class LiveSessionTests: XCTestCase {
         let ops = bridge.ops()
         XCTAssertLessThan(ops.firstIndex(of: "signup_prepare")!, ops.firstIndex(of: "signup")!, "a guest prepares the upgrade first")
         XCTAssertEqual(bridge.args(of: "signup")?["code"], "123456")
+        XCTAssertEqual(bridge.args(of: "signup")?["contact_discovery"], false)
         XCTAssertEqual(session.phase, .signedIn)
         XCTAssertTrue(session.canAttachFiles)
         XCTAssertEqual(session.username, "ari_2")
         XCTAssertEqual(LocalProfileStore(defaults: defaults).username, "ari_2")
         XCTAssertEqual(keys.load(), "master-2", "the new account key replaces the guest key")
+    }
+}
+
+extension LiveSessionTests {
+    func testContactDiscoveryUsesTheAccountPreferenceInTheSharedCore() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.signUp(email: "ari@example.org", username: "ari_2",
+                                 password: "a long password!", verificationId: "ver1",
+                                 code: "123456", contactDiscovery: true)
+        XCTAssertEqual(bridge.args(of: "signup")?["contact_discovery"], true)
+        bridge.stubs["contact_discovery_settings"] = ["enabled": false]
+        let enabled = try await session.contactDiscoveryPreference()
+        XCTAssertFalse(enabled)
+        bridge.stubs["contact_discovery_set"] = ["enabled": true]
+        try await session.setContactDiscovery(true)
+        XCTAssertEqual(bridge.args(of: "contact_discovery_set"), ["enabled": true])
     }
 }
 
