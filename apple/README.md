@@ -205,6 +205,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Profile pins. `ProfileUITests.testPinAndUnpinOwnPost` checks the owner’s menu and the pinned
+  profile section. Its `profile-post-pinned` screenshot has a matching web reference.
+
 - Report receipts. `ModerationTests` checks the stable report ID and timestamp, and
   `PostActionsUITests.testReportPostSendsAndHidesThePost` reopens the report before hiding its post.
   The named `post-report-sheet-receipt` reference shows the date, result and follow-up actions.

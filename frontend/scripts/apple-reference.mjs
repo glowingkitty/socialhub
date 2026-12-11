@@ -909,6 +909,12 @@ const editDialogMeasure = [".post-edit-dialog", ".post-edit-dialog h2", ".post-e
   ".post-edit-place .button", ".report-disclosure", ".report-actions .button"];
 const statementMeasure = [".statement", ".statement-decision", ".statement dt", ".statement dd", ".statement a", ".statement-appeal"];
 STATES.push(
+  { id: "profile-post-pinned", path: "/profile", devices: composerDevices, explicit: true, steps: [
+    { click: 'role=tab[name="Posts"]' },
+    { click: '[data-post-id="my-workbench-update"] button[aria-label="Post options"]' },
+    { click: 'role=menuitem[name="Pin to profile"]', waitFor: ".profile-pinned-posts" },
+    { scroll: ".profile-pinned-posts" },
+  ], measure: [".profile-pinned-posts", ".profile-pinned-posts h2", ".profile-pinned-posts .post-card"] },
   ...["encrypted", "removed", "allowed", "stored", "receipt"].map((variant) => ({
     id: `post-report-sheet-${variant}`, path: "/dev/preview/ReportSheet", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true, measure: reportSheetMeasure,

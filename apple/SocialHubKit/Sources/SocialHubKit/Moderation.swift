@@ -631,6 +631,7 @@ public enum GuidelineSections {
         "disinformation": "obvious-disinformation",
         "toxic": "toxic-content",
         "illegal": "illegal-content-and-trade",
+        "privacy": "other-people-s-private-images-and-data",
         "spam": "ads-and-spam",
         "strikes": "strikes",
         "appeals": "reasons-and-appeals",

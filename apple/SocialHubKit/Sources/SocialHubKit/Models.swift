@@ -235,6 +235,7 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     /// Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited.
     public var revision: Int? = nil
     public var editedAt: Date? = nil
+    public var profilePinnedAt: Date? = nil
     /// The "Paid partnership" label under the author row (web `paidPartnership`).
     public var paidPartnership: Bool? = nil
     /// Own posts: the statement of reasons for a removal or hold, and the appeal against it.

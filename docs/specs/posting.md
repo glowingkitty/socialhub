@@ -389,6 +389,13 @@ revision.
 the DSA notifier complaint). The report opens again and goes to the queue. Evidence is erased with
 the report after the complaint window.
 
+## Profile pins
+
+Authors can pin or unpin any of their published root posts with `PUT /posts/{id}/profile-pin`.
+Signed-in readers receive the pins in the first author page according to the same audience and
+hide rules as the chronological posts. Signed-out readers see public pins. Profiles put pinned
+cards first, newest pin first, and show each post once. The general feed stays chronological.
+
 ## Editing
 
 Authors can edit any of their posts and comments (owner decision, 30 Nov 2026): the text and the

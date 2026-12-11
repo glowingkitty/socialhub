@@ -255,6 +255,25 @@ extension AppModel {
         }
     }
 
+    func toggleProfilePin(_ id: String) {
+        guard let post = postById(id), isOwnPost(post) else { return }
+        let pinned = post.profilePinnedAt == nil
+        Task { @MainActor in
+            do {
+                let timestamp: Date?
+                if moderatesLive(id), let live = guest.live {
+                    timestamp = try await live.setProfilePin(id, pinned: pinned)
+                } else {
+                    timestamp = pinned ? Date() : nil
+                }
+                updatePost(id) { $0.profilePinnedAt = timestamp }
+                notify(timestamp == nil ? "Unpinned from your profile." : "Pinned to your profile.")
+            } catch {
+                notify("Couldn’t update your profile pin. Try again.")
+            }
+        }
+    }
+
     // MARK: Paid partnership
 
     /// Sets or clears the label; returns the post's status (a waiting post is published or held).
