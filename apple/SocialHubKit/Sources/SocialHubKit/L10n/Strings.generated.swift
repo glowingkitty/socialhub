@@ -6151,6 +6151,10 @@ extension L10n {
         public static var newMessageGroup: String { L10n.string("notifications.newMessageGroup", "New message in a group") }
         /// Open
         public static var `open`: String { L10n.string("notifications.open", "Open") }
+        /// Open their profile to answer privately.
+        public static var photoConfirmationBody: String { L10n.string("notifications.photoConfirmationBody", "Open their profile to answer privately.") }
+        /// Does this photo look like them?
+        public static var photoConfirmationTitle: String { L10n.string("notifications.photoConfirmationTitle", "Does this photo look like them?") }
         /// “{post}”
         public static func quotedPost(post: String) -> String { L10n.format("notifications.quotedPost", "“%1$@”", [L10n.Arg.string(post)]) }
         /// Chat with {name} is waiting for your reply

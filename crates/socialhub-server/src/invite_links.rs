@@ -487,7 +487,7 @@ impl Notice {
     pub const PHOTO_CONFIRMATION: Notice = Notice {
         push_flag: "profile_photo_confirmation",
         apns_kind: "profile_photo_confirmation",
-        subject: "Does this photo look like them?",
+        push_key: "server.pushPhotoConfirmation",
         email_column: "",
         email_body,
     };

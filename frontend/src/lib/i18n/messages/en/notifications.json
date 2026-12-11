@@ -145,5 +145,7 @@
   "incomingGroupCall": "Incoming group call",
   "groupCallBody": "End-to-end encrypted group {media}. Open SocialHub to join.",
   "callMediaVoice": "voice call",
-  "callMediaVideo": "video call"
+  "callMediaVideo": "video call",
+  "photoConfirmationTitle": "Does this photo look like them?",
+  "photoConfirmationBody": "Open their profile to answer privately."
 }

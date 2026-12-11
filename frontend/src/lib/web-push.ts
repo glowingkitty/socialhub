@@ -218,7 +218,7 @@ const WORKER_PLAIN: MessageKey[] = [
   "notifications.callBodyVideo", "notifications.requestTitle", "notifications.requestBody", "notifications.groupJoinToastUnnamed",
   "notifications.groupJoinBody", "notifications.securityTitle", "notifications.securityFallback", "notifications.testTitle",
   "notifications.testBodyPush", "notifications.moderationPostHidden", "notifications.moderationCommentHidden",
-  "notifications.moderationBodyPush",
+  "notifications.moderationBodyPush", "notifications.photoConfirmationTitle", "notifications.photoConfirmationBody",
 ];
 /** Messages with placeholders: rendered with `{name}` as the value, which keeps the placeholder. */
 const WORKER_TEMPLATES: [MessageKey, string[]][] = [

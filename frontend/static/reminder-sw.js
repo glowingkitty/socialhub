@@ -319,8 +319,9 @@ async function onGroupJoinPush(chat) {
 
 async function onPhotoConfirmation(person) {
   if (typeof person !== "string" || !/^[a-f0-9-]{36}$/i.test(person)) return;
-  await self.registration.showNotification("Does this photo look like them?", {
-    body: "Open their profile to answer privately.",
+  const tr = await texts();
+  await self.registration.showNotification(tr("photoConfirmationTitle", "Does this photo look like them?"), {
+    body: tr("photoConfirmationBody", "Open their profile to answer privately."),
     tag: `profile-photo-confirmation-${person}`,
     data: { href: `/people?person=${encodeURIComponent(`acct:${person}`)}#people` },
   });

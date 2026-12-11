@@ -54336,6 +54336,40 @@
       },
       "comment": "Button on a reminder toast: open the chat (verb)."
     },
+    "notifications.photoConfirmationBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open their profile to answer privately."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne das Profil, um die Frage privat zu beantworten."
+          }
+        }
+      }
+    },
+    "notifications.photoConfirmationTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Does this photo look like them?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieht die Person auf diesem Foto so aus wie in echt?"
+          }
+        }
+      }
+    },
     "notifications.quotedPost": {
       "extractionState": "manual",
       "localizations": {

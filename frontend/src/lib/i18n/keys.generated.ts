@@ -3076,6 +3076,8 @@ export interface MessageParams {
   "notifications.newMessage": undefined;
   "notifications.newMessageGroup": undefined;
   "notifications.open": undefined;
+  "notifications.photoConfirmationBody": undefined;
+  "notifications.photoConfirmationTitle": undefined;
   "notifications.quotedPost": { "post": string | number };
   "notifications.replyOne": { "name": string | number };
   "notifications.replyOneMore": { "count": number; "first": string | number };
@@ -4491,6 +4493,7 @@ export interface MessageParams {
   "server.pushNewComment": undefined;
   "server.pushNewGroupMessage": undefined;
   "server.pushNewMessage": undefined;
+  "server.pushPhotoConfirmation": undefined;
   "server.pushTest": undefined;
   "server.reportAllowed": undefined;
   "server.reportRemoved": undefined;

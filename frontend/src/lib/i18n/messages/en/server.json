@@ -84,5 +84,6 @@
   "monthShort11": "Nov",
   "monthLong11": "November",
   "monthShort12": "Dec",
-  "monthLong12": "December"
+  "monthLong12": "December",
+  "pushPhotoConfirmation": "Does this photo look like them?"
 }

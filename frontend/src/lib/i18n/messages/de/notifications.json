@@ -145,5 +145,7 @@
   "incomingGroupCall": "Eingehender Gruppenanruf",
   "groupCallBody": "Ende-zu-Ende-verschlüsselter Gruppen-{media}. Öffne SocialHub, um beizutreten.",
   "callMediaVoice": "Sprachanruf",
-  "callMediaVideo": "Videoanruf"
+  "callMediaVideo": "Videoanruf",
+  "photoConfirmationTitle": "Sieht die Person auf diesem Foto so aus wie in echt?",
+  "photoConfirmationBody": "Öffne das Profil, um die Frage privat zu beantworten."
 }
