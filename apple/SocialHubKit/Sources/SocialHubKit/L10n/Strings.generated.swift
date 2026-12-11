@@ -624,6 +624,64 @@ extension L10n {
         public static var scanTitle: String { L10n.string("addContact.scanTitle", "Scan a QR code") }
         /// Tap via NFC or scan QR code
         public static var scanTitleNfc: String { L10n.string("addContact.scanTitleNfc", "Tap via NFC or scan QR code") }
+        /// Contact added.
+        public static var screenshotAdded: String { L10n.string("addContact.screenshotAdded", "Contact added.") }
+        /// Profile app
+        public static var screenshotApp: String { L10n.string("addContact.screenshotApp", "Profile app") }
+        /// Choose screenshot
+        public static var screenshotChoose: String { L10n.string("addContact.screenshotChoose", "Choose screenshot") }
+        /// Choose another screenshot
+        public static var screenshotChooseAnother: String { L10n.string("addContact.screenshotChooseAnother", "Choose another screenshot") }
+        /// Click or tap to center the crop on the profile photo.
+        public static var screenshotCropHint: String { L10n.string("addContact.screenshotCropHint", "Click or tap to center the crop on the profile photo.") }
+        /// Crop size
+        public static var screenshotCropSize: String { L10n.string("addContact.screenshotCropSize", "Crop size") }
+        /// Choose a PNG, JPEG or WebP screenshot under 25 MB.
+        public static var screenshotFileTypes: String { L10n.string("addContact.screenshotFileTypes", "Choose a PNG, JPEG or WebP screenshot under 25 MB.") }
+        /// Horizontal position
+        public static var screenshotHorizontal: String { L10n.string("addContact.screenshotHorizontal", "Horizontal position") }
+        /// Import a profile screenshot
+        public static var screenshotImport: String { L10n.string("addContact.screenshotImport", "Import a profile screenshot") }
+        /// Choose a screenshot of a profile page. Text and photos are processed on this device.
+        public static var screenshotIntro: String { L10n.string("addContact.screenshotIntro", "Choose a screenshot of a profile page. Text and photos are processed on this device.") }
+        /// Keep the cropped photo
+        public static var screenshotKeepCrop: String { L10n.string("addContact.screenshotKeepCrop", "Keep the cropped photo") }
+        /// The existing photo will be kept.
+        public static var screenshotKeepExisting: String { L10n.string("addContact.screenshotKeepExisting", "The existing photo will be kept.") }
+        /// Suggested matches
+        public static var screenshotMatches: String { L10n.string("addContact.screenshotMatches", "Suggested matches") }
+        /// Add as a new contact
+        public static var screenshotNewContact: String { L10n.string("addContact.screenshotNewContact", "Add as a new contact") }
+        /// Profile photo
+        public static var screenshotPhoto: String { L10n.string("addContact.screenshotPhoto", "Profile photo") }
+        /// Text could not be read. You can enter it below.
+        public static var screenshotReadFailed: String { L10n.string("addContact.screenshotReadFailed", "Text could not be read. You can enter it below.") }
+        /// Could not read the selected screenshot.
+        public static var screenshotReadFailedDevice: String { L10n.string("addContact.screenshotReadFailedDevice", "Could not read the selected screenshot.") }
+        /// Reading text on this device…
+        public static var screenshotReading: String { L10n.string("addContact.screenshotReading", "Reading text on this device…") }
+        /// Reading text on this device
+        public static var screenshotReadingA11y: String { L10n.string("addContact.screenshotReadingA11y", "Reading text on this device") }
+        /// Recognized text
+        public static var screenshotRecognizedText: String { L10n.string("addContact.screenshotRecognizedText", "Recognized text") }
+        /// Review profile
+        public static var screenshotReview: String { L10n.string("addContact.screenshotReview", "Review profile") }
+        /// Could not save this contact. Try again.
+        public static var screenshotSaveFailed: String { L10n.string("addContact.screenshotSaveFailed", "Could not save this contact. Try again.") }
+        /// Select photo crop
+        public static var screenshotSelectCrop: String { L10n.string("addContact.screenshotSelectCrop", "Select photo crop") }
+        /// Selected screenshot
+        public static var screenshotSelected: String { L10n.string("addContact.screenshotSelected", "Selected screenshot") }
+        /// Text could not be read. You can enter it above.
+        public static var screenshotUnreadableDevice: String { L10n.string("addContact.screenshotUnreadableDevice", "Text could not be read. You can enter it above.") }
+        /// Update contact
+        public static var screenshotUpdateContact: String { L10n.string("addContact.screenshotUpdateContact", "Update contact") }
+        /// Contact updated.
+        public static var screenshotUpdated: String { L10n.string("addContact.screenshotUpdated", "Contact updated.") }
+        /// Username
+        public static var screenshotUsername: String { L10n.string("addContact.screenshotUsername", "Username") }
+        /// Vertical position
+        public static var screenshotVertical: String { L10n.string("addContact.screenshotVertical", "Vertical position") }
         /// Search name or number
         public static var searchNameOrNumber: String { L10n.string("addContact.searchNameOrNumber", "Search name or number") }
         /// Search SocialHub username
