@@ -1,0 +1,11 @@
+{
+  "promptLeft": "Spoken/shown during the live face check",
+  "verify": "Button (verb)",
+  "badge": "Accessibility label of the verified check-mark badge",
+  "a11yChecked": "VoiceOver value of the consent checkbox",
+  "a11yPercent": "VoiceOver value of the progress bar; {percent} is a whole number",
+  "statusBody": "{date} and {until} are long dates like '28 November 2026'",
+  "errorCameraDeniedApple": "Apple app variant (system Settings)",
+  "errorModelsUnavailableApple": "Apple app variant",
+  "doneDemoDevice": "Apple app variant"
+}

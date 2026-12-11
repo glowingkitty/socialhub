@@ -84,34 +84,37 @@ public enum CircleOrder {
     }
 
     /// Section kickers: (placed in a city, location unknown) per circle, plus circle e nearby.
-    static let kickers: [Noun: [(String, String)]] = [
-        .people: [
-            ("Close friends nearby", "Close friends nearby"),
-            ("People you've met nearby", "People you've met nearby"),
-            ("Close friends in other cities", "Close friends"),
-            ("People you've met in other cities", "People you've met"),
-            ("Other people", "Other people"),
-        ],
-        .posts: [
-            ("Posts from close friends nearby", "Posts from close friends nearby"),
-            ("Posts from people you've met nearby", "Posts from people you've met nearby"),
-            ("Posts from close friends in other cities", "Posts from close friends"),
-            ("Posts from people you've met in other cities", "Posts from people you've met"),
-            ("Posts from other people", "Posts from other people"),
-        ],
-    ]
-    static let otherNearby: [Noun: String] = [.people: "Other people nearby", .posts: "Posts from other people nearby"]
+    /// Read each time (the UI language can change).
+    static var kickers: [Noun: [(String, String)]] {
+        [
+            .people: [
+                (L10n.People.circleCloseNearby, L10n.People.circleCloseNearby),
+                (L10n.People.circleMetNearby, L10n.People.circleMetNearby),
+                (L10n.People.circleCloseElsewhere, L10n.People.circleClose),
+                (L10n.People.circleMetElsewhere, L10n.People.circleMet),
+                (L10n.People.circleOther, L10n.People.circleOther),
+            ],
+            .posts: [
+                (L10n.People.circlePostsCloseNearby, L10n.People.circlePostsCloseNearby),
+                (L10n.People.circlePostsMetNearby, L10n.People.circlePostsMetNearby),
+                (L10n.People.circlePostsCloseElsewhere, L10n.People.circlePostsClose),
+                (L10n.People.circlePostsMetElsewhere, L10n.People.circlePostsMet),
+                (L10n.People.circlePostsOther, L10n.People.circlePostsOther),
+            ],
+        ]
+    }
+    static var otherNearby: [Noun: String] { [.people: L10n.People.circleOtherNearby, .posts: L10n.People.circlePostsOtherNearby] }
 
     public static func heading(_ noun: Noun, _ place: Placement) -> ListHeading {
         let (placed, unplaced) = kickers[noun]![place.circle]
         let kicker = place.circle == 4 && place.nearby ? otherNearby[noun]! : (place.city != nil ? placed : unplaced)
-        return ListHeading(kicker: kicker, title: place.city ?? "Around the world")
+        return ListHeading(kicker: kicker, title: place.city ?? L10n.People.aroundTheWorld)
     }
 
     /// The section key: "circle-a:city:berlin", "circle-c:unplaced", …
     public static func sectionKey(_ place: Placement) -> String {
         let letter = Array("abcde")[place.circle]
-        return "circle-\(letter):" + (place.city.map { "city:\(key($0))" } ?? "unplaced")
+        return "circle-\(letter):" + (place.city.map { "city:\(key($0))" } ?? "unplaced") // i18n-ignore: group key
     }
 
     /// Group items (people, or posts by their author) into the circles a–e, one section per
@@ -153,7 +156,7 @@ public enum CircleOrder {
 
     public static func rank(_ id: String, seed: String) -> UInt32 {
         var result: UInt32 = 2_166_136_261
-        for unit in "\(seed):\(id)".utf16 {
+        for unit in "\(seed):\(id)".utf16 { // i18n-ignore: hash input
             result ^= UInt32(unit)
             result = result &* 16_777_619
         }

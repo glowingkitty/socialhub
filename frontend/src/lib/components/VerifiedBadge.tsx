@@ -5,6 +5,7 @@
  */
 import { formatDate } from "#lib/verification/state";
 import "./VerifiedBadge.css";
+import { t } from "#lib/i18n";
 
 /** The check mark itself (also on the "Verify your profile" card). */
 export function VerifiedMark() {
@@ -17,7 +18,7 @@ export function VerifiedMark() {
 }
 
 export default function VerifiedBadge({ at }: { at?: number }) {
-  const label = at ? `Verified profile: private photo confirmed on ${formatDate(at)}` : "Verified profile";
+  const label = at ? t("verification.badgeConfirmedOn", { date: formatDate(at) }) : t("verification.badge");
   return (
     <span className="verified-badge" role="img" aria-label={label} title={label} data-component="VerifiedBadge">
       <VerifiedMark />

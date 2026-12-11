@@ -19,7 +19,7 @@ public enum LiveContactMap {
     /// `core:<contact>:<object>` for a contact with a core photo (web `corePhotoId`).
     public static func photoId(_ contact: JSONValue) -> String? {
         guard let id = contact["id"].string, let object = contact["photo"]["object_id"].string else { return nil }
-        return "core:\(id):\(object)"
+        return "core:\(id):\(object)" // i18n-ignore: identifier
     }
     public static func isCorePhoto(_ id: String?) -> Bool {
         id?.hasPrefix("core:") == true || id?.hasPrefix("core-background:") == true
@@ -27,7 +27,7 @@ public enum LiveContactMap {
 
     private static func backgroundId(_ contact: JSONValue) -> String? {
         guard let id = contact["id"].string, let object = contact["background"].string else { return nil }
-        return "core-background:\(id):\(object)"
+        return "core-background:\(id):\(object)" // i18n-ignore: identifier
     }
 
     /// Draft → whole-contact form (web `toCoreForm`); account ids only for accounts the core knows.
@@ -89,7 +89,7 @@ public enum LiveContactMap {
             guard let raw = a["raw"].string, let storedPlatform = a["platform"].string.flatMap(ContactPlatform.init(rawValue:)) else { return nil }
             let kind = a["kind"].string ?? ""
             let platform = storedPlatform == .link ? ContactLinks.socialProfilePlatform(kind) ?? .link : storedPlatform
-            return LinkedAccount(id: a["id"].string ?? "\(storedPlatform.rawValue):\(raw)", platform: platform, kind: kind,
+            return LinkedAccount(id: a["id"].string ?? "\(storedPlatform.rawValue):\(raw)", platform: platform, kind: kind, // i18n-ignore: identifier
                                  raw: raw, href: a["href"].string, label: a["label"].string ?? raw, handle: a["handle"].string,
                                  phone: a["phone"].string, note: a["note"].string, addedAt: a["added_at"].string ?? created,
                                  via: a["via"].text ?? "typed")

@@ -30,7 +30,7 @@ struct ReadOnlyProfileMediaViewer: View {
     let close: () -> Void
 
     var body: some View {
-        FullProfileMediaViewer(title: selection.kind == .picture ? "Profile picture" : "Profile background",
+        FullProfileMediaViewer(title: selection.kind == .picture ? L10n.AddContact.mediaPicture : L10n.AddContact.mediaProfileBackground,
                                picture: true, ai: selection.ai, origin: selection.origin, close: close) {
             FullscreenProfilePicture { expanded in
                 if selection.kind == .background {
@@ -133,9 +133,9 @@ struct FullProfileMediaViewer<Content: View>: View {
                 AiLabel().allowsHitTesting(false).padding(.trailing, 4)
             }
             if picture {
-                ProfileButton(title: "Close", kind: .outline, action: dismiss)
+                ProfileButton(title: L10n.Common.close, kind: .outline, action: dismiss)
             } else {
-                TextLink(title: "Close", action: dismiss)
+                TextLink(title: L10n.Common.close, action: dismiss)
             }
         }
         .padding(16)
@@ -245,7 +245,7 @@ struct ContactMediaViewer: View {
     @State private var error = ""
 
     var body: some View {
-        FullProfileMediaViewer(title: selection.kind == .picture ? "Profile picture" : "Background",
+        FullProfileMediaViewer(title: selection.kind == .picture ? L10n.AddContact.mediaPicture : L10n.AddContact.mediaBackground,
                                picture: true, origin: selection.origin, close: close) {
             if let contact = model.savedContact(selection.contactId) {
                 let linkedPhoto = selection.personId.flatMap { model.guest.live?.person($0)?.picture }
@@ -255,20 +255,20 @@ struct ContactMediaViewer: View {
                     FullscreenProfilePicture(hasPicture: showLinked || photo != nil) { expanded in
                         let mode: ContentMode = expanded ? .fit : .fill
                         if showLinked, let linkedPhoto {
-                            ProfileImageFill(path: linkedPhoto, contentMode: mode).accessibilityLabel("Profile picture")
+                            ProfileImageFill(path: linkedPhoto, contentMode: mode).accessibilityLabel(L10n.AddContact.mediaPicture)
                         } else if let photo {
-                            photo.resizable().aspectRatio(contentMode: mode).accessibilityLabel("Profile picture")
+                            photo.resizable().aspectRatio(contentMode: mode).accessibilityLabel(L10n.AddContact.mediaPicture)
                         } else {
-                            Text("No profile picture added yet.").font(.lexend(14)).foregroundStyle(.white)
+                            Text(L10n.AddContact.mediaNoPicture).font(.lexend(14)).foregroundStyle(.white)
                         }
                     }
                     .overlay(alignment: .top) {
                         if linkedPhoto != nil {
                             ProfilePictureControls(top: true) {
                                 HStack(spacing: 16) {
-                                    ProfileButton(title: "Profile photo", kind: savedPhoto ? .outline : .primary, identifier: "contact-account-picture") { savedPhoto = false }
+                                    ProfileButton(title: L10n.AddContact.mediaTheirPhoto, kind: savedPhoto ? .outline : .primary, identifier: "contact-account-picture") { savedPhoto = false }
                                         .accessibilityAddTraits(savedPhoto ? [] : .isSelected)
-                                    ProfileButton(title: "Your saved photo", kind: savedPhoto ? .primary : .outline, identifier: "contact-saved-picture") { savedPhoto = true }
+                                    ProfileButton(title: L10n.AddContact.mediaSavedPhoto, kind: savedPhoto ? .primary : .outline, identifier: "contact-saved-picture") { savedPhoto = true }
                                         .accessibilityAddTraits(savedPhoto ? .isSelected : [])
                                 }
                             }
@@ -287,7 +287,7 @@ struct ContactMediaViewer: View {
                         if let image = PlatformImage.image(ContactPhotoStore.shared.data(contact.backgroundId)) {
                             image.resizable().scaledToFit()
                         } else {
-                            Text("No background added yet.").font(.lexend(14)).foregroundStyle(.white)
+                            Text(L10n.AddContact.mediaNoBackground).font(.lexend(14)).foregroundStyle(.white)
                         }
                     }
                     .overlay(alignment: .bottom) {
@@ -304,7 +304,7 @@ struct ContactMediaViewer: View {
 
     private func actions(_ contact: SavedContact, id: String?) -> some View {
         HStack {
-            let label = id == nil ? (selection.kind == .picture ? "Add picture" : "Add") : "Replace"
+            let label = id == nil ? (selection.kind == .picture ? L10n.AddContact.mediaAddPicture : L10n.Common.add) : L10n.AddContact.mediaReplace
             Button { choosing = true } label: {
                 Label { Text(label) } icon: { UploadGlyph() }
                     .font(.lexend(14.4, .medium))
@@ -317,7 +317,7 @@ struct ContactMediaViewer: View {
             .buttonStyle(.pressable)
             .disabled(busy)
             if id != nil {
-                ProfileButton(title: "Remove", kind: .outline) { Task { await save(contact: contact, photo: nil) } }
+                ProfileButton(title: L10n.Common.remove, kind: .outline) { Task { await save(contact: contact, photo: nil) } }
                     .disabled(busy)
             }
         }
@@ -351,7 +351,7 @@ struct ContactMediaViewer: View {
         do {
             try await model.saveContactMedia(contact, kind: selection.kind, photo: photo)
         } catch {
-            self.error = CoreErrors.message(error, fallback: "Couldn’t save this change. Try again.")
+            self.error = CoreErrors.message(error, fallback: L10n.AddContact.mediaChangeFailed)
         }
     }
 }

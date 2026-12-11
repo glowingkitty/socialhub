@@ -30,11 +30,11 @@ enum CameraProblem: Equatable {
     /// Web `cameraMessages`, worded for the app (Settings instead of browser settings).
     var message: String {
         switch self {
-        case .unsupported: "This device can't open the camera. Search a username or paste a link below."
-        case .denied: "Camera access was denied. Allow it in Settings, or search a username or paste a link below."
-        case .missing: "No camera was found. Search a username or paste a link below."
-        case .busy: "The camera is in use by another app. Close it and try again, or paste a link below."
-        case .failed: "The camera couldn't start. Search a username or paste a link below."
+        case .unsupported: L10n.AddContact.cameraUnsupportedApple
+        case .denied: L10n.AddContact.cameraDeniedApple
+        case .missing: L10n.AddContact.cameraMissing
+        case .busy: L10n.AddContact.cameraBusy
+        case .failed: L10n.AddContact.cameraFailed
         }
     }
 
@@ -258,20 +258,20 @@ final class NFCContactReader {
     /// the build's provisioning profile.
     var unavailableReason: String? {
         #if targetEnvironment(simulator)
-        return "NFC needs a real iPhone: the simulator has no NFC reader. Scan the QR code or search below."
+        return L10n.AddContact.nfcSimulator
         #elseif canImport(CoreNFC) && os(iOS)
         if NFCNDEFReaderSession.readingAvailable { return nil }
         if UIDevice.current.userInterfaceIdiom != .phone {
-            return "This device has no NFC reader (only iPhones do). Scan the QR code or search below."
+            return L10n.AddContact.nfcNotIphone
         }
-        return "NFC reading isn't enabled in this build: its provisioning profile needs the NFC Tag Reading capability. Scan the QR code or search below."
+        return L10n.AddContact.nfcNotEnabled
         #else
-        return "This device has no NFC reader. Scan the QR code or search below."
+        return L10n.AddContact.nfcNoReader
         #endif
     }
 
     /// Kept for callers that need one generic line.
-    static let unavailableMessage = "NFC isn't available on this device. Scan the QR code or search below."
+    static var unavailableMessage: String { L10n.AddContact.nfcUnavailable }
 
     var isAvailable: Bool { unavailableReason == nil }
 
@@ -289,7 +289,7 @@ final class NFCContactReader {
             onError: { message in DispatchQueue.main.async { onError(message) } }
         )
         let session = NFCNDEFReaderSession(delegate: delegate, queue: nil, invalidateAfterFirstRead: true)
-        session.alertMessage = "Hold your iPhone near the other phone or the SocialHub tag."
+        session.alertMessage = L10n.AddContact.nfcHold
         self.delegate = delegate
         self.session = session
         session.begin()
@@ -322,7 +322,7 @@ final class NFCSessionDelegate: NSObject, NFCNDEFReaderSessionDelegate {
                 }
             }
         }
-        onError("This tag has no link or text SocialHub can read.")
+        onError(L10n.AddContact.nfcNoText)
     }
 
     private func deliver(_ text: String) {
@@ -338,16 +338,16 @@ final class NFCSessionDelegate: NSObject, NFCNDEFReaderSessionDelegate {
             case .readerSessionInvalidationErrorFirstNDEFTagRead, .readerSessionInvalidationErrorUserCanceled:
                 return
             case .readerErrorUnsupportedFeature:
-                onError("This iPhone can't read NFC tags. Scan the QR code or search below.")
+                onError(L10n.AddContact.nfcUnsupported)
                 return
             case .readerErrorSecurityViolation:
-                onError("NFC reading isn't enabled in this build: its provisioning profile needs the NFC Tag Reading capability.")
+                onError(L10n.AddContact.nfcNotEnabledShort)
                 return
             default:
                 break
             }
         }
-        onError("NFC reading stopped. Try again or scan the QR code.")
+        onError(L10n.AddContact.nfcStopped)
     }
 }
 #endif

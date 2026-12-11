@@ -80,16 +80,16 @@ extension AppModel {
         do {
             let status = try await live.restorePreviousPicture()
             verificationPictureReplaced = false
-            notify(status.state == .verified ? "Your previous picture and its check mark are back." : "Your previous picture is back.")
+            notify(status.state == .verified ? L10n.Verification.restoredWithBadge : L10n.Verification.restored)
         } catch {
-            notify("Couldn’t restore your previous picture. Try again.")
+            notify(L10n.Verification.restoreFailed)
         }
     }
 
     func hideVerifyCard() {
         verifyCardHidden = true
         UserDefaults.standard.set(true, forKey: VerifyCard.hiddenKey)
-        notify("You can verify your profile any time from the settings menu.")
+        notify(L10n.Verification.hiddenHint)
     }
 
     func openVerification() { verificationOpen = true }
@@ -121,7 +121,7 @@ extension AppModel {
                 DemoVerificationStore().remove()
                 demoVerification = VerificationStatus(state: .none)
             }
-            notify("Verification removed.")
+            notify(L10n.Verification.removed)
         } catch {
             notify(CoreErrors.message(error))
         }

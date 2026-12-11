@@ -21,7 +21,7 @@ struct VerifiedBadgeView: View {
     }
 
     private var label: String {
-        at.map { "Verified profile: private photo confirmed on \(VerificationDates.format($0))" } ?? "Verified profile"
+        at.map { L10n.Verification.badgeConfirmedOn(date: VerificationDates.format($0)) } ?? L10n.Verification.badge
     }
 }
 

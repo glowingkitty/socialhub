@@ -37,9 +37,9 @@ struct ProfileCardButton: View {
             }
             .onPinchOpen(enabled: !compact, action)
             .onHover { hovered = $0 }
-            .accessibilityLabel("View \(person.name)'s profile" + (person.avatarAi == true ? ProfileImageCopy.cardAiSuffix : "")
+            .accessibilityLabel(L10n.People.a11yViewProfile(name: person.name) + (person.avatarAi == true ? ProfileImageCopy.cardAiSuffix : "")
                                 + (ProfileBackgrounds.shown(for: person)?.ai == true ? ProfileImageCopy.cardBackgroundAiSuffix : "")
-                                + (dummy ? ", dummy profile" : ""))
+                                + (dummy ? L10n.People.a11yDummySuffix : ""))
             .accessibilityValue(PersonPhotoState.value(id: person.id, avatar: person.avatar))
             .accessibilityIdentifier("person-\(person.id)")
     }
@@ -182,7 +182,7 @@ struct CardCover: View {
 
     var body: some View {
         ProfileBackgroundSurface(display: ProfileBackgrounds.display(id: person.id, background: ProfileBackgrounds.shown(for: person)),
-                                 isHeader: false, placeholderKey: "cover/\(person.id)")
+                                 isHeader: false, placeholderKey: "cover/\(person.id)") // i18n-ignore: cache key
     }
 }
 

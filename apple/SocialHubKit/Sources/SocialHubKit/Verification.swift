@@ -392,16 +392,16 @@ public enum VerifyCard {
 
     /// The card's copy (web VerifyProfileCard.tsx).
     public static func title(expired: Bool, replaced: Bool) -> String {
-        replaced ? "Verify your new picture" : expired ? "Renew your verification" : "Verify your profile"
+        replaced ? L10n.Verification.cardReplacedTitle : expired ? L10n.Verification.cardExpiredTitle : L10n.Verification.introTitle
     }
     public static func text(expired: Bool, replaced: Bool) -> String {
         if replaced {
-            return "Your check mark was removed because this device couldn’t confirm your new private picture shows you. Verify again with a short face check, or restore your previous picture."
+            return L10n.Verification.cardReplacedBody
         }
         if expired {
-            return "Your check mark ended after 12 months. A short face check shows people you’ve met that your private photo is still you."
+            return L10n.Verification.cardExpiredBody
         }
-        return "This is how you get the check mark that shows people you’ve met it’s really you. A short face check runs on this device; no video or face data is saved."
+        return L10n.Verification.cardBody
     }
 }
 
@@ -409,10 +409,10 @@ public enum VerifyCard {
 public enum VerificationText {
     public static func prompt(_ d: HeadDirection) -> String {
         switch d {
-        case .left: "Turn your head to your left"
-        case .right: "Turn your head to your right"
-        case .up: "Look up"
-        case .down: "Look down"
+        case .left: L10n.Verification.promptLeft
+        case .right: L10n.Verification.promptRight
+        case .up: L10n.Verification.promptUp
+        case .down: L10n.Verification.promptDown
         }
     }
     public static func arrow(_ d: HeadDirection) -> String {
@@ -420,33 +420,33 @@ public enum VerificationText {
     }
     public static func hint(_ h: LivenessHint) -> String {
         switch h {
-        case .noFace: "We can’t see your face. Move into the oval."
-        case .multipleFaces: "Only you should be in view."
-        case .tooDark: "It’s too dark. Face a window or a lamp."
-        case .tooBright: "Too much light. Avoid bright light behind or on you."
-        case .tooFar: "Come a little closer."
-        case .tooClose: "Move back a little."
+        case .noFace: L10n.Verification.hintNoFace
+        case .multipleFaces: L10n.Verification.hintMultipleFaces
+        case .tooDark: L10n.Verification.hintTooDark
+        case .tooBright: L10n.Verification.hintTooBright
+        case .tooFar: L10n.Verification.hintTooFar
+        case .tooClose: L10n.Verification.hintTooClose
         }
     }
     public static func error(_ code: String) -> String {
         switch code {
-        case "warmup_timeout": "We couldn’t see enough movement. Move your head slowly around at the start."
-        case "timeout": "That took too long. Follow each prompt within a few seconds."
-        case "wrong_direction": "That was the other direction. Try again and follow the arrow."
-        case "lost_face": "We lost sight of your face. Stay inside the oval."
-        case "multiple_faces": "Another face was in view. Make sure only you are in the picture."
-        case "no_match": "Your face didn’t match your private photo. Use a recent, clear photo of yourself, then try again."
-        case "inconsistent": "The check saw more than one person. Try again on your own."
-        case "camera_denied": "Camera access is blocked. Allow the camera for SocialHub in Settings, then try again."
-        case "camera_missing": "No camera found on this device."
-        case "camera_failed": "The camera couldn’t start. Close other apps using it and try again."
-        case "models_unavailable": "The face check couldn’t load. Try again."
-        case "no_private_photo": "Add a private photo of yourself first: verification compares your face with it."
-        case "photo_no_face": "We couldn’t find one clear face in your private photo. Choose a clearer photo first."
-        case "photo_many_faces": "Your private photo shows more than one face. Choose a photo of only you first."
-        case "picture_changed": "Your private photo changed during the check. Try again."
-        case "face_unclear": "We couldn’t see enough detail of your face. Find better light and try again."
-        default: "The result couldn’t be saved. Check your connection and try again."
+        case "warmup_timeout": L10n.Verification.errorWarmupTimeout
+        case "timeout": L10n.Verification.errorTimeout
+        case "wrong_direction": L10n.Verification.errorWrongDirection
+        case "lost_face": L10n.Verification.errorLostFace
+        case "multiple_faces": L10n.Verification.errorMultipleFaces
+        case "no_match": L10n.Verification.errorNoMatch
+        case "inconsistent": L10n.Verification.errorInconsistent
+        case "camera_denied": L10n.Verification.errorCameraDeniedApple
+        case "camera_missing": L10n.Verification.errorCameraMissing
+        case "camera_failed": L10n.Verification.errorCameraFailed
+        case "models_unavailable": L10n.Verification.errorModelsUnavailableApple
+        case "no_private_photo": L10n.Verification.errorNoPrivatePhoto
+        case "photo_no_face": L10n.Verification.errorPhotoNoFace
+        case "photo_many_faces": L10n.Verification.errorPhotoManyFaces
+        case "picture_changed": L10n.Verification.errorPictureChanged
+        case "face_unclear": L10n.Verification.errorFaceUnclear
+        default: L10n.Verification.errorSubmitFailed
         }
     }
 }

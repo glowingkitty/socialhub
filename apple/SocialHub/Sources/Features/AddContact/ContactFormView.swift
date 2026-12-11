@@ -114,7 +114,7 @@ struct ContactFormView: View {
                     } else {
                         VStack(spacing: 11.2) {
                             UploadGlyph().foregroundStyle(theme.muted)
-                            Text("Capture a photo\nof you two")
+                            Text(L10n.AddContact.photoCapture)
                                 .font(.lexend(14, .bold))
                                 .foregroundStyle(theme.muted)
                                 .multilineTextAlignment(.center)
@@ -128,7 +128,7 @@ struct ContactFormView: View {
                 .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Take or choose a photo of you two")
+            .accessibilityLabel(L10n.AddContact.photoInput)
             .accessibilityIdentifier("contact-photo")
             if hasPhoto {
                 ProfileEditBadge().padding(8)
@@ -144,7 +144,7 @@ struct ContactFormView: View {
                 }
                 .buttonStyle(.pressable)
                     .offset(x: -12.8, y: 1.6)
-                .accessibilityLabel("Remove photo")
+                .accessibilityLabel(L10n.AddContact.removePhoto)
             }
         }
     }
@@ -160,7 +160,7 @@ struct ContactFormView: View {
             pendingPhoto = ContactPhotoImaging.testJPEG()
         }
         if arguments.contains("-SHTestHomeAddress"), draft.homeAddress == nil {
-            changeAddress(HomeAddress(label: "Torstraße 1, 10119 Berlin, Germany", street: "Torstraße", housenumber: "1",
+            changeAddress(HomeAddress(label: "Torstraße 1, 10119 Berlin, Germany", street: "Torstraße", housenumber: "1", // i18n-ignore: UI test fixture
                                             postcode: "10119", city: "Berlin", country: "Germany",
                                             latitude: 52.5294, longitude: 13.4010, source: "search"))
         }
@@ -185,14 +185,14 @@ struct ContactFormView: View {
                     .id(place.name)
             }
             HomeAddressField(value: draft.homeAddress, onChange: changeAddress, near: homeCityPoint)
-            TextField("Phone number", text: $draft.phone, prompt: fieldPrompt("Phone number", theme))
+            TextField(L10n.AddContact.phone, text: $draft.phone, prompt: fieldPrompt(L10n.AddContact.phone, theme))
                 .fieldBox()
                 #if os(iOS)
                 .keyboardType(.phonePad)
                 .textContentType(.telephoneNumber)
                 #endif
                 .accessibilityIdentifier("contact-phone")
-            Text("Saved only on this device. Place and address search send what you type to Apple Maps.")
+            Text(L10n.AddContact.formNoteDevice)
                 .font(.lexend(11.2))
                 .foregroundStyle(theme.muted)
                 .multilineTextAlignment(.center)
@@ -204,8 +204,8 @@ struct ContactFormView: View {
 
     private var nameField: some View {
         let handleLabel = draft.accounts.first { $0.handle?.isEmpty == false }?.label
-        let prompt = handleLabel.map { "Name (\($0))" } ?? "Name"
-        return TextField("Name", text: $draft.name, prompt: fieldPrompt(prompt, theme))
+        let prompt = handleLabel.map { L10n.AddContact.nameWithHandle(handle: ContactLinks.displayText($0)) } ?? L10n.AddContact.name
+        return TextField(L10n.AddContact.name, text: $draft.name, prompt: fieldPrompt(prompt, theme))
             .fieldBox()
             #if os(iOS)
             .textInputAutocapitalization(.words)
@@ -224,9 +224,9 @@ struct ContactFormView: View {
     private func notice(_ duplicate: SavedContact) -> some View {
         let name = ContactBook.displayName(duplicate)
         return HStack(spacing: 4) {
-            Text("Already saved as \(name).").font(.lexend(13.6)).foregroundStyle(theme.ink)
+            Text(L10n.AddContact.alreadySavedAs(name: name)).font(.lexend(13.6)).foregroundStyle(theme.ink)
             Button { onOpenContact(duplicate.id) } label: {
-                Text("Open \(name)").font(.lexend(13.6)).underline().foregroundStyle(theme.accent)
+                Text(L10n.AddContact.openContact(name: name)).font(.lexend(13.6)).underline().foregroundStyle(theme.accent)
             }
             .buttonStyle(.pressableFlat)
         }
@@ -249,12 +249,12 @@ struct ContactFormView: View {
             ForEach(TypedPlatform.formOrder, id: \.self) { platform in platformButton(platform) }
             ForEach(otherAccounts) { account in
                 linkedButton(id: account.id, platform: account.platform,
-                             label: "\(account.platform.displayName) linked: \(account.label)")
+                             label: L10n.AddContact.a11yLinked(platform: account.platform.displayName, accounts: ContactLinks.displayText(account.label)))
             }
         }
         .frame(maxWidth: .infinity, minHeight: 46)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Linked accounts")
+        .accessibilityLabel(L10n.AddContact.linkedAccounts)
     }
 
     @ViewBuilder
@@ -275,11 +275,11 @@ struct ContactFormView: View {
                 .frame(width: 46, height: 46)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Add \(name)")
+            .accessibilityLabel(L10n.AddContact.a11yAddPlatform(platform: name))
             .accessibilityIdentifier("add-platform-\(platform.rawValue)")
         } else {
             linkedButton(id: platform.rawValue, platform: platform.platform,
-                         label: "\(name) linked: \(linked.map(\.label).joined(separator: ", "))")
+                         label: L10n.AddContact.a11yLinked(platform: name, accounts: linked.map { ContactLinks.displayText($0.label) }.joined(separator: ", ")))
         }
     }
 
@@ -293,7 +293,7 @@ struct ContactFormView: View {
         }
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(label)
-        .accessibilityValue(open ? "Expanded" : "Collapsed")
+        .accessibilityValue(open ? L10n.AddContact.a11yExpanded : L10n.AddContact.a11yCollapsed)
         .accessibilityIdentifier("linked-\(id)")
     }
 
@@ -303,14 +303,14 @@ struct ContactFormView: View {
             ForEach(accounts) { account in
                 HStack(spacing: 9.6) {
                     VStack(alignment: .leading, spacing: 1.6) {
-                        (Text(account.platform.displayName).font(.lexend(13.6, .bold)) + Text(" " + account.label).font(.lexend(13.6)))
+                        (Text(account.platform.displayName).font(.lexend(13.6, .bold)) + Text(verbatim: " " + ContactLinks.displayText(account.label)).font(.lexend(13.6)))
                             .foregroundStyle(theme.ink)
                         if let note = account.note {
-                            Text(note).font(.lexend(11.5)).foregroundStyle(theme.muted)
+                            Text(ContactLinks.displayText(note)).font(.lexend(11.5)).foregroundStyle(theme.muted)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    TextLink(title: "Remove") {
+                    TextLink(title: L10n.Common.remove) {
                         draft.accounts.removeAll { $0.id == account.id }
                         openPlatform = nil
                     }
@@ -321,7 +321,7 @@ struct ContactFormView: View {
         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.surfaceSoft))
         .padding(.bottom, 4.8)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Linked account details")
+        .accessibilityLabel(L10n.AddContact.linkedAccountDetails)
     }
 
     // MARK: Save
@@ -346,7 +346,7 @@ struct ContactFormView: View {
                 LinearGradient(colors: [theme.page.opacity(0), theme.page], startPoint: .top, endPoint: .bottom)
                     .allowsHitTesting(false)
                 Button(action: submit) {
-                    Text(submitLabel ?? "Save")
+                    Text(submitLabel ?? L10n.Common.save)
                         .font(.lexend(16, .bold))
                         .foregroundStyle(theme.inverse)
                         .padding(.horizontal, 18)
@@ -356,7 +356,7 @@ struct ContactFormView: View {
                 }
                 .buttonStyle(.pressable)
                     .padding(.bottom, 11)
-                .accessibilityLabel(submitLabel ?? "Save contact")
+                .accessibilityLabel(submitLabel ?? L10n.AddContact.saveContact)
                 .accessibilityIdentifier("contact-save")
             }
             .frame(height: 62)
@@ -366,7 +366,7 @@ struct ContactFormView: View {
     private func submit() {
         guard photoItem == nil else { return }
         guard draft.canSave else {
-            error = "Please enter a name for your contact."
+            error = L10n.AddContact.nameRequired
             return
         }
         error = ""

@@ -74,7 +74,7 @@ extension AppModel {
                     state.contacts[index] = stored
                 }
             } catch {
-                notify(CoreErrors.message(error, fallback: "Couldn’t save this contact on this device."))
+                notify(CoreErrors.message(error, fallback: L10n.AddContact.saveFailedDevice))
             }
         }
     }

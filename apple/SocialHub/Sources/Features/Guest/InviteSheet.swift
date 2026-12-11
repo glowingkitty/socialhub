@@ -23,7 +23,7 @@ struct InviteSheet: View {
     var body: some View {
         Group {
             if !(away && !signedIn) && !model.guest.signupOpen {
-                ProfileDialog(label: InviteLinks.invited, closeLabel: "Close invite", maxWidth: 400, onClose: close) {
+                ProfileDialog(label: InviteLinks.invited, closeLabel: L10n.Invites.a11yClose, maxWidth: 400, onClose: close) {
                     GeneratedAvatarView(personId: link.fingerprint, size: 88)
                         .accessibilityHidden(true)
                         .frame(maxWidth: .infinity)
@@ -43,24 +43,24 @@ struct InviteSheet: View {
             title(InviteLinks.invited)
             line(InviteLinks.signUp)
             if model.guest.isLive {
-                wide(ProfileButton(title: "Sign up", kind: .primary, identifier: "invite-sign-up") { openAccount("Sign up") })
-                wide(ProfileButton(title: "Log in", kind: .outline, identifier: "invite-log-in") { openAccount("Log in") })
+                wide(ProfileButton(title: L10n.Invites.signUpButton, kind: .primary, identifier: "invite-sign-up") { openAccount("Sign up") })
+                wide(ProfileButton(title: L10n.Invites.logIn, kind: .outline, identifier: "invite-log-in") { openAccount("Log in") })
             } else {
-                wide(ProfileButton(title: "Close", kind: .outline, identifier: "invite-close", action: close))
+                wide(ProfileButton(title: L10n.Common.close, kind: .outline, identifier: "invite-close", action: close))
             }
         } else {
             switch step {
             case .error(let message):
-                title("Invite")
+                title(L10n.Invites.title)
                 line(message).accessibilityIdentifier("invite-error")
-                wide(ProfileButton(title: "Close", kind: .outline, identifier: "invite-close", action: close))
+                wide(ProfileButton(title: L10n.Common.close, kind: .outline, identifier: "invite-close", action: close))
             case .loading:
                 title(InviteLinks.invited)
                 line(InviteLinks.checking).accessibilityIdentifier("invite-status")
             case .connected:
-                title("You’re connected")
+                title(L10n.Invites.connectedTitle)
                 line(InviteLinks.connected)
-                wide(ProfileButton(title: "Done", kind: .primary, identifier: "invite-done", action: close))
+                wide(ProfileButton(title: L10n.Common.done, kind: .primary, identifier: "invite-done", action: close))
             }
         }
     }
@@ -97,7 +97,7 @@ struct InviteSheet: View {
     private func redeem() async {
         guard signedIn else { return }
         guard let live = model.guest.live else {
-            step = .error("Invite links open in the live app.")
+            step = .error(L10n.Invites.liveOnly)
             return
         }
         step = .loading
@@ -106,7 +106,7 @@ struct InviteSheet: View {
             step = .connected
         } catch {
             step = .error(InviteLinks.errorMessage(code: CoreErrors.code(error))
-                          ?? CoreErrors.message(error, fallback: "Couldn’t open this invite. Try again."))
+                          ?? CoreErrors.message(error, fallback: L10n.Invites.openFailed))
         }
     }
 }

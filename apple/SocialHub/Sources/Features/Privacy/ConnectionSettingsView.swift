@@ -26,7 +26,7 @@ struct RejectedRequestsView: View {
     var body: some View {
         if model.connectionSettingsAvailable {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Rejected requests")
+                Text(L10n.Requests.rejectedTitle)
                     .font(.lexend(15.2, .bold))
                     .foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -37,7 +37,7 @@ struct RejectedRequestsView: View {
                     .accessibilityIdentifier("rejected-requests-note")
                 if let rows {
                     if rows.isEmpty {
-                        Text("No rejected requests.")
+                        Text(L10n.Requests.rejectedEmpty)
                             .font(.lexend(12.8))
                             .foregroundStyle(theme.muted)
                             .accessibilityIdentifier("rejected-requests-empty")
@@ -47,7 +47,7 @@ struct RejectedRequestsView: View {
                         }
                     }
                 } else {
-                    Text("Loading…").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                    Text(L10n.Common.loading).font(.lexend(12.8)).foregroundStyle(theme.muted)
                 }
                 if !status.isEmpty {
                     Text(status)
@@ -83,7 +83,7 @@ struct RejectedRequestsView: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button { Task { await undo(request) } } label: {
-                Text("Undo")
+                Text(L10n.Requests.undo)
                     .font(.lexend(13.6, .medium))
                     .foregroundStyle(theme.ink)
                     .padding(.vertical, 6).padding(.horizontal, 14)
@@ -101,7 +101,7 @@ struct RejectedRequestsView: View {
         do {
             rows = try await model.rejectedRequests()
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t load rejected requests.")
+            status = CoreErrors.message(error, fallback: L10n.Requests.rejectedLoadFailed)
         }
     }
 
@@ -113,7 +113,7 @@ struct RejectedRequestsView: View {
             status = RequestCopy.restored(request.name)
             AccessibilityNotification.Announcement(status).post()
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t undo that. Try again.")
+            status = CoreErrors.message(error, fallback: L10n.Requests.undoFailed)
         }
     }
 }
@@ -163,7 +163,7 @@ struct BlockedPeopleView: View {
 
     private func row(_ id: String) -> some View {
         let person = model.person(id)
-        let name = person?.name ?? "Someone"
+        let name = person?.name ?? L10n.Requests.someoneUnknown
         return HStack(spacing: 10) {
             PersonPhotoFill(id: id, name: name, avatar: person?.avatar ?? "")
                 .frame(width: 40, height: 40)
@@ -176,7 +176,7 @@ struct BlockedPeopleView: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button { Task { await unblock(id, name: name) } } label: {
-                Text("Unblock")
+                Text(L10n.Requests.unblock)
                     .font(.lexend(13.6, .medium))
                     .foregroundStyle(theme.ink)
                     .padding(.vertical, 6).padding(.horizontal, 14)
@@ -214,11 +214,11 @@ struct EmailNotificationSettingsView: View {
     var body: some View {
         if model.connectionSettingsAvailable {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Email notifications")
+                Text(L10n.Requests.emailTitle)
                     .font(.lexend(15.2, .bold))
                     .foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                SettingsCheckbox(title: "New connection requests", on: settings?.connectionRequests ?? true,
+                SettingsCheckbox(title: L10n.Requests.emailNewRequests, on: settings?.connectionRequests ?? true,
                                  disabled: settings == nil, identifier: "email-connection-requests") { on in
                     Task { await toggle(on) }
                 }
@@ -241,7 +241,7 @@ struct EmailNotificationSettingsView: View {
                 do {
                     settings = try await model.emailSettings()
                 } catch {
-                    status = CoreErrors.message(error, fallback: "Couldn’t load your email settings.")
+                    status = CoreErrors.message(error, fallback: L10n.Requests.emailLoadFailed)
                 }
             }
         }
@@ -251,9 +251,9 @@ struct EmailNotificationSettingsView: View {
         status = ""
         do {
             settings = try await model.setEmailSettings(connectionRequests: on)
-            status = "Saved."
+            status = L10n.Requests.saved
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t save the email setting.")
+            status = CoreErrors.message(error, fallback: L10n.Requests.emailSaveFailed)
         }
     }
 }
@@ -275,7 +275,7 @@ struct SettingsCheckbox: View {
                     .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .strokeBorder(on ? theme.accent : theme.muted, lineWidth: 1.5))
                     .overlay {
-                        if on { StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 16, lineWidth: 3).foregroundStyle(theme.inverse) }
+                        if on { StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 16, lineWidth: 3).foregroundStyle(theme.inverse) } // i18n-ignore: SVG path
                     }
                     .frame(width: 20, height: 20)
                 Text(title).font(.lexend(14.4)).foregroundStyle(theme.ink)
@@ -289,7 +289,7 @@ struct SettingsCheckbox: View {
         .buttonStyle(.pressableFlat)
         .disabled(disabled)
         .accessibilityLabel(title)
-        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityValue(on ? L10n.Common.on : L10n.Common.off)
         .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
         .accessibilityIdentifier(identifier)
     }

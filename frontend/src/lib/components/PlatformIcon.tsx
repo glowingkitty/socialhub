@@ -2,6 +2,73 @@ import { siBluesky, siMastodon, siSignal, siTelegram, siTiktok, siWhatsapp } fro
 import type { ContactPlatform } from "#lib/types";
 import { platformInfo } from "#lib/contact-links";
 import "./PlatformIcon.css";
+import { t, type MessageKey } from "#lib/i18n";
+
+/**
+ * The link parser's (lib/contact-links.ts) fixed labels, notes and typing errors are canonical
+ * English (labels and notes are saved with the account and match the Apple kit); `linkText`
+ * shows them in the UI language. Handles, numbers, host names and other values pass through
+ * unchanged.
+ */
+const LINK_TEXT: Record<string, MessageKey> = {
+  "Bluesky profile": "addContact.linkBlueskyProfile", // i18n-ignore
+  "Instagram app link": "addContact.linkInstagramApp", // i18n-ignore
+  "Instagram link": "addContact.linkInstagram", // i18n-ignore
+  "Instagram share link": "addContact.linkInstagramShare", // i18n-ignore
+  "WhatsApp app link": "addContact.linkWhatsappApp", // i18n-ignore
+  "Group invite": "addContact.linkGroupInvite", // i18n-ignore
+  "Opaque QR code": "addContact.linkOpaqueQr", // i18n-ignore
+  "Business message link": "addContact.linkBusiness", // i18n-ignore
+  "Channel": "addContact.linkChannel", // i18n-ignore
+  "WhatsApp link": "addContact.linkWhatsapp", // i18n-ignore
+  "Group link": "addContact.linkGroup", // i18n-ignore
+  "Username link": "addContact.linkUsername", // i18n-ignore
+  "Signal link": "addContact.linkSignal", // i18n-ignore
+  "Invite link": "addContact.linkInvite", // i18n-ignore
+  "Temporary profile link": "addContact.linkTemporaryProfile", // i18n-ignore
+  "Telegram app link": "addContact.linkTelegramApp", // i18n-ignore
+  "Telegram link": "addContact.linkTelegram", // i18n-ignore
+  "This app-only link can't be opened from the browser.": "addContact.noteAppOnly", // i18n-ignore
+  "Group chat invite, not a person.": "addContact.noteGroupChatInvite", // i18n-ignore
+  "Opaque share link: it doesn't reveal the username.": "addContact.noteOpaqueShare", // i18n-ignore
+  "Links to a post, not a profile.": "addContact.notePost", // i18n-ignore
+  "Group invite, not a person.": "addContact.noteGroupInvite", // i18n-ignore
+  "Contains no phone number. It stops working if they reset their WhatsApp QR code.": "addContact.noteWhatsappQr", // i18n-ignore
+  "Opaque business link: no phone number.": "addContact.noteBusiness", // i18n-ignore
+  "Links to a channel, not a person.": "addContact.noteChannel", // i18n-ignore
+  "Group link, not a person.": "addContact.noteGroupLink", // i18n-ignore
+  "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.": "addContact.noteSignalFormat", // i18n-ignore
+  "Encrypted username link: it doesn't reveal the username or phone number. It stops working if they reset it.": "addContact.noteSignalUsername", // i18n-ignore
+  "Opaque Signal link.": "addContact.noteSignalOpaque", // i18n-ignore
+  "Group or channel invite, not a person.": "addContact.noteTelegramInvite", // i18n-ignore
+  "Temporary link: Telegram lets it expire, and it doesn't reveal the username.": "addContact.noteTelegramTemporary", // i18n-ignore
+  "Links to a message; saved as its sender's or channel's username.": "addContact.noteTelegramMessage", // i18n-ignore
+  "Very long text; saved as plain text.": "addContact.noteLongText", // i18n-ignore
+  "Signal has no public link for a typed username; search it in Signal.": "addContact.noteSignalTyped", // i18n-ignore
+  "Type a username or phone number.": "addContact.typedEmpty", // i18n-ignore
+  "Enter a Bluesky handle or profile link, e.g. @name.bsky.social.": "addContact.typedBluesky", // i18n-ignore
+  "Enter a Mastodon address or profile link, e.g. @name@mastodon.social.": "addContact.typedMastodon", // i18n-ignore
+  "Instagram usernames use letters, numbers, dots and underscores (max 30).": "addContact.typedInstagram", // i18n-ignore
+  "Telegram usernames start with a letter and have 4–32 letters, numbers or underscores.": "addContact.typedTelegram", // i18n-ignore
+  "Type the WhatsApp number with its country code, e.g. +49 151 2345678.": "addContact.typedWhatsapp", // i18n-ignore
+  "Signal usernames look like name.42, or type a phone number with its country code.": "addContact.typedSignal", // i18n-ignore
+};
+/** A saved account's label or note in the UI language (values such as handles stay as they are). */
+export function linkText(text: string): string;
+export function linkText(text: string | undefined): string | undefined;
+export function linkText(text: string | undefined): string | undefined {
+  if (!text) return text;
+  const key = LINK_TEXT[text];
+  if (key) return t(key);
+  const unsupported = /^Unsupported ([a-z0-9+.-]+): link; saved as text, not as a link\.$/i.exec(text); // i18n-ignore
+  return unsupported ? t("addContact.noteUnsupported", { scheme: unsupported[1] }) : text;
+}
+
+/** A platform's display name: brand names as they are, "Link" and "Text" in the UI language. */
+export function platformName(platform: ContactPlatform): string {
+  return platform === "link" ? t("addContact.platformLink") : platform === "text" ? t("addContact.platformText") : platformInfo[platform].name;
+}
+
 
 export type IconPlatform = ContactPlatform | "phone" | "email";
 

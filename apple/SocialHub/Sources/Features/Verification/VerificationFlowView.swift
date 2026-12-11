@@ -37,7 +37,7 @@ struct VerificationFlowView: View {
                         .background(Circle().fill(theme.surfaceSoft))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close verification")
+                .accessibilityLabel(L10n.Verification.a11yClose)
                 .accessibilityIdentifier("verify-close")
             }
             .frame(height: 0, alignment: .top)
@@ -53,12 +53,12 @@ struct VerificationFlowView: View {
 
     private var title: String {
         switch runner.step {
-        case .intro: "Verify your profile"
-        case .status, .done: "Your profile is verified"
-        case .preparing: "Getting ready…"
-        case .camera: "Face check"
-        case .matching: "Comparing with your private photo…"
-        case .error(let code): code == "no_match" ? "No match" : "Not verified yet"
+        case .intro: L10n.Verification.introTitle
+        case .status, .done: L10n.Verification.verifiedTitle
+        case .preparing: L10n.Verification.preparingTitle
+        case .camera: L10n.Verification.faceCheck
+        case .matching: L10n.Verification.matchingTitle
+        case .error(let code): code == "no_match" ? L10n.Verification.noMatchTitle : L10n.Verification.notVerifiedTitle
         }
     }
 
@@ -71,9 +71,9 @@ struct VerificationFlowView: View {
         switch runner.step {
         case .intro: intro
         case .status: status
-        case .preparing: busy("Getting ready…", "Loading the face check on this device.", cancel: true)
+        case .preparing: busy(L10n.Verification.preparingTitle, L10n.Verification.preparingBody, cancel: true)
         case .camera: camera
-        case .matching: busy("Comparing with your private photo…", "This happens on this device and takes a few seconds.", cancel: false)
+        case .matching: busy(L10n.Verification.matchingTitle, L10n.Verification.matchingBody, cancel: false)
         case let .done(_, expires, demo): done(expires: expires, demo: demo)
         case .error(let code): failure(code)
         }
@@ -106,8 +106,8 @@ struct VerificationFlowView: View {
     // MARK: Steps
 
     @ViewBuilder private var intro: some View {
-        heading("Verify your profile")
-        paragraph("Show people you’ve met that your private photo is really you, and recent.")
+        heading(L10n.Verification.introTitle)
+        paragraph(L10n.Verification.introBody)
         VStack(alignment: .leading, spacing: 6) {
             ForEach(points, id: \.self) { line in
                 HStack(alignment: .top, spacing: 8) {
@@ -126,7 +126,7 @@ struct VerificationFlowView: View {
                     .overlay { if consent { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(theme.inverse) } }
                     .frame(width: 20, height: 20)
                     .padding(.top, 2)
-                Text("I agree that SocialHub uses my camera image to check that I’m live\(demo ? "" : " and match my private photo"), on this device only.")
+                Text(demo ? L10n.Verification.consentDemo : L10n.Verification.consent)
                     .font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
@@ -136,12 +136,12 @@ struct VerificationFlowView: View {
         }
         .buttonStyle(.pressableFlat)
         .accessibilityAddTraits(consent ? [.isSelected] : [])
-        .accessibilityValue(consent ? "checked" : "unchecked")
+        .accessibilityValue(consent ? L10n.Verification.a11yChecked : L10n.Verification.a11yUnchecked)
         .accessibilityIdentifier("verify-consent")
-        paragraph("Verification is optional. If moving your head is hard for you, you can skip it; nothing else depends on it.", small: true)
+        paragraph(L10n.Verification.optional, small: true)
         actions {
-            ProfileButton(title: "Cancel", kind: .outline, identifier: "verify-cancel", action: cancel)
-            ProfileButton(title: "Start camera", kind: .primary, identifier: "verify-start") {
+            ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "verify-cancel", action: cancel)
+            ProfileButton(title: L10n.Verification.startCamera, kind: .primary, identifier: "verify-start") {
                 if consent { runner.start(model: model) }
             }
             .opacity(consent ? 1 : 0.5)
@@ -153,26 +153,26 @@ struct VerificationFlowView: View {
 
     private var points: [String] {
         [
-            "Your camera opens and asks you to move your head a few times, in a random order.",
-            demo ? "In this demo, only the movement check runs." : "Your face is compared with your private photo, on this device.",
-            "No video, photos or face data are saved or sent. SocialHub only stores that you verified, when, and which photo it was.",
-            "The badge ends when you change your private photo, or after 12 months. You can remove it any time.",
+            L10n.Verification.pointCamera,
+            demo ? L10n.Verification.pointDemo : L10n.Verification.pointCompare,
+            L10n.Verification.pointNothingSaved,
+            L10n.Verification.pointExpiry,
         ]
     }
 
     @ViewBuilder private var status: some View {
-        heading("Your profile is verified", badge: true)
+        heading(L10n.Verification.verifiedTitle, badge: true)
         if let s = model.verificationStatus, let at = s.verifiedAt, let until = s.expiresAt {
-            paragraph("Verified on \(VerificationDates.format(at)). People you’ve met see the badge until \(VerificationDates.format(until)) or until you change your private photo.")
+            paragraph(L10n.Verification.statusBody(date: VerificationDates.format(at), until: VerificationDates.format(until)))
         }
         actions {
-            ProfileButton(title: "Remove verification", kind: .outline, identifier: "verify-remove") {
+            ProfileButton(title: L10n.Verification.remove, kind: .outline, identifier: "verify-remove") {
                 Task {
                     await model.removeVerification()
                     close()
                 }
             }
-            ProfileButton(title: "Verify again", kind: .primary, identifier: "verify-again") { runner.step = .intro }
+            ProfileButton(title: L10n.Verification.verifyAgain, kind: .primary, identifier: "verify-again") { runner.step = .intro }
         }
     }
 
@@ -182,7 +182,7 @@ struct VerificationFlowView: View {
         ProgressView().tint(theme.accent).padding(.vertical, 6)
             .accessibilityLabel(title)
         if showCancel {
-            actions { ProfileButton(title: "Cancel", kind: .outline, identifier: "verify-cancel", action: cancel) }
+            actions { ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "verify-cancel", action: cancel) }
         }
     }
 
@@ -223,42 +223,44 @@ struct VerificationFlowView: View {
         }
         .frame(height: 8)
         .accessibilityElement()
-        .accessibilityLabel("Face check progress")
-        .accessibilityValue("\(Int((runner.progress * 100).rounded())) percent")
+        .accessibilityLabel(L10n.Verification.a11yProgress)
+        .accessibilityValue(L10n.Verification.a11yPercent(percent: percentText))
         .accessibilityIdentifier("verify-progress")
-        actions { ProfileButton(title: "Cancel", kind: .outline, identifier: "verify-cancel", action: cancel) }
+        actions { ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "verify-cancel", action: cancel) }
     }
+
+    private var percentText: String { String(Int((runner.progress * 100).rounded())) }
 
     /// Web `instruction`.
     static func instruction(_ check: LivenessCheck?) -> String {
-        guard let check else { return "Starting the camera…" }
+        guard let check else { return L10n.Verification.startingCamera }
         switch check.phase {
-        case .warmup: return "Move your head slowly around, like drawing a circle with your nose"
-        case let .center(index, _): return index >= check.challenges.count ? "Look straight at the camera to finish" : "Look straight at the camera"
-        case .waiting: return "Hold still…"
+        case .warmup: return L10n.Verification.warmup
+        case let .center(index, _): return index >= check.challenges.count ? L10n.Verification.lookStraightFinish : L10n.Verification.lookStraight
+        case .waiting: return L10n.Verification.holdStill
         case let .prompt(index, _, _, _): return VerificationText.prompt(check.challenges[index].direction)
-        case .passed: return "Done"
+        case .passed: return L10n.Common.done
         case .failed: return ""
         }
     }
 
     @ViewBuilder private func done(expires: Date, demo: Bool) -> some View {
-        heading("Your profile is verified", badge: true)
-        paragraph("People you’ve met now see the badge next to your name, until \(VerificationDates.format(expires)) or until you change your private photo.")
+        heading(L10n.Verification.verifiedTitle, badge: true)
+        paragraph(L10n.Verification.doneBody(until: VerificationDates.format(expires)))
         if demo {
-            paragraph("Demo: saved on this device only. With an account, your face is also compared with your private photo.", small: true)
+            paragraph(L10n.Verification.doneDemoDevice, small: true)
         }
-        actions { ProfileButton(title: "Done", kind: .primary, identifier: "verify-done", action: close) }
+        actions { ProfileButton(title: L10n.Common.done, kind: .primary, identifier: "verify-done", action: close) }
     }
 
     @ViewBuilder private func failure(_ code: String) -> some View {
-        heading(code == "no_match" ? "No match" : "Not verified yet")
+        heading(code == "no_match" ? L10n.Verification.noMatchTitle : L10n.Verification.notVerifiedTitle)
         paragraph(VerificationText.error(code))
             .accessibilityIdentifier("verify-error")
         actions {
-            ProfileButton(title: "Close", kind: .outline, identifier: "verify-error-close", action: cancel)
+            ProfileButton(title: L10n.Common.close, kind: .outline, identifier: "verify-error-close", action: cancel)
             if code != "no_private_photo", code != "camera_missing" {
-                ProfileButton(title: "Try again", kind: .primary, identifier: "verify-try-again") { runner.step = .intro }
+                ProfileButton(title: L10n.Common.retry, kind: .primary, identifier: "verify-try-again") { runner.step = .intro }
             }
         }
     }
@@ -283,7 +285,7 @@ enum VerificationPreview {
 enum VerificationDates {
     /// Web `formatDate` ("28 November 2026").
     static func format(_ date: Date) -> String {
-        date.formatted(.dateTime.day().month(.wide).year())
+        date.formatted(.dateTime.day().month(.wide).year().locale(L10n.locale))
     }
 }
 
