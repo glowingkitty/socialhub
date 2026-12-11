@@ -647,7 +647,7 @@ async fn send(
     crate::security::rate(&s, &format!("buffer-send:{}", account.id), 30).await?;
     let buffer = Buffer::new(&s, key)?;
     if body.pending_only {
-        refresh_delivery(&mut c, &buffer, &id, &account.id).await?;
+        refresh_delivery(&mut c, &buffer, &id, &account.id, &only).await?;
     }
     // Claim the rows, so two devices never send the same post twice.
     let claimed: Vec<Row> = sqlx::query_as(&format!(
@@ -827,14 +827,17 @@ async fn refresh_delivery(
     buffer: &Buffer,
     post: &str,
     author: &str,
+    channels: &[String],
 ) -> Result<()> {
     let updates: Vec<Row> = sqlx::query_as(&format!(
         "UPDATE crossposts SET updated_at=now() WHERE post_id=$1 AND author_id=$2
          AND status='queued' AND remote_id IS NOT NULL AND COALESCE(due_at,created_at)<=now()
-         AND updated_at < now() - interval '1 minute' RETURNING {COLUMNS}"
+         AND updated_at < now() - interval '1 minute'
+         AND (cardinality($3::text[]) = 0 OR channel_id = ANY($3::text[])) RETURNING {COLUMNS}"
     ))
     .bind(post)
     .bind(author)
+    .bind(channels)
     .fetch_all(&mut *c)
     .await?;
     for row in updates {

@@ -36,6 +36,7 @@ test('Settings: a wrong key is explained, a right one shows the channels, defaul
   await expect(delivery.getByRole('radio', { name: 'Post immediately' })).toBeChecked();
   await delivery.getByRole('radio', { name: 'Add to Buffer queue' }).check();
   await expect(section.getByRole('radio', { name: 'Add to Buffer queue' })).toBeChecked();
+  await expect(section.getByRole('status')).toHaveText('Saved.');
   // Disconnect asks first.
   await section.getByRole('button', { name: 'Disconnect…' }).click();
   await expect(section.getByRole('note')).toContainText('removes the key from all your devices');
@@ -78,6 +79,36 @@ test('Settings: "Paste from clipboard" fills in the key, trimmed, and a wrong fo
   await expect(key).toHaveValue('buf_typed_key_1234');
   await section.getByRole('button', { name: 'Connect' }).click();
   await expect(section).toHaveAttribute('data-state', 'connected');
+});
+
+test('Settings: connect, select and remove a second Buffer account', async ({ page }) => {
+  await preview(page, 'BufferSettings', 'connected');
+  await page.getByRole('button', { name: 'Add another Buffer account' }).click();
+  await page.getByLabel('Buffer API key').fill('synthetic-studio-3c2b');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  const accounts = page.locator('.buffer-account');
+  await expect(accounts).toHaveCount(2);
+  const channel = page.getByRole('checkbox', { name: /Ada’s studio.*3c2b/ });
+  await channel.check();
+  await expect(page.getByRole('status')).toHaveText('Saved.');
+  await accounts.nth(1).getByRole('button', { name: 'Disconnect…' }).click();
+  await accounts.nth(1).getByRole('button', { name: 'Disconnect Buffer' }).click();
+  await expect(accounts).toHaveCount(1);
+  await expect(page.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeVisible();
+  await expect(channel).toHaveCount(0);
+});
+
+test('Composer: an audience can include channels from different Buffer accounts', async ({ page }) => {
+  await preview(page, 'PostComposer', 'crosspostMultiAccount');
+  const dialog = page.getByRole('dialog', { name: 'Choose audience' });
+  await expect(dialog.getByRole('checkbox', { name: /Ada on Mastodon.*7f3a/ })).toBeChecked();
+  const studio = dialog.getByRole('checkbox', { name: /Ada’s studio.*3c2b/ });
+  await studio.check();
+  await expect(studio).toBeChecked();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (globalThis as { __crosspostSends?: unknown[] }).__crosspostSends))
+    .toEqual([{ postId: 'preview-crosspost', channels: ['ch_mastodon', 'ch_bluesky', 'ch_studio'], mode: 'now' }]);
 });
 
 test('Settings: guests and the demo are told Buffer needs an account', async ({ page }) => {

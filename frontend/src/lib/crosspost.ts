@@ -16,6 +16,8 @@ export type BufferService = "bluesky" | "facebook" | "instagram" | "linkedin" | 
 export interface BufferChannel {
   id: string;
   organization_id: string;
+  account_id?: string;
+  account_hint?: string;
   service: BufferService;
   type?: string | null;
   name?: string | null;
@@ -33,10 +35,16 @@ export interface BufferChannel {
 
 export type CrosspostMode = "now" | "queue";
 
+export interface BufferAccount {
+  id: string;
+  key_hint: string;
+}
+
 /** The connection as the core shows it (never the key). */
 export interface BufferView {
   connected: boolean;
   key_hint?: string;
+  accounts?: BufferAccount[];
   channels?: BufferChannel[];
   defaults?: string[];
   mode?: CrosspostMode;
@@ -77,9 +85,9 @@ export interface CrosspostResult { crossposts: Crosspost[]; waiting?: boolean }
 export interface CrosspostBackend {
   get(): Promise<BufferView>;
   connect(key: string): Promise<BufferView>;
-  refresh(): Promise<BufferView>;
+  refresh(id?: string): Promise<BufferView>;
   choose(choice: { defaults?: string[]; mode?: CrosspostMode }): Promise<BufferView>;
-  disconnect(): Promise<BufferView>;
+  disconnect(id?: string): Promise<BufferView>;
   /** What each channel would refuse: `{channel id: problems}`. `media`: `image` or `video` per attachment. */
   check(channels: string[], text: string, media: (CrosspostAttachment | string)[]): Promise<Record<string, CrosspostProblem[]>>;
   /** After a public post is published (or while it waits for review). */
@@ -169,6 +177,7 @@ export function bufferError(error: unknown, fallback = "Couldn’t reach Buffer.
   if (code.includes("buffer_key_invalid")) return "Buffer didn’t accept this API key. Check that you copied the whole key.";
   if (code.includes("buffer_key_scope")) return "This key lacks a permission. Create a key with the posts, assets and account permissions.";
   if (code.includes("buffer_rate_limited")) return "Buffer’s request limit is reached. Try again in a few minutes.";
+  if (code.includes("buffer_account_limit")) return "You can connect up to five Buffer accounts.";
   if (code.includes("buffer_not_connected")) return "Connect Buffer in Settings → Connected accounts first.";
   if (code.includes("account_required")) return "Buffer needs a SocialHub account.";
   if (code.includes("crosspost_public_only")) return "Only public posts can be sent to Buffer.";

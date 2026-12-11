@@ -81,6 +81,10 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "buffer-multi-audience", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "crosspostMultiAccount" },
+    devices: composerDevices, explicit: true, measure: [".crosspost-picker", ".crosspost-channel"] },
+  { id: "buffer-multi-account", path: "/dev/preview/BufferSettings", query: { chrome: "0", variant: "multiAccount" },
+    devices: composerDevices, explicit: true, measure: [".buffer-account", ".buffer-actions", ".buffer-channel"] },
   { id: "congress-schedule", hash: "events", query: { panel: "event:40c3" }, fresh: true,
     devices: composerDevices, steps: [{ fill: ".event-schedule input", value: "onesie" }],
     measure: [".event-schedule", ".event-schedule input", ".event-schedule li button"] },

@@ -1957,9 +1957,9 @@ const realBackend: Backend = {
       return core<BufferView>("buffer");
     },
     connect: (key) => core<BufferView>("buffer_connect", { key }),
-    refresh: () => core<BufferView>("buffer_refresh"),
+    refresh: (id) => core<BufferView>("buffer_refresh", { id }),
     choose: (choice) => core<BufferView>("buffer_choose", choice),
-    disconnect: () => core<BufferView>("buffer_disconnect"),
+    disconnect: (id) => core<BufferView>("buffer_disconnect", { id }),
     check: (channels, text, media) => core<Record<string, CrosspostProblem[]>>("crosspost_check", { channels, text, media }),
     send: (post_id, channels, mode) => core<CrosspostResult>("crosspost", { post_id, channels, mode }),
     retry: (post_id, channels) => core<CrosspostResult>("crosspost_retry", { post_id, channels }),

@@ -31,7 +31,7 @@ export default function CrosspostPicker({ id, channels, selected, kinds, problem
                 <input type="checkbox" checked={on && !blocked} disabled={blocked} onChange={(event) => onToggle(channel.id, event.currentTarget.checked)}
                   aria-describedby={list.length || note ? `${id}-${channel.id}-problems` : undefined} />
                 <ServiceBadge service={channel.service} />
-                <span className="crosspost-name">{channelName(channel)}<small>{serviceName(channel.service)}</small></span>
+                <span className="crosspost-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.account_hint ? ` · Buffer key ending ${channel.account_hint}` : ""}</small></span>
               </label>
               {list.length || note ? <ul id={`${id}-${channel.id}-problems`} className="crosspost-problems">
                 {note && <li data-level="block">{note}</li>}

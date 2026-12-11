@@ -1608,13 +1608,13 @@ impl<T: Transport + Clone> Session<T> {
                 let key = arg(args, "key")?.to_owned();
                 self.authed(|c| c.buffer_connect(&key))?
             }
-            "buffer_refresh" => self.authed(|c| c.buffer_refresh())?,
+            "buffer_refresh" => self.authed(|c| c.buffer_refresh_account(opt(args, "id")))?,
             "buffer_choose" => {
                 let defaults = args["defaults"].as_array().map(|ids| strings(ids));
                 let mode = opt(args, "mode").map(str::to_owned);
                 self.authed(|c| c.buffer_choose(defaults.as_deref(), mode.as_deref()))?
             }
-            "buffer_disconnect" => self.authed(|c| c.buffer_disconnect())?,
+            "buffer_disconnect" => self.authed(|c| c.buffer_disconnect_account(opt(args, "id")))?,
             "crosspost_check" => {
                 let ids = strings(args["channels"].as_array().map(Vec::as_slice).unwrap_or(&[]));
                 let text = opt(args, "text").unwrap_or("").to_owned();
