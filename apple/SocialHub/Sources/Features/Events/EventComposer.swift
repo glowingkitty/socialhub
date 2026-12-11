@@ -399,7 +399,7 @@ struct EventComposer: View {
                 }
                     .disabled(saving)
                 ItemButton(title: !editing && step < 2 ? "Continue" : saving ? "Saving…" : editing ? "Save changes" : "Create event", kind: .primary, identifier: "event-save") {
-                    if !editing && step < 2 { step += 1 } else { submit() }
+                    submit()
                 }
                     .disabled(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty)
                     .opacity(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
@@ -414,6 +414,10 @@ struct EventComposer: View {
         loaded = true
         let body = event?.body
         title = body?.title ?? event?.title ?? (PreviewFlag.similar ? "Crafting night" : "")
+        if !editing && (PreviewFlag.online || PreviewFlag.external || PreviewFlag.invited) {
+            title = "Board games"
+            step = PreviewFlag.invited ? 2 : 1
+        }
         text = body?.text ?? event?.description ?? ""
         tagDraft.added = (body?.interests ?? event?.interests ?? [])
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
@@ -465,9 +469,11 @@ struct EventComposer: View {
         guard !saving, !busy else { return }
         error = ""
         guard end > start else { error = ItemCopy.message("invalid_event_time"); return }
+        if !editing && step == 0 { step = 1; return }
         if !online && address.trimmingCharacters(in: .whitespaces).count < 3 { error = ItemCopy.message("address_required"); return }
         if online && !ItemLinks.validHttps(onlineUrl) { error = ItemCopy.message("online_link_required"); return }
         if external && !ItemLinks.validHttps(externalUrl) { error = ItemCopy.message("invalid_external_link"); return }
+        if !editing && step == 1 { step = 2; return }
         if audience == .invited && invitees.isEmpty { error = ItemCopy.message("invites_required"); return }
         let tz = TimeZone(identifier: zone) ?? .current
         if questions.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {

@@ -108,7 +108,7 @@ struct ProjectComposer: View {
                     if !editing && step > 0 { error = ""; step -= 1 } else { close() }
                 }.disabled(saving)
                 ItemButton(title: !editing && step < 2 ? "Continue" : saving ? "Saving…" : editing ? "Save changes" : "Create project", kind: .primary, identifier: "project-save") {
-                    if !editing && step < 2 { step += 1 } else { submit() }
+                    submit()
                 }
                     .disabled(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty)
                     .opacity(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
@@ -167,8 +167,10 @@ struct ProjectComposer: View {
     private func submit() {
         guard !saving, !busy else { return }
         error = ""
+        if !editing && step == 0 { step = 1; return }
         let kept = links.filter { !$0.url.trimmingCharacters(in: .whitespaces).isEmpty }
         if kept.contains(where: { !ItemLinks.validHttps($0.url) }) { error = ItemCopy.message("invalid_link"); return }
+        if !editing && step == 1 { step = 2; return }
         let tags = tagDraft.tags(title: title, description: text)
         let body = ProjectBody(title: title.trimmingCharacters(in: .whitespacesAndNewlines), text: text.trimmingCharacters(in: .whitespacesAndNewlines),
                                links: kept.isEmpty ? nil : kept.map { ItemLink(url: $0.url.trimmingCharacters(in: .whitespaces),
