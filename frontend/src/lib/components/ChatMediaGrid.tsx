@@ -69,7 +69,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
     // Only the blurred preview from the message: nothing was fetched.
     const what = item.kind === "video" ? "video" : "photo";
     return (
-      <div className="cm-tile waiting" data-state={thumb.state} style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined}
+      <div className="cm-tile waiting" data-state={thumb.state} style={item.blur && !protection.covered ? { backgroundImage: `url("${item.blur}")` } : undefined}
         role="group" aria-label={label} data-component="ChatMediaGrid">
         {thumb.state === "tap" ? (
           <button type="button" className="cm-download" onClick={() => allowMedia(chat, message, index)}
@@ -97,7 +97,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
   return (
     // The same thumbnail as posts: tap opens the viewer, a pinch opens it with the zoom carrying on.
     <MediaThumbnail className="cm-tile" aria-label={`Open ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onOpen={onOpen}
-      style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state}
+      style={item.blur && !protection.covered ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state}
       data-source={thumb.source} data-component="ChatMediaGrid">
       {sharp ? <img ref={image} src={sharp} alt="" draggable={false} onLoad={() => setLoaded(true)} data-component="ChatMediaGrid" /> : null}
       {thumb.state === "failed" ? (

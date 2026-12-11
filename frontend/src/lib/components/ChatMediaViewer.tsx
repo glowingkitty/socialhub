@@ -229,7 +229,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
             ) : (
               <img
                 className={protection.covered ? "chat-photo-blurred" : undefined}
-                src={full.url ?? backdrop}
+                src={full.url ?? (protection.covered ? feed.url ?? thumb.url : backdrop)}
                 alt={item.filename ? `Photo ${item.filename}` : "Photo"}
                 style={backdrop && !protection.covered ? { backgroundImage: `url("${backdrop}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
                 draggable={false}

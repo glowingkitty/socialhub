@@ -206,7 +206,7 @@ function ChatHistoryMedia({ chat, message, index, open }: {
       <img src={thumb.url} alt="" loading="lazy" data-component="ChatInfo" />
       <ChatPhotoProtectionNotice status={protection.status} reveal={protection.reveal} />
     </div> : <button type="button" className="ci-thumb" aria-label={label} onClick={open}
-      style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-component="ChatInfo">
+      style={item.blur && !protection.covered ? { backgroundImage: `url("${item.blur}")` } : undefined} data-component="ChatInfo">
       {thumb.url ? <img src={thumb.url} alt="" loading="lazy" data-component="ChatInfo" /> : null}
       {item.kind === "video" ? <span className="ci-duration" data-component="ChatInfo">▶ {mediaClock(item.duration)}</span> : null}
     </button>}
