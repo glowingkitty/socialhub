@@ -44,11 +44,12 @@ test('the author changes who can see a post in both directions and is told peopl
   await expect(audience).toHaveAttribute('data-audience', 'met');
 });
 
-test('other people never see a post’s audience; the author’s icons match the composer picker', async ({ page }) => {
+test('other people see the audience; its icon matches the composer picker', async ({ page }) => {
   await page.goto('/#posts');
   const other = page.locator('#main-content [data-post-id="craft-night"]');
   await expect(other).toBeVisible();
-  await expect(other.locator('.post-own-icons, [data-audience-icon]')).toHaveCount(0);
+  await expect(other.locator('[data-audience=met] [data-audience-icon=people]')).toBeVisible();
+  await expect(other.locator('[data-post-action=audience]')).toHaveCount(0);
   await expect(other.getByText(/Close friends|People you have met|Public/)).toHaveCount(0);
   // One icon language: the composer picker and the post icons use the same icon per audience.
   const composer = page.getByRole('form', { name: 'Create a post' });
@@ -152,7 +153,8 @@ test('others never get a link for an encrypted post but can share public posts',
   const met = page.locator('#main-content [data-post-id="craft-night"]');
   await met.locator('[data-post-action="share"]').click();
   const panel = met.getByRole('region', { name: 'Share post' });
-  await expect(panel.getByText('Only the author can share a link to this post.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Lena', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Friday Makers, group' })).toHaveCount(0);
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: /Create share link|Make a new link/ })).toHaveCount(0);
   await met.getByRole('button', { name: 'Post options' }).click();
@@ -176,3 +178,39 @@ test('a share link without its key or with an unknown token shows that it no lon
   await note.getByRole('button', { name: 'Dismiss' }).click();
   await expect(note).toHaveCount(0);
 });
+
+test('a public quote opens the composer with the original reference', async ({ page, baseURL }) => {
+  await page.goto('/#posts');
+  const post = page.locator('#main-content [data-post-id="drawing"]');
+  await post.getByRole('button', { name: 'Share', exact: true }).click();
+  await post.getByRole('button', { name: 'Quote', exact: true }).click();
+  const composer = page.getByRole('dialog', { name: 'Quote' });
+  const link = new URL('/p/drawing', baseURL).href;
+  const field = composer.getByRole('textbox', { name: 'Your post' });
+  await expect(field).toHaveValue(`\n\n${link}`);
+  await field.fill(`A lovely sketch.\n\n${link}`);
+  await composer.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(composer).toHaveCount(0);
+  const own = await openLatestOwnPost(page);
+  await expect(own.getByRole('link', { name: 'Open original' })).toHaveAttribute('href', link);
+});
+
+test('profile Events lists joined events and excludes nearby catalog events', async ({ page }) => {
+  await page.goto('/?panel=profile%3Ame#people');
+  const profile = page.getByRole('region', { name: 'Profile details' });
+  await profile.getByRole('tab', { name: 'Events', exact: true }).click();
+  const events = profile.getByRole('region', { name: 'Profile events' });
+  await expect(events.getByText('Sunday Drawing Circle', { exact: true })).toBeVisible();
+  await expect(events.getByText('Neurodivergent Crafting Night', { exact: true })).toHaveCount(0);
+});
+
+for (const [kind, id] of [['event', 'crafting'], ['space', 'xhain']] as const) {
+  test(`sharing someone else’s ${kind} offers recent chats and repost or quote`, async ({ page }) => {
+    await page.goto(`/?panel=${kind}%3A${id}#${kind}s`);
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    const sharing = page.getByRole('dialog', { name: `Share ${kind}` });
+    await expect(sharing.getByRole('button', { name: 'Friday Makers, group' })).toBeVisible();
+    await expect(sharing.getByRole('button', { name: 'Repost' })).toBeEnabled();
+    await expect(sharing.getByRole('button', { name: 'Quote' })).toBeEnabled();
+  });
+}

@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import QRCode from "qrcode";
-import { appendFixtureMessage, recentFixtureChats } from "#lib/fixture-messages";
-import { demo, personById, saveDemo } from "#lib/demo";
-import { avatarSrc } from "#lib/media";
-import { REAL_BACKEND } from "#lib/backend/mode";
+import { demo, personById } from "#lib/demo";
+import { useGuestAccount } from "#lib/backend/guest";
+import { shareRecipients } from "#lib/share-recipients";
+import ShareRecipients from "./ShareRecipients";
+import ShareActions from "./ShareActions";
 import { backend } from "#lib/backend";
 import { shortPostLink } from "#lib/post-share-route";
 import { rememberShareLinkWarning, shareLinkWarned } from "#lib/share-link";
@@ -16,20 +17,15 @@ interface Props {
   post: Post;
   /** The signed-in person wrote it (only the author can share a met or close-friends post by link). */
   own: boolean;
+  publicVisitor?: boolean;
 }
 
-/**
- * Share a post in one tap (owner request, 29 Nov 2026). Public posts: the link, QR code and
- * recent chats for anyone. Met and close-friends posts: only the author; opening Share makes the
- * link at once (it carries the post's key in its fragment) and offers Stop sharing right there.
- * The one-time warning shows beside the link, never as a step before it.
- */
 /** Links made in this session, by post (opening Share again shows the same link, no new token). */
 const sessionLinks = new Map<string, string>();
 export function forgetSessionLink(postId: string) {
   sessionLinks.delete(postId);
 }
-export default function PostShare({ post, own }: Props) {
+export default function PostShare({ post, own, publicVisitor }: Props) {
   const heading = useId();
   const encrypted = post.audience !== "public";
   const [link, setLink] = useState<string>(encrypted ? sessionLinks.get(post.id) ?? "" : shortPostLink(post.id));
@@ -37,11 +33,10 @@ export default function PostShare({ post, own }: Props) {
   const [warning, setWarning] = useState(false);
   const [creating, setCreating] = useState(false);
   const [stopping, setStopping] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
   const [copyStatus, setCopyStatus] = useState("");
-  const [sent, setSent] = useState("");
-  const chats = REAL_BACKEND ? [] : recentFixtureChats(demo.conversations);
-  const recipients = chats.filter((chat) => selected.includes(chat.id));
+  const guest = useGuestAccount();
+  const chats = guest || publicVisitor ? [] : shareRecipients(demo.conversations, demo.people,
+    post.audience, personById(post.authorId), own);
   const canLink = !encrypted || own;
 
   async function create() {
@@ -75,16 +70,6 @@ export default function PostShare({ post, own }: Props) {
     }
   }
 
-  function send() {
-    if (!recipients.length) return;
-    const sentAt = new Date();
-    // In-app chats get the post's address (no key): only people who can see the post open it.
-    for (const chat of recipients) appendFixtureMessage(chat, shortPostLink(post.id), undefined, sentAt);
-    saveDemo();
-    setSent(`Sent to ${new Intl.ListFormat(undefined, { type: "conjunction" }).format(recipients.map((chat) => chat.title))}.`);
-    setSelected([]);
-  }
-
   return (
     <section className="post-share" aria-labelledby={heading} data-component="PostShare" data-encrypted={encrypted || undefined}>
       <h3 id={heading}>Share post</h3>
@@ -115,34 +100,10 @@ export default function PostShare({ post, own }: Props) {
           <button type="button" className="button" onClick={() => setStopping(true)}>Stop sharing</button>
         </p>
       ) : null}
-      {!canLink ? <p className="post-share-note">Only the author can share a link to this post.</p> : null}
-      {chats.length > 0 && <>
-        <h4>Recent contacts and groups</h4>
-        <div className="post-share-recipients" role="group" aria-label="Recent contacts and groups">
-          {chats.map((chat) => {
-            const group = !!chat.group || chat.personIds.length > 1;
-            const checked = selected.includes(chat.id);
-            return (
-              <button type="button" key={chat.id} data-chat-id={chat.id} data-group={group || undefined}
-                aria-pressed={checked} aria-label={group ? `${chat.title}, group` : chat.title}
-                onClick={() => {
-                  setSent("");
-                  setSelected((ids) => checked ? ids.filter((id) => id !== chat.id) : [...ids, chat.id]);
-                }}>
-                <span className="post-share-avatar">
-                  {group ? <Icon name="people" width={26} height={26} /> : <img src={avatarSrc(personById(chat.personIds[0]))} alt="" />}
-                  {checked && <b aria-hidden="true">✓</b>}
-                </span>
-                <span>{chat.title}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="post-share-send">
-          <span role="status">{sent}</span>
-          <button type="button" disabled={!recipients.length} onClick={send}>Send</button>
-        </div>
-      </>}
+      {!encrypted && !guest && !publicVisitor && <ShareActions link={shortPostLink(post.id)} />}
+      {chats.length ? <ShareRecipients chats={chats} link={shortPostLink(post.id)} />
+        : !own && post.audience === "met" ? <p className="post-share-note">Only people you and the author have both met can receive this post in chat. No eligible recent chats are available.</p>
+        : !canLink ? <p className="post-share-note">Only the author can share a link to this post.</p> : null}
       {stopping ? <StopSharingDialog post={post} onClose={() => setStopping(false)} onStopped={() => { sessionLinks.delete(post.id); setLink(""); }} /> : null}
     </section>
   );
@@ -156,7 +117,7 @@ function ShareLink({ url, copyStatus, onCopy, onShareError }: { url: string; cop
   const shareData = { url };
   const canShare = typeof navigator.share === "function" && (navigator.canShare?.(shareData) ?? true);
   return (
-    <>
+    <div className="post-share-link-and-qr">
       <div className="post-share-link">
         <input aria-label="Post link" value={url} readOnly onFocus={(event) => event.currentTarget.select()} />
         <button type="button" onClick={onCopy}>{copyStatus === "Copied" ? "Copied" : "Copy"}</button>
@@ -171,6 +132,6 @@ function ShareLink({ url, copyStatus, onCopy, onShareError }: { url: string; cop
         <rect width={dimension} height={dimension} fill="#fff" />
         <path d={path} fill="#000" />
       </svg>
-    </>
+    </div>
   );
 }

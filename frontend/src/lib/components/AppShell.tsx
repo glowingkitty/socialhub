@@ -291,7 +291,7 @@ export default function AppShell({
   const guestProfile = !!guestAccount && selectedPanel?.kind === "profile" && (selectedPanel.id === "me" || selectedPanel.id.startsWith("acct:"));
   const guestConnections = guestAccount ? backend().connectionCodes : undefined;
   const openToGuest = guestProfile || guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
-    guestPublicEvent || guestPublicSpace ||
+    guestPublicEvent || guestPublicSpace || (REAL_BACKEND && selectedPanel?.kind === "post") ||
     (selectedPanel?.kind === "share" && !!guestConnections) ||
     selectedPanel?.kind === "contact" || selectedPanel?.kind === "chat";
   const panel = guestAccount && !openToGuest ? null : selectedPanel;
@@ -1389,7 +1389,7 @@ export default function AppShell({
                 ) : (
                   <>
                     {panel.kind === "post" ? (
-                      <PostDetail
+                      <PostDetail key={panel.id} id={panel.id}
                         post={(guestAccount ? undefined : demo.posts.find((post) => post.id === panel.id && canViewPost(post, personById(post.authorId), demo.me.id))) ?? fillerPostById(panel.id)}
                         backLabel={detailBackLabel}
                         onBack={closePanel}

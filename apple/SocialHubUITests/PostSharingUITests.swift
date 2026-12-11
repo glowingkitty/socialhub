@@ -286,14 +286,15 @@ final class PostSharingUITests: SocialHubUITestCase {
             let share = app.buttons["share-craft-night"]
             reveal(app, share)
             share.tap()
-            let only = element(app, "post-share-only-author")
-            waitFor(only)
-            XCTAssertEqual(only.label, "Only the author can share a link to this post.")
+            let eligible = app.buttons["post-share-recipient-lena"]
+            waitFor(eligible)
+            XCTAssertFalse(app.buttons["post-share-recipient-makers"].exists)
+            waitFor(element(app, "post-audience-label-craft-night"))
             XCTAssertFalse(element(app, "post-share-link").exists)
             XCTAssertFalse(app.buttons["post-share-new"].exists)
             XCTAssertFalse(element(app, "post-share-making").exists)
             XCTAssertFalse(app.images["post-share-qr"].exists)
-            snapshot(app, "\(device)-\(appearance)-post-share-only-author")
+            snapshot(app, "\(device)-\(appearance)-post-share-mutuals")
             share.tap()
             app.buttons["post-options-craft-night"].tap()
             waitFor(app.buttons["post-menu-report"])
@@ -310,6 +311,41 @@ final class PostSharingUITests: SocialHubUITestCase {
             waitFor(app.images["post-share-qr"])
             app.terminate()
         }
+    }
+
+    func testFullscreenShareAndReport() {
+        let app = launch(appearance: "light", section: "posts")
+        let photo = app.buttons["post-media-drawing"]
+        reveal(app, photo)
+        photo.tap()
+        let share = app.buttons["media-share"]
+        waitFor(share)
+        share.tap()
+        let qr = app.images["post-share-qr"]
+        waitFor(qr)
+        XCTAssertTrue(app.frame.contains(qr.frame))
+        snapshot(app, "\(device)-light-fullscreen-share")
+        app.buttons["media-close-share"].tap()
+        app.buttons["post-options-drawing"].tap()
+        app.buttons["post-menu-report"].tap()
+        waitFor(app.buttons["report-cancel"])
+        snapshot(app, "\(device)-light-fullscreen-report")
+    }
+
+    func testSignedOutPublicFeedShowsLocationCrosspostsGridAndMapPin() {
+        let app = launch(appearance: "light", section: "posts", extra: ["-SHGuestPreview", "-SHPublicPostsPreview"])
+        waitFor(app.staticTexts["Berlin"].firstMatch)
+        waitFor(element(app, "public-crosspost-links"))
+        snapshot(app, "\(device)-light-guest-public-heading")
+        app.buttons["toggle-grid"].tap()
+        waitFor(app.buttons["post-tile-guest-1"])
+        app.buttons["toggle-grid"].tap()
+        app.buttons["post-location-guest-1"].tap()
+        let pin = app.buttons["map-pin-guest-1"]
+        waitFor(pin)
+        snapshot(app, "\(device)-light-guest-public-map")
+        pin.tap()
+        waitFor(element(app, "post-dialog"))
     }
 
     // MARK: The link viewer

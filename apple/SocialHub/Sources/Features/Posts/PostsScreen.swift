@@ -53,7 +53,7 @@ struct PostsScreen: View {
     }
 
     var body: some View {
-        let visible = model.visiblePosts(filter: filter, audience: visibility)
+        let visible = model.visiblePosts(filter: filter, audience: visibility) + publicCards
         let pinned = visible.first { $0.authorId == model.state.me.id }
         // "Hide AI-generated media" (SocialHubKit AiMediaFilter): list, grid and map; the pinned
         // latest own post is collapsed instead (web PostsPage `withoutAiMedia`).
@@ -140,7 +140,13 @@ struct PostsScreen: View {
     /// posts are never among them: the latest is above (LatestOwnPost.swift).
     private func feedGroups(_ posts: [Post], grid: Bool) -> [ListGroup<Post>] {
         // Demo filler after every real group (web PostsPage `fillerGroups`).
-        let groups = DemoFiller.trailing(posts, isFiller: { model.isFiller(post: $0) }) { list, _ in
+        let publicPosts = posts.filter { PublicPreviewAPI.isPublicAuthor($0.authorId) }
+        let publicGroups = sort == .newest
+            ? ListGrouper.groupByNewest(publicPosts, dateOf: { $0.createdAt }, now: Date())
+            : model.grouper.groupByPlace(.posts, items: publicPosts, placeOf: {
+                $0.location.map { Placed(city: $0.label, point: $0.point) }
+            }, here: model.here)
+        let groups = publicGroups + DemoFiller.trailing(posts.filter { !PublicPreviewAPI.isPublicAuthor($0.authorId) }, isFiller: { model.isFiller(post: $0) }) { list, _ in
             PostCircles.listGroups(list, sort: sort, me: model.state.me, authorOf: { model.person($0) },
                                    grouper: model.grouper)
         }
@@ -201,7 +207,10 @@ struct PostsScreen: View {
                 if grid && !ownRow.isEmpty {
                     LatestOwnGrid(posts: ownRow, columns: columns)
                 }
-                if model.showsPublicPreview && !grid { publicPosts }
+                if model.showsPublicPreview && model.publicPreviewFailed {
+                    Text("Public posts couldn’t load.").font(.lexend(14))
+                        .foregroundStyle(theme.muted).accessibilityIdentifier("public-posts-unavailable")
+                }
                 if aiHidden > 0 {
                     AiHiddenNote(count: aiHidden)
                         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
@@ -281,33 +290,9 @@ struct PostsScreen: View {
         }
     }
 
-    /// "Public posts" from the server for live guests (web PostsPage `guest-public-posts`).
-    @ViewBuilder private var publicPosts: some View {
-        let cards = model.publicPostCards(filterAll: filter == .all || filter == .discover,
-                                          visibilityAllOrPublic: visibility == .all || visibility == .public)
-        let gallery = cards.filter(PostsMediaGrid.hasMedia)
-        VStack(alignment: .leading, spacing: 12) {
-            if model.publicPreviewFailed {
-                Text("Public posts couldn’t load.")
-                    .font(.lexend(13.6))
-                    .foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("public-posts-unavailable")
-            }
-            if !cards.isEmpty {
-                Text("Public posts")
-                    .font(.lexend(13.6))
-                    .foregroundStyle(theme.muted)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(cards) { post in
-                    PostCard(post: post, gallery: gallery)
-                }
-            }
-        }
-        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Public posts")
-        .accessibilityIdentifier("guest-public-posts")
+    private var publicCards: [Post] {
+        model.publicPostCards(filterAll: filter == .all || filter == .discover,
+                              visibilityAllOrPublic: visibility == .all || visibility == .public)
     }
 
     /// The people, events and spaces of one break (web `aroundYouPicks`).
@@ -341,7 +326,7 @@ struct PostsScreen: View {
     }
 
     private func orderedFeed(grid: Bool) -> [Post] {
-        let visible = model.visiblePosts(filter: filter, audience: visibility)
+        let visible = model.visiblePosts(filter: filter, audience: visibility) + publicCards
         let discovery = AiMediaFilter.split(visible.filter { $0.authorId != model.state.me.id }, hide: model.hideAiMedia).kept
         return feedGroups(discovery, grid: grid).flatMap(\.items)
     }

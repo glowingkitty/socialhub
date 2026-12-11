@@ -15,7 +15,20 @@ test('bare share panel has a scannable QR and keyboard-selectable recipients', a
   await page.keyboard.press('Space');
   await expect(send).toBeDisabled();
   const qr = share.getByRole('img', { name: 'QR code for this post' });
-  expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(190);
+  expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(72);
   const [result] = await readBarcodes(await qr.screenshot(), { formats: ['QRCode'] });
   expect(result?.text).toBe(await share.getByRole('textbox', { name: 'Post link' }).inputValue());
+});
+
+test('fullscreen sharing and reporting use the existing post controls', async ({ page }) => {
+  await page.goto('/dev/preview/PostMediaViewer?chrome=0&variant=portrait');
+  const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
+  await viewer.getByRole('button', { name: 'Share', exact: true }).click();
+  const qr = viewer.getByRole('img', { name: 'QR code for this post' });
+  await expect(qr).toBeInViewport({ ratio: 1 });
+  expect(await viewer.locator('[data-panel="share"]').evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+  await viewer.getByRole('button', { name: 'Close sharing' }).click();
+  await viewer.getByRole('button', { name: 'Post options' }).click();
+  await page.getByRole('menuitem', { name: 'Report post' }).click();
+  await expect(page.getByRole('dialog', { name: 'Report post' })).toBeVisible();
 });

@@ -55,6 +55,7 @@ struct SpaceDetailScreen: View {
                 .padding(.bottom, 27.2)
             actions(space, reader: reader)
                 .padding(.bottom, websiteInfo || model.isFiller(space: space) ? 16 : 32)
+            if !model.isFiller(space: space) { GatheringShareButton(kind: "space", id: space.id) }
             if model.isFiller(space: space) {
                 DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
             }

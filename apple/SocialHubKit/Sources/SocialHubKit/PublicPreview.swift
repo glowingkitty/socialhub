@@ -33,6 +33,7 @@ public struct PublicPost: Codable, Hashable, Sendable {
     public var location: Location?
     public var media: [LivePostMedia]?
     public var labels: [MediaLabel]?
+    public var crosspostLinks: [PublicCrosspostLink]?
 
     public struct MediaLabel: Codable, Hashable, Sendable {
         public var index: Int
@@ -53,7 +54,7 @@ public struct PublicPost: Codable, Hashable, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, username, text, media, location, labels
         case createdAt = "created_at", signingPublicKey = "signing_public_key"
-        case authorId = "author_id", photoVersion = "photo_version"
+        case authorId = "author_id", photoVersion = "photo_version", crosspostLinks = "crosspost_links"
     }
     public init(id: String, username: String, text: String, createdAt: String, signingPublicKey: String? = nil) {
         self.id = id; self.username = username; self.text = text; self.createdAt = createdAt; self.signingPublicKey = signingPublicKey
@@ -131,6 +132,7 @@ public enum PublicPreviewAPI {
         let aiMedia = (item.media ?? []).enumerated().compactMap { labels.contains($0.element.index) ? $0.offset : nil }
         if !aiMedia.isEmpty { post.ai = true; post.aiMedia = aiMedia }
         post.mediaCount = item.media?.count
+        post.crosspostLinks = item.crosspostLinks
         post.createdAt = LivePosts.date(item.createdAt)
         return post
     }
@@ -149,6 +151,6 @@ public enum PublicPreviewAPI {
     public static func posts(_ preview: PublicPreview, filterAll: Bool, visibilityAllOrPublic: Bool, search: String) -> [PublicPost] {
         guard filterAll, visibilityAllOrPublic else { return [] }
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return preview.posts.filter { query.isEmpty || "\($0.username) \($0.text)".lowercased().contains(query) }
+        return preview.posts.filter { query.isEmpty || "\($0.username) \($0.text) \($0.location?.label ?? "")".lowercased().contains(query) }
     }
 }

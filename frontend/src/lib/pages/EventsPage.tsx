@@ -1,4 +1,4 @@
-import { currentPosition, distanceMetres, knownCity, locationGranted } from "#lib/places";
+import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
 import { me as sampleMe } from "#lib/fixtures";
@@ -48,7 +48,7 @@ interface Props {
   onClose?: () => void;
   backLabel?: string;
   /** A profile's Events tab; `empty` is its text when there's nothing at all (no search). */
-  profile?: { personId: string; items: EventItem[]; nearby?: boolean; empty?: string };
+  profile?: { personId: string; items: EventItem[]; empty?: string };
 }
 
 export default function EventsPage({
@@ -103,7 +103,7 @@ export default function EventsPage({
         .filter((host): host is string => !!host && matchesSearch(query, host))
     : [];
   const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
-  let items = allItems.filter(
+  const items = allItems.filter(
     (item) =>
       (filters.filter === "all" || !item.dummy && (filters.filter === "going" ? item.going : (item.rsvp?.mine === "interested"))) &&
       matchesInterests(item.interests, state.interests) &&
@@ -115,31 +115,8 @@ export default function EventsPage({
   const mapItems = items.filter((item) => !item.body || item.latitude !== undefined);
   const sort = profileView?.sort ?? sortOf("events");
   const here = circleContext(sample ? sampleMe : demo.me).city;
-  const [position, setPosition] = useState<GeolocationCoordinates>();
-  const showNearby = !!profile?.nearby;
-  useEffect(() => {
-    if (!showNearby) return;
-    let active = true;
-    void locationGranted().then(async (granted) => {
-      if (granted && active) {
-        const { coords } = await currentPosition();
-        if (active) setPosition(coords);
-      }
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, [showNearby]);
-  const origin = position ?? knownCity(here);
   const eventPlace = (item: EventItem) => item.latitude !== undefined && item.longitude !== undefined
     ? { latitude: item.latitude, longitude: item.longitude } : undefined;
-  const distance = (item: EventItem) => {
-    const point = eventPlace(item);
-    return point && origin ? distanceMetres(origin, point) : Number.MAX_VALUE;
-  };
-  if (showNearby) {
-    items = items.filter(item => item.going || item.rsvp?.mine === "going" || item.hostId === demo.me.id || distance(item) < 80_000);
-    if (sort === "nearby") items.sort((a, b) => distance(a) - distance(b));
-  }
-  const visibleMapItems = showNearby ? items.filter(item => eventPlace(item) !== undefined) : mapItems;
   const group = (list: EventItem[], filler: boolean): ListGroup<EventItem>[] =>
     sort === "upcoming"
       ? groupByUpcoming(list, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND && !filler ? new Date() : DEMO_TODAY)
@@ -205,7 +182,7 @@ export default function EventsPage({
             >
               <CommunityMap
                 kind={"event"}
-                items={visibleMapItems}
+                items={mapItems}
                 selectedId={selected.id}
                 onSelect={select}
               ></CommunityMap>
@@ -326,6 +303,7 @@ export default function EventsPage({
                     </span>
                   </div>
                   <EventRsvp event={selected} disabled={sample || fillerSelected} /></> : null}
+                  {!fillerSelected && <GatheringShare kind="event" id={selected.id} audience={selected.audience} authorId={selected.hostId} own={selected.own || selected.hostId === demo.me.id} />}
                   {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
                   <h2 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {selected.date}
@@ -478,7 +456,7 @@ export default function EventsPage({
               map={!inProfile || allItems.length > 0 ? (
                 <CommunityMap
                   kind={"event"}
-                  items={visibleMapItems}
+                  items={mapItems}
                   selectedId={openId}
                   onSelect={select}
                   expanded={mapExpanded}

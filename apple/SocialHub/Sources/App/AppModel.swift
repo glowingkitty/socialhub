@@ -201,6 +201,7 @@ final class AppModel: DemoStateHolder {
     /// Live guests without an account: public profiles and posts from the server (web
     /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
     var publicPreview: PublicPreview?
+    var referencedPosts: [String: Post] = [:]
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
     var liveSpaces: [SpaceItem] = []
@@ -439,7 +440,7 @@ final class AppModel: DemoStateHolder {
     func hasSectionItems(_ section: AppSection) -> Bool {
         switch section {
         case .people: !allPeople.isEmpty || !PrivateMessengers.ownContacts(state.contacts, people: allPeople).isEmpty
-        case .posts: !visiblePosts(filter: .all, audience: .all, searchOverride: "").isEmpty
+        case .posts: !visiblePosts(filter: .all, audience: .all, searchOverride: "").isEmpty || (showsPublicPreview && publicPreview?.posts.isEmpty == false)
         case .events: !state.events.isEmpty
         case .spaces: !state.spaces.isEmpty
         case .chats: !state.conversations.isEmpty
@@ -556,6 +557,15 @@ final class AppModel: DemoStateHolder {
         // `/u/<account id>` (demo `/u/~<id>`): a shared public profile (ProfileShareSheet.swift).
         if let id = PublicProfileShare.personId(url) {
             openProfileLink(id)
+            return
+        }
+        if let item = SharedPostLink.gathering(from: url) {
+            switch item.kind {
+            case "event": openEvent(item.id)
+            case "space": select(.spaces); push(.space(item.id))
+            case "project": push(.project(item.id))
+            default: break
+            }
             return
         }
         if let id = SharedPostLink.postID(from: url) {

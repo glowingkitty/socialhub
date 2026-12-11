@@ -12,6 +12,7 @@ struct PostDetailScreen: View {
     @Environment(\.inContextPane) private var inPane
     @Environment(\.scrollChrome) private var chrome
     let postId: String
+    @State private var lookedUp = false
 
     var body: some View {
         let breadcrumbTop: CGFloat = inPane ? 20 : 70
@@ -22,7 +23,7 @@ struct PostDetailScreen: View {
                        PostCircles.canViewPost(post, author: author, own: post.authorId == model.state.me.id) {
                         PostCard(post: post)
                     } else {
-                        Text("This post is no longer available.")
+                        Text(model.guest.isLive && !lookedUp ? "Loading post…" : "This post is no longer available.")
                             .font(.lexend(14))
                             .foregroundStyle(theme.muted)
                     }
@@ -48,6 +49,10 @@ struct PostDetailScreen: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("post-detail")
+            .task(id: postId) {
+                if model.postById(postId) == nil { await model.loadReferencedPost(postId) }
+                if !Task.isCancelled { lookedUp = true }
+            }
         }
     }
 }

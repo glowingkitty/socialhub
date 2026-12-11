@@ -16,11 +16,8 @@ extension AppModel {
     /// key); public posts can be shared by anyone (web PostShare `canLink`).
     func canShareLink(_ post: Post) -> Bool { post.audience == "public" || isOwnPost(post) }
 
-    /// The Share action shows: public posts and one's own always; someone else's met or
-    /// close-friends post only in the fixture demo, where its address goes to one's own chats
-    /// (web PostCard `shareable`).
     func showsShareAction(_ post: Post) -> Bool {
-        post.audience == "public" || isOwnPost(post) || !(livePostsActive && post.live == true)
+        !isFiller(post: post) && (post.status == nil || post.status == "published")
     }
 
     /// Change who can see one's own post; the toast says what happened (web PostCard

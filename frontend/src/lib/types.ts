@@ -25,6 +25,7 @@ export interface ModerationStatement {
  * place's centre, never the author's real position; only "exact" stores a spot. In the
  * real backend this sits inside the end-to-end encrypted post payload (post audience only).
  */
+export interface CrosspostLink { service: string; url: string }
 export interface PostLocation { precision: 'city' | 'country' | 'exact'; label: string; latitude: number; longitude: number; }
 export interface Post { /** Demo filler (demo-filler.ts): display only, never sent anywhere. */ dummy?: boolean; id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean;
   /** Media positions (0-based, in attachment order) labelled AI generated; absent = `ai` describes the first media. */
@@ -37,6 +38,7 @@ export interface Post { /** Demo filler (demo-filler.ts): display only, never se
   sharedByLink?: boolean;
   /** Own public posts: the Buffer channels it was cross-posted to and how that went (author only). */
   crossposts?: import("./crosspost").Crosspost[];
+  crosspostLinks?: CrosspostLink[];
   /** Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited. */
   revision?: number; editedAt?: string;
   /** "Paid partnership" label under the author row. */

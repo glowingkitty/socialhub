@@ -26,14 +26,14 @@ use crate::{
     state::AppState,
 };
 use axum::{
+    Json, Router,
     extract::{Path, State},
     http::HeaderMap,
     routing::{get, post},
-    Json, Router,
 };
-use base64::{engine::general_purpose::STANDARD, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sqlx::PgConnection;
 use std::{collections::BTreeMap, time::Duration};
 
@@ -227,7 +227,7 @@ impl Buffer {
                 return Err(format!(
                     "Too many uploads to Buffer right now. Try again in {} minutes.",
                     retry.div_ceil(60).max(1)
-                ))
+                ));
             }
             422 => {
                 let detail = serde_json::from_str::<Value>(&text)
@@ -411,7 +411,13 @@ impl Row {
 }
 const COLUMNS: &str = "channel_id, organization_id, service, label, notification, mode, status, message, remote_id, remote_url, due_at, updated_at";
 
-/// The author's cross-posts of one post (empty for anyone else).
+/// Only successful destinations with a permalink are visible to other readers.
+pub(crate) const PUBLIC_LINKS: &str =
+    "SELECT coalesce(jsonb_agg(jsonb_build_object('service', service, 'url', remote_url)
+             ORDER BY created_at, channel_id), '[]'::jsonb)
+     FROM crossposts WHERE post_id = p.id AND status = 'sent' AND remote_url IS NOT NULL";
+
+/// The author's delivery status, including failed and scheduled destinations.
 pub async fn rows(c: &mut PgConnection, post: &str, author: &str) -> Result<Vec<Value>> {
     let rows: Vec<Row> = sqlx::query_as(&format!(
         "SELECT {COLUMNS} FROM crossposts WHERE post_id=$1 AND author_id=$2 ORDER BY created_at, channel_id"

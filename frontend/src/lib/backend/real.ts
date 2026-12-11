@@ -681,6 +681,7 @@ function toPost(p: CorePost): Post | null {
     ...(p.appeal ? { appeal: p.appeal } : {}),
     ...(p.shared_by_link ? { sharedByLink: true } : {}),
     ...(p.crossposts?.length ? { crossposts: p.crossposts } : {}),
+    ...(p.crosspost_links?.length ? { crosspostLinks: p.crosspost_links } : {}),
     ...(p.revision ? { revision: p.revision } : {}),
     ...(p.edited_at ? { editedAt: p.edited_at } : {}),
     ...(p.paid_partnership ? { paidPartnership: true } : {}),
@@ -1864,6 +1865,10 @@ const realBackend: Backend = {
     },
   },
   posts: {
+    async get(id) {
+      const result = await core<{ posts: CorePost[] }>("post_get", { id });
+      return result.posts[0] ? toPost(result.posts[0]) : null;
+    },
     async refresh() { await refreshConnections(); await refreshFeed(); },
     hasOlder: () => session.feedCursor !== null,
     async loadOlder() {
