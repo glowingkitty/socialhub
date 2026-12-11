@@ -845,7 +845,8 @@
   }
   .app-shell.context-open > .nav-position.sc-appshell {
     /* Keep all five tabs at least 44px wide between the two edge controls. */
-    inset-inline-start: 208px;
+    --split-nav-center: 208px;
+    inset-inline-start: var(--split-nav-center);
     width: 256px;
   }
   .app-shell.context-open > .nav-position .bottom-nav > a[data-section="spaces"] {
