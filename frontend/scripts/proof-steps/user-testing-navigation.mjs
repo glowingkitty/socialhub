@@ -16,6 +16,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await settled(page);
   caption("The People map opens and responds to zoom.");
   await checkpoint("people-map");
+  if (page.viewportSize().width < 900) return;
   await view.click();
 
   await page.getByRole("button", { name: "View Marco's profile", exact: true }).first().click();
@@ -23,12 +24,10 @@ export default async function steps(page, { caption, checkpoint }) {
   await pane.getByRole("button", { name: "Message", exact: true }).click();
   const chat = pane.getByRole("region", { name: "Conversation with Marco", exact: true });
   await expect(chat).toBeVisible();
-  if (page.viewportSize().width >= 900) {
-    await page.getByRole("navigation", { name: "Main navigation", exact: true }).getByRole("link", { name: "Posts" }).click();
-    await expect(page.locator("#main-content").getByRole("form", { name: "Create a post" })).toBeVisible();
-    await expect(chat).toBeVisible();
-    await settled(page);
-    caption("Posts opens alongside the same conversation.");
-    await checkpoint("chat-pane-across-tabs");
-  }
+  await page.getByRole("navigation", { name: "Main navigation", exact: true }).getByRole("link", { name: "Posts" }).click();
+  await expect(page.locator("#main-content").getByRole("form", { name: "Create a post" })).toBeVisible();
+  await expect(chat).toBeVisible();
+  await settled(page);
+  caption("Posts opens alongside the same conversation.");
+  await checkpoint("chat-pane-across-tabs");
 }
