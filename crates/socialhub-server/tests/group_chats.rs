@@ -730,3 +730,74 @@ fn group_read_receipts_are_on_or_off_for_everyone() {
     bob.chat_mark_read(&chat, sent).unwrap();
     assert!(seen(&mut alice, &chat, &bob).1.is_null());
 }
+
+#[test]
+fn community_channels_keep_the_community_id_and_private_membership() {
+    let s = system();
+    let mut alice = s.user_adapter("alice", true, "openmls");
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let community = socialhub_client_core::uid();
+    alice
+        .post_json("/spaces", json!({"id":community,"title":"Workshop"}))
+        .unwrap();
+    bob.post_json(&format!("/spaces/{community}/save"), json!({}))
+        .unwrap();
+    fail(
+        bob.create_community_channel(&community, "Impostor channel", &[]),
+        "404",
+    );
+    let channel = alice
+        .create_community_channel(&community, "Woodworking", &[])
+        .unwrap();
+    assert_eq!(
+        alice.group_info(&channel).unwrap()["community_id"],
+        community
+    );
+    fail(bob.get(&format!("/chats/{channel}")), "404");
+
+    alice.group_add(&channel, &[id(&bob.account)]).unwrap();
+    bob.sync_chat(&channel).unwrap();
+    let chat = bob.group_info(&channel).unwrap();
+    assert_eq!(chat["community_id"], community);
+    assert_eq!(chat["name"], "Woodworking");
+    assert_eq!(chat["community_title"], "Workshop");
+    let list = bob.get("/chats?details=true").unwrap();
+    assert!(list["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|chat| chat["id"] == channel && chat["community_id"] == community));
+
+    let settings = format!("/chats/{channel}/community-moderation");
+    assert_eq!(
+        bob.get(&settings).unwrap(),
+        json!({
+            "enabled": true, "moderators_only": false, "messages_per_minute": 20,
+        })
+    );
+    let next = json!({"enabled": true, "moderators_only": true, "messages_per_minute": 1});
+    fail(
+        bob.call("PUT", &settings, Some(next.clone()), Default::default()),
+        "admin_required",
+    );
+    let sewing = alice
+        .create_community_channel(&community, "Sewing", &[id(&bob.account)])
+        .unwrap();
+    assert_eq!(
+        alice
+            .call("PUT", &settings, Some(next.clone()), Default::default())
+            .unwrap(),
+        next
+    );
+    assert_eq!(
+        bob.get(&format!("/chats/{sewing}/community-moderation"))
+            .unwrap(),
+        next
+    );
+    bob.send_chat(&channel, "Is the table free?").unwrap();
+    fail(
+        bob.send_chat(&sewing, "Is the sewing machine free?"),
+        "community_message_limit",
+    );
+}

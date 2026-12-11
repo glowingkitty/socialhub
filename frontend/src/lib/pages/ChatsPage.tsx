@@ -44,6 +44,7 @@ import { panels, openPanel, closePanel, historyBackLabel } from "#lib/panels";
 import { demo, ui, notify, personById, saveDemo, startChat } from "#lib/demo";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
+import CommunityChatRow from "#lib/components/CommunityChatRow";
 import ChatSwipeRow, { swipeRows } from "#lib/components/ChatSwipeRow";
 import ChatActionsMenu from "#lib/components/ChatActionsMenu";
 import {
@@ -217,7 +218,7 @@ export default function ChatsPage({
       (!chatFilter.unread || chat.unread > 0) &&
       (!chatFilter.unanswered || isUnanswered(chat)) &&
       // Where you met counts too: "X-Sign" finds Dave (lib/chat-met.ts, on this device).
-      matchesSearch(ui.search, chat.title, chat.messages.at(-1)?.text, chatMetAt(chat) ?? undefined),
+      matchesSearch(ui.search, chat.title, chat.community?.title, chat.messages.at(-1)?.text, chatMetAt(chat) ?? undefined),
   );
   const clearFilters = () => {
     chatFilter.who = "all";
@@ -237,11 +238,23 @@ export default function ChatsPage({
   // Pinned chats first; archived ones only in the "Archived chats" view.
   const archivedCount = conversations.filter((chat) => chat.archived).length;
   conversations = chatListOrder(conversations, state.showArchived);
-  let recent = conversations.filter(
+  const communityChannels = new Map<string, Conversation[]>();
+  const listEntries = conversations.filter((chat) => {
+    const community = chat.community;
+    if (!community) return true;
+    const channels = communityChannels.get(community.id);
+    if (channels) {
+      channels.push(chat);
+      return false;
+    }
+    communityChannels.set(community.id, [chat]);
+    return true;
+  });
+  const recent = listEntries.filter(
     (chat) => chat.pinned || chat.messages.at(-1)?.time !== "Monday",
   );
 
-  let earlier = conversations.filter(
+  const earlier = listEntries.filter(
     (chat) => !chat.pinned && chat.messages.at(-1)?.time === "Monday",
   );
   const now = new Date();
@@ -332,6 +345,19 @@ export default function ChatsPage({
           </button>
         ) : null}
       </ChatSwipeRow>
+    );
+  }
+
+  function listRow(chat: Conversation) {
+    const community = chat.community;
+    const channels = community && communityChannels.get(community.id);
+    if (!community || !channels) return row(chat);
+    return (
+      <CommunityChatRow key={`community:${community.id}`} title={community.title}
+        unread={channels.reduce((count, channel) => count + channel.unread, 0)}
+        initialExpanded={channels.some((channel) => channel.id === selected?.id)}>
+        {channels.map(row)}
+      </CommunityChatRow>
     );
   }
 
@@ -870,7 +896,7 @@ export default function ChatsPage({
             </div>
             <div className={["sc-chatspage", "filter-row"].join(" ")}>
               <span className="sc-chatspage">
-                {t("chats.conversationCount", { count: conversations.length })}
+                {t("chats.conversationCount", { count: listEntries.length })}
               </span>
               <span className="sc-chatspage filter-toggles">
               <button
@@ -927,7 +953,7 @@ export default function ChatsPage({
           <div
             className={["sc-chatspage", "chat-items"].filter(Boolean).join(" ")}
           >
-            {recent.map((conversation) => row(conversation))}
+            {recent.map(listRow)}
           </div>
           {earlier.length ? (
             <>
@@ -943,7 +969,7 @@ export default function ChatsPage({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {earlier.map((conversation) => row(conversation))}
+                {earlier.map(listRow)}
               </div>
             </>
           ) : null}

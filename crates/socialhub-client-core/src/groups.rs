@@ -354,6 +354,25 @@ impl<T: Transport> Client<T> {
         members: &[String],
         photo: Option<(&[u8], &[u8])>,
     ) -> Result<String> {
+        self.create_group_with_community(name, members, photo, None)
+    }
+
+    pub fn create_community_channel(
+        &mut self,
+        community_id: &str,
+        name: &str,
+        members: &[String],
+    ) -> Result<String> {
+        self.create_group_with_community(name, members, None, Some(community_id))
+    }
+
+    fn create_group_with_community(
+        &mut self,
+        name: &str,
+        members: &[String],
+        photo: Option<(&[u8], &[u8])>,
+        community_id: Option<&str>,
+    ) -> Result<String> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(
             self.state["outbox"].is_null(),
@@ -379,10 +398,11 @@ impl<T: Transport> Client<T> {
             );
         }
         let chat = uid();
-        self.post_json(
-            "/chats",
-            json!({"id":chat,"adapter":adapter,"members":people,"kind":"group"}),
-        )?;
+        let mut request = json!({"id":chat,"adapter":adapter,"members":people,"kind":"group"});
+        if let Some(community_id) = community_id {
+            request["community_id"] = json!(community_id);
+        }
+        self.post_json("/chats", request)?;
         self.remember_suite(&chat, &adapter);
         let own = self.mls_with(
             &adapter,
@@ -469,6 +489,7 @@ impl<T: Transport> Client<T> {
         }
         Ok(json!({
             "id": chat, "kind": info["kind"], "name": body["name"],
+            "community_id": info["community_id"], "community_title": info["community_title"],
             "photo": !body["photo"].is_null(), "photo_ai": body["photo"]["ai"] == true,
             "version": body["version"],
             "members": members, "admins": admins, "owner_id": info["owner_id"],

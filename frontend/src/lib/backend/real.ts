@@ -948,6 +948,7 @@ export async function refreshFeed() {
 /** `group_info` from the core: one-to-one chats have `kind: direct` and no name. */
 type ChatRecord = {
   id: string; kind?: "direct" | "group"; members: CorePerson[]; name?: string | null; photo?: boolean; photo_ai?: boolean;
+  community_id?: string | null; community_title?: string | null;
   version?: number | null; admins?: string[]; owner_id?: string; live_state?: string;
   /** Profile link chats (docs/specs/profile-links.md). */
   link?: "received" | "sent" | null;
@@ -1046,8 +1047,10 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
   const title = group?.name || peers.map(peerName).join(", ") || "Group";
   const link = chat.kind !== "group" && (chat.link === "received" || chat.link === "sent") ? chat.link : undefined;
   const met = chat.kind !== "group" && typeof chat.met === "boolean" ? chat.met : undefined;
+  const community = chat.community_id && chat.community_title ? { id: chat.community_id, title: chat.community_title } : undefined;
   const existing = demo.conversations.find((entry) => entry.id === chat.id);
   if (existing) {
+    if (existing.community?.id !== community?.id || existing.community?.title !== community?.title) existing.community = community;
     if (existing.link !== link) existing.link = link;
     if (existing.met !== met) existing.met = met;
     if (existing.personIds.join() !== personIds.join()) existing.personIds = personIds;
@@ -1055,7 +1058,7 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
     if (JSON.stringify(existing.group) !== JSON.stringify(group)) existing.group = group;
     return;
   }
-  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [], ...(group ? { group } : {}), ...(link ? { link } : {}), ...(met !== undefined ? { met } : {}) });
+  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [], ...(group ? { group } : {}), ...(community ? { community } : {}), ...(link ? { link } : {}), ...(met !== undefined ? { met } : {}) });
 }
 const chatInfo = (id: string) => core<ChatRecord>("group_info", { id });
 

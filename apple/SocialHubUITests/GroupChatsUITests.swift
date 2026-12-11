@@ -114,6 +114,26 @@ final class GroupChatsUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["group-member-remove-marco"].exists)
     }
 
+    func testCommunityChannels() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "chats", extra: ["-SHTestCommunityChannels"])
+            let community = app.buttons["community-chat-workshop-collective"]
+            let woodworking = app.buttons["chat-workshop-0"]
+            let sewing = app.buttons["chat-workshop-1"]
+            waitFor(community)
+            XCTAssertEqual(app.buttons.matching(identifier: "community-chat-workshop-collective").count, 1)
+            XCTAssertFalse(woodworking.exists)
+            snapshot(app, "\(device)-\(appearance)-community-channels-collapsed")
+            community.tap()
+            waitFor(woodworking)
+            waitFor(sewing)
+            snapshot(app, "\(device)-\(appearance)-community-channels-expanded")
+            woodworking.tap()
+            waitFor(app.buttons["group-info-open"])
+            app.terminate()
+        }
+    }
+
     /// Named screenshots for the web comparison.
     func testGroupScreenshots() {
         for appearance in ["light", "dark"] {

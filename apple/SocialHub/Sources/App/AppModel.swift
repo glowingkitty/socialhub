@@ -373,6 +373,16 @@ final class AppModel: DemoStateHolder {
         live?.onHistorySetupDue = { [weak self] in self?.markHistorySetupDue() }
         // Chats shows the list of the last visit at once, before the core opens (docs/specs/chat-list.md).
         restoreChatListCache()
+        if testing && ProcessInfo.processInfo.arguments.contains("-SHTestCommunityChannels") {
+            let community = ChatCommunity(id: "workshop-collective", title: "Workshop Collective")
+            for (index, title) in ["Woodworking", "Sewing"].enumerated().reversed() {
+                guard (try? state.createGroup(name: title, personIds: [])) != nil else { continue }
+                state.conversations[0].id = "workshop-\(index)"
+                state.conversations[0].community = community
+                state.conversations[0].messages = []
+                state.conversations[0].unread = index
+            }
+        }
         // Offline banner and the refresh when the network comes back (docs/specs/offline.md).
         startConnectivity()
         voice.notify = { [weak self] message in self?.notify(message) }

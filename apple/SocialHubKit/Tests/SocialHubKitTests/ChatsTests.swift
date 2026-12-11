@@ -57,4 +57,16 @@ final class ChatsTests: XCTestCase {
         XCTAssertEqual(recent, ["😀", "😍"])
         XCTAssertEqual(EmojiLookup.items(for: recent + ["?"], in: fixtures.emojiCategories).count, 2)
     }
+
+    func testCommunityRowsKeepChannelsTogetherInListOrder() {
+        let community = ChatCommunity(id: "workshop", title: "Workshop Collective")
+        let wood = Conversation(id: "wood", personIds: [], title: "Woodworking", unread: 2, messages: [], community: community)
+        let sewing = Conversation(id: "sewing", personIds: [], title: "Sewing", unread: 1, messages: [], community: community)
+        let direct = Conversation(id: "direct", personIds: ["lena"], title: "Lena", unread: 0, messages: [])
+        let rows = ChatList.rows([wood, direct, sewing])
+        XCTAssertEqual(rows.map(\.id), ["community:workshop", "direct"])
+        XCTAssertEqual(rows[0].channels.map(\.id), ["wood", "sewing"])
+        XCTAssertEqual(ChatList.filter([direct, wood, sewing], search: "Collective").map(\.id), ["wood", "sewing"])
+    }
+
 }

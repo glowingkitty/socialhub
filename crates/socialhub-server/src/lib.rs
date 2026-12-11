@@ -13,6 +13,7 @@ mod catalog_map_images;
 pub mod chat;
 mod chat_media_retirement;
 pub mod community_catalog;
+pub mod community_quorum;
 mod connection_codes;
 pub mod crosspost;
 pub mod csam;

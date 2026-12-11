@@ -42,6 +42,7 @@ public struct ChatListSnapshot: Codable, Equatable, Sendable {
         public var waitingSince: String?
         /// Group name, admins and the photo thumbnail (bytes) with its record version.
         public var group: GroupMeta?
+        public var community: ChatCommunity? = nil
         public var groupPhotoVersion: Int?
         public var enrolling: Bool?
         public var postQuantum: Bool
@@ -141,7 +142,7 @@ extension LiveSession {
             group?.joinRequests = nil
             group?.inviteLink = nil
             return ChatListSnapshot.CachedChat(id: chat.id, personIds: chat.personIds, title: chat.title, waitingSince: chat.waitingSince,
-                                               group: group, groupPhotoVersion: groupPhotos[chat.id]?.version, enrolling: chat.enrolling,
+                                               group: group, community: chat.community, groupPhotoVersion: groupPhotos[chat.id]?.version, enrolling: chat.enrolling,
                                                postQuantum: chat.postQuantum, listSequence: chat.listSequence, link: chat.link, met: chat.met, last: last,
                                                unread: row?.unread ?? 0, pinned: row?.pinned, archived: row?.archived,
                                                mutedUntil: row?.mutedUntil, reminder: row?.reminder)
@@ -183,7 +184,7 @@ extension LiveSession {
                 return message
             }
             return LiveChat(id: cached.id, personIds: cached.personIds, title: cached.title, messages: last.map { [$0] } ?? [],
-                            waitingSince: cached.waitingSince, group: cached.group, enrolling: cached.enrolling,
+                            waitingSince: cached.waitingSince, group: cached.group, community: cached.community, enrolling: cached.enrolling,
                             postQuantum: cached.postQuantum, listSequence: cached.listSequence,
                             previewOnly: last == nil ? nil : true, link: cached.link, met: cached.met)
         }
@@ -193,7 +194,7 @@ extension LiveSession {
         return snapshot.chats.map { cached in
             Conversation(id: cached.id, personIds: cached.personIds, title: cached.title, unread: cached.unread, messages: [],
                          pinned: cached.pinned, archived: cached.archived, mutedUntil: cached.mutedUntil, reminder: cached.reminder,
-                         waitingSince: cached.waitingSince, serverWaiting: true, link: cached.link, met: cached.met)
+                         waitingSince: cached.waitingSince, serverWaiting: true, community: cached.community, link: cached.link, met: cached.met)
         }
     }
 

@@ -94,7 +94,7 @@ public enum LiveMirror {
                                 mutedUntil: chat.mutedSynced ? chat.mutedUntil : old?.mutedUntil,
                                 reminder: reminders.map { $0[chat.id] } ?? old?.reminder,
                                 waitingSince: chat.waitingSince, serverWaiting: true,
-                                replyRemindedFor: old?.replyRemindedFor, group: chat.group, enrolling: chat.enrolling,
+                                replyRemindedFor: old?.replyRemindedFor, group: chat.group, community: chat.community, enrolling: chat.enrolling,
                                 postQuantum: chat.postQuantum ? true : nil, listSequence: chat.listSequence,
                                 previewPending: chat.previewPending, previewOnly: chat.previewOnly, link: chat.link, met: chat.met,
                                 disappearing: chat.disappearing == 0 ? nil : chat.disappearing,

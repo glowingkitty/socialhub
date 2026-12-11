@@ -78,6 +78,7 @@ public enum CoreErrors {
         ("invalid_phone", L10n.Errors.invalidPhone),
         ("invalid_email", L10n.Errors.invalidEmail),
         ("message_rate_limited", L10n.Errors.messageRateLimited),
+        ("community_message_limit", L10n.Errors.messageRateLimited),
         ("connection_rate_limited", L10n.Errors.connectionRateLimited),
         ("daily_connection_limit", L10n.Errors.dailyConnectionLimit),
         ("qr_rate_limited", L10n.Errors.qrRateLimited),
