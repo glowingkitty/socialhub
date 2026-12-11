@@ -1,9 +1,7 @@
-/// <reference lib="webworker" />
-
 import { photoLicenseStore } from "./license-store";
 import { photoModelFetch } from "./network";
 
-const worker = self as DedicatedWorkerGlobalScope;
+const worker = self;
 const apiKey = import.meta.env.VITE_DESERT_ANT_API_KEY?.trim() || "";
 
 async function loadModels() {
@@ -41,7 +39,7 @@ async function loadModels() {
   const moduleUrl = `${modelBaseUrl}litert/litert_wasm_compat_internal.js`;
   const wasmUrl = `${modelBaseUrl}litert/litert_wasm_compat_internal.wasm`;
   const runtime = await import(/* @vite-ignore */ moduleUrl);
-  const globals = worker as DedicatedWorkerGlobalScope & { ModuleFactory?: unknown };
+  const globals = worker as typeof self & { ModuleFactory?: unknown };
   // LiteRT normally calls importScripts, which is unavailable in a module worker.
   // Its loader still runs, but it can only select this already imported factory.
   Object.defineProperty(worker, "importScripts", {

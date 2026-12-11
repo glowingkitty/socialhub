@@ -29,7 +29,6 @@ fn picture(w: u32, h: u32, fg: [u8; 3]) -> Vec<u8> {
     out.into_inner()
 }
 const GREEN: [u8; 3] = [60, 140, 60];
-const SKIN: [u8; 3] = [224, 172, 105]; // the mock's "face" marker
 
 fn dimensions(bytes: &[u8]) -> (u32, u32) {
     let img = image::load_from_memory(bytes).unwrap();
