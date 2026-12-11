@@ -184,10 +184,43 @@ public enum ChatFilesLogic {
 
 // MARK: - Transcripts (native apps only; on demand, on the receiver's device)
 
+/// Word bounds in seconds from the start of the media. Kept in memory for playback.
+public struct SpokenWord: Sendable {
+    public let text: String
+    public let start: Double
+    public let end: Double
+
+    public init(text: String, start: Double, end: Double) {
+        self.text = text
+        self.start = start
+        self.end = end
+    }
+
+    public static func alignedRanges(in transcript: String, words: [Self]) -> [Range<String.Index>]? {
+        let ranges = transcript.ranges(of: /\S+/)
+        guard !words.isEmpty, ranges.count == words.count,
+              zip(ranges, words).allSatisfy({ transcript[$0.0] == $0.1.text.trimmingCharacters(in: .whitespacesAndNewlines) })
+        else { return nil }
+        return ranges
+    }
+}
+
+public struct SpeechResult: Sendable {
+    public let text: String
+    public let language: String?
+    public let words: [SpokenWord]
+
+    public init(text: String, language: String?, words: [SpokenWord] = []) {
+        self.text = text
+        self.language = language
+        self.words = words
+    }
+}
+
 /// An on-device speech model (the app uses WhisperKit; tests use a mock). It must never use the
 /// network: the audio stays on this device.
 public protocol SpeechModel: Sendable {
-    func transcribe(audio: URL) async throws -> (text: String, language: String?)
+    func transcribe(audio: URL) async throws -> SpeechResult
 }
 
 public enum TranscriptionLogic {
@@ -212,13 +245,19 @@ public enum TranscriptionLogic {
     /// this; nothing is sent along with the audio.
     @MainActor public static func run(message: Message, audio: URL, model: SpeechModel,
                            save: (String, String?) async throws -> Void) async throws -> String {
+        let result = try await receivedTranscript(message: message, audio: audio, model: model)
+        try await save(result.text, result.language)
+        return result.text
+    }
+
+    public static func receivedTranscript(message: Message, audio: URL, model: SpeechModel) async throws -> SpeechResult {
         guard message.authorId != "me" else { throw TranscriptError.notReceived }
         let result = try await model.transcribe(audio: audio)
         let text = String(result.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxCharacters))
         guard !text.isEmpty else { throw TranscriptError.empty }
-        try await save(text, result.language)
-        return text
+        return SpeechResult(text: text, language: result.language, words: result.words)
     }
+
     public static func key(message: String, index: Int) -> String { "\(message)/\(index)" }
 }
 

@@ -203,10 +203,29 @@ html:has(dialog.media-viewer[open]) {
   font-size: 0.7rem;
   color: inherit;
 }
-.viewer-bottom :is(footer, .viewer-playback) {
+.viewer-bottom :is(footer, .viewer-playback, .viewer-audio-captions) {
   width: min(100%, 720px);
   min-width: 0;
   margin: auto;
+}
+.viewer-audio-captions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 4px;
+  font-size: 0.8rem;
+}
+.viewer-audio-captions[hidden] { display: none; }
+.viewer-audio-captions p {
+  flex: 0 0 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.viewer-audio-captions mark {
+  color: inherit;
+  background: color-mix(in srgb, white 30%, transparent);
+  border-radius: 0.2em;
 }
 .viewer-playback {
   position: relative;

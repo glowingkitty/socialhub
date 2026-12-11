@@ -8,6 +8,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { backend } from "./backend";
 import { chatMediaBlob } from "./chat-media";
+import type { TranscriptWord } from "./whistle/engine";
 import type { ChatMedia, Conversation, Message, VoiceTranscript } from "./types";
 
 const REFRESH_MS = 30_000;
@@ -38,6 +39,7 @@ async function load(chatId: string) {
 /** A rough transcript being made here: model download share (until 1), then "working"; or failed. */
 export type RoughState = { phase: "loading"; share: number } | { phase: "working" } | { phase: "failed"; error: string };
 const rough = new Map<string, RoughState>();
+const timings = new Map<string, { text: string; words: TranscriptWord[] }>();
 const roughKey = (chatId: string, messageId: string, index: number) => `${chatId}/${messageId}/${index}`;
 function changed() { version++; for (const l of listeners) l(); }
 /** Made here but not saved (demo, guests, offline): kept for this page. */
@@ -72,6 +74,7 @@ export async function transcribeHere(chat: Conversation, message: Message, index
     const transcript: VoiceTranscript = { text: result.text.trim(), ...(result.language ? { lang: result.language } : {}), rough: true };
     const key = `${message.id}/${index}`;
     keep(chat.id, key, transcript);
+    if (result.words?.length) timings.set(id, { text: transcript.text, words: result.words });
     rough.delete(id);
     changed();
     await backend().chats?.saveVoiceTranscript?.(chat.id, message.id, index, transcript).catch(() => {});
@@ -79,6 +82,35 @@ export async function transcribeHere(chat: Conversation, message: Message, index
     rough.set(id, { phase: "failed", error: (error as Error)?.message ?? "transcriber_failed" });
     changed();
   }
+}
+
+const aligning = new Set<string>();
+
+/** Recover timings for an existing transcript from audio already opened for playback. */
+export async function prepareVoiceTiming(chat: Conversation, message: Message, index: number, transcript: VoiceTranscript) {
+  const id = roughKey(chat.id, message.id, index);
+  if (timings.has(id) || aligning.has(id) || rough.has(id)) return;
+  aligning.add(id);
+  try {
+    const { modelCached, roughTranscript } = await import("./whistle/engine");
+    if (!await modelCached()) return;
+    const audio = await chatMediaBlob(chat, message, index);
+    const result = await roughTranscript(audio, transcript.lang);
+    if (result.text.trim() === transcript.text.trim() && result.words?.length) {
+      timings.set(id, { text: transcript.text, words: result.words });
+      changed();
+    }
+  } catch {
+    // The existing transcript stays available when local alignment fails.
+  } finally {
+    aligning.delete(id);
+  }
+}
+
+export function useVoiceTimings(chatId: string, messageId: string, index: number, transcript: VoiceTranscript | null) {
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  const local = timings.get(roughKey(chatId, messageId, index));
+  return local && local.text === transcript?.text ? local.words : undefined;
 }
 
 export function useVoiceTranscript(chat: Conversation, message: Message, index: number, item: ChatMedia): VoiceTranscript | null {
