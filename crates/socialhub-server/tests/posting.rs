@@ -851,9 +851,7 @@ fn profile_pins_are_visible_only_to_the_existing_audience() {
     connect(&mut alice, &mut bob);
     let author = id(&alice.account);
     let private = id(&alice.post("Older pin for people met", "met", None).unwrap());
-    let latest = id(&alice
-        .post("Newest chronological post", "public", None)
-        .unwrap());
+    let latest = id(&alice.post("Newest chronological post", "public", None).unwrap());
 
     assert!(alice.set_profile_pin(&private, true).unwrap()["profile_pinned_at"].is_string());
     assert!(bob.set_profile_pin(&private, false).is_err());
@@ -867,8 +865,5 @@ fn profile_pins_are_visible_only_to_the_existing_audience() {
     assert_eq!(feed["posts"][0]["id"], latest);
     let unpin = alice.set_profile_pin(&private, false).unwrap();
     assert!(unpin["profile_pinned_at"].is_null());
-    assert_eq!(
-        bob.author_page(&author, None, 1).unwrap()["pinned_posts"],
-        json!([])
-    );
+    assert_eq!(bob.author_page(&author, None, 1).unwrap()["pinned_posts"], json!([]));
 }

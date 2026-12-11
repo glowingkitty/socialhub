@@ -1,8 +1,8 @@
 //! Post management beyond publishing: one person's posts (profile page), deletion, reports
 //! and the content key a report discloses (docs/specs/posting.md).
-use crate::{crypto, purpose, text, timeline::MAX_PAGE, uid, Client, Transport};
-use anyhow::{ensure, Context, Result};
-use serde_json::{json, Value};
+use crate::{Client, Transport, crypto, purpose, text, timeline::MAX_PAGE, uid};
+use anyhow::{Context, Result, ensure};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// What a reporter can report.
