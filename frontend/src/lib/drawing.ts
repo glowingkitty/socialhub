@@ -56,7 +56,7 @@ export function correctShape(points: InkPoint[]): InkPoint[] {
     const corners = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
     const boxError = points.reduce((sum, p) => sum + Math.min(p.x - x, x + w - p.x, p.y - y, y + h - p.y), 0) / points.length;
     const ellipseError = points.reduce((sum, p) => sum + Math.abs(Math.hypot((p.x - cx) * 2 / w, (p.y - cy) * 2 / h) - 1), 0) / points.length;
-    if (boxError / Math.min(w, h) < 0.055 && corners.every((c) => points.some((p) => distance(p, c) < size * 0.18))) return [...corners, corners[0]];
+    if (boxError / Math.min(w, h) < 0.055 && corners.every((c) => points.some((p) => distance(p, c) < size * 0.10))) return [...corners, corners[0]];
     if (ellipseError < 0.14) {
       if (Math.min(w, h) / Math.max(w, h) > 0.82) {
         const radius = (w + h) / 4;

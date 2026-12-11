@@ -9,7 +9,7 @@ export default async function (page, { caption, checkpoint }) {
     await tools.getByRole("button", { name: "More", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: "Reference a project" })).toBeVisible();
     await checkpoint("composer-more");
-    await page.getByRole("menuitem", { name: "Add sketch", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Add a sketch", exact: true }).click();
     const board = page.getByRole("group", { name: "Drawing canvas" });
     await expect(board).toBeVisible();
     const box = await board.boundingBox();
