@@ -322,7 +322,7 @@ fn past_private_pictures_stay_encrypted_until_revealed() {
     let count = listed(&mut alice, "me").len();
     let moved = sizes([31, 201, 121], SKIN);
     let r = alice
-        .reposition_profile_image("private", &moved.0, &moved.1, &moved.2)
+        .reposition_private_profile_image_checked(&moved.0, &moved.1, &moved.2, None)
         .unwrap();
     assert!(r["retired"].is_null());
     assert_eq!(listed(&mut alice, "me").len(), count);
