@@ -84,6 +84,9 @@ impl AppleCore {
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.0.chat_file(chat, message)
     }
+    pub fn chat_backup_file(&mut self) -> Result<Vec<u8>> {
+        self.0.chat_backup_file()
+    }
     pub fn chat_media(
         &mut self,
         chat: &str,
@@ -332,6 +335,24 @@ pub unsafe extern "C" fn sh_core_chat_file(
             .context("missing_core")?
             .0
             .chat_file(text(chat, "chat")?, text(message, "message")?)
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
+/// An encrypted backup file of this device's chat history (docs/specs/chat-history.md); NULL
+/// with `*error` set (free it) on failure.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_chat_backup_file(
+    core: *mut SHCore,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut().context("missing_core")?.0.chat_backup_file()
     }))
     .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
     bytes_out(result, len, error)

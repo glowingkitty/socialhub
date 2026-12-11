@@ -197,6 +197,10 @@ pub struct Limits {
     /// allowance and the plan's upload quota still apply.
     #[serde(default = "default_chat_file_bytes")]
     pub chat_file_bytes: u64,
+    /// Device-owned history (docs/specs/chat-history.md): the cloud backup cap on stored
+    /// ciphertext, messages only and with media, and the largest new-device transfer.
+    #[serde(default)]
+    pub history: HistoryLimits,
     /// Saved voice message transcripts per account (`transcript` records, end-to-end encrypted).
     #[serde(default = "default_transcripts")]
     pub transcripts: u32,
@@ -384,6 +388,23 @@ fn default_notices() -> Window {
 fn default_contact_invites() -> Window {
     Window::new(Some(10), Some(60), Some(200))
 }
+/// Owner proposal, 11 Dec 2026: 100 MB for messages, 1 GB with media, measured on ciphertext.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct HistoryLimits {
+    pub backup_bytes: i64,
+    pub backup_media_bytes: i64,
+    pub transfer_bytes: i64,
+}
+impl Default for HistoryLimits {
+    fn default() -> Self {
+        Self {
+            backup_bytes: 100 * 1000 * 1000,
+            backup_media_bytes: 1000 * 1000 * 1000,
+            transfer_bytes: 1000 * 1000 * 1000,
+        }
+    }
+}
 fn default_chat_file_bytes() -> u64 {
     100 * 1024 * 1024
 }
@@ -487,6 +508,7 @@ impl Default for Limits {
             stickers: StickerLimits::default(),
             chat_file_bytes: default_chat_file_bytes(),
             transcripts: default_transcripts(),
+            history: HistoryLimits::default(),
             calls: crate::calls::CallLimits::default(),
             contact_invites: default_contact_invites(),
             profile_links: ProfileLinkLimits::default(),

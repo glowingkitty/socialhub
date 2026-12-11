@@ -46,6 +46,7 @@ pub mod provider_health;
 pub mod push_test;
 pub mod quota;
 pub mod records;
+pub mod relay;
 pub mod reminders;
 pub mod reports;
 pub mod security;
@@ -107,6 +108,7 @@ pub fn app(state: AppState) -> Router {
         .merge(interests::router())
         .merge(spaces::router())
         .merge(chat::router())
+        .merge(relay::router())
         .merge(group_links::router())
         .merge(calls::router())
         .merge(pairing::router())

@@ -13,8 +13,9 @@ pub mod anonymous;
 pub mod audience;
 pub mod avatar;
 pub mod calls;
-pub mod chat_clear;
 pub mod chat_backup;
+pub mod chat_clear;
+pub mod chat_history;
 pub mod chat_messages;
 pub mod contact_form;
 pub mod contact_model;
@@ -1971,6 +1972,7 @@ impl<T: Transport> Client<T> {
                         .as_object_mut()
                         .context("invalid_record")?
                         .remove(chat_id);
+                    self.note_stored(&item["id"]);
                     continue;
                 }
                 let state = self.state["groups"][chat_id].clone();
@@ -1997,6 +1999,7 @@ impl<T: Transport> Client<T> {
                     self.state["groups"][chat_id] =
                         joined.context("device_enrollment_pending")?["state"].clone();
                     replenish = true;
+                    self.note_stored(&item["id"]);
                 } else if !state.is_null() && m["kind"] != "welcome" {
                     let body = match self.mls(
                         "receive",
@@ -2022,6 +2025,9 @@ impl<T: Transport> Client<T> {
                     if let Some(body) = body {
                         self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":body}))?;
                     }
+                    // Stored in `state` (history or MLS state); the platform acknowledges it
+                    // after its durable commit (`flush_relay_acks`).
+                    self.note_stored(&item["id"]);
                 }
             }
             let next = number(&response["next_cursor"])?;

@@ -11,8 +11,9 @@
 //!   `media_refills_apply`): a device that lacks a file asks the account's other devices; one that
 //!   has it uploads a fresh encrypted copy for that device only. The records are sealed with the
 //!   account master key.
-//! - New-device transfer (`media_transfer_start`, `media_transfer_status`) on top of requests, and
-//!   the local history (`history_export` / `history_import`) for messages older than the archive.
+//! - New-device transfer (`media_transfer_start`, `media_transfer_status`) on top of requests. The
+//!   messages themselves move only through an approved history transfer (`chat_history.rs`);
+//!   `history_import` still merges history an older app version sent before that.
 use crate::{media::MemorySource, text, uid, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
@@ -469,15 +470,14 @@ impl<T: Transport> Client<T> {
             items.insert(key, json!(false));
             wanted.push((chat.to_owned(), message.to_owned(), index));
         }
+        // Messages come through an approved history transfer (`chat_history.rs`), never from a
+        // request any device answers on its own.
         self.state["media_sync"]["transfer"] = json!({
-            "id": transfer, "started_at": (self.wall_clock)(), "items": items, "history": "requested",
+            "id": transfer, "started_at": (self.wall_clock)(), "items": items, "history": "transfer",
         });
         if !wanted.is_empty() {
             self.media_request(&wanted, Some(&transfer))?;
         }
-        let history = json!({"from_device": self.device_id, "transfer": transfer, "history": true,
-                             "created_at": (self.wall_clock)(), "items": []});
-        self.save_record(&history, "media_request", None, 0)?;
         self.persist()?;
         self.media_transfer_status(have)
     }
@@ -495,7 +495,7 @@ impl<T: Transport> Client<T> {
             .iter()
             .filter(|(k, v)| v.as_bool() == Some(true) || have.contains(*k))
             .count();
-        let history_done = t["history"] == "received";
+        let history_done = t["history"] != "requested";
         let active = received < total || !history_done;
         Ok(
             json!({"active": active, "id": t["id"], "total": total, "received": received,
@@ -511,8 +511,8 @@ impl<T: Transport> Client<T> {
         self.persist()
     }
 
-    /// Transfer requests for the local history (from other devices), with the chats this device
-    /// has: `[{request, from_device}]`.
+    /// Transfer requests for the local history from older app versions: `[{request, from_device}]`.
+    /// Apps no longer answer them on their own (they need the user's approval, `chat_history.rs`).
     pub fn history_requests(&mut self) -> Result<Value> {
         let mut out = vec![];
         for r in self

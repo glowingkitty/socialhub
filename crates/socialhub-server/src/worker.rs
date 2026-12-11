@@ -103,6 +103,11 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .execute(&mut *tx)
             .await?;
     }
+    // Device-owned history, phase 2: packets every eligible device stored end early.
+    if state.settings.chat_relay_early_delete {
+        crate::relay::early_delete(&mut tx).await?;
+    }
+    crate::relay::collect(state, &mut tx).await?;
     // Messages a held account sent stay (encrypted) while the legal hold lasts (legal.rs).
     sqlx::query(&format!(
         "DELETE FROM chat_messages WHERE expires_at <= now() AND sender_id NOT IN ({})",
