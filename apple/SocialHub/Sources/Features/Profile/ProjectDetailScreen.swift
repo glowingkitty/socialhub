@@ -12,7 +12,10 @@ struct ProjectDetailScreen: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let projectId: String
+    @State private var loadingUpdates = false
     @State private var confirming = false
+    @State private var mediaPost: Post?
+    @State private var attachmentIndex = 0
     /// Live accounts: a project opened from a link or a notice is fetched by id (web
     /// ProjectDetail `lookup`).
     @State private var lookup: Lookup = .idle
@@ -67,10 +70,28 @@ struct ProjectDetailScreen: View {
                 GatheringShareButton(kind: "project", id: project.id, audience: project.audience ?? .everyone,
                                      authorId: project.ownerId, own: project.own == true || project.ownerId == model.state.me.id)
             }
+            if project.body?.startsAt != nil || project.body?.location != nil {
+                GatheringInfoLine(text: ChatMentions.detail(ChatMentions.mention(project)))
+            }
             Text(project.description)
                 .font(.lexend(16))
                 .lineSpacing(5)
                 .fixedSize(horizontal: false, vertical: true)
+            InterestChipsView(items: (project.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
+                              mine: model.myInterestKeys)
+            updateGallery(project)
+            if model.liveHasOlderPosts {
+                ItemButton(title: loadingUpdates ? "Loading older posts…" : "Look for older updates",
+                           identifier: "project-older-updates") {
+                    loadingUpdates = true
+                    Task {
+                        defer { loadingUpdates = false }
+                        do { try await model.loadOlderLivePosts() }
+                        catch { model.notify("Couldn’t load older posts. Try again.") }
+                    }
+                }
+                .disabled(loadingUpdates)
+            }
             if media.count > 1 {
                 ScrollView(.horizontal) {
                     HStack(spacing: 10) {
@@ -105,7 +126,7 @@ struct ProjectDetailScreen: View {
             if !real {
             if model.space(project.spaceId) != nil {
                 Button { open(.space(project.spaceId)) } label: {
-                    Text("Explore the project’s space")
+                    Text("Explore the project’s community")
                         .font(.lexend(16, .bold))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
@@ -180,6 +201,54 @@ struct ProjectDetailScreen: View {
         .buttonStyle(.pressable)
         .accessibilityAddTraits(following ? .isSelected : [])
         .accessibilityIdentifier("project-follow")
+    }
+
+    @ViewBuilder private func updateGallery(_ project: Project) -> some View {
+        let posts = model.state.posts.filter { post in
+            guard post.status == nil || post.status == "published" else { return false }
+            let links = SharedPostLink.gatheringReferences(in: post.text).links
+            return project.postIds?.contains(post.id) == true || links.contains { url in
+                guard let target = SharedPostLink.gathering(from: url) else { return false }
+                return target.kind == "project" && target.id == project.id
+            }
+        }.filter { post in
+            guard let author = model.person(post.authorId) else { return false }
+            return PostCircles.canViewPost(post, author: author, own: author.id == model.state.me.id)
+        }.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
+        if posts.contains(where: { $0.attachments?.isEmpty == false || $0.image != nil || $0.video != nil }) {
+            ItemHeading(text: "Project updates")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 95), spacing: 8)], spacing: 8) {
+                ForEach(posts) { post in
+                    let count = post.attachments?.count ?? 0
+                    ForEach(0..<max(count, post.image != nil || post.video != nil ? 1 : 0), id: \.self) { index in
+                        let attachment = post.attachments?.indices.contains(index) == true ? post.attachments?[index] : nil
+                        Button {
+                            attachmentIndex = index
+                            mediaPost = post
+                        } label: {
+                            Color.clear.aspectRatio(1, contentMode: .fit)
+                                .overlay {
+                                    if let attachment { LocalPostImage(attachment: attachment, part: .feed, contentMode: .fill) }
+                                    else { WebPhoto(path: post.image ?? post.video, contentMode: .fill, placeholderKey: "post/\(post.id)") }
+                                    if attachment?.isVideo == true || post.video != nil {
+                                        Image(systemName: "play.fill").foregroundStyle(.white).shadow(radius: 3)
+                                    }
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                        }
+                        .buttonStyle(.pressableFlat)
+                        .accessibilityLabel(attachment?.isVideo == true || post.video != nil ? "Open project update video" : "Open project update photo")
+                    }
+                }
+            }
+            .accessibilityIdentifier("project-update-gallery")
+            .postViewerPresentation(isPresented: Binding(get: { mediaPost != nil }, set: { if !$0 { mediaPost = nil } })) {
+                if let mediaPost {
+                    PostMediaViewer(posts: [mediaPost], initialIndex: 0, close: { self.mediaPost = nil },
+                                    openingAttachment: attachmentIndex)
+                }
+            }
+        }
     }
 
     private func relatedPosts(_ ids: [String]) -> some View {

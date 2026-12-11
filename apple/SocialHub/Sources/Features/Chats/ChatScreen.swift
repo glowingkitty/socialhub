@@ -153,6 +153,7 @@ struct ChatScreen: View {
                         MessageComposer(onSend: send, onSticker: sendSticker,
                                         mentionCandidates: { query in
                                             ChatMentions.candidates(query, spaces: model.catalogSpaces, events: model.catalogEvents,
+                                                                    projects: model.projects(of: "me"),
                                                                     meId: model.state.me.id, here: model.hereCenter)
                                         },
                                         onSendMentions: { text, preview, mentions in send(text, preview: preview, mentions: mentions) },
@@ -922,7 +923,13 @@ struct ChatMessageLog: View {
     private func openMention(_ mention: ChatMention) {
         guard selection == nil else { return }
         Haptics.tap()
-        animate(reduced, Motion.page(reduced:)) { model.push(mention.kind == .space ? .space(mention.id) : .event(mention.id)) }
+        animate(reduced, Motion.page(reduced:)) {
+            switch mention.kind {
+            case .space: model.push(.space(mention.id))
+            case .event: model.push(.event(mention.id))
+            case .project: model.push(.project(mention.id))
+            }
+        }
     }
 
     private func openAuthor(_ id: String) {

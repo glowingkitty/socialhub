@@ -33,6 +33,7 @@ struct PostMediaViewer: View {
     var onPost: ((String) -> Void)? = nil
     /// Composer attachments that are not posted yet (web `DraftViewerMedia`).
     var draft: DraftViewerMedia? = nil
+    var openingAttachment = 0
     /// Past the last post the viewer closes (eased) and the list shows what follows (web `onEnd`).
     var closesPastEnd = false
     /// Closing (not by the author or "View post"): the post last viewed, and whether it closed
@@ -160,7 +161,7 @@ struct PostMediaViewer: View {
             return .handled
         }
         .onAppear {
-            if let draft { attachmentIndex = min(max(0, draft.index), max(0, draft.items.count - 1)) }
+            attachmentIndex = min(max(0, draft?.index ?? openingAttachment), max(0, attachmentCount(post) - 1))
             loadMedia()
             DispatchQueue.main.async {
                 keyboardFocused = true

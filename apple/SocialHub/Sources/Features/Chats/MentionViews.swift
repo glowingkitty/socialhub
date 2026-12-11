@@ -13,7 +13,7 @@ struct MentionMark: View {
     var size: CGFloat = 33.6
 
     var body: some View {
-        Image(systemName: kind == .space ? "house" : "calendar")
+        Image(systemName: kind == .space ? "house" : kind == .project ? "paperplane" : "calendar")
             .font(.system(size: size * 0.5, weight: .medium))
             .foregroundStyle(kind == .space ? theme.accent : theme.ink)
             .frame(width: size, height: size)
@@ -37,13 +37,16 @@ struct MentionPicker: View {
             VStack(alignment: .leading, spacing: 2) {
                 if spaces.isEmpty && events.isEmpty {
                     let trimmed = query.trimmingCharacters(in: .whitespaces)
-                    Text(trimmed.isEmpty ? "No spaces or events yet" : "No spaces or events match “\(trimmed)”")
+                    Text(trimmed.isEmpty ? "No communities, events or projects yet" : "No communities, events or projects match “\(trimmed)”")
                         .font(.lexend(13.6)).foregroundStyle(theme.muted)
                         .padding(9.6)
                         .accessibilityIdentifier("mention-empty")
                 }
-                section("Spaces", kind: .space, items: spaces, offset: 0)
-                section("Events", kind: .event, items: events, offset: spaces.count)
+                let projects = events.filter { $0.mention.kind == .project }
+                let gatherings = events.filter { $0.mention.kind == .event }
+                section("Communities", kind: .space, items: spaces, offset: 0)
+                section("Events", kind: .event, items: gatherings, offset: spaces.count)
+                section("Projects", kind: .project, items: projects, offset: spaces.count + gatherings.count)
             }
             .padding(5.6)
         }
@@ -54,7 +57,7 @@ struct MentionPicker: View {
         .overlay(RoundedRectangle(cornerRadius: 14.4, style: .continuous).strokeBorder(theme.line))
         .shadow(color: theme.buttonShadow, radius: 4, x: 0, y: 2)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Mention a space or event")
+        .accessibilityLabel("Mention a community, event or project")
         .accessibilityIdentifier("mention-picker")
     }
 
@@ -62,7 +65,7 @@ struct MentionPicker: View {
     private func section(_ title: String, kind: ChatMention.Kind, items: [ChatMentionCandidate], offset: Int) -> some View {
         if !items.isEmpty {
             HStack(spacing: 5.6) {
-                Image(systemName: kind == .space ? "house" : "calendar").font(.system(size: 11, weight: .semibold))
+                Image(systemName: kind == .space ? "house" : kind == .project ? "paperplane" : "calendar").font(.system(size: 11, weight: .semibold))
                 Text(title).font(.lexend(12, .semibold))
             }
             .foregroundStyle(theme.muted)
@@ -108,6 +111,7 @@ struct MentionPicker: View {
 /// A space or event named in a message: mark, name, and the date (events) or area (spaces) as
 /// the sender saw them. Tapping opens the page, which says "not available" when it can't be seen.
 struct MentionCard: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let mention: ChatMention
     var onOpen: ((ChatMention) -> Void)? = nil
@@ -123,9 +127,25 @@ struct MentionCard: View {
         }
     }
 
+    private var cover: String? {
+        switch mention.kind {
+        case .space: model.space(mention.id)?.image
+        case .event: model.event(mention.id)?.image
+        case .project: model.project(mention.id)?.image
+        }
+    }
+
     private var label: some View {
         HStack(spacing: 8.8) {
-            MentionMark(kind: mention.kind, size: 32)
+            if let attachment = model.itemAttachments(mention.id).first {
+                LocalPostImage(attachment: attachment, thumbnail: true)
+                    .frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 8))
+            } else if let image = cover, !image.isEmpty {
+                WebPhoto(path: image, contentMode: .fill, placeholderKey: mention.key)
+                    .frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 8))
+            } else {
+                MentionMark(kind: mention.kind, size: 32)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(mention.name).font(.lexend(14.1, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
                 Text(ChatMentions.detail(mention)).font(.lexend(12.2)).foregroundStyle(theme.muted).lineLimit(1)

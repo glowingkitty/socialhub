@@ -103,8 +103,10 @@ struct EventDetailScreen: View {
             if event.listingSource == nil { links(event) }
             information(event)
             if !model.isFiller(event: event) {
-                GatheringShareButton(kind: "event", id: event.id, audience: event.audience ?? .everyone,
-                                     authorId: event.hostId, own: event.own == true || event.hostId == model.state.me.id)
+                if event.listingSource == nil {
+                    GatheringShareButton(kind: "event", id: event.id, audience: event.audience ?? .everyone,
+                                         authorId: event.hostId, own: event.own == true || event.hostId == model.state.me.id)
+                }
                 actions(event)
             }
         }
@@ -254,12 +256,23 @@ struct EventDetailScreen: View {
 
     private func information(_ event: EventItem) -> some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text(SearchHighlight.text(event.description, query: query, theme: theme))
+            if !event.description.isEmpty { Text(SearchHighlight.text(event.description, query: query, theme: theme))
                 .font(.lexend(16))
                 .lineSpacing(4.8)
                 .padding(.vertical, 2.4) // half of the web's 24.8pt line height above and below
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let parent = event.parentEventId, model.event(parent) != nil {
+                ItemButton(title: "View conference schedule", identifier: "conference-back") {
+                    if case let .event(previous)? = model.currentRoutes.dropLast().last, previous == parent { model.pop() }
+                    else { model.push(.event(parent)) }
+                }
+            }
+            let sessions = model.sessions(of: event.id)
+            if !sessions.isEmpty {
+                EventScheduleView(sessions: sessions) { model.push(.event($0)) }
+            }
             // Its curated interest tags; yours are highlighted (compared on this device).
             InterestChipsView(items: (event.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
                               mine: model.myInterestKeys)
@@ -271,7 +284,14 @@ struct EventDetailScreen: View {
                         .font(.lexend(16)).foregroundStyle(theme.ink)
                 }
             }
-            if let body = event.body {
+            if event.parentEventId != nil && event.listingSource != nil {
+                GatheringInfoBox {
+                    GatheringInfoLine(text: "Location", paragraph: false)
+                    Text(event.venue.isEmpty ? "Room to be announced" : event.venue)
+                        .font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                    if let organizer = event.host { GatheringInfoLine(text: "Organised by \(organizer)") }
+                }
+            } else if let body = event.body {
                 if body.online != nil {
                     GatheringInfoBox { GatheringInfoLine(text: ItemCopy.onlineEvent, paragraph: false) }
                         .accessibilityIdentifier("event-online")
@@ -300,6 +320,7 @@ struct EventDetailScreen: View {
             } else {
                 GatheringInfoBox {
                     GatheringInfoLine(text: "Where we’re meeting", paragraph: false)
+                    if !event.spaceId.isEmpty {
                     Button {
                         model.openVenue(event.spaceId, reduced: reduced)
                     } label: {
@@ -313,6 +334,9 @@ struct EventDetailScreen: View {
                     .buttonStyle(.pressableFlat)
                     .accessibilityHint("Opens the space")
                     .accessibilityIdentifier("venue-link")
+                    } else {
+                        Text(event.venue).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                    }
                     GatheringInfoLine(text: event.address, query: query)
                 }
                 CommunityMap(kind: .event, places: model.mapPlaces([event]), selectedId: event.id, mode: .still)

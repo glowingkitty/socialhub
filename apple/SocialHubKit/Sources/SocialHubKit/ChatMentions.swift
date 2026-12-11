@@ -7,7 +7,7 @@
 import Foundation
 
 public struct ChatMention: Codable, Hashable, Identifiable, Sendable {
-    public enum Kind: String, Codable, Sendable { case space, event }
+    public enum Kind: String, Codable, Sendable { case space, event, project }
     public var kind: Kind
     public var id: String
     public var name: String
@@ -129,9 +129,9 @@ public enum ChatMentions {
 
     /// What a mention card shows under the name: the date and venue (events) or the area (spaces).
     public static func detail(_ mention: ChatMention) -> String {
-        if mention.kind == .space { return mention.area ?? "Space" }
+        if mention.kind == .space { return mention.area ?? "Community" }
         let parts = [dateLabel(mention.startsAt), mention.area ?? ""].filter { !$0.isEmpty }
-        return parts.isEmpty ? "Event" : parts.joined(separator: " · ")
+        return parts.isEmpty ? (mention.kind == .project ? "Project" : "Event") : parts.joined(separator: " · ")
     }
 
     static func spaceArea(_ space: SpaceItem) -> String? {
@@ -163,6 +163,11 @@ public enum ChatMentions {
                            startsAt: event.startsAt ?? labelStart(event, now: now), area: area?.isEmpty == false ? area : nil)
     }
 
+    public static func mention(_ project: Project) -> ChatMention {
+        ChatMention(kind: .project, id: project.id, name: project.title.trimmingCharacters(in: .whitespaces),
+                    startsAt: project.body?.startsAt, area: project.body?.location)
+    }
+
     private struct Ranked {
         var candidate: ChatMentionCandidate
         var tier: Int, match: Int, distance: Double, when: Double, name: String
@@ -177,7 +182,7 @@ public enum ChatMentions {
 
     /// The picker's results per section: yours first (saved, going or interested, been there),
     /// then by how well the name matches, by distance from `here`, events by date; past events last.
-    public static func candidates(_ query: String, spaces: [SpaceItem], events: [EventItem], meId: String,
+    public static func candidates(_ query: String, spaces: [SpaceItem], events: [EventItem], projects: [Project] = [], meId: String,
                                   here: GeoPoint? = nil, now: Date = Date(), limit: Int? = nil)
         -> (spaces: [ChatMentionCandidate], events: [ChatMentionCandidate]) {
         let limit = limit ?? (query.trimmingCharacters(in: .whitespaces).isEmpty ? 3 : pickerLimit)
@@ -217,8 +222,18 @@ public enum ChatMentions {
                 tier: past ? 2 : mine ? 0 : 1, match: match, distance: distance(event.latitude, event.longitude),
                 when: start.map { past ? -$0 : $0 } ?? 0, name: event.title))
         }
+        let projectRows = projects.compactMap { project -> Ranked? in
+            guard project.status == nil || project.status == "published",
+                  let match = matchRank(query, name: project.title, others: project.interests ?? []) else { return nil }
+            let name = project.title.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else { return nil }
+            let mine = project.own == true || project.ownerId == meId || project.memberIds.contains(meId)
+            let mention = mention(project)
+            return Ranked(candidate: .init(mention: mention, mine: mine, past: false, detail: detail(mention)),
+                          tier: mine ? 0 : 1, match: match, distance: 0, when: 0, name: name)
+        }.sorted(by: Ranked.before).prefix(limit).map(\.candidate)
         return (rankedSpaces.sorted(by: Ranked.before).prefix(limit).map(\.candidate),
-                rankedEvents.sorted(by: Ranked.before).prefix(limit).map(\.candidate))
+                rankedEvents.sorted(by: Ranked.before).prefix(limit).map(\.candidate) + projectRows)
     }
 
     /// Message text split into plain runs and "@Name" mentions, for the bubble.
