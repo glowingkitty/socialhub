@@ -946,7 +946,7 @@ STATES.push(
     measure: [".post-share-link", ".post-share-qr", ".post-share-active", ".post-share-active .button", ".post-link-icon"] },
   ...[["event", "crafting", "events"], ["space", "xhain", "spaces"], ["project", "repair-library", "profile"]].map(([kind, id, hash]) => ({
     id: `share-${kind}`, query: { panel: `${kind}:${id}` }, hash, explicit: true, devices: composerDevices,
-    steps: [{ click: 'role=button[name="Share"]', waitFor: ".share-modal" }],
+    steps: [{ click: kind === "project" ? '[data-component=ProjectDetail] >> role=button[name="Share"]' : 'role=button[name="Share"]', waitFor: ".share-modal" }],
     measure: [".share-modal", ".post-share-publish", ".post-share-recipients"],
   })),
   { id: "fullscreen-share", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "portrait" },
