@@ -110,7 +110,6 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(row)
         XCTAssertLessThan(play.frame.minY - row.frame.maxY, 24, "the clip follows the row inside the card")
         XCTAssertGreaterThanOrEqual(play.frame.minX, row.frame.minX)
-        snapshot(app, "\(device)-light-post-audio-latest-card")
     }
 
     func testOutsideTapCollapsesComposerAndKeepsDraft() {
