@@ -734,7 +734,7 @@ public final class LiveSession {
                 for row in rows {
                     guard let request = requestView(row) else { continue }
                     var banner = row["direction"].string == "incoming"
-                        ? InAppBanner(id: "accepted-\(request.id)", kind: .accepted, title: L10n.Misc.connectedWithYou(name: request.name),
+                        ? InAppBanner(id: "accepted-\(request.id)", kind: .accepted, title: L10n.Requests.bannerConnected(name: request.name),
                                       body: L10n.Notifications.bannerAcceptedBody, avatar: request.avatar,
                                       target: .person(request.personId), personId: request.personId)
                         : .accepted(id: request.id, name: request.name, personId: request.personId, avatar: request.avatar)
