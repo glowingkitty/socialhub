@@ -536,8 +536,9 @@ struct ChatCallButton: View {
     var body: some View {
         if let calls = model.calls, let call = calls.minimizedCall, call.chatId == conversation.id {
             CallHeaderControl(call: call, calls: calls)
-        } else if let reason = CallMet.lockedReason(conversation) {
-            // Not met yet (owner, 6 Dec 2026; web `ChatCallButton` `lockedReason`).
+        } else if conversation.group == nil, let reason = CallMet.lockedReason(conversation) {
+            // Not met yet (owner, 6 Dec 2026; web `ChatCallButton` `lockedReason`). Group chats are
+            // never locked: every member may call the group (docs/specs/calls.md "Group calls").
             LockedChatCallButton(name: conversation.title, reason: reason)
         } else {
             // One button (owner, 5 Dec 2026, like Telegram; web `ChatCallButton`): a tap starts a

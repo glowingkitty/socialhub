@@ -144,7 +144,7 @@ test('three browsers: a relayed mesh voice call, frames encrypted per sender, sa
         expect(new Set(local)).toEqual(new Set(['relay']));
       }
     }
-    await expect(screen(a).getByText('Relayed · your IP address is hidden')).toBeVisible(LONG);
+    await expect(screen(a).getByText(/Relayed for people you haven’t met · your IP address is hidden from them/)).toBeVisible(LONG);
 
     // Everyone sees the same four.
     const codes: string[] = [];

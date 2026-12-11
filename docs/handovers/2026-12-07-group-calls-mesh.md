@@ -5,7 +5,7 @@ rebased on `origin/main` of 7 Dec, **not merged or pushed to main**.
 
 ## Done
 - Server and core (seats 3 video / 6 total, join/leave/heartbeat, addressed sealed signals, group
-  pushes, PQ flag from the group's suite), migration `0062_group_calls.sql`.
+  pushes, PQ flag from the group's suite), migration `0065_group_calls.sql`.
 - Web: mesh engine `frontend/src/lib/calls/group.ts`, adaptive levels, demo, grid, incoming sheet,
   Join button, push texts, tests (unit, flows, real backend).
 - Apple: kit `GroupCalls.swift` + `GroupCallsTests`, app `WebRTCGroupMedia.swift`,
