@@ -102,6 +102,11 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.cf-transcript[data-component="ChatFiles"] mark {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: inherit;
+  border-radius: 0.2em;
+}
 .cf-transcript[data-open][data-component="ChatFiles"] > p {
   display: block;
   line-clamp: none;

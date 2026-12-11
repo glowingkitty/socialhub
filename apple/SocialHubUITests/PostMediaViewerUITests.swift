@@ -102,6 +102,16 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         XCTAssertTrue(viewer.waitForNonExistence(timeout: 5))
     }
 
+    func testVideoOffersOnDeviceSubtitles() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["SOCIALHUB_MEDIA"] == "none")
+        let app = launch(section: "posts", media: "full")
+        openMedia(video, in: app)
+        let subtitles = app.buttons["post-subtitle-toggle"]
+        waitFor(subtitles)
+        XCTAssertEqual(subtitles.label, "Show subtitles")
+        snapshot(app, "\(device)-light-post-spoken-subtitles")
+    }
+
     func testVideoAutoplaysAndScrubs() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["SOCIALHUB_MEDIA"] == "none")
         let app = launch(section: "posts", media: "full")

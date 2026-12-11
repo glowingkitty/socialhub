@@ -16,14 +16,24 @@ final class NetworkCounter: URLProtocol, @unchecked Sendable {
 
 struct MockSpeech: SpeechModel {
     var text = "  Bring the drill on Friday, please.  "
-    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+    func transcribe(audio: URL) async throws -> SpeechResult {
         // An on-device model reads the file and nothing else.
         _ = try Data(contentsOf: audio)
-        return (text, "en")
+        return SpeechResult(text: text, language: "en")
     }
 }
 
 final class ChatFilesLogicTests: XCTestCase {
+    func testSpokenWordRangesPreserveSpacingAndRejectDifferentText() {
+        let words = [
+            SpokenWord(text: "First", start: 0, end: 1),
+            SpokenWord(text: " second.", start: 2, end: 3),
+        ]
+        let text = "First\nsecond."
+        XCTAssertEqual(SpokenWord.alignedRanges(in: text, words: words)?.map { String(text[$0]) }, ["First", "second."])
+        XCTAssertNil(SpokenWord.alignedRanges(in: "Wrong second.", words: words))
+    }
+
     func testLimitsNamesRisksAndIcons() throws {
         XCTAssertEqual(ChatFilesLogic.format(18), "18 B")
         XCTAssertEqual(ChatFilesLogic.format(4_404_019), "4.2 MB")
