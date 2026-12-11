@@ -124,3 +124,10 @@ It is cumulative in execution order (English/German speech excerpts first,
 then the two STT cases) and is not an iPhone memory measurement.
 
 `E2B shell passed 7a3cc3421c8e 2m03s`
+
+A second E2B run changed the output cap from 150 to 256 tokens. For the
+1,100-word cases, English took 8.86 s and German took 18.41 s. The
+maximum cumulative process peak was 4.43 GiB. The German answers finished
+but still blended speakers' positions, and the English answer still attributed
+the government's work to Energy UK. A larger output budget did not resolve the
+fidelity issue. `E2B shell passed 39332760411a 2m26s`.
