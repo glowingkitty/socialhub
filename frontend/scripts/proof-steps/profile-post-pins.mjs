@@ -10,6 +10,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await expect(pinned.locator(post)).toBeVisible();
   await expect(post).toHaveCount(1);
   caption("The selected post moves to the top of the profile.");
-  await pinned.scrollIntoViewIfNeeded();
+  await pinned.evaluate((section) => section.scrollIntoView({ block: "center" }));
+  await expect(page.getByText("Pinned to your profile.", { exact: true })).toBeHidden();
   await checkpoint("pinned");
 }

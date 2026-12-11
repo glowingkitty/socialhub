@@ -19,7 +19,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await openReport();
   await expect(reportedAt).toHaveAttribute("datetime", timestamp);
   await expect(sheet.locator(".report-sheet-category")).toHaveCount(0);
-  await expect(sheet.getByRole("button", { name: "Hide this post" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Hide this post" })).toBeInViewport({ ratio: 1 });
   caption("Reopening the report shows the original result, with options to hide or block.");
   await checkpoint("receipt");
 }
