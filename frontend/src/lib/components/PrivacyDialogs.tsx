@@ -7,6 +7,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Modal from "#lib/Modal";
 import type { DeleteOptions, PrivacyBackend } from "#lib/backend/types";
+import { setDemoPersistenceEnabled } from "#lib/demo";
 import { buildExport, type ExportProgress } from "#lib/privacy/export";
 import { wipeDevice } from "#lib/privacy/device-data";
 import { t, tRich } from "#lib/i18n";
@@ -108,6 +109,7 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
   async function finish(reauth: Parameters<PrivacyBackend["deleteAccount"]>[0]) {
     setError("");
     setStep("working");
+    if (!backend) setDemoPersistenceEnabled(false);
     try {
       // Real build: deletes the server identity (if any) and stops the core; demo: nothing to do.
       if (backend) await backend.deleteAccount(reauth);
@@ -115,6 +117,7 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
       setStep("done");
       onDeleted?.();
     } catch (failure) {
+      if (!backend) setDemoPersistenceEnabled(true);
       setError(friendly(failure));
       setStep(account ? "verify" : "explain");
     }

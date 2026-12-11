@@ -143,6 +143,12 @@ test('a guest deletes everything this device stored', async ({ page, context }, 
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   const done = page.getByRole('dialog', { name: 'Account deleted' });
   await expect(done.getByRole('heading', { name: 'Your data was deleted' })).toBeVisible();
+  // A callback queued by the old page cannot persist the erased guest's data.
+  await page.evaluate(async () => {
+    const url = '/src/lib/demo.ts';
+    const store = (await import(/* @vite-ignore */ url)) as { saveDemo: () => void };
+    store.saveDemo();
+  });
   const left = await page.evaluate(async () => ({
     keys: Object.keys(localStorage).filter((k) => k.startsWith('socialhub')),
     session: Object.keys(sessionStorage).filter((k) => k.startsWith('socialhub')),

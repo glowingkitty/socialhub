@@ -130,10 +130,16 @@ function upgradeInterests(state: { people: Person[]; me: Person; events: EventIt
   return changed;
 }
 
+// Keep pending fixture callbacks from writing old guest data during deletion and restart.
+let demoPersistenceEnabled = true;
+export function setDemoPersistenceEnabled(enabled: boolean) {
+  demoPersistenceEnabled = enabled;
+}
+
 export function saveDemo() {
   // The real test build keeps account data only in the core's encrypted journal; the fixture
   // parts it still shows are not persisted (nothing plaintext in localStorage).
-  if (!browser || REAL_BACKEND) return;
+  if (!browser || REAL_BACKEND || !demoPersistenceEnabled) return;
   // Keep edited examples in the saved collection immediately, including after a
   // population reduction. Unedited generated profiles remain outside persistence.
   const changed = changedPopulationPeople(demo.people);
