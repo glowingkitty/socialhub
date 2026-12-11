@@ -17,7 +17,8 @@
 }
 .crosspost-channel input { width: 20px; height: 20px; accent-color: var(--accent); }
 .crosspost-name { display: grid; min-width: 0; }
-.crosspost-name, .crosspost-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crosspost-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crosspost-name small { white-space: normal; overflow-wrap: anywhere; }
 .crosspost-problems { list-style: none; margin-block: 0 6px; margin-inline: 30px 0; padding: 0; display: grid; gap: 2px; font-size: .8rem; line-height: 1.4; }
 .crosspost-problems li[data-level=block] { color: #a52a2a; }
 .crosspost-problems li[data-level=warn] { color: #8a5a00; }
