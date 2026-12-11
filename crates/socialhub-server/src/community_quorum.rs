@@ -26,6 +26,7 @@ pub enum Outcome {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ReviewRound {
+    sender: String,
     moderators_only: bool,
     moderators: BTreeSet<String>,
     // The first two review release. A third reviewer confirms enforcement only after
@@ -41,22 +42,38 @@ impl ReviewRound {
         online_native_accounts: impl IntoIterator<Item = String>,
         moderator_accounts: &BTreeSet<String>,
     ) -> Self {
+        let mut round = Self {
+            sender: sender.to_owned(),
+            moderators_only,
+            moderators: BTreeSet::new(),
+            members: Vec::new(),
+            votes: BTreeMap::new(),
+        };
+        round.add_online_reviewers(online_native_accounts, moderator_accounts);
+        round
+    }
+
+    /// Fill vacant seats without replacing a selected account when it goes offline. The caller
+    /// uses the case's snapshotted policy and rejects votes from revoked or departed accounts.
+    pub fn add_online_reviewers(
+        &mut self,
+        online_native_accounts: impl IntoIterator<Item = String>,
+        moderator_accounts: &BTreeSet<String>,
+    ) {
         let online: BTreeSet<_> = online_native_accounts
             .into_iter()
-            .filter(|id| id != sender)
+            .filter(|id| id != &self.sender)
             .collect();
-        let moderators = online.intersection(moderator_accounts).cloned().collect();
-        let mut members = Vec::new();
-        if !moderators_only {
-            members.extend(online);
-            members.shuffle(&mut OsRng);
-            members.truncate(3);
-        }
-        Self {
-            moderators_only,
-            moderators,
-            members,
-            votes: BTreeMap::new(),
+        self.moderators
+            .extend(online.intersection(moderator_accounts).cloned());
+        if !self.moderators_only && self.members.len() < 3 {
+            let mut candidates: Vec<_> = online
+                .into_iter()
+                .filter(|id| !self.members.contains(id))
+                .collect();
+            candidates.shuffle(&mut OsRng);
+            self.members
+                .extend(candidates.into_iter().take(3 - self.members.len()));
         }
     }
 
@@ -109,7 +126,7 @@ impl ReviewRound {
             return Outcome::Clean;
         }
         let disagreement = self.selections().any(|v| v == Some(Verdict::Clean)) && member_flags > 0;
-        if expired || disagreement || member_flags == 2 && self.members.len() == 2 {
+        if expired || disagreement {
             return Outcome::AdminReview;
         }
         if member_flags == 2
@@ -130,6 +147,7 @@ mod tests {
 
     fn default_round() -> ReviewRound {
         ReviewRound {
+            sender: "sender".into(),
             moderators_only: false,
             moderators: BTreeSet::from(["mod".into()]),
             members: ["a", "b", "c"].map(str::to_owned).to_vec(),
@@ -153,6 +171,21 @@ mod tests {
             .all(|id| ["a", "b", "c", "d", "mod"].contains(&id.as_str())));
         assert!(!round.may_vote("sender"));
         assert!(round.may_vote("mod"));
+    }
+
+    #[test]
+    fn vacant_seats_fill_when_native_members_return_without_resampling_existing_accounts() {
+        let moderators = BTreeSet::new();
+        let mut round =
+            ReviewRound::select("sender", false, ["a", "a"].map(str::to_owned), &moderators);
+        assert!(round.vote("a", Verdict::Flag));
+        round.add_online_reviewers(["b", "sender"].map(str::to_owned), &moderators);
+        assert!(round.vote("b", Verdict::Flag));
+        assert_eq!(round.outcome(false), Outcome::Held);
+        round.add_online_reviewers(["c", "a"].map(str::to_owned), &moderators);
+        assert_eq!(round.members, ["a", "b", "c"]);
+        assert!(round.vote("c", Verdict::Flag));
+        assert_eq!(round.outcome(false), Outcome::Ban);
     }
 
     #[test]
