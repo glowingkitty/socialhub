@@ -17,7 +17,8 @@ import { avatarSrc } from "#lib/media";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { locationText } from "#lib/post-location";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
-import { postMedia } from "#lib/demo-post-store";
+import PostAudioPlayer from "./PostAudioPlayer";
+import { postAudio, postMedia } from "#lib/demo-post-store";
 import "./SectionList.css";
 import "./LatestOwnPost.css";
 import { t } from "#lib/i18n";
@@ -41,11 +42,12 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed }: { post: Post
   const author = personById(post.authorId);
   const media = hasPostMedia(post);
   const first = postMedia(post)[0];
+  const clip = postAudio(post.id);
   const video = first?.kind === "video" || !!post.video;
   const time = created === undefined ? post.time : formatPostTime(created, now);
   const meta = [time, post.location ? locationText(post.location) : ""].filter(Boolean).join(" · ");
   const visibleText = postGatherings(post.text).text;
-  const text = visibleText.trim() || (video ? t("posts.latestVideo") : media ? t("posts.latestPhoto") : "");
+  const text = visibleText.trim() || (video ? t("posts.latestVideo") : media ? t("posts.latestPhoto") : clip ? t("composer.postAudio") : "");
   return (
     <section className="latest-own-post" aria-labelledby={id} data-latest-own="list" data-component="LatestOwnPost">
       <Heading id={id} />
@@ -73,6 +75,7 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed }: { post: Post
           ) : null}
         </button>
       </div>}
+      {!collapsed && clip && <PostAudioPlayer clip={clip} allowAutoplay />}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { postAudio } from "#lib/demo-post-store";
 import { postGatherings } from "#lib/post-gatherings";
 import { postCreatedAt } from "#lib/post-time";
 import { reducedMotion } from "#lib/motion";
@@ -360,7 +361,7 @@ export default function PostsOverview({
           </div>
         ) : undefined}
         onAuthor={onAuthor}
-        onOpen={() => hasPostMedia(pinned) ? setMediaId(pinned.id) : setOpenText(pinned.id)} /> : null}
+        onOpen={() => hasPostMedia(pinned) && !postAudio(pinned.id) ? setMediaId(pinned.id) : setOpenText(pinned.id)} /> : null}
       {grid ? <LatestOwnGrid posts={ownMedia} dummy={dummy} onOpen={(item) => setMediaId(item.id)} /> : null}
       {notice}
       {aiHidden > 0 ? (

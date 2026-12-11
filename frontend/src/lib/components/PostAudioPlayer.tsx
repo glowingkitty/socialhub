@@ -32,7 +32,7 @@ interface Props {
   clip: PostAudioView;
   allowAutoplay?: boolean;
   covered?: boolean;
-  onPlaying: (playing: boolean) => void;
+  onPlaying?: (playing: boolean) => void;
 }
 
 export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlaying }: Props) {
@@ -116,10 +116,10 @@ export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlayin
       </button>
       <span>{t("composer.postAudio")} · {mediaDuration(playing ? time : clip.duration)}</span>
     </div>
-    <audio ref={player} preload="none" onPlaying={() => { setPlaying(true); onPlaying(true); }}
-      onPause={() => { setPlaying(false); onPlaying(false); }}
+    <audio ref={player} preload="none" onPlaying={() => { setPlaying(true); onPlaying?.(true); }}
+      onPause={() => { setPlaying(false); onPlaying?.(false); }}
       onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
-      onEnded={() => { setPlaying(false); onPlaying(false); if (current === player.current) current = undefined; }} />
+      onEnded={() => { setPlaying(false); onPlaying?.(false); if (current === player.current) current = undefined; }} />
     {clip.transcript.text && <Transcript text={clip.transcript.text} lang={clip.transcript.lang}
       timings={clip.transcript.words} time={playing ? time : undefined} />}
     {error && <p role="status">{t("composer.audioPlaybackError")}</p>}
