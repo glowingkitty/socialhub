@@ -12,6 +12,6 @@ export default async function steps(page, { caption, checkpoint }) {
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog.getByRole("alert")).toHaveText(message);
     caption(message);
-    await checkpoint(variant);
+    await checkpoint(variant.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()));
   }
 }
