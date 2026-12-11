@@ -24,7 +24,7 @@ Questions and requests: [contact@openmates.org](mailto:contact@openmates.org). A
 - Only what you publish for everyone is readable on our side: public posts, public events and projects, places, your public profile, and your username.
 - We keep as little as possible, and delete it as soon as we no longer need it.
 - In the settings menu you can download all your data ("Export my data") and delete everything ("Delete account"), as a guest or with an account.
-- Profile verification is optional. The face check happens only on your phone or computer; no video, photo or face data is saved or sent to us.
+- Your device checks private profile photos before encrypting them. Up to five people you met by QR can privately confirm that the picture looks like you.
 
 ## What stays on your phone or computer
 
@@ -117,7 +117,7 @@ What it doesn't cover yet:
 ## Keeping SocialHub safe
 
 - **Checking public content.** Before a public post, event, project or profile picture is shown, and after every edit of an event or project, it is checked automatically against our [Community Guidelines](/legal/guidelines): its text and pictures, and for videos a few still frames. We also check whether public pictures look AI-generated and show a label where appropriate. If a check can't run, a person reviews the post instead. If an edit isn't allowed, the previous version stays.
-- **Group names and photos** are checked once before your device encrypts them, like a profile picture: the name's text against the guidelines, the photo against the guidelines and for nudity. We keep only the result (and for a photo, its fingerprint), never the name or the photo.
+- **Group names and photos** are checked once before your device encrypts them: the name's text against the guidelines, the photo against the guidelines and for nudity. We keep only the result (and for a photo, its fingerprint), never the name or the photo.
 - **We never scan** your chats, your contacts or posts, events and projects for people you have met. They can only be reported.
 - **Reports.** If you report something, we keep your report, the reason and your note. For an encrypted post, your device shares the key of that one post with us, so we can read exactly that post and nothing else. The person you report is not told who reported them. Reports about intimate images, threats to share them, fake or AI images of you, impersonation and child safety go to a person first.
 - **Removal requests.** Anyone, with or without an account, can ask us to remove content with the form at /removal-request (also in Settings). We keep what you write in it and your email address, which we use only to confirm that we received your request and to tell you our decision.
@@ -160,7 +160,7 @@ We can ask up to the first five people you met by QR whether the private photo l
 - **Our record of moderation decisions** (who decided, what, why, when): at least one year, and as long as the account it is about is suspended.
 - **Signed-in devices:** 30 days after a device was signed out, or 90 days after it was last used. **Security events:** 90 days.
 - **Profile picture checks:** one day, unless the picture is in use.
-- **Profile verification:** the signed result until you change or remove the verified photo, remove the verification or delete your account; it is not shown after 12 months. No video, images or face data are ever kept.
+- **Private profile photo confirmation:** we store the question and answer with that photo’s check record. We remove them when we clean up the check after the photo is replaced or removed, or when either account is deleted.
 - **Connection requests:** a declined request is deleted at once; an unanswered one after 30 days.
 - **Guest identities:** 3 months after the device last connected.
 - **Your account and what you published:** until you delete it.
@@ -227,7 +227,6 @@ When a helper is outside the EU, we rely on the EU's approved safeguards for suc
 - To keep SocialHub safe and working: security limits, checks of public content, reports.
 - Because the law requires it: reporting serious crimes, keeping records of moderation decisions.
 - With your permission: your location, camera, photos and NFC, only when you use them.
-- With your explicit permission: the optional face check for profile verification, on your device only (Art. 9(2)(a) GDPR).
 
 Storing things on your device is limited to what the app needs to work, so we don't ask for cookie consent: there are no cookies and no tracking.
 

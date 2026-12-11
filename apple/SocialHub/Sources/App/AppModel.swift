@@ -230,15 +230,6 @@ final class AppModel: DemoStateHolder {
     var publicEvents: [EventItem] = []
     var liveSpaces: [SpaceItem] = []
     var publicPreviewFailed = false
-    /// Profile verification (Features/Verification): the flow is open, the recommendation card was
-    /// hidden on this device, and the demo's own status (live accounts: `guest.live?.verification`).
-    var verificationOpen = false
-    var verifyCardHidden = UserDefaults.standard.bool(forKey: VerifyCard.hiddenKey)
-    var demoVerification: VerificationStatus?
-    /// The badge was just removed because a new private picture couldn't be confirmed (web
-    /// `verification.replaced`); a restore is running (web `verification.restoring`).
-    var verificationPictureReplaced = false
-    var restoringPreviousPicture = false
     var connectionScan: ConnectionQR.Code?
     var contactMedia: ContactMediaSelection?
     var visibleProfileMedia: VisibleProfileMedia?

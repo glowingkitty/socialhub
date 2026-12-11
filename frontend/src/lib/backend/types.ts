@@ -649,8 +649,6 @@ export interface Backend {
   history?: HistoryBackend;
   /** The app-lock PIN check value (real build: the core's Argon2id; demo: WebCrypto). */
   appLockPin?: AppLockPinBackend;
-  /** Optional profile verification: the check runs on this device; only the signed result is sent. */
-  verification?: VerificationBackend;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
   savedWhere: string;
   deletedWhere: string;
@@ -840,31 +838,7 @@ export interface AppLockPinBackend {
 }
 
 export type PictureVerification = "kept" | "moved" | "removed" | "none";
-/** The own profile verification (docs/specs/profile-verification.md). Times in ms. */
-export interface VerificationStatus {
-  state: "verified" | "expired" | "none";
-  verifiedAt?: number;
-  expiresAt?: number;
-  /**
-   * A verified private picture that was replaced and couldn't be confirmed as the same person:
-   * kept until `until` (30 days) for "Restore previous picture"; `verified`: its badge comes back.
-   */
-  previous?: { until: number; verified: boolean } | null;
-}
-export interface VerificationBackend {
-  /** `live`: the face match runs against the real private photo. `demo`: liveness only, browser-local. */
-  mode: "live" | "demo";
-  /** Whether this identity can verify now (`no_private_photo`, `account_required`) or `null` if it can. */
-  blocker(): "no_private_photo" | "account_required" | null;
-  status(): Promise<VerificationStatus>;
-  /** The private photo to compare with (large variant) and the SHA-256 the server checked. */
-  privatePhoto(): Promise<{ blob: Blob; sha256: string } | null>;
-  /** Send the signed result of a passed check (no images, no face data). */
-  submit(result: { imageSha256: string; challenges: number }): Promise<VerificationStatus>;
-  remove(): Promise<void>;
-  /** Bring back the previous private picture (and its badge, if it had one that still counts). */
-  restorePrevious?(): Promise<VerificationStatus>;
-}
+
 
 /** Profile links (docs/specs/profile-links.md). */
 export interface ProfileLinksBackend {
