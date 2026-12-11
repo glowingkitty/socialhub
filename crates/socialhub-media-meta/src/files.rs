@@ -774,7 +774,8 @@ pub fn public_document_mime(name: &str, bytes: &[u8]) -> Option<&'static str> {
             || name.contains("vbaproject")
             || name.contains("/activex/")
             || name.contains("/embeddings/")
-            || name.ends_with(".bin")
+            || name.contains("/macrosheets/")
+            || name.contains("/dialogsheets/")
             || name.ends_with(".exe")
             || name.ends_with(".dll")
         {
@@ -813,6 +814,7 @@ pub fn public_document_mime(name: &str, bytes: &[u8]) -> Option<&'static str> {
         || types.contains("macroenabled")
         || types.contains("vbaproject")
         || types.contains("activex")
+        || types.contains("macrosheet")
         || !types.contains(&format!(
             "application/vnd.openxmlformats-officedocument.{content_type}+xml"
         ))

@@ -240,7 +240,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
   }
 });
 
-test('public PDF posts expose a preview image and an explicit file download', async ({ page, request }, info) => {
+test('public PDF and Office posts expose preview images and explicit file downloads', async ({ page, request }, info) => {
   const alice = account('publicdocuments');
   await signUp(page, alice);
   const cli = cliDevice();
@@ -256,8 +256,8 @@ test('public PDF posts expose a preview image and an explicit file download', as
     ...documentFiles[1], name: 'Blocked.docm',
   });
   await expect(composer.getByRole('alert')).toContainText('macro-free Office');
-  await composer.locator('input[type=file][multiple]').setInputFiles(documentFiles[0]);
-  await expect(composer.getByAltText('Photo preview')).toBeVisible();
+  await composer.locator('input[type=file][multiple]').setInputFiles(documentFiles);
+  await expect(composer.getByAltText('Photo preview')).toHaveCount(3);
   const published = page.waitForResponse((response) => response.url() === API_URL + '/posts' && response.request().method() === 'POST');
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   const response = await published;
@@ -265,13 +265,20 @@ test('public PDF posts expose a preview image and an explicit file download', as
   expect(response.ok()).toBe(true);
   expect(sent.payload.media[0].mime).toBe('image/jpeg');
   expect(sent.payload.media[0].document.filename).toBe('Workshop plan.pdf');
-  const publicMedia = (part: string) => request.get(`${API_URL}/public/posts/${sent.header.post_id}/media/0/${part}`);
+  expect(sent.payload.media.map((item: { document: { filename: string } }) => item.document.filename)).toEqual(documentFiles.map((file) => file.name));
+  const publicMedia = (part: string, index = 0) => request.get(`${API_URL}/public/posts/${sent.header.post_id}/media/${index}/${part}`);
   await expect.poll(async () => (await publicMedia('full')).status()).toBe(200);
   expect((await publicMedia('full')).headers()['content-type']).toBe('image/jpeg');
   const original = await publicMedia('document');
   expect(original.headers()['content-disposition']).toMatch(/^attachment;/);
   expect(original.headers()['content-type']).toBe('application/octet-stream');
   expect((await original.body()).subarray(0, 5).toString()).toBe('%PDF-');
+  for (const index of [1, 2]) {
+    expect((await publicMedia('full', index)).headers()['content-type']).toBe('image/jpeg');
+    const office = await publicMedia('document', index);
+    expect(office.headers()['content-disposition']).toMatch(/^attachment;/);
+    expect((await office.body()).subarray(0, 2).toString()).toBe('PK');
+  }
   const viewer = await openLatestOwnPost(page);
   await expect(viewer.getByRole('button', { name: 'Download document' })).toBeVisible();
   if (process.env.SOCIALHUB_EXPORT_PROOF === '1') await page.screenshot({ path: info.outputPath('public-pdf-preview.png') });
