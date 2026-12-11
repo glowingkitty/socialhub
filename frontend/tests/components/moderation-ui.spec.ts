@@ -85,6 +85,20 @@ test('edit dialog: a blocked public edit shows the statement and keeps the dialo
   await expect(page.getByText('Waiting for review. Your post shows the previous version')).toBeVisible();
 });
 
+test('edit dialog explains edit cutoffs and changes in meaning', async ({ page }) => {
+  for (const [variant, message] of [
+    ['expired', 'Posts can only be edited for 12 hours.'],
+    ['engagementLocked', 'Editing closes after 5 likes or 3 comments.'],
+    ['meaningChanged', 'Public edits must keep the original meaning.'],
+  ]) {
+    await preview(page, 'PostEditDialog', variant);
+    const dialog = page.getByRole('dialog', { name: 'Edit post' });
+    await dialog.getByRole('textbox', { name: 'Post text' }).fill('Meet for tea on Sunday.');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(message);
+  }
+});
+
 test('post card: edited mark with the edit time, and the paid partnership label', async ({ page }) => {
   await preview(page, 'PostCard', 'editedPaid');
   const card = page.locator('article.post-card');

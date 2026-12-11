@@ -978,6 +978,13 @@ STATES.push(
     measure: editDialogMeasure },
   { id: "post-edit-dialog-blocked", path: "/dev/preview/PostEditDialog", query: { chrome: "0", variant: "blocked" },
     devices: guestSocialDevices, explicit: true, measure: [...editDialogMeasure, ".post-edit-blocked", ...statementMeasure] },
+  ...["expired", "engagementLocked", "meaningChanged"].map((variant) => ({
+    id: `post-edit-dialog-${variant}`, path: "/dev/preview/PostEditDialog", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true, steps: [
+      { fill: 'role=textbox[name="Post text"]', value: "Meet for tea on Sunday." },
+      { click: 'role=button[name="Save"]', waitFor: ".report-error" },
+    ], measure: [...editDialogMeasure, ".report-error"],
+  })),
   { id: "post-card-edited-paid", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "editedPaid" }, devices: guestSocialDevices,
     explicit: true, measure: [".post-card .author", ".post-edited", ".post-paid-label", ".post-options"] },
   { id: "post-card-own-removed", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "ownRemoved" }, devices: guestSocialDevices,

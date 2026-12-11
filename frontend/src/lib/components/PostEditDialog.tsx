@@ -69,7 +69,10 @@ export default function PostEditDialog({ post, onSave, onAppeal, onClose, outcom
       else setOutcome(result);
     } catch (failure) {
       const message = String((failure as Error)?.message ?? failure);
-      setError(/moderation_unavailable|503/.test(message) ? "Your edit couldn’t be checked right now. Nothing changed. Try again later."
+      setError(/post_edit_window_expired/.test(message) ? "Posts can only be edited for 12 hours."
+        : /post_edit_engagement_locked/.test(message) ? "Editing closes after 5 likes or 3 comments."
+        : /post_edit_changes_meaning/.test(message) ? "Public edits must keep the original meaning."
+        : /moderation_unavailable|post_edit_meaning_unavailable|503/.test(message) ? "Your edit couldn’t be checked right now. Nothing changed. Try again later."
         : /rate_limited|429/.test(message) ? "You’re editing a lot right now. Try again in a few minutes."
         : /account_suspended/.test(message) ? "Your account is suspended, so you can’t edit posts right now."
         : "Couldn’t save your edit. Try again.");
