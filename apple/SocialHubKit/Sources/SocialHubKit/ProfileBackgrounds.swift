@@ -94,7 +94,7 @@ public enum BackgroundShape: String, CaseIterable, Sendable {
     case header, card
 
     /// The crop editor's frame captions (web `LABEL`).
-    public var label: String { self == .header ? "Profile header" : "People card" }
+    public var label: String { self == .header ? L10n.Profile.shapeHeader : L10n.Profile.shapeCard }
 }
 
 /// The visible areas of a background in both shapes it appears in.
@@ -298,70 +298,70 @@ extension ProfileImageRejection {
     /// The background picker's sentence (web `BACKGROUND_REJECTION_TEXT`; no face is needed).
     public var backgroundText: String {
         switch self {
-        case .noFace, .aiGenerated, .notAllowed: "This picture can’t be used."
-        case .accountRequired: "Create an account to add a background."
+        case .noFace, .aiGenerated, .notAllowed: L10n.Profile.rejectNotAllowed
+        case .accountRequired: L10n.Profile.rejectAccountRequiredBackground
         default: text
         }
     }
 }
 
 public enum ProfileBackgroundCopy {
-    public static func title(_ kind: BackgroundKind) -> String { kind == .private ? "Private background" : "Public background" }
+    public static func title(_ kind: BackgroundKind) -> String { kind == .private ? L10n.Profile.backgroundTitlePrivate : L10n.Profile.backgroundTitlePublic }
     public static func audience(_ kind: BackgroundKind) -> String {
-        kind == .private ? "Private · seen by people you’ve met" : "Public · seen by everyone"
+        kind == .private ? L10n.Profile.audiencePrivate : L10n.Profile.audiencePublic
     }
     public static func note(_ kind: BackgroundKind) -> String {
-        kind == .private ? "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it."
-            : "Checked once when you upload it. Anyone can see it."
+        kind == .private ? L10n.Profile.photoNotePrivate
+            : L10n.Profile.photoNotePublic
     }
-    public static func alt(_ kind: BackgroundKind) -> String { kind == .private ? "Your private background" : "Your public background" }
+    public static func alt(_ kind: BackgroundKind) -> String { kind == .private ? L10n.Profile.backgroundAltPrivate : L10n.Profile.backgroundAltPublic }
     public static func chooseAccessibility(_ kind: BackgroundKind) -> String { "Choose a \(kind.rawValue) background" }
     public static func repositionAccessibility(_ kind: BackgroundKind) -> String { "Reposition \(title(kind).lowercased())" }
-    public static func removeAccessibility(_ kind: BackgroundKind) -> String { "Remove \(title(kind).lowercased())" }
+    public static func removeAccessibility(_ kind: BackgroundKind) -> String { kind == .private ? L10n.Profile.a11yRemovePrivateBackground : L10n.Profile.a11yRemovePublicBackground }
 
-    public static let empty = "No background"
-    public static let use = "Use this picture"
-    public static let savePosition = "Save position"
-    public static let cancel = "Cancel"
-    public static let tryAgain = "Try again"
-    public static let reposition = "Reposition"
-    public static let remove = "Remove"
-    public static let zoom = "Zoom"
-    public static let editorHint = "Drag or use the arrow keys to move the picture; plus and minus zoom."
+    public static var empty: String { L10n.Profile.noBackground }
+    public static var use: String { L10n.Profile.useThisPicture }
+    public static var savePosition: String { L10n.Profile.savePosition }
+    public static var cancel: String { L10n.Common.cancel }
+    public static var tryAgain: String { L10n.Profile.tryAgain }
+    public static var reposition: String { L10n.Profile.reposition }
+    public static var remove: String { L10n.Common.remove }
+    public static var zoom: String { L10n.Profile.zoom }
+    public static var editorHint: String { L10n.Profile.cropEditorHint }
     public static func zoomAccessibility(_ shape: BackgroundShape) -> String { "\(shape.label) zoom" }
 
     // Signup step (web AccountGate `SignupBackgroundStep`).
-    public static let stepTitle = "Add a background"
-    public static let stepLead = "A picture behind your profile header and your card in People. No face needed."
-    public static let stepLater = "You can change, reposition or remove them any time."
+    public static var stepTitle: String { L10n.Profile.backgroundStepTitle }
+    public static var stepLead: String { L10n.Profile.backgroundStepLead }
+    public static var stepLater: String { L10n.Profile.backgroundStepLater }
     public static var stepProgress: String {
         let step = SignupSteps.progress(.background)
-        return "Step \(step.index) of \(step.total) · optional"
+        return L10n.Profile.stepProgressOptional(index: step.index, total: step.total)
     }
-    public static func stepNext(any: Bool) -> String { any ? "Continue" : "Skip for now" }
+    public static func stepNext(any: Bool) -> String { any ? L10n.Common.continue : L10n.Profile.skipForNow }
 }
 
 /// The own-profile sheets opened by tapping your picture or background (web ProfileMediaSheet).
 public enum ProfileMediaKind: String, Identifiable, Sendable {
     case picture, background
     public var id: String { rawValue }
-    public var title: String { self == .picture ? "Profile pictures" : "Backgrounds" }
-    public var closeLabel: String { "Close \(title.lowercased())" }
+    public var title: String { self == .picture ? L10n.Profile.mediaPictures : L10n.Profile.mediaBackgrounds }
+    public var closeLabel: String { self == .picture ? L10n.Profile.a11yCloseMediaPictures : L10n.Profile.a11yCloseMediaBackgrounds }
     /// The header's tap targets (web `aria-label` of `.portrait-edit` / `.header-bg-edit`; not "Edit …", which collided with the Edit profile button).
-    public var editLabel: String { self == .picture ? "Change profile pictures" : "Change background" }
+    public var editLabel: String { self == .picture ? L10n.Profile.a11yChangePictures : L10n.Profile.a11yChangeBackground }
 
     /// A profile picture slot's status and choose label (web `PictureSlot`).
     public static func pictureStatus(_ state: ProfileImagePickerState) -> String {
         switch state {
-        case .preparing: "Preparing your photo…"
+        case .preparing: L10n.Profile.preparingPhoto
         case .cropping: ProfileCrop.pictureStatus
-        case .checking: "Checking your photo…"
-        case .done(_, let ai): ai ? "Saved. Labelled “AI generated”." : "Saved."
+        case .checking: L10n.Profile.checkingPhoto
+        case .done(_, let ai): ai ? L10n.Profile.savedAiShort : L10n.Profile.saved
         default: ""
         }
     }
     public static func pictureChooseLabel(_ state: ProfileImagePickerState) -> String {
-        state.isDone ? "Replace" : state.step == "rejected" ? "Choose another" : "Add"
+        state.isDone ? L10n.Profile.replace : state.step == "rejected" ? L10n.Profile.chooseAnother : L10n.Profile.addShort
     }
     public static func pictureRemoveAccessibility(_ kind: ProfileImageKind) -> String { "Remove \(kind.rawValue) photo" }
 }
@@ -426,9 +426,9 @@ public enum BackgroundPickerState: Equatable, Sendable {
 
     public func chooseLabel(compact: Bool) -> String {
         switch self {
-        case .empty, .preparing: compact ? "Add" : "Choose a picture"
-        case .done: compact ? "Replace" : "Change picture"
-        default: "Choose another"
+        case .empty, .preparing: compact ? L10n.Profile.addShort : L10n.Profile.choosePicture
+        case .done: compact ? L10n.Profile.replace : L10n.Profile.changePicture
+        default: L10n.Profile.chooseAnother
         }
     }
 
@@ -439,10 +439,10 @@ public enum BackgroundPickerState: Equatable, Sendable {
 
     public var statusText: String {
         switch self {
-        case .preparing: "Preparing your picture…"
-        case .checking: "Checking your picture…"
+        case .preparing: L10n.Profile.preparingPicture
+        case .checking: L10n.Profile.checkingPicture
         case .cropping: ProfileCrop.backgroundStatus
-        case .done(_, _, _, let ai): ai ? "Saved. It’s labelled “AI generated”." : "Saved."
+        case .done(_, _, _, let ai): ai ? L10n.Profile.savedAiLabelled : L10n.Profile.saved
         default: ""
         }
     }

@@ -131,7 +131,7 @@ public enum ProfileCrop {
         shape == .picture ? "Crop your \(kind.rawValue) photo" : "Crop your \(kind.rawValue) background"
     }
     public static func zoomLabel(_ shape: CropShape, kind: ProfileImageKind) -> String { "\(label(shape, kind: kind)) zoom" }
-    public static let hint = "Only the part inside the frame is used. Drag or use the arrow keys to move the picture; plus and minus zoom."
-    public static let pictureStatus = "Drag and zoom. Only the square is uploaded; the circle is what your picture shows."
-    public static let backgroundStatus = "Drag and zoom to choose your profile header. Only the part in the frame is uploaded; People cards show its middle."
+    public static var hint: String { L10n.Profile.cropHint }
+    public static var pictureStatus: String { L10n.Profile.cropPictureStatus }
+    public static var backgroundStatus: String { L10n.Profile.cropBackgroundStatus }
 }

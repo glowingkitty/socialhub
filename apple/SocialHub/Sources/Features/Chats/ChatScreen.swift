@@ -156,7 +156,7 @@ struct ChatScreen: View {
                                                                     meId: model.state.me.id, here: model.hereCenter)
                                         },
                                         onSendMentions: { text, preview, mentions in send(text, preview: preview, mentions: mentions) },
-                                        attachLockedReason: model.guest.active ? "Create a free account to send photos and files" : nil,
+                                        attachLockedReason: model.guest.active ? L10n.Chats.attachLockedGuest : nil,
                                         onSendFile: model.guest.isLive ? sendFile : nil,
                                         onSendMedia: { text, sources, prepared, files in
                                             Haptics.tap()
@@ -260,7 +260,7 @@ struct ChatScreen: View {
         let texts = messages.filter { $0.details?.expiry == nil && $0.details?.deleted != true && !$0.text.isEmpty }.map(\.text)
         return HStack(spacing: 5) {
             ChatControlButton(title: L10n.Common.cancel) { selection = nil }
-            Text("\(messages.count) selected").font(.lexend(12, .bold)).lineLimit(1)
+            Text(L10n.Chats.selectedCount(count: messages.count)).font(.lexend(12, .bold)).lineLimit(1)
             ChatControlButton(title: L10n.Chats.forward) { controls = .forward(messages.map(\.id)) }
                 .disabled(messages.isEmpty || !messages.allSatisfy(\.mayForward))
             ChatControlButton(title: L10n.Common.copy) {
@@ -489,7 +489,7 @@ struct ChatHeader: View {
                 .padding(.vertical, 7.2)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel(backTitle == "Chats" ? "Back to chats" : "Back to \(backTitle)")
+            .accessibilityLabel(backTitle == "Chats" ? L10n.Chats.a11yBackToChats : L10n.Chats.a11yBackTo(name: backTitle))
             .accessibilityIdentifier("breadcrumb")
 
             Button(action: viewProfile) {
@@ -515,8 +515,8 @@ struct ChatHeader: View {
                         } else if let met, !GroupChats.isGroup(conversation) {
                             // "Met at X-Sign · View profile": the place truncates, "View profile" stays.
                             HStack(spacing: 0) {
-                                Text("Met at \(met)").lineLimit(1).truncationMode(.tail)
-                                Text(" · View profile").lineLimit(1).layoutPriority(1)
+                                Text(L10n.Chats.metAt(place: met)).lineLimit(1).truncationMode(.tail)
+                                Text(" · " + L10n.Chats.viewProfile).lineLimit(1).layoutPriority(1)
                             }
                             .font(.lexend(9.6))
                             .foregroundStyle(theme.ink)
@@ -533,7 +533,7 @@ struct ChatHeader: View {
             // Left-aligned right next to the back link, not floating towards the middle (Marco,
             // 30 Nov 2026; web `.chat-header .partner { margin: 0 }`).
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(headerLine)")
+            .accessibilityLabel(GroupChats.isGroup(conversation) ? L10n.Groups.a11yInfoFor(name: conversation.title) : "\(conversation.title), \(headerLine)")
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
             // Top right (owner, 5 Dec 2026, like Telegram; web ChatsPage): "…" opens the chat
             // info page, then the one call button, rightmost (tap: voice, hold: video).
@@ -624,7 +624,7 @@ struct ChatMessageLog: View {
                 VStack(spacing: 0) {
                     let pq = conversation.postQuantum == true
                     VStack(spacing: 3) {
-                        Text(model.guest.isLive ? EncryptionLabel.sentence(.chat, postQuantum: pq) : "Demo conversation · saved on this device")
+                        Text(model.guest.isLive ? EncryptionLabel.sentence(.chat, postQuantum: pq) : L10n.Chats.demoNote)
                         // A classical chat upgrades by itself (web ChatsPage `.encryption-hint`).
                         if model.guest.isLive, !pq, conversation.request == nil {
                             Text(EncryptionLabel.upgradeHint).frame(maxWidth: 352).opacity(0.85)
@@ -655,7 +655,7 @@ struct ChatMessageLog: View {
                             .accessibilityIdentifier("group-pending")
                     } else if conversation.enrolling == true {
                         // Web ChatsPage `.group-pending` (direct chats).
-                        Text("This device is being added to this chat. It happens by itself when \(conversation.title) or another of your devices opens SocialHub. Until then you can read but not send.")
+                        Text(L10n.Chats.enrolling(name: conversation.title))
                             .font(.lexend(11.2, .medium)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                             .padding(.bottom, 16)
                             .accessibilityIdentifier("chat-enrolling")
@@ -697,7 +697,7 @@ struct ChatMessageLog: View {
                         } else if let system = message.system {
                             // Group events and the clear line: a centred line (web `.system-line`).
                             HStack(spacing: 6) {
-                                Text(GroupChats.systemText(system, authorId: message.authorId, connected: { model.person($0)?.connected == true }) { model.person($0)?.name ?? "Someone" })
+                                Text(GroupChats.systemText(system, authorId: message.authorId, connected: { model.person($0)?.connected == true }) { model.person($0)?.name ?? L10n.Chats.someone })
                                 // "Marco cleared the chat · 17:20" (web `[data-system="cleared"]`).
                                 Text(system.type == .cleared ? "· \(message.time)" : message.time).opacity(0.75)
                             }
@@ -891,7 +891,7 @@ struct ChatMessageLog: View {
                         .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { [MessageBubbleBounds.status(message.id): $0] }
                 } else if phase == nil || phase == .sent, message.id == lastOwnSent {
                     // Delivered and Read from the receipts (ChatReceipts.swift; docs/specs/chat-receipts.md).
-                    MessageStatusLine(state: .sent, label: phase == .sent ? "Sent" : ChatReceiptsLogic.label(conversation, message))
+                    MessageStatusLine(state: .sent, label: phase == .sent ? L10n.Chats.statusSent : ChatReceiptsLogic.label(conversation, message))
                 }
             }
         }
@@ -950,8 +950,8 @@ struct ChatMessageLog: View {
         VStack(spacing: 8) {
             Text(L10n.Chats.welcomeTitle).font(.lexend(22, .bold)).foregroundStyle(theme.ink)
             Text(GroupChats.isGroup(conversation)
-                 ? "This is the beginning of the group \u{201C}\(conversation.title)\u{201D}."
-                 : "This is the beginning of your conversation with \(conversation.title).")
+                 ? L10n.Chats.welcomeGroup(name: conversation.title)
+                 : L10n.Chats.welcomeChat(name: conversation.title))
                 .font(.lexend(12.8)).foregroundStyle(theme.ink)
         }
         .multilineTextAlignment(.center)
@@ -961,7 +961,7 @@ struct ChatMessageLog: View {
 }
 
 func chatSenderName(_ person: Person?) -> String {
-    guard let person else { return "Someone" }
+    guard let person else { return L10n.Chats.someone }
     return person.handle.isEmpty ? person.name : person.handle
 }
 
@@ -996,7 +996,7 @@ struct ChatSenderAvatar: View {
     let id: String
 
     var body: some View {
-        Avatar(path: person?.avatar, size: 32, id: id, name: person?.name ?? "Someone")
+        Avatar(path: person?.avatar, size: 32, id: id, name: person?.name ?? L10n.Chats.someone)
     }
 }
 
@@ -1107,14 +1107,14 @@ struct MessageBubble: View {
             if let transcript = message.callTranscript {
                 GridRow {
                     CallTranscriptView(transcript: transcript, otherName: chat.flatMap { GroupChats.isGroup($0) ? nil : $0.title },
-                                       name: { model.person($0)?.name ?? "Someone" })
+                                       name: { model.person($0)?.name ?? L10n.Chats.someone })
                         .frame(maxWidth: min(300, maxWidth * 0.82), alignment: .leading)
                         .padding(.bottom, 2)
                 }
             }
             if message.details?.deleted == true {
                 GridRow {
-                    Text("🗑 This message was deleted").font(.system(size: 16).italic())
+                    Text("🗑 " + L10n.Chats.thisMessageDeleted).font(.system(size: 16).italic())
                         .foregroundStyle(theme.ink.opacity(0.75))
                         .accessibilityIdentifier("deleted-message")
                 }
@@ -1263,7 +1263,7 @@ struct MessageStatusLine: View {
     let state: State
     var reason: String? = nil
     /// Sent messages: "Sent", "Delivered", "Read by 2 of 4" or "Read".
-    var label = "Sent"
+    var label = L10n.Chats.statusSent
     var retry: () -> Void = {}
 
     var body: some View {

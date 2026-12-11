@@ -264,7 +264,7 @@ struct MessageComposer: View {
         .alert(fileError ?? "", isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button(L10n.Common.ok, role: .cancel) {}
         }
-        .alert("You can send up to \(ChatMediaLogic.maxItems) photos, videos and files at once.", isPresented: $fileTooMany) {
+        .alert(L10n.Chats.tooManyAttachments(max: L10nFormat.number(ChatMediaLogic.maxItems)), isPresented: $fileTooMany) {
             Button(L10n.Common.ok, role: .cancel) {}
         }
         // The recording runs on when the chat closes; the pill shows it elsewhere.
@@ -414,8 +414,8 @@ struct MessageComposer: View {
                 .background(Ellipse().fill(theme.surfaceStrong))
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel(attachLockedReason == nil ? "Attach a local file" : "Attach a file")
-        .accessibilityValue(attachLockedReason == nil ? "" : "Not available")
+        .accessibilityLabel(attachLockedReason == nil ? L10n.Chats.a11yAttachLocalFile : L10n.Chats.a11yAttachFile)
+        .accessibilityValue(attachLockedReason == nil ? "" : L10n.Calls.a11yNotAvailable)
         .accessibilityHint(attachLockedReason ?? "")
         .accessibilityIdentifier("attach-file")
         // A tooltip: about 3 s after a tap, and while a pointer hovers (web `showHint`).
@@ -463,7 +463,7 @@ struct MessageComposer: View {
                     return .handled
                 }
                 .onChange(of: draft) { _, _ in mentionActive = 0 }
-                .accessibilityLabel("Message")
+                .accessibilityLabel(L10n.Chats.a11yMessage)
                 .accessibilityIdentifier("message-field")
             emojiToggle
             if showsCamera { cameraButton }
@@ -556,7 +556,7 @@ struct MessageComposer: View {
                 .foregroundStyle(timer.warn ? Color.hex(0xc0392b) : theme.muted)
                 .accessibilityLabel(L10n.Chats.a11yRecordingTime).accessibilityValue(timer.text)
                 .accessibilityIdentifier("voice-timer")
-            Text("‹ Slide to cancel").font(.lexend(13)).foregroundStyle(theme.muted).lineLimit(1)
+            Text("‹ " + L10n.Chats.slideToCancel).font(.lexend(13)).foregroundStyle(theme.muted).lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .offset(x: max(dx, -VoiceHold.cancelDistance) * 0.6)
                 .opacity(1 - min(1, -dx / VoiceHold.cancelDistance) * 0.8)
@@ -674,7 +674,7 @@ struct MessageComposer: View {
                 Image(systemName: "trash").font(.system(size: 16)).foregroundStyle(theme.ink).frame(width: 34, height: 34)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel(voice == nil ? "Cancel recording" : "Delete recording")
+            .accessibilityLabel(voice == nil ? L10n.Chats.a11yCancelRecording : L10n.Chats.a11yDeleteRecording)
             .accessibilityIdentifier("voice-cancel")
             if let voice {
                 Button(action: togglePreview) {
@@ -682,7 +682,7 @@ struct MessageComposer: View {
                         .frame(width: 32, height: 32).background(Circle().fill(theme.accent))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(previewPlaying ? "Pause recording" : "Play recording")
+                .accessibilityLabel(previewPlaying ? L10n.Chats.a11yPauseRecording : L10n.Chats.a11yPlayRecording)
                 .accessibilityIdentifier("voice-preview-play")
                 bars((voice.waveform ?? []).map { Double($0) / 255 })
                 Text(ChatMediaLogic.clock(voice.duration)).font(.lexend(12)).monospacedDigit().foregroundStyle(theme.muted)
@@ -694,7 +694,7 @@ struct MessageComposer: View {
                 let paused = live.phase == .paused
                 Circle().fill(Color.hex(0xc0392b)).frame(width: 9, height: 9).opacity(paused ? 0.45 : 1).accessibilityHidden(true)
                 if paused {
-                    Text(live.interrupted ? "Paused: microphone interrupted" : "Paused")
+                    Text(live.interrupted ? L10n.Chats.voicePausedInterrupted : L10n.Chats.voicePaused)
                         .font(.lexend(12)).foregroundStyle(theme.muted).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("voice-paused")
@@ -712,7 +712,7 @@ struct MessageComposer: View {
                             .frame(width: 34, height: 34).background(Circle().fill(theme.ink.opacity(0.09)))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(paused ? "Resume recording" : "Pause recording")
+                    .accessibilityLabel(paused ? L10n.Chats.a11yResumeRecording : L10n.Chats.a11yPauseRecording)
                     .accessibilityIdentifier("voice-pause")
                 }
                 Button(action: stopRecording) {
@@ -796,7 +796,7 @@ struct MessageComposer: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(panelOpen ? "Show keyboard" : "Show emoji and stickers")
+        .accessibilityLabel(panelOpen ? L10n.Chats.a11yShowKeyboard : L10n.Chats.a11yShowEmoji)
         .accessibilityIdentifier("emoji-toggle")
     }
 
@@ -843,7 +843,7 @@ struct MessageComposer: View {
     private func attachmentChip(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 6.4) {
             HStack(alignment: .firstTextBaseline, spacing: 6.4) {
-                Text(onSendFile == nil ? "Local attachment: \(name)" : "Attachment: \(name)")
+                Text(onSendFile == nil ? L10n.Chats.localAttachmentFile(file: name) : "Attachment: \(name)")
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -857,7 +857,7 @@ struct MessageComposer: View {
                 .accessibilityLabel(L10n.Chats.a11yRemoveAttachment)
                 .accessibilityIdentifier("remove-attachment")
             }
-            Text(onSendFile == nil ? "File contents stay on your device." : "Encrypted on this device before it is sent.")
+            Text(onSendFile == nil ? L10n.Chats.attachmentLocalNote : "Encrypted on this device before it is sent.")
                 .font(.lexend(9.6))
                 .foregroundStyle(theme.ink)
         }

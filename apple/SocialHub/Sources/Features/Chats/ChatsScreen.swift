@@ -115,7 +115,7 @@ struct ChatsScreen: View {
     // MARK: Headings
 
     private var listHeading: some View {
-        Text("Recent chats from\nthe past week")
+        Text(L10n.Chats.listHeading)
             .font(.lexend(22, .bold, relativeTo: .title2))
             .lineSpacing(0)
             .foregroundStyle(theme.ink)
@@ -127,7 +127,7 @@ struct ChatsScreen: View {
     }
 
     private var olderHeading: some View {
-        Text("Chats from the last month.\nMaybe a good idea to follow up?")
+        Text(L10n.Chats.olderHeading)
             .font(.lexend(large ? 22 : 17.6, .bold, relativeTo: .title3))
             .lineSpacing(large ? 1.5 : 2)
             .foregroundStyle(theme.ink)
@@ -143,7 +143,7 @@ struct ChatsScreen: View {
     private var filteredHint: some View {
         if model.chatFilter.isActive {
             HStack(spacing: 2) {
-                Text("Filtered: \(model.chatFilter.label)")
+                Text(L10n.Chats.filteredHint(filters: model.chatFilter.label))
                     .accessibilityIdentifier("chats-filtered-label")
                 Text(" · ").accessibilityHidden(true)
                 Button(action: clearFilter) {
@@ -229,13 +229,13 @@ struct ChatsScreen: View {
                     Haptics.tap()
                     switchArchive(false)
                 } label: {
-                    Text("‹ Chats").font(.lexend(16, .bold)).foregroundStyle(theme.accent)
+                    Text("‹ " + L10n.Common.chats).font(.lexend(16, .bold)).foregroundStyle(theme.accent)
                         .padding(.horizontal, 14).padding(.vertical, 6)
                         .frame(minHeight: 40)
                         .background(Capsule().fill(theme.surfaceSoft))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("‹ Chats")
+                .accessibilityLabel("‹ " + L10n.Common.chats)
                 .accessibilityIdentifier("archived-back")
                 Text(L10n.Chats.archivedChats).font(.lexend(17.6, .bold)).foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -308,7 +308,7 @@ struct ChatsScreen: View {
             RemindChatDialog(chat: chat, now: now, close: closeDialog, apply: { date in
                 closeDialog()
                 model.setChatReminder(chat.id, at: date)
-            }, invalid: { model.notify("Choose a time in the future.") })
+            }, invalid: { model.notify(L10n.Chats.reminderPast) })
         }
     }
 
@@ -336,12 +336,12 @@ struct ChatsScreen: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            Text(caughtUp ? "You’re all caught up." : "No matching conversations.")
+            Text(caughtUp ? L10n.Chats.emptyCaughtUp : L10n.Chats.emptyNoMatch)
                 .font(.lexend(17.6, .bold))
                 .foregroundStyle(theme.ink)
-            Text(caughtUp && model.chatFilter.unanswered ? "Chats waiting for your reply will appear here."
-                 : caughtUp ? "Your unread chats will appear here."
-                 : model.chatFilter.isActive ? "Clear the filter to see all your chats." : "Try another name, or start a new chat.")
+            Text(caughtUp && model.chatFilter.unanswered ? L10n.Chats.emptyUnansweredBody
+                 : caughtUp ? L10n.Chats.emptyUnreadBody
+                 : model.chatFilter.isActive ? L10n.Chats.emptyFilteredBody : L10n.Chats.emptySearchBody)
                 .font(.lexend(12.8))
                 .foregroundStyle(theme.muted)
         }
@@ -432,7 +432,7 @@ struct ChatListItem: View {
     /// The last message's line; a voice message shows its transcript ("🎤 0:07 · Hey, are we…",
     /// docs/specs/voice-transcription.md "Previews"), else "Voice message · 0:07".
     private var previewText: String {
-        ChatList.preview(conversation, name: { model.person($0)?.name ?? "Someone" },
+        ChatList.preview(conversation, name: { model.person($0)?.name ?? L10n.Chats.someone },
                          transcript: { model.transcript(for: $0, index: $1)?.text })
     }
 
@@ -614,7 +614,7 @@ struct ChatsFilterOptions: View {
     }
 
     private var countLabel: some View {
-        Text("\(count) conversations").font(.lexend(11.2)).foregroundStyle(theme.muted)
+        Text(L10n.Chats.conversationCount(count: count)).font(.lexend(11.2)).foregroundStyle(theme.muted)
             .lineLimit(1).fixedSize()
     }
 
