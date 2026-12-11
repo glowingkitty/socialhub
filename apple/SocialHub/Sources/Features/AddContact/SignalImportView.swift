@@ -276,7 +276,7 @@ struct SignalImportView: View {
                                     image.resizable().scaledToFill().frame(width: 42, height: 42).clipShape(Circle())
                                         .accessibilityHidden(true)
                                 } else {
-                                    Text(ContactBook.initials(contact.name)).font(.lexend(13, .semibold))
+                                    Text(ContactBook.initials(contact.name)).font(.lexend(13, .bold))
                                         .frame(width: 42, height: 42).background(theme.accent.opacity(0.18), in: Circle())
                                         .accessibilityHidden(true)
                                 }

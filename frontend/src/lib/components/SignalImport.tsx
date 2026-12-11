@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { siInstagram } from "simple-icons";
 import { createImportWorker } from "#lib/signal-import/worker";
 import telegramSample from "#lib/signal-import/telegram-sample.json?raw";
 import signalSample from "#lib/signal-import/sample.jsonl?raw";
@@ -168,7 +169,12 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
               <span className="contact-import-chevron" aria-hidden="true">›</span>
             </button>
             <button type="button" aria-label="Profile screenshot" onClick={() => setScreenshot(true)}>
-              <PlatformIcon platform="instagram" />
+              <span className="platform-icon" aria-hidden="true">
+                <svg viewBox="0 0 46 46" width={46} height={46}>
+                  <circle cx="23" cy="23" r="23" fill="#D9D9D9" />
+                  <path transform="translate(11 11)" d={siInstagram.path} fill="#161616" />
+                </svg>
+              </span>
               <span><strong>Profile screenshot</strong><small>Read a profile from Instagram or TikTok</small></span>
               <span className="contact-import-chevron" aria-hidden="true">›</span>
             </button>
