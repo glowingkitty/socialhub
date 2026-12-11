@@ -17,128 +17,128 @@ public struct AudienceOption: Hashable, Sendable {
 }
 
 public enum ItemCopy {
-    public static let eventAudiences: [AudienceOption] = [
-        AudienceOption(audience: .everyone, label: "Everyone", hint: "Public: anyone can find it, also on the map."),
-        AudienceOption(audience: .met, label: "People you’ve met", hint: "End-to-end encrypted: only people you’ve met in person."),
-        AudienceOption(audience: .close, label: "Close friends", hint: "End-to-end encrypted: only your close friends."),
-        AudienceOption(audience: .invited, label: "Only people I invite", hint: "End-to-end encrypted: only the people you pick."),
-    ]
-    public static let projectAudiences = eventAudiences.filter { $0.audience != .invited }
+    public static var eventAudiences: [AudienceOption] { [
+        AudienceOption(audience: .everyone, label: L10n.Events.audienceEveryone, hint: L10n.Events.audiencePublicHint),
+        AudienceOption(audience: .met, label: L10n.Events.audienceMet, hint: L10n.Events.audienceMetHint),
+        AudienceOption(audience: .close, label: L10n.Events.audienceClose, hint: L10n.Events.audienceCloseHint),
+        AudienceOption(audience: .invited, label: L10n.Events.audienceInvited, hint: L10n.Events.audienceInvitedHint),
+    ] }
+    public static var projectAudiences: [AudienceOption] { eventAudiences.filter { $0.audience != .invited } }
 
     public static func badge(_ audience: ItemAudience) -> String {
         switch audience {
-        case .everyone: "Public"
-        case .met: "People you’ve met"
-        case .close: "Close friends"
-        case .invited: "Invited only"
+        case .everyone: L10n.Events.badgePublic
+        case .met: L10n.Events.audienceMet
+        case .close: L10n.Events.audienceClose
+        case .invited: L10n.Events.badgeInvited
         }
     }
 
-    public static let onlineNudgeTitle = "Events work noticeably better in person"
-    public static let onlineNudge = "People who meet face to face get to know each other far better. Could this happen somewhere you can all meet? If it really has to be online, add the link people use to join."
-    public static let meetInPerson = "Meet in person instead"
-    public static let externalCheck = "This event is on an external platform"
-    public static let externalHint = "Add the link to the event page. SocialHub never opens or copies that page: you enter the details here yourself."
-    public static let addressHint = "Required: events are about meeting in person. Find it on the map so people nearby see it."
-    public static let onMap = "On the map."
-    public static let nothingFound = "Nothing found. You can keep the address as typed."
-    public static let editAudience = "Who can see it stays as it was created."
-    public static let noConnections = "Connect with people first to invite them."
-    public static let publicFooter = "Public events are checked against the community guidelines."
-    public static let privateFooter = "End-to-end encrypted. Reports are still possible."
-    public static let createHeading = "Make a plan. Invite your people."
-    public static let projectHeading = "Share what you’re making"
+    public static var onlineNudgeTitle: String { L10n.Events.onlineNudgeTitle }
+    public static var onlineNudge: String { L10n.Events.onlineNudge }
+    public static var meetInPerson: String { L10n.Events.meetInPerson }
+    public static var externalCheck: String { L10n.Events.externalCheck }
+    public static var externalHint: String { L10n.Events.externalHint }
+    public static var addressHint: String { L10n.Events.addressRequiredHint }
+    public static var onMap: String { L10n.Events.onTheMap }
+    public static var nothingFound: String { L10n.Events.nothingFound }
+    public static var editAudience: String { L10n.Events.audienceFixed }
+    public static var noConnections: String { L10n.Events.connectFirst }
+    public static var publicFooter: String { L10n.plain(L10n.Events.publicChecked) }
+    public static var privateFooter: String { L10n.Events.privateEncrypted }
+    public static var createHeading: String { L10n.Events.composerHeading }
+    public static var projectHeading: String { L10n.Events.projectComposerHeading }
 
     // Address and sign-ups (web gatherings.ts "address and sign-ups").
     /// The area circle's radius (the server's `AREA_RADIUS_M`).
     public static let areaRadiusM = 500.0
-    public static let addressChoiceLegend = "Who sees the address"
-    public static let addressChoices: [(AddressVisibility, String, String)] = [
-        (.attendees, "Only people who sign up", "Everyone else sees an area of about 500 m on the map, not the exact place."),
-        (.everyone, "Show it to everyone", "Anyone who can see the event sees the address."),
-    ]
-    public static let addressPrivateHint = "Only the people who can see this event see the address."
-    public static let addressHidden = "The exact address is shown to people who sign up."
-    public static let addressPending = "You’ll see the exact address once the host accepts your sign-up."
-    public static let addressArea = "Somewhere in this area"
-    public static let signupLegend = "Sign-ups"
-    public static let approvalLabel = "Approve each sign-up"
-    public static let approvalHint = "People who sign up wait until you accept them."
-    public static let questionsLabel = "Questions for people who sign up (optional)"
-    public static let questionsHint = "Only you see the answers. They’re deleted 30 days after the event."
-    public static let addQuestion = "Add a question"
-    public static let requiredLabel = "Required"
-    public static let questionPlaceholder = "What should people tell you?"
-    public static let signupFormHint = "Only the host sees your answers."
-    public static let hostListHint = "Only you as the host see this list and the answers."
+    public static var addressChoiceLegend: String { L10n.Events.addressChoiceLegend }
+    public static var addressChoices: [(AddressVisibility, String, String)] { [
+        (.attendees, L10n.Events.addressAttendees, L10n.Events.addressAttendeesHint),
+        (.everyone, L10n.Events.addressEveryone, L10n.Events.addressEveryoneHint),
+    ] }
+    public static var addressPrivateHint: String { L10n.Events.addressPrivateHint }
+    public static var addressHidden: String { L10n.Events.addressHidden }
+    public static var addressPending: String { L10n.Events.addressPending }
+    public static var addressArea: String { L10n.Events.addressArea }
+    public static var signupLegend: String { L10n.Events.signupLegend }
+    public static var approvalLabel: String { L10n.Events.approvalLabel }
+    public static var approvalHint: String { L10n.Events.approvalHint }
+    public static var questionsLabel: String { L10n.Events.questionsLabel }
+    public static var questionsHint: String { L10n.Events.questionsHint }
+    public static var addQuestion: String { L10n.Events.addQuestion }
+    public static var requiredLabel: String { L10n.Events.required }
+    public static var questionPlaceholder: String { L10n.Events.questionPlaceholder }
+    public static var signupFormHint: String { L10n.Events.signupFormHint }
+    public static var hostListHint: String { L10n.Events.hostListHint }
     public static let maxQuestions = 10
     public static let maxQuestion = 200
     public static let maxAnswer = 1000
-    public static let ask = "Ask to join"
-    public static let pending = "Waiting for the host · Withdraw"
-    public static let declined = "The host declined your sign-up."
-    public static let askedHost = "Asked the host. You’ll get a notice when they decide."
-    public static func signupTitle(_ title: String) -> String { "Sign up for \(title)" }
+    public static var ask: String { L10n.Events.rsvpAsk }
+    public static var pending: String { L10n.Events.rsvpPending }
+    public static var declined: String { L10n.Events.rsvpDeclined }
+    public static var askedHost: String { L10n.Events.askedHost }
+    public static func signupTitle(_ title: String) -> String { L10n.Events.signupFor(title: title) }
     public static func approvalText(_ a: SignupApproval) -> String {
         switch a {
-        case .pending: "Waiting for you"
-        case .accepted: "Accepted"
-        case .declined: "Declined"
+        case .pending: L10n.Events.approvalPending
+        case .accepted: L10n.Events.approvalAccepted
+        case .declined: L10n.Events.approvalDeclined
         }
     }
     public static func seeWhoIsComing(pending: Int) -> String {
-        pending > 0 ? "See who’s coming (\(pending) waiting)" : "See who’s coming"
+        pending > 0 ? L10n.Events.seeComingWaiting(count: pending) : L10n.Events.seeComing
     }
     public static func decided(_ name: String, accepted: Bool) -> String {
-        accepted ? "\(name) can come. They get a notice." : "\(name)’s sign-up was declined."
+        accepted ? L10n.Events.decisionAccepted(name: name) : L10n.Events.decisionDeclined(name: name)
     }
     /// What a reader who can't see the address is told.
     public static func hiddenAddress(_ rsvp: EventRsvp?) -> String {
         rsvp?.approval == .pending ? addressPending : addressHidden
     }
 
-    public static let join = "Join event"
-    public static let leave = "Going · Leave event"
-    public static let interested = "Interested"
-    public static let notGoing = "Not going"
-    public static let over = "This event is over."
-    public static let externalNote = "The host added this link. SocialHub doesn’t check that page."
-    public static let joinOnline = "Join online"
-    public static let onlineEvent = "Online event"
-    public static let nobodyAnswered = "Nobody has answered yet."
-    public static let hostOnly = "Only you as the host see this list."
-    public static let noConnectionsGoing = "None of your connections are going yet."
-    public static let deleteQuestion = "Delete this event? People who answered are told it was cancelled."
-    public static let deleteProjectQuestion = "Delete this project? Its photos and videos are deleted too."
+    public static var join: String { L10n.Events.rsvpJoin }
+    public static var leave: String { L10n.Events.rsvpLeave }
+    public static var interested: String { L10n.Events.rsvpInterested }
+    public static var notGoing: String { L10n.Events.rsvpNotGoing }
+    public static var over: String { L10n.Events.eventOver }
+    public static var externalNote: String { L10n.Events.externalNote }
+    public static var joinOnline: String { L10n.Events.joinOnline }
+    public static var onlineEvent: String { L10n.Events.onlineEvent }
+    public static var nobodyAnswered: String { L10n.Events.nobodyAnswered }
+    public static var hostOnly: String { L10n.Events.hostOnlyList }
+    public static var noConnectionsGoing: String { L10n.Events.noConnectionsGoing }
+    public static var deleteQuestion: String { L10n.Events.deleteConfirmBody }
+    public static var deleteProjectQuestion: String { L10n.Events.deleteProjectBody }
 
     /// What the toast says after answering (web `RSVP_NOTICE`); nil: left.
     public static func rsvpNotice(_ status: RsvpStatus?) -> String {
         switch status {
-        case .going: "You’re going! Added to your events."
-        case .interested: "Marked as interested."
-        case .notGoing: "Thanks for letting the host know."
-        case nil: "You’re no longer marked as going."
+        case .going: L10n.Events.rsvpNoticeGoing
+        case .interested: L10n.Events.rsvpNoticeInterested
+        case .notGoing: L10n.Events.rsvpNoticeNotGoing
+        case nil: L10n.Events.rsvpNoticeLeave
         }
     }
 
     /// "Tickets / details on lu.ma".
     public static func externalLabel(_ host: String?) -> String {
-        host.map { "Tickets / details on \($0)" } ?? "Tickets / details"
+        host.map { L10n.Events.externalLinkOn(host: $0) } ?? L10n.Events.externalLink
     }
 
     /// "3 going · 1 interested": plain counts, the same for everyone.
     public static func summary(_ rsvp: EventRsvp?) -> String? {
-        rsvp.map { "\($0.going) going · \($0.interested) interested" }
+        rsvp.map { L10n.Events.rsvpSummary(going: "\($0.going)", interested: "\($0.interested)") }
     }
 
     public static func notice(_ kind: ItemNoticeKind, title: String) -> String {
         switch kind {
-        case .invited: "You’re invited to \(title)."
-        case .changed: "\(title) has changed. Check the time and place."
-        case .cancelled: "\(title) was cancelled."
-        case .signup: "Someone asked to join \(title)."
-        case .accepted: "You’re in! The host accepted your sign-up for \(title)."
-        case .declined: "The host declined your sign-up for \(title)."
+        case .invited: L10n.Events.noticeInvited(title: title)
+        case .changed: L10n.Events.noticeChanged(title: title)
+        case .cancelled: L10n.Events.noticeCancelled(title: title)
+        case .signup: L10n.Events.noticeSignup(title: title)
+        case .accepted: L10n.Events.noticeAccepted(title: title)
+        case .declined: L10n.Events.noticeDeclined(title: title)
         }
     }
 
@@ -147,62 +147,70 @@ public enum ItemCopy {
         switch stage {
         case nil, .preparing?, .done?: ""
         case .uploading(let done, let total, let file, let files)?:
-            project ? "Uploading…"
-                : "Uploading \(files > 1 ? "file \(file) of \(files)" : "the cover")… \(total > 0 ? Int((Double(done) / Double(total) * 100).rounded()) : 0)%"
-        case .checking?: "Checking against the community guidelines…"
-        case .sending?: project ? "Saving your project…" : "Saving your event…"
+            project ? L10n.Events.progressUploading
+                : Self.uploading(done: done, total: total, file: file, files: files)
+        case .checking?: L10n.Events.progressChecking
+        case .sending?: project ? L10n.Events.progressSavingProject : L10n.Events.progressSavingEvent
         }
     }
 
     /// The toast after saving (web EventComposer / ProjectComposer).
     public static func saved(status: String, editing: Bool, project: Bool) -> String {
         if project {
-            if status == "held" { return "Your project is waiting for a person to review it." }
-            return editing ? "Project updated." : "Project created."
+            if status == "held" { return L10n.Events.projectHeld }
+            return editing ? L10n.Events.projectUpdated : L10n.Events.projectCreated
         }
         switch status {
-        case "held": return "Your event is waiting for a person to review it. Only you can see it until then."
-        case "pending_moderation": return "Your event is being checked. It appears once the check is done."
-        default: return editing ? "Event updated. People who answered get a notice." : "Event created."
+        case "held": return L10n.Events.eventHeld
+        case "pending_moderation": return L10n.Events.eventPending
+        default: return editing ? L10n.Events.eventUpdated : L10n.Events.eventCreated
         }
+    }
+
+    /// "Uploading file 2 of 3… 40%" / "Uploading the cover… 40%".
+    static func uploading(done: Int, total: Int, file: Int, files: Int) -> String {
+        let percent = "\(total > 0 ? Int((Double(done) / Double(total) * 100).rounded()) : 0)" // i18n-ignore: number
+        return files > 1 ? L10n.Events.progressUploadingFile(file: "\(file)", files: "\(files)", percent: percent)
+            : L10n.Events.progressUploadingCover(percent: percent)
     }
 
     public static func blocked(_ reason: String?, project: Bool) -> String {
-        "This \(project ? "project" : "event") wasn’t published: \(reason ?? "it breaks the community guidelines.")"
+        guard let reason else { return project ? L10n.Events.projectBlocked : L10n.Events.eventBlocked }
+        return project ? L10n.Events.projectBlockedReason(reason: reason) : L10n.Events.eventBlockedReason(reason: reason)
     }
 
-    static let errors: [(String, String)] = [
-        ("address_required", "Add the address where you’ll meet. Events are about meeting in person."),
-        ("online_link_required", "Add the link people use to join online (starting with https://)."),
-        ("invalid_event_place", "Choose either an address or an online link."),
-        ("invalid_event_time", "Check the times: the event has to end after it starts, and it can’t be over already."),
-        ("invalid_external_link", "Links have to start with https://."),
-        ("invalid_link", "Links have to start with https://."),
-        ("title_required", "Give it a title."),
-        ("invites_required", "Choose at least one person to invite."),
-        ("invite_not_connected", "You can only invite people you’re connected with."),
-        ("audience_change_not_allowed", "Who can see it can’t be changed after it was created. Delete it and create it again."),
-        ("event_rate_limited", "You’ve created a lot of events recently. Try again later. Your draft is still here."),
-        ("project_rate_limited", "You’ve created a lot of projects recently. Try again later. Your draft is still here."),
-        ("item_edit_rate_limited", "You’ve made a lot of changes recently. Try again in a few minutes."),
-        ("rsvp_rate_limited", "That was a lot of answers at once. Try again in a moment."),
-        ("public_posting_paused", "Public posting is paused for your account. Choose People you’ve met or Close friends, or try later. Your draft is still here."),
-        ("account_suspended", "Your account is suspended, so you can’t create anything right now."),
-        ("account_required", "Create an account to create events and projects or to answer invitations."),
-        ("event_over", "This event is already over."),
-        ("item_not_editable", "This can’t be changed while it’s being checked. Try again in a moment."),
-        ("too_many_media", "Events have one cover photo or video."),
-        ("host_only", "Only the host sees who is coming."),
-        ("answers_required", "Answer the required questions."),
-        ("answer_too_long", "Answers can be at most 1,000 characters."),
-        ("signup_declined", "The host declined your sign-up for this event."),
-        ("address_choice_public_only", "Only public events can hide the address."),
-        ("question_required", "Each question needs some text."),
-        ("invalid_signup", "Each question needs some text."),
-        ("too_many_questions", "An event can have at most 10 questions."),
-        ("no_signup", "This sign-up is no longer there."),
-        ("transport_failed", "The server can’t be reached. Check your connection."),
-    ]
+    static var errors: [(String, String)] { [
+        ("address_required", L10n.Events.errorAddressRequired),
+        ("online_link_required", L10n.Events.errorOnlineLinkRequired),
+        ("invalid_event_place", L10n.Events.errorInvalidPlace),
+        ("invalid_event_time", L10n.Events.errorInvalidTime),
+        ("invalid_external_link", L10n.Events.errorInvalidLink),
+        ("invalid_link", L10n.Events.errorInvalidLink),
+        ("title_required", L10n.Events.errorTitleRequired),
+        ("invites_required", L10n.Events.errorInvitesRequired),
+        ("invite_not_connected", L10n.Events.errorInviteNotConnected),
+        ("audience_change_not_allowed", L10n.Events.errorAudienceChange),
+        ("event_rate_limited", L10n.Events.errorEventRateLimited),
+        ("project_rate_limited", L10n.Events.errorProjectRateLimited),
+        ("item_edit_rate_limited", L10n.Events.errorEditRateLimited),
+        ("rsvp_rate_limited", L10n.Events.errorRsvpRateLimited),
+        ("public_posting_paused", L10n.Events.errorPublicPaused),
+        ("account_suspended", L10n.Events.errorSuspended),
+        ("account_required", L10n.Events.errorAccountRequired),
+        ("event_over", L10n.Events.errorEventOver),
+        ("item_not_editable", L10n.Events.errorNotEditable),
+        ("too_many_media", L10n.Events.errorTooManyMedia),
+        ("host_only", L10n.Events.errorHostOnly),
+        ("answers_required", L10n.Events.errorAnswersRequired),
+        ("answer_too_long", L10n.Events.errorAnswerTooLong),
+        ("signup_declined", L10n.Events.errorSignupDeclined),
+        ("address_choice_public_only", L10n.Events.errorAddressChoicePublic),
+        ("question_required", L10n.Events.errorQuestionRequired),
+        ("invalid_signup", L10n.Events.errorQuestionRequired),
+        ("too_many_questions", L10n.Events.errorTooManyQuestions),
+        ("no_signup", L10n.Events.errorNoSignup),
+        ("transport_failed", L10n.Events.errorTransport),
+    ] }
 
     /// The sentence for an error (web `itemError`).
     public static func error(_ error: Error, fallback: String = CoreErrors.fallback) -> String {
@@ -235,14 +243,16 @@ public enum ItemDates {
         SharedFormatters.string(date, .format("yyyy-MM-dd'T'HH:mm:ssxxx"), locale: Locale(identifier: "en_US_POSIX"), timeZone: timeZone)
     }
 
-    /// "Sat 5 Dec" (web `eventDateLabel`, en-GB).
+    /// "Sat 5 Dec" (web `eventDateLabel`: en-GB in English, the language's own order otherwise).
     public static func dateLabel(_ value: String, timeZone: TimeZone = .current) -> String {
         guard let d = parse(value) else { return "" }
-        return SharedFormatters.string(d, .format("EEE d MMM"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+        guard L10n.language == "en" else { return L10nFormat.date(d, template: "EEEdMMM", timeZone: timeZone) }
+        return SharedFormatters.string(d, .format("EEE d MMM"), locale: Locale(identifier: "en_GB"), timeZone: timeZone) // i18n-ignore: date pattern
     }
 
     static func clock(_ d: Date, _ timeZone: TimeZone) -> String {
-        SharedFormatters.string(d, .format("HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+        guard L10n.language == "en" else { return L10nFormat.date(d, template: "HHmm", timeZone: timeZone) }
+        return SharedFormatters.string(d, .format("HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone) // i18n-ignore: date pattern
     }
 
     /// "14:00–17:00", or across days "22:00 – Sun 6 Dec 02:00" (web `eventTimeLabel`).
@@ -250,13 +260,14 @@ public enum ItemDates {
         guard let s = parse(start), let e = parse(end) else { return "" }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
+        // i18n-ignore: range punctuation (web eventTimeLabel builds the same)
         if calendar.isDate(s, inSameDayAs: e) { return "\(clock(s, timeZone))–\(clock(e, timeZone))" }
-        return "\(clock(s, timeZone)) – \(dateLabel(end, timeZone: timeZone)) \(clock(e, timeZone))"
+        return "\(clock(s, timeZone)) – \(dateLabel(end, timeZone: timeZone)) \(clock(e, timeZone))" // i18n-ignore
     }
 
     /// "Times are in Europe/Berlin." with underscores as spaces.
     public static func zoneHint(_ zone: String) -> String {
-        "Times are in \(zone.replacingOccurrences(of: "_", with: " "))."
+        L10n.Events.timesAreIn(zone: zone.replacingOccurrences(of: "_", with: " "))
     }
 
     public static func isOver(_ end: String?, now: Date = Date()) -> Bool {
@@ -314,8 +325,8 @@ public enum ItemValidation {
     /// A fresh question id (web `questionId`).
     public static func questionId(_ existing: [SignupQuestion]) -> String {
         var n = existing.count + 1
-        while existing.contains(where: { $0.id == "q\(n)" }) { n += 1 }
-        return "q\(n)"
+        while existing.contains(where: { $0.id == "q\(n)" }) { n += 1 } // i18n-ignore: id
+        return "q\(n)" // i18n-ignore: id
     }
 
     public static func check(_ body: ProjectBody) throws {
@@ -521,10 +532,13 @@ public enum ItemFixtures {
         }
         let start = item.startsAt ?? ItemDates.rfc3339(now)
         let end = item.endsAt ?? start
+        // i18n-ignore: iCalendar file format
         return [
             "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SocialHub//Events demo//EN", "BEGIN:VEVENT",
+            // i18n-ignore: iCalendar fields
             "UID:\(item.id)@socialhub.events", "DTSTAMP:\(utc(ItemDates.rfc3339(now)))", "DTSTART:\(utc(start))", "DTEND:\(utc(end))",
-            "SUMMARY:\(text(item.title))", "DESCRIPTION:\(text(item.description))",
+            "SUMMARY:\(text(item.title))", "DESCRIPTION:\(text(item.description))", // i18n-ignore: iCalendar fields
+            // i18n-ignore: iCalendar field
             "LOCATION:\(text(item.address.isEmpty ? item.body?.online?.url ?? "" : item.address))",
             "END:VEVENT", "END:VCALENDAR", "",
         ].joined(separator: "\r\n")
