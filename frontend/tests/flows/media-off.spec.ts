@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { healthy, revealPost } from '../helpers';
 import { DEMO_MEDIA_SHIPPED, removedMediaPrefixes } from '../media';
 
@@ -20,8 +20,8 @@ function watchRequests(page: Page) {
 }
 
 const decode = (src: string) => decodeURIComponent(src.replace(/^data:image\/svg\+xml;charset=utf-8,/, ''));
-async function placeholderKinds(page: Page) {
-  const sources = await page.locator('img[src^="data:image/svg+xml"]').evaluateAll((images) => images.map((image) => image.getAttribute('src')!));
+async function placeholderKinds(root: Page | Locator) {
+  const sources = await root.locator('img[src^="data:image/svg+xml"]').evaluateAll((images) => images.map((image) => image.getAttribute('src')!));
   return new Set(sources.map((src) => decode(src).match(/data-placeholder="(\w+)"/)?.[1]).filter(Boolean));
 }
 
@@ -44,8 +44,9 @@ test('main screens request no removable media and show placeholders', async ({ p
   for (const section of ['people', 'posts', 'events', 'spaces', 'chats', 'profile']) {
     await page.goto(`/#${section}`);
     await expect(page.locator('html')).toHaveAttribute('data-media', 'none');
-    await page.waitForLoadState('load');
-    expect(await placeholderKinds(page), section).toContain(section === 'events' || section === 'spaces' ? 'image' : 'avatar');
+    const screen = page.locator(`.app-shell[data-section="${section}"]`);
+    const kind = section === 'events' || section === 'spaces' ? 'image' : 'avatar';
+    await expect.poll(() => placeholderKinds(screen), { message: section }).toContain(kind);
     await expect(page.locator('video')).toHaveCount(0);
     await healthy(page);
   }
