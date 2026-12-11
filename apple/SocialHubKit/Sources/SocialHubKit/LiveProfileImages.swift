@@ -200,6 +200,8 @@ extension LiveSession: ProfileImageBackend {
         peerImages = [:]
         for path in sizedProfileImages.values { profileImageStore.remove(path) }
         sizedProfileImages = [:]
+        for task in sizedProfileImageLoads.values { task.cancel() }
+        sizedProfileImageLoads = [:]
         peerPrivateImageVersions = [:]
         signupPhotoStep = nil
         signupBackgroundStep = false
@@ -226,6 +228,7 @@ extension LiveSession: ProfileImageBackend {
         if size == .small { return shown }
         let key = Self.sizedKey(person, shown, size)
         if let cached = sizedProfileImages[key] { return cached }
+        if let loading = sizedProfileImageLoads[key] { return await loading.value }
         let target: (person: String, kind: ProfileImageKind)?
         if person == "me" {
             target = ProfileImageKind.allCases.first { ownProfileImages[$0]?.path == shown }.map { ("me", $0) }
@@ -234,12 +237,21 @@ extension LiveSession: ProfileImageBackend {
             let entry = peerImages[coreId]
             target = entry?.path == shown ? entry?.kind.map { (coreId, $0) } : nil
         }
-        guard let target, let data = try? await client.profileImage(person: target.person, kind: target.kind.rawValue,
-                                                                    size: size.rawValue) else { return nil }
-        if let cached = sizedProfileImages[key] { return cached }
-        let path = profileImageStore.add(data, name: "\(target.person)-\(target.kind.rawValue)-\(size.rawValue)")
-        sizedProfileImages[key] = path
-        return path
+        guard let target else { return nil }
+        let generation = imageGeneration
+        let loading = Task<String?, Never> { [weak self] in
+            guard let self else { return nil }
+            defer { sizedProfileImageLoads[key] = nil }
+            guard let data = try? await client.profileImage(person: target.person, kind: target.kind.rawValue,
+                                                            size: size.rawValue),
+                  !Task.isCancelled, generation == imageGeneration,
+                  profileImageStore.data(shown) != nil else { return nil }
+            let path = profileImageStore.add(data, name: "\(target.person)-\(target.kind.rawValue)-\(size.rawValue)")
+            sizedProfileImages[key] = path
+            return path
+        }
+        sizedProfileImageLoads[key] = loading
+        return await loading.value
     }
 
     func dropSizedProfileImages(shown: String) {
