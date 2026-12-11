@@ -37,8 +37,9 @@ export const SORTS: Record<ListSection, { id: ListSort; labelKey: MessageKey }[]
   ],
 };
 export const DEFAULT_SORT: ListSort = "nearby";
+/** The section's sort options with their labels in the UI language. */
 export function sortsFor(section: ListSection) {
-  return SORTS[section];
+  return SORTS[section].map((option) => ({ ...option, label: t(option.labelKey) }));
 }
 export function validSort(section: ListSection, sort: string | undefined): ListSort {
   return SORTS[section].some((option) => option.id === sort) ? (sort as ListSort) : DEFAULT_SORT;

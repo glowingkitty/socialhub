@@ -3,13 +3,18 @@
 
 /** Every message key and the values its placeholders take (`undefined`: none). */
 export interface MessageParams {
+  "a11y.activeFilters": { "count": number };
   "a11y.addContact": undefined;
   "a11y.chatDetails": undefined;
   "a11y.closeNewItem": undefined;
   "a11y.closeSearch": undefined;
+  "a11y.compactNavigation": undefined;
+  "a11y.connectionRequestsBadge": { "count": number };
   "a11y.contactDetails": undefined;
   "a11y.createPost": undefined;
   "a11y.eventDetails": undefined;
+  "a11y.hideMap": undefined;
+  "a11y.mainNavigation": undefined;
   "a11y.openMenu": undefined;
   "a11y.openSettings": undefined;
   "a11y.ownProfile": undefined;
@@ -17,9 +22,15 @@ export interface MessageParams {
   "a11y.postDetails": undefined;
   "a11y.profileDetails": undefined;
   "a11y.projectDetails": undefined;
+  "a11y.searchAndFilter": undefined;
   "a11y.shareProfile": undefined;
+  "a11y.showControls": undefined;
+  "a11y.showGrid": undefined;
+  "a11y.showList": undefined;
+  "a11y.showMap": undefined;
   "a11y.spaceDetails": undefined;
   "a11y.startNewChat": undefined;
+  "a11y.switchSection": undefined;
   "common.add": undefined;
   "common.back": undefined;
   "common.cancel": undefined;
@@ -275,6 +286,7 @@ export interface MessageParams {
   "shell.demoLoadFailed": undefined;
   "shell.demoSaveFailed": undefined;
   "shell.description": undefined;
+  "shell.dummy": undefined;
   "shell.earlier": undefined;
   "shell.endTime": undefined;
   "shell.eventAdded": undefined;
@@ -305,6 +317,7 @@ export interface MessageParams {
   "shell.location": undefined;
   "shell.metAround": undefined;
   "shell.metNearby": undefined;
+  "shell.navContact": undefined;
   "shell.newEventDescription": undefined;
   "shell.newEventTitle": undefined;
   "shell.newSpaceDescription": undefined;
@@ -344,6 +357,7 @@ export interface MessageParams {
   "shell.spaceUnsaved": undefined;
   "shell.spacesAround": undefined;
   "shell.spacesNearby": undefined;
+  "shell.startChat": undefined;
   "shell.startTime": undefined;
   "shell.thisWeek": undefined;
   "shell.thisWeekend": undefined;
@@ -352,6 +366,7 @@ export interface MessageParams {
   "shell.today": undefined;
   "shell.unnamedContact": undefined;
   "shell.visibleSignedIn": undefined;
+  "shell.writePost": undefined;
   "shell.yourPosts": undefined;
 }
 

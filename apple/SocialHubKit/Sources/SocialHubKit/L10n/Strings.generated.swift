@@ -9,6 +9,8 @@ extension L10n {
     public static let rightToLeft: Set<String> = []
 
     public enum A11y {
+        /// {count, plural, one {# active filter} other {# active filters}}
+        public static func activeFilters(count: Int) -> String { L10n.plural("a11y.activeFilters", count: count, english: L10n.Forms(one: "%1$lld active filter", other: "%1$lld active filters"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Add contact
         public static var addContact: String { L10n.string("a11y.addContact", "Add contact") }
         /// Chat details
@@ -17,12 +19,20 @@ extension L10n {
         public static var closeNewItem: String { L10n.string("a11y.closeNewItem", "Close new item") }
         /// Close search
         public static var closeSearch: String { L10n.string("a11y.closeSearch", "Close search") }
+        /// Compact main navigation
+        public static var compactNavigation: String { L10n.string("a11y.compactNavigation", "Compact main navigation") }
+        /// {count, plural, one {# connection request} other {# connection requests}}
+        public static func connectionRequestsBadge(count: Int) -> String { L10n.plural("a11y.connectionRequestsBadge", count: count, english: L10n.Forms(one: "%1$lld connection request", other: "%1$lld connection requests"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Contact details
         public static var contactDetails: String { L10n.string("a11y.contactDetails", "Contact details") }
         /// Create post
         public static var createPost: String { L10n.string("a11y.createPost", "Create post") }
         /// Event details
         public static var eventDetails: String { L10n.string("a11y.eventDetails", "Event details") }
+        /// Hide map
+        public static var hideMap: String { L10n.string("a11y.hideMap", "Hide map") }
+        /// Main navigation
+        public static var mainNavigation: String { L10n.string("a11y.mainNavigation", "Main navigation") }
         /// Open menu
         public static var openMenu: String { L10n.string("a11y.openMenu", "Open menu") }
         /// Open settings
@@ -37,12 +47,24 @@ extension L10n {
         public static var profileDetails: String { L10n.string("a11y.profileDetails", "Profile details") }
         /// Project details
         public static var projectDetails: String { L10n.string("a11y.projectDetails", "Project details") }
+        /// Search and filter
+        public static var searchAndFilter: String { L10n.string("a11y.searchAndFilter", "Search and filter") }
         /// Share your profile
         public static var shareProfile: String { L10n.string("a11y.shareProfile", "Share your profile") }
+        /// Show controls
+        public static var showControls: String { L10n.string("a11y.showControls", "Show controls") }
+        /// Show grid
+        public static var showGrid: String { L10n.string("a11y.showGrid", "Show grid") }
+        /// Show list
+        public static var showList: String { L10n.string("a11y.showList", "Show list") }
+        /// Show map
+        public static var showMap: String { L10n.string("a11y.showMap", "Show map") }
         /// Space details
         public static var spaceDetails: String { L10n.string("a11y.spaceDetails", "Space details") }
         /// Start a new chat
         public static var startNewChat: String { L10n.string("a11y.startNewChat", "Start a new chat") }
+        /// Switch section
+        public static var switchSection: String { L10n.string("a11y.switchSection", "Switch section") }
     }
 
     public enum Common {
@@ -568,6 +590,8 @@ extension L10n {
         public static var demoSaveFailed: String { L10n.string("shell.demoSaveFailed", "Your browser could not save these demo changes.") }
         /// Description
         public static var description: String { L10n.string("shell.description", "Description") }
+        /// Dummy
+        public static var dummy: String { L10n.string("shell.dummy", "Dummy") }
         /// Earlier
         public static var earlier: String { L10n.string("shell.earlier", "Earlier") }
         /// End time
@@ -628,6 +652,8 @@ extension L10n {
         public static var metAround: String { L10n.string("shell.metAround", "People you've met around") }
         /// People you've met nearby
         public static var metNearby: String { L10n.string("shell.metNearby", "People you've met nearby") }
+        /// Contact
+        public static var navContact: String { L10n.string("shell.navContact", "Contact") }
         /// A new invitation to get together. Created in this browser demo.
         public static var newEventDescription: String { L10n.string("shell.newEventDescription", "A new invitation to get together. Created in this browser demo.") }
         /// Make a plan. Invite your people.
@@ -706,6 +732,8 @@ extension L10n {
         public static var spacesAround: String { L10n.string("shell.spacesAround", "Spaces around") }
         /// Spaces nearby
         public static var spacesNearby: String { L10n.string("shell.spacesNearby", "Spaces nearby") }
+        /// Start a chat
+        public static var startChat: String { L10n.string("shell.startChat", "Start a chat") }
         /// Start time
         public static var startTime: String { L10n.string("shell.startTime", "Start time") }
         /// This week
@@ -722,6 +750,8 @@ extension L10n {
         public static var unnamedContact: String { L10n.string("shell.unnamedContact", "Unnamed contact") }
         /// Visible to signed-in users.
         public static var visibleSignedIn: String { L10n.string("shell.visibleSignedIn", "Visible to signed-in users.") }
+        /// Write a post
+        public static var writePost: String { L10n.string("shell.writePost", "Write a post") }
         /// Your posts
         public static var yourPosts: String { L10n.string("shell.yourPosts", "Your posts") }
     }
