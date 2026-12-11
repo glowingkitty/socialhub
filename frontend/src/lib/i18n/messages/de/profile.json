@@ -351,5 +351,14 @@
   "a11yMoveRight": "Nach rechts verschieben",
   "a11yMoveUp": "Nach oben verschieben",
   "a11yMoveDown": "Nach unten verschieben",
-  "a11yDummySuffix": ", Beispielprofil"
+  "a11yDummySuffix": ", Beispielprofil",
+  "connectionMenu": "Verbindung",
+  "a11yConnectionState": "Verbindung: {status}",
+  "viewProfileBackground": "Profilhintergrund ansehen",
+  "viewProfilePicture": "Profilbild ansehen",
+  "a11yEditYourName": "{name}. Deinen Namen bearbeiten",
+  "livesIn": "Wohnt in {place}",
+  "following": "Gefolgt",
+  "follow": "Folgen",
+  "a11ySharePublicProfile": "Öffentliches Profil von {name} teilen"
 }

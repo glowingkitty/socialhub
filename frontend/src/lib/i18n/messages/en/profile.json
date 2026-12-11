@@ -351,5 +351,14 @@
   "a11yMoveRight": "Move right",
   "a11yMoveUp": "Move up",
   "a11yMoveDown": "Move down",
-  "a11yDummySuffix": ", dummy profile"
+  "a11yDummySuffix": ", dummy profile",
+  "connectionMenu": "Connection",
+  "a11yConnectionState": "Connection: {status}",
+  "viewProfileBackground": "View profile background",
+  "viewProfilePicture": "View profile picture",
+  "a11yEditYourName": "{name}. Edit your name",
+  "livesIn": "Lives in {place}",
+  "following": "Following",
+  "follow": "Follow",
+  "a11ySharePublicProfile": "Share {name}’s public profile"
 }

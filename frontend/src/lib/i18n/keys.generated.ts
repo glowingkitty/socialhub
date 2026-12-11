@@ -3560,6 +3560,7 @@ export interface MessageParams {
   "profile.a11yCloseSharePrefs": undefined;
   "profile.a11yCloseSignup": undefined;
   "profile.a11yCodeValue": { "count": number };
+  "profile.a11yConnectionState": { "status": string | number };
   "profile.a11yContactMethods": undefined;
   "profile.a11yCopyConnectionLink": undefined;
   "profile.a11yCopySignal": { "value": string | number };
@@ -3568,6 +3569,7 @@ export interface MessageParams {
   "profile.a11yDemoShareUrl": undefined;
   "profile.a11yDummySuffix": undefined;
   "profile.a11yEditMessenger": { "name": string | number };
+  "profile.a11yEditYourName": { "name": string | number };
   "profile.a11yHiddenPost": undefined;
   "profile.a11yHideMessenger": { "field": string | number; "value": string | number };
   "profile.a11yMessage": { "name": string | number };
@@ -3594,6 +3596,7 @@ export interface MessageParams {
   "profile.a11yRepositionPublicPhoto": undefined;
   "profile.a11yRequestSent": { "name": string | number };
   "profile.a11yShareProfile": undefined;
+  "profile.a11ySharePublicProfile": { "name": string | number };
   "profile.a11ySharedDisplayName": undefined;
   "profile.a11yShowExisting": { "field": string | number; "value": string | number };
   "profile.a11yShowMethod": { "name": string | number };
@@ -3638,6 +3641,7 @@ export interface MessageParams {
   "profile.closeFriendNowHome": { "name": string | number };
   "profile.closeFriendNowNoHome": { "name": string | number };
   "profile.connectionLinkCopied": undefined;
+  "profile.connectionMenu": undefined;
   "profile.connectionRequestSent": undefined;
   "profile.consentLabel": { "terms": RichTag; "privacy": RichTag };
   "profile.consentWatch": undefined;
@@ -3672,6 +3676,8 @@ export interface MessageParams {
   "profile.familiarFaces": undefined;
   "profile.filterAllEvents": undefined;
   "profile.filterGoing": undefined;
+  "profile.follow": undefined;
+  "profile.following": undefined;
   "profile.fromLineCountryHandle": { "city": string | number; "country": string | number; "handle": string | number };
   "profile.fromLineHandle": { "city": string | number; "handle": string | number };
   "profile.getSocialHub": undefined;
@@ -3717,6 +3723,7 @@ export interface MessageParams {
   "profile.linkSheetStart": undefined;
   "profile.linkSheetStarting": undefined;
   "profile.linkSheetTitle": { "name": string | number };
+  "profile.livesIn": { "place": string | number };
   "profile.loadingProfile": undefined;
   "profile.localConsentError": undefined;
   "profile.localMoreLegal": { "guidelines": RichTag; "imprint": RichTag };
@@ -3893,6 +3900,8 @@ export interface MessageParams {
   "profile.usernameTooShort": undefined;
   "profile.verifyLater": undefined;
   "profile.viewFullBackground": undefined;
+  "profile.viewProfileBackground": undefined;
+  "profile.viewProfilePicture": undefined;
   "profile.weMet": undefined;
   "profile.zoom": undefined;
   "requests.a11yUnblock": { "name": string | number };

@@ -50,7 +50,7 @@ export default function ProfileCard(props: Props) {
       <button
         data-pinch-open
         onClick={onOpen}
-        aria-label={`${t("profile.a11yViewProfile", { name: fullName })}${person.avatarAi ? t("profile.a11yPictureAiSuffix") : ""}${backgroundAi ? t("profile.a11yBackgroundAiSuffix") : ""}${props.dummy ? t("profile.a11yDummySuffix") : ""}`}
+        aria-label={[t("profile.a11yViewProfile", { name: fullName }), person.avatarAi ? t("profile.a11yPictureAiSuffix") : "", backgroundAi ? t("profile.a11yBackgroundAiSuffix") : "", props.dummy ? t("profile.a11yDummySuffix") : ""].join("")}
         data-node-id={"3:334"}
         className={[
           "profile-card card",

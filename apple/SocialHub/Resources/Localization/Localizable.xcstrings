@@ -62949,6 +62949,23 @@
       },
       "comment": "accessibility value: which rotating QR code is shown"
     },
+    "profile.a11yConnectionState": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung: %1$@"
+          }
+        }
+      }
+    },
     "profile.a11yContactMethods": {
       "extractionState": "manual",
       "localizations": {
@@ -63082,6 +63099,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ bearbeiten"
+          }
+        }
+      }
+    },
+    "profile.a11yEditYourName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Edit your name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Deinen Namen bearbeiten"
           }
         }
       }
@@ -63525,6 +63559,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Profil teilen"
+          }
+        }
+      }
+    },
+    "profile.a11ySharePublicProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share %1$@’s public profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliches Profil von %1$@ teilen"
           }
         }
       }
@@ -64282,6 +64333,23 @@
         }
       }
     },
+    "profile.connectionMenu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung"
+          }
+        }
+      }
+    },
     "profile.connectionRequestSent": {
       "extractionState": "manual",
       "localizations": {
@@ -64862,6 +64930,40 @@
         }
       },
       "comment": "filter: events you are going to"
+    },
+    "profile.follow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folgen"
+          }
+        }
+      }
+    },
+    "profile.following": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Following"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gefolgt"
+          }
+        }
+      }
     },
     "profile.fromLineCountryHandle": {
       "extractionState": "manual",
@@ -65628,6 +65730,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ schreiben"
+          }
+        }
+      }
+    },
+    "profile.livesIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lives in %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wohnt in %1$@"
           }
         }
       }
@@ -68683,6 +68802,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ganzen Hintergrund ansehen"
+          }
+        }
+      }
+    },
+    "profile.viewProfileBackground": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View profile background"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profilhintergrund ansehen"
+          }
+        }
+      }
+    },
+    "profile.viewProfilePicture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View profile picture"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profilbild ansehen"
           }
         }
       }

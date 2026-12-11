@@ -7134,6 +7134,8 @@ extension L10n {
         public static var a11yCloseSignup: String { L10n.string("profile.a11yCloseSignup", "Close signup") }
         /// Code {count, number}
         public static func a11yCodeValue(count: Int) -> String { L10n.format("profile.a11yCodeValue", "Code %1$lld", [L10n.Arg.int(count)]) }
+        /// Connection: {status}
+        public static func a11yConnectionState(status: String) -> String { L10n.format("profile.a11yConnectionState", "Connection: %1$@", [L10n.Arg.string(status)]) }
         /// Contact methods
         public static var a11yContactMethods: String { L10n.string("profile.a11yContactMethods", "Contact methods") }
         /// Copy connection link
@@ -7150,6 +7152,8 @@ extension L10n {
         public static var a11yDummySuffix: String { L10n.string("profile.a11yDummySuffix", ", dummy profile") }
         /// Edit {name}
         public static func a11yEditMessenger(name: String) -> String { L10n.format("profile.a11yEditMessenger", "Edit %1$@", [L10n.Arg.string(name)]) }
+        /// {name}. Edit your name
+        public static func a11yEditYourName(name: String) -> String { L10n.format("profile.a11yEditYourName", "%1$@. Edit your name", [L10n.Arg.string(name)]) }
         /// Your hidden post
         public static var a11yHiddenPost: String { L10n.string("profile.a11yHiddenPost", "Your hidden post") }
         /// Hide {field} {value} from everyone
@@ -7202,6 +7206,8 @@ extension L10n {
         public static func a11yRequestSent(name: String) -> String { L10n.format("profile.a11yRequestSent", "Request sent. Tap to withdraw your request to %1$@", [L10n.Arg.string(name)]) }
         /// Share your profile
         public static var a11yShareProfile: String { L10n.string("profile.a11yShareProfile", "Share your profile") }
+        /// Share {name}’s public profile
+        public static func a11ySharePublicProfile(name: String) -> String { L10n.format("profile.a11ySharePublicProfile", "Share %1$@’s public profile", [L10n.Arg.string(name)]) }
         /// Shared display name
         public static var a11ySharedDisplayName: String { L10n.string("profile.a11ySharedDisplayName", "Shared display name") }
         /// Show {field} {value} to everyone
@@ -7290,6 +7296,8 @@ extension L10n {
         public static func closeFriendNowNoHome(name: String) -> String { L10n.format("profile.closeFriendNowNoHome", "%1$@ is now a close friend. No home address shared.", [L10n.Arg.string(name)]) }
         /// Connection link copied.
         public static var connectionLinkCopied: String { L10n.string("profile.connectionLinkCopied", "Connection link copied.") }
+        /// Connection
+        public static var connectionMenu: String { L10n.string("profile.connectionMenu", "Connection") }
         /// Connection request sent.
         public static var connectionRequestSent: String { L10n.string("profile.connectionRequestSent", "Connection request sent.") }
         /// I’m 16 or older and accept the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>
@@ -7358,6 +7366,10 @@ extension L10n {
         public static var filterAllEvents: String { L10n.string("profile.filterAllEvents", "All events") }
         /// Going
         public static var filterGoing: String { L10n.string("profile.filterGoing", "Going") }
+        /// Follow
+        public static var follow: String { L10n.string("profile.follow", "Follow") }
+        /// Following
+        public static var following: String { L10n.string("profile.following", "Following") }
         /// From {city}, {country} · @{handle}
         public static func fromLineCountryHandle(city: String, country: String, handle: String) -> String { L10n.format("profile.fromLineCountryHandle", "From %1$@, %2$@ · @%3$@", [L10n.Arg.string(city), L10n.Arg.string(country), L10n.Arg.string(handle)]) }
         /// From {city} · @{handle}
@@ -7448,6 +7460,8 @@ extension L10n {
         public static var linkSheetStarting: String { L10n.string("profile.linkSheetStarting", "Starting…") }
         /// Message {name}
         public static func linkSheetTitle(name: String) -> String { L10n.format("profile.linkSheetTitle", "Message %1$@", [L10n.Arg.string(name)]) }
+        /// Lives in {place}
+        public static func livesIn(place: String) -> String { L10n.format("profile.livesIn", "Lives in %1$@", [L10n.Arg.string(place)]) }
         /// Loading your profile…
         public static var loadingProfile: String { L10n.string("profile.loadingProfile", "Loading your profile…") }
         /// Accept the Terms of Use and the Privacy Policy to continue.
@@ -7800,6 +7814,10 @@ extension L10n {
         public static var verifyLater: String { L10n.string("profile.verifyLater", "You can verify your profile any time from the settings menu.") }
         /// View full background
         public static var viewFullBackground: String { L10n.string("profile.viewFullBackground", "View full background") }
+        /// View profile background
+        public static var viewProfileBackground: String { L10n.string("profile.viewProfileBackground", "View profile background") }
+        /// View profile picture
+        public static var viewProfilePicture: String { L10n.string("profile.viewProfilePicture", "View profile picture") }
         /// We’ve met
         public static var weMet: String { L10n.string("profile.weMet", "We’ve met") }
         /// Zoom
