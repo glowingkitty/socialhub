@@ -1,3 +1,4 @@
+import { openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 
 // Leaving the post composer (owner bug, 3 Dec 2026): a press outside or scrolling it out of view
@@ -66,7 +67,7 @@ for (const safari of [false, true]) {
     await expect(composer).toHaveAttribute('data-expanded', 'true');
     await composer.getByRole('button', { name: 'Done' }).click();
     const chooser = page.waitForEvent('filechooser');
-    await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+    await openPostAttachmentChooser(composer);
     await chooser;
     await expect(composer).toHaveAttribute('data-expanded', 'true');
     // Back to writing, then out: the open picker closes with it.

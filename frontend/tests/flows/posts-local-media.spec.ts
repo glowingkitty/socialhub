@@ -1,3 +1,4 @@
+import { openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { openSettings } from '../settings';
 import { openLatestOwnPost, ownPostOnProfile } from '../latest-own-post';
@@ -80,7 +81,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   const caption = 'Local media with two images';
   await expect(postButton(page)).toBeDisabled();
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+  await openPostAttachmentChooser(composer);
   await (await chooser).setFiles([
     await picture(page, 'rotated-large.jpg', 2250, 900, 6),
     await picture(page, 'second.png', 80, 120),

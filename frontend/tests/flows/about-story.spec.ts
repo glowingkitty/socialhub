@@ -1,3 +1,4 @@
+import { openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 
 // The About me story on your own profile in the browser-local demo (owner request, 5 Dec 2026;
@@ -42,7 +43,7 @@ test('own About me story: add, reorder by drag and keys, edit, delete, kept; pro
   await page.goto('/#posts');
   const composer = page.locator('#main-content [data-post-composer]');
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+  await openPostAttachmentChooser(composer);
   await (await chooser).setFiles([await photo(page)]);
   await composer.getByRole('textbox').fill('Morning light at the canal');
   await composer.getByRole('button', { name: 'Post', exact: true }).click();

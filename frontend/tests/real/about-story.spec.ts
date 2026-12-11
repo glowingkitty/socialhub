@@ -1,3 +1,4 @@
+import { openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, openAccount, signedIn, signUp, type Account } from './backend';
@@ -57,7 +58,7 @@ async function publishPhoto(page: Page, text: string, audience: 'public' | 'met'
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
   await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+  await openPostAttachmentChooser(composer);
   await (await chooser).setFiles({ name: 'story.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
   await composer.getByRole('button', { name: /^Audience:/ }).click();

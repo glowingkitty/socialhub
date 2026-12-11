@@ -1,3 +1,4 @@
+import { openPostAttachmentChooser } from '../post-composer';
 /**
  * Media metadata against the real server and the WASM core (docs/specs/posting.md "Media
  * metadata"): photos and videos are stored without location, camera, dates or comments; a public
@@ -88,7 +89,7 @@ async function attach(page: Page, file: { name: string; mimeType: string; buffer
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+  await openPostAttachmentChooser(composer);
   await (await chooser).setFiles(file);
   await expect(composer.getByRole('img', { name: `${kind} uploaded` })).toBeVisible({ timeout: 60_000 });
   return composer;
