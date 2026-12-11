@@ -254,6 +254,9 @@ struct DemoMenu: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
                     .accessibilityIdentifier("sensitive-content-note")
+                #if os(iOS)
+                SpotlightSettingView()
+                #endif
                 CallRelaySettingView()
                 // Silent rejects can be undone here (docs/specs/invite-links.md).
                 RejectedRequestsView()

@@ -13,15 +13,16 @@
 //! * Only public posts: met and close-friends posts are end-to-end encrypted and private, and
 //!   cross-posting would make them public.
 use crate::{Client, Request, Transport};
-use anyhow::{bail, ensure, Context, Result};
-use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashSet};
 
 /// Entry in the private settings record.
 pub const SETTING: &str = "buffer";
 /// Channels per post.
 pub const MAX_TARGETS: usize = 10;
 const MAX_CHANNELS: usize = 60;
+const MAX_ACCOUNTS: usize = 5;
 const MODES: [&str; 2] = ["now", "queue"];
 
 /// What one platform accepts, as Buffer checks it.
@@ -65,7 +66,9 @@ const fn rules(
 }
 
 /// The platforms SocialHub posts to through Buffer (its `Service` values).
-pub const PLATFORMS: [Rules; 7] = [
+pub const PLATFORMS: [Rules; 9] = [
+    rules("discord", "Discord", 2000, 10, 10, true, false),
+    rules("telegram", "Telegram", 4096, 10, 10, true, false),
     rules("bluesky", "Bluesky", 300, 4, 1, false, false),
     rules("facebook", "Facebook", 5000, 10, 1, false, false),
     rules("instagram", "Instagram", 2196, 10, 1, true, true),
@@ -190,6 +193,11 @@ pub fn problems(channel: &Value, text: &str, media: &[&str]) -> Vec<Value> {
         .filter(|m| service == "mastodon" && *m > 0)
         .map(|m| (m as usize).min(20_000))
         .unwrap_or(rules.max_text);
+    let max = if service == "telegram" && !media.is_empty() {
+        1024
+    } else {
+        max
+    };
     let used = length(service, text);
     if used > max {
         let t = format!(
@@ -211,7 +219,13 @@ pub fn problems(channel: &Value, text: &str, media: &[&str]) -> Vec<Value> {
     if rules.needs_media && media.is_empty() {
         out.push(json!({"level":"block","text":format!("{} needs a photo or video.", rules.name),"constraint":"needs_media"}));
     }
-    if videos > rules.max_videos {
+    if matches!(service, "discord" | "telegram") && media.len() > 10 {
+        block(
+            &mut out,
+            format!("{} supports up to 10 attachments per post.", rules.name),
+        );
+    }
+    if videos > rules.max_videos && rules.max_videos == 1 {
         block(
             &mut out,
             format!("{} takes one video per post.", rules.name),
@@ -302,6 +316,9 @@ fn attachment_problem(service: &str, video: bool, media: &Value) -> Option<Strin
     let secs = media["duration"].as_f64();
     let limit_mb = match (video, service) {
         (true, "mastodon") => 99,
+        (true, "discord") => 10,
+        (true, "telegram") => 50,
+        (false, "discord" | "telegram") => 10,
         (true, _) => 300, // SocialHub's own forwarding cap
         (false, "instagram") => 8,
         (false, _) if mime == "image/gif" => 15,
@@ -339,7 +356,7 @@ fn attachment_problem(service: &str, video: bool, media: &Value) -> Option<Strin
     } else if mime == "image/gif"
         && !matches!(
             service,
-            "bluesky" | "facebook" | "linkedin" | "mastodon" | "twitter"
+            "bluesky" | "facebook" | "linkedin" | "mastodon" | "twitter" | "discord"
         )
     {
         return Some("doesn’t accept GIF attachments".into());
@@ -395,10 +412,16 @@ pub fn valid_setting(value: &Value) -> bool {
     let Some(o) = value.as_object() else {
         return false;
     };
-    let ids = |v: &Value| {
-        v.as_array()
-            .is_some_and(|a| a.len() <= MAX_TARGETS && a.iter().all(buffer_id))
-    };
+    if let Some(accounts) = value["accounts"].as_array() {
+        let mut unique = HashSet::new();
+        return accounts.len() <= MAX_ACCOUNTS
+            && accounts.iter().all(|account| {
+                buffer_id(&account["id"])
+                    && unique.insert(account["id"].as_str())
+                    && valid_account(account)
+            })
+            && valid_choices(value);
+    }
     o.keys().all(|k| {
         [
             "api_key",
@@ -410,10 +433,24 @@ pub fn valid_setting(value: &Value) -> bool {
             "selection_saved",
         ]
         .contains(&k.as_str())
-    }) && (value["selection_saved"].is_null() || value["selection_saved"].is_boolean())
-        && api_key(&value["api_key"])
+    }) && valid_choices(value)
+        && valid_account(value)
+}
+
+fn valid_choices(value: &Value) -> bool {
+    let ids = |v: &Value| {
+        v.as_array()
+            .is_some_and(|a| a.len() <= MAX_TARGETS && a.iter().all(buffer_id))
+    };
+    (value["selection_saved"].is_null() || value["selection_saved"].is_boolean())
         && ids(&value["defaults"])
         && value["mode"].as_str().is_some_and(|m| MODES.contains(&m))
+}
+
+fn valid_account(value: &Value) -> bool {
+    matches!(provider(value), "buffer" | "discord" | "telegram")
+        && short(&value["target"], 80)
+        && api_key(&value["api_key"])
         && short(&value["connected_at"], 40)
         && short(&value["checked_at"], 40)
         && value["channels"].as_array().is_some_and(|channels| {
@@ -453,35 +490,108 @@ fn stored_channel(c: &Value) -> Value {
     })
 }
 
-/// The view of the settings entry for the UI: never the key, only its last four characters.
+/// Read the previous single-account record without requiring an upfront migration.
+fn normalize(value: &Value) -> Value {
+    if value["accounts"].is_array() {
+        return value.clone();
+    }
+    let mut accounts = Vec::new();
+    if value["api_key"].is_string() {
+        accounts.push(
+            json!({"id": "original", "api_key": value["api_key"], "channels": value["channels"],
+            "connected_at": value["connected_at"], "checked_at": value["checked_at"]}),
+        );
+    }
+    json!({"accounts": accounts, "defaults": value["defaults"].as_array().cloned().unwrap_or_default(),
+        "mode": value["mode"].as_str().unwrap_or("now"), "selection_saved": value["selection_saved"] == true})
+}
+
+fn provider(account: &Value) -> &str {
+    account["provider"].as_str().unwrap_or("buffer")
+}
+
+fn accounts(setting: &Value) -> &[Value] {
+    setting["accounts"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+}
+
+fn channels(setting: &Value) -> Vec<Value> {
+    let mut seen = HashSet::new();
+    let mut channels = Vec::new();
+    for account in accounts(setting) {
+        for channel in account["channels"].as_array().into_iter().flatten() {
+            if let Some(id) = channel["id"].as_str() {
+                if seen.insert(id) {
+                    let mut channel = channel.clone();
+                    channel["account_id"] = account["id"].clone();
+                    channels.push(channel);
+                }
+            }
+        }
+    }
+    channels
+}
+
 pub fn view(setting: &Value) -> Value {
-    let Some(key) = setting["api_key"].as_str() else {
-        return json!({"connected": false});
-    };
-    let hint: String = key
-        .chars()
-        .rev()
-        .take(4)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
+    let setting = normalize(setting);
+    let account_views: Vec<Value> = accounts(&setting)
+        .iter()
+        .map(|account| {
+            let hint: String = account["api_key"]
+                .as_str()
+                .unwrap_or_default()
+                .chars()
+                .rev()
+                .take(4)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            json!({"id": account["id"], "provider": provider(account),
+                "key_hint": if provider(account) == "buffer" { hint } else { String::new() }, "name": account["channels"][0]["name"],
+                "connected_at": account["connected_at"],
+            "checked_at": account["checked_at"]})
+        })
         .collect();
+    if account_views.is_empty() {
+        return json!({"connected": false});
+    }
+    let mut channels = channels(&setting);
+    if account_views.len() > 1 {
+        for channel in &mut channels {
+            if let Some(account) = account_views
+                .iter()
+                .find(|a| a["id"] == channel["account_id"] && a["provider"] == "buffer")
+            {
+                channel["account_hint"] = account["key_hint"].clone();
+            }
+        }
+    }
     let mut defaults = setting["defaults"].clone();
     if setting["selection_saved"] != true && defaults.as_array().is_some_and(Vec::is_empty) {
-        defaults = json!(setting["channels"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|c| c["supported"] == true && c["locked"] != true && c["disconnected"] != true)
-            .filter_map(|c| c["id"].as_str())
-            .take(MAX_TARGETS)
-            .collect::<Vec<_>>());
+        defaults = json!(
+            channels
+                .iter()
+                .filter(|c| c["supported"] == true
+                    && c["locked"] != true
+                    && c["disconnected"] != true)
+                .filter_map(|c| c["id"].as_str())
+                .take(MAX_TARGETS)
+                .collect::<Vec<_>>()
+        );
     }
-    json!({
-        "connected": true, "key_hint": hint, "channels": setting["channels"],
-        "defaults": defaults, "mode": setting["mode"],
-        "connected_at": setting["connected_at"], "checked_at": setting["checked_at"],
-    })
+    json!({"connected": true, "accounts": account_views, "key_hint": account_views[0]["key_hint"],
+        "channels": channels, "defaults": defaults, "mode": setting["mode"],
+        "connected_at": account_views[0]["connected_at"], "checked_at": account_views[0]["checked_at"]})
+}
+
+fn prune_defaults(setting: &mut Value) {
+    let channels = channels(setting);
+    if let Some(defaults) = setting["defaults"].as_array_mut() {
+        defaults.retain(|id| channels.iter().any(|channel| channel["id"] == *id));
+    }
 }
 
 fn stamp(ms: u64) -> Value {
@@ -496,14 +606,16 @@ impl<T: Transport> Client<T> {
         if self.is_anonymous() {
             bail!("403: account_required");
         }
-        Ok(self.preferences()?[SETTING].clone())
+        Ok(normalize(&self.preferences()?[SETTING]))
     }
 
-    fn buffer_key(&mut self) -> Result<String> {
-        self.buffer_setting()?["api_key"]
-            .as_str()
-            .map(str::to_owned)
-            .context("buffer_not_connected")
+    fn update_buffer(&mut self, mut update: impl FnMut(&mut Value) -> Result<()>) -> Result<Value> {
+        let updated = self.update_preference(SETTING, |current| {
+            let mut setting = normalize(current);
+            update(&mut setting)?;
+            Ok(setting)
+        })?;
+        Ok(view(&updated[SETTING]))
     }
 
     /// One request to SocialHub's server with the key in its body (never in a header or URL,
@@ -519,8 +631,18 @@ impl<T: Transport> Client<T> {
         response.json.context("expected_json_response")
     }
 
-    fn fetch_channels(&mut self, key: &str) -> Result<Vec<Value>> {
-        let answer = self.with_key(key, "POST", "/crosspost/buffer/channels", json!({}))?;
+    fn fetch_channels(&mut self, key: &str, provider: &str, target: &str) -> Result<Vec<Value>> {
+        let path = if provider == "buffer" {
+            "/crosspost/buffer/channels"
+        } else {
+            "/crosspost/direct/channels"
+        };
+        let answer = self.with_key(
+            key,
+            "POST",
+            path,
+            json!({"provider":provider,"target":target}),
+        )?;
         Ok(answer["channels"]
             .as_array()
             .into_iter()
@@ -539,78 +661,129 @@ impl<T: Transport> Client<T> {
     /// Check a personal Buffer API key, list its channels and keep it in the encrypted settings.
     /// All usable channels start enabled until the author saves a selection.
     pub fn buffer_connect(&mut self, key: &str) -> Result<Value> {
+        self.crosspost_connect(key, "buffer", "")
+    }
+
+    pub fn crosspost_connect(&mut self, key: &str, kind: &str, target: &str) -> Result<Value> {
         let key = key.trim();
-        ensure!(api_key(&json!(key)), "buffer_key_invalid");
-        let channels = self.fetch_channels(key)?;
+        ensure!(
+            matches!(kind, "buffer" | "discord" | "telegram"),
+            "crosspost_destination_invalid"
+        );
+        ensure!(
+            api_key(&json!(key)),
+            if kind == "buffer" {
+                "buffer_key_invalid"
+            } else {
+                "crosspost_destination_invalid"
+            }
+        );
+        let channels = self.fetch_channels(key, kind, target.trim())?;
+        let target = if kind == "buffer" {
+            ""
+        } else {
+            channels
+                .first()
+                .and_then(|channel| channel["organization_id"].as_str())
+                .context("crosspost_destination_invalid")?
+        };
         let at = stamp((self.wall_clock)());
-        let setting = json!({"api_key": key, "channels": channels, "defaults": [], "mode": "now", "connected_at": at, "checked_at": at});
-        self.set_preference(SETTING, setting.clone())?;
-        Ok(view(&setting))
+        let id = uuid::Uuid::new_v4().to_string();
+        self.update_buffer(|setting| {
+            let accounts = setting["accounts"].as_array_mut().context("invalid_preference")?;
+            if let Some(account) = accounts.iter_mut().find(|account| provider(account) == kind
+                && if kind == "buffer" { account["api_key"] == key } else { account["target"] == target }) {
+                account["api_key"] = json!(key);
+                account["channels"] = json!(channels);
+                account["checked_at"] = at.clone();
+            } else {
+                ensure!(accounts.len() < MAX_ACCOUNTS, "buffer_account_limit");
+                accounts.push(json!({"id": id, "api_key": key, "provider": kind, "target": target, "channels": channels, "connected_at": at, "checked_at": at}));
+            }
+            prune_defaults(setting);
+            Ok(())
+        })
     }
 
-    /// Fetch the channels again with the stored key (channels added or removed in Buffer).
     pub fn buffer_refresh(&mut self) -> Result<Value> {
-        let mut setting = self.buffer_setting()?;
-        let key = setting["api_key"]
-            .as_str()
-            .context("buffer_not_connected")?
-            .to_owned();
-        let channels = self.fetch_channels(&key)?;
-        let ids: Vec<&str> = channels.iter().filter_map(|c| c["id"].as_str()).collect();
-        let defaults: Vec<Value> = setting["defaults"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|d| d.as_str().is_some_and(|d| ids.contains(&d)))
-            .cloned()
-            .collect();
-        setting["channels"] = json!(channels);
-        setting["defaults"] = json!(defaults);
-        setting["checked_at"] = stamp((self.wall_clock)());
-        self.set_preference(SETTING, setting.clone())?;
-        Ok(view(&setting))
+        self.buffer_refresh_account(None)
     }
 
-    /// Choose the default channels and/or the mode (`now` or `queue`). The composer saves its
-    /// last choice here too.
+    pub fn buffer_refresh_account(&mut self, id: Option<&str>) -> Result<Value> {
+        let setting = self.buffer_setting()?;
+        let mut updates = Vec::new();
+        for account in accounts(&setting)
+            .iter()
+            .filter(|a| id.is_none_or(|id| a["id"] == id))
+        {
+            let key = account["api_key"]
+                .as_str()
+                .context("buffer_not_connected")?;
+            updates.push((
+                account["id"].clone(),
+                self.fetch_channels(
+                    key,
+                    provider(account),
+                    account["target"].as_str().unwrap_or_default(),
+                )?,
+            ));
+        }
+        ensure!(!updates.is_empty(), "buffer_not_connected");
+        let at = stamp((self.wall_clock)());
+        self.update_buffer(|setting| {
+            for account in setting["accounts"].as_array_mut().into_iter().flatten() {
+                if let Some((_, channels)) = updates.iter().find(|(id, _)| *id == account["id"]) {
+                    account["channels"] = json!(channels);
+                    account["checked_at"] = at.clone();
+                }
+            }
+            prune_defaults(setting);
+            Ok(())
+        })
+    }
+
     pub fn buffer_choose(
         &mut self,
         defaults: Option<&[String]>,
         mode: Option<&str>,
     ) -> Result<Value> {
-        let mut setting = self.buffer_setting()?;
-        ensure!(setting["api_key"].is_string(), "buffer_not_connected");
-        if let Some(defaults) = defaults {
-            ensure!(defaults.len() <= MAX_TARGETS, "invalid_crosspost");
-            let known: Vec<&str> = setting["channels"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|c| c["supported"] == true)
-                .filter_map(|c| c["id"].as_str())
-                .collect();
-            ensure!(
-                defaults.iter().all(|d| known.contains(&d.as_str())),
-                "unknown_buffer_channel"
-            );
-            setting["defaults"] = json!(defaults);
-            setting["selection_saved"] = json!(true);
-        }
-        if let Some(mode) = mode {
-            ensure!(MODES.contains(&mode), "invalid_crosspost");
-            setting["mode"] = json!(mode);
-        }
-        self.set_preference(SETTING, setting.clone())?;
-        Ok(view(&setting))
+        self.update_buffer(|setting| {
+            ensure!(!accounts(setting).is_empty(), "buffer_not_connected");
+            if let Some(defaults) = defaults {
+                ensure!(defaults.len() <= MAX_TARGETS, "invalid_crosspost");
+                let channels = channels(setting);
+                ensure!(
+                    defaults
+                        .iter()
+                        .all(|id| channels
+                            .iter()
+                            .any(|channel| channel["id"] == id.as_str()
+                                && channel["supported"] == true)),
+                    "unknown_buffer_channel"
+                );
+                setting["defaults"] = json!(defaults);
+                setting["selection_saved"] = json!(true);
+            }
+            if let Some(mode) = mode {
+                ensure!(MODES.contains(&mode), "invalid_crosspost");
+                setting["mode"] = json!(mode);
+            }
+            Ok(())
+        })
     }
 
-    /// Forget the key and channels on every device. Earlier results on posts stay.
     pub fn buffer_disconnect(&mut self) -> Result<Value> {
-        if self.is_anonymous() {
-            bail!("403: account_required");
-        }
-        self.set_preference(SETTING, Value::Null)?;
-        Ok(json!({"connected": false}))
+        self.buffer_disconnect_account(None)
+    }
+
+    pub fn buffer_disconnect_account(&mut self, id: Option<&str>) -> Result<Value> {
+        self.update_buffer(|setting| {
+            if let Some(accounts) = setting["accounts"].as_array_mut() {
+                accounts.retain(|account| id.is_some_and(|id| account["id"] != id));
+            }
+            prune_defaults(setting);
+            Ok(())
+        })
     }
 
     /// What each chosen channel would refuse, before posting (see [`check`]).
@@ -631,18 +804,27 @@ impl<T: Transport> Client<T> {
         media: &[Value],
     ) -> Result<Value> {
         let setting = self.buffer_setting()?;
-        let channels: Vec<Value> = setting["channels"]
-            .as_array()
+        let channels: Vec<Value> = channels(&setting)
             .into_iter()
-            .flatten()
             .filter(|channel| {
                 channel["id"]
                     .as_str()
                     .is_some_and(|id| channel_ids.iter().any(|chosen| chosen == id))
             })
-            .cloned()
             .collect();
-        Ok(check_prepared(&channels, text, media))
+        let mut problems = check_prepared(&channels, text, media);
+        if setting["mode"] == "queue" {
+            for channel in &channels {
+                if matches!(channel["service"].as_str(), Some("discord" | "telegram")) {
+                    if let Some(issues) =
+                        problems[channel["id"].as_str().unwrap_or_default()].as_array_mut()
+                    {
+                        issues.push(json!({"level":"block", "text":"This channel requires Post immediately in Connected accounts."}));
+                    }
+                }
+            }
+        }
+        Ok(problems)
     }
 
     /// After publishing a public post: record the chosen channels, then send at once when the
@@ -660,19 +842,20 @@ impl<T: Transport> Client<T> {
         );
         ensure!(MODES.contains(&mode), "invalid_crosspost");
         let setting = self.buffer_setting()?;
-        let key = setting["api_key"]
-            .as_str()
-            .context("buffer_not_connected")?
-            .to_owned();
+        ensure!(!accounts(&setting).is_empty(), "buffer_not_connected");
+        let channels = channels(&setting);
         let mut targets = Vec::new();
         for id in channel_ids {
-            let channel = setting["channels"]
-                .as_array()
-                .into_iter()
-                .flatten()
+            let channel = channels
+                .iter()
                 .find(|c| c["id"].as_str() == Some(id.as_str()))
                 .context("unknown_buffer_channel")?;
             ensure!(channel["supported"] == true, "unknown_buffer_channel");
+            ensure!(
+                mode == "now"
+                    || !matches!(channel["service"].as_str(), Some("discord" | "telegram")),
+                "crosspost_destination_now_only"
+            );
             let label = match (
                 channel["name"].as_str(),
                 platform(channel["service"].as_str().unwrap_or("")),
@@ -693,33 +876,88 @@ impl<T: Transport> Client<T> {
             Some(json!({"mode": mode, "targets": targets})),
             BTreeMap::new(),
         )?;
-        self.with_key(
-            &key,
-            "POST",
-            &format!("/posts/{post_id}/crossposts/send"),
-            json!({}),
-        )
+        self.send_to_accounts(&setting, post_id, channel_ids, false)
     }
 
-    /// Send again: the given failed channels, or every failed one.
+    /// The server claims each destination independently, using only the key for that account.
+    fn send_to_accounts(
+        &mut self,
+        setting: &Value,
+        post_id: &str,
+        ids: &[String],
+        pending_only: bool,
+    ) -> Result<Value> {
+        let channels = channels(setting);
+        let mut answer = None;
+        let mut failure = None;
+        for account in accounts(setting) {
+            let selected: Vec<&str> = channels
+                .iter()
+                .filter(|channel| channel["account_id"] == account["id"])
+                .filter_map(|channel| channel["id"].as_str())
+                .filter(|id| ids.iter().any(|chosen| chosen == id))
+                .collect();
+            for batch in selected.chunks(MAX_TARGETS) {
+                let key = account["api_key"]
+                    .as_str()
+                    .context("buffer_not_connected")?;
+                let operation = if provider(account) == "buffer" {
+                    "send"
+                } else {
+                    "send-direct"
+                };
+                match self.with_key(
+                    key,
+                    "POST",
+                    &format!("/posts/{post_id}/crossposts/{operation}"),
+                    json!({"channels": batch, "pending_only": pending_only, "provider":provider(account), "target":account["target"].as_str().unwrap_or_default()}),
+                ) {
+                    Ok(result) => answer = Some(result),
+                    Err(error) => failure = Some(error),
+                }
+            }
+        }
+        match (answer, failure) {
+            (Some(result), _) => Ok(result),
+            (None, Some(error)) => Err(error),
+            (None, None) => self.crossposts(post_id),
+        }
+    }
+
+    fn destination_ids(&mut self, post_id: &str, statuses: &[&str]) -> Result<Vec<String>> {
+        Ok(self.crossposts(post_id)?["crossposts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|row| {
+                row["status"]
+                    .as_str()
+                    .is_some_and(|status| statuses.contains(&status))
+            })
+            .filter_map(|row| row["channel_id"].as_str().map(str::to_owned))
+            .collect())
+    }
+
     pub fn crosspost_retry(&mut self, post_id: &str, channel_ids: &[String]) -> Result<Value> {
         ensure!(channel_ids.len() <= MAX_TARGETS, "invalid_crosspost");
-        let key = self.buffer_key()?;
-        self.with_key(
-            &key,
-            "POST",
-            &format!("/posts/{post_id}/crossposts/send"),
-            json!({"channels": channel_ids}),
-        )
+        let setting = self.buffer_setting()?;
+        ensure!(!accounts(&setting).is_empty(), "buffer_not_connected");
+        let failed;
+        let ids = if channel_ids.is_empty() {
+            failed = self.destination_ids(post_id, &["failed"])?;
+            &failed
+        } else {
+            channel_ids
+        };
+        self.send_to_accounts(&setting, post_id, ids, false)
     }
 
-    /// Send cross-posts that waited for their post to be published (held for review, the
-    /// paid-partnership question, or the app closed meanwhile): `{sent: [post ids]}`.
+    /// Send or check cross-posts once their SocialHub post is published.
     pub fn crosspost_resume(&mut self) -> Result<Value> {
         let setting = self.buffer_setting()?;
-        let Some(key) = setting["api_key"].as_str().map(str::to_owned) else {
+        if accounts(&setting).is_empty() {
             return Ok(json!({"sent": []}));
-        };
+        }
         let pending = self.get("/crossposts/pending")?;
         let mut sent = Vec::new();
         let mut results = serde_json::Map::new();
@@ -730,14 +968,11 @@ impl<T: Transport> Client<T> {
             .take(20)
         {
             let Some(id) = id.as_str() else { continue };
-            if let Ok(result) = self.with_key(
-                &key,
-                "POST",
-                &format!("/posts/{id}/crossposts/send"),
-                json!({"pending_only": true}),
-            ) {
-                sent.push(id.to_owned());
-                results.insert(id.to_owned(), result["crossposts"].clone());
+            if let Ok(channels) = self.destination_ids(id, &["pending", "sending", "queued"]) {
+                if let Ok(result) = self.send_to_accounts(&setting, id, &channels, true) {
+                    sent.push(id.to_owned());
+                    results.insert(id.to_owned(), result["crossposts"].clone());
+                }
             }
         }
         Ok(json!({"sent": sent, "results": results}))

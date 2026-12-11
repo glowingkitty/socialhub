@@ -33,6 +33,9 @@
 // Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
 import SwiftUI
 import SocialHubKit
+#if os(iOS)
+import CoreSpotlight
+#endif
 
 @main
 struct SocialHubApp: App {
@@ -181,6 +184,9 @@ struct RootView: View {
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    #if os(iOS)
+    @State private var spotlightResult: String?
+    #endif
     @State private var showsDesign = ProcessInfo.processInfo.arguments.contains("-SHDesign")
 
     private var dark: Bool {
@@ -193,7 +199,35 @@ struct RootView: View {
 
     var body: some View {
         let theme = Theme.resolve(palette: model.settings.palette, dark: dark)
+        #if os(iOS)
+        let spotlight = model.spotlightSnapshot
+        #endif
         AppShell()
+            #if os(iOS)
+            .onChange(of: spotlight, initial: true) { _, snapshot in
+                SpotlightSearch.shared.update(snapshot)
+                if !model.spotlightEnabled || model.appLock.settings.enabled { spotlightResult = nil }
+                if let result = spotlightResult, model.openSpotlightResult(result, snapshot: snapshot) {
+                    spotlightResult = nil
+                }
+            }
+            .task(id: spotlightResult) {
+                guard let identifier = spotlightResult, let live = model.guest.live else { return }
+                await live.start()
+                guard !Task.isCancelled, live.isSignedIn, model.spotlightEnabled, !model.appLock.settings.enabled else { return }
+                model.restoreFeedCache()
+                if model.openSpotlightResult(identifier, snapshot: model.spotlightSnapshot) {
+                    spotlightResult = nil
+                    return
+                }
+                if await model.loadSpotlightDestination(identifier, live: live) { spotlightResult = nil }
+            }
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                guard model.spotlightEnabled, !model.appLock.settings.enabled,
+                      let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+                if !model.openSpotlightResult(identifier, snapshot: spotlight) { spotlightResult = identifier }
+            }
+            #endif
             #if os(macOS)
             .modifier(PostViewerOverlayHost())
             #endif
@@ -265,6 +299,9 @@ struct RootView: View {
                 // Media sync: the next background refresh (new media kept while the app is closed).
                 if phase == .background { MediaSyncBackground.shared.schedule() }
                 if phase == .active { model.scheduleMediaPass() }
+                #if os(iOS)
+                if phase == .active { SpotlightSearch.shared.update(model.spotlightSnapshot) }
+                #endif
             }
             // Own post links, `/p/<id>`, share links `/s/<token>#k=<key>` (they open the
             // author's profile with the post pinned) and invite links `/i/<token>#f=…&n=…` (the

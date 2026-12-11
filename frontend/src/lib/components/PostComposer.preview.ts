@@ -3,7 +3,7 @@ import type { ModerationStanding, PublishResult } from '#lib/backend/types';
 import type { PreparedPostMedia } from '#lib/demo-post-media';
 import type { PostQuota, QuotaMetric, QuotaName } from '#lib/post-quota';
 import { statement } from '#lib/demo-moderation';
-import { previewApi, previewConnected } from './crosspost-preview';
+import { previewApi, previewConnected, previewMultiAccount, previewDirect } from './crosspost-preview';
 
 // Original generated stand-ins for attachments: simple striped SVGs drawn here.
 function stripes(id: string, colours: string[]): PreparedPostMedia {
@@ -72,6 +72,20 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     text: 'Lovely morning at the market.', audience: 'public', publicAudience: true,
     publishResult: { id: 'preview-crosspost', status: 'published' },
     crosspost: { api: previewApi(previewConnected), view: previewConnected },
+  } },
+  crosspostMultiAccount: { preview: {
+    text: "Lovely morning at the market.", audience: "public", publicAudience: true,
+    publishResult: { id: "preview-crosspost", status: "published" },
+    crosspost: { api: previewApi(previewMultiAccount), view: previewMultiAccount, picker: true },
+  } },
+  crosspostDirect: { preview: {
+    text: "Lovely morning at the market.", audience: "public", publicAudience: true,
+    publishResult: { id: "preview-crosspost", status: "published" },
+    crosspost: { api: previewApi(previewDirect), view: previewDirect, picker: true },
+  } },
+  crosspostDirectQueue: { preview: {
+    text: "Lovely morning at the market.", audience: "public", publicAudience: true,
+    crosspost: { api: previewApi({ ...previewDirect, mode: "queue" }), view: { ...previewDirect, mode: "queue" }, picker: true },
   } },
   crosspostQueued: { preview: {
     text: "Lovely morning at the market.", audience: "public", publicAudience: true,
