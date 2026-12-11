@@ -106,7 +106,9 @@
 .request-caption {
   position: absolute;
   top: calc(100% + 6px);
-  white-space: nowrap;
+  inline-size: calc(var(--request-button) + var(--request-gap));
+  text-align: center;
+  overflow-wrap: anywhere;
   font-size: .75rem;
   font-weight: 600;
   color: var(--success);

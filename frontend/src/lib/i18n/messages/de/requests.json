@@ -12,7 +12,7 @@
   "meetTitle": "Diese Personen sagen, ihr habt euch getroffen",
   "meetRole": "Kontaktanfrage",
   "meetLabel": "{name} sagt, ihr habt euch getroffen. {via}.",
-  "meetAccept": "Wir haben uns getroffen",
+  "meetAccept": "Getroffen",
   "meetAcceptLabel": "Wir haben uns getroffen: {name} annehmen",
   "rejectLabel": "{name} ablehnen",
   "meetRejectTitle": "Ablehnen (die Person erfährt es nicht)",
