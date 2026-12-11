@@ -23,7 +23,9 @@ struct GatheringCardModel: Identifiable, Hashable {
     /// Real and composed events keep their cover in the post media store.
     var cover: PostAttachment? = nil
     var ai = false
-    var mapPoint: GeoPoint? = nil
+    var mapImage: URL? = nil
+    var approximateLocation = false
+    var live = false
 }
 
 extension AppModel {
@@ -38,7 +40,8 @@ extension AppModel {
                                   searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }, event.listingSource?.name].compactMap { $0 },
                                   cover: event.cover != nil ? itemAttachments(event.id).first : nil,
                                   ai: event.ai == true,
-                                  mapPoint: event.latitude.flatMap { latitude in event.longitude.map { GeoPoint(latitude: latitude, longitude: $0) } })
+                                  mapImage: CatalogMapImages.url(api: publicAPI, event: event),
+                                  approximateLocation: event.body?.place?.visibility == .attendees, live: event.live == true)
     }
 
     func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
@@ -47,7 +50,7 @@ extension AppModel {
                            faces: space.visitors.prefix(3).compactMap { person($0) },
                            label: space.listingSource == nil ? Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false) : "Community listing",
                            searchDetails: [space.city, space.address, space.description, space.host, space.hostId.flatMap { person($0)?.name }, space.listingSource?.name].compactMap { $0 },
-                           mapPoint: space.latitude.flatMap { latitude in space.longitude.map { GeoPoint(latitude: latitude, longitude: $0) } })
+                           mapImage: CatalogMapImages.url(api: publicAPI, space: space), live: space.live == true)
     }
 }
 
@@ -62,6 +65,7 @@ struct GatheringCard: View {
     @State private var hovered = false
 
     private var height: CGFloat { large ? 194 : 130 }
+    private var pictureKey: String { "\(card.kind.rawValue)/\(card.id)" }
     private var faceSize: CGFloat { large ? 30 : 20 }
 
     var body: some View {
@@ -72,10 +76,18 @@ struct GatheringCard: View {
                 Group {
                     if let cover = card.cover {
                         LocalPostImage(attachment: cover, thumbnail: true)
-                    } else if card.image.isEmpty, let point = card.mapPoint {
-                        MapSnapshotImage(point: point)
+                    } else if card.live, let url = URL(string: card.image), url.scheme != nil {
+                        AsyncImage(url: url) { phase in
+                            switch phase {
+                            case .success(let image): image.resizable().scaledToFill()
+                            case .failure: fallbackPicture
+                            default: DemoPicture(key: pictureKey)
+                            }
+                        }
+                    } else if !card.image.isEmpty {
+                        WebPhoto(path: card.image, placeholderKey: pictureKey)
                     } else {
-                        WebPhoto(path: card.image, placeholderKey: "\(card.kind.rawValue)/\(card.id)")
+                        fallbackPicture
                     }
                 }
                     .frame(width: proxy.size.width * 0.36, height: height)
@@ -99,6 +111,18 @@ struct GatheringCard: View {
         .onHover { hovered = $0 }
         .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+    }
+
+    @ViewBuilder
+    private var fallbackPicture: some View {
+        if let url = card.mapImage {
+            CatalogMapImage(url: url, label: card.approximateLocation ? "Map of the surrounding area" : "Map of the location",
+                            background: theme.surfaceSoft) {
+                DemoPicture(key: pictureKey)
+            }
+        } else {
+            DemoPicture(key: pictureKey)
+        }
     }
 
     @ViewBuilder

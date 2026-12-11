@@ -42,6 +42,31 @@ final class LiveCatalogUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-live-\(name)-\(kind)s")
     }
 
+    func testEventScrollFootprint() {
+        measureScroll(kind: "event")
+    }
+
+    func testSpaceScrollFootprint() {
+        measureScroll(kind: "space")
+    }
+
+    private func measureScroll(kind: String) {
+        let app = liveApp(section: "\(kind)s")
+        waitFor(cards(app, kind).firstMatch, timeout: 45)
+        let list = app.scrollViews["\(kind)s-list"]
+        waitFor(list)
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(metrics: [XCTMemoryMetric(application: app), XCTOSSignpostMetric.scrollDecelerationMetric],
+                options: options) {
+            for _ in 0..<4 { list.swipeUp(velocity: .fast) }
+            for _ in 0..<4 { list.swipeDown(velocity: .fast) }
+        }
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "community-map").count, 1)
+        snapshot(app, "\(device)-light-live-guest-\(kind)s")
+    }
+
     private func login(_ app: XCUIApplication) throws {
         let email = try XCTUnwrap(env["SH_DEVICE_EMAIL"]), password = try XCTUnwrap(env["SH_DEVICE_PASSWORD"])
         let secret = try XCTUnwrap(env["SH_DEVICE_TOTP_SECRET"])

@@ -720,7 +720,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     /// A live event's cover ("post-media:<event>/0"), else its picture path (fixtures).
     func eventImage(_ event: EventItem) -> String? {
-        if event.live == true { return event.cover != nil ? "post-media:\(event.id)/0" : nil }
+        if event.live == true, event.cover != nil { return "post-media:\(event.id)/0" }
         let path = event.cover ?? event.image
         return path.isEmpty ? nil : path
     }

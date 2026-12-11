@@ -417,7 +417,7 @@ struct MapHeader: View {
         ZStack(alignment: .bottomTrailing) {
                 if points.isEmpty {
                     WatchColor.surfaceStrong.overlay(Text(label).font(WatchFont.small).foregroundStyle(WatchColor.muted))
-                } else {
+                } else if !full {
                     Map(interactionModes: []) { markers(limit: 25) }
                         .allowsHitTesting(false)
                 }

@@ -11,7 +11,7 @@ public enum SpaceViews {
                          interests: value["interests"].array?.compactMap(\.text), hours: value["hours"].string ?? "",
                          x: 0, y: 0, latitude: value["latitude"].double, longitude: value["longitude"].double,
                          listingSource: ItemViews.decode(value["listing_source"], as: ListingSource.self),
-                         website: value["website"].text)
+                         website: value["website"].text, live: true)
     }
 
     /// Open directories list thousands of places: ask for the 500 nearest to `near`

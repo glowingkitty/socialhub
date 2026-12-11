@@ -349,6 +349,7 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     public var listingSource: ListingSource? = nil
     /// The official website of a community listing.
     public var website: String? = nil
+    public var live: Bool? = nil
 }
 
 /// A sticker, sent as its own message (no bubble): built-in (drawn from the app's packs by id)

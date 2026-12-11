@@ -4,6 +4,33 @@ import XCTest
 @testable import SocialHubKit
 
 final class EventsTests: XCTestCase {
+    func testCatalogImagesUseOnlyPublicListingIDs() throws {
+        let api = try XCTUnwrap(URL(string: "https://example.test/api"))
+        let fixtures = try SocialHubKitTests.fixtures()
+        var event = fixtures.events[0]
+        event.id = "377e1578-6ab1-4ad3-834a-e5664e1b4e01"
+        event.live = true
+        event.latitude = 52.52
+        event.longitude = 13.38
+        event.audience = .met
+        XCTAssertNil(CatalogMapImages.url(api: api, event: event))
+        event.audience = .everyone
+        event.addressHidden = true
+        XCTAssertEqual(CatalogMapImages.url(api: api, event: event)?.absoluteString,
+                       "https://example.test/api/public/map-images/event/\(event.id)")
+        event.longitude = nil
+        XCTAssertNil(CatalogMapImages.url(api: api, event: event))
+
+        var space = fixtures.spaces[0]
+        space.id = "a41b16a3-f8d5-48a2-b7bd-a5d2746765a2"
+        space.latitude = 52.52
+        space.longitude = 13.38
+        XCTAssertNil(CatalogMapImages.url(api: api, space: space))
+        space.live = true
+        XCTAssertEqual(CatalogMapImages.url(api: api, space: space)?.absoluteString,
+                       "https://example.test/api/public/map-images/space/\(space.id)")
+    }
+
     func testMercatorRoundTrips() {
         for latitude in [-60.0, 0, 52.52, 70] {
             XCTAssertEqual(Mercator.latitude(Mercator.y(latitude)), latitude, accuracy: 1e-9)

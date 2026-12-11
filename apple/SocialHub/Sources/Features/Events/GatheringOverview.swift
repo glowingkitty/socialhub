@@ -81,7 +81,7 @@ struct GatheringOverview: View {
             let safeTop = proxy.safeAreaInsets.top
             ZStack(alignment: .top) {
                 ScrollView {
-                    results.list(topInset: safeTop, expanded: expanded, showMap: model.hasSectionItems(section))
+                    results.list(topInset: safeTop, expanded: expanded)
                         .padding(.bottom, metrics.bottomInset)
                 }
                 .collapsesViewOptions(onCollapse: collapseViewOptions)
@@ -149,15 +149,15 @@ struct GatheringResults {
     func list(topInset: CGFloat = 0, expanded: Bool = false, embedded: Bool = false, showMap: Bool = true) -> some View {
         let mapHeight = large && !embedded ? CommunityMap.wideMiniHeight : CommunityMap.miniHeight
         return VStack(spacing: 0) {
-            if showMap {
+            if showMap && !expanded {
                 CommunityMap(kind: kind, places: places, selectedId: selectedId, mode: .mini,
                              center: center, topInset: topInset, onSelect: onSelect, onExpand: onExpand)
                     .onPinchOpen { if !expanded { onExpand() } }
                     .frame(height: mapHeight + topInset)
                     .clipShape(RoundedRectangle(cornerRadius: embedded ? 16 : 0))
-                    .opacity(expanded ? 0 : 1)
+                    .transition(.identity)
             } else {
-                Color.clear.frame(height: topInset)
+                Color.clear.frame(height: (showMap ? mapHeight : 0) + topInset)
             }
             if let banner {
                 banner

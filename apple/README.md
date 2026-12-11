@@ -205,6 +205,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
+  and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
+  The simulator tests measure app memory and scroll deceleration and capture the matching
+  guest catalog states. The build Mac timed out over SSH during implementation.
+  The overview uses MapKit on Apple (allowed map-provider difference). The Watch header
+  opens its interactive map full screen. Public snapshot URLs and imagery match the web.
+  Demo and encrypted locations without an uploaded picture use an original placeholder.
+
 - Offline chat history, feed cache and banner (8 Dec 2026). Kit: `OfflineCacheTests` (offline the
   whole saved history shows, not only deleted lines; back online the server history replaces it,
   the journal is read once per chat; the banner wording; the feed keeps only the newest 10 posts

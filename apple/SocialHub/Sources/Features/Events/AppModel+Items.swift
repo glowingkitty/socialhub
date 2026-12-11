@@ -53,7 +53,8 @@ extension AppModel {
                 guard let response = try? await publicCatalog("events"), guest.active else { return }
                 let rows = (response["events"].array ?? []) + (response["community_events"].array ?? [])
                 publicEvents = rows.compactMap { view in
-                    ItemViews.event(view, ownId: nil, hostPerson: view["author"].text.map { PublicPreviewAPI.authorPrefix + $0 }) { id, name in
+                    ItemViews.event(view, ownId: nil, hostPerson: view["author"].text.map { PublicPreviewAPI.authorPrefix + $0 },
+                                    publicAPI: publicAPI) { id, name in
                         ItemPerson(id: id, name: name)
                     }
                 }

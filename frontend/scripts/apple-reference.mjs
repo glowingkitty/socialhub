@@ -199,6 +199,10 @@ export const STATES = [
     id: `wide-${hash}-cards`, hash, fresh: true, devices: wideCollectionDevices,
     measure: [...controlMeasure, ".map.osm", ".section-card-width", ".collection-card-list", ".gathering"],
   })),
+  ...["events", "spaces"].map(hash => ({
+    id: `live-guest-${hash}`, hash, fresh: true,
+    measure: [".section-map-wrap .leaflet-container", ".gathering", ".gathering .thumbnail", ".gathering-map-credit"],
+  })),
   ...["events", "spaces", "people", "posts"].map(hash => ({
     id: `wide-${hash}-map`, hash, fresh: true, devices: wideCollectionDevices,
     click: ".app-shell > .map-fab", measure: [".map.osm", ".leaflet-container", ".leaflet-tile", ".map-fab"],

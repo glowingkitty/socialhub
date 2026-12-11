@@ -406,7 +406,8 @@ public enum ItemViews {
     /// One event view (`events`, `event_get`, `author_items`) → the card/detail item (web `toEventItem`).
     /// `person` maps an account id and username to the app's person id and shown name.
     public static func event(_ view: JSONValue, ownId: String?, hostPerson: String?,
-                             timeZone: TimeZone = .current, person: (String, String) -> ItemPerson) -> EventItem? {
+                             timeZone: TimeZone = .current, publicAPI: URL? = nil,
+                             person: (String, String) -> ItemPerson) -> EventItem? {
         guard view["body_access"].string == "available", let id = view["id"].text,
               let body = decode(view["item"], as: EventBody.self) else { return nil }
         let source = decode(view["listing_source"], as: ListingSource.self)
@@ -432,6 +433,10 @@ public enum ItemViews {
         }
         if let approval = view["rsvp"]["approval"].string, approval == "pending" || approval == "declined" { item.going = false }
         if item.latitude == nil || item.longitude == nil { item.latitude = nil; item.longitude = nil }
+        if let publicAPI, view["visibility"].string == "public",
+           let variant = view["card_cover"].string.flatMap(PostMediaPart.init(rawValue:)), variant != .feed {
+            item.image = PublicPreviewAPI.mediaURL(api: publicAPI, post: id, index: 0, part: variant).absoluteString
+        }
         item.startsAt = body.startsAt
         item.endsAt = body.endsAt
         item.externalUrl = body.external?.url

@@ -206,6 +206,7 @@ targets:
     platform: watchOS
     sources:
       - path: SocialHubWatch/Sources
+      - path: SocialHub/Sources/Features/Common/CatalogMapImage.swift
       - path: SocialHub/Sources/Core/FFICore.swift
       - path: SocialHub/Sources/Core/CoreStores.swift
       - path: SocialHub/Sources/Core/ChatListVault.swift

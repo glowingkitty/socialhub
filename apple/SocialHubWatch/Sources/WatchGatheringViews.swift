@@ -15,7 +15,8 @@ struct EventsScreen: View {
                 if events.isEmpty { Text("No events to show.").font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
                 ForEach(events) { event in
                     NavigationLink(value: WatchRoute.event(event.id)) {
-                        GatheringCard(image: model.eventImage(event) ?? "", point: Gatherings.eventPoint(event, fixtures: model.fixtures), title: event.title,
+                        GatheringCard(image: model.eventImage(event) ?? "", mapImage: CatalogMapImages.url(api: model.publicAPI, event: event),
+                                      approximate: event.body?.place?.visibility == .attendees, title: event.title,
                                       lines: [event.date, event.time.replacingOccurrences(of: "–", with: " – ")],
                                       people: event.attendees,
                                       label: Gatherings.cardLabel(kind: .event, names: model.names(event.attendees), going: event.going),
@@ -41,7 +42,7 @@ struct SpacesScreen: View {
                 if spaces.isEmpty { Text("No spaces to show.").font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
                 ForEach(spaces) { space in
                     NavigationLink(value: WatchRoute.space(space.id)) {
-                        GatheringCard(image: space.image, point: Gatherings.point(space, fixtures: model.fixtures), title: space.title, lines: [space.distance.isEmpty ? space.address : space.distance],
+                        GatheringCard(image: space.image, mapImage: CatalogMapImages.url(api: model.publicAPI, space: space), title: space.title, lines: [space.distance.isEmpty ? space.address : space.distance],
                                       people: space.visitors,
                                       label: Gatherings.cardLabel(kind: .space, names: model.names(space.visitors), going: space.saved),
                                       dummy: false, listing: space.listingSource != nil)
@@ -59,7 +60,8 @@ struct SpacesScreen: View {
 struct GatheringCard: View {
     @Environment(WatchModel.self) private var model
     let image: String
-    var point: GeoPoint?
+    var mapImage: URL?
+    var approximate = false
     let title: String
     let lines: [String]
     let people: [String]
@@ -70,7 +72,7 @@ struct GatheringCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            GatheringPicture(image: image, point: point, title: title, height: 112)
+            GatheringPicture(image: image, mapImage: mapImage, approximate: approximate, title: title, height: 112)
                 .overlay(alignment: .topTrailing) {
                     if dummy { Text("Dummy").font(WatchFont.lexend(9, .bold)).padding(4).background(Capsule().fill(.black.opacity(0.55))).padding(6) }
                 }
@@ -92,12 +94,12 @@ struct GatheringCard: View {
     }
 }
 
-/// An event's or space's real picture, or, when it has none (or media is off), a map of where it
-/// is (iOS cards and detail): never a coloured placeholder for a real listing.
+/// The uploaded picture or the same server-rendered image as the other Apple apps.
 struct GatheringPicture: View {
     @Environment(WatchModel.self) private var model
     let image: String?
-    let point: GeoPoint?
+    let mapImage: URL?
+    var approximate = false
     let title: String
     let height: CGFloat
 
@@ -105,8 +107,13 @@ struct GatheringPicture: View {
         Group {
             if WatchPhoto.canShow(image, model: model), let image {
                 WatchPhoto(path: image, name: title, initials: false)
+            } else if let mapImage {
+                CatalogMapImage(url: mapImage, label: approximate ? "Map of the surrounding area" : "Map of the location",
+                                background: WatchColor.surfaceStrong) {
+                    WatchPhoto(path: nil, name: title, initials: false)
+                }
             } else {
-                MapCard(point: point, title: title, height: height)
+                WatchPhoto(path: image, name: title, initials: false)
             }
         }
         .frame(height: height)
@@ -124,7 +131,8 @@ struct EventDetailScreen: View {
             let dummy = model.isFiller(event: event)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    GatheringPicture(image: model.eventImage(event), point: Gatherings.eventPoint(event, fixtures: model.fixtures),
+                    GatheringPicture(image: model.eventImage(event), mapImage: CatalogMapImages.url(api: model.publicAPI, event: event),
+                                     approximate: event.body?.place?.visibility == .attendees,
                                      title: event.venue.isEmpty ? event.title : event.venue, height: 130)
                         .watchCard(radius: 16)
                     Text(event.title).font(WatchFont.lexend(17, .bold))
@@ -171,7 +179,7 @@ struct SpaceDetailScreen: View {
         if let space = model.allSpaces.first(where: { $0.id == id }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    GatheringPicture(image: space.image, point: Gatherings.point(space, fixtures: model.fixtures), title: space.title, height: 130)
+                    GatheringPicture(image: space.image, mapImage: CatalogMapImages.url(api: model.publicAPI, space: space), title: space.title, height: 130)
                         .watchCard(radius: 16)
                     Text(space.title).font(WatchFont.lexend(17, .bold))
                     if !space.visitors.isEmpty { StackedAvatars(people: space.visitors.map { model.person($0) }, size: 22) }
