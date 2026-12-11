@@ -125,5 +125,7 @@
   "sensitiveNote": "Um empfangene Nacktbilder unscharf zu machen, aktiviere „Hinweis auf sensible Inhalte“ unter iPhone-Einstellungen > Datenschutz & Sicherheit.",
   "sensitiveNoteMac": "Um empfangene Nacktbilder unscharf zu machen, aktiviere „Hinweis auf sensible Inhalte“ unter Systemeinstellungen > Datenschutz & Sicherheit.",
   "sensitiveBlurred": "Dieses Bild kann Nacktheit enthalten.",
-  "sensitiveShowAnyway": "Trotzdem zeigen"
+  "sensitiveShowAnyway": "Trotzdem zeigen",
+  "meetSwipeHint": "Wisch nach rechts, wenn ihr euch getroffen habt, nach links zum Ablehnen.",
+  "mrSwipeHint": "Wisch nach rechts zum Antworten, nach links zum Ablehnen."
 }

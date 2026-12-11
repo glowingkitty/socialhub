@@ -729,8 +729,12 @@ extension L10n {
     }
 
     public enum People {
+        /// , dummy profile
+        public static var a11yDummySuffix: String { L10n.string("people.a11yDummySuffix", ", dummy profile") }
         /// People filters
         public static var a11yFilters: String { L10n.string("people.a11yFilters", "People filters") }
+        /// Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.
+        public static var a11yGuestDataNote: String { L10n.string("people.a11yGuestDataNote", "Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.") }
         /// Invite {name} to SocialHub
         public static func a11yInviteName(name: String) -> String { L10n.format("people.a11yInviteName", "Invite %1$@ to SocialHub", [L10n.Arg.string(name)]) }
         /// {tab}: invite
@@ -747,6 +751,8 @@ extension L10n {
         public static func a11yOpenMapOf(place: String) -> String { L10n.format("people.a11yOpenMapOf", "Open map of %1$@", [L10n.Arg.string(place)]) }
         /// People view
         public static var a11yView: String { L10n.string("people.a11yView", "People view") }
+        /// View {name}'s profile
+        public static func a11yViewProfile(name: String) -> String { L10n.format("people.a11yViewProfile", "View %1$@'s profile", [L10n.Arg.string(name)]) }
         /// City or street and number
         public static var addressPlaceholder: String { L10n.string("people.addressPlaceholder", "City or street and number") }
         /// Address search isn't available. Type the address and press Return.
@@ -805,6 +811,8 @@ extension L10n {
         public static var directoryLoading: String { L10n.string("people.directoryLoading", "Loading more people…") }
         /// More public profiles couldn’t load.
         public static var directoryMoreFailed: String { L10n.string("people.directoryMoreFailed", "More public profiles couldn’t load.") }
+        /// Dummy
+        public static var dummyLabel: String { L10n.string("people.dummyLabel", "Dummy") }
         /// Edit contact
         public static var editContact: String { L10n.string("people.editContact", "Edit contact") }
         /// Close friends
@@ -817,6 +825,30 @@ extension L10n {
         public static var filterMet: String { L10n.string("people.filterMet", "Connected people") }
         /// Nearby
         public static var filterNearby: String { L10n.string("people.filterNearby", "Nearby") }
+        /// SocialHub account
+        public static var guestAccountDialog: String { L10n.string("people.guestAccountDialog", "SocialHub account") }
+        /// Account options
+        public static var guestAccountOptions: String { L10n.string("people.guestAccountOptions", "Account options") }
+        /// Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.
+        public static var guestDataNote: String { L10n.string("people.guestDataNote", "Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.") }
+        /// Or learn more
+        public static var guestLearnMore: String { L10n.string("people.guestLearnMore", "Or learn more") }
+        /// Link device
+        public static var guestLinkDevice: String { L10n.string("people.guestLinkDevice", "Link device") }
+        /// Log in
+        public static var guestLogIn: String { L10n.string("people.guestLogIn", "Log in") }
+        /// Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.
+        public static var guestMore: String { L10n.string("people.guestMore", "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.") }
+        /// Sign up
+        public static var guestSignUp: String { L10n.string("people.guestSignUp", "Sign up") }
+        /// Sign up to sync
+        public static var guestSignUpSync: String { L10n.string("people.guestSignUpSync", "Sign up to sync") }
+        /// Meet friends in person & stay connected. No ads, no bots, privacy first.
+        public static var guestTagline: String { L10n.string("people.guestTagline", "Meet friends in person &\nstay connected.\nNo ads, no bots, privacy first.") }
+        /// Available usernames
+        public static var guestUsernames: String { L10n.string("people.guestUsernames", "Available usernames") }
+        /// Account setup is available in the web preview.
+        public static var guestWebOnly: String { L10n.string("people.guestWebOnly", "Account setup is available in the web preview.") }
         /// Home address
         public static var homeAddress: String { L10n.string("people.homeAddress", "Home address") }
         /// Home cities
@@ -839,6 +871,8 @@ extension L10n {
         public static func matching(query: String) -> String { L10n.format("people.matching", "People matching “%1$@”", [L10n.Arg.string(query)]) }
         /// Message {name} on {platform}
         public static func messageOn(name: String, platform: String) -> String { L10n.format("people.messageOn", "Message %1$@ on %2$@", [L10n.Arg.string(name), L10n.Arg.string(platform)]) }
+        /// Met at {place}
+        public static func metAt(place: String) -> String { L10n.format("people.metAt", "Met at %1$@", [L10n.Arg.string(place)]) }
         /// No people match. Try another name or explore Discover.
         public static var noMatch: String { L10n.string("people.noMatch", "No people match. Try another name or explore Discover.") }
         /// No people match this view.
@@ -877,8 +911,14 @@ extension L10n {
         public static var title: String { L10n.string("people.title", "People") }
         /// People to discover
         public static var toDiscover: String { L10n.string("people.toDiscover", "People to discover") }
+        /// Unnamed contact
+        public static var unnamedContact: String { L10n.string("people.unnamedContact", "Unnamed contact") }
         /// Use typed address
         public static var useTypedAddress: String { L10n.string("people.useTypedAddress", "Use typed address") }
+        /// {name} is available.
+        public static func usernameAvailable(name: String) -> String { L10n.format("people.usernameAvailable", "%1$@ is available.", [L10n.Arg.string(name)]) }
+        /// {name} is already taken.
+        public static func usernameTaken(name: String) -> String { L10n.format("people.usernameTaken", "%1$@ is already taken.", [L10n.Arg.string(name)]) }
         /// View
         public static var view: String { L10n.string("people.view", "View") }
         /// Grid
@@ -976,6 +1016,8 @@ extension L10n {
         public static func meetRejected(name: String) -> String { L10n.format("requests.meetRejected", "Rejected %1$@. You can undo this in Settings.", [L10n.Arg.string(name)]) }
         /// connection request
         public static var meetRole: String { L10n.string("requests.meetRole", "connection request") }
+        /// Swipe right if you’ve met, left to reject.
+        public static var meetSwipeHint: String { L10n.string("requests.meetSwipeHint", "Swipe right if you’ve met, left to reject.") }
         /// These people say you’ve met
         public static var meetTitle: String { L10n.string("requests.meetTitle", "These people say you’ve met") }
         /// Message
@@ -1018,6 +1060,8 @@ extension L10n {
         public static var mrHideNote: String { L10n.string("requests.mrHideNote", "Your public profile stays reachable by link, but isn’t listed in People.") }
         /// Reply
         public static var mrReply: String { L10n.string("requests.mrReply", "Reply") }
+        /// Swipe right to reply, left to decline.
+        public static var mrSwipeHint: String { L10n.string("requests.mrSwipeHint", "Swipe right to reply, left to decline.") }
         /// Message requests and People
         public static var mrTitle: String { L10n.string("requests.mrTitle", "Message requests and People") }
         /// This message couldn’t be opened on this device.

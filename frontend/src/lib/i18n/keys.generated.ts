@@ -357,7 +357,9 @@ export interface MessageParams {
   "language.label": undefined;
   "language.system": undefined;
   "language.systemWithCurrent": { "language": string | number };
+  "people.a11yDummySuffix": undefined;
   "people.a11yFilters": undefined;
+  "people.a11yGuestDataNote": undefined;
   "people.a11yInviteName": { "name": string | number };
   "people.a11yInvitePanel": { "tab": string | number };
   "people.a11yMapMeetingPlace": undefined;
@@ -366,6 +368,7 @@ export interface MessageParams {
   "people.a11yOpenInMaps": { "place": string | number };
   "people.a11yOpenMapOf": { "place": string | number };
   "people.a11yView": undefined;
+  "people.a11yViewProfile": { "name": string | number };
   "people.addressPlaceholder": undefined;
   "people.addressSearchUnavailable": undefined;
   "people.addressSuggestions": undefined;
@@ -395,12 +398,25 @@ export interface MessageParams {
   "people.directoryFailed": undefined;
   "people.directoryLoading": undefined;
   "people.directoryMoreFailed": undefined;
+  "people.dummyLabel": undefined;
   "people.editContact": undefined;
   "people.filterClose": undefined;
   "people.filterDiscover": undefined;
   "people.filterFollowing": undefined;
   "people.filterMet": undefined;
   "people.filterNearby": undefined;
+  "people.guestAccountDialog": undefined;
+  "people.guestAccountOptions": undefined;
+  "people.guestDataNote": undefined;
+  "people.guestLearnMore": undefined;
+  "people.guestLinkDevice": undefined;
+  "people.guestLogIn": undefined;
+  "people.guestMore": undefined;
+  "people.guestSignUp": undefined;
+  "people.guestSignUpSync": undefined;
+  "people.guestTagline": undefined;
+  "people.guestUsernames": undefined;
+  "people.guestWebOnly": undefined;
   "people.homeAddress": undefined;
   "people.homeCities": undefined;
   "people.invite": undefined;
@@ -412,6 +428,7 @@ export interface MessageParams {
   "people.listTravel": undefined;
   "people.matching": { "query": string | number };
   "people.messageOn": { "name": string | number; "platform": string | number };
+  "people.metAt": { "place": string | number };
   "people.noMatch": undefined;
   "people.noMatchView": undefined;
   "people.noMessenger": undefined;
@@ -431,7 +448,10 @@ export interface MessageParams {
   "people.searching": undefined;
   "people.title": undefined;
   "people.toDiscover": undefined;
+  "people.unnamedContact": undefined;
   "people.useTypedAddress": undefined;
+  "people.usernameAvailable": { "name": string | number };
+  "people.usernameTaken": { "name": string | number };
   "people.view": undefined;
   "people.viewGrid": undefined;
   "people.viewMap": undefined;
@@ -479,6 +499,7 @@ export interface MessageParams {
   "requests.meetRejectTitle": undefined;
   "requests.meetRejected": { "name": string | number };
   "requests.meetRole": undefined;
+  "requests.meetSwipeHint": undefined;
   "requests.meetTitle": undefined;
   "requests.message": undefined;
   "requests.moreCount": { "count": number };
@@ -500,6 +521,7 @@ export interface MessageParams {
   "requests.mrHide": undefined;
   "requests.mrHideNote": undefined;
   "requests.mrReply": undefined;
+  "requests.mrSwipeHint": undefined;
   "requests.mrTitle": undefined;
   "requests.mrUnreadable": undefined;
   "requests.pendingSaysMet": { "count": number };

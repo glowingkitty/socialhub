@@ -75,7 +75,7 @@ public enum ContactBook {
         if !trimmedName.isEmpty { return trimmedName }
         if let label = first?.label, !label.isEmpty { return label }
         let trimmedPhone = ContactLinks.trimmed(phone)
-        return trimmedPhone.isEmpty ? "Unnamed contact" : trimmedPhone
+        return trimmedPhone.isEmpty ? L10n.People.unnamedContact : trimmedPhone
     }
 
     public static func displayName(_ contact: SavedContact) -> String {
@@ -140,14 +140,14 @@ public enum ContactBook {
     /// "City, Country" of a meeting place (web `placeCity`).
     public static func placeCity(_ place: MeetingPlace?) -> String? {
         guard let city = place?.city, !city.isEmpty else { return nil }
-        if let country = place?.country, !country.isEmpty { return "\(city), \(country)" }
+        if let country = place?.country, !country.isEmpty { return "\(city), \(country)" } // i18n-ignore: place line
         return city
     }
 
     /// "City, Country" of a home address (web `addressCity`).
     public static func addressCity(_ address: HomeAddress?) -> String? {
         guard let city = address?.city, !city.isEmpty else { return nil }
-        if let country = address?.country, !country.isEmpty { return "\(city), \(country)" }
+        if let country = address?.country, !country.isEmpty { return "\(city), \(country)" } // i18n-ignore: place line
         return city
     }
 
@@ -224,7 +224,7 @@ public enum ContactBook {
         let metAt = contact.meetingPlace?.name ?? ""
         return Person(id: cardPrefix + contact.id, name: name, handle: handle,
                       location: city ?? contact.meetingPlace?.city ?? "",
-                      tagline: metAt.isEmpty ? "" : "Met at \(metAt)", about: "",
+                      tagline: metAt.isEmpty ? "" : L10n.People.metAt(place: metAt), about: "",
                       avatar: photoPath(contact.photoId), cover: photoPath(contact.backgroundId),
                       connected: true, following: false, mutual: 0, interests: [],
                       currentCity: known, homeCity: city, closeFriend: contact.closeFriend == true)

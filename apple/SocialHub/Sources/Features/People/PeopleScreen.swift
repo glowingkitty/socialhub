@@ -97,7 +97,7 @@ struct PeopleScreen: View {
                 }
                 RequestCardsView(requests: model.requestCards, availableWidth: metrics.contentWidth)
                 if groups.isEmpty && !model.directoryShowsMore {
-                    Text("No people match. Try another name or explore Discover.")
+                    Text(L10n.People.noMatch)
                         .font(.lexend(14))
                         .foregroundStyle(theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -146,12 +146,12 @@ struct PeopleScreen: View {
 
     private func filterPanel(interestOptions: [String], mapOn: Bool) -> some View {
         FilterPanel(section: .people, sort: model.listSortBinding(for: .people), onReset: resetFilters) {
-            FilterOptionGroup(hint: "View") {
-                FilterChip(title: "Grid", selected: !mapOn, identifier: "people-view-grid") { setMap(false) }
-                FilterChip(title: "Map", selected: mapOn, identifier: "people-view-map") { setMap(true) }
+            FilterOptionGroup(hint: L10n.People.view) {
+                FilterChip(title: L10n.People.viewGrid, selected: !mapOn, identifier: "people-view-grid") { setMap(false) }
+                FilterChip(title: L10n.People.viewMap, selected: mapOn, identifier: "people-view-map") { setMap(true) }
             }
             .padding(.bottom, 20)
-            FilterOptionGroup(hint: "Connections") {
+            FilterOptionGroup(hint: L10n.People.connections) {
                 ForEach(CircleFilter.allCases, id: \.self) { value in
                     FilterChip(title: value.label, selected: filter == value, identifier: "people-filter-\(value.rawValue)",
                                audience: AudienceKind(circleFilter: value)) {

@@ -125,5 +125,7 @@
   "sensitiveNote": "To blur nude images you receive, turn on Sensitive Content Warning in iPhone Settings > Privacy & Security.",
   "sensitiveNoteMac": "To blur nude images you receive, turn on Sensitive Content Warning in System Settings > Privacy & Security.",
   "sensitiveBlurred": "This image may contain nudity.",
-  "sensitiveShowAnyway": "Show anyway"
+  "sensitiveShowAnyway": "Show anyway",
+  "meetSwipeHint": "Swipe right if you’ve met, left to reject.",
+  "mrSwipeHint": "Swipe right to reply, left to decline."
 }

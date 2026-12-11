@@ -125,5 +125,7 @@
   "sensitiveNote": "Para difuminar los desnudos que recibas, activa Aviso de contenido sensible en Ajustes del iPhone > Privacidad y seguridad.",
   "sensitiveNoteMac": "Para difuminar los desnudos que recibas, activa Aviso de contenido sensible en Ajustes del Sistema > Privacidad y seguridad.",
   "sensitiveBlurred": "Esta imagen puede contener desnudos.",
-  "sensitiveShowAnyway": "Mostrar de todos modos"
+  "sensitiveShowAnyway": "Mostrar de todos modos",
+  "meetSwipeHint": "Desliza a la derecha si se conocieron y a la izquierda para rechazar.",
+  "mrSwipeHint": "Desliza a la derecha para responder y a la izquierda para rechazar."
 }

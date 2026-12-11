@@ -10,5 +10,10 @@
   "matching": "List heading while searching; {query} is what the user typed",
   "circleMetNearby": "Section kicker above a city name",
   "aroundTheWorld": "Section title for people without a known city",
-  "viewGrid": "Tab: show people as a grid of cards"
+  "viewGrid": "Tab: show people as a grid of cards",
+  "dummyLabel": "Small badge on placeholder demo content that is not real",
+  "a11yDummySuffix": "Appended to a profile card's accessibility label; starts with a comma",
+  "metAt": "Card tagline: the place where you met this contact in person",
+  "guestLinkDevice": "Tab: link this device to an existing account",
+  "guestTagline": "Three short lines on the welcome screen (keep the line breaks)"
 }

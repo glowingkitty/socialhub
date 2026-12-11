@@ -10774,6 +10774,36 @@
         }
       }
     },
+    "people.a11yDummySuffix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", dummy profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", Beispielprofil"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", perfil de ejemplo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", profil d’exemple"
+          }
+        }
+      },
+      "comment": "Appended to a profile card's accessibility label; starts with a comma"
+    },
     "people.a11yFilters": {
       "extractionState": "manual",
       "localizations": {
@@ -10799,6 +10829,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filtres des personnes"
+          }
+        }
+      }
+    },
+    "people.a11yGuestDataNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastdaten: nur auf diesem Gerät gespeichert. Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um geräteübergreifend zu synchronisieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos de invitado: guardados solo en este dispositivo. Si borras la app, se eliminan tus contactos y chats de invitado. Regístrate para sincronizar entre dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données d’invité : enregistrées uniquement sur cet appareil. Supprimer l’app efface tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils."
           }
         }
       }
@@ -11033,6 +11092,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Affichage des personnes"
+          }
+        }
+      }
+    },
+    "people.a11yViewProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View %1$@'s profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil von %1$@ ansehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver el perfil de %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir le profil de %1$@"
           }
         }
       }
@@ -11880,6 +11968,36 @@
         }
       }
     },
+    "people.dummyLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dummy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beispiel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejemplo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exemple"
+          }
+        }
+      },
+      "comment": "Small badge on placeholder demo content that is not real"
+    },
     "people.editContact": {
       "extractionState": "manual",
       "localizations": {
@@ -12052,6 +12170,356 @@
           "stringUnit": {
             "state": "translated",
             "value": "À proximité"
+          }
+        }
+      }
+    },
+    "people.guestAccountDialog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub account"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub-Konto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta de SocialHub"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compte SocialHub"
+          }
+        }
+      }
+    },
+    "people.guestAccountOptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account options"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontooptionen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opciones de cuenta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options du compte"
+          }
+        }
+      }
+    },
+    "people.guestDataNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur auf diesem Gerät gespeichert: Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um geräteübergreifend zu synchronisieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado solo en este dispositivo: si borras la app, se eliminan tus contactos y chats de invitado. Regístrate para sincronizar entre dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré uniquement sur cet appareil : supprimer l’app efface tes contacts et discussions d’invité. Inscris-toi pour synchroniser entre tes appareils."
+          }
+        }
+      }
+    },
+    "people.guestLearnMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or learn more"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oder mehr erfahren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O descubre más"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou en savoir plus"
+          }
+        }
+      }
+    },
+    "people.guestLinkDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerät verknüpfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vincular dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Associer un appareil"
+          }
+        }
+      },
+      "comment": "Tab: link this device to an existing account"
+    },
+    "people.guestLogIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log in"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anmelden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar sesión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se connecter"
+          }
+        }
+      }
+    },
+    "people.guestMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieh dir als Gast öffentliche Profile und Beiträge an. Erstelle ein kostenloses Konto, um deine Kontakte und Chats geräteübergreifend zu synchronisieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explora perfiles y publicaciones públicas como invitado. Crea una cuenta gratuita para sincronizar tus contactos y chats entre dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parcours les profils et publications publics en tant qu’invité. Crée un compte gratuit pour synchroniser tes contacts et discussions entre tes appareils."
+          }
+        }
+      }
+    },
+    "people.guestSignUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign up"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrarse"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S’inscrire"
+          }
+        }
+      }
+    },
+    "people.guestSignUpSync": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign up to sync"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrieren zum Synchronisieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regístrate para sincronizar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inscris-toi pour synchroniser"
+          }
+        }
+      }
+    },
+    "people.guestTagline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meet friends in person &\nstay connected.\nNo ads, no bots, privacy first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triff Freunde persönlich &\nbleib in Kontakt.\nKeine Werbung, keine Bots, Privatsphäre zuerst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queda con amigos en persona\ny sigue en contacto.\nSin anuncios, sin bots, privacidad ante todo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrouve tes amis en vrai\net reste en contact.\nSans pub, sans bots, la vie privée d’abord."
+          }
+        }
+      },
+      "comment": "Three short lines on the welcome screen (keep the line breaks)"
+    },
+    "people.guestUsernames": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available usernames"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verfügbare Nutzernamen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombres de usuario disponibles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noms d’utilisateur disponibles"
+          }
+        }
+      }
+    },
+    "people.guestWebOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account setup is available in the web preview."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kontoeinrichtung ist in der Webvorschau verfügbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La creación de cuentas está disponible en la vista previa web."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La création de compte est disponible dans l’aperçu web."
           }
         }
       }
@@ -12376,6 +12844,36 @@
           }
         }
       }
+    },
+    "people.metAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met at %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getroffen bei %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conocido en %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rencontré à %1$@"
+          }
+        }
+      },
+      "comment": "Card tagline: the place where you met this contact in person"
     },
     "people.noMatch": {
       "extractionState": "manual",
@@ -12930,6 +13428,35 @@
         }
       }
     },
+    "people.unnamedContact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unnamed contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt ohne Namen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacto sin nombre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact sans nom"
+          }
+        }
+      }
+    },
     "people.useTypedAddress": {
       "extractionState": "manual",
       "localizations": {
@@ -12955,6 +13482,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utiliser l’adresse saisie"
+          }
+        }
+      }
+    },
+    "people.usernameAvailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is available."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ist verfügbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ está disponible."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ est disponible."
+          }
+        }
+      }
+    },
+    "people.usernameTaken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is already taken."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ist schon vergeben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ya está en uso."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ est déjà pris."
           }
         }
       }
@@ -14329,6 +14914,35 @@
         }
       }
     },
+    "requests.meetSwipeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe right if you’ve met, left to reject."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wisch nach rechts, wenn ihr euch getroffen habt, nach links zum Ablehnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza a la derecha si se conocieron y a la izquierda para rechazar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balaie vers la droite si vous vous êtes rencontrés, vers la gauche pour refuser."
+          }
+        }
+      }
+    },
     "requests.meetTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -14999,6 +15613,35 @@
         }
       },
       "comment": "Accept a message request (opens the chat)"
+    },
+    "requests.mrSwipeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe right to reply, left to decline."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wisch nach rechts zum Antworten, nach links zum Ablehnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza a la derecha para responder y a la izquierda para rechazar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balaie vers la droite pour répondre, vers la gauche pour décliner."
+          }
+        }
+      }
     },
     "requests.mrTitle": {
       "extractionState": "manual",

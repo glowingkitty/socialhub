@@ -125,5 +125,7 @@
   "sensitiveNote": "Pour flouter les images de nudité que tu reçois, active Avertissement de contenu sensible dans Réglages de l’iPhone > Confidentialité et sécurité.",
   "sensitiveNoteMac": "Pour flouter les images de nudité que tu reçois, active Avertissement de contenu sensible dans Réglages Système > Confidentialité et sécurité.",
   "sensitiveBlurred": "Cette image peut contenir de la nudité.",
-  "sensitiveShowAnyway": "Afficher quand même"
+  "sensitiveShowAnyway": "Afficher quand même",
+  "meetSwipeHint": "Balaie vers la droite si vous vous êtes rencontrés, vers la gauche pour refuser.",
+  "mrSwipeHint": "Balaie vers la droite pour répondre, vers la gauche pour décliner."
 }
