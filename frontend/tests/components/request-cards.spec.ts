@@ -30,7 +30,7 @@ test("the card shows the private name and photo, with the buttons outside it and
   const r = (await reject.boundingBox())!, a = (await accept.boundingBox())!;
   expect(r.x + r.width).toBeLessThanOrEqual(box.x);
   expect(a.x).toBeGreaterThanOrEqual(box.x + box.width);
-  await expect(page.getByText("2 more requests")).toBeVisible();
+  await expect(page.getByTestId("request-position")).toContainText("1 of 3");
   // No horizontal overflow on a phone.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
