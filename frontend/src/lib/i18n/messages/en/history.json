@@ -85,10 +85,10 @@
   "mediaLine": "Photos and files: {count} · {size}",
   "fileLine": "Last backup file: {when}",
   "cloudLine": "Last cloud backup: {when} · {used} of {total}",
-  "sent": "History sent to {platform}.",
+  "sent": "History sent to the {platform}.",
   "restored": "{count, plural, one {Added # message.} other {Added # messages.}}",
   "moved": "{count, plural, one {# message moved to this device.} other {# messages moved to this device.}}",
-  "approveLabel": "Send history to {platform}, code {code}",
+  "approveLabel": "Send history to the {platform}, code {code}",
   "storageDenied": "This browser didn’t allow it. Keep a backup to be safe.",
   "exportedKey": "SocialHub backup key\n\n{key}\n\nKeep it apart from your backups."
 }

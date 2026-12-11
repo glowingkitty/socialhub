@@ -61,8 +61,8 @@ extension L10n {
         public static var showList: String { L10n.string("a11y.showList", "Show list") }
         /// Show map
         public static var showMap: String { L10n.string("a11y.showMap", "Show map") }
-        /// Space details
-        public static var spaceDetails: String { L10n.string("a11y.spaceDetails", "Space details") }
+        /// Community details
+        public static var spaceDetails: String { L10n.string("a11y.spaceDetails", "Community details") }
         /// Start a new chat
         public static var startNewChat: String { L10n.string("a11y.startNewChat", "Start a new chat") }
         /// Switch section
@@ -4153,8 +4153,8 @@ extension L10n {
     public enum History {
         /// Send history
         public static var approve: String { L10n.string("history.approve", "Send history") }
-        /// Send history to {platform}, code {code}
-        public static func approveLabel(platform: String, code: String) -> String { L10n.format("history.approveLabel", "Send history to %1$@, code %2$@", [L10n.Arg.string(platform), L10n.Arg.string(code)]) }
+        /// Send history to the {platform}, code {code}
+        public static func approveLabel(platform: String, code: String) -> String { L10n.format("history.approveLabel", "Send history to the %1$@, code %2$@", [L10n.Arg.string(platform), L10n.Arg.string(code)]) }
         /// Ask again
         public static var askAgain: String { L10n.string("history.askAgain", "Ask again") }
         /// That file isn’t a SocialHub backup.
@@ -4295,8 +4295,8 @@ extension L10n {
         public static func restored(count: Int) -> String { L10n.plural("history.restored", count: count, english: L10n.Forms(one: "Added %1$lld message.", other: "Added %1$lld messages."), [L10n.Arg.int(count)], countIndex: 0) }
         /// Restoring…
         public static var restoring: String { L10n.string("history.restoring", "Restoring…") }
-        /// History sent to {platform}.
-        public static func sent(platform: String) -> String { L10n.format("history.sent", "History sent to %1$@.", [L10n.Arg.string(platform)]) }
+        /// History sent to the {platform}.
+        public static func sent(platform: String) -> String { L10n.format("history.sent", "History sent to the %1$@.", [L10n.Arg.string(platform)]) }
         /// From the cloud backup
         public static var setupCloud: String { L10n.string("history.setupCloud", "From the cloud backup") }
         /// From a backup file

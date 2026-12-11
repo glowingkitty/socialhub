@@ -498,13 +498,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space details"
+            "value": "Community details"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space-Details"
+            "value": "Community-Details"
           }
         }
       }
@@ -36553,7 +36553,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send history to %1$@, code %2$@"
+            "value": "Send history to the %1$@, code %2$@"
           }
         },
         "de": {
@@ -37808,7 +37808,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "History sent to %1$@."
+            "value": "History sent to the %1$@."
           }
         },
         "de": {
