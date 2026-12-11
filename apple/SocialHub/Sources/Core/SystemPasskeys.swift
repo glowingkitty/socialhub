@@ -42,8 +42,8 @@ struct PasskeySystemFailure: LocalizedError {
     let code: Int
 
     var errorDescription: String? {
-        let message = CoreErrors.accountMessage(CoreError("passkey_\(stage)_failed"))
-        return "\(message) (\(domain) \(code))"
+        let message = CoreErrors.accountMessage(CoreError("passkey_\(stage)_failed")) // i18n-ignore
+        return "\(message) (\(domain) \(code))" // i18n-ignore
     }
 }
 
@@ -137,7 +137,7 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
         #endif
         guard running == nil else { throw CoreError("passkey_failed") }
         guard let window else {
-            logger.error("No presentation window for passkey \(stage, privacy: .public)")
+            logger.error("No presentation window for passkey \(stage, privacy: .public)") // i18n-ignore
             throw CoreError("passkey_window_unavailable")
         }
         return try await withCheckedThrowingContinuation { continuation in
@@ -174,7 +174,7 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
 
         let state = source?.initiatingScene?.activationState.rawValue ?? -1
         let hasKeyWindow = source?.initiatingScene?.keyWindow != nil
-        logger.error("Passkey \(stage, privacy: .public) anchor timeout; bound=\(source != nil, privacy: .public) sceneState=\(state, privacy: .public) hasKeyWindow=\(hasKeyWindow, privacy: .public)")
+        logger.error("Passkey \(stage, privacy: .public) anchor timeout; bound=\(source != nil, privacy: .public) sceneState=\(state, privacy: .public) hasKeyWindow=\(hasKeyWindow, privacy: .public)") // i18n-ignore
         return nil
     }
 
@@ -206,7 +206,7 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
             if cancelled {
                 finish(.failure(CoreError("passkey_cancelled")))
             } else {
-                Self.logger.error("Passkey \(self.stage, privacy: .public) failed with \(domain, privacy: .public) code \(code, privacy: .public)")
+                Self.logger.error("Passkey \(self.stage, privacy: .public) failed with \(domain, privacy: .public) code \(code, privacy: .public)") // i18n-ignore
                 finish(.failure(PasskeySystemFailure(stage: stage, domain: domain, code: code)))
             }
         }

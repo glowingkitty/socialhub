@@ -9,6 +9,7 @@ import Modal from "#lib/Modal";
 import type { DeleteOptions, PrivacyBackend } from "#lib/backend/types";
 import { buildExport, type ExportProgress } from "#lib/privacy/export";
 import { wipeDevice } from "#lib/privacy/device-data";
+import { t, tRich } from "#lib/i18n";
 import "./PrivacyDialogs.css";
 
 export interface PrivacyDialogProps {
@@ -30,13 +31,13 @@ function save(blob: Blob, name: string) {
 
 function friendly(error: unknown): string {
   const text = String((error as Error)?.message ?? error);
-  if (text.includes("export_rate_limited") || text.includes("429")) return "You exported your data a moment ago. Please try again in a few minutes.";
-  if (text.includes("invalid_verification")) return "That code is wrong or expired. Request a new one.";
-  if (text.includes("invalid_authenticator_code")) return "That authenticator code is wrong. Try the next one.";
-  if (text.includes("passkey_cancelled")) return "Passkey check cancelled.";
-  if (text.includes("too_many_attempts")) return "Too many attempts. Please wait and try again.";
-  if (text.includes("reauthentication_required")) return "Confirm it’s you first.";
-  return "Something went wrong. Nothing was deleted. Please try again.";
+  if (text.includes("export_rate_limited") || text.includes("429")) return t("privacy.errorExportRateLimited");
+  if (text.includes("invalid_verification")) return t("privacy.errorCodeWrong");
+  if (text.includes("invalid_authenticator_code")) return t("privacy.errorAuthenticatorWrong");
+  if (text.includes("passkey_cancelled")) return t("privacy.errorPasskeyCancelled");
+  if (text.includes("too_many_attempts")) return t("privacy.errorTooManyAttempts");
+  if (text.includes("reauthentication_required")) return t("privacy.errorConfirmFirst");
+  return t("privacy.errorDeleteFailed");
 }
 
 /** The export with a progress bar; `auto` starts it at once (the "export first" path). */
@@ -48,7 +49,7 @@ export function ExportDialog({ backend, onClose, auto = false }: PrivacyDialogPr
   async function run() {
     setError("");
     setDone(null);
-    setProgress({ phase: "device", fraction: 0, label: "Starting" });
+    setProgress({ phase: "device", fraction: 0, label: t("privacy.exportStarting") });
     try {
       const { blob, name } = await buildExport({ server, onProgress: setProgress });
       save(blob, name);
@@ -64,23 +65,20 @@ export function ExportDialog({ backend, onClose, auto = false }: PrivacyDialogPr
   }, []);
   const busy = !!progress && !done && !error;
   return (
-    <Modal className="privacy-dialog" aria-label="Export my data" onClose={busy ? undefined : onClose} data-component="ExportDialog">
-      <h2>Export my data</h2>
-      <p>
-        One ZIP file with {server ? "everything on this device and everything our server holds for your account, decrypted on this device" : "everything SocialHub keeps on this device"}:
-        your profile, consent record, contacts and notes, where you met, chats, posts and their photos and videos, and settings.
-      </p>
-      <p className="privacy-small">It contains <code>export.json</code> (machine-readable), the original media files and <code>index.html</code> to read it in any browser.</p>
+    <Modal className="privacy-dialog" aria-label={t("privacy.exportTitle")} onClose={busy ? undefined : onClose} data-component="ExportDialog">
+      <h2>{t("privacy.exportTitle")}</h2>
+      <p>{server ? t("privacy.exportIntroServer") : t("privacy.exportIntroDevice")}</p>
+      <p className="privacy-small">{tRich("privacy.exportContents", { code: (c) => <code>{c}</code> })}</p>
       {progress ? (
         <div className="privacy-progress" role="status" aria-live="polite">
-          <progress max={1} value={progress.fraction} aria-label="Export progress" />
-          <span>{done ? `Saved ${done.name} (${Math.max(1, Math.round(done.size / 1024))} KB)` : progress.label}</span>
+          <progress max={1} value={progress.fraction} aria-label={t("privacy.a11yExportProgress")} />
+          <span>{done ? t("privacy.exportSaved", { name: done.name, size: Math.max(1, Math.round(done.size / 1024)) }) : progress.label}</span>
         </div>
       ) : null}
       {error ? <p className="privacy-error" role="alert">{error}</p> : null}
       <div className="privacy-actions">
-        <button type="button" className="button outline" onClick={onClose} disabled={busy}>{done ? "Done" : "Cancel"}</button>
-        {!done ? <button type="button" className="button primary" onClick={() => void run()} disabled={busy}>{busy ? "Exporting…" : "Export"}</button> : null}
+        <button type="button" className="button outline" onClick={onClose} disabled={busy}>{done ? t("common.done") : t("common.cancel")}</button>
+        {!done ? <button type="button" className="button primary" onClick={() => void run()} disabled={busy}>{busy ? t("privacy.exporting") : t("privacy.export")}</button> : null}
       </div>
     </Modal>
   );
@@ -123,7 +121,7 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
   }
   function confirm(event: FormEvent) {
     event.preventDefault();
-    if (typed.trim().toUpperCase() !== "DELETE") return setError("Type DELETE to confirm.");
+    if (typed.trim().toUpperCase() !== "DELETE") return setError(t("privacy.typeDeleteError"));
     if (account) {
       setError("");
       setStep("verify");
@@ -141,66 +139,66 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
     event.preventDefault();
     if (method === "passkey") void finish({ method: "passkey" });
     else if (method === "authenticator") void finish({ method: "authenticator", code: code.trim() });
-    else if (!verification) setError("Send the code first.");
+    else if (!verification) setError(t("privacy.sendCodeFirst"));
     else void finish({ method: "email", verification_id: verification, code: code.trim() });
   }
   if (step === "done") {
     return (
-      <Modal className="privacy-dialog" aria-label="Account deleted" onClose={() => location.assign("/")} data-component="DeleteAccountDialog">
-        <h2>{account ? "Your account was deleted" : "Your data was deleted"}</h2>
-        <p>{account ? "Everything our server held for your account is gone, and this device is cleared. We sent a confirmation to your email address." : "Everything SocialHub kept on this device is gone."}</p>
-        <div className="privacy-actions"><button type="button" className="button primary" onClick={() => location.assign("/")}>Start over</button></div>
+      <Modal className="privacy-dialog" aria-label={t("privacy.accountDeleted")} onClose={() => location.assign("/")} data-component="DeleteAccountDialog">
+        <h2>{account ? t("privacy.deletedAccountTitle") : t("privacy.deletedDataTitle")}</h2>
+        <p>{account ? t("privacy.deletedAccountBody") : t("privacy.deletedDataBody")}</p>
+        <div className="privacy-actions"><button type="button" className="button primary" onClick={() => location.assign("/")}>{t("onboarding.startOver")}</button></div>
       </Modal>
     );
   }
   return (
-    <Modal className="privacy-dialog danger" aria-label="Delete account" onClose={step === "working" ? undefined : onClose} data-component="DeleteAccountDialog">
-      <h2>{account ? "Delete your account" : "Delete your data"}</h2>
+    <Modal className="privacy-dialog danger" aria-label={t("privacy.deleteAccount")} onClose={step === "working" ? undefined : onClose} data-component="DeleteAccountDialog">
+      <h2>{account ? t("privacy.deleteAccountTitle") : t("privacy.deleteDataTitle")}</h2>
       {step === "explain" ? (
         <form onSubmit={confirm} noValidate>
           <ul className="privacy-list">
             {account ? <>
-              <li>Your account, email address, username, passkeys and sign-ins are deleted from our server.</li>
-              <li>So are your profile and profile pictures, contacts, connections, posts with their photos and videos, likes, follows, events, places, and messages still waiting to be delivered.</li>
-              <li>All your devices are signed out and cleared the next time they connect.</li>
+              <li>{t("privacy.consequenceAccount")}</li>
+              <li>{t("privacy.consequenceAccountContent")}</li>
+              <li>{t("privacy.consequenceAccountDevices")}</li>
             </> : <>
-              <li>Your profile, contacts and notes, chats, posts, photos and settings are deleted from this device, together with its keys.</li>
-              {online ? <li>Your device registration, connections, connection codes and requests are deleted from our server.</li> : null}
+              <li>{t("privacy.consequenceGuestDevice")}</li>
+              {online ? <li>{t("privacy.consequenceGuestServer")}</li> : null}
             </>}
-            <li><strong>Messages you already sent stay on the devices of the people who received them.</strong> Connected people see “deleted account”.</li>
-            <li>We keep only what the law or abuse prevention requires (see the Privacy Policy). This cannot be undone.</li>
+            <li>{tRich("privacy.consequenceMessages", { b: (c) => <strong>{c}</strong> })}</li>
+            <li>{t("privacy.consequenceRetention")}</li>
           </ul>
-          <button type="button" className="button outline privacy-export-first" onClick={onExport}>Export my data first</button>
+          <button type="button" className="button outline privacy-export-first" onClick={onExport}>{t("privacy.exportFirst")}</button>
           <label className="privacy-field">
-            <span>Type DELETE to confirm</span>
+            <span>{t("privacy.typeDeleteLabel")}</span>
             <input value={typed} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.currentTarget.value)} aria-describedby="privacy-delete-error" />
           </label>
           {error ? <p id="privacy-delete-error" className="privacy-error" role="alert">{error}</p> : null}
           <div className="privacy-actions">
-            <button type="button" className="button outline" onClick={onClose}>Cancel</button>
-            <button type="submit" className="button danger" disabled={!options} data-incomplete={typed.trim().toUpperCase() !== "DELETE" || undefined}>{account ? "Continue" : "Delete"}</button>
+            <button type="button" className="button outline" onClick={onClose}>{t("common.cancel")}</button>
+            <button type="submit" className="button danger" disabled={!options} data-incomplete={typed.trim().toUpperCase() !== "DELETE" || undefined}>{account ? t("common.continue") : t("common.delete")}</button>
           </div>
         </form>
       ) : (
         <form onSubmit={verify} noValidate aria-busy={step === "working"}>
-          <p>Confirm it’s you.</p>
-          <div className="privacy-methods" role="radiogroup" aria-label="How to confirm">
+          <p>{t("privacy.confirmItsYou")}</p>
+          <div className="privacy-methods" role="radiogroup" aria-label={t("privacy.a11yReauthMethods")}>
             {options!.methods.filter((m) => m !== "confirm").map((m) => (
               <label key={m}><input type="radio" name="reauth" checked={method === m} onChange={() => { setMethod(m as typeof method); setCode(""); setError(""); }} />
-                {m === "passkey" ? "Passkey" : m === "authenticator" ? "Authenticator app" : "Code by email"}</label>
+                {m === "passkey" ? t("privacy.methodPasskey") : m === "authenticator" ? t("privacy.methodAuthenticator") : t("privacy.methodEmail")}</label>
             ))}
           </div>
           {method === "authenticator" || method === "email" ? <>
-            {method === "email" ? <button type="button" className="button outline" onClick={() => void sendCode()}>{verification ? "Send a new code" : `Send a code to ${options?.email ?? "your email"}`}</button> : null}
+            {method === "email" ? <button type="button" className="button outline" onClick={() => void sendCode()}>{verification ? t("onboarding.sendNewCode") : options?.email ? t("privacy.sendCodeTo", { email: options.email }) : t("privacy.sendCodeToYourEmail")}</button> : null}
             <label className="privacy-field">
-              <span>{method === "email" ? "Code from the email" : "Code from your authenticator app"}</span>
+              <span>{method === "email" ? t("onboarding.emailCodeLabel") : t("privacy.authenticatorAppCode")}</span>
               <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.currentTarget.value.replace(/\D/g, ""))} />
             </label>
-          </> : <p className="privacy-small">Your browser asks for your passkey.</p>}
+          </> : <p className="privacy-small">{t("privacy.passkeyPromptBrowser")}</p>}
           {error ? <p className="privacy-error" role="alert">{error}</p> : null}
           <div className="privacy-actions">
-            <button type="button" className="button outline" onClick={onClose} disabled={step === "working"}>Cancel</button>
-            <button type="submit" className="button danger" disabled={step === "working" || (method !== "passkey" && code.length !== 6)}>{step === "working" ? "Deleting…" : "Delete account"}</button>
+            <button type="button" className="button outline" onClick={onClose} disabled={step === "working"}>{t("common.cancel")}</button>
+            <button type="submit" className="button danger" disabled={step === "working" || (method !== "passkey" && code.length !== 6)}>{step === "working" ? t("privacy.deleting") : t("privacy.deleteAccount")}</button>
           </div>
         </form>
       )}

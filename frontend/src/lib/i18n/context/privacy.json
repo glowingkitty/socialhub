@@ -1,0 +1,13 @@
+{
+  "exportContents": "<code> wraps file names; keep them unchanged.",
+  "export": "Button: start the data export.",
+  "deleteAccount": "Dialog name and final button.",
+  "consequenceMessages": "<b> marks the bold first sentence.",
+  "typeDeleteLabel": "DELETE is the word people must type; it stays DELETE in every language.",
+  "typeDeleteError": "DELETE is the word people must type; it stays DELETE in every language.",
+  "saved": "Status after a setting was saved.",
+  "encryptionPhrasePq": "Lower-case form shown after “·” (e.g. “3 members · post-quantum end-to-end encrypted”).",
+  "encryptionPhrase": "Lower-case form shown after “·” (e.g. “3 members · end-to-end encrypted”).",
+  "protectionPasswordsAccount": "Account name of the password-manager entry that holds the recovery key.",
+  "protectionPasswordsName": "Display name of the password-manager entry (web)."
+}

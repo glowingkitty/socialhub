@@ -15,55 +15,59 @@ import { dismissed, loadProtectState, PROTECT_COPY, protectAsk, saveProtectState
 import { backend } from "#lib/backend";
 import { useStore } from "#lib/store";
 import { ReauthDialog as ReauthLazy } from "./SecuritySettings";
+import { t } from "#lib/i18n";
 import "./NotificationAskCard.css";
 import "./AccountProtection.css";
 
+/** The wording (getters: translated when read; Apple `ProtectionCopy`, same `privacy.protection*` keys). */
 export const PROTECTION_COPY = {
-  title: "Account protection",
-  protected: "Your account is protected.",
-  partly: "Add a passkey or a recovery key so you never lose your chats.",
-  atRisk: "Anyone with your password can log in. Turn on a second step.",
-  passkeys: (n: number) => (n === 0 ? "No passkey" : n === 1 ? "1 passkey" : `${n} passkeys`),
-  recoveryOn: "Recovery key saved",
-  recoveryOff: "No recovery key",
-  factorLine: { email: "New devices: email code", authenticator: "New devices: authenticator app", off: "New devices: password only" } as Record<SecondFactor, string>,
-  factorTitle: "Login on a new device",
-  factorNote: "When you log in with your password on a new device, we ask for a second step. Passkey logins never need one.",
-  factorEmail: "Email code",
-  factorEmailNote: "Default. We email you a 6-digit code.",
-  factorAuthenticator: "Authenticator app",
-  factorAuthenticatorNote: "A code from an app like 1Password, Google Authenticator or Authy.",
-  factorOff: "Password only",
-  factorOffNote: "Not recommended.",
-  offTitle: "Turn off the second step?",
-  offWarning: "Anyone with your password can log in to your account and read your messages. Not recommended.",
-  offPassword: "Your password",
-  offConfirm: "Turn off",
-  offDone: "Password only. You can turn the second step back on at any time.",
-  onDone: "Second step turned on.",
-  wrongPassword: "That password isn’t right.",
-  authTitle: "Set up an authenticator app",
-  authNote: "Scan this QR code with your authenticator app, or enter the setup key. Then type the 6-digit code it shows. If you lose the app, your recovery key gets you back in.",
-  authKey: "Setup key",
-  authCode: "Code from the app",
-  authConfirm: "Turn on",
-  savedTitle: "Your recovery key",
-  savedNote: "Save it now. It is shown only once. Anyone with this key and access to your email can unlock your account.",
-  saveToPasswords: "Save to Passwords",
-  downloadPdf: "Download PDF",
-  copy: "Copy",
-  confirmLabel: "Type the last 4 characters of the key",
-  confirmNote: "So we know it’s saved.",
-  confirmDone: "Done",
-} as const;
+  get title() { return t("privacy.protectionTitle"); },
+  get protected() { return t("privacy.protectionProtected"); },
+  get partly() { return t("privacy.protectionPartly"); },
+  get atRisk() { return t("privacy.protectionAtRisk"); },
+  passkeys: (n: number) => t("privacy.protectionPasskeys", { count: n }),
+  get recoveryOn() { return t("privacy.protectionRecoveryOn"); },
+  get recoveryOff() { return t("privacy.protectionRecoveryOff"); },
+  get factorLine(): Record<SecondFactor, string> {
+    return { email: t("privacy.protectionFactorLineEmail"), authenticator: t("privacy.protectionFactorLineAuthenticator"), off: t("privacy.protectionFactorLineOff") };
+  },
+  get factorTitle() { return t("privacy.protectionFactorTitle"); },
+  get factorNote() { return t("privacy.protectionFactorNote"); },
+  get factorEmail() { return t("privacy.protectionFactorEmail"); },
+  get factorEmailNote() { return t("privacy.protectionFactorEmailNote"); },
+  get factorAuthenticator() { return t("privacy.protectionFactorAuthenticator"); },
+  get factorAuthenticatorNote() { return t("privacy.protectionFactorAuthenticatorNote"); },
+  get factorOff() { return t("privacy.protectionFactorOff"); },
+  get factorOffNote() { return t("privacy.protectionFactorOffNote"); },
+  get offTitle() { return t("privacy.protectionOffTitle"); },
+  get offWarning() { return t("privacy.protectionOffWarning"); },
+  get offPassword() { return t("privacy.protectionOffPassword"); },
+  get offConfirm() { return t("privacy.protectionOffConfirm"); },
+  get offDone() { return t("privacy.protectionOffDone"); },
+  get onDone() { return t("privacy.protectionOnDone"); },
+  get wrongPassword() { return t("privacy.protectionWrongPassword"); },
+  get authTitle() { return t("privacy.protectionAuthTitle"); },
+  get authNote() { return t("privacy.protectionAuthNote"); },
+  get authKey() { return t("privacy.protectionAuthKey"); },
+  get authCode() { return t("privacy.protectionAuthCode"); },
+  get authConfirm() { return t("privacy.protectionAuthConfirm"); },
+  get savedTitle() { return t("privacy.protectionSavedTitle"); },
+  get savedNote() { return t("privacy.protectionSavedNote"); },
+  get saveToPasswords() { return t("privacy.protectionSaveToPasswords"); },
+  get downloadPdf() { return t("privacy.protectionDownloadPdf"); },
+  get copy() { return t("common.copy"); },
+  get confirmLabel() { return t("privacy.protectionConfirmLabel"); },
+  get confirmNote() { return t("privacy.protectionConfirmNote"); },
+  get confirmDone() { return t("common.done"); },
+};
 
 export const errorText = (error: unknown) => {
   const text = String((error as Error)?.message ?? error);
   if (text.includes("wrong_password")) return PROTECTION_COPY.wrongPassword;
-  if (text.includes("invalid_authenticator_code")) return "That code is wrong. Try the next one.";
-  if (text.includes("passkey_cancelled")) return "Passkey check cancelled.";
-  if (text.includes("too_many_attempts")) return "Too many attempts. Please wait and try again.";
-  return "Something went wrong. Please try again.";
+  if (text.includes("invalid_authenticator_code")) return t("privacy.protectionErrorCodeWrong");
+  if (text.includes("passkey_cancelled")) return t("privacy.errorPasskeyCancelled");
+  if (text.includes("too_many_attempts")) return t("privacy.errorTooManyAttempts");
+  return t("common.errorGeneric");
 };
 
 /** The status at the top of Settings → Security. */
@@ -161,7 +165,7 @@ function TurnOffDialog({ onConfirm, onClose }: { onConfirm: (password: string) =
         <label className="privacy-field"><span>{PROTECTION_COPY.offPassword}</span>
           <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.currentTarget.value)} /></label>
         <div className="privacy-actions">
-          <button type="button" className="button outline" onClick={onClose}>Cancel</button>
+          <button type="button" className="button outline" onClick={onClose}>{t("common.cancel")}</button>
           <button type="submit" className="button danger" disabled={!password}>{PROTECTION_COPY.offConfirm}</button>
         </div>
       </form>
@@ -200,14 +204,14 @@ export function AuthenticatorSetupDialog({ security, onDone, onClose }: { securi
       <form noValidate onSubmit={(e) => void confirm(e)} aria-busy={busy}>
         <p>{PROTECTION_COPY.authNote}</p>
         {setup ? <>
-          <img className="authenticator-qr" alt="Authenticator setup QR code" src={setup.image} width="192" height="192" />
+          <img className="authenticator-qr" alt={t("privacy.protectionAuthQrLabel")} src={setup.image} width="192" height="192" />
           <p className="authenticator-key"><span>{PROTECTION_COPY.authKey}</span><code aria-label={PROTECTION_COPY.authKey}>{setup.secret.match(/.{1,4}/g)?.join(" ")}</code></p>
-        </> : <p role="status">Preparing…</p>}
+        </> : <p role="status">{t("privacy.protectionPreparing")}</p>}
         <label className="privacy-field"><span>{PROTECTION_COPY.authCode}</span>
           <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.currentTarget.value.replace(/\D/g, ""))} /></label>
         {error ? <p className="privacy-error" role="alert">{error}</p> : null}
         <div className="privacy-actions">
-          <button type="button" className="button outline" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" className="button outline" onClick={onClose} disabled={busy}>{t("common.cancel")}</button>
           <button type="submit" className="button primary" disabled={busy || !setup || code.length !== 6}>{PROTECTION_COPY.authConfirm}</button>
         </div>
       </form>
@@ -227,25 +231,25 @@ export function RecoveryKeySave({ keyText, email, onDone }: { keyText: string; e
     try {
       const Credential = (window as unknown as { PasswordCredential: new (data: { id: string; password: string; name: string }) => Credential }).PasswordCredential;
       // A separate entry, so the account password in the password manager stays as it is.
-      await navigator.credentials.store(new Credential({ id: `${email} (recovery key)`, password: keyText, name: "SocialHub recovery key" }));
+      await navigator.credentials.store(new Credential({ id: t("privacy.protectionPasswordsAccount", { email }), password: keyText, name: t("privacy.protectionPasswordsName") }));
     } catch {
-      notify("Couldn’t open the password manager. Download or copy the key instead.");
+      notify(t("privacy.protectionPasswordsFailed"));
     }
   }
   function download() {
     const url = URL.createObjectURL(recoveryKeyPdf(keyText, email));
-    const link = Object.assign(document.createElement("a"), { href: url, download: "SocialHub recovery key.pdf" });
+    const link = Object.assign(document.createElement("a"), { href: url, download: "SocialHub recovery key.pdf" }); // i18n-ignore: the PDF is an English document
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
   return (
     <form className="recovery-save" noValidate onSubmit={(event) => { event.preventDefault(); if (ok) onDone(); }} data-component="RecoveryKeySave">
-      <p className="security-key" aria-label="Recovery key"><code>{keyText}</code></p>
+      <p className="security-key" aria-label={t("onboarding.recoveryKey")}><code>{keyText}</code></p>
       <p>{PROTECTION_COPY.savedNote}</p>
       <div className="recovery-save-actions">
         {canSaveToPasswords() ? <button type="button" className="button outline" onClick={() => void saveToPasswords()}>{PROTECTION_COPY.saveToPasswords}</button> : null}
         <button type="button" className="button outline" onClick={download}>{PROTECTION_COPY.downloadPdf}</button>
-        <button type="button" className="button outline" onClick={() => void navigator.clipboard?.writeText(keyText).then(() => notify("Copied."), () => {})}>{PROTECTION_COPY.copy}</button>
+        <button type="button" className="button outline" onClick={() => void navigator.clipboard?.writeText(keyText).then(() => notify(t("privacy.protectionCopied")), () => {})}>{PROTECTION_COPY.copy}</button>
       </div>
       <label className="privacy-field" htmlFor={id}><span>{PROTECTION_COPY.confirmLabel}</span>
         <input id={id} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={4} value={typed}
@@ -315,7 +319,7 @@ export function ProtectAccountDialog({ security, email, onClose, onProtected, si
   }
   const addPasskey = () => attempt(async () => {
     await security.addPasskey();
-    notify("Passkey added. You can log in with it now.");
+    notify(t("onboarding.passkeyAdded"));
     onProtected();
   });
   const createKey = () => attempt(async () => setKey(await security.createRecoveryKey()));
@@ -403,5 +407,5 @@ export default function AccountProtectionPreview({ view, security }: { view: "ca
     </div>
   );
   return <ProtectAccountDialog security={security} email="you@example.org" onClose={() => setShown("card")} onProtected={() => setShown(null)}
-    signOut={shown === "sign-out" ? () => notify("Signed out.") : undefined} />;
+    signOut={shown === "sign-out" ? () => notify(t("privacy.signedOut")) : undefined} />;
 }

@@ -23505,7 +23505,8 @@
             "value": "Erstell ein Konto, um Dateien zu senden."
           }
         }
-      }
+      },
+      "comment": "Apple app wording of code account_required."
     },
     "errors.adminRequired": {
       "extractionState": "manual",
@@ -23624,7 +23625,8 @@
             "value": "Dieser Verbindungslink ist abgelaufen. Bitte die Person, einen neuen Code zu zeigen."
           }
         }
-      }
+      },
+      "comment": "Apple app wording of code connection_code_expired."
     },
     "errors.connectionCodeUsed": {
       "extractionState": "manual",
@@ -23862,7 +23864,8 @@
             "value": "Gäste können bis zu 30 Minuten pro Tag telefonieren. Versuch es morgen noch mal oder erstell ein kostenloses Konto."
           }
         }
-      }
+      },
+      "comment": "Apple app wording of the guest call limit (code guest_daily_call_limit)."
     },
     "errors.guestDataRequiresSignup": {
       "extractionState": "manual",
@@ -23896,7 +23899,8 @@
             "value": "Registriere dich auf diesem Gerät, um deine Gast-Kontakte und -Chats zu behalten. Um dich bei einem anderen Konto anzumelden, lösch zuerst die Daten der App."
           }
         }
-      }
+      },
+      "comment": "Apple app wording of code guest_data_requires_signup."
     },
     "errors.inPersonConnectionRequired": {
       "extractionState": "manual",
@@ -24355,7 +24359,8 @@
             "value": "Das ist dein QR-Code. Scanne den von jemand anderem, um euch zu verbinden."
           }
         }
-      }
+      },
+      "comment": "Apple app wording of code own_connection_code."
     },
     "errors.pairingNeedsLink": {
       "extractionState": "manual",
@@ -24831,7 +24836,8 @@
             "value": "Du bist nicht mehr in „%1$@“."
           }
         }
-      }
+      },
+      "comment": "Notice when you were removed from a group chat or it was closed; {title} is the group's name."
     },
     "errors.savedSessionUnavailable": {
       "extractionState": "manual",
@@ -42971,6 +42977,196 @@
         }
       }
     },
+    "legal.a11yCloseDoc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ schließen"
+          }
+        }
+      },
+      "comment": "{title} is a legal document's title, e.g. Terms of Use."
+    },
+    "legal.a11yHighlighted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlighted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hervorgehoben"
+          }
+        }
+      },
+      "comment": "Accessibility value of the guideline section a statement of reasons points to."
+    },
+    "legal.a11yLegalNav": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechtliches"
+          }
+        }
+      },
+      "comment": "Accessible name of the navigation with the four legal documents."
+    },
+    "legal.backToApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‹ Back to SocialHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‹ Zurück zu SocialHub"
+          }
+        }
+      }
+    },
+    "legal.englishOnlyNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This document is available in English only. The English version is binding."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Dokument gibt es nur auf Englisch. Die englische Fassung ist verbindlich."
+          }
+        }
+      }
+    },
+    "legal.guidelines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community Guidelines"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community-Richtlinien"
+          }
+        }
+      }
+    },
+    "legal.imprint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imprint"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impressum"
+          }
+        }
+      }
+    },
+    "legal.openAsPage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open as page"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Seite öffnen"
+          }
+        }
+      }
+    },
+    "legal.privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutzerklärung"
+          }
+        }
+      }
+    },
+    "legal.terms": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of Use"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzungsbedingungen"
+          }
+        }
+      }
+    },
+    "legal.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This document isn’t available in this build."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Dokument ist in diesem Build nicht verfügbar."
+          }
+        }
+      }
+    },
     "mediaSync.availableDays": {
       "extractionState": "manual",
       "localizations": {
@@ -49283,7 +49479,8 @@
             "value": "Gastdaten: nur auf diesem Gerät gespeichert. Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren."
           }
         }
-      }
+      },
+      "comment": "Apple app accessibility label (People/GuestIntro.swift)."
     },
     "onboarding.a11yLinkQr": {
       "extractionState": "manual",
@@ -49402,7 +49599,8 @@
             "value": "Konto"
           }
         }
-      }
+      },
+      "comment": "Heading of the account sheet."
     },
     "onboarding.accountReady": {
       "extractionState": "manual",
@@ -49470,7 +49668,8 @@
             "value": "Bestätigen"
           }
         }
-      }
+      },
+      "comment": "Button: allow a new device to join the account."
     },
     "onboarding.approveNote": {
       "extractionState": "manual",
@@ -49504,7 +49703,8 @@
             "value": "Bestätige nur, wenn der andere Bildschirm diesen Code zeigt."
           }
         }
-      }
+      },
+      "comment": "Apple wording of approveNote."
     },
     "onboarding.approveTitle": {
       "extractionState": "manual",
@@ -50014,7 +50214,8 @@
             "value": "Nur auf diesem Gerät gespeichert: Wenn du die App löschst, sind deine Gast-Kontakte und -Chats weg. Registriere dich, um sie geräteübergreifend zu synchronisieren."
           }
         }
-      }
+      },
+      "comment": "Apple app (People/GuestIntro.swift) version of guestDataNote."
     },
     "onboarding.guestExpiryNotice": {
       "extractionState": "manual",
@@ -50065,7 +50266,8 @@
             "value": "Dein Profil"
           }
         }
-      }
+      },
+      "comment": "Name shown for your own profile while you're a guest without a name."
     },
     "onboarding.guestTagline": {
       "extractionState": "manual",
@@ -50082,7 +50284,8 @@
             "value": "Triff Freunde persönlich &\nbleib in Kontakt.\nKeine Werbung, keine Bots, Privatsphäre zuerst."
           }
         }
-      }
+      },
+      "comment": "Guest start screen tagline; each line break is shown as a new line (web and Apple People/GuestIntro)."
     },
     "onboarding.learnMore": {
       "extractionState": "manual",
@@ -50150,7 +50353,8 @@
             "value": "Bestätigt. Schließ die Verknüpfung dieses Geräts ab."
           }
         }
-      }
+      },
+      "comment": "Apple wording after the other device approved the link."
     },
     "onboarding.linkDevice": {
       "extractionState": "manual",
@@ -50167,7 +50371,8 @@
             "value": "Gerät verknüpfen"
           }
         }
-      }
+      },
+      "comment": "Tab in the account dialog: link this device to an account that is signed in elsewhere."
     },
     "onboarding.linkIntro": {
       "extractionState": "manual",
@@ -50235,7 +50440,8 @@
             "value": "Anmelden"
           }
         }
-      }
+      },
+      "comment": "Button, tab and form name: sign in to an existing account."
     },
     "onboarding.logInWithPasskey": {
       "extractionState": "manual",
@@ -50558,7 +50764,8 @@
             "value": "oder"
           }
         }
-      }
+      },
+      "comment": "Divider between the passkey button and the email/password fields."
     },
     "onboarding.pairingCodeLabel": {
       "extractionState": "manual",
@@ -50932,7 +51139,8 @@
             "value": "Registrieren"
           }
         }
-      }
+      },
+      "comment": "Tab and form name: create a new account."
     },
     "onboarding.signUpToSync": {
       "extractionState": "manual",
@@ -51034,7 +51242,8 @@
             "value": "Jemand in der Nähe"
           }
         }
-      }
+      },
+      "comment": "Default name of a new contact who shared no name."
     },
     "onboarding.startOver": {
       "extractionState": "manual",
@@ -60284,7 +60493,8 @@
             "value": "<b>Nachrichten, die du schon gesendet hast, bleiben auf den Geräten der Leute, die sie bekommen haben.</b> Deine Kontakte sehen „gelöschtes Konto“."
           }
         }
-      }
+      },
+      "comment": "<b> marks the bold first sentence."
     },
     "privacy.consequenceRetention": {
       "extractionState": "manual",
@@ -60318,7 +60528,8 @@
             "value": "Konto löschen"
           }
         }
-      }
+      },
+      "comment": "Dialog name and final button."
     },
     "privacy.deleteAccountTitle": {
       "extractionState": "manual",
@@ -60556,7 +60767,8 @@
             "value": "Ende-zu-Ende-verschlüsselt"
           }
         }
-      }
+      },
+      "comment": "Lower-case form shown after “·” (e.g. “3 members · end-to-end encrypted”)."
     },
     "privacy.encryptionPhrasePq": {
       "extractionState": "manual",
@@ -60573,7 +60785,8 @@
             "value": "Post-Quanten-Ende-zu-Ende-verschlüsselt"
           }
         }
-      }
+      },
+      "comment": "Lower-case form shown after “·” (e.g. “3 members · post-quantum end-to-end encrypted”)."
     },
     "privacy.encryptionUpgradeHint": {
       "extractionState": "manual",
@@ -60726,7 +60939,8 @@
             "value": "Exportieren"
           }
         }
-      }
+      },
+      "comment": "Button: start the data export."
     },
     "privacy.exportContents": {
       "extractionState": "manual",
@@ -60743,7 +60957,8 @@
             "value": "Sie enthält <code>export.json</code> (maschinenlesbar), die Original-Mediendateien und <code>index.html</code>, um alles in jedem Browser zu lesen."
           }
         }
-      }
+      },
+      "comment": "<code> wraps file names; keep them unchanged."
     },
     "privacy.exportFirst": {
       "extractionState": "manual",
@@ -61816,7 +62031,8 @@
             "value": "%1$@ (Wiederherstellungsschlüssel)"
           }
         }
-      }
+      },
+      "comment": "Account name of the password-manager entry that holds the recovery key."
     },
     "privacy.protectionPasswordsFailed": {
       "extractionState": "manual",
@@ -61850,7 +62066,8 @@
             "value": "SocialHub-Wiederherstellungsschlüssel"
           }
         }
-      }
+      },
+      "comment": "Display name of the password-manager entry (web)."
     },
     "privacy.protectionPreparing": {
       "extractionState": "manual",
@@ -62105,7 +62322,8 @@
             "value": "Gespeichert."
           }
         }
-      }
+      },
+      "comment": "Status after a setting was saved."
     },
     "privacy.sendCodeFirst": {
       "extractionState": "manual",
@@ -62207,7 +62425,8 @@
             "value": "Gib DELETE ein, um zu bestätigen."
           }
         }
-      }
+      },
+      "comment": "DELETE is the word people must type; it stays DELETE in every language."
     },
     "privacy.typeDeleteLabel": {
       "extractionState": "manual",
@@ -62224,7 +62443,8 @@
             "value": "Gib DELETE ein, um zu bestätigen"
           }
         }
-      }
+      },
+      "comment": "DELETE is the word people must type; it stays DELETE in every language."
     },
     "profile.a11yAddMessenger": {
       "extractionState": "manual",

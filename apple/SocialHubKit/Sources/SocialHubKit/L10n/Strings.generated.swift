@@ -4885,6 +4885,31 @@ extension L10n {
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
     }
 
+    public enum Legal {
+        /// Close {title}
+        public static func a11yCloseDoc(title: String) -> String { L10n.format("legal.a11yCloseDoc", "Close %1$@", [L10n.Arg.string(title)]) }
+        /// Highlighted
+        public static var a11yHighlighted: String { L10n.string("legal.a11yHighlighted", "Highlighted") }
+        /// Legal
+        public static var a11yLegalNav: String { L10n.string("legal.a11yLegalNav", "Legal") }
+        /// ‹ Back to SocialHub
+        public static var backToApp: String { L10n.string("legal.backToApp", "‹ Back to SocialHub") }
+        /// This document is available in English only. The English version is binding.
+        public static var englishOnlyNote: String { L10n.string("legal.englishOnlyNote", "This document is available in English only. The English version is binding.") }
+        /// Community Guidelines
+        public static var guidelines: String { L10n.string("legal.guidelines", "Community Guidelines") }
+        /// Imprint
+        public static var imprint: String { L10n.string("legal.imprint", "Imprint") }
+        /// Open as page
+        public static var openAsPage: String { L10n.string("legal.openAsPage", "Open as page") }
+        /// Privacy Policy
+        public static var privacy: String { L10n.string("legal.privacy", "Privacy Policy") }
+        /// Terms of Use
+        public static var terms: String { L10n.string("legal.terms", "Terms of Use") }
+        /// This document isn’t available in this build.
+        public static var unavailable: String { L10n.string("legal.unavailable", "This document isn’t available in this build.") }
+    }
+
     public enum MediaSync {
         /// {count, plural, one {Available for # more day · Get the app to keep it} other {Available for # more days · Get the app to keep it}}
         public static func availableDays(count: Int) -> String { L10n.plural("mediaSync.availableDays", count: count, english: L10n.Forms(one: "Available for %1$lld more day · Get the app to keep it", other: "Available for %1$lld more days · Get the app to keep it"), [L10n.Arg.int(count)], countIndex: 0) }

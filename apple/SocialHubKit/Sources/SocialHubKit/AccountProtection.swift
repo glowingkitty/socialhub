@@ -1,3 +1,4 @@
+// i18n-ignore-file: what is left are storage keys and the recovery-key PDF, an English document drawn in standard Helvetica (WinAnsi, no other scripts; web recovery-key-pdf.ts). UI copy uses L10n.
 // Account protection (docs/specs/login.md): the second step for password logins on a new
 // device (email code, authenticator app, or off), the status at the top of Settings → Security,
 // the "Protect your account" card policy, the recovery-key PDF and the "type the last 4
@@ -54,28 +55,28 @@ public struct AccountProtection: Equatable, Sendable {
 
 /// The wording of the account protection views (web `PROTECTION_COPY`).
 public enum ProtectionCopy {
-    public static let title = "Account protection"
-    public static let protected = "Your account is protected."
-    public static let partly = "Add a passkey or a recovery key so you never lose your chats."
-    public static let atRisk = "Anyone with your password can log in. Turn on a second step."
-    public static func passkeys(_ n: Int) -> String { n == 0 ? "No passkey" : n == 1 ? "1 passkey" : "\(n) passkeys" }
-    public static let recoveryOn = "Recovery key saved"
-    public static let recoveryOff = "No recovery key"
+    public static var title: String { L10n.Privacy.protectionTitle }
+    public static var protected: String { L10n.Privacy.protectionProtected }
+    public static var partly: String { L10n.Privacy.protectionPartly }
+    public static var atRisk: String { L10n.Privacy.protectionAtRisk }
+    public static func passkeys(_ n: Int) -> String { L10n.Privacy.protectionPasskeys(count: n) }
+    public static var recoveryOn: String { L10n.Privacy.protectionRecoveryOn }
+    public static var recoveryOff: String { L10n.Privacy.protectionRecoveryOff }
     public static func factorLine(_ factor: SecondFactor) -> String {
         switch factor {
-        case .email: "New devices: email code"
-        case .authenticator: "New devices: authenticator app"
-        case .off: "New devices: password only"
+        case .email: L10n.Privacy.protectionFactorLineEmail
+        case .authenticator: L10n.Privacy.protectionFactorLineAuthenticator
+        case .off: L10n.Privacy.protectionFactorLineOff
         }
     }
-    public static let factorTitle = "Login on a new device"
-    public static let factorNote = "When you log in with your password on a new device, we ask for a second step. Passkey logins never need one."
-    public static let factorEmail = "Email code"
-    public static let factorEmailNote = "Default. We email you a 6-digit code."
-    public static let factorAuthenticator = "Authenticator app"
-    public static let factorAuthenticatorNote = "A code from an app like 1Password, Google Authenticator or Authy."
-    public static let factorOff = "Password only"
-    public static let factorOffNote = "Not recommended."
+    public static var factorTitle: String { L10n.Privacy.protectionFactorTitle }
+    public static var factorNote: String { L10n.Privacy.protectionFactorNote }
+    public static var factorEmail: String { L10n.Privacy.protectionFactorEmail }
+    public static var factorEmailNote: String { L10n.Privacy.protectionFactorEmailNote }
+    public static var factorAuthenticator: String { L10n.Privacy.protectionFactorAuthenticator }
+    public static var factorAuthenticatorNote: String { L10n.Privacy.protectionFactorAuthenticatorNote }
+    public static var factorOff: String { L10n.Privacy.protectionFactorOff }
+    public static var factorOffNote: String { L10n.Privacy.protectionFactorOffNote }
     public static func factorLabel(_ factor: SecondFactor) -> String {
         switch factor {
         case .email: factorEmail
@@ -90,33 +91,33 @@ public enum ProtectionCopy {
         case .off: factorOffNote
         }
     }
-    public static let offTitle = "Turn off the second step?"
-    public static let offWarning = "Anyone with your password can log in to your account and read your messages. Not recommended."
-    public static let offPassword = "Your password"
-    public static let offConfirm = "Turn off"
-    public static let offDone = "Password only. You can turn the second step back on at any time."
-    public static let onDone = "Second step turned on."
-    public static let wrongPassword = "That password isn’t right."
-    public static let authTitle = "Set up an authenticator app"
-    public static let authNote = "Scan this QR code with your authenticator app, or enter the setup key. Then type the 6-digit code it shows. If you lose the app, your recovery key gets you back in."
-    public static let authKey = "Setup key"
-    public static let authCode = "Code from the app"
-    public static let authConfirm = "Turn on"
-    public static let authQRLabel = "Authenticator setup QR code"
-    public static let preparing = "Preparing…"
-    public static let savedTitle = "Your recovery key"
-    public static let savedNote = "Save it now. It is shown only once. Anyone with this key and access to your email can unlock your account."
-    public static let saveToPasswords = "Save to Passwords"
-    public static let downloadPdf = "Download PDF"
-    public static let copy = "Copy"
-    public static let copied = "Copied."
-    public static let passwordsFailed = "Couldn’t open the password manager. Download or copy the key instead."
-    public static let confirmLabel = "Type the last 4 characters of the key"
-    public static let confirmNote = "So we know it’s saved."
-    public static let confirmDone = "Done"
+    public static var offTitle: String { L10n.Privacy.protectionOffTitle }
+    public static var offWarning: String { L10n.Privacy.protectionOffWarning }
+    public static var offPassword: String { L10n.Privacy.protectionOffPassword }
+    public static var offConfirm: String { L10n.Privacy.protectionOffConfirm }
+    public static var offDone: String { L10n.Privacy.protectionOffDone }
+    public static var onDone: String { L10n.Privacy.protectionOnDone }
+    public static var wrongPassword: String { L10n.Privacy.protectionWrongPassword }
+    public static var authTitle: String { L10n.Privacy.protectionAuthTitle }
+    public static var authNote: String { L10n.Privacy.protectionAuthNote }
+    public static var authKey: String { L10n.Privacy.protectionAuthKey }
+    public static var authCode: String { L10n.Privacy.protectionAuthCode }
+    public static var authConfirm: String { L10n.Privacy.protectionAuthConfirm }
+    public static var authQRLabel: String { L10n.Privacy.protectionAuthQrLabel }
+    public static var preparing: String { L10n.Privacy.protectionPreparing }
+    public static var savedTitle: String { L10n.Privacy.protectionSavedTitle }
+    public static var savedNote: String { L10n.Privacy.protectionSavedNote }
+    public static var saveToPasswords: String { L10n.Privacy.protectionSaveToPasswords }
+    public static var downloadPdf: String { L10n.Privacy.protectionDownloadPdf }
+    public static var copy: String { L10n.Common.copy }
+    public static var copied: String { L10n.Privacy.protectionCopied }
+    public static var passwordsFailed: String { L10n.Privacy.protectionPasswordsFailed }
+    public static var confirmLabel: String { L10n.Privacy.protectionConfirmLabel }
+    public static var confirmNote: String { L10n.Privacy.protectionConfirmNote }
+    public static var confirmDone: String { L10n.Common.done }
     /// The password-manager entry (separate from the account password's entry).
-    public static func passwordsAccount(_ email: String) -> String { "\(email) (recovery key)" }
-    public static let pdfFilename = "SocialHub recovery key.pdf"
+    public static func passwordsAccount(_ email: String) -> String { L10n.Privacy.protectionPasswordsAccount(email: email) }
+    public static let pdfFilename = "SocialHub recovery key.pdf" // i18n-ignore: the PDF is an English document (web recovery-key-pdf.ts)
 
     /// The setup key in groups of four ("JBSW Y3DP …").
     public static func groupedKey(_ secret: String) -> String {
@@ -133,44 +134,44 @@ public enum ProtectionCopy {
     public static func errorText(_ error: Error) -> String {
         let text = String(describing: error)
         if text.contains("wrong_password") { return wrongPassword }
-        if text.contains("invalid_authenticator_code") { return "That code is wrong. Try the next one." }
-        if text.contains("passkey_cancelled") { return "Passkey check cancelled." }
-        if text.contains("too_many_attempts") { return "Too many attempts. Please wait and try again." }
-        return "Something went wrong. Please try again."
+        if text.contains("invalid_authenticator_code") { return L10n.Privacy.protectionErrorCodeWrong }
+        if text.contains("passkey_cancelled") { return L10n.Privacy.errorPasskeyCancelled }
+        if text.contains("too_many_attempts") { return L10n.Privacy.errorTooManyAttempts }
+        return L10n.Common.errorGeneric
     }
 }
 
 /// The login and recovery forms' wording (web AccountGate `LogIn`, `Recover`).
 public enum LoginCopy {
-    public static let passkey = "Log in with a passkey"
-    public static let or = "or"
-    public static let email = "Email"
-    public static let password = "Password"
-    public static let withPassword = "Log in with password"
-    public static let loggingIn = "Logging in…"
-    public static let forgot = "Forgot your password?"
-    public static let logIn = "Log in"
-    public static func emailCodeNote(_ email: String) -> String { "We sent a 6-digit code to \(email). It expires in 10 minutes." }
-    public static let authenticatorNote = "Enter the 6-digit code from your authenticator app."
-    public static let emailCodeLabel = "Code from the email"
-    public static let authenticatorLabel = "Authenticator code"
-    public static let resend = "Send a new code"
-    public static let resent = "We sent a new code."
-    public static let startOver = "Start over"
-    public static let lostAuthenticator = "Lost your authenticator? Use your recovery key"
-    public static let invalidEmail = "Enter a valid email address."
-    public static let loggedIn = "You’re logged in."
+    public static var passkey: String { L10n.Onboarding.logInWithPasskey }
+    public static var or: String { L10n.Onboarding.or }
+    public static var email: String { L10n.Onboarding.email }
+    public static var password: String { L10n.Onboarding.password }
+    public static var withPassword: String { L10n.Onboarding.logInWithPassword }
+    public static var loggingIn: String { L10n.Onboarding.loggingIn }
+    public static var forgot: String { L10n.Onboarding.forgotPassword }
+    public static var logIn: String { L10n.Onboarding.logIn }
+    public static func emailCodeNote(_ email: String) -> String { L10n.Onboarding.loginCodeSent(email: email) }
+    public static var authenticatorNote: String { L10n.Onboarding.enterAuthenticatorCode }
+    public static var emailCodeLabel: String { L10n.Onboarding.emailCodeLabel }
+    public static var authenticatorLabel: String { L10n.Onboarding.authenticatorCodeLabel }
+    public static var resend: String { L10n.Onboarding.sendNewCode }
+    public static var resent: String { L10n.Onboarding.newCodeSent }
+    public static var startOver: String { L10n.Onboarding.startOver }
+    public static var lostAuthenticator: String { L10n.Onboarding.lostAuthenticator }
+    public static var invalidEmail: String { L10n.Onboarding.enterValidEmail }
+    public static var loggedIn: String { L10n.Onboarding.loggedIn }
 
-    public static let recoverIntro = "Use the recovery key you saved to get back in and choose a new password."
-    public static func recoverSent(_ email: String) -> String { "If \(email) has an account with a recovery key, we sent it a 6-digit code." }
-    public static let recoveryKey = "Recovery key"
-    public static let newPassword = "New password"
-    public static let repeatPassword = "Repeat new password"
-    public static let recover = "Recover account"
-    public static let sendCode = "Send code"
-    public static let backToLogIn = "Back to log in"
-    public static let newKeyNote = "You’re back in. Your old recovery key no longer works. Save the new one now."
-    public static let newKeyTitle = "Your new recovery key"
+    public static var recoverIntro: String { L10n.Onboarding.recoverIntro }
+    public static func recoverSent(_ email: String) -> String { L10n.Onboarding.recoverCodeSent(email: email) }
+    public static var recoveryKey: String { L10n.Onboarding.recoveryKey }
+    public static var newPassword: String { L10n.Onboarding.newPassword }
+    public static var repeatPassword: String { L10n.Onboarding.repeatNewPassword }
+    public static var recover: String { L10n.Onboarding.recoverAccount }
+    public static var sendCode: String { L10n.Onboarding.sendCode }
+    public static var backToLogIn: String { L10n.Onboarding.backToLogIn }
+    public static var newKeyNote: String { L10n.Onboarding.recoveredNote }
+    public static var newKeyTitle: String { L10n.Onboarding.newRecoveryKeyTitle }
 
     /// A plausible address (the server answers the same for every address).
     public static func emailLooksValid(_ value: String) -> Bool {
@@ -190,20 +191,20 @@ public enum LoginCopy {
 /// while it has neither a passkey nor a recovery key. "Not now" shows it once more after 7
 /// days; signing out of an unprotected account asks again first.
 public enum ProtectAccountPolicy {
-    public static let title = "Protect your account so you never lose your chats"
-    public static let body = "Your chats are end-to-end encrypted. If you forget your password and lose this device, a passkey or a recovery key is the only way back in."
-    public static let primary = "Protect my account"
-    public static let notNow = "Not now"
-    public static let dialogTitle = "Protect your account"
-    public static let passkeyTitle = "Add a passkey"
-    public static let passkeyNote = "Recommended. Your passkey is saved in your password manager (iCloud Keychain or Google Password Manager) and syncs to your other devices."
-    public static let recoveryTitle = "Create a recovery key"
-    public static let recoveryNote = "A long key you save in your password manager, as a PDF or on paper. With it and your email you can always get back in."
-    public static let signOutTitle = "Before you sign out"
-    public static let signOutBody = "Your account has no passkey or recovery key. If you forget your password, you can’t get back to your chats."
-    public static let signOutAnyway = "Sign out anyway"
-    public static let done = "Your account is protected."
-    public static let passkeyAdded = "Passkey added. You can log in with it now."
+    public static var title: String { L10n.Privacy.protectTitle }
+    public static var body: String { L10n.Privacy.protectBody }
+    public static var primary: String { L10n.Privacy.protectPrimary }
+    public static var notNow: String { L10n.Onboarding.notNow }
+    public static var dialogTitle: String { L10n.Privacy.protectDialogTitle }
+    public static var passkeyTitle: String { L10n.Onboarding.addPasskey }
+    public static var passkeyNote: String { L10n.Privacy.protectPasskeyNote }
+    public static var recoveryTitle: String { L10n.Privacy.protectRecoveryTitle }
+    public static var recoveryNote: String { L10n.Privacy.protectRecoveryNote }
+    public static var signOutTitle: String { L10n.Privacy.protectSignOutTitle }
+    public static var signOutBody: String { L10n.Privacy.protectSignOutBody }
+    public static var signOutAnyway: String { L10n.Privacy.protectSignOutAnyway }
+    public static var done: String { L10n.Privacy.protectionProtected }
+    public static var passkeyAdded: String { L10n.Onboarding.passkeyAdded }
 
     public static let day: TimeInterval = 86_400
 

@@ -2419,6 +2419,17 @@ export interface MessageParams {
   "language.label": undefined;
   "language.system": undefined;
   "language.systemWithCurrent": { "language": string | number };
+  "legal.a11yCloseDoc": { "title": string | number };
+  "legal.a11yHighlighted": undefined;
+  "legal.a11yLegalNav": undefined;
+  "legal.backToApp": undefined;
+  "legal.englishOnlyNote": undefined;
+  "legal.guidelines": undefined;
+  "legal.imprint": undefined;
+  "legal.openAsPage": undefined;
+  "legal.privacy": undefined;
+  "legal.terms": undefined;
+  "legal.unavailable": undefined;
   "mediaSync.availableDays": { "count": number };
   "mediaSync.availableUntilToday": undefined;
   "mediaSync.download": undefined;

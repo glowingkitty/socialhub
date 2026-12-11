@@ -26,6 +26,8 @@ import { savedVoiceTranscript } from "../voice-transcripts";
 import { isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
+import { t } from "#lib/i18n";
+import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { GroupBackend, GroupPhoto } from "./types";
@@ -270,7 +272,7 @@ const interests: NonNullable<Backend["interests"]> = {
     if (visibility === "private") await ensureGuestIdentity("share");
     const result = await core<{ ok: boolean; curated?: string; check_id?: string; tag?: string; reason?: string; strike?: boolean }>(
       "interest_check", { tag: normalizeTag(tag), kind: visibility });
-    if (!result.ok) return { ok: false, reason: result.reason || "This tag can’t be used on SocialHub.", strike: !!result.strike };
+    if (!result.ok) return { ok: false, reason: result.reason || t("errors.tagNotAllowed"), strike: !!result.strike };
     if (result.curated) return { ok: true, curated: result.curated };
     const checked = result.tag ?? normalizeTag(tag);
     if (visibility === "public" && result.check_id) publicTagChecks.set(fold(checked), result.check_id);
@@ -286,7 +288,7 @@ const interests: NonNullable<Backend["interests"]> = {
       });
       demo.me.interests = fromWire(result.interests);
     } else if (publicKeys.length) {
-      throw new Error("Public interests need an account. Make them private or sign up.");
+      throw new Error(t("errors.publicInterestsNeedAccount"));
     }
     await ensureGuestIdentity("share");
     const { shared } = await core<{ shared?: SharedProfile }>("profile");
@@ -579,7 +581,7 @@ type FeedPage = { posts: CorePost[]; next_cursor: number | null };
 
 async function publicCatalog<T>(path: string): Promise<T> {
   const response = await fetch(`${API_URL}/public/${path}`);
-  if (!response.ok) throw new Error("Couldn’t load the public listings.");
+  if (!response.ok) throw new Error(t("errors.publicListingsUnavailable"));
   return response.json() as Promise<T>;
 }
 const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed", "awaiting_paid_answer"]);
@@ -939,7 +941,7 @@ function refreshChats(): Promise<ChatRow[]> {
     }
     // Removed from a group (or it closed): say so once, then drop it from the list.
     for (const chat of demo.conversations) {
-      if (!active.has(chat.id) && chat.group && !leaving.delete(chat.id)) notify(`You’re no longer in “${chat.title}”.`);
+      if (!active.has(chat.id) && chat.group && !leaving.delete(chat.id)) notify(t("errors.removedFromGroup", { title: chat.title }));
     }
     // Request chats (lib/request-chats.ts) live on this device until the request is accepted.
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id) || chat.request);
@@ -1425,7 +1427,7 @@ function signedIn(status: CoreStatus) {
 export function applyGuestMe() {
   if (session.phase === "signed_in") return;
   const name = localProfile.name;
-  demo.me.name = name || "Your profile";
+  demo.me.name = name || t("onboarding.guestProfileName");
   demo.me.privateName = name || undefined;
   demo.me.handle = "";
   demo.me.avatar = "";
@@ -1495,15 +1497,15 @@ export async function syncProfileName() {
 export async function connectDevice(reason: ProfileReason = "connect") {
   await ensureGuestIdentity(reason);
   if (session.phase === "signed_in") return;
-  if (session.phase !== "guest") throw new Error("This browser’s local storage is unavailable.");
+  if (session.phase !== "guest") throw new Error(t("errors.browserStorageUnavailable"));
   if (!session.status?.guest_online) {
     adoptStatus(await core<CoreStatus>("guest_connect"));
     // Told once, when the device identity is created on our server (data-inventory F7).
-    notify(GUEST_EXPIRY_NOTICE);
+    notify(t(GUEST_EXPIRY_NOTICE));
   }
 }
 /** Shown once when a guest's device first registers with the server. */
-export const GUEST_EXPIRY_NOTICE = "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.";
+export const GUEST_EXPIRY_NOTICE: PlainMessageKey = "onboarding.guestExpiryNotice";
 
 // ---- live connection state (requests, E2E usernames, chat activity) ----------------------
 
@@ -2045,7 +2047,7 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in" && !guestOnline) {
         // Without an account (a post opened by share link): the author's public posts only.
         const response = await fetch(`${API_URL}/public/authors/${encodeURIComponent(author)}/posts`);
-        if (!response.ok) throw new Error("Public posts couldn’t load.");
+        if (!response.ok) throw new Error(t("errors.publicPostsUnavailable"));
         const { posts } = await response.json() as { posts: PublicPost[] };
         return posts.map((post) => {
           registerPublicPostMedia(post);
@@ -2299,7 +2301,7 @@ const realBackend: Backend = {
       const draft = shared ? sharedToDraft(shared) : {};
       return {
         ticket, peer, hasSharedProfile: shared !== null,
-        draft: { ...emptyDraft(), ...draft, name: draft.name || username || peer.username || "Someone nearby",
+        draft: { ...emptyDraft(), ...draft, name: draft.name || username || peer.username || t("onboarding.someoneNearby"),
           accounts: [profileLinkAccount(personId(peer.id)), ...(draft.accounts ?? [])] },
       };
     },
@@ -2778,7 +2780,7 @@ function adoptStarted(started: Started) {
     startRealCalls({ core, self: () => session.status?.account?.id ?? null, refreshChat: readChat, preferences: realBackend.preferences }),
   );
   if (started.timings) console.info("[socialhub-core] wasm", started.timings);
-  if (started.restore_error) notify("This device's saved session couldn't be opened. Please log in again.");
+  if (started.restore_error) notify(t("errors.savedSessionUnavailable"));
   if (started.signed_in) {
     adoptStatus(started);
     if (started.anonymous) {

@@ -1,0 +1,5 @@
+{
+  "a11yLegalNav": "Accessible name of the navigation with the four legal documents.",
+  "a11yCloseDoc": "{title} is a legal document's title, e.g. Terms of Use.",
+  "a11yHighlighted": "Accessibility value of the guideline section a statement of reasons points to."
+}
