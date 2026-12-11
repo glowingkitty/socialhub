@@ -31,6 +31,7 @@ struct StorageSettingsView: View {
         VStack(alignment: .leading, spacing: 18) {
             autoDownload
             storage
+            ReadAloudStorage()
         }
         .task(id: model.mediaSync.storeRevision) { await reload() }
         .coverPresentation(item: $confirming) { item in

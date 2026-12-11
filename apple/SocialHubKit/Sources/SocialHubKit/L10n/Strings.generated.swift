@@ -10236,16 +10236,52 @@ extension L10n {
         public static var prepareFailed: String { L10n.string("voice.prepareFailed", "The recording couldn’t be prepared.") }
         /// Voice message · {time}
         public static func preview(time: String) -> String { L10n.format("voice.preview", "Voice message · %1$@", [L10n.Arg.string(time)]) }
+        /// Read aloud
+        public static var readAloud: String { L10n.string("voice.readAloud", "Read aloud") }
+        /// Read new messages
+        public static var readNew: String { L10n.string("voice.readNew", "Read new messages") }
         /// Your voice message for {name} is ready to send in the chat.
         public static func readyToSend(name: String) -> String { L10n.format("voice.readyToSend", "Your voice message for %1$@ is ready to send in the chat.", [L10n.Arg.string(name)]) }
         /// A voice message that was being recorded here couldn’t be recovered.
         public static var recoverFailed: String { L10n.string("voice.recoverFailed", "A voice message that was being recorded here couldn’t be recovered.") }
         /// Resume recording
         public static var resumeRecording: String { L10n.string("voice.resumeRecording", "Resume recording") }
+        /// Speak message
+        public static var speakMessage: String { L10n.string("voice.speakMessage", "Speak message") }
+        /// Couldn’t speak this message.
+        public static var speakMessageFailed: String { L10n.string("voice.speakMessageFailed", "Couldn’t speak this message.") }
+        /// Download speech model
+        public static var speechDownloadAction: String { L10n.string("voice.speechDownloadAction", "Download speech model") }
+        /// Download speech model?
+        public static var speechDownloadAsk: String { L10n.string("voice.speechDownloadAsk", "Download speech model?") }
+        /// Cancel download
+        public static var speechDownloadCancel: String { L10n.string("voice.speechDownloadCancel", "Cancel download") }
+        /// Couldn’t download the speech model. Try again.
+        public static var speechDownloadFailed: String { L10n.string("voice.speechDownloadFailed", "Couldn’t download the speech model. Try again.") }
+        /// Supertonic 3 needs a one-time {size} download. Messages are spoken on this device. You can remove the model in Settings → Storage.
+        public static func speechDownloadNote(size: String) -> String { L10n.format("voice.speechDownloadNote", "Supertonic 3 needs a one-time %1$@ download. Messages are spoken on this device. You can remove the model in Settings → Storage.", [L10n.Arg.string(size)]) }
+        /// Downloading speech model…
+        public static var speechDownloading: String { L10n.string("voice.speechDownloading", "Downloading speech model…") }
+        /// Supertonic 3 · {size}
+        public static func speechModelSize(size: String) -> String { L10n.format("voice.speechModelSize", "Supertonic 3 · %1$@", [L10n.Arg.string(size)]) }
+        /// Remove speech model
+        public static var speechRemoveAction: String { L10n.string("voice.speechRemoveAction", "Remove speech model") }
+        /// Remove speech model?
+        public static var speechRemoveAsk: String { L10n.string("voice.speechRemoveAsk", "Remove speech model?") }
+        /// Couldn’t remove the speech model. Try again.
+        public static var speechRemoveFailed: String { L10n.string("voice.speechRemoveFailed", "Couldn’t remove the speech model. Try again.") }
+        /// This frees {size} on this device.
+        public static func speechRemoveNote(size: String) -> String { L10n.format("voice.speechRemoveNote", "This frees %1$@ on this device.", [L10n.Arg.string(size)]) }
+        /// Removing speech model…
+        public static var speechRemoving: String { L10n.string("voice.speechRemoving", "Removing speech model…") }
+        /// The speech model is unavailable.
+        public static var speechUnavailable: String { L10n.string("voice.speechUnavailable", "The speech model is unavailable.") }
         /// Recording didn’t start.
         public static var startFailed: String { L10n.string("voice.startFailed", "Recording didn’t start.") }
         /// Stop recording
         public static var stopRecording: String { L10n.string("voice.stopRecording", "Stop recording") }
+        /// Stop speaking
+        public static var stopSpeaking: String { L10n.string("voice.stopSpeaking", "Stop speaking") }
         /// Couldn’t summarize · Try again
         public static var summaryRetry: String { L10n.string("voice.summaryRetry", "Couldn’t summarize · Try again") }
         /// AI summary

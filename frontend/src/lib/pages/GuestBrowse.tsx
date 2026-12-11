@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { isDemoFiller } from "#lib/demo-filler";
-import { API_URL } from "#lib/backend/mode";
+import { API_URL, REAL_BACKEND } from "#lib/backend/mode";
 import GuestIntro from "#lib/components/GuestIntro";
 import { demo } from "#lib/demo";
 import { useStore } from "#lib/store";
@@ -38,8 +38,11 @@ export default function GuestBrowse({ section, onSignup }: { section: Section; o
     return () => controller.abort();
   }, [showPosts]);
 
+  // Guest data: saved contacts, chats or a connection. The live build keeps the fixture people in
+  // `demo.people`; only its live (`acct:`) people are real connections (Apple: `livePeople`).
+  const connection = demo.people.some((person) => person.connected && !isDemoFiller(person) && (!REAL_BACKEND || person.id.startsWith("acct:")));
   if (showPeople) return <>
-    <GuestIntro onSignup={onSignup} hasGuestData={!!(demo.contacts.length || demo.conversations.length || demo.people.some((person) => person.connected && !isDemoFiller(person)))} />
+    <GuestIntro onSignup={onSignup} hasGuestData={!!(demo.contacts.length || demo.conversations.length || connection)} />
     <PeoplePage inShell guestPreview={{ people: [], unavailable: false }} />
   </>;
   if (showPosts) return <PostsPage guestPreview={{ posts: preview?.posts ?? [], unavailable: error }} />;

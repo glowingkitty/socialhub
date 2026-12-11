@@ -208,6 +208,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Localization: `LocalizationTests` checks supported-language selection and fallback.
   `LocalizationUITests` checks manual German selection, the matching
   `settings-language-german` web reference state, and persistence after relaunch.
+- Native read aloud. `ReadAloudTests` covers the unread boundary, expired text and long messages.
+  `ReadAloudUITests.testSpeakMessagePromptsForTheOptionalModel` covers the consent screen.
+  The native-only speaker and model storage controls have no web counterpart by owner decision.
+
 - Native voice summaries (11 Dec 2026). `VoiceSummaryTests` covers eligibility, Unicode chunking
   and bullet limits. `TranscriptionUITests/testLongVoiceSummarySitsAboveTheTranscript` uses a
   synthetic transcript and deterministic bullets for the layout and captures
