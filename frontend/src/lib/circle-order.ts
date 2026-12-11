@@ -97,7 +97,7 @@ export function circleHeading(noun: Noun, place: Placement) {
   const [placed, unplaced] = KICKERS[noun][place.circle];
   return {
     kicker: place.circle === 4 && place.nearby ? KICKERS[noun].otherNearby : place.city ? placed : unplaced,
-    title: place.city ?? "Around the world",
+    title: place.city ?? "Around the world", // i18n-ignore: canonical text, shown through circleText()
   };
 }
 

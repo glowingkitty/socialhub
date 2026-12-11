@@ -6,22 +6,24 @@
  * per account in this browser (Apple: UserDefaults, same rules in `ProtectAccountPolicy`).
  */
 import type { AccountProtection } from "./backend/types";
+import { t } from "#lib/i18n";
 
+/** The card and dialog wording (getters: translated when read, never at import). */
 export const PROTECT_COPY = {
-  title: "Protect your account so you never lose your chats",
-  body: "Your chats are end-to-end encrypted. If you forget your password and lose this device, a passkey or a recovery key is the only way back in.",
-  primary: "Protect my account",
-  notNow: "Not now",
-  dialogTitle: "Protect your account",
-  passkeyTitle: "Add a passkey",
-  passkeyNote: "Recommended. Your passkey is saved in your password manager (iCloud Keychain or Google Password Manager) and syncs to your other devices.",
-  recoveryTitle: "Create a recovery key",
-  recoveryNote: "A long key you save in your password manager, as a PDF or on paper. With it and your email you can always get back in.",
-  signOutTitle: "Before you sign out",
-  signOutBody: "Your account has no passkey or recovery key. If you forget your password, you can’t get back to your chats.",
-  signOutAnyway: "Sign out anyway",
-  done: "Your account is protected.",
-} as const;
+  get title() { return t("privacy.protectTitle"); },
+  get body() { return t("privacy.protectBody"); },
+  get primary() { return t("privacy.protectPrimary"); },
+  get notNow() { return t("onboarding.notNow"); },
+  get dialogTitle() { return t("privacy.protectDialogTitle"); },
+  get passkeyTitle() { return t("onboarding.addPasskey"); },
+  get passkeyNote() { return t("privacy.protectPasskeyNote"); },
+  get recoveryTitle() { return t("privacy.protectRecoveryTitle"); },
+  get recoveryNote() { return t("privacy.protectRecoveryNote"); },
+  get signOutTitle() { return t("privacy.protectSignOutTitle"); },
+  get signOutBody() { return t("privacy.protectSignOutBody"); },
+  get signOutAnyway() { return t("privacy.protectSignOutAnyway"); },
+  get done() { return t("privacy.protectionProtected"); },
+};
 
 export const DAY = 86_400_000;
 export type ProtectState = { dismissedAt?: number; reminded?: boolean };

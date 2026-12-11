@@ -1,15 +1,18 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { LegalDialog, legalHref, type LegalDoc } from "#lib/legal/LegalDocument";
 import type { ProfileReason } from "#lib/local-profile";
 import { PRIVATE_NAME_MAX, privateNameProblem } from "./PrivateNameField";
+import { t, tRich, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
 import "./LocalProfileSheet.css";
 
-const why: Record<ProfileReason, string> = {
-  profile: "Tell people you meet who you are.",
-  share: "Add your name before you share your QR code.",
-  connect: "Add your name before you connect with someone.",
-  chat: "Add your name before you start chatting.",
-  contact: "Add your name before you save contacts.",
+/** A message key without placeholders. */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+const why: Record<ProfileReason, PlainKey> = {
+  profile: "profile.localReasonProfile",
+  share: "profile.localReasonShare",
+  connect: "profile.localReasonConnect",
+  chat: "profile.localReasonChat",
+  contact: "profile.localReasonContact",
 };
 
 /**
@@ -24,6 +27,7 @@ export default function LocalProfileForm({ reason, renewal, initialName = "", on
   onAccept: (name: string) => void;
   onCancel: () => void;
 }) {
+  useLanguage();
   const [name, setName] = useState(initialName);
   const [agreed, setAgreed] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -35,24 +39,24 @@ export default function LocalProfileForm({ reason, renewal, initialName = "", on
     if (problem || !agreed) return;
     onAccept(name.trim());
   }
-  const link = (target: LegalDoc, text: string) => (
+  const link = (target: LegalDoc, text: ReactNode) => (
     <a href={legalHref(target)} onClick={(event) => { event.preventDefault(); setDoc(target); }}>{text}</a>
   );
   return (
     <form className="local-profile-form" onSubmit={submit} aria-labelledby="local-profile-title" noValidate data-component="LocalProfileSheet">
-      <h2 id="local-profile-title">{renewal ? "Updated terms" : "Your profile"}</h2>
+      <h2 id="local-profile-title">{renewal ? t("profile.localTitleRenewal") : t("profile.localTitle")}</h2>
       <p className="local-profile-note">
-        {renewal ? "Our Terms of Use or Privacy Policy changed. Please review and accept them to continue." : why[reason]}
-        {reason !== "connect" && " It stays on this device until you create an account."}
+        {renewal ? t("profile.localRenewalNote") : t(why[reason])}
+        {reason !== "connect" && " " + t("profile.localStaysOnDevice")}
       </p>
       <label className="local-profile-field">
-        <span>Your name</span>
+        <span>{t("profile.linkSheetName")}</span>
         <input
           name="name"
           autoComplete="given-name"
           autoCapitalize="words"
           maxLength={PRIVATE_NAME_MAX}
-          placeholder="e.g. Marco"
+          placeholder={t("profile.localNamePlaceholder")}
           required
           value={name}
           aria-invalid={touched && !!problem}
@@ -61,17 +65,17 @@ export default function LocalProfileForm({ reason, renewal, initialName = "", on
         />
       </label>
       <p id="local-profile-name-help" className={touched && problem ? "local-profile-error" : "local-profile-help"} role={touched && problem ? "alert" : undefined}>
-        {touched && problem ? problem : "How you introduce yourself. People you connect with see it, end-to-end encrypted."}
+        {touched && problem ? problem : t("profile.localNameHelp")}
       </p>
       <label className="local-profile-consent">
         <input type="checkbox" required checked={agreed} aria-invalid={touched && !agreed} onChange={(event) => setAgreed(event.currentTarget.checked)} />
-        <span>I’m 16 or older and accept the {link("terms", "Terms of Use")} and the {link("privacy", "Privacy Policy")}</span>
+        <span>{tRich("profile.consentLabel", { terms: (text) => link("terms", text), privacy: (text) => link("privacy", text) })}</span>
       </label>
-      {touched && !agreed ? <p className="local-profile-error" role="alert">Accept the Terms of Use and the Privacy Policy to continue.</p> : null}
-      <p className="local-profile-help local-profile-more">See also the {link("guidelines", "Community Guidelines")} and the {link("imprint", "Imprint")}.</p>
+      {touched && !agreed ? <p className="local-profile-error" role="alert">{t("profile.localConsentError")}</p> : null}
+      <p className="local-profile-help local-profile-more">{tRich("profile.localMoreLegal", { guidelines: (text) => link("guidelines", text), imprint: (text) => link("imprint", text) })}</p>
       <div className="local-profile-actions">
-        <button type="button" className="button outline" onClick={onCancel}>Not now</button>
-        <button type="submit" className="button primary" data-incomplete={!!problem || !agreed || undefined}>Continue</button>
+        <button type="button" className="button outline" onClick={onCancel}>{t("profile.notNow")}</button>
+        <button type="submit" className="button primary" data-incomplete={!!problem || !agreed || undefined}>{t("common.continue")}</button>
       </div>
       {doc ? <LegalDialog doc={doc} onClose={() => setDoc(null)} /> : null}
     </form>

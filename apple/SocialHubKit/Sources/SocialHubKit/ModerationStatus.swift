@@ -107,28 +107,25 @@ public enum ContentHash {
 /// and the in-app banner (web moderation-copy.ts, ModerationStatus.tsx). Strikes are private:
 /// nothing here is shown in the composer, on posts or on the profile.
 public enum ModerationCopy {
-    public static let menuItem = "Moderation status"
-    public static let back = "‹ Account and profile"
-    public static let strikesHeading = "Strikes"
-    public static let noStrikes = "No active strikes."
-    public static let restrictionsHeading = "Restrictions"
-    public static let noticesHeading = "Hidden posts"
-    public static let rulesHeading = "How strikes work"
-    public static let privateNote = "Only you see your strikes. They are not shown on your profile or your posts."
-    public static let loadFailed = "Couldn’t load your moderation status. Try again later."
-    public static let loading = "Loading…"
-    public static let why = "Why"
-    public static let seePost = "See the post and appeal"
-    public static let bannerKind = "Moderation"
-    public static let bannerBody = "It breaks the community guidelines. See why and appeal."
+    public static var menuItem: String { L10n.Moderation.menuItem }
+    public static var back: String { L10n.Moderation.backToAccount }
+    public static var strikesHeading: String { L10n.Moderation.strikes }
+    public static var noStrikes: String { L10n.Moderation.noStrikes }
+    public static var restrictionsHeading: String { L10n.Moderation.restrictions }
+    public static var noticesHeading: String { L10n.Moderation.hiddenPosts }
+    public static var rulesHeading: String { L10n.Moderation.howStrikesWork }
+    public static var privateNote: String { L10n.Moderation.strikesPrivate }
+    public static var loadFailed: String { L10n.Moderation.statusLoadError }
+    public static var loading: String { L10n.Common.loading }
+    public static var why: String { L10n.Moderation.why }
+    public static var seePost: String { L10n.Moderation.seePostAppeal }
+    public static var bannerKind: String { L10n.Moderation.bannerKind }
+    public static var bannerBody: String { L10n.Moderation.bannerBody }
 
     /// The rules in a few lines.
-    public static let rules = [
-        "One strike is a warning. Each strike counts for 30 days.",
-        "A second strike within 30 days means 7 days without public posting.",
-        "A third strike suspends your account until a person has reviewed it. Your account is never deleted automatically.",
-        "A post the check stops before publishing gives no strike on its own. Three stopped posts within 7 days count as one strike; a credible threat of violence counts at once.",
-    ]
+    public static var rules: [String] {
+        [L10n.Moderation.ruleWarning, L10n.Moderation.ruleSecond, L10n.Moderation.ruleThird, L10n.Moderation.ruleAttempts]
+    }
 
     /// What the account's active strikes lead to next (the server's `next_step`, else the same rule).
     public static func nextStep(_ standing: ModerationStanding?) -> String {
@@ -136,73 +133,72 @@ public enum ModerationCopy {
         if let text = standing.nextStep { return text }
         let count = standing.activeStrikes
         if count <= 0 { return "" }
-        if count == 1 {
-            return "This is your first strike, a warning. It counts for 30 days. A second strike within that time means 7 days without public posting. A third strike suspends your account until a person has reviewed it; it is not deleted."
-        }
-        if count == 2 {
-            return "This is your second strike: 7 days without public posting. A third strike within 30 days suspends your account until a person has reviewed it; it is not deleted."
-        }
-        return "Your account is suspended until a person has reviewed it. It is not deleted; only a person can decide about your account."
+        if count == 1 { return L10n.Moderation.nextStepFirst }
+        if count == 2 { return L10n.Moderation.nextStepSecond }
+        return L10n.Moderation.nextStepSuspended
     }
 
     /// Where a strike came from, in plain words ("" when unknown).
     public static func source(_ source: String?, attempts: Int?) -> String {
         switch source {
-        case "report": return "A post or comment of yours was reported and breaks the guidelines."
-        case "tag": return "Interest tags the check stopped before they were shown."
+        case "report": return L10n.Moderation.sourceReport
+        case "tag": return L10n.Moderation.sourceTag
         case "attempt":
-            if let attempts, attempts > 1 { return "\(attempts) posts stopped before publishing within 7 days." }
-            return "A post stopped before publishing (a threat of violence)."
+            if let attempts, attempts > 1 { return L10n.Moderation.sourceAttempts(count: attempts) }
+            return L10n.Moderation.sourceAttemptThreat
         default: return ""
         }
     }
 
     /// "1 active strike", "2 active strikes".
-    public static func count(_ count: Int) -> String { count == 1 ? "1 active strike" : "\(count) active strikes" }
+    public static func count(_ count: Int) -> String { L10n.Moderation.activeStrikes(count: count) }
 
     /// "Given 28 November 2026 · Counts until 28 December 2026".
     public static func dates(_ strike: ModerationStrike, timeZone: TimeZone = .current) -> String {
-        "Given \(ComposerCopy.date(strike.createdAt, timeZone: timeZone)) · Counts until \(ComposerCopy.date(strike.expiresAt, timeZone: timeZone))"
+        let given = ComposerCopy.date(strike.createdAt, timeZone: timeZone)
+        let until = ComposerCopy.date(strike.expiresAt, timeZone: timeZone)
+        return L10n.Moderation.strikeDates(given: given, until: until)
     }
 
     /// The restriction sentence ("" without one).
     public static func restriction(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
         guard let standing else { return "" }
         if standing.suspended(now: now) {
+            let until = ComposerCopy.date(standing.suspendedUntil, timeZone: timeZone)
             if standing.reviewPending {
-                let notBefore = (standing.suspendedUntil.map { $0 > now } ?? false)
-                    ? ", not before \(ComposerCopy.date(standing.suspendedUntil, timeZone: timeZone))" : ""
-                return "Posting and commenting are paused until a person has reviewed your account\(notBefore). Your account is not deleted. You can still read posts and chat."
+                return (standing.suspendedUntil.map { $0 > now } ?? false)
+                    ? L10n.Moderation.suspendedReviewNotBefore(date: until) : L10n.Moderation.suspendedReview
             }
-            return "Posting and commenting are paused until \(ComposerCopy.date(standing.suspendedUntil, timeZone: timeZone)). You can still read posts and chat."
+            return L10n.Moderation.suspendedUntil(date: until)
         }
         if standing.publicPaused(now: now) {
-            return "Public posting is paused until \(ComposerCopy.date(standing.publicPostsUntil, timeZone: timeZone)). Met and Close friends posts work as usual."
+            return L10n.Moderation.publicPausedUntil(date: ComposerCopy.date(standing.publicPostsUntil, timeZone: timeZone))
         }
         return ""
     }
 
     /// A notice's bold line ("A post of yours was hidden").
     public static func noticeTitle(_ notice: ModerationNotice) -> String {
-        notice.isComment ? "A comment of yours was hidden" : "A post of yours was hidden"
+        notice.isComment ? L10n.Moderation.noticeCommentHidden : L10n.Moderation.noticePostHidden
     }
 
     public static func noticeDetail(_ notice: ModerationNotice) -> String {
-        "It was reported and breaks the community guidelines: \(StatementCopy.categoryLabel(notice.category))."
+        L10n.Moderation.noticeReported(category: StatementCopy.categoryLabel(notice.category))
     }
 
     /// The in-app banner's title.
     public static func bannerTitle(_ notice: ModerationNotice) -> String {
-        notice.isComment ? "Your comment was hidden" : "Your post was hidden"
+        notice.isComment ? L10n.Moderation.bannerCommentHidden : L10n.Moderation.bannerPostHidden
     }
 
     /// The line on your own hidden post (only you see it; never who reported it). `removed`: a
     /// reviewer decided; otherwise a confirmed report hid it.
     public static func hiddenHeading(removed: Bool, category: String?) -> String {
-        let base = removed ? "Hidden: a reviewer found that this post breaks the community guidelines"
-            : "Hidden: this post was reported and breaks the community guidelines"
-        guard let category, !category.isEmpty, category != "none" else { return base }
-        return "\(base): \(StatementCopy.categoryLabel(category))"
+        guard let category, !category.isEmpty, category != "none" else {
+            return removed ? L10n.Moderation.hiddenRemoved : L10n.Moderation.hiddenReported
+        }
+        let label = StatementCopy.categoryLabel(category)
+        return removed ? L10n.Moderation.hiddenRemovedCategory(category: label) : L10n.Moderation.hiddenReportedCategory(category: label)
     }
 
     /// Unseen notices to announce (each once per launch; `announced` are already shown).

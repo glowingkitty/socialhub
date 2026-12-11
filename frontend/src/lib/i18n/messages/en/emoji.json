@@ -1,0 +1,23 @@
+{
+  "a11yCategories": "Emoji categories",
+  "a11yPanel": "Emoji and stickers",
+  "a11yPanelTabs": "Emoji or stickers",
+  "a11ySearchResults": "Emoji search results",
+  "categoryActivities": "Activities",
+  "categoryAnimals": "Animals & nature",
+  "categoryFood": "Food & drink",
+  "categoryHearts": "Hearts & feelings",
+  "categoryObjects": "Objects & symbols",
+  "categorySmileys": "Smileys & people",
+  "categoryTravel": "Travel & places",
+  "noResults": "No emoji found for “{query}”",
+  "recentlyUsed": "Recently used",
+  "search": "Search emoji",
+  "tabEmoji": "Emoji",
+  "tabStickers": "Stickers",
+  "a11yRecentStickers": "Recently used stickers",
+  "a11yManagePacks": "Manage sticker packs",
+  "managePacks": "Manage packs",
+  "a11ySendSticker": "Send sticker: {alt}",
+  "packEmpty": "No stickers in this pack yet. Add some in Manage packs."
+}

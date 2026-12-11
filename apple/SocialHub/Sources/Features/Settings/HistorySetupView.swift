@@ -77,7 +77,7 @@ struct HistorySetupView: View {
             Text(code).font(.lexend(32, .bold)).foregroundStyle(theme.ink).monospacedDigit().tracking(2)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
-                .accessibilityLabel("Code \(code)")
+                .accessibilityLabel(L10n.History.code(code: code))
                 .accessibilityIdentifier("history-setup-code")
             Text(HistoryCopy.waitingOffline).font(.lexend(12.8)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)

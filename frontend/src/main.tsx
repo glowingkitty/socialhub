@@ -9,9 +9,10 @@ import "#lib/themes.css";
 import "#lib/compact.css";
 import "#lib/landscape.css";
 import "#lib/test-motion.css";
+import { startProduct } from "./product-entry";
 
 if (/^\/design\/?$/.test(location.pathname)) {
   void import("./design-entry");
 } else {
-  void import("./product-entry");
+  void startProduct();
 }

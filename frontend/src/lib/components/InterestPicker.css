@@ -12,7 +12,7 @@
   display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none;
 }
 .ip-item[data-component="InterestPicker"] {
-  display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px;
+  display: inline-flex; align-items: center; gap: 4px; padding-block: 4px 4px; padding-inline: 12px 4px;
   border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: .8rem;
 }
 .ip-item-label small { color: var(--muted); font-size: .7rem; }
@@ -42,7 +42,7 @@
 .ip-option[data-component="InterestPicker"] {
   display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
   padding: 8px 13px; border-radius: 99px; border: 1px solid var(--line); background: var(--page);
-  font-size: .8rem; box-shadow: var(--button-shadow); text-align: left;
+  font-size: .8rem; box-shadow: var(--button-shadow); text-align: start;
 }
 .ip-option[data-component="InterestPicker"] small { font-size: .68rem; color: var(--muted); }
 .ip-option[aria-pressed="true"][data-component="InterestPicker"] {

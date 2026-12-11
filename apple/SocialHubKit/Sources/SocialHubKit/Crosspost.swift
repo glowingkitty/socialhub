@@ -22,6 +22,7 @@ public struct PublicCrosspostLink: Codable, Hashable, Sendable {
 public struct BufferChannel: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var organizationId: String
+    public var accountHint: String?
     public var service: String
     public var type: String?
     public var name: String?
@@ -36,10 +37,11 @@ public struct BufferChannel: Codable, Hashable, Identifiable, Sendable {
 
     public init(id: String, organizationId: String = "", service: String, type: String? = nil, name: String? = nil,
                 handle: String? = nil, disconnected: Bool = false, locked: Bool = false, paused: Bool = false,
-                notificationOnly: Bool = false, supported: Bool = true) {
+                notificationOnly: Bool = false, supported: Bool = true, accountHint: String? = nil) {
         self.id = id
         self.organizationId = organizationId
         self.service = service
+        self.accountHint = accountHint
         self.type = type
         self.name = name
         self.handle = handle
@@ -56,7 +58,7 @@ public struct BufferChannel: Codable, Hashable, Identifiable, Sendable {
                   type: json["type"].text, name: json["name"].text, handle: json["handle"].text,
                   disconnected: json["disconnected"].bool ?? false, locked: json["locked"].bool ?? false,
                   paused: json["paused"].bool ?? false, notificationOnly: json["notification_only"].bool ?? false,
-                  supported: json["supported"].bool ?? false)
+                  supported: json["supported"].bool ?? false, accountHint: json["account_hint"].text)
     }
 
     /// The channel's name, else its handle, else the network (web `channelName`).
@@ -70,10 +72,36 @@ public enum CrosspostMode: String, Codable, CaseIterable, Sendable {
     case now, queue
 }
 
+public enum CrosspostProvider: String, Sendable {
+    case buffer, discord, telegram
+    public var name: String { Crosspost.serviceName(rawValue) }
+}
+
+public struct BufferAccount: Equatable, Identifiable, Sendable {
+    public let id: String
+    public let keyHint: String
+    public let provider: CrosspostProvider
+    public let name: String?
+
+    public init(id: String, keyHint: String, provider: CrosspostProvider = .buffer, name: String? = nil) {
+        self.id = id
+        self.keyHint = keyHint
+        self.provider = provider
+        self.name = name
+    }
+
+    init?(_ json: JSONValue) {
+        guard let id = json["id"].text else { return nil }
+        self.init(id: id, keyHint: json["key_hint"].string ?? "",
+                  provider: CrosspostProvider(rawValue: json["provider"].string ?? "") ?? .buffer, name: json["name"].text)
+    }
+}
+
 /// The connection as the core shows it (never the key).
 public struct BufferConnection: Equatable, Sendable {
     public var connected: Bool
     public var keyHint: String
+    public var accounts: [BufferAccount]
     public var channels: [BufferChannel]
     public var defaults: [String]
     public var mode: CrosspostMode
@@ -81,9 +109,10 @@ public struct BufferConnection: Equatable, Sendable {
     public static let disconnected = BufferConnection(connected: false)
 
     public init(connected: Bool, keyHint: String = "", channels: [BufferChannel] = [], defaults: [String] = [],
-                mode: CrosspostMode = .now) {
+                mode: CrosspostMode = .now, accounts: [BufferAccount]? = nil) {
         self.connected = connected
         self.keyHint = keyHint
+        self.accounts = accounts ?? (connected ? [BufferAccount(id: "", keyHint: keyHint)] : [])
         self.channels = channels
         self.defaults = defaults
         self.mode = mode
@@ -93,7 +122,8 @@ public struct BufferConnection: Equatable, Sendable {
         self.init(connected: json["connected"].bool ?? false, keyHint: json["key_hint"].string ?? "",
                   channels: (json["channels"].array ?? []).compactMap(BufferChannel.init),
                   defaults: (json["defaults"].array ?? []).compactMap(\.text),
-                  mode: CrosspostMode(rawValue: json["mode"].string ?? "") ?? .now)
+                  mode: CrosspostMode(rawValue: json["mode"].string ?? "") ?? .now,
+                  accounts: json["accounts"].array?.compactMap(BufferAccount.init))
     }
 
     /// Channels the author can choose, and the rest (unsupported, disconnected or locked in Buffer).
@@ -188,12 +218,14 @@ public enum Crosspost {
     public static let resumeInterval: TimeInterval = 120
 
     public static let serviceNames: [String: String] = [
-        "bluesky": "Bluesky", "facebook": "Facebook", "instagram": "Instagram", "linkedin": "LinkedIn",
-        "mastodon": "Mastodon", "threads": "Threads", "twitter": "X", "pinterest": "Pinterest", "youtube": "YouTube",
-        "tiktok": "TikTok", "googlebusiness": "Google Business", "substack": "Substack", "startPage": "Start Page",
-        "whatsapp": "WhatsApp",
+        "bluesky": "Bluesky", "facebook": "Facebook", "instagram": "Instagram", "linkedin": "LinkedIn", // i18n-ignore: brand names
+        "mastodon": "Mastodon", "threads": "Threads", "twitter": "X", "pinterest": "Pinterest", "youtube": "YouTube", // i18n-ignore: brand names
+        "tiktok": "TikTok", "googlebusiness": "Google Business", "substack": "Substack", "startPage": "Start Page", // i18n-ignore: brand names
+        "whatsapp": "WhatsApp", // i18n-ignore: brand names
     ]
-    public static func serviceName(_ service: String) -> String { serviceNames[service] ?? service }
+    public static func isDirect(_ service: String) -> Bool { service == "discord" || service == "telegram" }
+
+    public static func serviceName(_ service: String) -> String { serviceNames[service] ?? CrosspostProvider(rawValue: service).map { $0.rawValue.capitalized } ?? service }
     /// The letter on the original badge (no platform logos).
     public static func badge(_ service: String) -> String {
         let name = serviceName(service)
@@ -201,51 +233,52 @@ public enum Crosspost {
     }
 
     // Settings (web BufferSettings.tsx).
-    public static let settingsTitle = "Buffer"
-    public static let intro = "Also post your public posts to your other social media through your own Buffer account (Instagram, Mastodon, Bluesky, LinkedIn, X, Threads, Facebook)."
-    public static let steps = [
-        "In Buffer, open Settings → API and create a new key.",
-        "Give it the permissions for posts, assets (media) and account.",
-        "Paste the key here. Buffer shows it only once.",
-    ]
-    public static let notice = "When you choose Buffer channels for a public post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never stores it."
-    public static let unavailableIntro = "Cross-post your public posts to Instagram, Mastodon, Bluesky, LinkedIn, X, Threads and Facebook through your own Buffer account."
-    public static let needsAccount = "Buffer needs a SocialHub account. Log in or create one first."
-    public static let notInDemo = "Not available in this demo: public posts and Buffer need a SocialHub account."
-    public static let defaultsHint = "Chosen for every new public post. The composer remembers your last choice here."
-    public static let noChannels = "No channels SocialHub can post to yet. Connect Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook in Buffer, then refresh."
-    public static let disconnectNote = "Disconnecting removes the key from all your devices. Posts already sent stay on the other platforms; delete them there if you want."
-    public static let disconnected = "Buffer disconnected. Your key was removed from all your devices."
+    public static var settingsTitle: String { L10n.Crosspost.title }
+    public static var intro: String { L10n.Crosspost.intro }
+    public static var steps: [String] { [L10n.Crosspost.step1Plain, L10n.Crosspost.step2, L10n.Crosspost.step3] }
+    public static var notice: String { L10n.Crosspost.noticePlain }
+    public static var unavailableIntro: String { L10n.Crosspost.unavailableIntro }
+    public static var needsAccount: String { L10n.Crosspost.needsAccount }
+    public static var notInDemo: String { L10n.Crosspost.notInDemo }
+    public static var defaultsHint: String { L10n.Crosspost.defaultsHint }
+    public static var noChannels: String { L10n.Crosspost.noChannels }
+    public static var disconnectNote: String { L10n.Crosspost.disconnectNote }
+    public static var disconnected: String { L10n.Crosspost.disconnected }
+
+    public static func channelNetwork(_ channel: BufferChannel) -> String {
+        serviceName(channel.service) + (channel.accountHint.map { " · " + L10n.Crosspost.accountKeyEnding(hint: $0) } ?? "")
+    }
 
     /// "Mastodon · reminder in the Buffer app", "Pinterest · not supported yet".
     public static func channelDetail(_ channel: BufferChannel) -> String {
-        var text = serviceName(channel.service)
+        var parts = [channelNetwork(channel)]
         if !channel.usable {
-            text += " · " + (!channel.supported ? "not supported yet" : channel.disconnected ? "disconnected in Buffer" : "locked in Buffer")
-            return text
+            parts.append(!channel.supported ? L10n.Crosspost.detailUnsupported
+                : channel.disconnected ? L10n.Crosspost.detailDisconnected : L10n.Crosspost.detailLocked)
+            return parts.joined(separator: " · ")
         }
-        if channel.notificationOnly { text += " · reminder in the Buffer app" }
-        if channel.paused { text += " · queue paused" }
-        return text
+        if channel.notificationOnly { parts.append(L10n.Crosspost.detailReminder) }
+        if channel.paused { parts.append(L10n.Crosspost.detailPaused) }
+        return parts.joined(separator: " · ")
     }
 
     public static func modeLabel(_ mode: CrosspostMode) -> String {
         switch mode {
-        case .now: "Post immediately"
-        case .queue: "Add to Buffer queue"
+        case .now: L10n.Crosspost.modeNow
+        case .queue: L10n.Crosspost.modeQueue
         }
     }
 
     // Composer (web PostComposer.tsx, CrosspostPicker.tsx).
-    public static let buttonLabel = "Also post to…"
-    public static let pickerTitle = "Also post to, through Buffer"
-    public static let pickerNote = "Buffer gets the post’s text and its photos or video and publishes them under each platform’s rules."
-    public static let pickerEmpty = "No Buffer channels SocialHub can post to. Add them in Buffer, then refresh in Settings → Connected accounts."
-    public static let privateReason = "Also post to… is for public posts only: it would make this post public."
+    public static var buttonLabel: String { L10n.Crosspost.buttonLabel }
+    public static var pickerTitle: String { L10n.Crosspost.pickerTitle }
+    public static var pickerNote: String { L10n.Crosspost.pickerNote }
+    public static var pickerEmpty: String { L10n.Crosspost.pickerEmpty }
+    public static var privateReason: String { L10n.Crosspost.privateReason }
 
     /// "Also post to: 2 Buffer channels" once channels are chosen.
     public static func buttonAccessibility(_ count: Int) -> String {
-        count > 0 ? "Also post to: \(count) Buffer \(count == 1 ? "channel" : "channels")" : buttonLabel
+        count > 0 ? L10n.Crosspost.buttonCount(count: count) : buttonLabel
     }
 
     /// The channels that would be sent (a blocking problem skips one).
@@ -263,8 +296,11 @@ public enum Crosspost {
         channels.filter { selected.contains($0.id) }.compactMap { channel in
             guard let issue = problems[channel.id]?.first(where: { $0.attachment != nil }),
                   let index = issue.attachment, media.indices.contains(index) else { return nil }
-            let file = media[index].isVideo ? "the video" : "photo \(index + 1)"
-            return "\(serviceName(channel.service)) turned off: \(issue.text). Remove \(file) to post there too."
+            let service = serviceName(channel.service)
+            let number = String(index + 1)
+            return media[index].isVideo
+                ? L10n.Crosspost.turnedOffVideo(service: service, problem: issue.text)
+                : L10n.Crosspost.turnedOffPhoto(service: service, problem: issue.text, number: number)
         }
     }
 
@@ -277,9 +313,10 @@ public enum Crosspost {
         let skipped = chosen.count - sending.count
         var parts: [String] = []
         if !sending.isEmpty {
-            parts.append("Also posting to \(sending.map { serviceName($0.service) }.joined(separator: ", ")) via Buffer\(mode == .queue ? " (queue)" : "").")
+            let services = sending.map { serviceName($0.service) }.joined(separator: ", ")
+            parts.append(mode == .queue ? L10n.Composer.alsoPostingToQueue(services: services) : L10n.Composer.alsoPostingTo(services: services))
         }
-        if skipped > 0 { parts.append("\(skipped) \(skipped == 1 ? "channel" : "channels") will be skipped: see Also post to.") }
+        if skipped > 0 { parts.append(L10n.Crosspost.skipped(count: skipped)) }
         return parts.joined(separator: " ")
     }
 
@@ -289,38 +326,55 @@ public enum Crosspost {
     }
 
     // Results (web CrosspostStatus.tsx, `statusText`, `sendCrossposts`).
-    public static let statusTitle = "Also posted through Buffer"
-    public static let statusOnlyYou = "only you see this"
+    public static var statusTitle: String { L10n.Crosspost.statusTitle }
+    public static var statusOnlyYou: String { L10n.Crosspost.statusOnlyYou }
 
     public static func statusText(_ row: CrosspostRow, timeZone: TimeZone = .current) -> String {
         switch row.status {
-        case .sent: return row.mode == .now ? "Sent to Buffer to post now" : "Sent"
+        case .sent:
+            if isDirect(row.service) { return L10n.Crosspost.statusSent }
+            return row.mode == .now ? L10n.Crosspost.statusSentNow : L10n.Crosspost.statusSent
         case .queued:
             if let message = row.message { return message }
-            guard let due = row.dueAt else { return row.mode == .now ? "Buffer is publishing this post…" : "In your Buffer queue" }
-            return "In your Buffer queue for \(dueText(due, timeZone: timeZone))"
-        case .failed: return row.message.map { "Failed: \($0)" } ?? "Failed"
-        case .sending: return "Sending…"
-        case .pending: return "Waiting until your post is published"
+            guard let due = row.dueAt else { return row.mode == .now ? L10n.Crosspost.statusPublishing : L10n.Crosspost.statusQueued }
+            return L10n.Crosspost.statusQueuedFor(date: dueText(due, timeZone: timeZone))
+        case .failed: return row.message.map { L10n.Crosspost.statusFailedReason(reason: $0) } ?? L10n.Crosspost.statusFailed
+        case .sending: return L10n.Crosspost.statusSending
+        case .pending: return L10n.Crosspost.statusWaiting
         }
     }
 
-    /// "6 Dec, 09:00" (web `toLocaleString("en-GB", {day, month: short, hour, minute})`).
+    /// "6 Dec, 09:00" (web `toLocaleString("en-GB", {day, month: short, hour, minute})`); other
+    /// languages use their own order.
     public static func dueText(_ date: Date, timeZone: TimeZone = .current) -> String {
-        SharedFormatters.string(date, .format("d MMM, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+        if L10n.language == "en" {
+            return SharedFormatters.string(date, .format("d MMM, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+        }
+        let formatter = DateFormatter()
+        formatter.locale = L10n.locale
+        formatter.timeZone = timeZone
+        formatter.setLocalizedDateFormatFromTemplate("dMMMHHmm")
+        return formatter.string(from: date)
     }
 
     /// The toast after sending (web `sendCrossposts`).
     public static func sentMessage(_ result: CrosspostResult, mode: CrosspostMode) -> String {
-        if result.waiting { return "Your post goes to Buffer once it’s published." }
+        if result.waiting { return L10n.Crosspost.sendWaiting }
+        if result.rows.contains(where: { $0.status == .pending || $0.status == .sending }) {
+            return L10n.Crosspost.sendSomeWaiting
+        }
         let failed = result.rows.filter { $0.status == .failed }.count
         let count = result.rows.count
-        let channels = "\(count) \(count == 1 ? "channel" : "channels")"
-        if failed > 0 { return "Buffer: \(failed) of \(channels) failed. See your post to retry." }
-        if result.rows.contains(where: { $0.status == .queued && $0.mode == .now }) {
-            return "Buffer is publishing your post. See your post for the result."
+        let direct = result.rows.contains { isDirect($0.service) }
+        if failed > 0 {
+            return direct ? L10n.Crosspost.sendFailedDirect(total: count, failed: L10nFormat.number(failed))
+                : L10n.Crosspost.sendFailed(total: count, failed: L10nFormat.number(failed))
         }
-        return mode == .queue ? "Added to your Buffer queue for \(channels)." : "Sent to Buffer for \(channels)."
+        if result.rows.contains(where: { $0.status == .queued && $0.mode == .now }) {
+            return L10n.Crosspost.sendPublishing
+        }
+        if direct { return L10n.Crosspost.sendDirect(count: count) }
+        return mode == .queue ? L10n.Crosspost.sendQueued(count: count) : L10n.Crosspost.sendSent(count: count)
     }
 
     /// A sentence for a failed Buffer action (web `bufferError`), from the core's error text.
@@ -338,28 +392,32 @@ public enum Crosspost {
     public static func keyProblem(_ key: String) -> String {
         if key.isEmpty { return "" }
         if key.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) }) {
-            return "This doesn’t look like a Buffer API key: it has spaces or line breaks in it. Copy just the key."
+            return L10n.Crosspost.keyHasSpaces
         }
         if !key.unicodeScalars.allSatisfy({ (0x21...0x7e).contains($0.value) }) {
-            return "This doesn’t look like a Buffer API key: it has characters a key doesn’t use. Copy just the key."
+            return L10n.Crosspost.keyBadChars
         }
-        if key.count < 8 { return "This key is too short. Copy the whole key from Buffer." }
-        if key.count > 512 { return "This is too long for a Buffer API key. Copy just the key." }
+        if key.count < 8 { return L10n.Crosspost.keyTooShort }
+        if key.count > 512 { return L10n.Crosspost.keyTooLong }
         return ""
     }
 
-    public static func errorText(_ error: Error, fallback: String = "Couldn’t reach Buffer. Try again.") -> String {
+    public static func errorText(_ error: Error, fallback: String = L10n.Crosspost.errorReach) -> String {
         errorText(String(describing: error), fallback: fallback)
     }
 
-    public static func errorText(_ code: String, fallback: String = "Couldn’t reach Buffer. Try again.") -> String {
-        if code.contains("buffer_key_invalid") { return "Buffer didn’t accept this API key. Check that you copied the whole key." }
-        if code.contains("buffer_key_scope") { return "This key lacks a permission. Create a key with the posts, assets and account permissions." }
-        if code.contains("buffer_rate_limited") { return "Buffer’s request limit is reached. Try again in a few minutes." }
-        if code.contains("buffer_not_connected") { return "Connect Buffer in Settings → Connected accounts first." }
-        if code.contains("account_required") { return "Buffer needs a SocialHub account." }
-        if code.contains("crosspost_public_only") { return "Only public posts can be sent to Buffer." }
-        if code.contains("rate_limited") { return "Too many requests. Try again in a minute." }
+    public static func errorText(_ code: String, fallback: String = L10n.Crosspost.errorReach) -> String {
+        if code.contains("buffer_key_invalid") { return L10n.Crosspost.errorKeyInvalid }
+        if code.contains("buffer_key_scope") { return L10n.Crosspost.errorKeyScope }
+        if code.contains("buffer_rate_limited") { return L10n.Crosspost.errorRateLimitedBuffer }
+        if code.contains("buffer_account_limit") { return L10n.Crosspost.errorAccountLimit }
+        if code.contains("crosspost_destination_invalid") { return L10n.Crosspost.errorDirectCredential }
+        if code.contains("crosspost_destination_now_only") { return L10n.Crosspost.errorDirectNowOnly }
+        if code.contains("crosspost_destination_rate_limited") { return L10n.Crosspost.errorDirectRateLimited }
+        if code.contains("buffer_not_connected") { return L10n.Crosspost.errorNotConnected }
+        if code.contains("account_required") { return L10n.Crosspost.errorAccountRequired }
+        if code.contains("crosspost_public_only") { return L10n.Crosspost.errorPublicOnly }
+        if code.contains("rate_limited") { return L10n.Crosspost.errorRateLimited }
         return fallback
     }
 

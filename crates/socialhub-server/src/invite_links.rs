@@ -33,7 +33,6 @@ pub const LINK_DAYS: i64 = 7;
 /// name and padding.
 pub const INTRO_CHARS: usize = 96 * 1024;
 const MAX_ALERT_TOKENS: i64 = 10;
-pub const EMAIL_SUBJECT: &str = "You have a new connection request";
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -478,16 +477,25 @@ pub struct Notice {
     /// The push payload's flag (`request`, `group_join_request`) and the APNs `kind`.
     pub push_flag: &'static str,
     pub apns_kind: &'static str,
-    pub subject: &'static str,
+    /// The push text's message key (`server` namespace), in the recipient's language.
+    pub push_key: &'static str,
     /// The `email_settings` column.
     pub email_column: &'static str,
-    pub email_body: fn(&str, &str) -> String,
+    pub email_body: fn(&str, &str, &str) -> (String, String),
 }
 impl Notice {
+    pub const PHOTO_CONFIRMATION: Notice = Notice {
+        push_flag: "profile_photo_confirmation",
+        apns_kind: "profile_photo_confirmation",
+        push_key: "server.pushPhotoConfirmation",
+        email_column: "",
+        email_body,
+    };
+
     pub const CONNECTION: Notice = Notice {
         push_flag: "request",
         apns_kind: "connection_request",
-        subject: EMAIL_SUBJECT,
+        push_key: "server.pushConnectionRequest",
         email_column: "connection_requests",
         email_body,
     };
@@ -499,7 +507,7 @@ impl Notice {
     pub const GROUP_JOIN: Notice = Notice {
         push_flag: "group_join_request",
         apns_kind: "group_join_request",
-        subject: "Someone asked to join your group",
+        push_key: "server.pushGroupJoinRequest",
         email_column: "",
         email_body,
     };
@@ -573,9 +581,9 @@ async fn deliver(
             }
         }
     }
-    if let Err(e) =
-        crate::apns::alert_pushes(s, recipient, notice.subject, notice.apns_kind, extra).await
-    {
+    let lang = crate::i18n::account_language(s, recipient).await;
+    let text = crate::i18n::t(lang, notice.push_key, &[]);
+    if let Err(e) = crate::apns::alert_pushes(s, recipient, &text, notice.apns_kind, extra).await {
         eprintln!("requests: apns failed: {e:#}");
     }
     if notice.email_column.is_empty() {
@@ -614,28 +622,27 @@ async fn deliver(
         return Ok(());
     }
     let product = &s.settings.product_name;
-    let body = (notice.email_body)(product, s.settings.web_url());
+    let (subject, body) = (notice.email_body)(lang, product, s.settings.web_url());
     let id = uid();
     crate::api::deliver_email(
         s,
         &email,
-        notice.subject,
+        &subject,
         &body,
         &id,
-        json!({"email":email,"kind":notice.apns_kind,"subject":notice.subject,"body":body}),
+        json!({"email":email,"kind":notice.apns_kind,"subject":subject,"body":body}),
     )
     .await
     .map_err(|e| anyhow::anyhow!("{e:?}"))?;
     Ok(())
 }
 /// The request email: no name, no photo, no hint who it is from.
-pub fn email_body(product: &str, web_url: &str) -> String {
-    format!(
-        "Someone sent you a connection request on {product}.\n\nOpen People to see who it is and \
-         whether you've met: {web}/#people\n\nYou get this email because no {product} app is \
-         installed on your devices. You can turn these emails off in Settings → Email \
-         notifications.\n",
-        web = web_url.trim_end_matches('/')
+/// The connection request email (subject, body) in `lang`: names no one.
+pub fn email_body(lang: &str, product: &str, web_url: &str) -> (String, String) {
+    let args = [("product", product), ("web", web_url.trim_end_matches('/'))];
+    (
+        crate::i18n::t(lang, "email.connectionRequestSubject", &args),
+        crate::i18n::t(lang, "email.connectionRequestBody", &args),
     )
 }
 
@@ -685,8 +692,12 @@ mod tests {
 
     #[test]
     fn the_email_names_no_one() {
-        let body = email_body("SocialHub", "https://app.example.org/");
-        assert!(body.contains("https://app.example.org/#people"));
-        assert!(!EMAIL_SUBJECT.contains("from"));
+        for lang in crate::i18n::languages() {
+            let (subject, body) = email_body(lang, "SocialHub", "https://app.example.org/");
+            assert!(body.contains("https://app.example.org/#people"), "{lang}");
+            assert!(!subject.contains("from") && !body.contains('{'), "{lang}");
+        }
+        let (subject, _) = email_body("en", "SocialHub", "https://app.example.org/");
+        assert_eq!(subject, "You have a new connection request");
     }
 }

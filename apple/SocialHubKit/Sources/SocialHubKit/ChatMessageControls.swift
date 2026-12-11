@@ -64,6 +64,8 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
     /// The first message of a chat opened by an accepted message request (web
     /// `Message.messageRequest`; docs/specs/message-requests.md): "Message request" above it.
     public var messageRequest: Bool?
+    /// A reply to a profile picture: the owner and picture ids (docs/specs/profile-picture-history.md).
+    public var pictureReply: PictureReply?
 
     public init() {}
 
@@ -82,6 +84,7 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
         canDelete = wire["can_delete"].bool
         expiry = ChatMediaExpiry(wire["media_expiry"])
         messageRequest = wire["message_request"].bool == true ? true : nil
+        pictureReply = PictureReply(wire: wire["picture_reply"]) ?? PictureReply(wire: wire["body"]["picture_reply"])
         reactions = wire["reactions"].array?.compactMap { reaction in
             guard let emoji = reaction["emoji"].text else { return nil }
             let people: [ChatReaction.Person] = (reaction["people"].array ?? []).compactMap { person in
@@ -155,7 +158,7 @@ extension Conversation {
             }
         case let .delete(id):
             update(id) { message, detail in
-                message.text = "This message was deleted"; message.media = nil; message.sticker = nil
+                message.text = L10n.Chats.thisMessageDeleted; message.media = nil; message.sticker = nil
                 detail.deleted = true; detail.expiry = nil; detail.pinnedAt = nil; detail.reactions = nil
             }
         case let .pin(id, value):

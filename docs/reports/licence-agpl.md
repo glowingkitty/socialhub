@@ -191,9 +191,27 @@ None is incompatible with AGPL-3.0. These need attention:
   - Obligations: attribution "Voz by Desert Ant Labs" linking desertant.com (licence §10; shown in
     the Apple app's menu → About → Acknowledgements), keep the SDK's licence check and usage
     reporting unaltered, no redistribution of the weights on their own.
+
+Marco extended this exception on 11 Dec 2026 to Desert Ant Face and Moderator for on-device
+private-profile photo checks on web, iOS, iPadOS and macOS. Publication of SocialHub with the
+Desert Ant SDK requires an AGPL-3.0 §7 additional permission. Marco, the sole copyright holder,
+will decide its wording before publication. This note records the decision and does not grant
+the permission. The [private-photo SDK audit](private-photo-sdk.md) records the pinned versions,
+licence traffic and enforced network restrictions.
 - **NVIDIA Parakeet TDT 0.6B v3** (the network inside Voz's weights): **CC BY 4.0**; credited in the
   same Acknowledgements (Voz's `THIRD_PARTY_NOTICES.md` must be kept with the notices).
 - `WhisperKit` 0.9.4 (Argmax; fallback engine, already in `apple/project.yml` since 30 Nov 2026):
   **MIT**; its `swift-transformers` dependency is Apache-2.0. The Whisper model
   (`argmaxinc/whisperkit-coreml`, `openai_whisper-small_216MB`) is MIT.
 - `LiveKitWebRTC` 150.7871.06 (calls, already in `apple/project.yml`): **BSD-3-Clause**.
+
+
+## Native read-aloud model
+
+Marco approved the Supertonic 3 weights on 11 December 2026. The app downloads the
+OpenRAIL-M weights only after consent and keeps them outside the app bundle. They
+are removable under Settings → Storage. The bundled Swift DSP helper is MIT,
+and the pinned Apple ONNX Runtime package and its Objective-C bindings are MIT.
+The download catalog pins the upstream revision and SHA-256 for each asset. The
+speech runtime accepts only an installed directory and synthesizes message text
+locally into an in-memory WAV.

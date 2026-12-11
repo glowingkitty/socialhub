@@ -8,9 +8,10 @@
  */
 import { KNOWN_CITIES, distanceMetres, PHOTON_URL } from "./places";
 import type { GeoPoint, PostLocation } from "./types";
+import { t } from "./i18n";
 
 /** The label older posts stored for an exact spot before spots were named. */
-export const GENERIC_SPOT = "Exact spot";
+export const GENERIC_SPOT = "Exact spot"; // i18n-ignore: stored label of older posts, compared as data
 /** A named place this close to the spot is taken as where the post was written. */
 export const VENUE_RADIUS_M = 60;
 
@@ -66,15 +67,15 @@ export async function nameSpot(spot: GeoPoint, signal?: AbortSignal): Promise<st
   } catch {
     /* Offline or blocked: the fallback below. */
   }
-  return nearestKnownCity(spot) ?? "Pinned spot";
+  return nearestKnownCity(spot) ?? t("composer.pinnedSpot");
 }
 
 /** What a post's location says: a named place, never the generic "Exact spot". */
 export function placeText(location: PostLocation): string {
-  if (location.precision === "country") return `${location.label} (country)`;
+  if (location.precision === "country") return t("composer.countryPlace", { country: location.label });
   if (location.precision === "exact" && location.label === GENERIC_SPOT) {
     const city = nearestKnownCity(location);
-    return city ? `Near ${city}` : "Pinned spot";
+    return city ? t("composer.nearCity", { city }) : t("composer.pinnedSpot");
   }
   return location.label;
 }

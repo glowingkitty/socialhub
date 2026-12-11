@@ -64,10 +64,10 @@ extension RequestCardsCopy where Item == PendingRequest {
     /// "These people say you've met" (web MEET_COPY).
     static var meet: RequestCardsCopy<PendingRequest> {
         RequestCardsCopy(id: "request", title: RequestCopy.title, detail: { RequestCopy.via($0.via) },
-                         label: { RequestCopy.cardLabel($0) }, hint: "Swipe right if you’ve met, left to reject.",
-                         accept: "We’ve met", acceptLabel: { RequestCopy.acceptLabel($0.name) },
-                         rejectLabel: { RequestCopy.rejectLabel($0.name) }, rejectStamp: "Reject",
-                         rejectHint: "They aren’t told.",
+                         label: { RequestCopy.cardLabel($0) }, hint: L10n.Requests.meetSwipeHint,
+                         accept: L10n.Requests.meetAccept, acceptLabel: { RequestCopy.acceptLabel($0.name) },
+                         rejectLabel: { RequestCopy.rejectLabel($0.name) }, rejectStamp: L10n.Requests.rejectStamp,
+                         rejectHint: L10n.Requests.mrDeclineHint,
                          accepted: { RequestCopy.connected($0.name) }, rejected: { RequestCopy.rejected($0.name) })
     }
 }
@@ -76,7 +76,7 @@ extension RequestCardsCopy where Item == MessageRequest {
     /// "Wants to message you" (web MESSAGE_COPY).
     static var message: RequestCardsCopy<MessageRequest> {
         RequestCardsCopy(id: "message-request", title: MessageRequestCopy.title, detail: { MessageRequestCopy.detail($0) },
-                         label: { MessageRequestCopy.cardLabel($0.name) }, hint: "Swipe right to reply, left to decline.",
+                         label: { MessageRequestCopy.cardLabel($0.name) }, hint: L10n.Requests.mrSwipeHint,
                          accept: MessageRequestCopy.accept, acceptLabel: { MessageRequestCopy.acceptLabel($0.name) },
                          rejectLabel: { MessageRequestCopy.declineLabel($0.name) }, rejectStamp: MessageRequestCopy.rejectStamp,
                          rejectHint: MessageRequestCopy.declineHint,
@@ -307,7 +307,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
 
     private func rejectButton(_ request: Item) -> some View {
         Button { decide(.reject, request) } label: {
-            StrokeGlyph(path: "M6 6l12 12M18 6 6 18", size: 26, lineWidth: 2.4)
+            StrokeGlyph(path: "M6 6l12 12M18 6 6 18", size: 26, lineWidth: 2.4) // i18n-ignore: SVG path
                 .foregroundStyle(theme.ink)
                 .frame(width: RequestCardsStyle.buttonSize, height: RequestCardsStyle.buttonSize)
                 .background(Circle().fill(theme.surface))
@@ -324,7 +324,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
 
     private func acceptButton(_ request: Item) -> some View {
         Button { decide(.accept, request) } label: {
-            StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 26, lineWidth: 2.6)
+            StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 26, lineWidth: 2.6) // i18n-ignore: SVG path
                 .foregroundStyle(Color.white)
                 .frame(width: RequestCardsStyle.buttonSize, height: RequestCardsStyle.buttonSize)
                 .background(Circle().fill(theme.success))
@@ -339,7 +339,9 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
             Text(copy.accept)
                 .font(.lexend(12, .semibold))
                 .foregroundStyle(theme.success)
-                .fixedSize()
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: RequestCardsStyle.buttonSize + RequestCardsStyle.gap)
                 .alignmentGuide(.bottom) { $0[.top] - 6 }
                 .accessibilityHidden(true)
         }
@@ -377,7 +379,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
                 hidden.removeAll { $0 == request.id }
                 leaving = nil
                 dx = 0
-                status = CoreErrors.message(error, fallback: "That didn’t work. Try again.")
+                status = CoreErrors.message(error, fallback: L10n.Requests.failed)
             }
         }
     }

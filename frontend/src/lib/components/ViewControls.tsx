@@ -3,6 +3,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
 import Icon from "./Icon";
 import "./ViewControls.css";
+import { t } from "#lib/i18n";
 
 interface Props {
   filterId: string;
@@ -45,6 +46,9 @@ export default function ViewControls({
 
   useEffect(() => { if (blocked) setCollapsedFor(""); }, [blocked]);
   const locallyCollapsed = collapsed && !sectionCollapse;
+  // `initiallyCollapsed` (previews) starts collapsed even at the top; it reopens on the next scroll
+  // to the top or a tap, like a collapse made by scrolling.
+  const startCollapsed = useRef(initiallyCollapsed);
   useEffect(() => {
     if (!locallyCollapsed) return;
     const pane = handle.current?.closest<HTMLElement>(".context-pane");
@@ -53,7 +57,8 @@ export default function ViewControls({
       if ((pane?.scrollTop ?? window.scrollY) <= 1) setCollapsedFor("");
     };
     target.addEventListener("scroll", check, { passive: true });
-    check();
+    if (!startCollapsed.current) check();
+    startCollapsed.current = false;
     return () => target.removeEventListener("scroll", check);
   }, [locallyCollapsed]);
 
@@ -103,7 +108,7 @@ export default function ViewControls({
         <button
           type="button"
           className="sc-appshell grid-fab"
-          aria-label={gridOn ? "Show list" : "Show grid"}
+          aria-label={gridOn ? t("a11y.showList") : t("a11y.showGrid")}
           data-grid-on={gridOn || undefined}
           data-stack-hidden={collapsed || undefined}
           inert={inert || collapsed}
@@ -115,7 +120,7 @@ export default function ViewControls({
       ) : null}
       <button
         type="button"
-        aria-label={mapOn ? "Hide map" : "Show map"}
+        aria-label={mapOn ? t("a11y.hideMap") : t("a11y.showMap")}
         aria-pressed={mapOn}
         data-map-on={mapOn || undefined}
         data-stack-hidden={collapsed || undefined}
@@ -133,7 +138,7 @@ export default function ViewControls({
         ref={filterButton}
         type="button"
         className={`sc-appshell filter-fab${filterVisible ? "" : " fab-hidden"}`}
-        aria-label="Search and filter"
+        aria-label={t("a11y.searchAndFilter")}
         aria-haspopup="dialog"
         aria-expanded={!!filter?.open}
         aria-controls={filterVisible ? filterId : undefined}
@@ -142,7 +147,7 @@ export default function ViewControls({
         data-stack-hidden={collapsed || undefined}
         inert={!filterVisible || inert || collapsed}
         data-active={active || undefined}
-        aria-description={filter?.count ? `${filter.count} active filter${filter.count === 1 ? "" : "s"}` : undefined}
+        aria-description={filter?.count ? t("a11y.activeFilters", { count: filter.count }) : undefined}
       >
         <Icon name="filter" />
         {active ? (filter?.count
@@ -154,7 +159,7 @@ export default function ViewControls({
         ref={handle}
         type="button"
         className={`sc-appshell options-fab${restoreOnly ? " detail-options-fab" : ""}`}
-        aria-label="Show controls"
+        aria-label={t("a11y.showControls")}
         aria-expanded={false}
         data-stack-hidden={!collapsed || undefined}
         inert={inert || !collapsed}

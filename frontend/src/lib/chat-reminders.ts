@@ -18,19 +18,20 @@ import { demo, notify, saveDemo } from "./demo";
 import { dueReminders } from "./chat-actions";
 import { openPanel } from "./panels";
 import { backend } from "./backend";
+import { t } from "#lib/i18n";
 import {
-  MANUAL_BODY,
-  REPLY_TITLE,
   dueReplyReminders,
   isUnanswered,
   loadReplySettings,
+  manualBody,
   manualReminderTitle,
   replyReminderText,
+  replyTitle,
   replySettings,
   saveReplySettings,
   waitingSinceOf,
 } from "./reply-reminders";
-import { askPermission, ensurePush, pushState, pushSupport, takeShown, writeSnapshot } from "./web-push";
+import { askPermission, ensurePush, pushState, pushSupport, takeShown, workerTexts, writeSnapshot } from "./web-push";
 import { loadNotificationSwitches } from "./notification-settings";
 import type { Conversation } from "./types";
 
@@ -103,6 +104,7 @@ function tick() {
     void writeSnapshot({
       chats: Object.fromEntries(demo.conversations.map((chat) => [chat.id, { title: chat.title }])),
       wakes: api?.wakes() ?? {},
+      texts: workerTexts(),
     });
   }
 }
@@ -142,7 +144,7 @@ async function signedIn(api: NonNullable<ReturnType<typeof accountApi>>) {
 /** In a background tab with a push subscription, the service worker shows it instead. */
 const workerShows = () => document.visibilityState === "hidden" && pushState.subscribed;
 
-function show(title: string, body: string, tag: string, chatId: string | null) {
+function show(title: string, body: string, tag: string, chatId: string | null, toast = body) {
   if (typeof Notification !== "undefined" && Notification.permission === "granted") {
     const shown = new Notification(title, { body, tag });
     shown.onclick = () => {
@@ -151,7 +153,7 @@ function show(title: string, body: string, tag: string, chatId: string | null) {
     };
     return;
   }
-  notify(body === MANUAL_BODY ? title : body, chatId ? { label: "Open", run: () => openChat(chatId) } : undefined);
+  notify(toast, chatId ? { label: t("notifications.open"), run: () => openChat(chatId) } : undefined);
 }
 
 function fireManual(chat: Conversation, api: ReturnType<typeof accountApi>, quiet = false) {
@@ -159,13 +161,16 @@ function fireManual(chat: Conversation, api: ReturnType<typeof accountApi>, quie
   chat.reminder = null;
   // Done on every device; reply reminders stay paused until you reply.
   if (api) void api.set(chat.id, null, true).catch(() => {});
-  if (!quiet && !workerShows()) show(manualReminderTitle(chat.title), MANUAL_BODY, `chat-reminder-${chat.id}`, chat.id);
+  if (!quiet && !workerShows()) {
+    const title = manualReminderTitle(chat.title);
+    show(title, manualBody(), `chat-reminder-${chat.id}`, chat.id, title);
+  }
 }
 
 function fireReplies(chats: Conversation[]) {
   for (const chat of chats) chat.replyRemindedFor = waitingSinceOf(chat) ?? undefined;
   if (workerShows()) return;
-  show(REPLY_TITLE, replyReminderText(chats.map((chat) => chat.title)), "socialhub-reply-reminders", chats.length === 1 ? chats[0].id : null);
+  show(replyTitle(), replyReminderText(chats.map((chat) => chat.title)), "socialhub-reply-reminders", chats.length === 1 ? chats[0].id : null);
 }
 
 /** A push arrived while this page is visible (or a notification was clicked). */
@@ -181,7 +186,7 @@ function onWorkerMessage(data: unknown) {
     const chatId = message.chat ?? null;
     void backend().chats?.refresh().catch(() => {});
     const chat = chatId ? demo.conversations.find((entry) => entry.id === chatId) : undefined;
-    notify(chat ? `Someone asked to join ${chat.title}` : "Someone asked to join your group", chatId ? { label: "Open", run: () => openChat(chatId) } : undefined);
+    notify(chat ? t("notifications.groupJoinToast", { name: chat.title }) : t("notifications.groupJoinToastUnnamed"), chatId ? { label: t("notifications.open"), run: () => openChat(chatId) } : undefined);
     return;
   }
   if (message?.type !== "socialhub-reminders") return;

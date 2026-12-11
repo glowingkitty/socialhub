@@ -18,6 +18,7 @@ import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
 import { GROUP_MEMBER_MAX, GROUP_NAME_MAX } from "#lib/group-chats";
 import type { GroupPhoto } from "#lib/backend/types";
 import type { Person } from "#lib/types";
+import { t, useLanguage } from "#lib/i18n";
 import "./NewGroupDialog.css";
 
 interface PickerProps {
@@ -34,6 +35,7 @@ interface PickerProps {
 }
 
 export function GroupMemberPicker({ people, selected, onToggle, search, onSearch, max = GROUP_MEMBER_MAX - 1, recent }: PickerProps) {
+  useLanguage();
   const full = selected.length >= max;
   const browsing = !!recent && !search.trim();
   // While browsing recent chats, people chosen through a search stay visible.
@@ -41,13 +43,13 @@ export function GroupMemberPicker({ people, selected, onToggle, search, onSearch
   return (
     <div className="group-picker" data-component="NewGroupDialog">
       <label className="group-search" data-component="NewGroupDialog">
-        {recent ? "Search for more people" : "Search your people"}
-        <input type="search" placeholder="Name or username" value={search} onChange={(event) => onSearch(event.currentTarget.value)} data-component="NewGroupDialog" />
+        {recent ? t("groups.searchMorePeople") : t("chats.searchPeople")}
+        <input type="search" placeholder={t("chats.searchPlaceholder")} value={search} onChange={(event) => onSearch(event.currentTarget.value)} data-component="NewGroupDialog" />
       </label>
       <p className="group-count" role="status" data-component="NewGroupDialog">
-        {selected.length ? `${selected.length} selected` : browsing ? "Recent chats" : recent ? "Your people" : "People you’ve met and close friends"}
+        {selected.length ? t("groups.selectedCount", { count: selected.length }) : browsing ? t("groups.recentChats") : recent ? t("groups.yourPeople") : t("groups.metAndClose")}
       </p>
-      <div className="group-people" role="group" aria-label="People" data-component="NewGroupDialog">
+      <div className="group-people" role="group" aria-label={t("groups.a11yPeople")} data-component="NewGroupDialog">
         {list.length ? list.map((person) => {
           const on = selected.includes(person.id);
           return (
@@ -67,7 +69,7 @@ export function GroupMemberPicker({ people, selected, onToggle, search, onSearch
           );
         }) : (
           <p className="group-empty" data-component="NewGroupDialog">
-            {search ? "No people match that search." : recent ? "No recent chats yet. Search for people, or skip and invite them by link later." : "Groups are for people you’ve met. Add a connection first."}
+            {search ? t("chats.noPeopleMatch") : recent ? t("groups.noRecentChats") : t("groups.needConnection")}
           </p>
         )}
       </div>
@@ -92,6 +94,7 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
   const [step, setStep] = useState(initial?.step ?? "details");
   const [selected, setSelected] = useState<string[]>(initial?.selected ?? []);
   const [search, setSearch] = useState("");
+  useLanguage();
   const [name, setName] = useState(initial?.name ?? "");
   const [nameMissing, setNameMissing] = useState(false);
   const [photo, setPhoto] = useState<(GroupPhoto & { preview: string }) | null>(null);
@@ -137,7 +140,7 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
     } catch (failure) {
       const reason = profileImageRejection(failure);
       const raw = (failure as Error).message ?? "";
-      const text = raw.includes("image_") ? (reason === "no_face" ? REJECTION_TEXT.guidelines : REJECTION_TEXT[reason]) : friendlyError(failure, raw || "The group couldn’t be created. Try again.");
+      const text = raw.includes("image_") ? (reason === "no_face" ? REJECTION_TEXT.guidelines : REJECTION_TEXT[reason]) : friendlyError(failure, raw || t("groups.createError"));
       setError(text);
       setBusy("");
       // The name or photo was refused: back to where they can be changed.
@@ -149,59 +152,59 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
     <Modal aria-labelledby="new-group-title" onClose={onClose} className="new-group-dialog" data-component="NewGroupDialog">
       <div className="ng-heading" data-component="NewGroupDialog">
         {step === "people" ? (
-          <button type="button" className="ng-back" aria-label="Back to the group name" onClick={() => setStep("details")} disabled={!!busy} data-component="NewGroupDialog">‹</button>
+          <button type="button" className="ng-back" aria-label={t("groups.a11yBackToName")} onClick={() => setStep("details")} disabled={!!busy} data-component="NewGroupDialog">‹</button>
         ) : null}
-        <h2 id="new-group-title" data-component="NewGroupDialog">{step === "details" ? "New group" : "Invite people"}</h2>
-        <button type="button" className="ng-close" aria-label="Close new group" onClick={onClose} data-component="NewGroupDialog">×</button>
+        <h2 id="new-group-title" data-component="NewGroupDialog">{step === "details" ? t("groups.newGroup") : t("groups.invitePeople")}</h2>
+        <button type="button" className="ng-close" aria-label={t("groups.a11yCloseNewGroup")} onClick={onClose} data-component="NewGroupDialog">×</button>
       </div>
       {step === "details" ? (
         <form className="ng-details" onSubmit={next} noValidate data-component="NewGroupDialog">
           <label data-component="NewGroupDialog">
-            Group name
-            <input value={name} maxLength={GROUP_NAME_MAX} required autoFocus placeholder="Supper club" aria-invalid={nameMissing && !name.trim()}
+            {t("groups.nameLabel")}
+            <input value={name} maxLength={GROUP_NAME_MAX} required autoFocus placeholder={t("groups.namePlaceholder")} aria-invalid={nameMissing && !name.trim()}
               aria-describedby={nameMissing && !name.trim() ? "ng-name-missing" : undefined}
               onChange={(event) => { setName(event.currentTarget.value); setNameMissing(false); }} data-component="NewGroupDialog" />
           </label>
-          {nameMissing && !name.trim() ? <p id="ng-name-missing" className="error" role="alert" data-component="NewGroupDialog">Give the group a name.</p> : null}
+          {nameMissing && !name.trim() ? <p id="ng-name-missing" className="error" role="alert" data-component="NewGroupDialog">{t("groups.nameMissing")}</p> : null}
           <div className="ng-photo" data-component="NewGroupDialog">
-            {photo ? <img src={photo.preview} alt="Group photo" data-component="NewGroupDialog" /> : (
+            {photo ? <img src={photo.preview} alt={t("groups.a11yPhoto")} data-component="NewGroupDialog" /> : (
               <span className="ng-photo-empty" aria-hidden="true" data-component="NewGroupDialog">
                 <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><circle cx="17" cy="9.5" r="2.4" /><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.1 0 3.8 1.4 4.3 4" /></svg>
               </span>
             )}
-            <ImageUpload className="button outline ng-photo-choose" label="Choose a group photo" component="NewGroupDialog" disabled={!!busy} onChoose={setPhotoFile}>
-              {busy === "photo" ? "Preparing…" : photo ? "Change photo" : "Add a photo"}
+            <ImageUpload className="button outline ng-photo-choose" label={t("groups.choosePhoto")} component="NewGroupDialog" disabled={!!busy} onChoose={setPhotoFile}>
+              {busy === "photo" ? t("groups.preparing") : photo ? t("groups.changePhoto") : t("groups.addAPhoto")}
             </ImageUpload>
             {photo ? (
-              <button type="button" className="text-button" onClick={() => { URL.revokeObjectURL(photo.preview); setPhoto(null); }} disabled={!!busy} data-component="NewGroupDialog">Remove</button>
+              <button type="button" className="text-button" onClick={() => { URL.revokeObjectURL(photo.preview); setPhoto(null); }} disabled={!!busy} data-component="NewGroupDialog">{t("common.remove")}</button>
             ) : null}
           </div>
           <p className="ng-note" data-component="NewGroupDialog">
-            The name and photo are end-to-end encrypted: only members see them. They’re checked against the community guidelines first.
+            {t("groups.nameNote")}
           </p>
           {error ? <p className="error" role="alert" data-component="NewGroupDialog">{error}</p> : null}
           <div className="ng-actions" data-component="NewGroupDialog">
-            <button type="submit" className="button primary" data-incomplete={!name.trim() || undefined} data-component="NewGroupDialog">Next</button>
+            <button type="submit" className="button primary" data-incomplete={!name.trim() || undefined} data-component="NewGroupDialog">{t("common.next")}</button>
           </div>
         </form>
       ) : (
         <div className="ng-invite" data-component="NewGroupDialog">
           <p className="ng-note" data-component="NewGroupDialog">
-            Up to {GROUP_MEMBER_MAX} people, you included. You can skip this and share the group’s invite link later.
+            {t("groups.inviteNote", { max: GROUP_MEMBER_MAX })}
           </p>
           <GroupMemberPicker people={shown} recent={recent} selected={selected} onToggle={toggle} search={search} onSearch={setSearch} />
           {error ? <p className="error" role="alert" data-component="NewGroupDialog">{error}</p> : null}
           <div className="ng-actions" data-component="NewGroupDialog">
             <button type="button" className="button outline" disabled={!!busy} onClick={() => void create([])} data-component="NewGroupDialog">
-              Skip
+              {t("groups.skip")}
             </button>
             <button type="button" className="button primary" disabled={!!busy} onClick={() => void create(selected)} data-component="NewGroupDialog">
-              {busy === "create" ? "Creating…" : "Create group"}
+              {busy === "create" ? t("groups.creating") : t("groups.createGroup")}
             </button>
           </div>
         </div>
       )}
-      {photoFile ? <ContactImageCrop file={photoFile} shape="picture" label="Crop group photo"
+      {photoFile ? <ContactImageCrop file={photoFile} shape="picture" label={t("groups.cropPhoto")}
         onCancel={() => setPhotoFile(undefined)}
         onSave={async (cropped) => { await pick(cropped); setPhotoFile(undefined); }} /> : null}
     </Modal>

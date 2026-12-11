@@ -35,7 +35,8 @@ extension AppModel {
     }
 
     func markChatRead(_ id: String) {
-        guard conversation(id)?.unread ?? 0 > 0 else { return }
+        guard let chat = conversation(id), chat.unread > 0 else { return }
+        readAloudUnread[id] = ReadAloud.unreadIDs(chat)
         state.markRead(id)
     }
 
@@ -51,9 +52,10 @@ extension AppModel {
     }
 
     func sendChatMessage(_ text: String, in conversationId: String, replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil,
-                         mentions: [ChatMention] = []) {
+                         mentions: [ChatMention] = [], pictureReply: PictureReply? = nil) {
         if guest.isLive {
-            sendLive(text, in: conversationId, replyTo: replyTo, linkPreview: linkPreview, mentions: mentions)
+            sendLive(text, in: conversationId, replyTo: replyTo, linkPreview: linkPreview, mentions: mentions,
+                     pictureReply: pictureReply)
             return
         }
         var message = ChatMessages.make(text: text)
@@ -62,6 +64,8 @@ extension AppModel {
         details.replyTo = replyTo
         details.linkPreview = linkPreview
         details.mentions = mentions.isEmpty ? nil : mentions
+        // A reply to a profile picture (docs/specs/profile-picture-history.md).
+        details.pictureReply = pictureReply
         details.sequence = Int(Date().timeIntervalSince1970 * 1000)
         message.details = details
         state.sendMessage(message, to: conversationId)
@@ -122,7 +126,7 @@ extension AppModel {
             images.append(data.base64EncodedString())
         }
         let request = ReportRequest(kind: .message, id: messageId, reason: reason, note: note,
-                                    text: "Sticker: \(sticker.alt)", chatId: chatId, images: images)
+                                    text: "Sticker: \(sticker.alt)", chatId: chatId, images: images) // i18n-ignore: sample message or stored sticker fallback
         if guest.isLive, let live = guest.live {
             _ = try await live.report(request)
         } else {
@@ -181,7 +185,7 @@ extension AppModel {
     func openLiveChat(with personId: String, push asPage: Bool) {
         guard let live = guest.live else { return }
         guard personId.hasPrefix(LiveMirror.personPrefix) else {
-            notify("Dummy profiles can’t receive messages.")
+            notify(L10n.Chats.dummyCannotMessage)
             return
         }
         guest.require(.chat) { [weak self] in
@@ -201,14 +205,14 @@ extension AppModel {
     /// Sends text (and for accounts a file) through the core. The message is in the chat at once
     /// ("Sending…"); a failure shows "Not sent · Retry" under it (docs/specs/chat-sending.md).
     func sendLive(_ text: String, in conversationId: String, file: URL? = nil, replyTo: String? = nil,
-                  linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = []) {
+                  linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = [], pictureReply: PictureReply? = nil) {
         guard let live = guest.live else { return }
         var attachment: (name: String, bytes: Data)?
         if let file {
             let scoped = file.startAccessingSecurityScopedResource()
             defer { if scoped { file.stopAccessingSecurityScopedResource() } }
             guard let bytes = try? Data(contentsOf: file) else {
-                notify("This file couldn’t be read.")
+                notify(L10n.Chats.unreadableFileDevice)
                 return
             }
             attachment = (file.lastPathComponent, bytes)
@@ -218,10 +222,10 @@ extension AppModel {
                 let id = LiveSession.newMessageId()
                 animateOutgoingMessage(id)
                 try await live.send(text, in: conversationId, file: attachment, replyTo: replyTo, linkPreview: linkPreview,
-                                    mentions: attachment == nil ? mentions : [], messageId: id)
+                                    mentions: attachment == nil ? mentions : [], pictureReply: pictureReply, messageId: id)
             } catch let error as CoreError where error.raw == CoreError.accountRequired.raw || error.raw == "attachment_too_large" {
                 // Refused before it was shown: say why.
-                notify(CoreErrors.message(error, fallback: "Couldn’t send the message. Try again."))
+                notify(CoreErrors.message(error, fallback: L10n.Chats.sendError))
             } catch {
                 // The bubble says "Not sent · Retry" with the reason.
             }
@@ -236,7 +240,7 @@ extension AppModel {
             try await live.setReadReceipts(scope: scope, chatId: chatId, on: on)
             mirrorLive()
         } catch {
-            notify(CoreErrors.message(error, fallback: "Couldn’t change read receipts. Try again."))
+            notify(CoreErrors.message(error, fallback: L10n.Chats.readReceiptsError))
         }
     }
 
@@ -271,11 +275,11 @@ extension AppModel {
             let archiving = chat.archived != true
             state.setChatArchived(id, archiving)
             if archiving {
-                notify("Chat archived", action: ToastAction(title: "Undo") { [weak self] in
+                notify(L10n.Chats.archived, action: ToastAction(title: L10n.Chats.undo) { [weak self] in
                     self?.state.setChatArchived(id, false)
                 })
             } else {
-                notify("Chat moved back to your chats")
+                notify(L10n.Chats.unarchived)
             }
         case .mute where ChatActions.isMuted(chat, now: now):
             state.setChatMuted(id, until: nil)
@@ -291,7 +295,12 @@ extension AppModel {
         let until = ChatActions.muteUntil(choice, now: Date())
         state.setChatMuted(id, until: until)
         syncChatMute(id, until: until)
-        notify(choice == .always ? "Chat muted" : "Chat muted for \(choice.label)")
+        switch choice {
+        case .oneHour: notify(L10n.Chats.mutedFor1h)
+        case .eightHours: notify(L10n.Chats.mutedFor8h)
+        case .oneWeek: notify(L10n.Chats.mutedFor1w)
+        case .always: notify(L10n.Chats.muted)
+        }
     }
 
     /// An account's mute is kept on the server (op `chat_mute`), so every device and the push
@@ -318,15 +327,15 @@ extension AppModel {
             routes[section] = stack.filter { $0 != .chat(id) }
         }
         guard let live else {
-            notify("Chat deleted")
+            notify(L10n.Chats.deleted)
             return
         }
         Task { [weak self] in
             do {
                 try await live.deleteChat(id)
-                self?.notify("Chat deleted")
+                self?.notify(L10n.Chats.deleted)
             } catch {
-                self?.notify("The chat couldn\u{2019}t be deleted. Try again.")
+                self?.notify(L10n.Chats.deleteError)
             }
         }
     }
@@ -340,14 +349,15 @@ extension AppModel {
         if let live = guest.live, live.isSignedIn {
             Task { [weak self] in
                 do { try await live.setReminder(id, at: date) } catch {
-                    self?.notify("The reminder couldn’t be saved to your other devices.")
+                    self?.notify(L10n.Chats.reminderSyncError)
                 }
             }
         }
         if let date {
-            notify("Reminder set for \(ChatActions.reminderLabel(ChatActions.iso(date), now: Date()))")
+            let when = ChatActions.reminderLabel(ChatActions.iso(date), now: Date())
+            notify(L10n.Chats.reminderSet(when: when))
         } else {
-            notify("Reminder cancelled")
+            notify(L10n.Chats.reminderCancelled)
         }
     }
 
@@ -366,7 +376,7 @@ extension AppModel {
         settings.replyDelay = minutes
         if let live = guest.live, live.isSignedIn {
             Task { [weak self] in
-                do { try await live.setReplyDelay(minutes) } catch { self?.notify("Couldn’t save the reminder setting.") }
+                do { try await live.setReplyDelay(minutes) } catch { self?.notify(L10n.Settings.reminderSaveFailed) }
             }
         }
         if minutes != nil { ChatReminders.shared.askPermission() }
@@ -389,20 +399,20 @@ extension AppModel {
         message.time = variant.hasPrefix("unsent") ? "16:12" : "10:41"
         switch variant {
         case "photo":
-            message.text = "Look at this"
+            message.text = "Look at this" // i18n-ignore: sample message or stored sticker fallback
             message.media = [ChatMedia(kind: .image, width: 4, height: 3)]
         case "video":
             message.media = [ChatMedia(kind: .video, width: 16, height: 9)]
         case "file":
-            message.text = "Workshop plan"
+            message.text = "Workshop plan" // i18n-ignore: sample message or stored sticker fallback
             message.media = [ChatMedia(kind: .file, width: 1, height: 1, filename: "plan.pdf")]
         case "deleted":
-            message.text = "This message was deleted"
+            message.text = "This message was deleted" // i18n-ignore: sample message or stored sticker fallback
             var details = ChatMessageDetails()
             details.deleted = true
             message.details = details
         case "unsent-failed", "unsent-sending":
-            message.text = "The workshop opens at six."
+            message.text = "The workshop opens at six." // i18n-ignore: sample message or stored sticker fallback
             message.upload = MessageUpload(phase: variant == "unsent-failed" ? .failed : .sending)
         default:
             return

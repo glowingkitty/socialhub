@@ -31,6 +31,7 @@ struct StorageSettingsView: View {
         VStack(alignment: .leading, spacing: 18) {
             autoDownload
             storage
+            ReadAloudStorage()
         }
         .task(id: model.mediaSync.storeRevision) { await reload() }
         .coverPresentation(item: $confirming) { item in
@@ -94,8 +95,8 @@ struct StorageSettingsView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel("\(type.label) on \(name)")
-        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityLabel(L10n.Settings.autoDownloadOnNetwork(type: type.label, network: name))
+        .accessibilityValue(on ? L10n.Common.on : L10n.Common.off)
         .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
         .accessibilityIdentifier("auto-download-\(type.rawValue)-\(network.rawValue)")
     }
@@ -113,7 +114,9 @@ struct StorageSettingsView: View {
                     .accessibilityIdentifier("storage-empty")
             } else {
                 let count = usage.chats.reduce(0) { $0 + $1.files }
-                (Text(MediaSyncLogic.format(usage.total)).bold() + Text(" used by \(MediaSyncLogic.Copy.files(count))"))
+                let total = L10n.Settings.storageUsedBy(count: count, size: MediaSyncLogic.format(usage.total))
+                    .replacingOccurrences(of: "<b>", with: "**").replacingOccurrences(of: "</b>", with: "**")
+                Text((try? AttributedString(markdown: total)) ?? AttributedString(MediaSyncLogic.Copy.total(usage.total, files: count)))
                     .font(.lexend(14.4)).foregroundStyle(theme.ink)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(MediaSyncLogic.Copy.total(usage.total, files: count))
@@ -258,7 +261,7 @@ struct StorageSettingsView: View {
                     .background(Capsule().fill(theme.surfaceSoft))
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("\(MediaSyncLogic.Copy.deleteFile) \(kindName(item.kind)) from \(model.mediaChatTitle(item.chat)), \(MediaSyncLogic.format(item.size))")
+            .accessibilityLabel(L10n.Settings.a11yDeleteStoredFile(kind: kindName(item.kind), chat: model.mediaChatTitle(item.chat), size: MediaSyncLogic.format(item.size)))
             .accessibilityIdentifier("storage-delete-file")
         }
         .frame(minHeight: 54)
@@ -269,10 +272,10 @@ struct StorageSettingsView: View {
 
     private func kindName(_ kind: ChatMedia.Kind) -> String {
         switch kind {
-        case .image: "photo"
-        case .video: "video"
-        case .audio: "voice message"
-        case .file: "file"
+        case .image: L10n.Settings.mediaPhoto
+        case .video: L10n.Settings.mediaVideo
+        case .audio: L10n.Settings.mediaVoiceMessage
+        case .file: L10n.Settings.mediaFile
         }
     }
 }
@@ -310,8 +313,8 @@ private struct StoredMediaThumb: View {
 
     private var icon: String {
         switch item.kind {
-        case .image: "photo"
-        case .video: "video"
+        case .image: L10n.Settings.mediaPhoto
+        case .video: L10n.Settings.mediaVideo
         case .audio: "waveform"
         case .file: "doc"
         }

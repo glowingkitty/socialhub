@@ -81,7 +81,28 @@ struct ContactImportResult: Decodable, Sendable {
 
 struct ContactImportError: Error {
     let text: String
-    static let failed = Self(text: "Could not read the contact export.")
+    static var failed: Self { Self(text: L10n.AddContact.importReadFailed) }
+
+    /// The offline importer's (Rust core) English error text in the UI language; unknown texts as they came.
+    static func localized(_ english: String) -> String {
+        switch english {
+        case "Could not read the contact export.": L10n.AddContact.importReadFailed // i18n-ignore
+        case "Export exceeds 512 MiB.": L10n.AddContact.importTooLarge // i18n-ignore
+        case "No Telegram contacts list found. In Telegram Desktop, select Contacts list and export as JSON.": L10n.AddContact.importNoTelegramList // i18n-ignore
+        case "This is a Signal export. Choose Signal to import main.jsonl.": L10n.AddContact.importIsSignal // i18n-ignore
+        case "This is an HTML export. In Telegram Desktop, export again with Contacts list selected and choose JSON, then select result.json.": L10n.AddContact.importIsHtml // i18n-ignore
+        case "Telegram export exceeds 512 MiB.": L10n.AddContact.importTelegramTooLarge // i18n-ignore
+        case "Telegram export contains too many contacts.": L10n.AddContact.importTelegramTooMany // i18n-ignore
+        case "Could not read the Telegram export.": L10n.AddContact.importTelegramReadFailed // i18n-ignore
+        case "Signal export exceeds 512 MiB.": L10n.AddContact.importSignalTooLarge // i18n-ignore
+        case "Could not read the Signal export.": L10n.AddContact.importSignalReadFailed // i18n-ignore
+        case "Could not read contacts.list. Choose result.json exported with Contacts list selected.": L10n.AddContact.importContactsListFailed // i18n-ignore
+        case "This is a Telegram export. Choose Telegram to import result.json.": L10n.AddContact.importIsTelegram // i18n-ignore
+        case "Signal export contains too many recipients or chats.": L10n.AddContact.importSignalTooMany // i18n-ignore
+        case "Choose a Signal export containing recipient or chat records.": L10n.AddContact.importSignalNoRecords // i18n-ignore
+        default: english
+        }
+    }
 }
 
 enum ContactExport {
@@ -91,7 +112,7 @@ enum ContactExport {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let folder = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
         let chooseFile = source == .signal
-            ? "Choose main.jsonl or an export folder containing it." : "Choose result.json."
+            ? L10n.AddContact.importChooseSignalFile : L10n.AddContact.importChooseTelegramFile
         guard !folder || source == .signal else { throw ContactImportError(text: chooseFile) }
         let file = folder ? url.appendingPathComponent(source.filename, isDirectory: false) : url
         let attributes = try file.resourceValues(forKeys: [
@@ -103,11 +124,11 @@ enum ContactExport {
         }
         if attributes.isUbiquitousItem == true,
            attributes.ubiquitousItemDownloadingStatus == .notDownloaded {
-            throw ContactImportError(text: "Choose an export available on this device.")
+            throw ContactImportError(text: L10n.AddContact.importNotLocal)
         }
         let total = attributes.fileSize ?? 0
         guard total <= 512 * 1024 * 1024 else {
-            throw ContactImportError(text: "Export exceeds 512 MiB.")
+            throw ContactImportError(text: L10n.AddContact.importTooLarge)
         }
         guard let stream = InputStream(url: file), let session = contact_import_new(source == .telegram ? 1 : 0, countryCode) else {
             throw ContactImportError.failed
@@ -129,7 +150,7 @@ enum ContactExport {
 
         func failure() -> ContactImportError {
             let data = resultData()
-            return data.isEmpty ? .failed : ContactImportError(text: String(decoding: data, as: UTF8.self))
+            return data.isEmpty ? .failed : ContactImportError(text: ContactImportError.localized(String(decoding: data, as: UTF8.self)))
         }
 
         while true {

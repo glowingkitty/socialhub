@@ -71,8 +71,20 @@ extension AppModel {
             buffer.floatChannelData?[0].update(repeating: 0, count: 51_200)
             try? file.write(from: buffer)
         }
-        var item = ChatMedia(kind: .audio, width: 1, height: 1, duration: 3.2, filename: "Voice message.m4a", mime: "audio/mp4",
+        var item = ChatMedia(kind: .audio, width: 1, height: 1, duration: 3.2, filename: "Voice message.m4a", mime: "audio/mp4", // i18n-ignore: UI-test fixture file name
                              stored: ["full": name])
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-SHTestVoiceSummary") {
+            item.transcript = VoiceTranscript(text: """
+                Saturday's repair workshop is in the ground-floor room at ten in the morning. The elevator \
+                is out this week, so please tell volunteers to take the corridor past reception. Omar will \
+                bring the orange extension cord and we still need someone to bring the sewing kit. The \
+                electrician is away, so we can look at battery toys and do small sewing repairs. We need to \
+                leave plug-in appliances for the next session. Please return the room key to reception by \
+                twelve fifteen after the event.
+                """, lang: "en")
+        }
+        #endif
         item.waveform = (0..<64).map { ($0 * 53) % 256 }
         item.size = 4000
         let now = Date()

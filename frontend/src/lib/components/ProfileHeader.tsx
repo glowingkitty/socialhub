@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import { meetingSummary } from "#lib/meeting-date";
 import VerifiedBadge from "./VerifiedBadge";
 import AudienceIcon from "./AudienceIcon";
@@ -36,6 +37,8 @@ interface Props {
   /** …or a manually saved contact. Both get the same header. */
   contact?: SavedContact;
   own?: boolean;
+  photoConfirmation?: ReactNode;
+  photoConfirmed?: boolean;
   /** A "We've met" request is waiting for their confirmation. */
   pending?: boolean;
   onFollow?: () => void;
@@ -147,8 +150,8 @@ function SideAction({ label, pressed, onClick, children, title }: { label: React
 }
 
 /** The button stays narrow ("Close ▾"); the menu items keep the full wording. */
-const RELATION_LABEL: Record<Relation, string> = { met: "Met", "close-friend": "Close" };
-const RELATION_NAME: Record<Relation, string> = { met: "Met", "close-friend": "Close friend" };
+const RELATION_LABEL = { met: "profile.relationMet", "close-friend": "profile.relationCloseShort" } as const;
+const RELATION_NAME = { met: "profile.relationMet", "close-friend": "profile.relationClose" } as const;
 
 /**
  * "Met ▾" / "Close friend ▾": the connection once you've met. A menu with the two states
@@ -234,14 +237,14 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
       >
         {icons.connected}
         <span className="side-label" data-component="ProfileHeader">
-          <span className="sr-only">Connection: {RELATION_NAME[relation]}</span>
-          <AudienceIcon kind={relation === "close-friend" ? "close" : "met"} size={16} /><span aria-hidden="true">{RELATION_LABEL[relation]}</span>
+          <span className="sr-only">{t("profile.a11yConnectionState", { status: t(RELATION_NAME[relation]) })}</span>
+          <AudienceIcon kind={relation === "close-friend" ? "close" : "met"} size={16} /><span aria-hidden="true">{t(RELATION_LABEL[relation])}</span>
           {icons.chevron}
         </span>
       </button>
       {open
         ? createPortal(
-        <div id={menuId} role="menu" aria-label="Connection" className="relation-menu" style={place ? { top: place.top, right: place.right } : undefined} data-component="ProfileHeader">
+        <div id={menuId} role="menu" aria-label={t("profile.connectionMenu")} className="relation-menu" style={place ? { top: place.top, right: place.right } : undefined} data-component="ProfileHeader">
           {(["met", "close-friend"] as Relation[]).map((value) => (
             <button
               key={value}
@@ -256,7 +259,7 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
               <span className="relation-check" data-component="ProfileHeader">
                 {relation === value ? icons.check : null}
               </span>
-              <AudienceIcon kind={value === "close-friend" ? "close" : "met"} size={16} />{RELATION_NAME[value]}
+              <AudienceIcon kind={value === "close-friend" ? "close" : "met"} size={16} />{t(RELATION_NAME[value])}
             </button>
           ))}
           {onRemove ? (
@@ -274,7 +277,7 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
                 data-component="ProfileHeader"
               >
                 <span className="relation-check" data-component="ProfileHeader" />
-                Remove connection
+                {t("profile.removeConnection")}
               </button>
             </>
           ) : null}
@@ -294,7 +297,7 @@ export function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, 
       <p data-component="ProfileHeader">{body}</p>
       <div className="confirm-actions" data-component="ProfileHeader">
         <button type="button" className="button outline" onClick={onCancel} data-component="ProfileHeader">
-          Cancel
+          {t("common.cancel")}
         </button>
         <button type="button" className={["button", danger ? "danger" : "primary"].join(" ")} onClick={onConfirm} autoFocus data-component="ProfileHeader">
           {confirm}
@@ -368,7 +371,7 @@ export default function ProfileHeader(props: Props) {
   const first = name.split(" ")[0];
   // Saved contacts: Message opens their preferred messenger (shown in the tooltip).
   const messenger = contact ? messageTarget(contact) : null;
-  const messageTitle = contact ? (messenger ? `Message ${first} on ${messenger.label}` : "No messenger or phone number saved") : undefined;
+  const messageTitle = contact ? (messenger ? t("people.messageOn", { name: first, platform: messenger.label }) : t("people.noMessenger")) : undefined;
   const lives = contact
     ? contact.homeCities?.length
       ? contact.homeCities.join(" · ")
@@ -394,12 +397,12 @@ export default function ProfileHeader(props: Props) {
       ) : null}
       {background?.ai ? <AiLabel compact className="header-ai" /> : null}
       {onEditBackground ? (
-        <button type="button" className="header-bg-edit" data-pinch-open onClick={onEditBackground} aria-label={props.mediaEditable === false ? "View profile background" : "Change background"} title={props.mediaEditable === false ? "View profile background" : "Change background"} data-component="ProfileHeader" />
+        <button type="button" className="header-bg-edit" data-pinch-open onClick={onEditBackground} aria-label={props.mediaEditable === false ? t("profile.viewProfileBackground") : t("profile.a11yChangeBackground")} title={props.mediaEditable === false ? t("profile.viewProfileBackground") : t("profile.a11yChangeBackground")} data-component="ProfileHeader" />
       ) : null}
       {onEditBackground && badges ? <span className="edit-badge bg-badge" aria-hidden="true" data-edit-badge="background" data-component="ProfileHeader"><UploadIcon /></span> : null}
       <div className="portrait-wrap" data-component="ProfileHeader">
         {photo ? (
-          <img src={photo} alt={contact ? `Photo of ${name}` : name} width={170} height={170} className="portrait"
+          <img src={photo} alt={contact ? t("people.photoOf", { name }) : name} width={170} height={170} className="portrait"
             data-loading={!contact && isLoadingAvatar(person?.avatar) ? "private" : undefined}
             aria-busy={!contact && isLoadingAvatar(person?.avatar) ? true : undefined} data-component="ProfileHeader" />
         ) : (
@@ -415,22 +418,23 @@ export default function ProfileHeader(props: Props) {
         )}
         {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
         {onEditPicture ? (
-          <button type="button" className="portrait-edit" data-pinch-open onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} title={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} data-component="ProfileHeader" />
+          <button type="button" className="portrait-edit" data-pinch-open onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label={props.mediaEditable === false ? t("profile.viewProfilePicture") : t("profile.a11yChangePictures")} title={props.mediaEditable === false ? t("profile.viewProfilePicture") : t("profile.a11yChangePictures")} data-component="ProfileHeader" />
         ) : null}
         {onEditPicture && badges ? <span className="edit-badge portrait-badge" aria-hidden="true" data-edit-badge="picture" data-component="ProfileHeader"><UploadIcon /></span> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>
+      {props.photoConfirmation}
       <h1 id={contact ? "saved-contact-name" : undefined} aria-label={onEditName ? name : undefined} data-component="ProfileHeader">
         {onEditName ? (
-          <button type="button" className="name-edit" onClick={onEditName} aria-label={`${name}. Edit your name`} data-component="ProfileHeader">{name}</button>
+          <button type="button" className="name-edit" onClick={onEditName} aria-label={t("profile.a11yEditYourName", { name })} data-component="ProfileHeader">{name}</button>
         ) : name}
-        {!contact && person?.verified && person.verified.expires > Date.now() ? <VerifiedBadge at={person.verified.at} /> : null}
+        {!contact && props.photoConfirmed ? <VerifiedBadge /> : null}
       </h1>
       {props.tag ? <p className="profile-tag" data-profile-tag data-component="ProfileHeader">{props.tag}</p> : null}
       {ownHandle && ownHandle !== name ? <p className="profile-handle" data-profile-handle data-component="ProfileHeader">@{ownHandle}</p> : null}
       {lives ? (
         <p className="lives-in" data-component="ProfileHeader">
-          Lives in {lives}
+          {t("profile.livesIn", { place: lives })}
         </p>
       ) : null}
       {metAt ? (
@@ -449,12 +453,12 @@ export default function ProfileHeader(props: Props) {
       {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", onShare && !contact && !own ? "with-share" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? null : contact ? (
           <>
-            <SideAction label="Invite to SocialHub" onClick={onInvite} title={`Invite ${first} to SocialHub`}>
+            <SideAction label={t("people.inviteToSocialHub")} onClick={onInvite} title={t("people.a11yInviteName", { name: first })}>
               {icons.invite}
             </SideAction>
             <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
               {icons.message}
-              <span data-component="ProfileHeader">Message</span>
+              <span data-component="ProfileHeader">{t("profile.message")}</span>
             </button>
             {!importedWithoutMeeting(contact) && <RelationMenu relation={relation} onRelation={onRelation} />}
           </>
@@ -462,29 +466,29 @@ export default function ProfileHeader(props: Props) {
           <>
             {/* Follow only for people you haven't met: met people's and close friends' posts are already yours to see. */}
             {!met && onFollow ? (
-              <SideAction label={person.following ? "Following" : "Follow"} pressed={person.following} onClick={onFollow}>
+              <SideAction label={person.following ? t("profile.following") : t("profile.follow")} pressed={person.following} onClick={onFollow}>
                 {person.following ? icons.following : icons.follow}
               </SideAction>
             ) : null}
             {/* Share their PUBLIC profile (owner, 5 Dec 2026): only for signed-up users who have one. */}
             {onShare ? (
-              <SideAction label="Share" onClick={onShare} title={`Share ${first}’s public profile`}>
+              <SideAction label={t("common.share")} onClick={onShare} title={t("profile.a11ySharePublicProfile", { name: first })}>
                 {icons.share}
               </SideAction>
             ) : null}
             {/* Hidden for people who don't take message requests (docs/specs/message-requests.md). */}
             {onMessage ? <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
               {icons.message}
-              <span data-component="ProfileHeader">{pendingMessage ? "Request sent" : messageLabel ?? "Message"}</span>
+              <span data-component="ProfileHeader">{pendingMessage ? t("profile.requestSent") : messageLabel ?? t("profile.message")}</span>
             </button> : null}
             {met ? (
               <RelationMenu relation={relation} onRelation={onRelation} onRemove={() => setSheet("remove")} />
             ) : pending ? (
-              <SideAction label="Request sent" onClick={onWithdraw} title={`Tap to withdraw your request to ${first}`}>
+              <SideAction label={t("profile.requestSent")} onClick={onWithdraw} title={t("profile.a11yRequestSent", { name: first })}>
                 {icons.pending}
               </SideAction>
             ) : hideMeet ? null : (
-              <SideAction label="We’ve met" onClick={() => setSheet("meet")}>
+              <SideAction label={t("profile.weMet")} onClick={() => setSheet("meet")}>
                 {icons.met}
               </SideAction>
             )}
@@ -493,9 +497,9 @@ export default function ProfileHeader(props: Props) {
       </div> : null}
       {sheet === "meet" ? (
         <ConfirmSheet
-          title={`Tell ${first} you’ve met?`}
-          body="They’ll be asked to confirm."
-          confirm="Send"
+          title={t("profile.tellMetTitle", { name: first })}
+          body={t("profile.tellMetBody")}
+          confirm={t("common.send")}
           onCancel={() => setSheet(null)}
           onConfirm={() => {
             setSheet(null);
@@ -505,9 +509,9 @@ export default function ProfileHeader(props: Props) {
       ) : null}
       {sheet === "remove" ? (
         <ConfirmSheet
-          title={`Remove your connection with ${first}?`}
-          body="You’ll no longer be connected as people who’ve met. You can send a new request later."
-          confirm="Remove connection"
+          title={t("profile.removeConnectionTitle", { name: first })}
+          body={t("profile.removeConnectionBody")}
+          confirm={t("profile.removeConnection")}
           danger
           onCancel={() => setSheet(null)}
           onConfirm={() => {

@@ -81,7 +81,7 @@ struct CommunityMap: View {
         .onChange(of: places) { _, _ in fit() }
         .onChange(of: center) { _, _ in fit() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(kind == .event ? "Map of events" : "Map of communities")
+        .accessibilityLabel(kind == .event ? L10n.Places.mapOfEvents : L10n.Places.mapOfSpaces)
         .accessibilityIdentifier(mode == .full ? "community-map-full" : (mode == .mini ? "community-map" : "place-map"))
     }
 
@@ -105,7 +105,7 @@ struct CommunityMap: View {
                 .annotationTitles(.hidden)
             }
             ForEach(bubbles) { marker in
-                Annotation("\(marker.count) \(kind == .event ? "events" : "communities")", coordinate: marker.center.mapCoordinate, anchor: .center) {
+                Annotation(kind == .event ? L10n.Places.clusterEventsTitle(count: marker.count) : L10n.Places.clusterSpacesTitle(count: marker.count), coordinate: marker.center.mapCoordinate, anchor: .center) {
                     bubbleButton(marker)
                 }
                 .annotationTitles(.hidden)
@@ -155,7 +155,8 @@ struct CommunityMap: View {
             PlacePinMarker(title: name, selected: id == selectedId)
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(mode == .still ? "Open \(name) in Maps" : "View \(name) on \(kind == .event ? "events" : "communities") map")
+        .accessibilityLabel(mode == .still ? L10n.Places.openInMapsTitle(title: name)
+            : kind == .event ? L10n.Places.viewOnEventsMap(title: name) : L10n.Places.viewOnSpacesMap(title: name))
         .accessibilityAddTraits(id == selectedId ? .isSelected : [])
         .accessibilityIdentifier("map-pin-\(id)")
     }
@@ -163,7 +164,7 @@ struct CommunityMap: View {
     private func bubbleButton(_ marker: PointCluster) -> some View {
         Button { zoomInto(marker) } label: { ClusterBubble(count: marker.count) }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("\(marker.count) \(kind == .event ? "events" : "communities") here. Zoom in")
+            .accessibilityLabel(kind == .event ? L10n.Places.clusterEvents(count: marker.count) : L10n.Places.clusterSpaces(count: marker.count))
             .accessibilityIdentifier("map-cluster")
     }
 
@@ -233,9 +234,9 @@ struct CommunityMap: View {
     /// Leaflet's +/- bar: on the left, centred in the usable area between the top bar and the tab bar.
     private var zoomControls: some View {
         VStack(spacing: 0) {
-            zoomButton("+", label: "Zoom in", identifier: "map-zoom-in") { zoom(by: 1) }
+            zoomButton("+", label: L10n.Places.zoomIn, identifier: "map-zoom-in") { zoom(by: 1) }
             Rectangle().fill(theme.line).frame(width: 30, height: 1)
-            zoomButton("−", label: "Zoom out", identifier: "map-zoom-out") { zoom(by: -1) }
+            zoomButton("−", label: L10n.Places.zoomOut, identifier: "map-zoom-out") { zoom(by: -1) }
         }
         .background(theme.page)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

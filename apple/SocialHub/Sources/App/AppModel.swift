@@ -71,6 +71,15 @@ final class AppModel: DemoStateHolder {
     var fixtures: DemoFixtures { repository.fixtures }
 
     var state: DemoState { didSet { scheduleSave() } }
+    #if os(iOS)
+    var spotlightEnabled = !AppLockController.testing
+        ? UserDefaults.standard.object(forKey: SpotlightSearch.preferenceKey) as? Bool ?? true
+        : true {
+        didSet {
+            if !AppLockController.testing { UserDefaults.standard.set(spotlightEnabled, forKey: SpotlightSearch.preferenceKey) }
+        }
+    }
+    #endif
     var settings: DemoSettings { didSet { try? repository.save(settings) } }
     let postMedia: LocalPostMediaStore
     /// The unfinished post and its prepared media (Application Support on a live device; a
@@ -103,7 +112,15 @@ final class AppModel: DemoStateHolder {
     private(set) var sectionDirection: Int = 1
     /// Per-section stacks of detail pages.
     var routes: [AppSection: [Route]] = [:]
-    var overlay: ShellOverlay = .none
+    var overlay: ShellOverlay = .none {
+        didSet { if overlay != .menu { settingsGroup = nil; settingsModeration = false } }
+    }
+    /// The Settings page that is open (Shell/DemoMenu.swift). Kept here, not in the view, so the
+    /// menu stays on its page when a language change rebuilds the views (LanguageRoot); closing
+    /// the menu clears it.
+    var settingsGroup: SettingsGroup?
+    /// Settings → Account and profile → Moderation status is open.
+    var settingsModeration = false
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
     var postsGrid = false
@@ -122,6 +139,7 @@ final class AppModel: DemoStateHolder {
     /// The Chats filter (who, unread only; web `chatFilter` in lib/chat-filter.ts): kept while
     /// the app runs, back to All on every launch. Evaluated on this device only.
     var chatFilter = ChatFilter()
+    var readAloudUnread: [String: [String]] = [:]
     /// People's relationship tab, the selected interests per section (People, Events, Spaces)
     /// and Going/Saved only (Events/Spaces): the filter panels' state, kept for the app session
     /// like the web page state; the filter button counts them (AppModel+Interests.swift).
@@ -220,19 +238,16 @@ final class AppModel: DemoStateHolder {
     var publicEvents: [EventItem] = []
     var liveSpaces: [SpaceItem] = []
     var publicPreviewFailed = false
-    /// Profile verification (Features/Verification): the flow is open, the recommendation card was
-    /// hidden on this device, and the demo's own status (live accounts: `guest.live?.verification`).
-    var verificationOpen = false
-    var verifyCardHidden = UserDefaults.standard.bool(forKey: VerifyCard.hiddenKey)
-    var demoVerification: VerificationStatus?
-    /// The badge was just removed because a new private picture couldn't be confirmed (web
-    /// `verification.replaced`); a restore is running (web `verification.restoring`).
-    var verificationPictureReplaced = false
-    var restoringPreviousPicture = false
     var connectionScan: ConnectionQR.Code?
     var contactMedia: ContactMediaSelection?
     var visibleProfileMedia: VisibleProfileMedia?
     var profilePictureOrigin: CGRect?
+    /// A reply to someone's profile picture waiting above the composer of the one-to-one chat with
+    /// them (docs/specs/profile-picture-history.md; AppModel+ProfilePictures.swift).
+    var pictureReplyDraft: PictureReplyDraft?
+    /// The demo's profile pictures (generated past pictures, likes, your own history), kept in
+    /// this session only (web profile-pictures.ts `fixtureProfilePictures`).
+    var demoProfilePictures = DemoProfilePictures()
     /// A contact invite link the app opened (docs/specs/invite-links.md): kept in memory only,
     /// never logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
     var inviteLink: InviteLink?
@@ -334,9 +349,15 @@ final class AppModel: DemoStateHolder {
         guest.onError = { [weak self] message in self?.notify(message) }
         live?.onChange = { [weak self] in self?.mirrorLive() }
         live?.onContactsChanged = { [weak self] in Task { await self?.loadLiveContacts() } }
-        // Profile verification: a replaced private picture is compared on this device first.
-        live?.comparePictures = { old, new in await FaceMatch.comparePhotos(old: old, new: new) }
-        live?.onPictureReplaced = { [weak self] outcome in self?.pictureReplaced(outcome) }
+        live?.privatePhotoEvidence = { [weak live] photo in
+            guard let live else { throw CoreError("403: account_required") }
+            try await PrivatePhotoChecks.shared.check(photo.large)
+            do {
+                return try await PrivatePhotoAttest.evidence(for: photo, live: live)
+            } catch {
+                throw CoreError("503: image_check_unavailable")
+            }
+        }
         live?.isChatMuted = { [weak self] id in
             guard let chat = self?.state.conversations.first(where: { $0.id == id }) else { return false }
             return ChatActions.isMuted(chat, now: Date())
@@ -402,7 +423,7 @@ final class AppModel: DemoStateHolder {
                 resetDirectory()
                 AppModel.clearDirectoryCache()
                 mirrorLive()
-                notify("You’re logged out. This device has been cleared.")
+                notify(L10n.Settings.loggedOutCleared)
             } catch {
                 notify(CoreErrors.message(error))
             }
@@ -619,20 +640,20 @@ final class AppModel: DemoStateHolder {
     var breadcrumbTitle: String {
         if let parent = currentRoutes.dropLast().last {
             switch parent {
-            case .person("me"), .ownPost: return "Profile"
-            case .person(let id): return person(id)?.name ?? "Profile"
-            case .project: return "Projects"
-            case .event: return "Event"
-            case .space: return "Space"
-            case .post: return "Post"
-            case .chat: return "Chat"
-            case .contact: return "Contact"
-            case .shareProfile: return "Share"
+            case .person("me"), .ownPost: return L10n.Common.profile
+            case .person(let id): return person(id)?.name ?? L10n.Common.profile
+            case .project: return L10n.Shell.kindProjects
+            case .event: return L10n.Shell.kindEvent
+            case .space: return L10n.Shell.kindSpace
+            case .post: return L10n.Shell.kindPost
+            case .chat: return L10n.Shell.kindChat
+            case .contact: return L10n.Shell.kindContact
+            case .shareProfile: return L10n.Common.share
             }
         }
         if section == .profile {
             switch topRoute {
-            case .event?, .post?: return "Profile"
+            case .event?, .post?: return L10n.Common.profile
             default: break
             }
         }
@@ -754,7 +775,7 @@ final class AppModel: DemoStateHolder {
     }
 
     var grouper: ListGrouper { ListGrouper(knownCities: fixtures.knownCities) }
-    var here: String { state.me.currentCity ?? "Berlin" }
+    var here: String { state.me.currentCity ?? "Berlin" } // i18n-ignore: demo city (content)
 
     // MARK: Feedback
 
@@ -792,7 +813,7 @@ final class AppModel: DemoStateHolder {
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard let self, !Task.isCancelled else { return }
-            do { try self.repository.save(self.state) } catch { self.notify("Could not save these demo changes.") }
+            do { try self.repository.save(self.state) } catch { self.notify(L10n.Settings.saveFailed) }
         }
     }
 
@@ -801,7 +822,7 @@ final class AppModel: DemoStateHolder {
             try repository.reset()
             try postMedia.reset()
         } catch {
-            notify("Couldn’t reset demo data on this device.")
+            notify(L10n.Settings.resetFailed)
             return
         }
         state = repository.loadState()
@@ -815,6 +836,6 @@ final class AppModel: DemoStateHolder {
         peopleFilter = .all
         sectionInterests = [:]
         onlyMine = []
-        notify("Demo data has been reset.")
+        notify(L10n.Settings.resetDone)
     }
 }

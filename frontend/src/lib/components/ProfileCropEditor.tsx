@@ -3,6 +3,7 @@ import { cleanCrop, CROP_ASPECT, cropInk, cropRect, cropLayout, HEADER_CURVE, MA
 import DrawingSurface, { DrawingInk, DrawingTools, useDrawing } from "./DrawingSurface";
 import type { InkStroke } from "#lib/drawing";
 import { EditorIconSvg } from "./PhotoEditorIcons";
+import { t, useLanguage } from "#lib/i18n";
 import "./ProfileCropEditor.css";
 
 interface Props {
@@ -32,6 +33,7 @@ const PAD = 0.08;
  * Drag to move, pinch, the wheel, the slider or + and − to zoom; the arrow keys move it.
  */
 export default function ProfileCropEditor({ src, shape, point, onChange, label, alt, disabled = false, className = "", annotation }: Props) {
+  useLanguage();
   const [drawing, setDrawing] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
@@ -187,14 +189,14 @@ export default function ProfileCropEditor({ src, shape, point, onChange, label, 
           </svg>
         ) : null}
       </div>
-      <span id={hintId} className="sr-only">Only the part inside the frame is used. Drag or use the arrow keys to move the picture; plus and minus zoom.</span>
+      <span id={hintId} className="sr-only">{t("profile.cropHint")}</span>
       {annotation && <button type="button" className="button outline pce-draw-toggle" aria-pressed={drawingEnabled}
-        disabled={disabled || !natural} onClick={() => { tools.reset(); setDrawing(!drawing); }}><EditorIconSvg name="draw" size={18} />Draw</button>}
+        disabled={disabled || !natural} onClick={() => { tools.reset(); setDrawing(!drawing); }}><EditorIconSvg name="draw" size={18} />{t("profile.draw")}</button>}
       {drawingEnabled && <DrawingTools tools={tools} />}
       {!drawingEnabled && <label className="pce-zoom" data-component="ProfileCropEditor">
-        <span data-component="ProfileCropEditor">Zoom</span>
+        <span data-component="ProfileCropEditor">{t("profile.zoom")}</span>
         <input type="range" min={100} max={MAX_ZOOM * 100} step={1} value={percent(point.zoom)} disabled={disabled}
-          aria-label={`${label} zoom`} aria-valuetext={`${percent(point.zoom)} %`}
+          aria-label={t("profile.a11yZoomOf", { label })} aria-valuetext={`${percent(point.zoom)} %`} // i18n-ignore: a number and the percent sign
           onChange={(event) => change({ ...point, zoom: Number(event.currentTarget.value) / 100 })} data-component="ProfileCropEditor" />
       </label>}
     </div>

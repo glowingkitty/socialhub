@@ -18,19 +18,19 @@ struct ConnectionScanSheet: View {
     var body: some View {
         Group {
             if model.guest.prompt == nil {
-                CompactSheet(label: openedProfile ? "Where did you meet?" : "Connect", connection: true, onClose: close) {
-                    Text(openedProfile ? "Where did you meet?" : scan.map { "Connect with \($0.prefill.name)" } ?? "Connect")
+                CompactSheet(label: openedProfile ? L10n.AddContact.whereDidYouMeet : L10n.AddContact.connect, connection: true, onClose: close) {
+                    Text(openedProfile ? L10n.AddContact.whereDidYouMeet : scan.map { L10n.AddContact.connectWith(name: $0.prefill.name) } ?? L10n.AddContact.connect)
                         .font(.lexend(20, .bold)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     if openedProfile {
-                        Text("Save the place to share it privately with \(scan?.prefill.name ?? "your connection").")
+                        Text(scan.map { L10n.AddContact.sharePlaceWith(name: $0.prefill.name) } ?? L10n.AddContact.sharePlaceWithConnection)
                             .font(.lexend(13.6)).foregroundStyle(theme.muted)
                         PlacePicker(value: $place, autoLocate: true, previousPlaces: model.state.contacts.compactMap(\.meetingPlace))
                         HStack {
                             Spacer()
-                            ProfileButton(title: "Skip", kind: .outline, identifier: "connection-skip-place", action: close)
+                            ProfileButton(title: L10n.AddContact.skip, kind: .outline, identifier: "connection-skip-place", action: close)
                                 .disabled(busy)
-                            ProfileButton(title: "Save and share", kind: .primary, identifier: "connection-save-place") {
+                            ProfileButton(title: L10n.AddContact.saveAndShare, kind: .primary, identifier: "connection-save-place") {
                                 Task { await savePlace() }
                             }
                             .disabled(place == nil || busy)
@@ -55,7 +55,7 @@ struct ConnectionScanSheet: View {
                                 Text(scan.prefill.name).font(.lexend(17, .bold)).foregroundStyle(theme.ink)
                                 HStack(spacing: 6) {
                                     ProgressView().controlSize(.small)
-                                    Text("Connecting…").font(.lexend(13.6)).foregroundStyle(theme.muted)
+                                    Text(L10n.AddContact.connecting).font(.lexend(13.6)).foregroundStyle(theme.muted)
                                 }
                             }
                             Spacer(minLength: 0)
@@ -63,9 +63,9 @@ struct ConnectionScanSheet: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("connection-scan-person")
                     } else if busy {
-                        ProgressView().accessibilityLabel("Opening their profile")
+                        ProgressView().accessibilityLabel(L10n.AddContact.openingProfileA11y)
                     } else {
-                        ProfileButton(title: "Try again", kind: .primary, identifier: "connection-retry") {
+                        ProfileButton(title: L10n.Common.retry, kind: .primary, identifier: "connection-retry") {
                             Task { await connect() }
                         }
                     }
@@ -107,7 +107,7 @@ struct ConnectionScanSheet: View {
             openedProfile = true
         } catch {
             if error as? CoreError == .profileRequired { close() }
-            else { self.error = CoreErrors.message(error, fallback: "Couldn’t open this connection. Try again or scan a fresh code.") }
+            else { self.error = CoreErrors.message(error, fallback: L10n.AddContact.connectionOpenFailedApple) }
         }
     }
 
@@ -122,7 +122,7 @@ struct ConnectionScanSheet: View {
             await model.loadLiveContacts()
             close()
         } catch {
-            self.error = CoreErrors.message(error, fallback: "Couldn’t share this place. Try again or skip.")
+            self.error = CoreErrors.message(error, fallback: L10n.AddContact.sharePlaceFailedApple)
         }
     }
 

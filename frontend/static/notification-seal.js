@@ -122,17 +122,21 @@
    * What one content push shows: `{title, body, tag?, data}`. `kind`: "message", "like",
    * "comment", "call" or "missed"; `push`: the push payload's object for it; `preview`: the opened
    * preview or null (generic wording); `known`: a chat name from this device, if any (calls).
-   * Same texts as the Apple app (spec "Texts (both apps)").
+   * Same texts as the Apple app (spec "Texts (both apps)"). `tr(key, english, values)`: the
+   * texts in the UI language (reminder-sw.js `translator`, `notifications.<key>` messages);
+   * without it the English texts written here.
    */
-  function format(kind, push, preview, known) {
+  const english = (key, text, values) => text.replace(/\{(\w+)\}/g, (match, name) => (values && name in values ? String(values[name]) : match));
+  function format(kind, push, preview, known, translate) {
+    const tr = typeof translate === "function" ? translate : english;
     const p = push && typeof push === "object" ? push : {};
     if (kind === "message") {
       const chat = opaque(p.chat);
       const group = p.group === true;
       const data = { chat, kind: "message" };
-      if (!preview) return { title: group ? "New message in a group" : "New message", body: "", data };
-      const text = preview.text || "New message";
-      if (group) return { title: preview.group || "Group", body: `${preview.from}: ${text}`, data };
+      if (!preview) return { title: group ? tr("newMessageGroup", "New message in a group") : tr("newMessage", "New message"), body: "", data };
+      const text = preview.text || tr("newMessage", "New message");
+      if (group) return { title: preview.group || tr("groupFallback", "Group"), body: tr("groupMessageBody", "{name}: {text}", { name: preview.from, text }), data };
       return { title: preview.from, body: text, data };
     }
     if (kind === "like") {
@@ -140,11 +144,11 @@
       const count = Number.isInteger(p.count) && p.count > 1 ? p.count : 1;
       const others = count - 1;
       const title = !preview
-        ? "Someone liked your post"
+        ? tr("likeGeneric", "Someone liked your post")
         : others > 0
-          ? `${preview.from} and ${others} ${others === 1 ? "other" : "others"} liked your post`
-          : `${preview.from} liked your post`;
-      const body = preview && preview.post ? `“${preview.post}”` : "";
+          ? tr("likeFromOthers", others === 1 ? "{name} and {count} other liked your post" : "{name} and {count} others liked your post", { name: preview.from, count: others })
+          : tr("likeFrom", "{name} liked your post", { name: preview.from });
+      const body = preview && preview.post ? tr("quotedPost", "“{post}”", { post: preview.post }) : "";
       return { title, body, tag: `like-${post || "post"}`, renotify: true, data: { href: postHref(post, false) } };
     }
     if (kind === "comment") {
@@ -152,13 +156,12 @@
       const comment = opaque(p.comment);
       const data = { href: postHref(post, true) };
       const tag = `comment-${comment || post || "post"}`;
-      if (!preview) return { title: "New comment on your post", body: "", tag, data };
-      const on = preview.post ? `On “${preview.post}”` : "";
+      if (!preview) return { title: tr("commentGeneric", "New comment on your post"), body: "", tag, data };
+      const on = preview.post ? tr("commentOn", "On “{post}”", { post: preview.post }) : "";
       const body = [preview.text || "", on].filter(Boolean).join("\n");
-      return { title: `${preview.from} commented on your post`, body, tag, data };
+      return { title: tr("commentFrom", "{name} commented on your post", { name: preview.from }), body, tag, data };
     }
     const video = p.media === "video";
-    const label = video ? "video call" : "voice call";
     const who = (preview && preview.from) || known || "";
     const chat = typeof p.chat === "string" ? p.chat : null;
     const call = typeof p.id === "string" ? p.id : null;
@@ -166,17 +169,18 @@
     if (p.group === true) {
       const group = (preview && preview.group) || known || "";
       const from = (preview && preview.from) || "";
+      const media = video ? tr("callMediaVideo", "video call") : tr("callMediaVoice", "voice call");
       if (kind === "missed") {
         return {
-          title: group ? `Missed group ${label} in ${group}` : `Missed group ${label}`,
-          body: "Tap to open the chat.",
+          title: group ? tr("missedGroupCallIn", "Missed group {media} in {group}", { media, group }) : tr("missedGroupCall", "Missed group {media}", { media }),
+          body: tr("missedBody", "Tap to open the chat."),
           tag: `call-missed-${call}`,
           data: { chat },
         };
       }
       return {
-        title: from && group ? `${from} is calling ${group}` : group ? `Group call in ${group}` : "Incoming group call",
-        body: `End-to-end encrypted group ${label}. Open SocialHub to join.`,
+        title: from && group ? tr("callingGroup", "{name} is calling {group}", { name: from, group }) : group ? tr("callingGroupOnly", "Group call in {group}", { group }) : tr("incomingGroupCall", "Incoming group call"),
+        body: tr("groupCallBody", "End-to-end encrypted group {media}. Open SocialHub to join.", { media }),
         tag: `call-${call}`,
         requireInteraction: true,
         renotify: true,
@@ -185,15 +189,17 @@
     }
     if (kind === "missed") {
       return {
-        title: who ? `Missed ${label} from ${who}` : "Missed call",
-        body: "Tap to open the chat.",
+        title: who
+          ? (video ? tr("missedVideoFrom", "Missed video call from {name}", { name: who }) : tr("missedVoiceFrom", "Missed voice call from {name}", { name: who }))
+          : tr("callMissed", "Missed call"),
+        body: tr("missedBody", "Tap to open the chat."),
         tag: `call-missed-${call}`,
         data: { chat },
       };
     }
     return {
-      title: who ? `${who} is calling` : "Incoming call",
-      body: `End-to-end encrypted ${label}. Open SocialHub to answer.`,
+      title: who ? tr("callingFrom", "{name} is calling", { name: who }) : tr("callIncoming", "Incoming call"),
+      body: video ? tr("callBodyVideo", "End-to-end encrypted video call. Open SocialHub to answer.") : tr("callBodyVoice", "End-to-end encrypted voice call. Open SocialHub to answer."),
       tag: `call-${call}`,
       requireInteraction: true,
       renotify: true,

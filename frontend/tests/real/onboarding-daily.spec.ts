@@ -4,7 +4,7 @@ import { acceptProfileSheet, account, guestName, mailCode, opened, skipProfilePh
 import { proofCaptions } from "./proof";
 
 test("email signup and guest scan open the profile; Message starts a chat and calls @phone", async ({ page, browser }, info) => {
-  test.setTimeout(220_000);
+  test.setTimeout(260_000);
   const captions = proofCaptions(info);
   const owner = account("daily");
   const guestNameText = guestName("dailyguest");
@@ -16,7 +16,7 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
   try {
     await page.goto("/#people");
     await opened(page);
-    await page.getByRole("button", { name: /^Sign up(?: to sync)?$/ }).click();
+    await page.getByRole("button", { name: "Sign up", exact: true }).click();
     const form = page.getByRole("form", { name: "Sign up" });
     await form.getByLabel("Email", { exact: true }).fill(owner.email);
     const after = Date.now();
@@ -56,8 +56,9 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     const qr = page.getByRole("img", { name: "Your SocialHub connection QR code" });
     const oldQr = await qr.getAttribute("src");
     await page.bringToFront();
+    // Codes rotate every 60 s (0abee53e, docs/specs/account-free.md): a new one within a slot.
     await expect.poll(async () => !!(await qr.getAttribute("src")) && await qr.getAttribute("src") !== oldQr,
-      { timeout: 40_000, message: "the host’s visible QR rotated while the guest waited" }).toBe(true);
+      { timeout: 75_000, message: "the host’s visible QR rotated while the guest waited" }).toBe(true);
     const banner = page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${guestNameText} connected with you`) });
     const connected = expect(banner).toBeVisible({ timeout: 45_000 });
     const redeemed = guest.waitForResponse((response) =>
@@ -128,8 +129,19 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
         `UPDATE calls SET answered_at=now()-interval '31 minutes', ended_at=now(),
             guest_deadline=now() WHERE id='${id}'`],
       { env: { ...process.env, PGPASSWORD: "development-only-socialhub" }, stdio: "pipe" });
+      // The guest budget is per UTC day (calls.rs `guest_seconds_left` counts from midnight). In
+      // the first half hour of a day the 31 minutes reach back into yesterday and can't use it up:
+      // then the call must still go through, otherwise it is refused.
+      const minutesToday = (Date.now() % 86_400_000) / 60_000;
       await callButton.click();
-      await expect(guest.getByText(/reached the daily call limit/)).toBeVisible();
+      if (minutesToday >= 32) {
+        await expect(guest.getByText(/reached the daily call limit/)).toBeVisible();
+      } else {
+        await expect(accept).toBeVisible();
+        await accept.click();
+        await guest.getByRole("button", { name: "End call", exact: true }).click();
+        await expect(guest.getByRole("button", { name: "End call", exact: true })).toHaveCount(0);
+      }
     }
     await guest.screenshot({ path: info.outputPath("guest-chat.png") });
     captions.endStep("The account receives the guest’s message and call. Guest file attachments are disabled.");

@@ -1,4 +1,5 @@
 import type { Post } from "./types";
+import { t } from "./i18n";
 
 /**
  * AI-generated media labels. Real posts carry per-media labels from the server (`aiMedia`,
@@ -15,8 +16,8 @@ export function postHasAi(post: Post): boolean {
 /** The disclosure line below the card's media. */
 export function aiDisclosure(post: Post, total: number, video: boolean): string {
   const positions = post.aiMedia ?? (post.ai ? [0] : []);
-  if (total <= 1) return `${video ? "Video" : "Image"} is AI generated`;
-  if (positions.length >= total) return "All media is AI generated";
-  if (positions.length === 1) return `Item ${positions[0] + 1} of ${total} is AI generated`;
-  return `${positions.length} of ${total} items are AI generated`;
+  if (total <= 1) return t(video ? "posts.aiDisclosureVideo" : "posts.aiDisclosureImage");
+  if (positions.length >= total) return t("posts.aiDisclosureAll");
+  if (positions.length === 1) return t("posts.aiDisclosureItem", { number: positions[0] + 1, total });
+  return t("posts.aiDisclosureSome", { count: positions.length, total });
 }

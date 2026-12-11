@@ -38,8 +38,8 @@ public enum ChatList {
     public static func preview(_ chat: Conversation, name: (String) -> String = { $0 },
                                transcript: (Message, Int) -> String? = { _, _ in nil }) -> String {
         guard let last = chat.messages.last else {
-            if chat.previewPending == true { return "Loading…" }
-            return GroupChats.isGroup(chat) ? "New group. Say hello!" : "Start a conversation. Say hello!"
+            if chat.previewPending == true { return L10n.Common.loading }
+            return GroupChats.isGroup(chat) ? L10n.Chats.newGroupHello : L10n.Chats.startHello
         }
         return GroupChats.preview(last, name: name, transcript: lastVoiceIndex(chat).flatMap { transcript(last, $0) })
     }
@@ -62,13 +62,13 @@ public enum ChatList {
 
     /// VoiceOver label of a list row, like the web button's aria-label.
     public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false, met: String? = nil) -> String {
-        var label = "Open conversation with \(chat.title)"
-        if GroupChats.isGroup(chat) { label += ", group" }
-        if let met { label += ", met at \(met)" }
-        if chat.unread > 0 { label += ", \(chat.unread) unread messages" }
-        if ReplyReminders.isUnanswered(chat) { label += ", waiting for your reply" }
-        if chat.pinned == true { label += ", pinned" }
-        if muted { label += ", muted" }
+        var label = L10n.Chats.a11yOpenConversation(name: chat.title)
+        if GroupChats.isGroup(chat) { label += L10n.Chats.a11yRowGroup }
+        if let met { label += L10n.Chats.a11yRowMet(place: met) }
+        if chat.unread > 0 { label += L10n.Chats.a11yRowUnread(count: chat.unread) }
+        if ReplyReminders.isUnanswered(chat) { label += L10n.Chats.a11yRowWaiting }
+        if chat.pinned == true { label += L10n.Chats.a11yRowPinned }
+        if muted { label += L10n.Chats.a11yRowMuted }
         return label
     }
 }
@@ -117,11 +117,12 @@ public enum ChatMessages {
 
     public static func editLabel(_ message: Message, now: Date = .now) -> String {
         guard let milliseconds = message.details?.editedAt else {
-            return message.details?.edited == true ? "Edited" : message.time
+            return message.details?.edited == true ? L10n.Chats.edited : message.time
         }
         let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
         let sameDay = Calendar.current.isDate(date, inSameDayAs: message.sentAt ?? now)
-        return "Edited " + SharedFormatters.string(date, .template(sameDay ? "jjmm" : "MMM d jjmm"))
+        let time = L10nFormat.date(date, template: sameDay ? "jjmm" : "MMM d jjmm") // i18n-ignore: ICU date skeletons
+        return L10n.Chats.editedAt(time: time)
     }
 
     /// Message time as the web shows it for new messages: 24-hour "HH:mm".
@@ -138,7 +139,7 @@ public enum ChatMessages {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty { parts.append(text) }
         if let attachment, !attachment.isEmpty {
-            parts.append("Local attachment: \(attachment) (file contents are not uploaded)")
+            parts.append(L10n.Chats.localAttachmentText(file: attachment))
         }
         return parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
@@ -152,7 +153,7 @@ public enum ChatMessages {
     }
 
     /// What chat previews show for a sticker message.
-    public static func stickerText(_ sticker: MessageSticker) -> String { "Sticker: \(sticker.alt)" }
+    public static func stickerText(_ sticker: MessageSticker) -> String { "Sticker: \(sticker.alt)" } // i18n-ignore: stored sticker fallback
 
     public static func make(text: String, sticker: MessageSticker? = nil, at date: Date = Date(),
                             id: String = UUID().uuidString) -> Message {
@@ -246,11 +247,11 @@ public enum ChatMet {
         let place = meetingPlace(chat, people: people, contacts: contacts)
         guard let name = label(place) else { return nil }
         let date = (place?.date).flatMap { $0.count > 10 ? MeetingDate.detail($0) : nil }
-        return "You met at \(name)" + (date.map { " · \($0)" } ?? "")
+        return L10n.Chats.youMetAt(place: name) + (date.map { " · \($0)" } ?? "")
     }
 
     /// The header's second line.
     public static func headerLine(_ met: String?) -> String {
-        met.map { "Met at \($0) · View profile" } ?? "View profile"
+        met.map { L10n.Chats.metAtViewProfile(place: $0) } ?? L10n.Chats.viewProfile
     }
 }

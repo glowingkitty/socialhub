@@ -38,6 +38,11 @@ async function expectPhotoEverywhere(page: Page, expected?: string) {
 
   await page.getByRole('button', { name: 'Show map' }).click();
   const map = page.getByRole('region', { name: 'Map of people' });
+  // Current-city pins (6c2327f3) sit at the Berlin centre and cluster with this home pin when
+  // zoomed out; this test is about the home pin, so that layer is hidden (remembered).
+  const current = map.getByRole('button', { name: 'Current city', exact: true });
+  if (await current.getAttribute('aria-pressed') === 'true') await current.click();
+  await expect(current).toHaveAttribute('aria-pressed', 'false');
   const pin = map.getByRole('button', { name: NAME, exact: true });
   await expect(pin).toBeVisible();
   await expect.poll(async () => (await sources(pin))[0]).toMatch(/^blob:/);

@@ -1,6 +1,14 @@
 import { Fragment, type ReactNode } from "react";
 import type { ListGroup, ListSection } from "#lib/list-groups";
 import "./SectionList.css";
+import { t } from "#lib/i18n";
+
+const flatListLabel = {
+  people: "posts.a11yAllPeople",
+  posts: "posts.a11yAllPosts",
+  events: "posts.a11yAllEvents",
+  spaces: "posts.a11yAllSpaces",
+} as const;
 
 interface Props<T> {
   section: ListSection;
@@ -29,7 +37,7 @@ export default function SectionList<T>({ section, idPrefix = section, groups, ch
             className="section-group"
             data-group={group.key}
             aria-labelledby={group.heading ? id : undefined}
-            aria-label={group.heading ? undefined : `All ${section}`}
+            aria-label={group.heading ? undefined : t(flatListLabel[section])}
             data-component="SectionList"
           >
             {group.heading ? (

@@ -24,7 +24,7 @@ public enum PostTime {
     #endif
 
     public static func label(_ post: Post, now: Date, compact: Bool = false, calendar: Calendar = .current,
-                             locale: Locale = .current) -> String {
+                             locale: Locale = L10n.locale) -> String {
         guard let created = post.createdAt ?? ListGrouper.postDate(post.time) else { return post.time }
         let elapsed = max(0, now.timeIntervalSince(created))
         let minutes = Int(elapsed / 60)
@@ -39,7 +39,7 @@ public enum PostTime {
             #if canImport(Darwin)
             if !english { return relative().localizedString(from: DateComponents(second: 0)) }
             #endif
-            return "just now"
+            return "just now" // i18n-ignore: English variant of the locale formatter above
         }
         if minutes < 60 {
             #if canImport(Darwin)
@@ -47,7 +47,7 @@ public enum PostTime {
                 return relative(short: true).localizedString(from: DateComponents(minute: -minutes))
             }
             #endif
-            return "\(minutes) min ago"
+            return "\(minutes) min ago" // i18n-ignore: English variant of the locale formatter above
         }
         if days == 0 && minutes < 240 {
             let hours = minutes / 60
@@ -66,7 +66,7 @@ public enum PostTime {
             #if canImport(Darwin)
             if !english { return relative().localizedString(from: DateComponents(hour: -hours)) }
             #endif
-            return hours == 1 ? "1 hour ago" : "\(hours) hours ago"
+            return hours == 1 ? "1 hour ago" : "\(hours) hours ago" // i18n-ignore: English variant of the locale formatter above
         }
         func text(_ style: SharedFormatters.Style) -> String {
             SharedFormatters.string(created, style, locale: locale, timeZone: calendar.timeZone, calendar: calendar)

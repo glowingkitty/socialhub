@@ -17,11 +17,9 @@ public enum AppLockAfter: Int, CaseIterable, Sendable, Codable, Identifiable {
 
     public var label: String {
         switch self {
-        case .immediately: "Immediately"
-        case .oneMinute: "After 1 minute"
-        case .fiveMinutes: "After 5 minutes"
-        case .fifteenMinutes: "After 15 minutes"
-        case .oneHour: "After 1 hour"
+        case .immediately: L10n.Settings.lockImmediately
+        case .oneMinute, .fiveMinutes, .fifteenMinutes: L10n.Settings.lockAfterMinutes(count: rawValue / 60)
+        case .oneHour: L10n.Settings.lockAfterHours(count: 1)
         }
     }
 }

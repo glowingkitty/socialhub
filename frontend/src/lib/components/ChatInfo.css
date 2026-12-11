@@ -80,13 +80,13 @@
   color: var(--ink);
   font: inherit;
   font-size: 0.9rem;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .ci-action[data-component]:hover:not(:disabled) { background: var(--surface-strong); }
 .ci-action[data-component]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .ci-action[data-component]:disabled { opacity: 0.5; cursor: default; }
-.ci-value[data-component] { margin-left: auto; color: var(--muted); font-size: 0.85rem; }
+.ci-value[data-component] { margin-inline-start: auto; color: var(--muted); font-size: 0.85rem; }
 .ci-action.danger[data-component] { color: color-mix(in srgb, #d93025 72%, var(--ink)); }
 
 .ci-tabs[data-component] {
@@ -166,7 +166,7 @@
 .ci-thumb[data-component]:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .ci-duration[data-component] {
   position: absolute;
-  right: 0.35rem;
+  inset-inline-end: 0.35rem;
   bottom: 0.35rem;
   padding: 0.1rem 0.4rem;
   border-radius: 999px;
@@ -230,7 +230,7 @@
   text-align: center;
   text-wrap: balance;
 }
-.ci-encryption svg { display: inline-block; vertical-align: -2px; margin-right: 5px; }
+.ci-encryption svg { display: inline-block; vertical-align: -2px; margin-inline-end: 5px; }
 .ci-encryption small { display: block; font-size: inherit; opacity: 0.85; }
 
 /* Read receipts (docs/specs/chat-receipts.md). */

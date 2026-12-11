@@ -74,7 +74,7 @@
 .post-share .post-share-avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .post-share-avatar b {
   position: absolute;
-  right: -3px;
+  inset-inline-end: -3px;
   bottom: -2px;
   display: grid;
   place-items: center;
@@ -142,6 +142,6 @@ dialog.modal.share-modal, dialog.modal.share-compose {
   background: var(--surface);
 }
 .share-modal .post-share { position: relative; border-top: 0; }
-.share-modal .post-share h3 { padding-right: 40px; }
-.share-modal-close { position: absolute; inset: 4px 8px auto auto; min-height: 34px; min-width: 34px; padding: 0; }
+.share-modal .post-share h3 { padding-inline-end: 40px; }
+.share-modal-close { position: absolute; inset-block: 4px auto; inset-inline: auto 8px; min-height: 34px; min-width: 34px; padding: 0; }
 .share-compose > .button { justify-self: end; margin: 8px 8px 0; }

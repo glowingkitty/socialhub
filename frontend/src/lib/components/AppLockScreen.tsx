@@ -9,6 +9,7 @@ import Modal from "#lib/Modal";
 import { useStore } from "#lib/store";
 import { backend } from "#lib/backend";
 import { appLock, forgetAppLock, unlockWithPin } from "#lib/app-lock";
+import { t } from "#lib/i18n";
 import "./AppLockScreen.css";
 
 export default function AppLockScreen() {
@@ -36,8 +37,8 @@ export default function AppLockScreen() {
     setBusy(false);
     setPin("");
     setNow(Date.now());
-    if (result === "wrong") setError("Wrong PIN. Try again.");
-    else if (result === "wait") setError("Too many wrong PINs.");
+    if (result === "wrong") setError(t("settings.wrongPin"));
+    else if (result === "wait") setError(t("settings.tooManyPins"));
     else setError("");
   }
   async function logOut() {
@@ -53,15 +54,15 @@ export default function AppLockScreen() {
     <Modal className="app-lock-screen" aria-labelledby="app-lock-title" animateOpening={false} data-component="AppLockScreen">
       <form onSubmit={(event) => void submit(event)} noValidate>
         <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10M6 10h12v10H6zM12 14v2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        <h2 id="app-lock-title">SocialHub is locked</h2>
+        <h2 id="app-lock-title">{t("settings.lockedTitle")}</h2>
         <label>
-          <span>PIN</span>
+          <span>{t("settings.pin")}</span>
           <input ref={input} type="password" inputMode="numeric" autoComplete="off" maxLength={12} value={pin}
             disabled={waiting} onChange={(event) => setPin(event.currentTarget.value.replace(/\D/g, ""))} />
         </label>
-        {error ? <p className="app-lock-error" role="alert">{error}{waiting ? ` Try again in ${seconds} s.` : ""}</p> : null}
-        <button type="submit" className="button primary" disabled={busy || waiting || pin.length < 6}>Unlock</button>
-        <button type="button" className="button outline" disabled={busy} onClick={() => void logOut()}>Log out</button>
+        {error ? <p className="app-lock-error" role="alert">{error}{waiting ? <>{" "}{t("settings.tryAgainIn", { seconds })}</> : null}</p> : null}
+        <button type="submit" className="button primary" disabled={busy || waiting || pin.length < 6}>{t("settings.unlock")}</button>
+        <button type="button" className="button outline" disabled={busy} onClick={() => void logOut()}>{t("settings.logOut")}</button>
       </form>
     </Modal>
   );

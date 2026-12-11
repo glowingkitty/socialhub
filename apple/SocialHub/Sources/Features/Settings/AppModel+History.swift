@@ -99,6 +99,6 @@ extension AppModel {
         guard !evicted.isEmpty else { return }
         for item in evicted { ChatMediaCache.shared.removed(item.key) }
         mediaSync.storeRevision += 1
-        historyLog.info("media cap: removed \(evicted.count, privacy: .public) old items")
+        historyLog.info("media cap: removed \(evicted.count, privacy: .public) old items") // i18n-ignore: OSLog diagnostic
     }
 }

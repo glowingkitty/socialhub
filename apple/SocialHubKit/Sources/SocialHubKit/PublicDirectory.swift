@@ -186,7 +186,7 @@ public enum PublicDirectory {
             let rounded = (value * 10).rounded() / 10
             return String(format: "%.1f", rounded == 0 ? 0 : rounded)
         }
-        return "\(one(point.latitude)),\(one(point.longitude))"
+        return "\(one(point.latitude)),\(one(point.longitude))" // i18n-ignore: identifier
     }
 
     /// The viewer's city: their own public city centre, else the city People uses

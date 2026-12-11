@@ -12,6 +12,7 @@ const onSave = async (changes: { text?: string }) => {
     : { status: 'published', applied: true, revision: 1 };
 };
 const onClose = () => act('close');
+const rejection = (code: string) => async () => { throw new Error(code); };
 const onAppeal = async () => act('appeal');
 export default { post: own('demo-post-school-of-sardines'), onSave, onClose, onAppeal };
 export const variants = {
@@ -20,5 +21,8 @@ export const variants = {
     post: own('demo-post-school-of-sardines'), onSave, onClose, onAppeal,
     outcome: { status: 'blocked', applied: false, statement: statement('not_published', 'spam', 'It looks like ad spam, or self-promotion in a comment.', 'preview') },
   },
+  expired: { post: own('demo-post-balcony-morning'), onSave: rejection('post_edit_window_expired'), onClose },
+  engagementLocked: { post: own('demo-post-balcony-morning'), onSave: rejection('post_edit_engagement_locked'), onClose },
+  meaningChanged: { post: own('demo-post-school-of-sardines'), onSave: rejection('post_edit_changes_meaning'), onClose },
   held: { post: own('demo-post-school-of-sardines'), onSave, onClose, onAppeal, outcome: { status: 'held', applied: false } },
 };

@@ -96,8 +96,9 @@ public enum BackendError: Error, Equatable {
 @MainActor
 public final class FixtureBackend: Backend, ContactsBackend, PostsBackend {
     public let mode = BackendMode.fixtures
+    // i18n-ignore: phrases joined into notices by callers (web fixtures.ts savedWhere/deletedWhere); see the i18n report
     public let savedWhere = "on this device"
-    public let deletedWhere = "from this device"
+    public let deletedWhere = "from this device" // i18n-ignore
     public var contacts: ContactsBackend { self }
     public var posts: PostsBackend { self }
 
@@ -132,7 +133,7 @@ public final class FixtureBackend: Backend, ContactsBackend, PostsBackend {
         let text = post.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !post.attachments.isEmpty else { throw BackendError.emptyPost }
         var stored = Post.composed(id: makeId(), authorId: holder.state.me.id, text: String(text.prefix(5000)),
-                                   time: "Just now", audience: post.audience, image: post.image,
+                                   time: L10n.Misc.justNow, audience: post.audience, image: post.image,
                                    imageAlt: post.imageAlt, video: post.video, mediaLayout: post.mediaLayout,
                                    location: post.location)
         stored.createdAt = Date()

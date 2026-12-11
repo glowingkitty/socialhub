@@ -65,21 +65,26 @@ extension LiveSession: ProfileImageBackend {
     /// The own top-bar avatar keeps the small size; the profile circle (medium) and full screen
     /// (large) come from `profileImagePath`, seeded here with the sizes this device just made.
     public func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool {
+        try await setProfileImage(kind, photo, samePicture: false)
+    }
+
+    /// `samePicture`: Reposition keeps it the same picture (no past picture, likes kept;
+    /// docs/specs/profile-picture-history.md).
+    public func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture, samePicture: Bool) async throws -> Bool {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
         var args: [String: JSONValue] = ["kind": .string(kind.rawValue),
                                          "small": .string(photo.small.base64EncodedString()),
                                          "medium": .string(photo.medium.base64EncodedString())]
-        // A verified person's new private picture: compared with the verified one on this device
-        // first (docs/specs/profile-verification.md "Changing the picture"); only a clear match
-        // keeps the badge. The upload goes ahead either way.
-        if kind == .private, ownProfileImages[.private] != nil, let compare = comparePictures {
-            if verification == nil { await refreshVerification() }
-            if verification?.state == .verified, let old = try? await verificationPhoto(),
-               await compare(old, photo.large) == "same" {
-                args["same_person"] = .string(VerificationMethod.apple)
-            }
+        if samePicture, ownProfileImages[kind] != nil {
+            // Reposition: the same picture in a new crop (no past picture, likes kept).
+            args["same_picture"] = .bool(true)
         }
-        let result = try await call("profile_image_set", .object(args), bytes: photo.large)
+        if kind == .private {
+            guard let privatePhotoEvidence else { throw CoreError("503: image_check_unavailable") }
+            if let evidence = try await privatePhotoEvidence(photo) { args["evidence"] = evidence }
+        }
+        let operation = kind == .private ? "private_profile_image_set_checked" : "profile_image_set"
+        let result = try await call(operation, .object(args), bytes: photo.large)
         let ai = kind == .public && result["ai"].bool == true
         let path = profileImageStore.add(photo.small, name: "me-\(kind.rawValue)")
         setOwnImage(kind, OwnProfileImage(path: path, ai: ai, sizes: 3))
@@ -90,15 +95,13 @@ extension LiveSession: ProfileImageBackend {
         } else {
             ownMediaSync.publicVersion = nil
         }
-        sizedProfileImages[Self.sizedKey("me", path, .medium)] = profileImageStore.add(photo.medium, name: "me-\(kind.rawValue)-medium")
-        sizedProfileImages[Self.sizedKey("me", path, .large)] = profileImageStore.add(photo.large, name: "me-\(kind.rawValue)-large")
-        // The badge follows the picture only when it was the same file or clearly the same person.
-        if kind == .private {
-            let outcome = PictureVerification(rawValue: result["verification"].string ?? "none") ?? .none
-            await refreshVerification()
-            onPictureReplaced?(outcome)
-        }
+        sizedProfileImages[Self.sizedKey("me", path, .medium)] = profileImageStore.add(photo.medium, name: "me-\(kind.rawValue)-medium") // i18n-ignore: image cache key
+        sizedProfileImages[Self.sizedKey("me", path, .large)] = profileImageStore.add(photo.large, name: "me-\(kind.rawValue)-large") // i18n-ignore: image cache key
         return ai
+    }
+
+    public func privatePhotoAttestChallenge(keyID: String) async throws -> JSONValue {
+        try await call("private_photo_attest_challenge", ["key_id": .string(keyID)])
     }
 
     /// Reposition crops the saved picture's large size again (docs/specs/profile-images.md "Crop before upload").
@@ -117,7 +120,6 @@ extension LiveSession: ProfileImageBackend {
         } else {
             ownMediaSync.publicVersion = nil
         }
-        if kind == .private { await refreshVerification() }
     }
 
     func setOwnImage(_ kind: ProfileImageKind, _ image: OwnProfileImage?) {
@@ -151,7 +153,6 @@ extension LiveSession: ProfileImageBackend {
         if needPublic { publicThumb = try? await client.profileImage(person: "me", kind: "public", size: "small") }
         // Signed out (or another account) meanwhile: drop what arrived.
         guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account else { return }
-        let hadPrivate = ownProfileImages[.private]?.path
         var pending = status.pending
         if !status.hasPrivate {
             setOwnImage(.private, nil)
@@ -179,7 +180,6 @@ extension LiveSession: ProfileImageBackend {
             onChange?()
         }
         scheduleOwnImageRetry(pending)
-        if verification == nil || ownProfileImages[.private]?.path != hadPrivate { await refreshVerification() }
     }
 
     /// The own pictures and backgrounds again when due (`after` seconds since the last check).

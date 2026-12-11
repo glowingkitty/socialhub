@@ -196,6 +196,13 @@ extension AppModel {
 
     // MARK: Editing
 
+    func postEditHistory(_ post: Post) async throws -> [PostEditVersion] {
+        if let live = guest.live, post.live == true || PublicPreviewAPI.isPublicAuthor(post.authorId) {
+            return try await live.postEditHistory(post.id)
+        }
+        return post.previousVersions ?? []
+    }
+
     /// Edits one's post: text and place (`location` nil: unchanged; `.some(nil)` removes it). A
     /// public edit is checked first; blocked, it keeps the previous version (a rejected attempt).
     func editPost(_ id: String, text: String?, location: PostLocation??) async throws -> EditResult {
@@ -206,6 +213,7 @@ extension AppModel {
             if result.applied { notify(EditCopy.updated) }
             return result
         }
+        if let rejection = moderationPreviewEditRejection(id) { throw rejection }
         guard let post = postById(id) else { throw CoreError("not_found") }
         let next = text ?? post.text
         if post.audience == "public" {
@@ -223,6 +231,9 @@ extension AppModel {
             }
         }
         guard let index = state.posts.firstIndex(where: { $0.id == id }) else { throw CoreError("not_found") }
+        let archived = PostEditVersion(revision: post.revision ?? 0, createdAt: post.editedAt ?? post.createdAt ?? Date(),
+                                       text: post.text, place: post.location?.label)
+        state.posts[index].previousVersions = [archived] + (post.previousVersions ?? [])
         state.posts[index].text = next
         if let location { state.posts[index].location = location }
         state.posts[index].revision = (post.revision ?? 0) + 1
@@ -267,9 +278,9 @@ extension AppModel {
                     timestamp = pinned ? Date() : nil
                 }
                 updatePost(id) { $0.profilePinnedAt = timestamp }
-                notify(timestamp == nil ? "Unpinned from your profile." : "Pinned to your profile.")
+                notify(timestamp == nil ? L10n.Posts.unpinnedProfile : L10n.Posts.pinnedProfile)
             } catch {
-                notify("Couldn’t update your profile pin. Try again.")
+                notify(L10n.Posts.pinRetry)
             }
         }
     }
@@ -289,7 +300,7 @@ extension AppModel {
         return "published"
     }
 
-    /// The post menu's "Mark as paid partnership" / "Remove paid partnership label".
+    /// The post menu's L10n.Posts.paidMark / L10n.Posts.paidRemove.
     func togglePaidPartnership(_ id: String) {
         let next = postById(id)?.paidPartnership != true
         Task { @MainActor in

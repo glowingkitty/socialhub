@@ -12,6 +12,15 @@ final class ProfileCropTests: XCTestCase {
         XCTAssertEqual(rounded(ProfileCrop.rect(width: 1000, height: 1500, aspect: 1, point: CropPoint(x: 0.5, y: 0, zoom: 1))), [0, 0, 1000, 1000])
     }
 
+    func testNormalizedFaceBoundsDetermineTheSquareCrop() {
+        let face = CropRect(x: 0.75, y: 0.43, width: 0.1, height: 0.24)
+        let point = ProfileCrop.aroundFace(width: 2000, height: 1000, normalized: face)
+        let rect = ProfileCrop.rect(width: 2000, height: 1000, aspect: 1, point: point)
+        XCTAssertEqual(rect.width, 480, accuracy: 0.1)
+        XCTAssertEqual(rect.x + rect.width / 2, 1600, accuracy: 1)
+        XCTAssertEqual(rect.y + rect.height / 2, 550, accuracy: 1)
+    }
+
     func testABackgroundCropHasTheHeaderAspect() {
         XCTAssertEqual(ProfileCrop.headerAspect, 390.0 / 247.0, accuracy: 1e-9)
         XCTAssertEqual(CropShape.header.aspect, ProfileCrop.headerAspect)

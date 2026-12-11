@@ -24,14 +24,21 @@ async function expectTopRightStack(media: Locator) {
   return boxes;
 }
 
-test('the feed card shows "AI generated" top right above the photo count', async ({ page }) => {
+// Several photos show as a grid of tiles since 9d41556c (no "3 photos" badge): the AI label sits
+// top right on the AI photo's own tile and is part of that tile's name only.
+test('the feed card shows "AI generated" top right on the AI photo of a multi-photo post', async ({ page }) => {
   await preview(page, 'PostCard', 'aiPhotos');
-  const media = page.locator('.media-button');
-  await expect(media).toHaveAccessibleName(/AI generated/);
+  const tiles = page.locator('.post-attachments-grid .post-attachment-tile');
+  await expect(tiles).toHaveCount(3);
+  const media = tiles.first();
+  await expect(media).toHaveAccessibleName('Open photo 1 of 3, AI generated');
   await expect(media.getByText('AI generated', { exact: true })).toBeVisible();
   const boxes = await expectTopRightStack(media);
-  expect(boxes).toHaveLength(2);
-  await expect(media.locator('.post-attachment-badge')).toHaveText('3 photos');
+  expect(boxes).toHaveLength(1);
+  for (const index of [1, 2]) {
+    await expect(tiles.nth(index)).toHaveAccessibleName(`Open photo ${index + 1} of 3`);
+    await expect(tiles.nth(index).locator('[data-media-badge="ai"]')).toHaveCount(0);
+  }
   await expect(page.locator('p.ai')).toContainText('AI generated');
   await healthy(page);
 });

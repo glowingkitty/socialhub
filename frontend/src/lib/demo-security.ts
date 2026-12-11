@@ -5,12 +5,13 @@
  * WebCrypto here; the real build hashes it in the shared core (Argon2id).
  * Apple counterpart: SecurityCopy.demoDevices in apple/SocialHubKit/Sources/SocialHubKit/LiveSecurity.swift.
  */
+import { t } from "#lib/i18n";
 import type { AppLockPinBackend, SecondFactor, SecurityBackend, SecurityDevice } from "./backend/types";
 
 const DAY = 86_400_000;
 function sample(now = Date.now()): SecurityDevice[] {
   return [
-    { id: "demo-this", label: "This device", platform: "this", created_at: new Date(now - 12 * DAY).toISOString(), last_seen_at: new Date(now).toISOString(), current: true },
+    { id: "demo-this", label: t("settings.securityThisDevice"), platform: "this", created_at: new Date(now - 12 * DAY).toISOString(), last_seen_at: new Date(now).toISOString(), current: true },
     { id: "demo-iphone", label: "iPhone", platform: "iphone", created_at: new Date(now - 4 * DAY).toISOString(), last_seen_at: new Date(now - 3_600_000).toISOString(), current: false },
   ];
 }

@@ -169,7 +169,7 @@ struct ChatHistorySettingsView: View {
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
-                (Text("Code ") + Text(request.code).bold().foregroundColor(theme.ink))
+                (Text(L10n.History.codeLabel + " ") + Text(request.code).bold().foregroundColor(theme.ink))
                     .font(.lexend(12.8)).foregroundStyle(theme.muted).monospacedDigit()
             }
             .accessibilityElement(children: .combine)
@@ -340,10 +340,10 @@ struct BackupKeySheet: View {
                 .accessibilityValue(key)
                 .accessibilityIdentifier("history-key")
             HStack(spacing: 8) {
-                ProfileButton(title: "Copy", kind: .outline, identifier: "history-key-copy") {
+                ProfileButton(title: L10n.Common.copy, kind: .outline, identifier: "history-key-copy") {
                     if Pasteboard.copy(key) { model.notify(HistoryCopy.copied) }
                 }
-                ProfileButton(title: "Save", kind: .outline, identifier: "history-key-save") { saveKey() }
+                ProfileButton(title: L10n.Common.save, kind: .outline, identifier: "history-key-save") { saveKey() }
             }
             HistoryKeyField(title: HistoryCopy.keyConfirm, text: $typed, identifier: "history-key-confirm", maxLength: 4)
             HStack(spacing: 10) {
@@ -363,7 +363,7 @@ struct BackupKeySheet: View {
         let url = folder.appendingPathComponent("SocialHub backup key.txt")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data("SocialHub backup key\n\n\(key)\n\nKeep it apart from your backups.\n".utf8).write(to: url, options: .atomic)
+            try Data(L10n.History.exportedKey(key: key).utf8).write(to: url, options: .atomic)
             PrivacyShare.present(url)
         } catch {
             model.notify(HistoryCopy.error(error))

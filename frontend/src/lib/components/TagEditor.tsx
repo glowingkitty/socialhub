@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { curatedFor, customKey, interestLabel, matchKey, normalizeTag, tagProblem } from "#lib/interests";
 import { exactTagAlias, loadTagAliases, loadTagMatcher, TAG_LIMIT, type TagAliases } from "#lib/tag-suggestions";
@@ -51,8 +52,8 @@ export default function TagEditor({ tags, suggested, aliases, selection, add, re
     const problem = tagProblem(name);
     if (problem) return setError(problem);
     const key = curatedFor(name) ?? exactTagAlias(name, aliases) ?? customKey(name);
-    if (tags.some((entry) => matchKey(entry) === matchKey(key))) return setError("That tag is already selected.");
-    if (selection.added.length >= TAG_LIMIT) return setError(`Remove a tag before adding another. You can use up to ${TAG_LIMIT}.`);
+    if (tags.some((entry) => matchKey(entry) === matchKey(key))) return setError(t("interests.duplicateTag"));
+    if (selection.added.length >= TAG_LIMIT) return setError(t("interests.tagLimit", { count: TAG_LIMIT }));
     input.current?.focus({ preventScroll: true });
     add(key);
     setValue("");
@@ -65,20 +66,20 @@ export default function TagEditor({ tags, suggested, aliases, selection, add, re
   }
   return (
     <fieldset className="tag-editor">
-      <legend>Tags</legend>
-      {tags.length ? <ul aria-label="Tags for this item">
+      <legend>{t("interests.tags")}</legend>
+      {tags.length ? <ul aria-label={t("interests.itemTags")}>
         {tags.map((key) => {
           const label = interestLabel(key);
           return <li key={key} data-suggested={suggested.includes(key) || undefined}>
-            <button type="button" aria-label={`Remove tag ${label}`} onClick={() => { input.current?.focus({ preventScroll: true }); remove(key); }}>{label} ×</button>
+            <button type="button" aria-label={t("interests.removeTag", { label })} onClick={() => { input.current?.focus({ preventScroll: true }); remove(key); }}>{label} ×</button>
           </li>;
         })}
       </ul> : null}
-      {suggested.length ? <p>Suggested from what you wrote</p> : null}
+      {suggested.length ? <p>{t("interests.tagsSuggested")}</p> : null}
       <div className="tag-editor-input">
-        <input ref={input} aria-label="Add a tag" type="text" value={value} maxLength={40} onKeyDown={handleKey}
+        <input ref={input} aria-label={t("interests.tagPrompt")} type="text" value={value} maxLength={40} onKeyDown={handleKey}
           onChange={(event) => { setValue(event.target.value); setError(""); }} />
-        <button type="button" className="button outline" disabled={!value.trim()} onClick={addTag}>Add tag</button>
+        <button type="button" className="button outline" disabled={!value.trim()} onClick={addTag}>{t("interests.addTag")}</button>
       </div>
       {error ? <p role="alert">{error}</p> : null}
     </fieldset>

@@ -84,13 +84,20 @@ pub struct Session<T: Transport + Clone> {
     /// What this installation is for the device list (`web`, `iphone`, `ipad`, `mac`,
     /// `watch`): set on every client this session makes (docs/specs/account-security.md).
     device_platform: String,
+    /// The app's UI language (`language` op): sent by every client this session makes.
+    language: String,
 }
 
 /// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
 /// the manifests in `store`.
 fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
     for group in ["posts", "pinned_posts"] {
-        for post in page.get_mut(group).and_then(Value::as_array_mut).into_iter().flatten() {
+        for post in page
+            .get_mut(group)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
             let Some(media) = post["media"].as_array().cloned() else {
                 continue;
             };
@@ -174,6 +181,7 @@ impl<T: Transport + Clone> Session<T> {
             shared_links: BTreeMap::new(),
             refill_parts: BTreeMap::new(),
             device_platform: "web".into(),
+            language: String::new(),
         })
     }
     /// The platform guests register with (see `platform`).
@@ -190,6 +198,7 @@ impl<T: Transport + Clone> Session<T> {
         let mut client = Client::restore(record, None, Some(master), self.transport.clone())?;
         client.wall_clock = self.clock;
         client.device_platform = self.device_platform.clone();
+        client.language = self.language.clone();
         client.journal = Some(Box::new(self.journal.clone()));
         self.client = client;
         self.signed_in = true;
@@ -233,6 +242,7 @@ impl<T: Transport + Clone> Session<T> {
         let mut client = Client::new(&self.api_url, self.transport.clone())?;
         client.wall_clock = self.clock;
         client.device_platform = self.device_platform.clone();
+        client.language = self.language.clone();
         self.client = client;
         self.signed_in = false;
         self.pairing = None;
@@ -647,6 +657,14 @@ impl<T: Transport + Clone> Session<T> {
                 self.client.device_platform = platform.to_owned();
                 json!({})
             }
+            // The UI language (docs/i18n.md): sent with every request, and stored on the account
+            // when signed in so emails and pushes use it. Sent on start and on every change.
+            "language" => {
+                let language = arg(args, "language")?.to_owned();
+                let result = self.client.set_language(&language)?;
+                self.language = language;
+                result
+            }
             "security_devices" => self.authed(|c| c.security_devices())?,
             "security_device_sign_out" => {
                 let id = arg(args, "id")?.to_owned();
@@ -936,7 +954,7 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.set_discovery_settings(body.clone()))?
             }
             "message_request_send" => self.authed(|c| {
-                c.send_message_request(arg(args, "recipient_id")?, arg(args, "text")?)
+                c.send_message_request_with(arg(args, "recipient_id")?, arg(args, "text")?, &args["picture_reply"])
             })?,
             "message_requests" => self.authed(|c| c.message_requests(args["declined"] == true))?,
             "message_request_accept" => self.authed(|c| c.accept_message_request(arg(args, "id")?))?,
@@ -1115,6 +1133,11 @@ impl<T: Transport + Clone> Session<T> {
                     );
                     message["mentions"] = if mentions.is_empty() { Value::Null } else { json!(mentions) };
                     message["reply_to"] = message["body"]["reply_to"].clone();
+                    // A reply to a profile picture: its reference only (docs/specs/profile-picture-history.md).
+                    let picture = &message["body"]["picture_reply"];
+                    message["picture_reply"] = socialhub_client_core::profile_pictures::picture_reference(
+                        picture["owner"].as_str().unwrap_or_default(), picture["picture"].as_str().unwrap_or_default(),
+                    ).unwrap_or(Value::Null);
                     message["forwarded"] = message["body"]["forwarded"].clone();
                     message["message_request"] = message["body"]["message_request"].clone();
                     message.as_object_mut().context("invalid_message")?.remove("sender_device_id");
@@ -1476,6 +1499,11 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_sticker(id, &sticker_id, &alt) })
                 } else if let Some(bytes) = bytes {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_file(id, body, bytes, arg(args, "filename")?) })
+                } else if let Some(r) = args["picture_reply"].as_object() {
+                    // A reply to a profile picture (docs/specs/profile-picture-history.md).
+                    let owner = r.get("owner").and_then(Value::as_str).unwrap_or("").to_owned();
+                    let picture = r.get("picture").and_then(Value::as_str).unwrap_or("").to_owned();
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_picture_reply(id, body, &owner, &picture) })
                 } else if args["mentions"].is_array() {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_text(id, body, args["reply_to"].as_str(), &args["link_preview"], &args["mentions"]) })
                 } else if !args["link_preview"].is_null() {
@@ -1606,15 +1634,15 @@ impl<T: Transport + Clone> Session<T> {
             "buffer" => self.authed(|c| c.buffer())?,
             "buffer_connect" => {
                 let key = arg(args, "key")?.to_owned();
-                self.authed(|c| c.buffer_connect(&key))?
+                self.authed(|c| c.crosspost_connect(&key, opt(args, "provider").unwrap_or("buffer"), opt(args, "target").unwrap_or("")))?
             }
-            "buffer_refresh" => self.authed(|c| c.buffer_refresh())?,
+            "buffer_refresh" => self.authed(|c| c.buffer_refresh_account(opt(args, "id")))?,
             "buffer_choose" => {
                 let defaults = args["defaults"].as_array().map(|ids| strings(ids));
                 let mode = opt(args, "mode").map(str::to_owned);
                 self.authed(|c| c.buffer_choose(defaults.as_deref(), mode.as_deref()))?
             }
-            "buffer_disconnect" => self.authed(|c| c.buffer_disconnect())?,
+            "buffer_disconnect" => self.authed(|c| c.buffer_disconnect_account(opt(args, "id")))?,
             "crosspost_check" => {
                 let ids = strings(args["channels"].as_array().map(Vec::as_slice).unwrap_or(&[]));
                 let text = opt(args, "text").unwrap_or("").to_owned();
@@ -2040,6 +2068,28 @@ impl<T: Transport + Clone> Session<T> {
             // large variant (≈2048 px), `small` (≈160) and `medium` (≈640) base64; all are
             // checked by the server before they are saved. Older apps send `thumb` (≈480) and a
             // ≈1280 px large one instead: that two-size picture is still saved.
+            "private_profile_image_set_checked" => {
+                let large = bytes.context("missing_bytes")?;
+                let small = socialhub_client_core::decoded(&args["small"])?;
+                let medium = socialhub_client_core::decoded(&args["medium"])?;
+                // `same_picture`: Reposition, the same picture in a new crop (no past picture,
+                // likes kept; docs/specs/profile-picture-history.md).
+                let result = if args["same_picture"] == true {
+                    self.authed(|client| client.reposition_private_profile_image_checked(
+                        &small, &medium, large, args.get("evidence"),
+                    ))?
+                } else {
+                    self.authed(|client| client.set_private_profile_image_after_check(
+                        &small, &medium, large, args.get("evidence"),
+                    ))?
+                };
+                let _ = self.authed(|client| client.sync_peer_cards());
+                result
+            }
+            "private_photo_attest_challenge" => {
+                let key = arg(args, "key_id")?.to_owned();
+                self.authed(|client| client.private_photo_attest_challenge(&key))?
+            }
             "profile_image_set" => {
                 let kind = arg(args, "kind")?.to_owned();
                 let large = clean_media(bytes.context("missing_bytes")?, false)?;
@@ -2051,6 +2101,10 @@ impl<T: Transport + Clone> Session<T> {
                 let r = if let (Some(method), true) = (&same_person, kind == "private" && args["medium"].is_string()) {
                     let (small, medium) = (variant("small")?, variant("medium")?);
                     self.authed(|c| c.set_private_image_same_person(&small, &medium, &large, method))?
+                } else if args["medium"].is_string() && args["same_picture"] == true {
+                    // Reposition: the same picture in a new crop (no past picture, likes kept).
+                    let (small, medium) = (variant("small")?, variant("medium")?);
+                    self.authed(|c| c.reposition_profile_image(&kind, &small, &medium, &large))?
                 } else if args["medium"].is_string() {
                     let (small, medium) = (variant("small")?, variant("medium")?);
                     self.authed(|c| c.set_profile_image_sizes(&kind, &small, &medium, &large))?
@@ -2063,6 +2117,34 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.client.persist()?;
                 r
+            }
+            // Profile picture likes and history (docs/specs/profile-picture-history.md). The bytes
+            // of a listed picture come from `profile_image` with kind `picture:<id>`.
+            "profile_pictures" => {
+                let person = args["person"].as_str().unwrap_or("me").to_owned();
+                self.authed(|c| c.profile_pictures(&person))?
+            }
+            "profile_picture_visibility" => {
+                let (id, visibility) = (arg(args, "id")?.to_owned(), arg(args, "visibility")?.to_owned());
+                let r = self.authed(|c| c.set_profile_picture_visibility(&id, &visibility))?;
+                let _ = self.authed(|c| c.sync_peer_cards());
+                self.client.persist()?;
+                r
+            }
+            "profile_picture_delete" => {
+                let id = arg(args, "id")?.to_owned();
+                let r = self.authed(|c| c.delete_profile_picture(&id))?;
+                let _ = self.authed(|c| c.sync_peer_cards());
+                self.client.persist()?;
+                r
+            }
+            "profile_picture_like" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.like_profile_picture(&id, args["liked"] != false))?
+            }
+            "profile_picture_likes" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.profile_picture_likes(&id))?
             }
             "profile_image_restore_previous" => {
                 let r = self.authed(|c| c.restore_previous_profile_image())?;
@@ -2128,6 +2210,12 @@ impl<T: Transport + Clone> Session<T> {
             "profile_image_status" => {
                 let person = args["person"].as_str().unwrap_or("me").to_owned();
                 self.authed(|c| c.profile_image_status(&person))?
+            }
+            "profile_photo_confirm" => {
+                let person = arg(args, "person")?.to_owned();
+                let check = arg(args, "check_id")?.to_owned();
+                let answer = args["looks_like_them"].as_bool().context("missing_answer")?;
+                self.authed(|c| c.confirm_profile_photo(&person, &check, answer))?
             }
             // Interests (docs/specs/interests.md): check a custom tag before saving it, and
             // replace the public interests. Private interests are the shared field `interests`.
@@ -2261,6 +2349,14 @@ impl<T: Transport + Clone> Session<T> {
             "post_appeal" => {
                 let (id, note) = (arg(args, "id")?, args["note"].as_str().unwrap_or(""));
                 self.authed(|c| c.appeal_post(id, note))?
+            }
+            "post_edit_history" => {
+                let id = arg(args, "id")?;
+                if self.signed_in {
+                    self.authed(|c| c.post_edit_history(id))?
+                } else {
+                    self.client.post_edit_history(id)?
+                }
             }
             // Edit one's post or comment: `{id, text?, location? (null removes),
             // paid_partnership?}`; media stay.
@@ -2496,6 +2592,10 @@ impl<T: Transport + Clone> Session<T> {
     /// `size` small/medium/large, `thumb` = small). A private image is verified against its
     /// server check.
     pub fn profile_image(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
+        // `picture:<id>`: any listed picture, past ones included (profile-picture-history.md).
+        if let Some(picture) = kind.strip_prefix("picture:") {
+            return self.authed(|c| c.profile_picture_image(person, picture, size));
+        }
         self.authed(|c| c.profile_image(person, kind, size))
     }
     /// Bytes of a profile background (`size`: "card" or "header"); a private one is decrypted.

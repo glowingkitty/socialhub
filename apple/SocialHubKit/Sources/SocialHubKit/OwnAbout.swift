@@ -77,7 +77,7 @@ public struct PublicLink: Codable, Hashable, Sendable {
     public var safeHref: String? { Self.safe(href) }
 
     /// "Instagram @ari.bikes" (the circle's accessibility name).
-    public var name: String { "\(platform.label) \(label ?? raw)" }
+    public var name: String { L10n.Profile.linkName(field: platform.label, value: label ?? raw) }
 
     public init(from decoder: Decoder) throws {
         let json = try JSONValue(from: decoder)
@@ -191,30 +191,29 @@ public enum OwnAbout {
 
     // MARK: Wording (web OwnAbout.tsx, OwnSharedProfile.tsx)
 
-    public static let met = "People you’ve met"
-    public static let everyone = "Everyone"
-    public static let aboutHeading = "A little about me"
-    public static let aboutPrivatePlaceholder = "Write something about yourself"
-    public static let aboutPublicPlaceholder = "Write something for everyone"
-    public static let cityHeading = "Home city"
-    public static let cityPrivatePlaceholder = "Add your home city"
-    public static let cityPublicPlaceholder = "Add a public city"
-    public static let nameHeading = "Your name"
-    public static let namePrivatePlaceholder = "How people you meet know you"
-    public static let namePublicPlaceholder = "Public display name (else your username)"
-    public static func usernameLine(_ username: String) -> String { "Username @\(username) · in Settings → Account and profile" }
-    public static let messengersHeading = "Ways to reach me"
+    public static var met: String { L10n.Story.audienceMet }
+    public static var everyone: String { L10n.Story.audienceEveryone }
+    public static var aboutHeading: String { L10n.Story.aboutHeading }
+    public static var aboutPrivatePlaceholder: String { L10n.Story.aboutPrivatePlaceholder }
+    public static var aboutPublicPlaceholder: String { L10n.Story.aboutPublicPlaceholder }
+    public static var cityHeading: String { L10n.Story.cityHeading }
+    public static var cityPrivatePlaceholder: String { L10n.Story.cityPrivatePlaceholder }
+    public static var cityPublicPlaceholder: String { L10n.Story.cityPublicPlaceholderShort }
+    public static var nameHeading: String { L10n.Story.nameHeading }
+    public static var namePrivatePlaceholder: String { L10n.Story.namePrivatePlaceholder }
+    public static var namePublicPlaceholder: String { L10n.Story.namePublicPlaceholder }
+    public static func usernameLine(_ username: String) -> String { L10n.Story.usernameLine(username: username) }
+    public static var messengersHeading: String { L10n.Profile.messengersHeading }
     public static func messengerSaved(public: Bool) -> String {
-        `public` ? "Saved. Everyone can see it on your public profile."
-                 : "Saved. People you’ve met can see it, end-to-end encrypted."
+        `public` ? L10n.Profile.messengerSavedPublic : L10n.Profile.messengerSavedPrivate
     }
-    public static let saved = "Saved"
-    public static let saveFailed = "Couldn’t save. Try again."
+    public static var saved: String { L10n.Story.saved }
+    public static var saveFailed: String { L10n.Story.saveFailed }
     /// Settings → Account and profile (web AppShell `data-settings-username`).
     public static func settingsUsername(_ handle: String) -> String {
         handle.hasPrefix("@") ? handle : "@\(handle)"
     }
-    public static let settingsUsernameNote = " · everyone can find you by it; it can’t be changed."
+    public static var settingsUsernameNote: String { " " + L10n.Profile.settingsUsernameNote }
 
     // MARK: Private profile fields
 
@@ -341,13 +340,13 @@ public enum OwnAbout {
     /// "From Hamburg, Germany" (no handle any more); nil without a city.
     public static func fromLine(city: String, country: String?) -> String? {
         guard !city.isEmpty else { return nil }
-        let suffix = country.map { $0.isEmpty || city.contains(",") ? "" : ", \($0)" } ?? ""
-        return "From \(city)\(suffix)"
+        if let country, !country.isEmpty, !city.contains(",") { return L10n.Story.fromCityCountry(city: city, country: country) }
+        return L10n.Story.fromCity(city: city)
     }
 
     /// The empty text: "Nothing here yet." on your own, "<First> hasn’t written anything yet."
     public static func empty(firstName: String, own: Bool) -> String {
-        own ? "Nothing here yet." : "\(firstName) hasn’t written anything yet."
+        own ? L10n.Story.emptyOwn : L10n.Story.emptyOther(name: firstName)
     }
 }
 
@@ -369,9 +368,9 @@ public enum OwnAboutAudience: String, CaseIterable, Hashable, Sendable {
 extension OwnAbout {
     // MARK: The audience switch (web OwnAbout.tsx)
 
-    public static let audienceMetNote = "End-to-end encrypted. Only people you’ve met can read it."
-    public static let audiencePublicNote = "Shown on your public profile. Checked against the community guidelines."
-    public static let audienceGuestNote = "End-to-end encrypted. Only people you meet can read it."
+    public static var audienceMetNote: String { L10n.Story.audienceNoteMet }
+    public static var audiencePublicNote: String { L10n.Story.audienceNotePublic }
+    public static var audienceGuestNote: String { L10n.Story.audienceNoteGuest }
 
     /// The tab in effect: guests have no switch, so always "People you’ve met".
     public static func audience(_ selected: OwnAboutAudience, account: Bool) -> OwnAboutAudience {
@@ -390,21 +389,20 @@ extension OwnAbout {
     /// explanation is the note at the top).
     public static func messengersHint(_ audience: OwnAboutAudience, empty: Bool) -> String {
         guard empty else { return "" }
-        return audience == .met ? "Add how people you’ve met can reach you."
-                                : "Add a link everyone can see on your public profile."
+        return audience == .met ? L10n.Profile.messengersEmptyMet : L10n.Profile.messengersEmptyPublic
     }
 
     /// The add form's heading for private entries that can be made public (Everyone tab).
-    public static let showExistingHeading = "Or show one you already have"
+    public static var showExistingHeading: String { L10n.Profile.showExisting }
 
     /// A chip that makes an existing private entry public.
     public static func showExistingLabel(_ entry: PrivateMessengers.Entry) -> String {
-        "Show \(entry.field.label) \(entry.value) to everyone"
+        L10n.Profile.a11yShowExisting(field: entry.field.label, value: entry.value)
     }
 
     /// The × on the Everyone tab: it only takes the entry off the public profile.
     public static func hideFromEveryone(_ entry: PrivateMessengers.Entry) -> String {
-        "Hide \(entry.field.label) \(entry.value) from everyone"
+        L10n.Profile.a11yHideMessenger(field: entry.field.label, value: entry.value)
     }
 
     /// The circles a tab shows: all your entries for people you've met, only the public ones

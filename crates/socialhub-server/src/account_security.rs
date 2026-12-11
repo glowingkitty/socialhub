@@ -68,24 +68,26 @@ pub fn platform(h: &HeaderMap) -> String {
 }
 
 /// What people see for a platform label ("iPhone", "Browser on Mac").
-pub fn label(platform: &str) -> String {
-    match platform {
-        "iphone" => "iPhone".into(),
-        "ipad" => "iPad".into(),
-        "mac" => "Mac".into(),
-        "watch" => "Apple Watch".into(),
-        "cli" => "Command line".into(),
-        "tui" => "Terminal app".into(),
+/// The device's name in `lang` (product names stay as they are).
+pub fn label(lang: &str, platform: &str) -> String {
+    let key = match platform {
+        "iphone" => return "iPhone".into(),
+        "ipad" => return "iPad".into(),
+        "mac" => return "Mac".into(),
+        "watch" => return "Apple Watch".into(),
+        "cli" => "server.deviceCli",
+        "tui" => "server.deviceTui",
         p => match p.strip_prefix("web/") {
-            Some("ios") => "Browser on iPhone or iPad".into(),
-            Some("macos") => "Browser on Mac".into(),
-            Some("android") => "Browser on Android".into(),
-            Some("windows") => "Browser on Windows".into(),
-            Some("linux") => "Browser on Linux".into(),
-            Some(_) => "Browser".into(),
-            None => "Unknown device".into(),
+            Some("ios") => "server.deviceBrowserIos",
+            Some("macos") => "server.deviceBrowserMac",
+            Some("android") => "server.deviceBrowserAndroid",
+            Some("windows") => "server.deviceBrowserWindows",
+            Some("linux") => "server.deviceBrowserLinux",
+            Some(_) => "server.deviceBrowser",
+            None => "server.deviceUnknown",
         },
-    }
+    };
+    crate::i18n::t(lang, key, &[])
 }
 
 pub fn device_header(h: &HeaderMap) -> Option<DeviceHeader> {
@@ -349,6 +351,7 @@ async fn gate(conn: &mut PgConnection, account_id: &str) -> Result<()> {
 async fn devices(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = security::current(&s, &h).await?;
     let current = session_device(&s, &h).await?;
+    let lang = crate::i18n::of(&a);
     let rows = sqlx::query(
         "SELECT id, platform, created_at, last_seen_at FROM account_devices
           WHERE account_id=$1 AND signed_out_at IS NULL ORDER BY last_seen_at DESC, created_at DESC LIMIT 50",
@@ -362,7 +365,7 @@ async fn devices(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>>
             let id: String = r.get("id");
             let platform: String = r.get("platform");
             json!({
-                "id": id, "label": label(&platform), "platform": platform,
+                "id": id, "label": label(lang, &platform), "platform": platform,
                 "created_at": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at").to_rfc3339(),
                 "last_seen_at": r.get::<chrono::DateTime<chrono::Utc>, _>("last_seen_at").to_rfc3339(),
                 "current": current.as_deref() == Some(id.as_str()),
@@ -473,11 +476,13 @@ async fn reauth_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Js
     };
     sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)")
         .bind(&id).bind(&email).bind(hash(format!("{id}{code}").as_bytes())).execute(&s.pool).await?;
-    let product = &s.settings.product_name;
-    let subject = format!("{product} security code");
-    let body = format!(
-        "Your code to confirm a security change in {product}: {code}\n\nIt expires in 10 minutes. If you did not ask for it, someone may be using one of your devices: open Settings > Security and sign out the devices you don't recognise."
-    );
+    let lang = crate::i18n::of(&a);
+    let args = [
+        ("product", s.settings.product_name.as_str()),
+        ("code", code.as_str()),
+    ];
+    let subject = crate::i18n::t(lang, "email.securityCodeSubject", &args);
+    let body = crate::i18n::t(lang, "email.securityCodeBody", &args);
     let mailbox = json!({"email": email, "code": code, "subject": subject, "body": body});
     crate::api::deliver_email(&s, &email, &subject, &body, &id, mailbox).await?;
     Ok(Json(json!({"verification_id": id})))
@@ -597,51 +602,40 @@ impl Alert {
     }
 }
 
-fn method_phrase(method: Option<&str>) -> &'static str {
-    match method {
-        Some("email_code") => " with an email code",
-        Some("authenticator") => " with an authenticator code",
-        Some("passkey") => " with a passkey",
-        Some("pairing") => " with a device link",
-        Some("password") => " with only the password",
-        _ => "",
-    }
-}
-
 /// The alert sentence: "A new device signed in to your account: iPhone, 6 Dec 14:02 UTC. Not
 /// you? Open Settings > Security."
 pub fn text(
+    lang: &str,
     alert: Alert,
     platform: &str,
     method: Option<&str>,
     at: chrono::DateTime<chrono::Utc>,
 ) -> String {
-    let what = match alert {
-        Alert::NewDevice => "A new device signed in to your account".to_string(),
-        Alert::KeyRelease => format!(
-            "A new device got access to your account{}",
-            method_phrase(method)
-        ),
-        Alert::PasswordChanged => "Your password was changed".into(),
-        Alert::PasskeyAdded => "A passkey was added to your account".into(),
-        Alert::RecoveryKeyChanged => "Your recovery key was changed".into(),
-        Alert::RecoveryKeyRemoved => "Your recovery key was removed".into(),
-        Alert::RecoveryKeyUsed => "Your recovery key was used to sign in".into(),
-        Alert::SecondFactorChanged => "Your login protection on new devices was changed".into(),
-        Alert::SecondFactorOff => {
-            "Login protection on new devices was turned off: your password alone now signs in"
-                .into()
-        }
+    let key = match alert {
+        Alert::NewDevice => "server.securityNewDevice",
+        Alert::KeyRelease => match method {
+            Some("email_code") => "server.securityKeyReleaseEmailCode",
+            Some("authenticator") => "server.securityKeyReleaseAuthenticator",
+            Some("passkey") => "server.securityKeyReleasePasskey",
+            Some("pairing") => "server.securityKeyReleasePairing",
+            Some("password") => "server.securityKeyReleasePassword",
+            _ => "server.securityKeyRelease",
+        },
+        Alert::PasswordChanged => "server.securityPasswordChanged",
+        Alert::PasskeyAdded => "server.securityPasskeyAdded",
+        Alert::RecoveryKeyChanged => "server.securityRecoveryKeyChanged",
+        Alert::RecoveryKeyRemoved => "server.securityRecoveryKeyRemoved",
+        Alert::RecoveryKeyUsed => "server.securityRecoveryKeyUsed",
+        Alert::SecondFactorChanged => "server.securitySecondFactorChanged",
+        Alert::SecondFactorOff => "server.securitySecondFactorOff",
     };
-    let after = if alert == Alert::RecoveryKeyUsed {
-        " The old key no longer works."
-    } else {
-        ""
-    };
-    format!(
-        "{what}: {}, {}.{after} Not you? Open Settings > Security.",
-        label(platform),
-        at.format("%-d %b %H:%M UTC")
+    crate::i18n::t(
+        lang,
+        key,
+        &[
+            ("device", &label(lang, platform)),
+            ("time", &crate::i18n::short_time(lang, at)),
+        ],
     )
 }
 
@@ -707,10 +701,11 @@ async fn deliver(
     if !notify {
         return Ok(());
     }
-    let sentence = text(alert, platform, method, at);
-    let product = &s.settings.product_name;
-    let subject = format!("{product}: security alert");
-    let body = format!("{sentence}\n\nIf this was you, there is nothing to do.\n");
+    let lang = crate::i18n::account_language(s, account_id).await;
+    let sentence = text(lang, alert, platform, method, at);
+    let product = [("product", s.settings.product_name.as_str())];
+    let subject = crate::i18n::t(lang, "email.securityAlertSubject", &product);
+    let body = crate::i18n::t(lang, "email.securityAlertBody", &[("alert", &sentence)]);
     let mailbox = json!({"email": email, "subject": subject, "body": body, "kind": "security_alert", "alert": alert.kind()});
     if let Err(e) = crate::api::deliver_email(
         s,
@@ -836,15 +831,18 @@ mod tests {
             .unwrap()
             .with_timezone(&chrono::Utc);
         assert_eq!(
-            text(Alert::NewDevice, "iphone", None, at),
+            text("en", Alert::NewDevice, "iphone", None, at),
             "A new device signed in to your account: iPhone, 6 Dec 14:02 UTC. Not you? Open Settings > Security."
         );
         assert_eq!(
-            text(Alert::KeyRelease, "web/macos", Some("email_code"), at),
+            text("en", Alert::KeyRelease, "web/macos", Some("email_code"), at),
             "A new device got access to your account with an email code: Browser on Mac, 6 Dec 14:02 UTC. Not you? Open Settings > Security."
         );
-        assert!(
-            text(Alert::RecoveryKeyUsed, "cli", None, at).contains("The old key no longer works.")
+        assert!(text("en", Alert::RecoveryKeyUsed, "cli", None, at)
+            .contains("The old key no longer works."));
+        assert_eq!(
+            text("de", Alert::PasswordChanged, "web/linux", None, at),
+            "Dein Passwort wurde geändert: Browser auf Linux, 6. Dez. 14:02 UTC. Warst du das nicht? Öffne Einstellungen > Sicherheit."
         );
     }
 
@@ -866,7 +864,7 @@ mod tests {
         let d = device_header(&h).unwrap();
         assert_eq!(d.mls_id.as_deref(), Some(id.as_str()));
         assert_eq!(d.platform, "web/macos");
-        assert_eq!(label(&d.platform), "Browser on Mac");
+        assert_eq!(label("en", &d.platform), "Browser on Mac");
         h.insert("x-socialhub-platform", HeaderValue::from_static("toaster"));
         assert_eq!(platform(&h), "unknown");
         h.insert("x-socialhub-device", HeaderValue::from_static("short"));

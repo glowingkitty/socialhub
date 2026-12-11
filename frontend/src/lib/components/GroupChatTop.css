@@ -14,7 +14,7 @@
   border-radius: 1rem;
   background: var(--surface-soft);
   color: var(--ink);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .gct-icon[data-component] {

@@ -16,13 +16,13 @@ struct PostsScreen: View {
                 let toggle = ViewToggle(grid: Binding(get: { model.postsGrid }, set: { model.postsGrid = $0 }))
                 if sections.latest == nil { toggle.frame(maxWidth: .infinity, alignment: .trailing) }
                 if sections.latest == nil, sections.groups.isEmpty {
-                    Text("No posts to show.").font(WatchFont.meta).foregroundStyle(WatchColor.muted).padding(.top, 20)
+                    Text(L10n.Watch.noPosts).font(WatchFont.meta).foregroundStyle(WatchColor.muted).padding(.top, 20)
                 }
                 if let latest = sections.latest {
                     // Compact, so other people's posts show on the first screen (owner, 6 Dec 2026):
                     // the heading shares its row with the list/grid toggle.
                     HStack(alignment: .center, spacing: 4) {
-                        WatchGroupHeading(heading: ListHeading(title: "Your latest post"))
+                        WatchGroupHeading(heading: ListHeading(title: L10n.Watch.latestPost))
                             .accessibilityIdentifier("watch-latest-own-heading")
                         toggle.fixedSize()
                     }
@@ -53,11 +53,11 @@ struct ViewToggle: View {
     @Binding var grid: Bool
     var body: some View {
         HStack(spacing: 4) {
-            option("List", symbol: "rectangle.grid.1x2", on: !grid) { grid = false }
-            option("Grid", symbol: "square.grid.2x2", on: grid) { grid = true }
+            option(L10n.Watch.a11yListView, id: "list", symbol: "rectangle.grid.1x2", on: !grid) { grid = false }
+            option(L10n.Watch.a11yGridView, id: "grid", symbol: "square.grid.2x2", on: grid) { grid = true }
         }
     }
-    private func option(_ title: String, symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
+    private func option(_ label: String, id: String, symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(on ? WatchColor.inverse : WatchColor.ink)
@@ -65,9 +65,9 @@ struct ViewToggle: View {
                 .background(Capsule().fill(on ? WatchColor.control : WatchColor.surfaceStrong))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(title) view")
+        .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("watch-posts-\(title.lowercased())")
+        .accessibilityIdentifier("watch-posts-\(id)")
     }
 }
 
@@ -111,7 +111,7 @@ struct LatestOwnRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Open your profile")
+            .accessibilityLabel(L10n.Watch.a11yOpenYourProfile)
             .accessibilityIdentifier("watch-latest-own-author-\(post.id)")
             Button {
                 if media != nil { model.viewer = ViewerState(start: post.id) } else { model.path.append(.comments(post.id)) }
@@ -135,7 +135,7 @@ struct LatestOwnRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Open your latest post" + (post.text.isEmpty ? "" : ": " + post.text))
+            .accessibilityLabel(post.text.isEmpty ? L10n.Watch.a11yOpenLatest : L10n.Watch.a11yOpenLatestText(text: post.text))
             .accessibilityIdentifier("watch-latest-own-\(post.id)")
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -157,11 +157,11 @@ struct PostCard: View {
             HStack(alignment: .top, spacing: 7) {
                 NavigationLink(value: authorRoute) { WatchAvatar(person: author, size: 32) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(post.authorId == "me" || post.authorId == model.state.me.id ? "Open your profile" : "Open \(author?.name ?? "the author")’s profile")
+                    .accessibilityLabel(post.authorId == "me" || post.authorId == model.state.me.id ? L10n.Watch.a11yOpenYourProfile : author.map { L10n.Watch.a11yOpenProfileOf(name: $0.name) } ?? L10n.Watch.a11yOpenAuthorProfile)
                     .accessibilityIdentifier("watch-post-avatar-\(post.id)")
                 VStack(alignment: .leading, spacing: 1) {
                     NavigationLink(value: authorRoute) {
-                        Text(author.map { DisplayName.postAuthor($0, post: post, own: post.authorId == model.state.me.id) } ?? "SocialHub")
+                        Text(author.map { DisplayName.postAuthor($0, post: post, own: post.authorId == model.state.me.id) } ?? "SocialHub") // i18n-ignore: product name
                             .font(WatchFont.lexend(14, .bold)).lineLimit(1)
                     }
                     .buttonStyle(.plain)
@@ -173,7 +173,7 @@ struct PostCard: View {
                                 .accessibilityLabel(post.audience)
                         }
                         if model.isFiller(post: post) {
-                            Text("Dummy").font(WatchFont.lexend(9, .bold)).foregroundStyle(WatchColor.muted)
+                            Text(L10n.Watch.dummy).font(WatchFont.lexend(9, .bold)).foregroundStyle(WatchColor.muted)
                         }
                     }
                     if let place = WatchNavigation.shortPlace(post.location?.label, limit: 16) {
@@ -181,8 +181,8 @@ struct PostCard: View {
                             Label(place, systemImage: "mappin").font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Place: \(post.location?.label ?? place)")
-                        .accessibilityHint("Shows it on the map")
+                        .accessibilityLabel(L10n.Watch.a11yPlace(place: post.location?.label ?? place))
+                        .accessibilityHint(L10n.Watch.a11yShowsOnMap)
                         .accessibilityIdentifier("watch-post-place-\(post.id)")
                     }
                 }
@@ -201,7 +201,7 @@ struct PostCard: View {
                         if AiMediaFilter.hasAiMedia(post) {
                             WatchIconView(.ai, size: 18).foregroundStyle(.white).padding(7)
                                 .shadow(color: .black.opacity(0.5), radius: 3)
-                                .accessibilityLabel("AI generated")
+                                .accessibilityLabel(L10n.Watch.aiGenerated)
                         }
                     }
                     .contentShape(Rectangle())
@@ -212,7 +212,7 @@ struct PostCard: View {
                     Button { aiInfo = true } label: {
                         HStack(spacing: 4) {
                             WatchIconView(.ai, size: 12)
-                            Text("Image is AI generated").font(WatchFont.small)
+                            Text(L10n.Watch.imageIsAi).font(WatchFont.small)
                             Image(systemName: "questionmark.circle.fill").font(.system(size: 11))
                         }
                         .foregroundStyle(WatchColor.muted).frame(maxWidth: .infinity)
@@ -224,12 +224,12 @@ struct PostCard: View {
                 Button { model.toggleLike(post.id) } label: {
                     HStack(spacing: 3) {
                         WatchIconView(.heart, size: 22).foregroundStyle(post.liked ? WatchColor.accent : WatchColor.ink)
-                        if post.likes > 0 { Text("\(post.likes)").font(WatchFont.small) }
+                        if post.likes > 0 { Text(String(post.likes)).font(WatchFont.small) }
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(post.liked ? "Unlike" : "Like")
-                .accessibilityValue("\(post.likes)")
+                .accessibilityLabel(post.liked ? L10n.Watch.unlike : L10n.Watch.like)
+                .accessibilityValue(String(post.likes))
                 .accessibilityIdentifier("watch-like-\(post.id)")
                 Spacer()
                 StackedAvatars(people: model.commenters(post), size: 18)
@@ -237,7 +237,7 @@ struct PostCard: View {
                     WatchIconView(.comment, size: 22).foregroundStyle(WatchColor.ink)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(post.comments.isEmpty ? "Comment" : "\(post.comments.count) comments")
+                .accessibilityLabel(post.comments.isEmpty ? L10n.Watch.comment : L10n.Watch.commentsCount(count: post.comments.count))
                 .accessibilityIdentifier("watch-comment-\(post.id)")
             }
             .padding(.horizontal, 10).padding(.bottom, 10)
@@ -247,10 +247,10 @@ struct PostCard: View {
         .watchCard(radius: 18)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-post-\(post.id)")
-        .alert("AI generated", isPresented: $aiInfo) {
-            Button("OK", role: .cancel) {}
+        .alert(L10n.Watch.aiGenerated, isPresented: $aiInfo) {
+            Button(L10n.Common.ok, role: .cancel) {}
         } message: {
-            Text("The author marked this picture as made or changed with AI.")
+            Text(L10n.Watch.aiExplain)
         }
     }
 }
@@ -293,7 +293,7 @@ struct PostTile: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(post.imageAlt ?? (post.text.isEmpty ? "Post" : post.text))
+        .accessibilityLabel(post.imageAlt ?? (post.text.isEmpty ? L10n.Watch.postFallback : post.text))
         .accessibilityIdentifier("watch-post-tile-\(post.id)")
     }
 }
@@ -314,7 +314,7 @@ struct PostPlaceScreen: View {
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("watch-post-place-map")
             } else {
-                Text("No place for this post.").font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                Text(L10n.Watch.noPlace).font(WatchFont.meta).foregroundStyle(WatchColor.muted)
             }
         }
         .backHeader(model.tab.title)
@@ -399,8 +399,8 @@ struct CommentsScreen: View {
                         Text(DemoFiller.Hint.post).font(WatchFont.small).foregroundStyle(WatchColor.muted)
                     } else {
                         // Dictation, Scribble or the keyboard (watchOS text input).
-                        TextFieldLink(prompt: Text("Comment")) {
-                            Label("Add a comment", systemImage: "bubble.left.fill").font(WatchFont.body)
+                        TextFieldLink(prompt: Text(L10n.Watch.comment)) {
+                            Label(L10n.Watch.addComment, systemImage: "bubble.left.fill").font(WatchFont.body)
                                 .frame(maxWidth: .infinity, minHeight: 40).watchCard(WatchColor.accentSoft)
                         } onSubmit: { text in Task { await model.comment(text, on: id) } }
                         .buttonStyle(.plain)
@@ -409,7 +409,7 @@ struct CommentsScreen: View {
                 }
             }
         }
-        .backHeader("Posts")
+        .backHeader(L10n.Common.posts)
         .task { await model.loadComments(id) }
     }
 }
@@ -470,12 +470,12 @@ struct PostViewer: View {
                         HStack(spacing: 4) {
                             Image(systemName: "chevron.left.circle.fill").font(.system(size: 18, weight: .semibold))
                                 .symbolRenderingMode(.palette).foregroundStyle(Color.black, Color.white)
-                            Text("Posts").font(WatchFont.lexend(15, .medium)).foregroundStyle(.white)
+                            Text(L10n.Common.posts).font(WatchFont.lexend(15, .medium)).foregroundStyle(.white)
                         }
                         .shadow(color: .black.opacity(0.7), radius: 3)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Back to Posts")
+                    .accessibilityLabel(L10n.Watch.a11yBackTo(title: L10n.Common.posts))
                     .accessibilityIdentifier("watch-viewer-back")
                 }
             }
@@ -520,9 +520,9 @@ private struct ViewerPage: View {
         .onTapGesture { show(.text) }
         .onLongPressGesture(minimumDuration: 0.45) { show(.actions) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(post.imageAlt ?? "Post by \(model.person(post.authorId)?.name ?? "someone")")
-        .accessibilityAction(named: "Show text") { show(.text) }
-        .accessibilityAction(named: "Like and comment") { show(.actions) }
+        .accessibilityLabel(post.imageAlt ?? model.person(post.authorId).map { L10n.Watch.a11yPostBy(name: $0.name) } ?? L10n.Watch.a11yPostBySomeone)
+        .accessibilityAction(named: L10n.Watch.actionShowText) { show(.text) }
+        .accessibilityAction(named: L10n.Watch.actionLikeComment) { show(.actions) }
         .accessibilityIdentifier("watch-viewer-page-\(post.id)")
     }
 }
@@ -543,7 +543,7 @@ private struct ViewerText: View {
                 HStack(spacing: 7) {
                     WatchAvatar(person: author, size: 28)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(author.map { DisplayName.postAuthor($0, post: post, own: post.authorId == model.state.me.id) } ?? "SocialHub")
+                        Text(author.map { DisplayName.postAuthor($0, post: post, own: post.authorId == model.state.me.id) } ?? "SocialHub") // i18n-ignore: product name
                             .font(WatchFont.lexend(14, .bold)).lineLimit(1)
                         Text(PostTime.label(post, now: Date(), compact: true))
                             .font(WatchFont.small).foregroundStyle(.white.opacity(0.75))
@@ -571,7 +571,7 @@ private struct ViewerText: View {
         .onAppear { focused = true }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-viewer-text")
-        .accessibilityAction(named: "Hide text", hide)
+        .accessibilityAction(named: L10n.Watch.actionHideText, hide)
     }
 }
 
@@ -591,9 +591,9 @@ private struct ViewerActions: View {
             Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
                 .overlay(Color.black.opacity(0.25).ignoresSafeArea())
             VStack(spacing: 14) {
-                actionButton(.heart, label: post.liked ? "Unlike" : "Like", tint: post.liked ? WatchColor.accent : WatchColor.inverse,
+                actionButton(.heart, label: post.liked ? L10n.Watch.unlike : L10n.Watch.like, tint: post.liked ? WatchColor.accent : WatchColor.inverse,
                              identifier: "watch-viewer-like") { like() }
-                actionButton(.comment, label: "Comment", tint: WatchColor.inverse, identifier: "watch-viewer-comment") {
+                actionButton(.comment, label: L10n.Watch.comment, tint: WatchColor.inverse, identifier: "watch-viewer-comment") {
                     model.viewer = nil
                     model.path.append(.comments(post.id))
                 }
@@ -607,7 +607,7 @@ private struct ViewerActions: View {
         .onTapGesture(perform: hide)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-viewer-actions")
-        .accessibilityAction(named: "Hide", hide)
+        .accessibilityAction(named: L10n.Watch.actionHide, hide)
     }
 
     private func like() {
@@ -666,7 +666,7 @@ private struct HeartWave: View {
         .ignoresSafeArea()
         .onAppear { go = true }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Liked")
+        .accessibilityLabel(L10n.Watch.liked)
         .accessibilityIdentifier("watch-viewer-heart")
     }
 
@@ -703,20 +703,20 @@ struct PostComposer: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                TextFieldLink(prompt: Text("What’s happening?")) {
-                    Text(text.isEmpty ? "Write, dictate or scribble…" : text)
+                TextFieldLink(prompt: Text(L10n.Watch.composePrompt)) {
+                    Text(text.isEmpty ? L10n.Watch.composePlaceholder : text)
                         .font(WatchFont.body).foregroundStyle(text.isEmpty ? WatchColor.muted : WatchColor.ink)
                         .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading).padding(10).watchCard()
                 } onSubmit: { text = $0 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("watch-post-text")
-                Picker("Who can see it", selection: $audience) {
-                    Text("Everyone").tag("public")
-                    Text("People I’ve met").tag("met")
-                    Text("Close friends").tag("close")
+                Picker(L10n.Watch.whoCanSee, selection: $audience) {
+                    Text(L10n.Watch.audienceEveryone).tag("public")
+                    Text(L10n.Watch.audienceMet).tag("met")
+                    Text(L10n.Watch.audienceClose).tag("close")
                 }
                 .font(WatchFont.body)
-                PrimaryButton(title: sending ? "Sharing…" : "Share", identifier: "watch-post-share") {
+                PrimaryButton(title: sending ? L10n.Watch.sharing : L10n.Common.share, identifier: "watch-post-share") {
                     sending = true
                     Task {
                         if await model.publish(text, audience: audience) { model.path.removeAll() }
@@ -727,6 +727,6 @@ struct PostComposer: View {
             }
             .foregroundStyle(WatchColor.ink)
         }
-        .backHeader("Posts")
+        .backHeader(L10n.Common.posts)
     }
 }

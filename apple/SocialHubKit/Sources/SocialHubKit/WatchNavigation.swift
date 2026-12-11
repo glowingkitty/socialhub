@@ -9,7 +9,16 @@ public enum WatchTab: String, CaseIterable, Identifiable, Sendable, Codable {
     case people, posts, events, spaces, chats, search
 
     public var id: String { rawValue }
-    public var title: String { rawValue.capitalized }
+    public var title: String {
+        switch self {
+        case .people: L10n.Common.people
+        case .posts: L10n.Common.posts
+        case .events: L10n.Common.events
+        case .spaces: L10n.Common.spaces
+        case .chats: L10n.Common.chats
+        case .search: L10n.Common.search
+        }
+    }
 
     /// The section's own actions in the switcher's middle row, left to right.
     public var actions: [WatchAction] {
@@ -23,7 +32,7 @@ public enum WatchTab: String, CaseIterable, Identifiable, Sendable, Codable {
     /// The People list's heading on the watch ("People nearby in Berlin").
     public static func peopleTitle(city: String) -> String {
         let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
-        return place.isEmpty ? "People nearby" : "People nearby in \(place)"
+        return place.isEmpty ? L10n.Shell.peopleNearby : L10n.Shell.peopleNearbyIn(city: place)
     }
 }
 
@@ -33,16 +42,24 @@ public enum WatchAction: String, Sendable, Identifiable {
 
     public func label(for tab: WatchTab) -> String {
         switch self {
-        case .filter: "Filter \(tab.title.lowercased())"
-        case .cards: "Requests"
+        case .filter:
+            switch tab {
+            case .people: L10n.Shell.filterPeople
+            case .posts: L10n.Shell.filterPosts
+            case .events: L10n.Shell.filterEvents
+            case .spaces: L10n.Shell.filterSpaces
+            case .chats: L10n.Shell.filterChats
+            case .search: L10n.Common.search
+            }
+        case .cards: L10n.Shell.requests
         case .add:
             switch tab {
-            case .people: "Add contact"
-            case .posts: "New post"
-            case .events: "New event"
-            case .spaces: "New space"
-            case .chats: "New chat"
-            case .search: "Add"
+            case .people: L10n.A11y.addContact
+            case .posts: L10n.Shell.newPost
+            case .events: L10n.Shell.newEvent
+            case .spaces: L10n.Shell.newSpace
+            case .chats: L10n.Shell.newChat
+            case .search: L10n.Common.add
             }
         }
     }

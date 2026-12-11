@@ -32,8 +32,8 @@ time[data-component="CompactNav"] {
   position: fixed;
   z-index: 90;
   top: 32px;
-  left: 3px;
-  right: 3px;
+  inset-inline-start: 3px;
+  inset-inline-end: 3px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 9px 3px;

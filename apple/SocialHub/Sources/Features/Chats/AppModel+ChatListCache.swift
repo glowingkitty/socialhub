@@ -22,7 +22,7 @@ extension AppModel {
         // The rows' own state (unread, pinned, archived, muted) for the mirror to keep.
         state.conversations = state.conversations.filter { $0.request != nil } + rows
         mirrorLive()
-        Self.chatListLog.info("chat list from cache: \(snapshot.chats.count) chats in \(self.msSinceLaunch) ms")
+        Self.chatListLog.info("chat list from cache: \(snapshot.chats.count) chats in \(self.msSinceLaunch) ms") // i18n-ignore: OSLog diagnostic
     }
 
     /// The core opened the device: cached rows of another account, or of none, go at once.
@@ -42,7 +42,7 @@ extension AppModel {
         // Timing (os log, Console "dev.socialhub.app"): when the first sync arrived.
         if !loggedFirstChatSync, let synced = live.chatsSyncedAt {
             loggedFirstChatSync = true
-            Self.chatListLog.info("chat list first sync: \(live.chats.count) chats at \(Int(synced.timeIntervalSince(self.launchedAt) * 1000)) ms, cache shown before: \(self.cachedChatAccount != nil)")
+            Self.chatListLog.info("chat list first sync: \(live.chats.count) chats at \(Int(synced.timeIntervalSince(self.launchedAt) * 1000)) ms, cache shown before: \(self.cachedChatAccount != nil)") // i18n-ignore: OSLog diagnostic
         }
         guard live.chatsSynced, !live.chatsFromCache else { return }
         chatListSaveTask?.cancel()
@@ -60,7 +60,7 @@ extension AppModel {
                 self.chatListSaved = snapshot
                 self.cachedChatAccount = snapshot.account
             } catch {
-                Self.chatListLog.error("chat list cache not saved: \(String(describing: error), privacy: .public)")
+                Self.chatListLog.error("chat list cache not saved: \(String(describing: error), privacy: .public)") // i18n-ignore: OSLog diagnostic
             }
         }
     }

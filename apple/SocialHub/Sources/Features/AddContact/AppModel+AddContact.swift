@@ -27,7 +27,7 @@ extension AppModel {
             return saved
         } catch {
             // Fixtures cannot fail; keep the screen usable and say so if a future backend does.
-            notify("Could not save this contact \(backend.savedWhere).")
+            notify(L10n.AddContact.saveFailedDevice)
             var contacts = state.contacts
             return ContactBook.save(draft, id: id, in: &contacts)
         }
@@ -68,7 +68,7 @@ extension AppModel {
     }
 
     func requestConnection(with personId: String) {
-        state.meetingRequests[personId] = "Opened from a SocialHub QR or username search"
+        state.meetingRequests[personId] = L10n.AddContact.openedFromQrOrSearch
     }
 
     /// People nearby + saved people: everyone the username search looks through.

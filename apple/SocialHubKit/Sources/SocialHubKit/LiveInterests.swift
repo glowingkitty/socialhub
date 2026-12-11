@@ -26,7 +26,7 @@ extension LiveSession {
         if visibility == .private { try await ensureGuestIdentity(.share) }
         let result = try await call("interest_check", ["tag": .string(Interests.normalizeTag(tag)), "kind": .string(visibility.rawValue)])
         guard result["ok"].bool == true else {
-            return .rejected(reason: result["reason"].text ?? "This tag can\u{2019}t be used on SocialHub.", strike: result["strike"].bool == true)
+            return .rejected(reason: result["reason"].text ?? L10n.Interests.tagRejected, strike: result["strike"].bool == true)
         }
         if let curated = result["curated"].text { return .ok(curated: curated, tag: nil) }
         let checked = result["tag"].text ?? Interests.normalizeTag(tag)

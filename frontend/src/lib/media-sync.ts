@@ -11,6 +11,7 @@
 import { backend } from "./backend";
 import { REAL_BACKEND } from "./backend/mode";
 import { demo } from "./demo";
+import { t } from "#lib/i18n";
 import { isGroup } from "./group-chats";
 import { changed, observable } from "./store";
 import type { AutoDownloadSettings, AutoDownloadType } from "./backend/types";
@@ -21,11 +22,12 @@ export type { AutoDownloadSettings, AutoDownloadType };
 export const SERVER_RETENTION_DAYS = 30;
 /** Larger files always wait for a tap (core `BIG_FILE`). */
 export const BIG_FILE_BYTES = 100 * 1024 * 1024;
-export const AUTO_DOWNLOAD_TYPES: { id: AutoDownloadType; label: string }[] = [
-  { id: "voice", label: "Voice messages" },
-  { id: "photo", label: "Photos" },
-  { id: "video", label: "Videos" },
-  { id: "file", label: "Files" },
+/** Labels are message keys (`t(labelKey)`). */
+export const AUTO_DOWNLOAD_TYPES: { id: AutoDownloadType; labelKey: "settings.mediaVoice" | "settings.mediaPhotos" | "settings.mediaVideos" | "settings.mediaFiles" }[] = [
+  { id: "voice", labelKey: "settings.mediaVoice" },
+  { id: "photo", labelKey: "settings.mediaPhotos" },
+  { id: "video", labelKey: "settings.mediaVideos" },
+  { id: "file", labelKey: "settings.mediaFiles" },
 ];
 
 /**
@@ -224,8 +226,7 @@ export function daysLeft(sentAt: string | undefined, now = Date.now()): number |
 
 /** "Available for 12 more days · Get the app to keep it" (web-only accounts). */
 export function availabilityLine(days: number): string {
-  const when = days <= 0 ? "Available until today" : days === 1 ? "Available for 1 more day" : `Available for ${days} more days`;
-  return `${when} · Get the app to keep it`;
+  return days <= 0 ? t("mediaSync.availableUntilToday") : t("mediaSync.availableDays", { count: days });
 }
 
 /** Whether a message shows the web-only line: photos/videos, no timer, the account has no app. */

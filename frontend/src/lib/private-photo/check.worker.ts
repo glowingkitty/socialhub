@@ -1,0 +1,82 @@
+import type { PhotoAction } from "./check";
+import { photoLicenseStore } from "./license-store";
+import { photoModelFetch } from "./network";
+
+const worker = self;
+const apiKey = import.meta.env.VITE_DESERT_ANT_API_KEY?.trim() || "";
+
+async function initialize() {
+  const store = await photoLicenseStore();
+  const appId = worker.location.hostname;
+  Object.defineProperties(worker, {
+    __dalAppId: { value: appId },
+    __dalUsageStore: { value: store },
+  });
+  const cache = await worker.caches.open("socialhub-private-photo-6.0.1").catch(() => undefined);
+  const originalFetch = worker.fetch.bind(worker);
+  Object.defineProperty(worker, "fetch", { value: photoModelFetch(originalFetch, {
+    origin: worker.location.origin,
+    appId,
+    apiKey,
+    installId: store.installId,
+    token() {
+      const value = store.getItem(`ai.desertant.license.${apiKey || appId}`);
+      if (value) return JSON.parse(value).token;
+    },
+  }, cache) });
+  // The pinned browser SDK and single-threaded LiteRT runtime use fetch. Resource
+  // loads also inherit the worker's response Content-Security-Policy.
+  for (const transport of ["XMLHttpRequest", "WebSocket", "EventSource", "WebTransport"]) {
+    Object.defineProperty(worker, transport, { value: undefined });
+  }
+
+  const [{ FaceDetector }, { Moderator, DesertAnt }] = await Promise.all([
+    import("@desert-ant-labs/face"),
+    import("@desert-ant-labs/moderator"),
+  ]);
+  if (apiKey) DesertAnt.configure({ apiKey });
+  const modelBaseUrl = new URL("/models/private-photo/", worker.location.origin).href;
+  const moduleUrl = `${modelBaseUrl}litert/litert_wasm_compat_internal.js`;
+  const wasmUrl = `${modelBaseUrl}litert/litert_wasm_compat_internal.wasm`;
+  const runtime = await import(/* @vite-ignore */ moduleUrl);
+  const globals = worker as typeof self & { ModuleFactory?: unknown };
+  // LiteRT normally calls importScripts, which is unavailable in a module worker.
+  // Its loader still runs, but it can only select this already imported factory.
+  Object.defineProperty(worker, "importScripts", {
+    value: (...urls: string[]) => {
+      if (urls.length !== 1 || urls[0] !== moduleUrl) throw new Error("private_photo_network_denied");
+      globals.ModuleFactory = () => runtime.default({ locateFile: () => wasmUrl });
+    },
+  });
+  const options = { modelBaseUrl, litertWasmDir: moduleUrl, accelerator: "wasm" as const };
+  return { detector: () => FaceDetector.load(options), moderator: () => Moderator.load(options) };
+}
+
+let setup: ReturnType<typeof initialize> | undefined;
+let detector: ReturnType<Awaited<ReturnType<typeof initialize>>["detector"]> | undefined;
+let moderator: ReturnType<Awaited<ReturnType<typeof initialize>>["moderator"]> | undefined;
+
+worker.addEventListener("message", async ({ data }: MessageEvent<{ id: number; photo: Blob; action: PhotoAction }>) => {
+  const { id, photo, action } = data;
+  let bitmap: ImageBitmap | undefined;
+  try {
+    const models = await (setup ??= initialize());
+    bitmap = await createImageBitmap(photo);
+    if (action !== "face") {
+      const loaded = await (moderator ??= models.moderator().catch((error) => { moderator = undefined; throw error; }));
+      const moderation = await loaded.analyze(bitmap, { quality: "accurate", policy: "standard" });
+      if (moderation.isNSFW || action === "moderate") {
+        worker.postMessage({ id, result: moderation.isNSFW ? "image_explicit" : "passed" });
+        return;
+      }
+    }
+    const loaded = await (detector ??= models.detector().catch((error) => { detector = undefined; throw error; }));
+    const faces = await loaded.faces(bitmap, { maxFaces: action === "face" ? 2 : 1 });
+    worker.postMessage({ id, result: faces.length ? "passed" : "image_no_face",
+      box: action === "face" && faces.length === 1 ? faces[0].box : undefined });
+  } catch {
+    worker.postMessage({ id, result: "image_check_unavailable" });
+  } finally {
+    bitmap?.close();
+  }
+});

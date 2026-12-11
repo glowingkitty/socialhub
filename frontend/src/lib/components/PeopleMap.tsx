@@ -13,6 +13,7 @@ import { reducedMotion } from "#lib/motion";
 import type { GeoPoint } from "#lib/types";
 import { watchMapTheme } from "#lib/map-theme";
 import { applyMapMode, attachMapMode, type MapGestures } from "#lib/map-mode";
+import { t } from "#lib/i18n";
 
 interface Props {
   pins: MapPin[];
@@ -21,9 +22,9 @@ interface Props {
   /** The current city: the map starts there and fits the people around it. */
   center?: GeoPoint;
   onOpen: (id: string) => void;
-  /** Region name and what a cluster counts ("people", "posts"). */
+  /** Region name and what a cluster counts (people or posts). */
   label?: string;
-  noun?: string;
+  noun?: "people" | "posts";
   /** Pins at the very same spot (e.g. several posts at a city centre) never split: open them together. */
   onOpenMany?: (ids: string[]) => void;
   /**
@@ -55,7 +56,7 @@ const badge = (kind: keyof typeof PIN_ICONS, corner = "") =>
  * pins merge into a numbered cluster when zoomed out. Tiles come from the public OSM
  * tile server (prototype only: tile requests reveal the viewed area to that server).
  */
-export default function PeopleMap({ pins, active = true, center, onOpen, label = "Map of people", noun = "people", onOpenMany, gestures = "full", onTap, focus, children }: Props) {
+export default function PeopleMap({ pins, active = true, center, onOpen, label, noun = "people", onOpenMany, gestures = "full", onTap, focus, children }: Props) {
   const focusRef = useRef(focus);
   focusRef.current = focus;
   // The focus stamp already shown (a refit for new pins must not undo a later pan).
@@ -198,14 +199,14 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
         const kinds = props as Partial<ClusterKinds>;
         const home = (kinds.home ?? 0) > 0;
         const met = (kinds.met ?? 0) > 0;
-        const action = expansion > 17 && kinds.current ? "View people" : "Zoom in";
+        const action = expansion > 17 && kinds.current ? t("places.viewPeople") : t("places.zoomIn");
         const badges = `${home ? badge("home") : ""}${met ? badge("met", home ? "top" : "") : ""}${kinds.current ? badge("current", "top-left") : ""}`;
         const marker = L.marker([latitude, longitude], {
           icon: L.divIcon({
             className: "people-map-marker",
             iconSize: [56, 56],
             iconAnchor: [28, 28],
-            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${badges}<span class="sr-only">${count} ${nounRef.current} here. ${action}</span></span>`,
+            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${badges}<span class="sr-only">${escape(nounRef.current === "posts" ? t("places.clusterPostsAction", { count, action }) : t("places.clusterPeopleAction", { count, action }))}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
@@ -250,7 +251,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
             className: ["people-map-marker", pin.latest ? "latest-post-marker" : "", pin.highlight ? "focused-post-marker" : ""].filter(Boolean).join(" "),
             iconSize: [48, 48],
             iconAnchor: [24, 24],
-            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.met ? `${pin.name} · where you met` : pin.badge === "current" ? `${pin.name} · Current city: ${pin.place}` : pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}${time}<span class="sr-only">${escape(pin.latest ? `Your latest post: ${pin.name}` : pin.met ? `${pin.name}, where you met` : pin.badge === "current" ? `${pin.name}, current city: ${pin.place}` : pin.name)}</span></span>`,
+            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.met ? t("places.pinWhereMet", { name: pin.name }) : pin.badge === "current" ? t("places.pinCurrentCity", { name: pin.name, city: pin.place }) : pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}${time}<span class="sr-only">${escape(pin.latest ? t("places.pinLatestPost", { name: pin.name }) : pin.met ? t("places.pinWhereMetA11y", { name: pin.name }) : pin.badge === "current" ? t("places.pinCurrentCity", { name: pin.name, city: pin.place }) : pin.name)}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
@@ -262,8 +263,8 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
           const card = document.createElement("div");
           card.className = "people-map-met-card";
           card.setAttribute("role", "group");
-          card.setAttribute("aria-label", `Where you met ${pin.name}`);
-          card.innerHTML = `<p class="who">${escape(pin.name)}</p><p class="where"><span class="people-map-met-icon">${HANDSHAKE_ICON}</span><span>${escape(met.name ? `You met at ${met.name}` : "Where you met")}</span></p>${when ? `<p class="when">${escape(when)}</p>` : ""}<button type="button" class="people-map-met-open">View profile</button>`;
+          card.setAttribute("aria-label", t("places.whereMetName", { name: pin.name }));
+          card.innerHTML = `<p class="who">${escape(pin.name)}</p><p class="where"><span class="people-map-met-icon">${HANDSHAKE_ICON}</span><span>${escape(met.name ? t("places.metAt", { place: met.name }) : t("places.whereMet"))}</span></p>${when ? `<p class="when">${escape(when)}</p>` : ""}<button type="button" class="people-map-met-open">${escape(t("places.viewProfile"))}</button>`;
           card.querySelector("button")!.addEventListener("click", () => {
             instance.closePopup();
             open.current(pin.personId ?? pin.id);
@@ -358,11 +359,11 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
 
   // Leaflet owns the canvas element.
   return (
-    <div className="people-map" role="region" aria-label={label} data-gestures={gestures} data-component="PeopleMap">
+    <div className="people-map" role="region" aria-label={label ?? t("places.mapOfPeople")} data-gestures={gestures} data-component="PeopleMap">
       <div ref={node} className="people-map-canvas" />
       {children}
       <p className="map-mode-hint" data-shown={hint || undefined} aria-hidden="true">
-        Use two fingers to move the map
+        {t("places.twoFingers")}
       </p>
     </div>
   );

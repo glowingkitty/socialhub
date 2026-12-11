@@ -5,15 +5,12 @@
  * Settings → Notifications and reminders. Never called on page load. Decisions: lib/notification-ask.ts.
  */
 import { observable } from "./store";
+import { t, type MessageKey, type MessageParams } from "#lib/i18n";
 import {
-  ASK_BODIES,
-  ASK_TITLES,
-  REMIND_BODY,
   askPermissionState,
   banner,
   decide,
   loadAskState,
-  primaryLabel,
   saveAskState,
   type AskCardKind,
   type AskMoment,
@@ -22,6 +19,29 @@ import {
 } from "./notification-ask";
 import { allowNotifications } from "./chat-reminders";
 import { refreshPermission } from "./web-push";
+
+/** Keys of messages without placeholders. */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
+const ASK_TITLES: Record<Exclude<AskMoment, "message">, PlainKey> = {
+  post: "notifications.askTitlePost",
+  event: "notifications.askTitleEvent",
+};
+const ASK_BODIES: Record<AskMoment, PlainKey> = {
+  message: "notifications.askBodyMessage",
+  post: "notifications.askBodyPost",
+  event: "notifications.askBodyEvent",
+};
+
+/** The card's title (same wording as the Apple app's `NotificationAsk.title`). */
+export function askTitle(moment: AskMoment, chatTitle?: string) {
+  if (moment !== "message") return t(ASK_TITLES[moment]);
+  const name = chatTitle?.trim();
+  return name ? t("notifications.askTitleMessage", { name }) : t("notifications.askTitleMessageSomeone");
+}
+export const askBody = (moment: AskMoment, card: AskCardKind) => t(card === "explain" ? ASK_BODIES[moment] : "notifications.askBodyRemind");
+export const primaryLabel = (primary: AskPrimary) => t(primary === "settings" ? "notifications.askPrimarySettings" : "notifications.askPrimaryPrompt");
+export const bannerText = () => t("notifications.askBannerText");
 
 export interface AskCard {
   kind: AskCardKind;
@@ -64,8 +84,8 @@ export function askAt(moment: AskMoment, chatTitle?: string) {
   notificationAsk.card = {
     kind: decision.card,
     moment,
-    title: ASK_TITLES[moment](chatTitle),
-    body: decision.card === "explain" ? ASK_BODIES[moment] : REMIND_BODY,
+    title: askTitle(moment, chatTitle),
+    body: askBody(moment, decision.card),
     primary: decision.primary,
     primaryLabel: primaryLabel(decision.primary),
   };

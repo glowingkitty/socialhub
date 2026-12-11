@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./SettingsMenu.css";
+import { t } from "#lib/i18n";
 
 export type SettingsIconName = "account" | "privacy" | "security" | "notifications" | "connected" | "appearance" | "storage" | "backups" | "data" | "legal" | "removal" | "about" | "delete";
 
@@ -60,7 +61,7 @@ export default function SettingsMenu({ groups, onClose, className = "", initialO
   }, [current?.id]);
 
   return (
-    <div ref={root} className={`settings-menu ${className}`} role="dialog" aria-label="Settings" data-component="SettingsMenu"
+    <div ref={root} className={`settings-menu ${className}`} role="dialog" aria-label={t("settings.title")} data-component="SettingsMenu"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.stopPropagation();
@@ -70,10 +71,10 @@ export default function SettingsMenu({ groups, onClose, className = "", initialO
       {current ? (
         <>
           <div className="settings-head" data-component="SettingsMenu">
-            <button ref={back} type="button" className="settings-back" onClick={() => setOpen(null)} aria-label="Back to Settings" data-component="SettingsMenu">
-              <span aria-hidden="true">‹</span> Settings
+            <button ref={back} type="button" className="settings-back" onClick={() => setOpen(null)} aria-label={t("settings.backToSettings")} data-component="SettingsMenu">
+              <span aria-hidden="true">‹</span> {t("settings.title")}
             </button>
-            <button type="button" className="settings-close" aria-label="Close settings" onClick={onClose} data-component="SettingsMenu">×</button>
+            <button type="button" className="settings-close" aria-label={t("settings.closeSettings")} onClick={onClose} data-component="SettingsMenu">×</button>
           </div>
           <h2 className="settings-title" data-component="SettingsMenu"><SettingsIcon name={current.icon} />{current.label}</h2>
           <div className="settings-page" role="group" aria-label={current.label} data-settings-page={current.id} data-component="SettingsMenu">
@@ -83,8 +84,8 @@ export default function SettingsMenu({ groups, onClose, className = "", initialO
       ) : (
         <>
           <div className="settings-head" data-component="SettingsMenu">
-            <h2 data-component="SettingsMenu">Settings</h2>
-            <button type="button" className="settings-close" aria-label="Close settings" onClick={onClose} data-component="SettingsMenu">×</button>
+            <h2 data-component="SettingsMenu">{t("settings.title")}</h2>
+            <button type="button" className="settings-close" aria-label={t("settings.closeSettings")} onClick={onClose} data-component="SettingsMenu">×</button>
           </div>
           <ul className="settings-groups" data-component="SettingsMenu">
             {groups.map((group) => (

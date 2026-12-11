@@ -33,7 +33,7 @@
  :root[data-palette] .media-viewer :is(.viewer-close,.sound,.media-actions button) { background: var(--surface-strong); color: var(--control-ink); }
  /* Leave room for the two-line familiar-face label inside the existing Watch card height. */
  :root[data-palette] .gathering:not(.space) .content { gap: .25rem; }
- :root[data-palette] .chat-item:has(.unread) .excerpt { padding-right: 1.5rem; }
+ :root[data-palette] .chat-item:has(.unread) .excerpt { padding-inline-end: 1.5rem; }
 
  /* The illustrative map is UI artwork rather than a photograph. Keep its labels readable too. */
  :root[data-palette] .map {

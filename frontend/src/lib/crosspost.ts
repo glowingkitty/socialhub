@@ -10,12 +10,16 @@
 import { backend } from "./backend";
 import { errorCode } from "./backend/errors";
 import { observable } from "./store";
+import { language, t } from "./i18n";
+import { locale } from "./i18n/format";
 
 export type BufferService = "bluesky" | "facebook" | "instagram" | "linkedin" | "mastodon" | "threads" | "twitter" | string;
 
 export interface BufferChannel {
   id: string;
   organization_id: string;
+  account_id?: string;
+  account_hint?: string;
   service: BufferService;
   type?: string | null;
   name?: string | null;
@@ -33,10 +37,20 @@ export interface BufferChannel {
 
 export type CrosspostMode = "now" | "queue";
 
+export type CrosspostProvider = "buffer" | "discord" | "telegram";
+
+export interface BufferAccount {
+  id: string;
+  key_hint: string;
+  provider?: CrosspostProvider;
+  name?: string | null;
+}
+
 /** The connection as the core shows it (never the key). */
 export interface BufferView {
   connected: boolean;
   key_hint?: string;
+  accounts?: BufferAccount[];
   channels?: BufferChannel[];
   defaults?: string[];
   mode?: CrosspostMode;
@@ -76,10 +90,10 @@ export interface CrosspostResult { crossposts: Crosspost[]; waiting?: boolean }
 
 export interface CrosspostBackend {
   get(): Promise<BufferView>;
-  connect(key: string): Promise<BufferView>;
-  refresh(): Promise<BufferView>;
+  connect(key: string, provider?: CrosspostProvider, target?: string): Promise<BufferView>;
+  refresh(id?: string): Promise<BufferView>;
   choose(choice: { defaults?: string[]; mode?: CrosspostMode }): Promise<BufferView>;
-  disconnect(): Promise<BufferView>;
+  disconnect(id?: string): Promise<BufferView>;
   /** What each channel would refuse: `{channel id: problems}`. `media`: `image` or `video` per attachment. */
   check(channels: string[], text: string, media: (CrosspostAttachment | string)[]): Promise<Record<string, CrosspostProblem[]>>;
   /** After a public post is published (or while it waits for review). */
@@ -91,10 +105,12 @@ export interface CrosspostBackend {
 
 /** Display names of Buffer's services (presentation only). */
 export const SERVICE_NAMES: Record<string, string> = {
+  buffer: "Buffer", discord: "Discord", telegram: "Telegram",
   bluesky: "Bluesky", facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn",
   mastodon: "Mastodon", threads: "Threads", twitter: "X", pinterest: "Pinterest", youtube: "YouTube",
   tiktok: "TikTok", googlebusiness: "Google Business", substack: "Substack", startPage: "Start Page", whatsapp: "WhatsApp",
 };
+export const isDirect = (service: string) => service === "discord" || service === "telegram";
 export const serviceName = (service: string) => SERVICE_NAMES[service] ?? service;
 export const channelName = (channel: BufferChannel) => channel.name || channel.handle || serviceName(channel.service);
 /** Channels the author can choose. */
@@ -156,36 +172,41 @@ export function cleanKey(raw: string): string {
 /** Why a cleaned key can't be a Buffer API key (core `api_key`: 8–512 visible characters), or "". */
 export function keyProblem(key: string): string {
   if (!key) return "";
-  if (/\s/.test(key)) return "This doesn’t look like a Buffer API key: it has spaces or line breaks in it. Copy just the key.";
-  if (!/^[\x21-\x7e]+$/.test(key)) return "This doesn’t look like a Buffer API key: it has characters a key doesn’t use. Copy just the key.";
-  if (key.length < 8) return "This key is too short. Copy the whole key from Buffer.";
-  if (key.length > 512) return "This is too long for a Buffer API key. Copy just the key.";
+  if (/\s/.test(key)) return t("crosspost.keyHasSpaces");
+  if (!/^[\x21-\x7e]+$/.test(key)) return t("crosspost.keyBadChars");
+  if (key.length < 8) return t("crosspost.keyTooShort");
+  if (key.length > 512) return t("crosspost.keyTooLong");
   return "";
 }
 
 /** A sentence for a failed Buffer action. */
-export function bufferError(error: unknown, fallback = "Couldn’t reach Buffer. Try again."): string {
+export function bufferError(error: unknown, fallback = t("crosspost.errorReach")): string {
   const code = errorCode(error);
-  if (code.includes("buffer_key_invalid")) return "Buffer didn’t accept this API key. Check that you copied the whole key.";
-  if (code.includes("buffer_key_scope")) return "This key lacks a permission. Create a key with the posts, assets and account permissions.";
-  if (code.includes("buffer_rate_limited")) return "Buffer’s request limit is reached. Try again in a few minutes.";
-  if (code.includes("buffer_not_connected")) return "Connect Buffer in Settings → Connected accounts first.";
-  if (code.includes("account_required")) return "Buffer needs a SocialHub account.";
-  if (code.includes("crosspost_public_only")) return "Only public posts can be sent to Buffer.";
-  if (code.includes("rate_limited")) return "Too many requests. Try again in a minute.";
+  if (code.includes("buffer_key_invalid")) return t("crosspost.errorKeyInvalid");
+  if (code.includes("buffer_key_scope")) return t("crosspost.errorKeyScope");
+  if (code.includes("buffer_rate_limited")) return t("crosspost.errorRateLimitedBuffer");
+  if (code.includes("buffer_account_limit")) return t("crosspost.errorAccountLimit");
+  if (code.includes("crosspost_destination_invalid")) return t("crosspost.errorDirectCredential");
+  if (code.includes("crosspost_destination_now_only")) return t("crosspost.errorDirectNowOnly");
+  if (code.includes("crosspost_destination_rate_limited")) return t("crosspost.errorDirectRateLimited");
+  if (code.includes("buffer_not_connected")) return t("crosspost.errorNotConnected");
+  if (code.includes("account_required")) return t("crosspost.errorAccountRequired");
+  if (code.includes("crosspost_public_only")) return t("crosspost.errorPublicOnly");
+  if (code.includes("rate_limited")) return t("crosspost.errorRateLimited");
   return fallback;
 }
 
 /** "Queued for 6 Dec, 09:00", "Sent", "Failed: …" for one result. */
 export function statusText(result: Crosspost): string {
   switch (result.status) {
-    case "sent": return result.mode === "now" ? "Sent to Buffer to post now" : "Sent";
+    case "sent": if (isDirect(result.service)) return t("crosspost.statusSent");
+      return result.mode === "now" ? t("crosspost.statusSentNow") : t("crosspost.statusSent");
     case "queued": return result.message ?? (result.due_at
-      ? `In your Buffer queue for ${new Date(result.due_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
-      : result.mode === "now" ? "Buffer is publishing this post…" : "In your Buffer queue");
-    case "failed": return result.message ? `Failed: ${result.message}` : "Failed";
-    case "sending": return "Sending…";
-    default: return "Waiting until your post is published";
+      ? t("crosspost.statusQueuedFor", { date: new Date(result.due_at).toLocaleString(language() === "en" ? "en-GB" : locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })
+      : t(result.mode === "now" ? "crosspost.statusPublishing" : "crosspost.statusQueued"));
+    case "failed": return result.message ? t("crosspost.statusFailedReason", { reason: result.message }) : t("crosspost.statusFailed");
+    case "sending": return t("crosspost.statusSending");
+    default: return t("crosspost.statusWaiting");
   }
 }
 
@@ -204,18 +225,19 @@ export async function sendCrossposts(
     const result = await api.send(postId, channels, mode);
     crosspostResults[postId] = result.crossposts;
     if (result.waiting) {
-      tell("Your post goes to Buffer once it’s published.");
+      tell(t("crosspost.sendWaiting"));
       return;
     }
     const failed = result.crossposts.filter((row) => row.status === "failed").length;
     const pending = result.crossposts.filter((row) => row.status === "queued" && row.mode === "now").length;
+    const waiting = result.crossposts.some((row) => row.status === "pending" || row.status === "sending");
     const count = result.crossposts.length;
-    const channelsText = `${count} ${count === 1 ? "channel" : "channels"}`;
-    tell(failed
-      ? `Buffer: ${failed} of ${channelsText} failed. See your post to retry.`
-      : pending ? "Buffer is publishing your post. See your post for the result."
-      : mode === "queue" ? `Added to your Buffer queue for ${channelsText}.` : `Sent to Buffer for ${channelsText}.`);
+      const direct = result.crossposts.some((row) => isDirect(row.service));
+    tell(waiting ? t("crosspost.sendSomeWaiting") : failed
+      ? t(direct ? "crosspost.sendFailedDirect" : "crosspost.sendFailed", { total: count, failed })
+      : pending ? t("crosspost.sendPublishing")
+      : t(direct ? "crosspost.sendDirect" : mode === "queue" ? "crosspost.sendQueued" : "crosspost.sendSent", { count }));
   } catch (error) {
-    tell(bufferError(error, "Couldn’t send to Buffer. You can retry from your post."));
+    tell(bufferError(error, t("crosspost.sendError")));
   }
 }

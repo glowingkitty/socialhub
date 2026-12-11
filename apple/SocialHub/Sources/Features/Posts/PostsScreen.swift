@@ -208,7 +208,7 @@ struct PostsScreen: View {
                     LatestOwnGrid(posts: ownRow, columns: columns)
                 }
                 if model.showsPublicPreview && model.publicPreviewFailed {
-                    Text("Public posts couldn’t load.").font(.lexend(14))
+                    Text(L10n.Posts.publicLoadError).font(.lexend(14))
                         .foregroundStyle(theme.muted).accessibilityIdentifier("public-posts-unavailable")
                 }
                 if aiHidden > 0 {
@@ -219,7 +219,7 @@ struct PostsScreen: View {
                 ZStack(alignment: .topLeading) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if page.groups.isEmpty {
-                            Text(grid ? "No media posts match your search and filters." : "No posts match your search and filters.")
+                            Text(grid ? L10n.Posts.noMediaMatchSearch : L10n.Posts.noPostsMatch)
                                 .font(.lexend(14))
                                 .foregroundStyle(theme.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -268,7 +268,7 @@ struct PostsScreen: View {
         })
     }
 
-    static func breakID(_ end: Int) -> String { "posts-break-\(end)" }
+    static func breakID(_ end: Int) -> String { "posts-break-\(end)" } // i18n-ignore: id
     static let moreID = "posts-show-more"
 
     /// After the viewer closed: the post last viewed in view at once (it may be far from where the
@@ -312,7 +312,7 @@ struct PostsScreen: View {
             if PostPaging.needsOlder(loaded: loaded, next: next, hasOlder: model.liveHasOlderPosts) {
                 loadingMore = true
                 do { try await model.loadOlderLivePosts() } catch {
-                    model.notify(CoreErrors.message(error, fallback: "Couldn’t load more posts."))
+                    model.notify(CoreErrors.message(error, fallback: L10n.Posts.loadMoreError))
                 }
                 loadingMore = false
             }
@@ -339,7 +339,7 @@ struct PostsScreen: View {
         case .posts(let ids):
             PostsMapDialog(ids: ids, close: { present(nil) })
         case .ownPost(let id):
-            PostsMapDialog(ids: [id], label: "Your latest post", comments: true, close: { present(nil) })
+            PostsMapDialog(ids: [id], label: L10n.Posts.yourLatestPost, comments: true, close: { present(nil) })
         }
     }
 
@@ -387,9 +387,9 @@ struct PostsMapDialog: View {
 
     var body: some View {
         let posts = ids.compactMap { model.postById($0) }
-        let label = self.label ?? (posts.count == 1 ? "Post" : "\(posts.count) posts from \(posts.first?.location?.label ?? "here")")
+        let label = self.label ?? (posts.count == 1 ? L10n.Posts.sheetPost : L10n.Posts.sheetPostsFrom(count: posts.count, place: posts.first?.location?.label ?? L10n.Posts.here))
         if compact {
-            PostSheet(label: label, closeLabel: "Close post", identifier: "post-dialog", close: close) {
+            PostSheet(label: label, closeLabel: L10n.Posts.closePost, identifier: "post-dialog", close: close) {
                 VStack(spacing: 21) {
                     ForEach(posts) { post in PostCard(post: post, startsWithComments: comments) }
                 }
@@ -397,7 +397,7 @@ struct PostsMapDialog: View {
                 .environment(\.closePostContainer, close)
             }
         } else {
-            PostsDialog(label: label, closeLabel: "Close post", identifier: "post-dialog", padding: 18, close: close) {
+            PostsDialog(label: label, closeLabel: L10n.Posts.closePost, identifier: "post-dialog", padding: 18, close: close) {
                 VStack(spacing: 21) {
                     ForEach(posts) { post in PostCard(post: post, startsWithComments: comments) }
                 }
@@ -457,7 +457,7 @@ struct PostsFilterPanel: View {
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.ink.opacity(0.2), radius: 24, x: 0, y: 12)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Filter posts")
+        .accessibilityLabel(L10n.Posts.a11yFilterPosts)
         .accessibilityIdentifier("posts-filter-panel")
     }
 
@@ -466,7 +466,7 @@ struct PostsFilterPanel: View {
             search
             sortOptions
             if showsRelationship { tabs }
-            PostSelect(title: "Post visibility", id: "visibility", open: $openSelect, value: visibility.rawValue,
+            PostSelect(title: L10n.Posts.visibilityLabel, id: "visibility", open: $openSelect, value: visibility.rawValue,
                           options: PostAudienceFilter.allCases.map { ($0.rawValue, $0.label) }) { value in
                 visibility = PostAudienceFilter(rawValue: value) ?? .all
             }
@@ -475,7 +475,7 @@ struct PostsFilterPanel: View {
             AiMediaToggle()
             if let compose {
                 Button(action: compose) {
-                    Text("+ Write a post")
+                    Text(L10n.Posts.writePost)
                         .font(.lexend(11.5, .medium))
                         .foregroundStyle(theme.ink)
                         .padding(.horizontal, 14)
@@ -492,7 +492,7 @@ struct PostsFilterPanel: View {
 
     private var header: some View {
         HStack {
-            Text("Filter Posts")
+            Text(L10n.Posts.filterTitle)
                 .font(.lexend(17.6, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
@@ -505,17 +505,17 @@ struct PostsFilterPanel: View {
                     .background(Circle().fill(theme.surfaceSoft))
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Close filters")
+            .accessibilityLabel(L10n.Posts.a11yCloseFilters)
             .accessibilityIdentifier("close-filters")
         }
     }
 
     private var search: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Search posts")
+            Text(L10n.Posts.searchPosts)
                 .font(.lexend(13.6, .semibold))
                 .foregroundStyle(theme.ink)
-            TextField("", text: $searchText, prompt: Text("Search posts…").foregroundStyle(theme.muted))
+            TextField("", text: $searchText, prompt: Text(L10n.Posts.searchPostsPlaceholder).foregroundStyle(theme.muted))
                 .font(.lexend(16))
                 .foregroundStyle(theme.ink)
                 .autocorrectionDisabled()
@@ -523,14 +523,14 @@ struct PostsFilterPanel: View {
                 .frame(height: 46)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                .accessibilityLabel("Search posts")
+                .accessibilityLabel(L10n.Posts.searchPosts)
                 .accessibilityIdentifier("search-posts")
         }
     }
 
     private var sortOptions: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Sort").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+            Text(L10n.Posts.sort).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
             PostsFlowLayout(spacing: 8) {
                 ForEach(Sorts.options(for: .posts), id: \.id) { option in
                     chip(option.label, selected: sort == option.id, identifier: "sort-\(option.id.rawValue)") { sort = option.id }
@@ -547,7 +547,7 @@ struct PostsFilterPanel: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Post filters")
+        .accessibilityLabel(L10n.Posts.a11yPostFilters)
     }
 
     private func chip(_ label: String, selected: Bool, identifier: String, audience: AudienceKind? = nil,
@@ -582,7 +582,7 @@ struct PostsFilterPanel: View {
                     visibility = .all
                     if model.hideAiMedia { model.setHideAiMedia(false) }
                 } label: {
-                    Text("Reset filters")
+                    Text(L10n.Posts.resetFilters)
                         .font(.lexend(12.8, .medium))
                         .foregroundStyle(theme.ink)
                         .padding(.horizontal, 14)
@@ -594,7 +594,7 @@ struct PostsFilterPanel: View {
                 .accessibilityIdentifier("reset-filters")
                 Spacer(minLength: 0)
                 Button(action: close) {
-                    Text("Show results")
+                    Text(L10n.Posts.showResults)
                         .font(.lexend(12.8, .medium))
                         .foregroundStyle(theme.inverse)
                         .padding(.horizontal, 14)

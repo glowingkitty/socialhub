@@ -22,6 +22,8 @@ final class NotificationService: UNNotificationServiceExtension {
             contentHandler(request.content)
             return
         }
+        // The app's UI language (it stores it in the shared keychain; docs/i18n.md).
+        if let language = NotificationKeychain.loadLanguage() { L10n.override(language) }
         let payload = NotificationPayload(userInfo: request.content.userInfo)
         if let text = NotificationKeychain.text(for: payload) {
             content.title = text.title

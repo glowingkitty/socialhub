@@ -1,0 +1,6 @@
+{
+  "label": "Language",
+  "system": "System default",
+  "systemWithCurrent": "System default ({language})",
+  "hint": "Changes the app’s menus and buttons. Posts and chats stay as people wrote them."
+}

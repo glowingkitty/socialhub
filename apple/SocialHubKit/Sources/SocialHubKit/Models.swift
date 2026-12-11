@@ -178,6 +178,13 @@ public struct PostLocation: Codable, Hashable, Sendable {
     public var latitude: Double
     public var longitude: Double
     public var point: GeoPoint { GeoPoint(latitude: latitude, longitude: longitude) }
+
+    public init(precision: String, label: String, latitude: Double, longitude: Double) {
+        self.precision = precision
+        self.label = label
+        self.latitude = latitude
+        self.longitude = longitude
+    }
 }
 
 public struct PostAttachment: Codable, Hashable, Identifiable, Sendable {
@@ -198,6 +205,35 @@ public struct PostAttachment: Codable, Hashable, Identifiable, Sendable {
     }
 
     public var isVideo: Bool { duration != nil }
+}
+
+public struct PostEditVersion: Codable, Hashable, Identifiable, Sendable {
+    public let revision: Int
+    public let createdAt: Date
+    public let text: String
+    public let place: String?
+    public var id: Int { revision }
+
+    public init(revision: Int, createdAt: Date, text: String, place: String? = nil) {
+        self.revision = revision
+        self.createdAt = createdAt
+        self.text = text
+        self.place = place
+    }
+
+    public init?(_ json: JSONValue) {
+        guard let revision = json["revision"].int, let date = json["created_at"].text,
+              let createdAt = SharedFormatters.parseISO(date), let text = json["text"].text else { return nil }
+        self.init(revision: revision, createdAt: createdAt, text: text, place: json["place"].text)
+    }
+
+    public func displayDate(timeZone: TimeZone = .current) -> String {
+        let locale = L10n.locale
+        if locale.language.languageCode?.identifier == "en" {
+            return SharedFormatters.string(createdAt, .format("d MMM yyyy, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+        }
+        return SharedFormatters.string(createdAt, .template("yMMMdjjmm"), locale: locale, timeZone: timeZone)
+    }
 }
 
 public struct Post: Codable, Hashable, Identifiable, Sendable {
@@ -237,6 +273,7 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     /// Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited.
     public var revision: Int? = nil
     public var editedAt: Date? = nil
+    public var previousVersions: [PostEditVersion]? = nil
     public var profilePinnedAt: Date? = nil
     /// The "Paid partnership" label under the author row (web `paidPartnership`).
     public var paidPartnership: Bool? = nil
@@ -841,13 +878,13 @@ public enum AppSection: String, Codable, Hashable, Sendable, CaseIterable, Ident
     public static let tabs: [AppSection] = [.people, .posts, .events, .spaces, .chats]
     public var title: String {
         switch self {
-        case .people: "People"
-        case .posts: "Posts"
-        case .events: "Events"
-        case .spaces: "Communities"
-        case .chats: "Chats"
-        case .addContact: "Add contact"
-        case .profile: "Profile"
+        case .people: L10n.Common.people
+        case .posts: L10n.Common.posts
+        case .events: L10n.Common.events
+        case .spaces: L10n.Common.spaces
+        case .chats: L10n.Common.chats
+        case .addContact: L10n.Shell.sectionAddContact
+        case .profile: L10n.Common.profile
         }
     }
     /// +1 when `to` is to the right of `self` in the bottom bar, -1 when left, 0 otherwise (web `sectionDirection`).

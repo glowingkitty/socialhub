@@ -10,6 +10,7 @@
  * The Apple app keeps the same record in UserDefaults (`LocalProfileStore.swift`).
  */
 import { observable } from "./store";
+import { t } from "./i18n";
 
 /** Bump a version when the document changes; an older stored version asks again. */
 export const LEGAL_VERSIONS = { terms: "2026-12-07-draft", privacy: "2026-12-07-draft" } as const;
@@ -77,12 +78,13 @@ function save() {
   write(PROFILE_KEY, record);
 }
 
-/** Same rules as account usernames (checked at signup). */
+/** Same rules as account usernames (checked at signup). Never "" (valid) for a bad name, also while loading. */
+const problemText = (key: "profile.usernameTooShort" | "profile.usernameTooLong" | "profile.usernameStartLetter" | "profile.usernameCharacters") => t(key) || key;
 export function usernameProblem(value: string): string {
-  if (value.length < 3) return "Use at least 3 characters.";
-  if (value.length > 40) return "Use at most 40 characters.";
-  if (!/^[a-z]/.test(value)) return "Start with a letter.";
-  if (!/^[a-z0-9_]+$/.test(value)) return "Use lowercase letters, numbers and _ only.";
+  if (value.length < 3) return problemText("profile.usernameTooShort");
+  if (value.length > 40) return problemText("profile.usernameTooLong");
+  if (!/^[a-z]/.test(value)) return problemText("profile.usernameStartLetter");
+  if (!/^[a-z0-9_]+$/.test(value)) return problemText("profile.usernameCharacters");
   return "";
 }
 /** Typing help: lowercase, spaces and dashes become underscores, other characters drop. */

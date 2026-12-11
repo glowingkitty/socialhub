@@ -29,14 +29,14 @@ extension AppModel {
 
     /// "We've met", confirmed in the sheet: they'll be asked to confirm.
     func profileSendMeetingRequest(_ id: String) {
-        state.meetingRequests[id] = "We’ve met"
+        state.meetingRequests[id] = "We’ve met" // i18n-ignore: stored request kind
         let first = ProfileInfo.firstName(person(id)?.name ?? "")
-        notify("Request sent. \(first) will be asked to confirm.")
+        notify(L10n.Profile.meetRequestSent(name: first))
     }
 
     func profileWithdrawMeetingRequest(_ id: String) {
         state.meetingRequests[id] = nil
-        notify("Request withdrawn.")
+        notify(L10n.Profile.requestWithdrawn)
     }
 
     func profileRequestPending(_ id: String) -> Bool {

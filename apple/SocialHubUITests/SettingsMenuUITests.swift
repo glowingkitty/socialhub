@@ -26,6 +26,20 @@ final class SettingsMenuUITests: SocialHubUITestCase {
         }
     }
 
+    func testStrangerPhotoProtectionIsOnByDefault() {
+        let app = launch()
+        app.buttons["open-menu"].tap()
+        openSettingsGroup(app, "privacy")
+        let protection = app.buttons["block-stranger-nudes"]
+        waitFor(protection)
+        XCTAssertEqual(protection.value as? String, "On")
+        snapshot(app, "\(device)-light-settings-privacy")
+        protection.tap()
+        XCTAssertEqual(protection.value as? String, "Off")
+        protection.tap()
+        XCTAssertEqual(protection.value as? String, "On")
+    }
+
     func testEveryFormerItemIsInItsGroup() {
         let app = launch()
         app.buttons["open-menu"].tap()

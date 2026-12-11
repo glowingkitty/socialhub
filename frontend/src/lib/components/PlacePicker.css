@@ -5,7 +5,7 @@
 .place-picker-controls input::placeholder{color:var(--muted);opacity:1}
 .place-picker-status{font-size:.8rem;color:var(--muted);padding:0 .3rem;line-height:1.4}
 .place-picker-results{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
-.place-picker-results button,.place-picker-nearby button{display:grid;gap:.1rem;width:100%;text-align:left;padding:.55rem .8rem;border-radius:.6875rem;background:var(--page);color:var(--ink)}
+.place-picker-results button,.place-picker-nearby button{display:grid;gap:.1rem;width:100%;text-align:start;padding:.55rem .8rem;border-radius:.6875rem;background:var(--page);color:var(--ink)}
 .place-picker-results strong,.place-picker-nearby strong{font-size:.9rem;font-weight:600;overflow-wrap:anywhere}
 .place-picker-results small,.place-picker-nearby small{font-size:.75rem;color:var(--muted)}
 .place-picker-nearby{display:grid;gap:.35rem}
@@ -15,7 +15,7 @@
 @media(max-width:260px){.place-picker-title{font-size:.875rem;padding:.55rem .45rem}.place-picker-controls{padding:.3rem}.place-picker-controls input{height:2.4rem;padding:.4rem;font-size:1rem}}
 /* Default: one compact "Add where you met" button (no location request yet). */
 .place-picker.compact{background:none;overflow:visible}
-.place-add{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.7rem;width:100%;min-height:2.875rem;padding:.45rem .95rem .45rem .75rem;border-radius:.6875rem;background:var(--surface-strong);color:var(--ink);text-align:left;font-size:1rem}
+.place-add{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.7rem;width:100%;min-height:2.875rem;padding-block: .45rem .45rem; padding-inline: .75rem .95rem;border-radius:.6875rem;background:var(--surface-strong);color:var(--ink);text-align:start;font-size:1rem}
 .place-add:disabled{opacity:1;cursor:progress}
 .place-add-pin .place-pin-svg{width:20px;height:27.5px}
 .place-add-text{color:var(--muted)}

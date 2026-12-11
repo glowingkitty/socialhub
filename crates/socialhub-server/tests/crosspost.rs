@@ -5,7 +5,7 @@
 //! refused, and the key never stored by the server or echoed in a result.
 mod common;
 use common::*;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use socialhub_client_core::media::MemorySource;
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -13,6 +13,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+const STUDIO_KEY: &str = "buf_test_studio_abcdef";
 const KEY: &str = "buf_test_key_0123456789abcdef";
 
 #[derive(Clone, Debug)]
@@ -103,7 +104,8 @@ impl BufferApi {
 }
 
 fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
-    if request.authorization != format!("Bearer {KEY}") {
+    let studio = request.authorization == format!("Bearer {STUDIO_KEY}");
+    if !studio && request.authorization != format!("Bearer {KEY}") {
         return (
             "401 Unauthorized",
             json!({"errors":[{"message":"Access token is not valid","extensions":{"code":"UNAUTHENTICATED"}}]}).to_string(),
@@ -125,6 +127,9 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
         );
     }
     if query.contains("channels(") {
+        if studio {
+            return ("200 OK", json!({"data":{"channels":[{"id":"c_studio","name":"studio","displayName":"Studio","service":"mastodon","type":"profile"}]}}).to_string());
+        }
         return ("200 OK", json!({"data":{"channels":[
             {"id":"c_masto","name":"me","displayName":"Me on Mastodon","service":"mastodon","type":"profile","avatar":"https://example.org/a.png","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":{"maxCharacters":1000}},
             {"id":"c_sky","name":"me.example.org","displayName":null,"service":"bluesky","type":"profile","avatar":"","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":null},
@@ -140,6 +145,11 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
     if query.contains("createPost") {
         let input = &body["variables"]["input"];
         let channel = input["channelId"].as_str().unwrap_or("");
+        assert_eq!(
+            studio,
+            channel == "c_studio",
+            "post must use its channel’s key"
+        );
         let earlier = log
             .iter()
             .filter(|s| {
@@ -216,6 +226,25 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
     let mut bob = s.user("bob", true);
     connect(&mut alice, &mut bob);
 
+    // An older route must never receive a direct credential for forwarding to Buffer.
+    let outbound = api.seen("/").len();
+    for (path, provider) in [
+        ("/crosspost/buffer/channels", "discord"),
+        ("/crosspost/buffer/channels", "telegram"),
+        ("/crosspost/direct/channels", "buffer"),
+    ] {
+        fail(
+            alice.call(
+                "POST",
+                path,
+                Some(json!({"buffer_key": KEY, "provider": provider})),
+                Default::default(),
+            ),
+            "crosspost_destination_invalid",
+        );
+    }
+    assert_eq!(api.seen("/").len(), outbound);
+
     // A wrong key is refused and nothing is saved.
     fail(
         alice.buffer_connect("buf_wrong_key_000000"),
@@ -289,12 +318,10 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
     let masto = row(&result, "c_masto");
     assert_eq!(masto["status"], "queued");
     assert_eq!(masto["label"], "Mastodon · Me on Mastodon");
-    assert!(
-        masto["due_at"]
-            .as_str()
-            .unwrap()
-            .starts_with("2026-12-06T09:00:00")
-    );
+    assert!(masto["due_at"]
+        .as_str()
+        .unwrap()
+        .starts_with("2026-12-06T09:00:00"));
     let sky = row(&result, "c_sky");
     assert_eq!(sky["status"], "failed");
     let message = sky["message"].as_str().unwrap();
@@ -396,6 +423,26 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
             .len(),
         2
     );
+
+    // Two accounts share the composer, but each request uses its own key.
+    let first = alice.buffer_connect(KEY).unwrap()["accounts"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let both = alice.buffer_connect(STUDIO_KEY).unwrap();
+    assert_eq!(both["accounts"].as_array().unwrap().len(), 2);
+    assert!(!both.to_string().contains(STUDIO_KEY));
+    let mixed = alice
+        .post("Morning at the market.", "public", None)
+        .unwrap();
+    let result = alice
+        .crosspost(&id(&mixed), &["c_masto".into(), "c_studio".into()], "queue")
+        .unwrap();
+    assert_eq!(row(&result, "c_masto")["status"], "queued");
+    assert_eq!(row(&result, "c_studio")["status"], "queued");
+    let remaining = alice.buffer_disconnect_account(Some(&first)).unwrap();
+    assert_eq!(remaining["accounts"].as_array().unwrap().len(), 1);
+    assert_eq!(remaining["channels"][0]["id"], "c_studio");
 
     // Guests have no Buffer connection.
     let mut guest = s.client();

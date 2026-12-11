@@ -1,0 +1,10 @@
+{
+  "fileLine": "File: {name}",
+  "textWithFile": "{text}\nFile: {name}",
+  "someoneId": "Someone {id}",
+  "inGroup": "{name} in {group}",
+  "connectedWithYou": "{name} connected with you",
+  "enrolmentWait": "This device is still being added to this chat. Your message is sent by itself as soon as it’s added.",
+  "messageSendFailed": "Couldn’t send the message.",
+  "justNow": "Just now"
+}

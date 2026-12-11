@@ -28,8 +28,7 @@ extension LiveSession {
     public var waitingToSend: Set<String> { Set(queuedSends.keys) }
 
     /// Notice while a text waits (not an error: it is sent by itself).
-    public static let enrolmentWaitNotice =
-        "This device is still being added to this chat. Your message is sent by itself as soon as it’s added."
+    public static var enrolmentWaitNotice: String { L10n.Misc.enrolmentWait }
 
     func queueSend(_ text: String, in chatId: String, replyTo: String?, linkPreview: ChatLinkPreview?,
                    mentions: [ChatMention] = [], id: String? = nil) {

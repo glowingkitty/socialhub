@@ -240,7 +240,7 @@ export interface ChatBackend {
   groups?: GroupBackend;
   read(id: string): Promise<void>;
   /** `messageId`: the local bubble's id (a UUID v4); the sent message keeps it (docs/specs/chat-sending.md). */
-  send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview, mentions?: import("../types").MessageMention[], messageId?: string, signal?: AbortSignal): Promise<void>;
+  send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview, mentions?: import("../types").MessageMention[], messageId?: string, signal?: AbortSignal, pictureReply?: PictureReply): Promise<void>;
   messageAction?(id: string, action: import("../types").MessageAction): Promise<void>;
   forwardMessage?(id: string, message: string, destination: string): Promise<void>;
   download(chatId: string, messageId: string, name: string): Promise<void>;
@@ -460,6 +460,7 @@ export interface PostsBackend {
   /** Hide a post (or comment) for this account. */
   hide?: (target: { id: string; parent?: string }) => Promise<void>;
   /** Edit one's post (text and place; comments: text). A public edit is checked first. */
+  editHistory?: (post: Post) => Promise<import("../types").PostEditVersion[]>;
   edit?: (post: Post, changes: { text?: string; location?: PostLocation | null }) => Promise<EditResult>;
   /** Delete a comment: the post's author any comment under it, a commenter their own. */
   deleteComment?: (post: Post, comment: Comment) => Promise<void>;
@@ -537,7 +538,7 @@ export interface PublicProfileFields { name: string | null; city: string | null;
 export interface DiscoverySettings { listed: boolean; message_requests: boolean }
 export interface MessageRequestsBackend {
   /** `personId`: "acct:<id>". Sending again returns the same request. */
-  send(personId: string, text: string): Promise<{ id: string; state: string }>;
+  send(personId: string, text: string, pictureReply?: PictureReply): Promise<{ id: string; state: string }>;
   /** Opens the 1:1 chat (its first message is the request); returns the chat id. */
   accept(id: string): Promise<string>;
   /** Silent: the sender keeps seeing "Request sent". */
@@ -634,6 +635,8 @@ export interface Backend {
    * server before they are saved; errors carry the server's code (`422: image_no_face`, …).
    */
   profileImages?: ProfileImagesBackend;
+  /** Profile picture likes and history (docs/specs/profile-picture-history.md). */
+  profilePictures?: ProfilePicturesBackend;
   /** Profile backgrounds (accounts only), the same checked pipeline as profile images. */
   profileBackgrounds?: ProfileBackgroundsBackend;
   /**
@@ -649,8 +652,6 @@ export interface Backend {
   history?: HistoryBackend;
   /** The app-lock PIN check value (real build: the core's Argon2id; demo: WebCrypto). */
   appLockPin?: AppLockPinBackend;
-  /** Optional profile verification: the check runs on this device; only the signed result is sent. */
-  verification?: VerificationBackend;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
   savedWhere: string;
   deletedWhere: string;
@@ -733,6 +734,38 @@ export interface ProfileBackgroundsBackend {
   loadHeader?(personId: string): void;
 }
 
+/** Who may see a past profile picture: only you, people you've met, everyone. */
+export type PictureVisibility = "owner" | "met" | "everyone";
+/** One profile picture a viewer may see (docs/specs/profile-picture-history.md). */
+export interface ProfilePicture {
+  id: string;
+  kind: "public" | "private";
+  current: boolean;
+  /** When it became the profile picture, and (past pictures) when it was replaced (ms). */
+  setAt: number;
+  retiredAt?: number;
+  likes: number;
+  liked: boolean;
+  /** Your own pictures only. Current ones: public "everyone", private "met". */
+  visibility?: PictureVisibility;
+  ai: boolean;
+  /** 3 (or 2) for current pictures; 1 for past ones (only the large size is kept). */
+  sizes: number;
+}
+export interface PictureLiker { personId: string; name: string; handle?: string; at: number }
+/** A chat message's reference to a profile picture (a reply; never the picture itself). */
+export interface PictureReply { owner: string; picture: string }
+export interface ProfilePicturesBackend {
+  /** `personId`: "me" or a person id. */
+  list(personId: string): Promise<ProfilePicture[]>;
+  /** The picture as a URL (past ones: their large size, scaled by the place showing it). */
+  image(personId: string, picture: ProfilePicture, size: "small" | "medium" | "large"): Promise<string | null>;
+  like(id: string, liked: boolean): Promise<void>;
+  /** Who liked one of your pictures, newest first. */
+  likes(id: string): Promise<PictureLiker[]>;
+  setVisibility(id: string, visibility: PictureVisibility): Promise<void>;
+  remove(id: string): Promise<void>;
+}
 export interface ProfileImagesBackend {
   /** True for a signed-up account (guests can't have profile images). */
   available(): boolean;
@@ -746,14 +779,22 @@ export interface ProfileImagesBackend {
    * `verification` (private pictures of a verified person): `kept`/`moved` the badge stays (same
    * file, or this device confirmed the same person), `removed` it was removed, `none` there was none.
    */
-  set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob }): Promise<{ ai: boolean; verification?: PictureVerification }>;
+  /** `samePicture`: Reposition (no past picture; likes kept). */
+  set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob }, options?: { samePicture?: boolean }): Promise<{ ai: boolean; verification?: PictureVerification }>;
   remove(kind: ProfileImageKind): Promise<void>;
+  confirmation?(person: string): Promise<PhotoConfirmation | null>;
+  confirmPhoto?(person: string, check: string, yes: boolean): Promise<void>;
   /**
    * A larger size of a shown picture as an object URL, loaded once and cached: `person` is "me"
    * or a person id, `shown` the small URL that person's avatar shows now (it picks the own
    * picture's kind and drops stale requests). Null when it can't be loaded.
    */
   sized(person: string, shown: string, size: "medium" | "large"): Promise<string | null>;
+}
+export interface PhotoConfirmation {
+  state: "pending" | "verified" | "not_confirmed";
+  prompt: string | null;
+  local_check: "unverified" | "attested";
 }
 /** How an identity confirms its deletion (`delete_options`). */
 export interface DeleteOptions {
@@ -833,31 +874,7 @@ export interface AppLockPinBackend {
 }
 
 export type PictureVerification = "kept" | "moved" | "removed" | "none";
-/** The own profile verification (docs/specs/profile-verification.md). Times in ms. */
-export interface VerificationStatus {
-  state: "verified" | "expired" | "none";
-  verifiedAt?: number;
-  expiresAt?: number;
-  /**
-   * A verified private picture that was replaced and couldn't be confirmed as the same person:
-   * kept until `until` (30 days) for "Restore previous picture"; `verified`: its badge comes back.
-   */
-  previous?: { until: number; verified: boolean } | null;
-}
-export interface VerificationBackend {
-  /** `live`: the face match runs against the real private photo. `demo`: liveness only, browser-local. */
-  mode: "live" | "demo";
-  /** Whether this identity can verify now (`no_private_photo`, `account_required`) or `null` if it can. */
-  blocker(): "no_private_photo" | "account_required" | null;
-  status(): Promise<VerificationStatus>;
-  /** The private photo to compare with (large variant) and the SHA-256 the server checked. */
-  privatePhoto(): Promise<{ blob: Blob; sha256: string } | null>;
-  /** Send the signed result of a passed check (no images, no face data). */
-  submit(result: { imageSha256: string; challenges: number }): Promise<VerificationStatus>;
-  remove(): Promise<void>;
-  /** Bring back the previous private picture (and its badge, if it had one that still counts). */
-  restorePrevious?(): Promise<VerificationStatus>;
-}
+
 
 /** Profile links (docs/specs/profile-links.md). */
 export interface ProfileLinksBackend {

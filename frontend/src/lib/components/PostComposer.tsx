@@ -5,7 +5,7 @@ import type { MessageMention } from "#lib/types";
 import MentionIcon from "./MentionIcon";
 import MentionPicker from "./MentionPicker";
 import { isDocumentFile } from "#lib/chat-files";
-import { isPublicDocumentName, preparePostDocument, PUBLIC_DOCUMENT_ERROR } from "#lib/document-preview";
+import { isPublicDocumentName, preparePostDocument, publicDocumentError } from "#lib/document-preview";
 import { rasterAttachment } from "#lib/svg-attachments";
 import { UploadIcon } from "./ImageUpload";
 import { withDrawing } from "#lib/drawing";
@@ -44,8 +44,11 @@ import { testMediaUploads } from "#lib/backend/test-uploads";
 import { looksLikePaidPromotion } from "#lib/demo-moderation";
 import StatementOfReasons from "./StatementOfReasons";
 import CrosspostPicker, { attachmentNotes } from "./CrosspostPicker";
-import { bufferState, sendCrossposts, serviceName, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
+import { bufferState, sendCrossposts, isDirect, serviceName, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
 import { useStore } from "#lib/store";
+import { t } from "#lib/i18n";
+import { formatNumber } from "#lib/i18n/format";
+import { categoryLabel, longDate, type PlainKey } from "#lib/moderation-copy";
 import "./PostComposer.css";
 
 /** An attachment still being prepared on this device (a video being transcoded). */
@@ -101,23 +104,7 @@ export function focusPostComposer(root: ParentNode | null = document) {
   field?.scrollIntoView({ block: "center", behavior: "instant" });
 }
 
-/** Community Guidelines categories as the composer names them. */
-export const VIOLATION_LABELS: Record<string, string> = {
-  threat: "threat of violence",
-  hate: "hate or racism",
-  harassment: "harassment or bullying",
-  violence: "graphic violence",
-  sexual: "sexual content",
-  child_safety: "endangering a child",
-  self_harm: "encouraging self-harm",
-  disinformation: "false conspiracy claims",
-  toxic: "insulting or abusive content",
-  spam: "spam or advertising",
-};
-
-const formatDate = (iso: string | null | undefined) => iso
-  ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
-  : "";
+const formatDate = (iso: string | null | undefined) => longDate(iso);
 const future = (iso: string | null | undefined) => !!iso && new Date(iso).getTime() > Date.now();
 
 /** SHA-256 of a blob's bytes (hex): how a flagged item is recognised on this device. */
@@ -127,12 +114,12 @@ export async function contentHash(blob: Blob) {
 }
 
 /** The guideline a flagged item breaks, in plain words. */
-const flagLabel = (category: string | undefined) => category ? VIOLATION_LABELS[category] ?? "content that isn’t allowed" : "content that isn’t allowed";
+const flagLabel = (category: string | undefined) => categoryLabel(category);
 
 function TileProgress({ label, value }: { label: string; value: number }) {
   const percent = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return <span className="composer-tile-progress">
-    <span className="composer-tile-label">{label} {percent}%</span>
+    <span className="composer-tile-label">{t("composer.tileProgress", { label, percent })}</span>
     <span className="composer-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
       <span style={{ width: `${percent}%` }} />
     </span>
@@ -146,50 +133,50 @@ function AttachmentPreview({ media, upload, ai, onRemove, onOpen, applying, disa
     if (image.current) image.current.src = url;
     return () => URL.revokeObjectURL(url);
   }, [media]);
-  const noun = media.kind === "video" ? "video" : "photo";
+  const video = media.kind === "video";
   const sending = upload && upload.phase !== "uploaded" && upload.phase !== "failed";
   // Flagged by the check (or the same bytes as an item it flagged): marked, and Post waits until it is removed.
   if (flagged) return <li className="composer-media-preview" data-flagged={flagged.category || "flagged"}>
-    <button type="button" className="composer-tile-open" aria-label={`Open ${noun} preview`} onClick={onOpen}>
-      <img ref={image} alt={media.kind === "video" ? "Video preview" : "Photo preview"} />
+    <button type="button" className="composer-tile-open" aria-label={t(video ? "composer.a11yOpenVideoPreview" : "composer.a11yOpenPhotoPreview")} onClick={onOpen}>
+      <img ref={image} alt={t(video ? "composer.altVideoPreview" : "composer.altPhotoPreview")} />
     </button>
     <button type="button" className="composer-tile-flag-remove" aria-describedby={flagId} disabled={disabled} onClick={onRemove}>
-      Remove this {media.kind === "video" ? "video" : "image"}
+      {t(video ? "composer.removeFlaggedVideo" : "composer.removeFlaggedImage")}
     </button>
   </li>;
   return <li className="composer-media-preview" data-upload={upload?.phase} data-applying={applying || undefined}>
     {/* Opens the post viewer for a closer look (and the photo editor): ComposerMediaPreview. */}
-    <button type="button" className="composer-tile-open" aria-label={`Open ${noun} preview`} onClick={onOpen}>
-      <img ref={image} alt={media.kind === "video" ? "Video preview" : "Photo preview"} />
+    <button type="button" className="composer-tile-open" aria-label={t(video ? "composer.a11yOpenVideoPreview" : "composer.a11yOpenPhotoPreview")} onClick={onOpen}>
+      <img ref={image} alt={t(video ? "composer.altVideoPreview" : "composer.altPhotoPreview")} />
     </button>
     {applying && <span className="composer-tile-progress composer-tile-applying" role="status">
-      <span className="composer-tile-label">Applying edits…</span>
+      <span className="composer-tile-label">{t("composer.applyingEdits")}</span>
     </span>}
     {media.duration !== undefined && <span className="composer-tile-badge composer-tile-duration" data-upper={sending || upload?.phase === "failed" || applying || undefined}>{mediaDuration(media.duration)}</span>}
-    {sending && <TileProgress label={upload.phase === "waiting" ? "Waiting…" : "Uploading…"} value={upload.total ? upload.done / upload.total : 0} />}
-    {upload?.phase === "uploaded" && <span className="composer-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
-    {upload?.phase === "failed" && <span className="composer-tile-badge composer-tile-paused">Upload paused</span>}
+    {sending && <TileProgress label={t(upload.phase === "waiting" ? "composer.tileWaiting" : "composer.tileUploading")} value={upload.total ? upload.done / upload.total : 0} />}
+    {upload?.phase === "uploaded" && <span className="composer-tile-done" role="img" aria-label={t(video ? "composer.a11yVideoUploaded" : "composer.a11yPhotoUploaded")}>✓</span>}
+    {upload?.phase === "failed" && <span className="composer-tile-badge composer-tile-paused">{t("composer.uploadPaused")}</span>}
     {/* Upload-time AI check of a public draft (owner decision, 29 Nov 2026); a failure shows nothing. */}
     {ai?.phase === "checking" && <span className="composer-tile-ai-checking" data-ai-check="checking" role="img"
-      aria-label="Checking whether it is AI generated" title="Checking whether it is AI generated" />}
+      aria-label={t("composer.a11yCheckingAi")} title={t("composer.a11yCheckingAi")} />}
     {ai?.phase === "done" && ai.ai && <span className="composer-tile-ai" data-ai-check="ai"
-      title="This looks AI-generated. It will be labelled as AI on your post.">
+      title={t("composer.aiLooksGenerated")}>
       <AiLabel compact />
-      <span className="sr-only">This looks AI-generated. It will be labelled as AI on your post.</span>
+      <span className="sr-only">{t("composer.aiLooksGenerated")}</span>
     </span>}
-    <button type="button" aria-label={`Remove ${noun}`} disabled={disabled} onClick={onRemove}>×</button>
+    <button type="button" aria-label={t(video ? "composer.a11yRemoveVideo" : "composer.a11yRemovePhoto")} disabled={disabled} onClick={onRemove}>×</button>
   </li>;
 }
 
 function PreparingPreview({ tile, onRemove, disabled }: { tile: PreparingTile; onRemove: () => void; disabled: boolean }) {
-  const noun = tile.kind === "video" ? "video" : "photo";
+  const video = tile.kind === "video";
   return <li className="composer-media-preview composer-media-preparing">
-    <TileProgress label={`Preparing ${noun}…`} value={tile.progress} />
-    <button type="button" aria-label={`Stop preparing ${noun}`} disabled={disabled} onClick={onRemove}>×</button>
+    <TileProgress label={t(video ? "composer.preparingVideo" : "composer.preparingPhoto")} value={tile.progress} />
+    <button type="button" aria-label={t(video ? "composer.a11yStopPreparingVideo" : "composer.a11yStopPreparingPhoto")} disabled={disabled} onClick={onRemove}>×</button>
   </li>;
 }
 
-const ALL_AUDIENCES = [["met", "People I’ve met"], ["close", "Close friends"], ["public", "Everyone"]] as const;
+const ALL_AUDIENCES = [["met", "composer.audiencePeopleMet"], ["close", "composer.audienceCloseFriends"], ["public", "composer.audienceEveryone"]] as const satisfies readonly (readonly [PublishAudience, PlainKey])[];
 
 function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -206,7 +193,7 @@ function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; o
       }
       stream = feed;
       preview.srcObject = feed;
-    }, () => { if (active) setError("The camera couldn’t be opened. You can choose a photo instead."); });
+    }, () => { if (active) setError(t("composer.cameraError")); });
     return () => {
       active = false;
       stream?.getTracks().forEach((track) => track.stop());
@@ -221,12 +208,12 @@ function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; o
       if (blob) onPhoto(new File([blob], "Camera.jpg", { type: "image/jpeg" }));
     }, "image/jpeg", 0.92);
   }
-  return <div className="composer-camera-preview" role="group" aria-label="Camera">
+  return <div className="composer-camera-preview" role="group" aria-label={t("composer.a11yCamera")}>
     {!error && <video ref={video} autoPlay playsInline muted onLoadedData={() => setReady(true)} />}
     {error && <p className="composer-status" role="alert">{error}</p>}
     <div className="composer-picker">
-      {!error && <button type="button" disabled={!ready} onClick={capture}>Capture photo</button>}
-      <button type="button" onClick={onClose}>Close camera</button>
+      {!error && <button type="button" disabled={!ready} onClick={capture}>{t("composer.capturePhoto")}</button>}
+      <button type="button" onClick={onClose}>{t("composer.closeCamera")}</button>
     </div>
   </div>;
 }
@@ -237,17 +224,20 @@ function postingBar(posting: PostingStage, preparing: PreparingTile[], media: Pr
   switch (posting.stage) {
     case "preparing": {
       const share = preparing.length ? preparing.reduce((sum, tile) => sum + tile.progress, 0) / preparing.length : 1;
-      const kind = preparing.some((tile) => tile.kind === "video") ? "video" : "media";
-      return { value: Math.round(share * 10), label: `Preparing ${kind}… ${Math.round(share * 100)}%` };
+      const percent = Math.round(share * 100);
+      return { value: Math.round(share * 10), label: preparing.some((tile) => tile.kind === "video") ? t("composer.barPreparingVideo", { percent }) : t("composer.barPreparingMedia", { percent }) };
     }
     case "uploading": {
       const share = posting.total ? posting.done / posting.total : 0;
-      const which = posting.files > 1 ? `${noun === "photos" ? "photo" : noun} ${posting.file} of ${posting.files}` : noun;
-      return { value: 10 + Math.round(share * 75), label: `Uploading ${which}… ${Math.round(share * 100)}%` };
+      const percent = Math.round(share * 100);
+      const label = posting.files > 1
+        ? t(noun === "video" ? "composer.barUploadingVideoOf" : "composer.barUploadingPhotoOf", { file: posting.file, files: posting.files, percent })
+        : t(noun === "video" ? "composer.barUploadingVideo" : noun === "photos" ? "composer.barUploadingPhotos" : "composer.barUploadingPhoto", { percent });
+      return { value: 10 + Math.round(share * 75), label };
     }
-    case "checking": return { value: 90, label: "Publishing…" };
-    case "sending": return { value: 90, label: "Sharing your post…" };
-    case "done": return { value: 100, label: "Posted." };
+    case "checking": return { value: 90, label: t("composer.barPublishing") };
+    case "sending": return { value: 90, label: t("composer.barSharing") };
+    case "done": return { value: 100, label: t("composer.barPosted") };
   }
 }
 
@@ -392,7 +382,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const crossPublic = state.audience === "public";
   /** Chosen channels the platforms would accept (a blocking problem skips one). */
   const targetsOf = (problems: Record<string, CrosspostProblem[]>) => crossSelected.filter((id) =>
-    !(problems[id] ?? []).some((p) => p.level === "block" && p.constraint !== "text"));
+    !(problems[id] ?? []).some((p) => p.level === "block" && p.constraint !== "text") &&
+    !(crossMode === "queue" && crossChannels.some((channel) => channel.id === id && isDirect(channel.service))));
   const textIssueOf = (problems: Record<string, CrosspostProblem[]>) => targetsOf(problems)
     .flatMap((id) => problems[id] ?? []).find((p) => p.level === "block" && p.constraint === "text");
   const crossTargets = targetsOf(state.crossProblems);
@@ -413,7 +404,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         .then((problems) => { if (active) state.crossProblems = problems; }, () => {});
     }, 300);
     return () => { active = false; clearTimeout(timer); };
-  }, [crossApi, crossPublic, crossSelected.join(","), state.text, crossMediaKey]);
+  }, [crossApi, crossMode, crossPublic, crossSelected.join(","), state.text, crossMediaKey]);
   /** Remember the choice as the account's defaults (encrypted settings, every device). */
   function chooseCross(defaults: string[]) {
     state.cross = defaults;
@@ -571,7 +562,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const working = state.publishing || !!state.preparing.length;
   const locked = state.publishing || suspended;
   const audiences = ALL_AUDIENCES.filter(([value]) => value !== "public" || REAL_BACKEND || preview?.publicAudience);
-  const audienceLabel = state.audience === "met" ? "Met" : audiences.find(([value]) => value === state.audience)?.[1] ?? "Met";
+  const audienceKey = audiences.find(([value]) => value === state.audience)?.[1];
+  const audienceLabel = state.audience === "met" || !audienceKey ? t("composer.audienceMetShort") : t(audienceKey);
   const [choosingProject, setChoosingProject] = useState(false);
   const [project, setProject] = useState<MessageMention | null>(null);
   const [pickedMentions, setPickedMentions] = useState<MessageMention[]>([]);
@@ -695,7 +687,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   /** The demo keeps the post in this browser. */
   async function addDemoPost(text: string, media: PreparedPostMedia[], paidPartnership?: boolean) {
     const post: Post = {
-      id: crypto.randomUUID(), authorId: demo.me.id, text, time: "Just now",
+      id: crypto.randomUUID(), authorId: demo.me.id, text, time: "Just now", // i18n-ignore: demo fixture time
       createdAt: new Date().toISOString(), audience: state.audience, liked: false, likes: 0, comments: [],
       ...(location ? { location } : {}),
       ...(paidPartnership ? { paidPartnership: true } : {}),
@@ -722,9 +714,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         if (!state.held && crossApi) void crossApi.resume().catch(() => {});
       } else if (!await addDemoPost(textWithReferences(), state.media, paid)) return;
       if (!mounted.current) return;
-      finished(state.held ? "" : paid ? "Post shared with the Paid partnership label." : "Post shared.", hadMedia);
+      finished(state.held ? "" : t(paid ? "composer.sharedPaid" : "composer.shared"), hadMedia);
     } catch {
-      if (mounted.current) state.error = "Couldn’t send your answer. Try again.";
+      if (mounted.current) state.error = t("composer.answerError");
     } finally {
       if (mounted.current) state.answeringPaid = false;
     }
@@ -758,7 +750,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       if (!place.city && state.location) void findCity(place);
       return;
     }
-    state.locating = "Naming the place…";
+    state.locating = t("composer.namingPlace");
     const name = await nameSpot({ latitude: place.latitude!, longitude: place.longitude! });
     if (request !== locationRequest.current) return;
     state.locating = "";
@@ -783,7 +775,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     let label = cityName;
     if (!label && place && pickedSpot) {
       // The venue came without a city: one reverse lookup, as the contact form does.
-      state.locating = "Finding the city…";
+      state.locating = t("composer.findingCity");
       const found = await cityAt(place.latitude!, place.longitude!).catch(() => undefined);
       if (request !== locationRequest.current) return;
       const [city, countryName] = found?.split(", ") ?? [];
@@ -796,7 +788,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     if (request !== locationRequest.current) return;
     state.locating = "";
     if (!label || !centre) {
-      state.error = "The city couldn’t be found. Choose a place instead.";
+      state.error = t("composer.cityNotFound");
       return;
     }
     state.location = cityLocation(label, centre);
@@ -831,17 +823,17 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     for (const file of files) {
       const document = isDocumentFile(file.name, file.type);
       if (document && state.audience === "public" && !isPublicDocumentName(file.name)) {
-        errors.add(PUBLIC_DOCUMENT_ERROR);
+        errors.add(publicDocumentError());
         continue;
       }
       const video = !document && isPostVideo(file);
       const count = state.media.length + state.preparing.length;
       if (state.media.some(({ kind }) => kind === "video") || state.preparing.some(({ kind }) => kind === "video") || (video && count)) {
-        errors.add("Choose up to eight photos or one video per post.");
+        errors.add(t("composer.tooManyMixed"));
         continue;
       }
       if (count >= MAX_POST_IMAGES) {
-        errors.add("Choose up to eight photos per post.");
+        errors.add(t("composer.tooManyPhotos"));
         continue;
       }
       const tile: PreparingTile = { id: crypto.randomUUID(), kind: video ? "video" : "image", progress: 0 };
@@ -871,7 +863,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         if (sendable(prepared.id)) uploads?.add(prepared);
       } catch (error) {
         if (!mounted.current) return;
-        if (!controller.signal.aborted) errors.add(error instanceof Error ? error.message : "Couldn’t prepare that file.");
+        if (!controller.signal.aborted) errors.add(error instanceof Error ? error.message : t("composer.prepareError"));
       } finally {
         controllers.current.delete(tile.id);
         state.preparing = state.preparing.filter((entry) => entry.id !== tile.id);
@@ -925,7 +917,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         state.media = state.media.map((item) => item.id === mediaId ? prepared : item);
         if (sendable(prepared.id)) uploads?.add(prepared);
       } catch (error) {
-        if (mounted.current) state.error = error instanceof Error ? error.message : "Couldn’t apply your edits.";
+        if (mounted.current) state.error = error instanceof Error ? error.message : t("composer.editError");
       } finally {
         if (mounted.current) setApplying((ids) => ids.filter((id) => id !== mediaId));
       }
@@ -937,15 +929,15 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   function failure(error: unknown) {
     const message = String((error as Error)?.message ?? error);
     if ((error as Error)?.name === "QuotaExceededError")
-      return "This device is out of demo storage. Remove an attachment or reset demo data and try again.";
-    if (!REAL_BACKEND) return "Couldn’t save this post on this device. Your draft is still here.";
-    if (/public_posting_paused/.test(message)) return "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.";
+      return t("composer.errorStorage");
+    if (!REAL_BACKEND) return t("composer.errorSaveLocal");
+    if (/public_posting_paused/.test(message)) return t("composer.errorPublicPaused");
     if (/account_suspended/.test(message)) return "";
-    if (/post_rate_limited|429/.test(message)) return "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.";
-    if (/unsupported_public_document/.test(message)) return PUBLIC_DOCUMENT_ERROR;
-    if (/document_too_large/.test(message)) return "Documents can be up to 10 MB.";
-    if (/upload|media/.test(message)) return "Couldn’t upload your media. Check your connection and press Post to try again.";
-    return "Couldn’t share this post. Your draft is still here.";
+    if (/post_rate_limited|429/.test(message)) return t("composer.errorRateLimited");
+    if (/unsupported_public_document/.test(message)) return publicDocumentError();
+    if (/document_too_large/.test(message)) return t("errors.documentTooLarge");
+    if (/upload|media/.test(message)) return t("composer.errorUpload");
+    return t("composer.errorShare");
   }
 
   async function publish(event: FormEvent<HTMLFormElement>) {
@@ -953,12 +945,12 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     if (!hasDraft || state.publishing || state.locating || suspended || state.paidQuestion || [...state.text].length > POST_TEXT_LIMIT) return;
     if (overQuota || flaggedMedia || textFlagged) return;
     if (state.audience === "public" && paused) {
-      state.error = `You can post publicly again on ${formatDate(state.standing?.public_posts_until)}. Choose Met or Close friends meanwhile.`;
+      state.error = t("composer.errorPublicPausedUntil", { date: formatDate(state.standing?.public_posts_until) });
       return;
     }
     if (guestAccount) {
       // Posts are shared from an account; the draft stays here meanwhile.
-      state.error = "Create an account to share posts. Your draft stays here.";
+      state.error = t("composer.errorGuest");
       guestAccount("signup");
       return;
     }
@@ -978,9 +970,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       const text = textWithReferences();
       const media = state.media;
       if (state.error || (!text && !media.length)) return;
-      if ([...text].length > POST_TEXT_LIMIT) { state.error = "Shorten your post to leave room for its links."; return; }
+      if ([...text].length > POST_TEXT_LIMIT) { state.error = t("composer.linksRoom"); return; }
       if (state.audience === "public" && media.some((item) => item.document && !isPublicDocumentName(item.document.filename))) {
-        state.error = PUBLIC_DOCUMENT_ERROR;
+        state.error = publicDocumentError();
         return;
       }
       // Attachments finished preparing meanwhile: check them against the quota too.
@@ -996,7 +988,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         }
         targets = targetsOf(updated);
       }
-      let shared = "Post shared.";
+      let shared = t("composer.shared");
       if (REAL_BACKEND || preview?.publishResult) {
         const result = preview?.publishResult
           ? await new Promise<PublishResult>((resolve) => setTimeout(() => resolve(preview.publishResult!), 150))
@@ -1056,15 +1048,15 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   }
 
   const blockedCategory = flagLabel(state.blocked?.category);
-  const blockedHint = flaggedMedia && textFlagged ? "It wasn’t published. Change the highlighted text and remove the marked image, then post again."
-    : flaggedMedia ? "It wasn’t published. Remove the marked image and post again."
-    : textFlagged ? "It wasn’t published. Change the highlighted text and post again."
-    : "It wasn’t published. You can edit it and try again.";
+  const blockedHint = t(flaggedMedia && textFlagged ? "composer.blockedHintBoth"
+    : flaggedMedia ? "composer.blockedHintMedia"
+    : textFlagged ? "composer.blockedHintText"
+    : "composer.blockedHint");
   // Strikes stay private (owner decision, 30 Nov 2026): only an active restriction shows here.
   const restriction = !suspended ? ""
     : state.standing?.review_pending
-      ? `Posting is paused for your account. You can post again once a person has reviewed it${future(state.standing?.suspended_until) ? `, not before ${formatDate(state.standing?.suspended_until)}` : ""}.`
-      : `Posting is paused for your account. You can post again on ${formatDate(state.standing?.suspended_until)}.`;
+      ? future(state.standing?.suspended_until) ? t("composer.restrictionReviewNotBefore", { date: formatDate(state.standing?.suspended_until) }) : t("composer.restrictionReview")
+      : t("composer.restrictionUntil", { date: formatDate(state.standing?.suspended_until) });
   const pausedNote = paused && !state.blocked && (state.picker === "audience" || state.audience === "public");
   const engaged = state.textEngaged || hasDraft;
   // Open while being written, or while it shows attachments, a posting bar or a question. A
@@ -1080,7 +1072,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
 
   return (<>
-    <form ref={form} aria-label="Create a post" data-post-composer className="post-composer" onSubmit={publish}
+    <form ref={form} aria-label={t("composer.a11yCreatePost")} data-post-composer className="post-composer" onSubmit={publish}
       aria-busy={state.publishing || undefined} data-suspended={suspended || undefined}
       data-dragging={state.dragging || undefined} data-expanded={expanded || undefined}
       onBlur={(event) => {
@@ -1125,14 +1117,14 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       }}>
       {restriction && <div className="composer-notice composer-restriction" role="status" data-suspended-notice>
         <p><strong>{restriction}</strong></p>
-        <p>You can still read posts and chat. Details are in Settings → Account and profile → Moderation status.</p>
+        <p>{t("composer.restrictionDetails")}</p>
       </div>}
       {state.restored && <div className="composer-restored" role="status">
-        <p className="composer-status">Your post wasn’t finished. It’s still here.</p>
-        <button type="button" className="text-button" onClick={discardDraft}>Discard draft</button>
+        <p className="composer-status">{t("composer.restored")}</p>
+        <button type="button" className="text-button" onClick={discardDraft}>{t("composer.discardDraft")}</button>
       </div>}
-      <label htmlFor={id} className="sr-only">Your post</label>
-      <textarea ref={field} id={id} placeholder="What’s on your mind?" rows={1} disabled={suspended}
+      <label htmlFor={id} className="sr-only">{t("composer.labelYourPost")}</label>
+      <textarea ref={field} id={id} placeholder={t("composer.placeholder")} rows={1} disabled={suspended}
         aria-invalid={overText || textFlagged || undefined} data-flagged={textFlagged || undefined}
         aria-describedby={textFlagged ? id + "-text-flag" : undefined}
         onFocus={() => {
@@ -1167,12 +1159,12 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         spaces={results.spaces} events={results.events} projects={results.projects}
         active={activeMention} onHover={setActiveMention} onPick={pickMention} />}
       {project && <button type="button" className="button outline" onClick={() => setProject(null)} disabled={locked}
-        aria-label={`Remove project ${project.name}`}>{project.name} ×</button>}
+        aria-label={t("composer.removeProject", { name: project.name })}>{project.name} ×</button>}
       {textFlagged && <p id={id + "-text-flag"} className="composer-flag-note" data-flag-note="text">
-        <strong>This text breaks the community guidelines: {flagLabel(state.flaggedText!.category)}.</strong>{" "}
-        {state.flaggedText!.reason} Change it to post.
+        <strong>{t("composer.textFlagged", { category: flagLabel(state.flaggedText!.category) })}</strong>{" "}
+        {state.flaggedText!.reason} {t("composer.textFlaggedFix")}
       </p>}
-      {state.media.length || state.preparing.length ? <ul className="composer-media-list" aria-label="Attachments">
+      {state.media.length || state.preparing.length ? <ul className="composer-media-list" aria-label={t("composer.a11yAttachments")}>
         {state.media.map((media, index) => <AttachmentPreview key={media.id} media={media} upload={uploadState(media.id)} ai={aiState(media.id)} disabled={locked}
           flagged={flagOf(media.id)} flagId={id + "-media-flag"}
           applying={applying.includes(media.id)} onOpen={() => setViewing(index)} onRemove={() => removeMedia(media.id)} />)}
@@ -1180,46 +1172,46 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           onRemove={() => controllers.current.get(tile.id)?.abort()} />)}
       </ul> : null}
       {flaggedMedia && <p id={id + "-media-flag"} className="composer-flag-note" data-flag-note="media">
-        <strong>{flaggedCount === 1 ? "The marked image breaks" : "The marked images break"} the community guidelines: {flagLabel(flaggedMedia.category)}.</strong>{" "}
-        {flaggedMedia.reason} Remove {flaggedCount === 1 ? "it" : "them"} to post.
+        <strong>{t("composer.mediaFlagged", { count: flaggedCount, category: flagLabel(flaggedMedia.category) })}</strong>{" "}
+        {flaggedMedia.reason} {t("composer.mediaFlaggedFix", { count: flaggedCount })}
       </p>}
-      <div className="composer-tools" role="group" aria-label="Post attachments and audience">
+      <div className="composer-tools" role="group" aria-label={t("composer.a11yTools")}>
         <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
         <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
-        <button type="button" aria-label="Add photos or a video or document" title="Add photos, video or documents" disabled={working || suspended}
+        <button type="button" aria-label={t("composer.a11yAddMedia")} title={t("composer.a11yAddMedia")} disabled={working || suspended}
           aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><UploadIcon /></button>
         <button type="button" className="composer-camera" data-available={hasCamera || undefined}
-          aria-label="Take a photo or video" title="Take a photo or video" disabled={working || suspended} aria-expanded={state.picker === "camera"}
+          aria-label={t("composer.a11yTakePhoto")} title={t("composer.a11yTakePhoto")} disabled={working || suspended} aria-expanded={state.picker === "camera"}
           onClick={() => {
             if (matchMedia("(pointer: coarse)").matches) camera.current?.click();
             else state.picker = state.picker === "camera" ? "" : "camera";
           }}><Icon name="camera" width={20} height={20} /></button>
-        <button type="button" aria-label="Add a sketch" title="Add a sketch"
+        <button type="button" aria-label={t("composer.a11yAddSketch")} title={t("composer.a11yAddSketch")}
           disabled={working || suspended || state.media.length >= MAX_POST_IMAGES || state.media.some(({ kind }) => kind === "video")}
           onClick={() => setSketch(true)}><EditorIconSvg name="draw" size={20} /></button>
-        <button type="button" aria-label="Reference a project" title="Reference a project" disabled={locked}
+        <button type="button" aria-label={t("composer.referenceProject")} title={t("composer.referenceProject")} disabled={locked}
           aria-expanded={choosingProject} onClick={() => {
             setChoosingProject(!choosingProject);
             if (!choosingProject) void backend().projects?.of("me").catch(() => undefined);
           }}><MentionIcon kind="project" /></button>
-        <button type="button" aria-label="Add location" title="Add location" aria-controls={state.picker === "location" ? id + "-picker" : undefined}
+        <button type="button" aria-label={t("composer.a11yAddLocation")} title={t("composer.a11yAddLocation")} aria-controls={state.picker === "location" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><Icon name="spaces" width={18} height={20} /></button>
-        <button type="button" className="composer-audience" aria-haspopup="dialog" aria-label={`Audience: ${audienceLabel}`}
+        <button type="button" className="composer-audience" aria-haspopup="dialog" aria-label={t("composer.a11yAudience", { audience: audienceLabel })}
           aria-controls={state.picker === "audience" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "audience"} data-active={state.audience === "close" || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
           <AudienceIcon kind={state.audience} /><span className="composer-audience-label">{audienceLabel}</span>
         </button>
         <button type="submit" className="button primary composer-submit" data-posting={state.publishing || undefined}
-          aria-label={state.publishing ? "Posting…" : undefined}
+          aria-label={state.publishing ? t("composer.posting") : undefined}
           disabled={!hasDraft || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
-          <span className="composer-post-label">Post</span>{state.publishing && <span className="composer-posting-label">Posting…</span>}
+          <span className="composer-post-label">{t("composer.post")}</span>{state.publishing && <span className="composer-posting-label">{t("composer.posting")}</span>}
         </button>
       </div>
       {bar && <div className="composer-posting">
-        <div className="composer-bar composer-bar-large" role="progressbar" aria-label="Posting progress"
+        <div className="composer-bar composer-bar-large" role="progressbar" aria-label={t("composer.a11yPostingProgress")}
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar.value} aria-valuetext={bar.label}>
           <span style={{ width: `${bar.value}%` }} />
         </div>
@@ -1231,7 +1223,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         attach([photo]);
       }} />}
       {state.picker === "audience" && <Modal id={id + "-picker"} className="report-dialog composer-audience-sheet"
-        aria-label="Choose audience" data-component="ReportDialog" onClose={() => { state.picker = ""; }}
+        aria-label={t("composer.chooseAudience")} data-component="ReportDialog" onClose={() => { state.picker = ""; }}
         onClick={(event) => {
           if (event.target !== event.currentTarget) return;
           const bounds = event.currentTarget.getBoundingClientRect();
@@ -1240,94 +1232,98 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             state.textEngaged = false;
           }
         }}>
-        <h2>Choose audience</h2>
+        <h2>{t("composer.chooseAudience")}</h2>
         <div className="composer-audience-options">
           {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
             disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-audience-paused" : undefined}
             onClick={() => { state.audience = value; if (value !== "public" || !crossOn) state.picker = ""; }}>
-            <AudienceIcon kind={value} />{label}
+            <AudienceIcon kind={value} />{t(label)}
           </button>)}
         </div>
-        {paused && <p id={id + "-audience-paused"} className="composer-status">Public posting is paused for your account. You can post publicly again on {formatDate(state.standing?.public_posts_until)}. Details are in Settings → Account and profile → Moderation status.</p>}
-        {crossOn && crossPublic && <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} selected={crossSelected}
+        {paused && <p id={id + "-audience-paused"} className="composer-status">{t("composer.publicPausedDetails", { date: formatDate(state.standing?.public_posts_until) })}</p>}
+        {crossOn && crossPublic && <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} mode={crossMode} selected={crossSelected}
           kinds={state.media.map((item) => item.kind)} problems={state.crossProblems}
           onToggle={(channel, on) => chooseCross(on ? [...crossSelected, channel].slice(0, 10) : crossSelected.filter((c) => c !== channel))} />}
         {crossTextIssue && <p className="composer-status" role="status">{crossTextIssue.text}</p>}
         <div className="report-actions">
-          <button type="button" className="button primary" onClick={() => { state.picker = ""; }}>Done</button>
+          <button type="button" className="button primary" onClick={() => { state.picker = ""; }}>{t("common.done")}</button>
         </div>
       </Modal>}
       {crossPublic && state.picker !== "audience" && crossTargets.length > 0 && <p className="composer-crosspost-summary" data-crosspost-summary>
-        Also posting to {crossChannels.filter((channel) => crossTargets.includes(channel.id)).map((channel) => serviceName(channel.service)).join(", ")} via Buffer{crossMode === "queue" ? " (queue)" : ""}.
+        {t(crossChannels.some((channel) => crossTargets.includes(channel.id) && isDirect(channel.service))
+          ? (crossMode === "queue" ? "crosspost.alsoPostingDirectQueue" : "crosspost.alsoPostingDirect")
+          : (crossMode === "queue" ? "composer.alsoPostingToQueue" : "composer.alsoPostingTo"), {
+          services: crossChannels.filter((channel) => crossTargets.includes(channel.id)).map((channel) => serviceName(channel.service)).join(", "),
+        })}
       </p>}
       {crossPublic && state.picker !== "audience" && crossNotes.map((note) => <p key={note} className="composer-crosspost-summary" role="status">{note}</p>)}
       {crossTextIssue && state.picker !== "audience" && <p className="composer-crosspost-summary" role="status">{crossTextIssue.text}</p>}
       {pausedNote && <div id={id + "-paused"} className="composer-notice" role="status" data-paused-notice>
-        <p><strong>Public posting is paused for your account. You can post publicly again on {formatDate(state.standing?.public_posts_until)}.</strong></p>
-        <p>Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.</p>
+        <p><strong>{t("composer.publicPaused", { date: formatDate(state.standing?.public_posts_until) })}</strong></p>
+        <p>{t("composer.publicPausedPrivateOk")}</p>
       </div>}
-      {choosingProject && <section className="composer-picker" aria-label="Your projects">
+      {choosingProject && <section className="composer-picker" aria-label={t("composer.yourProjects")}>
         {ownProjects.length ? ownProjects.map((item) =>
           <button type="button" className="button outline" key={item.id} onClick={() => {
             setProject(projectMention(item)); setChoosingProject(false);
           }}>{item.title}</button>
-        ) : <p>No projects yet.</p>}
+        ) : <p>{t("profile.projectsEmpty")}</p>}
       </section>}
       {location && <span className="composer-location-chip">
-        <button type="button" className="composer-location" aria-label={`Change location ${location.label}`} disabled={locked}
+        <button type="button" className="composer-location" aria-label={t("composer.a11yChangeLocation", { place: location.label })} disabled={locked}
           aria-expanded={state.picker === "location"} aria-controls={state.picker === "location" ? id + "-picker" : undefined}
           onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}>{location.label}</button>
-        <button type="button" className="composer-location" aria-label={`Remove location ${location.label}`}
+        <button type="button" className="composer-location" aria-label={t("composer.a11yRemoveLocation", { place: location.label })}
           disabled={locked} onClick={removeLocation}><span aria-hidden="true">×</span></button>
       </span>}
       {/* Only the city or country (no lookup for the profile's), then the same place picker as
           "Where you met" (PlacePicker): nearby venues, search and the map. */}
-      {state.picker === "location" && <div id={id + "-picker"} className="composer-place" role="group" aria-label="Choose location">
+      {state.picker === "location" && <div id={id + "-picker"} className="composer-place" role="group" aria-label={t("composer.a11yChooseLocation")}>
         <div className="composer-picker">
           <button type="button" aria-pressed={location?.precision === "city"} disabled={!cityName && !pickedSpot}
-            onClick={() => void chooseCity()}>{cityName ? `Just the city · ${cityName}` : "Just the city"}</button>
+            onClick={() => void chooseCity()}>{cityName ? t("composer.justCityNamed", { city: cityName }) : t("composer.justCity")}</button>
           <button type="button" aria-pressed={location?.precision === "country"} disabled={!country}
-            onClick={() => country && chooseCountry(country)}>{country ? `Country · ${country.label}` : "Country"}</button>
-          <button type="button" onClick={() => { state.picker = ""; }}>Done</button>
+            onClick={() => country && chooseCountry(country)}>{country ? t("composer.countryNamed", { country: country.label }) : t("composer.country")}</button>
+          <button type="button" onClick={() => { state.picker = ""; }}>{t("common.done")}</button>
         </div>
         <PlacePicker purpose="post" value={state.place} onChange={(place) => void choosePlace(place)}
           startLocating={!state.location} photoPosition={photoPosition} gatherings={gatherings} fallback={choices.city?.point} />
-        {state.place && !pickedSpot && <p className="composer-status" role="status">Choose a suggestion or tap the map to set the pin.</p>}
-        <p className="composer-status">Nearby places and search use OpenStreetMap services from this browser. Only the place you choose goes into the post.</p>
+        {state.place && !pickedSpot && <p className="composer-status" role="status">{t("composer.pinHint")}</p>}
+        <p className="composer-status">{t("composer.osmNote")}</p>
       </div>}
       {/* No general "public posts are checked" note while posting (owner decision, 29 Nov 2026):
           the legal pages say it; the blocked-post warning and AI labels stay. */}
-      {state.blocked && <section className="composer-notice composer-blocked" aria-label="Post not published">
+      {state.blocked && <section className="composer-notice composer-blocked" aria-label={t("composer.a11yNotPublished")}>
         <div role="alert">
-          <p><strong>This post violates the community guidelines: {blockedCategory}</strong></p>
+          <p><strong>{t("composer.violates", { category: blockedCategory })}</strong></p>
           {state.blocked.reason && <p>{state.blocked.reason}</p>}
           <p>{blockedHint}</p>
         </div>
-        {state.blocked.statement && <StatementOfReasons statement={state.blocked.statement} noun="post" title="What this means"
+        {state.blocked.statement && <StatementOfReasons statement={state.blocked.statement} noun="post" title={t("composer.whatThisMeans")}
           onAppeal={state.blockedId && backend().posts.appeal ? async () => { await backend().posts.appeal!(state.blockedId); } : undefined} />}
-        <p><a href="/legal/guidelines" onClick={openGuidelines}>Community Guidelines</a></p>
+        <p><a href="/legal/guidelines" onClick={openGuidelines}>{t("composer.communityGuidelines")}</a></p>
         <div className="composer-picker">
-          <button type="button" disabled={state.publishing || suspended} onClick={() => field.current?.focus()}>Edit and try again</button>
-          <button type="button" disabled={state.publishing} onClick={discardDraft}>Discard post</button>
+          <button type="button" disabled={state.publishing || suspended} onClick={() => field.current?.focus()}>{t("composer.editTryAgain")}</button>
+          <button type="button" disabled={state.publishing} onClick={discardDraft}>{t("composer.discardPost")}</button>
         </div>
       </section>}
       {characters >= POST_TEXT_COUNTER_FROM && <p className="composer-status composer-count" data-over={overText || undefined}
         role={overText ? "alert" : undefined} aria-live="polite">
         {overText
-          ? `${(characters - POST_TEXT_LIMIT).toLocaleString("en")} characters over the limit of ${POST_TEXT_LIMIT.toLocaleString("en")}. Shorten your post to share it.`
-          : `${characters.toLocaleString("en")} / ${POST_TEXT_LIMIT.toLocaleString("en")}`}
+          ? t("composer.overLimit", { count: characters - POST_TEXT_LIMIT, limit: formatNumber(POST_TEXT_LIMIT) })
+          : t("composer.counter", { count: formatNumber(characters), limit: formatNumber(POST_TEXT_LIMIT) })}
       </p>}
       {quotaText && !overQuota && <p className="composer-status composer-quota" data-quota>{quotaText}</p>}
       {overQuota && engaged && !state.publishing && <p className="composer-notice composer-quota-reached" role="status">{limitMessage(overQuota, state.quota, state.media.some(({ kind }) => kind === "video"))}</p>}
-      {state.paidQuestion && <section className="composer-notice composer-paid" aria-label="Is this a paid partnership or ad?" data-paid-question>
-        <p><strong>Is this a paid partnership or ad?</strong></p>
-        <p>If someone paid you or gave you something for this post, it gets a small “Paid partnership” label. Answering never counts against you.</p>
+      {state.paidQuestion && <section className="composer-notice composer-paid" aria-label={t("composer.paidQuestion")} data-paid-question>
+        <p><strong>{t("composer.paidQuestion")}</strong></p>
+        <p>{t("composer.paidExplain")}</p>
         <div className="composer-picker">
-          <button type="button" disabled={state.answeringPaid} onClick={() => void answerPaid(true)}>Yes, add the label</button>
-          <button type="button" disabled={state.answeringPaid} onClick={() => void answerPaid(false)}>No</button>
+          <button type="button" disabled={state.answeringPaid} onClick={() => void answerPaid(true)}>{t("composer.paidYes")}</button>
+          <button type="button" disabled={state.answeringPaid} onClick={() => void answerPaid(false)}>{t("common.no")}</button>
         </div>
       </section>}
-      {state.held && <p className="composer-status composer-held" role="status">Your post is waiting for review. Only you can see it until then.</p>}
+      {state.held && <p className="composer-status composer-held" role="status">{t("composer.held")}</p>}
       {guidelines && <LegalDialog doc="guidelines" onClose={() => setGuidelines(false)} />}
       {state.locating && <p className="composer-status" role="status">{state.locating}</p>}
       {state.error && <p className="composer-status" role="alert">{state.error}</p>}

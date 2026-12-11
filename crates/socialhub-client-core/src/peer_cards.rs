@@ -130,6 +130,8 @@ struct OpenedCard {
     mutual: Option<Value>,
     image: Value,
     background: Value,
+    /// Past private pictures shared with people met (docs/specs/profile-picture-history.md).
+    history: Value,
     profile_key: Value,
     meeting_place: Value,
     /// When the sender last set or edited the place (ms); `None` from older apps.
@@ -427,6 +429,10 @@ impl<T: Transport> Client<T> {
             if !background.is_null() {
                 plain["background"] = background;
             }
+            let history = self.card_history();
+            if history.as_array().is_some_and(|h| !h.is_empty()) {
+                plain["history"] = history;
+            }
         }
         let grant = self.wrap_for(
             &peer,
@@ -519,6 +525,7 @@ impl<T: Transport> Client<T> {
                 mutual,
                 image,
                 background,
+                history,
                 profile_key,
                 meeting_place,
                 meeting_place_at,
@@ -531,6 +538,7 @@ impl<T: Transport> Client<T> {
                     "peer_mutuals",
                     "peer_images",
                     "peer_backgrounds",
+                    "peer_history",
                     "peer_meeting_places",
                 ] {
                     if !self.state[key].is_object() {
@@ -547,6 +555,7 @@ impl<T: Transport> Client<T> {
                 };
                 self.state["peer_images"][&from] = image;
                 self.state["peer_backgrounds"][&from] = background;
+                self.state["peer_history"][&from] = history;
                 self.merge_meeting_place(&from, meeting_place, meeting_place_at);
                 let stored = self.state["peer_mutuals"]
                     .as_object_mut()
@@ -700,6 +709,7 @@ impl<T: Transport> Client<T> {
             mutual: parse_mutual(&plain["mutual"]),
             image,
             background,
+            history: crate::profile_pictures::card_history_of(&plain["history"]),
             profile_key: plain["profile_key"].clone(),
             meeting_place: if crate::contact_model::validate_field("met", &plain["meeting_place"])
                 .is_ok()

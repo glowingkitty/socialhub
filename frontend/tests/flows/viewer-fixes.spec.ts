@@ -29,16 +29,23 @@ test('like and comment sit on the right, vertically centred, with the arrows cle
   const like = (await v.getByRole('button', { name: /^(Like|Unlike) post$/ }).boundingBox())!;
   const comment = (await v.getByRole('button', { name: 'Show comments' }).boundingBox())!;
   const size = page.viewportSize()!;
-  // Stacked on the right edge, centred around the middle of the screen.
+  // Stacked on the right edge; the whole stack (like, comments and, since c31b912f, Share and
+  // Post options) is centred around the middle of the screen.
   expect(like.x + like.width).toBeGreaterThan(size.width - 80);
   expect(Math.abs(like.x - comment.x)).toBeLessThan(2);
   expect(comment.y).toBeGreaterThan(like.y + like.height - 1);
-  const middle = (like.y + comment.y + comment.height) / 2;
+  const stack = await v.getByRole('button', { name: /^(Like|Unlike) post$/ }).evaluate((button) =>
+    Array.from(button.parentElement!.children).map((child) => child.getBoundingClientRect())
+      .map(({ x, y, height }) => ({ x, y, height })));
+  expect(stack.length).toBeGreaterThanOrEqual(2);
+  for (const box of stack) expect(Math.abs(box.x - like.x)).toBeLessThan(2);
+  const last = stack[stack.length - 1];
+  const middle = (stack[0].y + last.y + last.height) / 2;
   expect(Math.abs(middle - size.height / 2)).toBeLessThan(24);
   for (const box of [like, comment]) expect(box.height).toBeGreaterThanOrEqual(44);
-  // The up and down arrows keep a clear gap from them.
+  // The up and down arrows keep a clear gap from the stack.
   const next = (await v.getByRole('button', { name: 'Next media' }).boundingBox())!;
-  expect(next.y).toBeGreaterThanOrEqual(comment.y + comment.height + 16);
+  expect(next.y).toBeGreaterThanOrEqual(last.y + last.height + 16);
   const previous = v.getByRole('button', { name: 'Previous media' });
   if (await previous.count()) expect((await previous.boundingBox())!.y + 44).toBeLessThanOrEqual(like.y - 16);
 });

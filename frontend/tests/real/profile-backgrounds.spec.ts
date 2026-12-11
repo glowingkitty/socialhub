@@ -34,15 +34,24 @@ async function chooseBackground(page: Page, scope: Locator, kind: 'private' | 'p
   await slot.getByRole('button', { name: 'Use this picture' }).click();
   return slot;
 }
-/** The own backgrounds sheet with its pickers (a saved background opens full screen first). */
+/**
+ * The own backgrounds sheet with its pickers. This account has its own private background from
+ * the signup step, so the sheet first shows it full screen with "Edit background" (0abee53e) once
+ * it has loaded (the editor until then): wait for that button instead of checking it at once.
+ */
 async function backgroundsSheet(page: Page) {
   await header(page).getByRole('button', { name: 'Change background' }).click();
   const sheet = page.getByRole('dialog', { name: 'Backgrounds' });
-  const edit = sheet.getByRole('button', { name: 'Edit background' });
-  if (await edit.isVisible().catch(() => false)) await edit.click();
+  await sheet.getByRole('button', { name: 'Edit background' }).click({ timeout: 30_000 });
   await expect(sheet.locator('.profile-background-picker').first()).toBeVisible();
   return sheet;
 }
+/**
+ * No background of their own: the default style, a pattern generated from the account id
+ * (`data-background-placeholder`, 7a40c649 / 03f98fb0). A picture is `data-has-background`.
+ */
+const ownBackground = (scope: Locator) => scope.locator('.header-bg[data-has-background="true"]');
+const placeholder = (scope: Locator) => scope.locator('.header-bg[data-background-placeholder]');
 /** The decoded size of a shown picture (0 until loaded). */
 const natural = (image: Locator) => image.evaluate((el: HTMLImageElement) => el.complete ? [el.naturalWidth, el.naturalHeight] : [0, 0]);
 const EXPLICIT = 'This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.';
@@ -238,7 +247,8 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await cp.reload();
     await cp.locator('article').filter({ hasText: publicPost }).locator('button.author').click();
     await expect(header(cp)).toBeVisible();
-    await expect(header(cp).locator('.header-bg')).toHaveCount(0, { timeout: 30_000 });
+    await expect(ownBackground(header(cp))).toHaveCount(0, { timeout: 30_000 });
+    await expect(placeholder(header(cp))).toBeVisible();
     expect(await geometry(cp)).toEqual(withBackground);
     await bp.goto('/#people');
     await bp.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first().click();
@@ -252,14 +262,16 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove private background' }).click();
     await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a private background')).toBeAttached();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(header(page).locator('.header-bg')).toHaveCount(0);
+    await expect(ownBackground(header(page))).toHaveCount(0);
+    await expect(placeholder(header(page))).toBeVisible();
     await expect.poll(async () => {
       await bp.goto('/#people');
       await bp.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first().click();
       await header(bp).waitFor();
       await bp.waitForTimeout(1500);
-      return header(bp).locator('.header-bg').count();
+      return ownBackground(header(bp)).count();
     }, { timeout: 120_000, intervals: [2_000] }).toBe(0);
+    await expect(placeholder(header(bp))).toBeVisible();
   } finally {
     await bContext.close();
     await cContext.close();

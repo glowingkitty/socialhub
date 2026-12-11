@@ -38,16 +38,19 @@ test('Lexend Deca loads and is used for headings, body, controls, nav, maps and 
   expect(Object.keys(all).length).toBeGreaterThan(10);
   const wrong = Object.entries(all).filter(([, value]) => !lexend(value));
   expect(wrong, JSON.stringify(wrong)).toEqual([]);
-  // No stylesheet rule names another typeface.
+  // No stylesheet rule names another typeface. The design tokens (c9ec90fc) name it once as
+  // --font-family, which must itself be Lexend Deca.
   const others = await page.evaluate(() => {
     const found: string[] = [];
+    const token = getComputedStyle(document.documentElement).getPropertyValue('--font-family').trim();
+    if (!/^"?Lexend Deca"?/.test(token)) found.push(`--font-family: ${token}`);
     for (const sheet of [...document.styleSheets]) {
       let rules: CSSRuleList;
       try { rules = sheet.cssRules; } catch { continue; }
       for (const rule of [...rules]) {
         const style = (rule as CSSStyleRule).style;
         const family = style?.fontFamily;
-        if (family && !/^(inherit|"?Lexend Deca"?.*)$/.test(family) && !(rule as CSSStyleRule).selectorText?.includes('leaflet')) found.push(`${(rule as CSSStyleRule).selectorText}: ${family}`);
+        if (family && !/^(inherit|var\(--font-family\)|"?Lexend Deca"?.*)$/.test(family) && !(rule as CSSStyleRule).selectorText?.includes('leaflet')) found.push(`${(rule as CSSStyleRule).selectorText}: ${family}`);
       }
     }
     return found;

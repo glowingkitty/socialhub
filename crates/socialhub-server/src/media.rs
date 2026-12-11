@@ -189,7 +189,9 @@ pub(crate) async fn readable(
         }
         // A private profile image: the owner's active connections (the key is in their card).
         "profile" => {
-            if crate::social::connected(conn, &m.owner_id, reader).await? {
+            if crate::social::connected(conn, &m.owner_id, reader).await?
+                && !crate::profile_pictures::hidden_media(conn, &m.id, reader, &m.owner_id).await?
+            {
                 Ok(())
             } else {
                 Err(ApiError::unavailable())
@@ -641,7 +643,7 @@ pub(crate) async fn expire(state: &AppState, tx: &mut PgConnection) -> Result<us
     crate::chat_media_retirement::expire(tx).await?;
     crate::media_sync::relayed(tx).await?;
     let ids: Vec<(String, i32)> = sqlx::query_as(
-        "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id) AND NOT EXISTS (SELECT 1 FROM rejected_posts r WHERE m.id=ANY(r.object_refs))) OR (m.purpose='profile' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images i WHERE m.id=ANY(i.objects))) OR (m.purpose='group' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM conversations c WHERE m.id=ANY(c.photo_objects)))) FOR UPDATE OF m SKIP LOCKED",
+        "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id) AND NOT EXISTS (SELECT 1 FROM rejected_posts r WHERE m.id=ANY(r.object_refs))) OR (m.purpose='profile' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images i WHERE m.id=ANY(i.objects)) AND NOT EXISTS (SELECT 1 FROM profile_pictures pp WHERE m.id=ANY(pp.objects))) OR (m.purpose='group' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM conversations c WHERE m.id=ANY(c.photo_objects)))) FOR UPDATE OF m SKIP LOCKED",
     )
     .fetch_all(&mut *tx)
     .await?;

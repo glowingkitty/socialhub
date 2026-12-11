@@ -11,13 +11,13 @@ public enum LegalDoc: String, Sendable, CaseIterable, Identifiable {
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .imprint: "Imprint"
-        case .terms: "Terms of Use"
-        case .privacy: "Privacy Policy"
-        case .guidelines: "Community Guidelines"
+        case .imprint: L10n.Legal.imprint
+        case .terms: L10n.Legal.terms
+        case .privacy: L10n.Legal.privacy
+        case .guidelines: L10n.Legal.guidelines
         }
     }
-    /// Bundle resource name (Resources/Legal/<name>.md).
+    /// Bundle resource name (Resources/Legal/<name>.md; a reviewed translation is `<name>.<lang>.md`).
     public var resourceName: String {
         switch self {
         case .imprint: "imprint"

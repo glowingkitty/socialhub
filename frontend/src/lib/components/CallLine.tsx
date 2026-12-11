@@ -1,6 +1,7 @@
 /** An encrypted call record displayed as an incoming or outgoing chat bubble. */
 import CallIcon from "./CallIcons";
 import { callLabel } from "#lib/calls/state";
+import { t } from "#lib/i18n";
 import type { Message } from "#lib/types";
 import "./CallScreen.css";
 
@@ -25,7 +26,7 @@ export default function CallLine({ message, by }: { message: Message; by?: strin
         <strong>{callLabel(call)}</strong>
         <span className="call-line-detail">
           {call.group && !call.outgoing && by ? <>{by} · </>
-            : call.outcome === "completed" ? null : <>{call.outgoing ? "Outgoing" : "Incoming"} · </>}<time>{message.time}</time>
+            : call.outcome === "completed" ? null : <>{call.outgoing ? t("calls.outgoing") : t("calls.incoming")} · </>}<time>{message.time}</time>
         </span>
       </span>
     </p>

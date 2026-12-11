@@ -138,7 +138,7 @@ struct DemoSticker: View {
     let id: String
 
     var body: some View {
-        let hash = DemoMedia.hash("sticker/\(id)")
+        let hash = DemoMedia.hash("sticker/\(id)") // i18n-ignore: hash input
         Canvas { context, size in
             var ink = context
             ink.scaleBy(x: size.width / 160, y: size.height / 160)

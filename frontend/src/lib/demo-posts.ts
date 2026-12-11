@@ -1,3 +1,4 @@
+// i18n-ignore-file: fictional posts, comments and media descriptions stand in for user content.
 import { demoPhoto, demoVideo } from './media';
 import type { Comment, Post, PostLocation } from './types';
 

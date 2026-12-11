@@ -5,6 +5,7 @@
  * `notification_settings_set`, `chat_mute`); guests and the demo keep them in this browser.
  * The Apple app mirrors this in `NotificationSettings.swift` (SocialHubKit).
  */
+import { t, type MessageKey, type MessageParams } from "#lib/i18n";
 import { backend } from "./backend";
 import type { NotificationSwitches } from "./backend/types";
 import { saveDemo } from "./demo";
@@ -13,12 +14,14 @@ import type { Conversation } from "./types";
 
 export type { NotificationSwitches };
 export type NotificationSwitch = keyof NotificationSwitches;
-export const NOTIFICATION_SWITCHES: { id: NotificationSwitch; label: string }[] = [
-  { id: "messages", label: "New messages" },
-  { id: "groups", label: "Group messages" },
-  { id: "calls", label: "Calls" },
-  { id: "likes", label: "Likes" },
-  { id: "comments", label: "Comments" },
+/** Keys of messages without placeholders. */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+export const NOTIFICATION_SWITCHES: { id: NotificationSwitch; labelKey: PlainKey }[] = [
+  { id: "messages", labelKey: "notifications.typeMessages" },
+  { id: "groups", labelKey: "notifications.typeGroups" },
+  { id: "calls", labelKey: "notifications.typeCalls" },
+  { id: "likes", labelKey: "notifications.typeLikes" },
+  { id: "comments", labelKey: "notifications.typeComments" },
 ];
 export const DEFAULT_SWITCHES: NotificationSwitches = { messages: true, groups: true, calls: true, likes: true, comments: true };
 const LOCAL_KEY = "socialhub-notification-switches-v1";
@@ -82,7 +85,7 @@ export async function setNotificationSwitch(id: NotificationSwitch, on: boolean)
     if (saved && typeof saved === "object") notificationSwitches.value = readSwitches(saved);
   } catch {
     notificationSwitches.value = before;
-    notificationSwitches.error = "Couldn’t save the notification setting. Try again.";
+    notificationSwitches.error = t("notifications.typesSaveFailed");
   }
 }
 

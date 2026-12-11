@@ -39,10 +39,10 @@ struct PhotoEditorView: View {
         case crop, adjust, filters, draw
         var label: String {
             switch self {
-            case .crop: return "Crop and rotate"
-            case .adjust: return "Adjust"
-            case .filters: return "Filters"
-            case .draw: return "Draw"
+            case .crop: return L10n.Composer.photoToolCrop
+            case .adjust: return L10n.Composer.photoToolAdjust
+            case .filters: return L10n.Composer.photoToolFilters
+            case .draw: return L10n.Composer.photoToolDraw
             }
         }
         /// SF Symbols matching the web icons (PhotoEditorIcons.tsx).
@@ -123,7 +123,7 @@ struct PhotoEditorView: View {
             return .handled
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Edit photo")
+        .accessibilityLabel(L10n.Composer.photoEditTitle)
         .accessibilityIdentifier("photo-editor")
         .accessibilityAddTraits(.isModal)
     }
@@ -137,19 +137,19 @@ struct PhotoEditorView: View {
 
     private var bar: some View {
         HStack(spacing: 8) {
-            barIcon("xmark", label: "Cancel", help: "Cancel", identifier: "photo-editor-cancel", action: onCancel)
+            barIcon("xmark", label: L10n.Common.cancel, help: L10n.Common.cancel, identifier: "photo-editor-cancel", action: onCancel)
             // The title is for assistive tech only (web: a visually hidden h2).
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                 .accessibilityElement()
-                .accessibilityLabel("Edit photo")
+                .accessibilityLabel(L10n.Composer.photoEditTitle)
                 .accessibilityAddTraits(.isHeader)
-            barIcon("arrow.counterclockwise", label: "Reset", help: "Reset to the original", identifier: "photo-editor-reset") {
+            barIcon("arrow.counterclockwise", label: L10n.Composer.photoReset, help: L10n.Composer.photoResetHint, identifier: "photo-editor-reset") {
                 edit = .original
                 drawingTools.resetHistory()
             }
             .disabled(edit.isOriginal)
             .opacity(edit.isOriginal ? 0.45 : 1)
-            barIcon("checkmark", label: "Done", help: "Done", identifier: "photo-editor-done", done: true) {
+            barIcon("checkmark", label: L10n.Common.done, help: L10n.Common.done, identifier: "photo-editor-done", done: true) {
                 onDone(edit.isOriginal ? nil : edit)
             }
             .disabled(photo == nil)
@@ -198,7 +198,7 @@ struct PhotoEditorView: View {
                             .frame(width: width, height: height)
                             .accessibilityElement()
                             .accessibilityAddTraits(.isImage)
-                            .accessibilityLabel("Edited photo preview")
+                            .accessibilityLabel(L10n.Composer.photoPreview)
                             .accessibilityIdentifier("photo-editor-preview")
                     } else {
                         Color.white.opacity(0.06).frame(width: width, height: height)
@@ -244,14 +244,14 @@ struct PhotoEditorView: View {
             .gesture(cropDrag(corner: nil, area: area))
             .offset(x: rect.minX, y: rect.minY)
             .accessibilityElement()
-            .accessibilityLabel("Crop area")
-            .accessibilityValue("\(pixels.0) by \(pixels.1) pixels")
-            .accessibilityAction(named: Text("Move left")) { nudge(dx: -0.02, dy: 0) }
-            .accessibilityAction(named: Text("Move right")) { nudge(dx: 0.02, dy: 0) }
-            .accessibilityAction(named: Text("Move up")) { nudge(dx: 0, dy: -0.02) }
-            .accessibilityAction(named: Text("Move down")) { nudge(dx: 0, dy: 0.02) }
-            .accessibilityAction(named: Text("Make smaller")) { nudge(dx: -0.02, dy: -0.02, resize: true) }
-            .accessibilityAction(named: Text("Make larger")) { nudge(dx: 0.02, dy: 0.02, resize: true) }
+            .accessibilityLabel(L10n.Composer.photoCropArea)
+            .accessibilityValue(L10n.Composer.photoPixels(width: String(pixels.0), height: String(pixels.1)))
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveLeft)) { nudge(dx: -0.02, dy: 0) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveRight)) { nudge(dx: 0.02, dy: 0) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveUp)) { nudge(dx: 0, dy: -0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveDown)) { nudge(dx: 0, dy: 0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoSmaller)) { nudge(dx: -0.02, dy: -0.02, resize: true) }
+            .accessibilityAction(named: Text(L10n.Composer.photoLarger)) { nudge(dx: 0.02, dy: 0.02, resize: true) }
             .accessibilityIdentifier("photo-editor-crop")
             ForEach(PhotoCorner.allCases, id: \.self) { corner in
                 handle(corner)
@@ -319,7 +319,7 @@ struct PhotoEditorView: View {
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Editing tools")
+            .accessibilityLabel(L10n.Composer.photoTools)
             VStack(spacing: 10) {
                 switch tool {
                 case .crop: cropPanel
@@ -358,7 +358,7 @@ struct PhotoEditorView: View {
         VStack(spacing: 10) {
             FlowLayout(spacing: 6) {
                 ForEach(PhotoAspect.allCases, id: \.self) { aspect in
-                    pill(aspect.label, help: aspect == .free ? "Free crop" : "Crop \(aspect.label)", selected: edit.aspect == aspect,
+                    pill(aspect.label, help: aspect == .free ? L10n.Composer.photoFreeCrop : L10n.Composer.photoCropTo(shape: aspect.label), selected: edit.aspect == aspect,
                          identifier: "photo-editor-aspect-\(aspect.label)") {
                         if let photo { edit = edit.withAspect(aspect, width: photo.width, height: photo.height) }
                     } content: {
@@ -375,8 +375,8 @@ struct PhotoEditorView: View {
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Crop shape")
-            EditorSlider(label: "Straighten", symbol: "level", range: -PhotoEdit.straightenLimit...PhotoEdit.straightenLimit, step: 0.5,
+            .accessibilityLabel(L10n.Composer.photoCropShape)
+            EditorSlider(label: L10n.Composer.photoStraighten, symbol: "level", range: -PhotoEdit.straightenLimit...PhotoEdit.straightenLimit, step: 0.5,
                          value: Binding(get: { edit.straighten }, set: { edit.straighten = $0 }),
                          text: Self.degrees(edit.straighten), identifier: "photo-editor-slider-straighten")
         }
@@ -396,16 +396,16 @@ struct PhotoEditorView: View {
         VStack(spacing: 10) {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    filterButton(nil, label: "None")
+                    filterButton(nil, label: L10n.Composer.photoFilterNone)
                     ForEach(PhotoFilter.allCases, id: \.self) { filter in filterButton(filter, label: filter.label) }
                 }
                 .padding(.horizontal, 2).padding(.vertical, 4)
             }
             .scrollIndicators(.hidden)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Filters")
+            .accessibilityLabel(L10n.Composer.photoToolFilters)
             if let filter = edit.filter {
-                EditorSlider(label: "\(filter.label) strength", range: 0...100, step: 1,
+                EditorSlider(label: L10n.Composer.photoFilterStrength(filter: filter.label), range: 0...100, step: 1,
                              value: Binding(get: { (edit.filterStrength * 100).rounded() }, set: { edit.filterStrength = $0 / 100 }),
                              text: "\(Int((edit.filterStrength * 100).rounded()))%", identifier: "photo-editor-slider-strength")
             }

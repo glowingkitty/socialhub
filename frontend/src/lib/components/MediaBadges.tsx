@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Icon from "./Icon";
 import "./MediaBadges.css";
+import { t } from "#lib/i18n";
 
 interface Props {
   /** The media (or, on a tile or card, any media of the post) is labelled AI generated. */
@@ -28,9 +29,9 @@ export default function MediaBadges({ ai, compact = false, children }: Props) {
 export function AiLabel({ compact = false, className = "" }: { compact?: boolean; className?: string }) {
   return (
     <span className={["media-ai", compact ? "icon-only" : "", className].filter(Boolean).join(" ")}
-      data-media-badge="ai" title="AI generated" data-component="MediaBadges">
+      data-media-badge="ai" title={t("posts.aiGenerated")} data-component="MediaBadges">
       <Icon name="ai" width={compact ? 16 : 15} height={compact ? 16 : 15} />
-      <span className={compact ? "sr-only" : "media-ai-text"}>AI generated</span>
+      <span className={compact ? "sr-only" : "media-ai-text"}>{t("posts.aiGenerated")}</span>
     </span>
   );
 }

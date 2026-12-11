@@ -1,8 +1,8 @@
 //! Post management beyond publishing: one person's posts (profile page), deletion, reports
 //! and the content key a report discloses (docs/specs/posting.md).
-use crate::{Client, Transport, crypto, purpose, text, timeline::MAX_PAGE, uid};
-use anyhow::{Context, Result, ensure};
-use serde_json::{Value, json};
+use crate::{crypto, purpose, text, timeline::MAX_PAGE, uid, Client, Transport};
+use anyhow::{ensure, Context, Result};
+use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 /// What a reporter can report.
@@ -257,6 +257,38 @@ impl<T: Transport> Client<T> {
             excerpt.as_deref(),
         );
         self.post_json("/posts", request)
+    }
+
+    /// Read previous published versions with the same signature and encryption checks as a post.
+    pub fn post_edit_history(&mut self, post_id: &str) -> Result<Value> {
+        let response = self.get(&format!("/posts/{post_id}/edit-history"))?;
+        let records = response["versions"]
+            .as_array()
+            .context("invalid_post_edit_history")?;
+        let mut versions = Vec::with_capacity(records.len());
+        for record in records {
+            let header = &record["header"];
+            ensure!(
+                header["post_id"] == post_id
+                    && Some(header["revision"].as_u64().unwrap_or(0))
+                        == record["revision"].as_u64(),
+                "invalid_post_edit_history"
+            );
+            let opened = match self.read_post(record) {
+                Ok(opened) => opened,
+                Err(error) if error.to_string().contains(crate::audience::NOT_IN_AUDIENCE) => {
+                    continue
+                }
+                Err(error) => return Err(error),
+            };
+            versions.push(json!({
+                "revision": record["revision"],
+                "created_at": record["created_at"],
+                "text": opened["body"]["text"],
+                "place": opened["body"]["location"]["label"],
+            }));
+        }
+        Ok(json!({"versions":versions}))
     }
 
     /// Edit one's own post or comment. `changes`: `{text?, location?, paid_partnership?}`

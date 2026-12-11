@@ -7,19 +7,21 @@
  */
 import { personById } from "#lib/demo";
 import { callDuration } from "#lib/calls/state";
+import { t } from "#lib/i18n";
+import { formatTime } from "#lib/i18n/format";
 import type { Message } from "#lib/types";
 import CallIcon from "./CallIcons";
 import "./CallTranscript.css";
 
 /** "You" or the speaker's name: in a one-to-one chat its title (`other`), else the person's name. */
 export function speakerName(speaker: string, other?: string) {
-  if (speaker === "me") return "You";
+  if (speaker === "me") return t("calls.you");
   if (other) return other;
   const person = personById(speaker);
-  return person?.id === speaker ? person.name : "Someone";
+  return person?.id === speaker ? person.name : t("calls.someone");
 }
 export function transcriptTitle(sections: number) {
-  return sections === 1 ? "Call transcript · 1 section" : `Call transcript · ${sections} sections`;
+  return t("calls.transcriptTitle", { count: sections });
 }
 
 export default function CallTranscript({ message, otherName }: { message: Message; otherName?: string }) {
@@ -30,14 +32,14 @@ export default function CallTranscript({ message, otherName }: { message: Messag
         <CallIcon name="transcribe" size={18} />
         <strong>{transcriptTitle(transcript.sections.length)}</strong>
       </p>
-      <p className="call-transcript-note">{transcript.media === "video" ? "Video call" : "Voice call"} · transcribed on device</p>
+      <p className="call-transcript-note">{transcript.media === "video" ? t("calls.transcriptNoteVideo") : t("calls.transcriptNoteVoice")}</p>
       {transcript.sections.map((section, index) => {
-        const time = new Date(section.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const time = formatTime(section.startedAt, { hour: "2-digit", minute: "2-digit" });
         return (
           <details key={index} className="call-transcript-section" data-component="CallTranscript">
             <summary data-component="CallTranscript">
-              <span>Section {index + 1}</span>
-              <small>{time} · {callDuration(section.seconds)}</small>
+              <span>{t("calls.transcriptSection", { number: index + 1 })}</span>
+              <small>{t("calls.transcriptSectionDetail", { time, duration: callDuration(section.seconds) })}</small>
             </summary>
             {section.lines.length ? (
               <ol className="call-transcript-lines">
@@ -47,11 +49,11 @@ export default function CallTranscript({ message, otherName }: { message: Messag
                   </li>
                 ))}
               </ol>
-            ) : <p className="call-transcript-empty">Nothing was said in this section.</p>}
+            ) : <p className="call-transcript-empty">{t("calls.transcriptSectionEmpty")}</p>}
           </details>
         );
       })}
-      {transcript.truncated ? <p className="call-transcript-note">The end of this transcript was too long to sync.</p> : null}
+      {transcript.truncated ? <p className="call-transcript-note">{t("calls.transcriptTruncated")}</p> : null}
     </div>
   );
 }

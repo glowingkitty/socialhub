@@ -71,6 +71,16 @@ struct MessageRequestCardsView: View {
 
     /// Their first message under the card, as a chat bubble (web `.message-request-text`).
     private func firstMessage(_ request: MessageRequest) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // A reply to your profile picture (docs/specs/profile-picture-history.md).
+            if let reply = request.pictureReply {
+                PictureReplyQuote(reply: reply).padding(.top, 6)
+            }
+            firstMessageText(request)
+        }
+    }
+
+    private func firstMessageText(_ request: MessageRequest) -> some View {
         Text(request.text ?? MessageRequestCopy.unreadable)
             .font(.lexend(15.2))
             .lineSpacing(3)
@@ -82,7 +92,7 @@ struct MessageRequestCardsView: View {
                                                topTrailingRadius: 14, style: .continuous).fill(theme.surfaceStrong))
             .frame(maxWidth: min(360, availableWidth))
             .padding(.top, 6)
-            .accessibilityLabel(request.text.map { "First message: \($0)" } ?? MessageRequestCopy.unreadable)
+            .accessibilityLabel(request.text.map { L10n.Requests.mrMessagePreview(message: $0) } ?? MessageRequestCopy.unreadable)
             .accessibilityIdentifier("message-request-text")
     }
 
@@ -122,7 +132,7 @@ struct MessageRequestCardsView: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         HStack(spacing: 8) {
-            ProfileButton(title: "Cancel", kind: .outline, identifier: "message-request-block-cancel") {
+            ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "message-request-block-cancel") {
                 withAnimation(Motion.fade) { blockAsk = nil }
             }
             ProfileButton(title: MessageRequestCopy.block, kind: .primary, identifier: "message-request-block-confirm") {
@@ -144,7 +154,7 @@ struct MessageRequestCardsView: View {
                 Haptics.tap()
                 status = MessageRequestCopy.blocked(request.name)
             } catch {
-                status = CoreErrors.message(error, fallback: "That didn’t work. Try again.")
+                status = CoreErrors.message(error, fallback: L10n.Chats.tryAgainError)
             }
             withAnimation(Motion.fade) { blockAsk = nil }
             AccessibilityNotification.Announcement(status).post()

@@ -231,6 +231,7 @@ pub(crate) struct Post {
     pub(crate) updated_at: Option<chrono::DateTime<chrono::Utc>>,
     /// When the current text was written by an edit (the "edited" mark); `None` if never edited.
     pub(crate) edited_at: Option<chrono::DateTime<chrono::Utc>>,
+    engagement_edit_locked: bool,
     pub(crate) profile_pinned_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Public posts: the paid partnership label (`None`: the author has not said).
     pub(crate) paid_partnership: Option<bool>,
@@ -317,6 +318,7 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{id}/audience", put(post_audience))
         .route("/posts/{id}/profile-pin", put(profile_pin))
         .route("/people/{id}/posts", get(author_posts))
+        .route("/posts/{id}/edit-history", get(post_edit_history))
         .route("/posts/{id}/replies", get(replies))
         .route("/feed", get(feed))
 }
@@ -515,6 +517,7 @@ pub(crate) async fn projection(
                 };
                 if let Some(decision) = decision {
                     view["moderation"]["statement"] = crate::strikes::statement(
+                        crate::i18n::of(a),
                         decision,
                         m["category"].as_str().unwrap_or("none"),
                         m["reason"].as_str().unwrap_or(""),
@@ -717,11 +720,19 @@ async fn accept(
     let require_paid = r.get::<Option<i64>, _>("code_expires_at").is_none()
         && r.get::<Option<String>, _>("via").is_none();
     activate_connection(&s, &mut tx, &id, &sender, &a.id, require_paid).await?;
-    sqlx::query("UPDATE connection_requests SET state='accepted',signed_acceptance=$1 WHERE id=$2")
+    sqlx::query("UPDATE connection_requests SET state='accepted',signed_acceptance=$1,decided_at=$3 WHERE id=$2")
         .bind(d.value())
         .bind(&id)
+        .bind(s.now())
         .execute(&mut *tx)
         .await?;
+    let via: Option<String> = r.get("via");
+    if via.as_deref() == Some("qr")
+        || (via.is_none() && r.get::<Option<i64>, _>("code_expires_at").is_some())
+    {
+        crate::photo_confirmation::schedule(&mut tx, &sender, s.now()).await?;
+        crate::photo_confirmation::schedule(&mut tx, &a.id, s.now()).await?;
+    }
     sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('connection.accepted',$1)")
         .bind(id)
         .execute(&mut *tx)
@@ -1754,6 +1765,83 @@ async fn post_get(
         projection(&mut c, &p, &a.id, p.parent_id.is_some(), false, None).await?,
     ))
 }
+/// Readers must be able to open the current post and the audience of each archived version.
+async fn post_edit_history(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let viewer = if h.contains_key(axum::http::header::AUTHORIZATION) {
+        Some(current_device(&s, &h).await?)
+    } else {
+        None
+    };
+    opaque_id(&id)?;
+    let mut tx = s.pool.begin().await?;
+    let p: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR SHARE")
+        .bind(&id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    let reader = viewer.as_ref().map(|viewer| viewer.id.as_str());
+    if p.kind != "post"
+        || p.parent_id.is_some()
+        || !published(&p)
+        || (reader.is_none() && (p.visibility != "public" || p.status != "published"))
+    {
+        return Err(ApiError::unavailable());
+    }
+    if let Some(reader) = reader {
+        if !body(&mut tx, &p, reader).await? || hidden(&mut tx, reader, &id).await? {
+            return Err(ApiError::unavailable());
+        }
+    }
+    let author = account(&mut tx, &p.author_id, false).await?;
+    if reader.is_none() && (author.synthetic || author.username.is_none()) {
+        return Err(ApiError::unavailable());
+    }
+
+    let rows: Vec<(i32, chrono::DateTime<chrono::Utc>, Value)> = sqlx::query_as(
+        "SELECT revision,version_at,record FROM post_edit_history WHERE post_id=$1 ORDER BY revision DESC",
+    )
+    .bind(&id)
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut permissions = HashMap::new();
+    let mut versions = Vec::new();
+    for (revision, at, mut record) in rows {
+        let header = &record["header"];
+        if reader != Some(p.author_id.as_str()) && header["visibility"] != "public" {
+            let Some(reader) = reader else {
+                continue;
+            };
+            let Some(epoch_id) = header["epoch_id"].as_str() else {
+                continue;
+            };
+            let allowed = match permissions.get(epoch_id) {
+                Some(allowed) => *allowed,
+                None => {
+                    let allowed = match epoch(&mut tx, epoch_id).await? {
+                        Some(epoch) => eligible(&mut tx, &epoch, reader).await?,
+                        None => false,
+                    };
+                    permissions.insert(epoch_id.to_owned(), allowed);
+                    allowed
+                }
+            };
+            if !allowed {
+                continue;
+            }
+        }
+        record["id"] = json!(id);
+        record["revision"] = json!(revision);
+        record["created_at"] = json!(timestamp(at));
+        record["author"] = public(&author);
+        versions.push(record);
+    }
+    tx.commit().await?;
+    Ok(Json(json!({"versions":versions})))
+}
 async fn replies(
     State(s): State<AppState>,
     h: HeaderMap,
@@ -1949,7 +2037,9 @@ async fn profile_pin(
     .fetch_optional(&s.pool)
     .await?;
     let timestamp = timestamp.ok_or_else(ApiError::unavailable)?;
-    Ok(Json(json!({"id":id,"profile_pinned_at":timestamp.map(self::timestamp)})))
+    Ok(Json(
+        json!({"id":id,"profile_pinned_at":timestamp.map(self::timestamp)}),
+    ))
 }
 
 pub(crate) async fn hidden(c: &mut PgConnection, reader: &str, post: &str) -> Result<bool> {
@@ -2321,7 +2411,7 @@ async fn post_edit(
     }
     let mut tx = s.pool.begin().await?;
     let a = account(&mut tx, &a.id, true).await?;
-    let old: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR UPDATE")
+    let old: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR NO KEY UPDATE")
         .bind(&id)
         .fetch_optional(&mut *tx)
         .await?
@@ -2334,6 +2424,24 @@ async fn post_edit(
         return Err(ApiError::new(409, "post_not_editable"));
     }
     let public = old.visibility == "public";
+    let expired = chrono::Utc::now() >= old.created_at + chrono::Duration::hours(12);
+    if old.parent_id.is_none() && (expired || old.engagement_edit_locked) {
+        let met = !public
+            && sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS(SELECT 1 FROM audience_epochs WHERE id=$1 AND kind='met')",
+            )
+            .bind(&old.epoch_id)
+            .fetch_one(&mut *tx)
+            .await?;
+        if public || met {
+            let code = if expired {
+                "post_edit_window_expired"
+            } else {
+                "post_edit_engagement_locked"
+            };
+            return Err(ApiError::new(409, code));
+        }
+    }
     crate::strikes::check_can_post(&s, &a, public).await?;
     let hd = &d.header;
     if !post_header_ok(hd, "post")
@@ -2387,6 +2495,15 @@ async fn post_edit(
     if public {
         crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
     }
+    let checked = public
+        && !(s.settings.allow_development_fixtures && s.settings.moderation.provider == "none");
+    if checked && old.parent_id.is_none() {
+        if d.payload["media"] != old.payload["media"] {
+            return Err(ApiError::new(409, "post_edit_changes_meaning"));
+        }
+        crate::moderation::check_edit_meaning(&s.settings.moderation, &old.payload, &d.payload)
+            .await?;
+    }
     let stale: Vec<String> = old_refs
         .iter()
         .filter(|r| !d.media_refs.contains(r))
@@ -2397,8 +2514,6 @@ async fn post_edit(
         .bind(&stale)
         .execute(&mut *tx)
         .await?;
-    let checked = public
-        && !(s.settings.allow_development_fixtures && s.settings.moderation.provider == "none");
     let status = if checked {
         "pending_moderation"
     } else {

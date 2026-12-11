@@ -102,6 +102,9 @@ run_suite() {
       step "cargo test --workspace"; cargo test --locked --workspace --no-fail-fast -- --test-threads=2
       step "apple fixture example"; cargo test --locked -p socialhub-crypto --example apple_fixture ;;
     web-core)
+      for arg in "$@"; do
+        if [[ "$arg" == "--project=pwa" ]]; then export SOCIALHUB_PWA_TEST=1; fi
+      done
       rust_toolchain; wasm_bindgen
       services  # before browsers: both use apt, which takes a lock
       step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
@@ -109,9 +112,13 @@ run_suite() {
       cargo build --locked -p socialhub-crypto --bin socialhub-crypto  # calls: the frame reference
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
       scripts/build-signal-import.sh
-      step "face-match WASM (profile verification)"; scripts/build-face.sh
-      step "Whistle WASM (rough browser transcripts)"; scripts/build-whistle.sh
-      browsers chromium firefox webkit
+      if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then
+        browsers chromium
+      else
+        step "face-match WASM (profile verification)"; scripts/build-face.sh
+        step "Whistle WASM (rough browser transcripts)"; scripts/build-whistle.sh
+        browsers chromium firefox webkit
+      fi
       step "Caddy (loopback in E2B)"
       if ! command -v caddy >/dev/null; then
         mkdir -p target/caddy
@@ -119,11 +126,26 @@ run_suite() {
         export PATH="$root/target/caddy/usr/bin:$PATH"
       fi
       step "real-backend test build"
-      (cd frontend && VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_SYNC_MS=1000 \
-        VITE_SOCIALHUB_API_URL=http://localhost:5188/api sh -c 'corepack pnpm check && node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs && corepack pnpm exec vite build --outDir build-real')
+      (
+        cd frontend
+        corepack pnpm check
+        if [[ "${SOCIALHUB_PWA_TEST:-}" != 1 ]]; then
+          node scripts/fetch-face-models.mjs --real
+          node scripts/fetch-whistle-model.mjs
+          node scripts/fetch-profile-photo-models.mjs
+        fi
+        export VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_API_URL=http://localhost:5188/api
+        VITE_SOCIALHUB_SYNC_MS=1000 corepack pnpm exec vite build --outDir build-real
+        if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then
+          VITE_SOCIALHUB_SYNC_MS=1900 corepack pnpm exec vite build --outDir build-next
+        fi
+      )
       step "server and maintenance worker"
       source scripts/e2b/web-stack.sh
       start_web_stack
+      if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then
+        node frontend/scripts/check-pwa-release.mjs "$SOCIALHUB_ORIGIN" frontend/build-real
+      fi
       step "Playwright (real backend)"
       local result=0
       pn exec playwright test -c playwright.real.config.ts "$@" || result=$?

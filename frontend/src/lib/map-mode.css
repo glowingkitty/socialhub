@@ -13,7 +13,7 @@
 }
 [data-gestures="full"] .leaflet-top.leaflet-left .leaflet-control-zoom {
   margin-top: 0;
-  margin-left: max(10px, env(safe-area-inset-left));
+  margin-inline-start: max(10px, env(safe-area-inset-left));
 }
 .map-mode-hint {
   position: absolute;

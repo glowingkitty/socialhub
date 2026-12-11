@@ -84,7 +84,7 @@ struct FamiliarRow: View {
                             .overlay(Circle().strokeBorder(theme.page, lineWidth: 1))
                     }
                     .buttonStyle(.pressableFlat)
-                    .accessibilityLabel("View \(model.person(id)?.name ?? id)'s profile")
+                    .accessibilityLabel(L10n.Events.viewProfile(name: model.person(id)?.name ?? id))
                 }
             }
             Text(text)
@@ -165,7 +165,7 @@ struct FamiliarPeople: View {
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(person?.name ?? id)
-        .accessibilityHint("Opens the profile")
+        .accessibilityHint(L10n.Events.a11yOpensProfile)
         .accessibilityIdentifier("familiar-\(id)")
     }
 }
@@ -193,14 +193,13 @@ struct GatheringUnavailable: View {
     var body: some View {
         Group {
             if loading {
-                Text("Loading the \(noun)…").font(.lexend(16)).foregroundStyle(theme.muted)
+                Text(kind == .event ? L10n.Events.loadingEvent : L10n.Spaces.loadingSpace).font(.lexend(16)).foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity).padding(.vertical, 44)
             } else {
                 VStack(spacing: 6.4) {
-                    Text("This \(noun) isn’t available").font(.lexend(17.6, .semibold)).foregroundStyle(theme.ink)
+                    Text(kind == .event ? L10n.Events.unavailableTitle : L10n.Spaces.unavailableTitle).font(.lexend(17.6, .semibold)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Text(kind == .event ? "It may be private, cancelled or deleted, or it isn’t shared with you."
-                                        : "It may have been removed, or it isn’t listed for you.")
+                    Text(kind == .event ? L10n.Events.unavailableBody : L10n.Spaces.unavailableBody)
                         .font(.lexend(14.4)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                 }
                 .padding(20)
@@ -221,5 +220,4 @@ struct GatheringUnavailable: View {
         }
     }
 
-    private var noun: String { kind == .event ? "event" : "space" }
 }

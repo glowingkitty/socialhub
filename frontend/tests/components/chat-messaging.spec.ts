@@ -28,8 +28,12 @@ test("the full-screen composer shows the real retention and makes each selected 
   await composer.getByRole("button", { name: "Crop and rotate" }).click();
   await expect(page.getByRole("dialog").last().getByRole("tab", { name: "Crop and rotate" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await composer.getByRole("button", { name: "Draw" }).click();
-  await expect(composer.getByRole("button", { name: "Undo drawing" })).toBeDisabled();
+  // Draw opens the shared photo editor on its drawing tab (9884f173).
+  await composer.getByRole("button", { name: "Draw", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit photo" });
+  await expect(editor.getByRole("button", { name: "Undo drawing" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveCount(0);
   await composer.getByRole("button", { name: "Media timer" }).click();
   await composer.getByRole("button", { name: "View once" }).click();
   await expect(composer.getByText(/still take screenshots/)).toBeVisible();

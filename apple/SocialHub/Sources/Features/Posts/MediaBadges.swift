@@ -67,7 +67,7 @@ struct MediaBadgeColumn: View {
         case .duration(let label):
             PostMediaBadge(title: label).accessibilityIdentifier("media-badge-duration")
         case .photos(let count):
-            PostMediaBadge(title: "\(count) photos").accessibilityIdentifier("media-badge-photos")
+            PostMediaBadge(title: L10n.Posts.photoCount(count: count)).accessibilityIdentifier("media-badge-photos")
         case .video(let duration):
             HStack(spacing: 3) {
                 Image(systemName: "play.fill").font(.system(size: 11, weight: .semibold))

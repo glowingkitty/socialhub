@@ -22,7 +22,7 @@
   background: var(--surface);
   box-shadow: var(--shadow);
   color: var(--ink);
-  text-align: left;
+  text-align: start;
 }
 .latest-own-row[data-post-highlight] {
   outline: 2px solid var(--accent);
@@ -43,19 +43,19 @@
   margin: 0;
   background: transparent;
   color: inherit;
-  text-align: left;
+  text-align: start;
 }
 .latest-own-author[data-component="LatestOwnPost"] {
   flex: none;
   min-width: 44px;
-  padding: 6px 0 6px 9px;
+  padding-block: 6px 6px; padding-inline: 9px 0;
   border-radius: 18px 0 0 18px;
 }
 .latest-own-open[data-component="LatestOwnPost"] {
   flex: 1;
   min-width: 0;
   gap: 10px;
-  padding: 6px 9px 6px 10px;
+  padding-block: 6px 6px; padding-inline: 10px 9px;
   border-radius: 0 18px 18px 0;
 }
 .latest-own-avatar[data-component="LatestOwnPost"] {

@@ -16,7 +16,7 @@ import SocialHubKit
 struct LatestOwnHeading: View {
     @Environment(\.shellMetrics) private var metrics
     var body: some View {
-        GroupHeadingView(heading: ListHeading(title: "Your latest post"))
+        GroupHeadingView(heading: ListHeading(title: L10n.Posts.latestHeading))
             .padding(.top, 6)
             .padding(.bottom, metrics.wide ? 24 : 18)
             .accessibilityIdentifier("latest-own-heading")
@@ -59,8 +59,8 @@ struct LatestOwnRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Open your profile")
-            .accessibilityHint("Shows your posts")
+            .accessibilityLabel(L10n.Posts.a11yOpenYourProfile)
+            .accessibilityHint(L10n.Posts.showsYourPosts)
             .accessibilityIdentifier("latest-own-author")
             Button {
                 if media { present(post) } else { openText() }
@@ -91,7 +91,7 @@ struct LatestOwnRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Open your latest post" + (visibleText.isEmpty ? "" : ": " + visibleText))
+            .accessibilityLabel(visibleText.isEmpty ? L10n.Posts.a11yOpenLatest : L10n.Posts.a11yOpenLatestText(text: visibleText))
             .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
             .accessibilityIdentifier("latest-own-row")
         }
@@ -120,7 +120,7 @@ struct LatestOwnRow: View {
             } else if let first {
                 LocalPostImage(attachment: first, part: .thumb)
             } else {
-                WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+                WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square) // i18n-ignore: media path
             }
         }
         .frame(width: Self.avatar, height: Self.avatar)

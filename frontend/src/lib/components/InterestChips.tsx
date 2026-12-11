@@ -1,4 +1,5 @@
 import { interestLabel, isShared } from "#lib/interests";
+import { t, useLanguage } from "#lib/i18n";
 import { LockGlyph } from "./InterestGlyphs";
 import "./InterestChips.css";
 
@@ -16,12 +17,13 @@ interface Props {
  * ("You both like this"); on your own profile private ones show a lock.
  */
 export default function InterestChips({ items, mine: viewer, own = false }: Props) {
+  useLanguage();
   if (!items.length) return null;
   const mine = viewer instanceof Set ? viewer : new Set(viewer);
   const shared = own ? 0 : items.filter(({ key }) => isShared(key, mine)).length;
   return (
     <div className="interest-chips" data-component="InterestChips">
-      <ul className="interest-chip-row" aria-label="Interests" data-component="InterestChips">
+      <ul className="interest-chip-row" aria-label={t("interests.title")} data-component="InterestChips">
         {items.map(({ key, private: hidden }) => {
           const both = !own && isShared(key, mine);
           return (
@@ -29,8 +31,8 @@ export default function InterestChips({ items, mine: viewer, own = false }: Prop
               data-interest={key} data-shared={both || undefined} data-component="InterestChips">
               {own && hidden ? <LockGlyph /> : null}
               <span>{interestLabel(key)}</span>
-              {both ? <span className="sr-only">, you both like this</span> : null}
-              {own && hidden ? <span className="sr-only">, private: only people you’ve met see it</span> : null}
+              {both ? <span className="sr-only">{t("interests.a11yBothLikeSuffix")}</span> : null}
+              {own && hidden ? <span className="sr-only">{t("interests.a11yPrivateSuffix")}</span> : null}
             </li>
           );
         })}
@@ -38,7 +40,7 @@ export default function InterestChips({ items, mine: viewer, own = false }: Prop
       {shared ? (
         <p className="interest-chips-note" data-component="InterestChips">
           <span className="interest-dot" aria-hidden="true" />
-          {shared === 1 ? "1 interest in common" : `${shared} interests in common`}
+          {t("interests.inCommon", { count: shared })}
         </p>
       ) : null}
     </div>

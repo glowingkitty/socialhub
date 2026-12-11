@@ -89,29 +89,28 @@ public enum NotificationAsk {
         switch moment {
         case .message:
             let name = chatTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return name.isEmpty ? "Get notified about replies" : "Get notified when \(name) replies"
-        case .post: return "Get notified when someone comments"
-        case .event: return "Get notified when someone joins"
+            return name.isEmpty ? L10n.Notifications.askTitleReplies : L10n.Notifications.askTitleMessage(name: name)
+        case .post: return L10n.Notifications.askTitlePost
+        case .event: return L10n.Notifications.askTitleEvent
         }
     }
 
     public static func body(_ moment: Moment, card: Card) -> String {
-        if card == .remind { return "Notifications are off for SocialHub." }
+        if card == .remind { return L10n.Notifications.askBodyRemind }
         switch moment {
-        case .message:
-            return "SocialHub tells you about new messages and calls, even when the app is closed. Previews stay end-to-end encrypted."
-        case .post: return "Hear about comments and likes on your posts, even when the app is closed."
-        case .event: return "Hear when people join your event or reply, even when the app is closed."
+        case .message: return L10n.Notifications.askBodyMessage
+        case .post: return L10n.Notifications.askBodyPost
+        case .event: return L10n.Notifications.askBodyEvent
         }
     }
 
     public static func primaryTitle(_ primary: Primary) -> String {
-        primary == .settings ? "Turn on in Settings" : "Turn on notifications"
+        primary == .settings ? L10n.Notifications.askPrimarySettings : L10n.Notifications.askPrimaryPrompt
     }
 
-    public static let notNow = "Not now"
-    public static let bannerText = "Notifications are off. You won’t hear about new messages."
-    public static let bannerAction = "Turn on"
+    public static var notNow: String { L10n.Notifications.askNotNow }
+    public static var bannerText: String { L10n.Notifications.askBannerText }
+    public static var bannerAction: String { L10n.Notifications.askBannerTurnOn }
 
     // MARK: Storage
 

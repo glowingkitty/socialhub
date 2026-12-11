@@ -36,27 +36,27 @@ public struct PostStatusNote: Equatable, Sendable {
     public var status: PostStatus
     public var title: String
     public var detail: String
-    public static let link = "Community Guidelines"
+    public static var link: String { L10n.Composer.communityGuidelines }
 
     /// The note for a post, nil for published posts and for other people's posts.
     public static func make(_ post: Post, own: Bool) -> PostStatusNote? {
         guard own, let status = PostStatus.unpublished(post.status), status != .awaitingPaidAnswer else { return nil }
         let title: String = switch status {
-        case .blocked: "Not published."
-        case .restricted: "Hidden while a person reviews a report."
-        case .removed: "Removed by a reviewer."
+        case .blocked: L10n.Posts.statusNotPublished
+        case .restricted: L10n.Posts.statusRestricted
+        case .removed: L10n.Posts.statusRemoved
         // The automatic check (seconds; a person takes over if it can't finish) vs a person.
-        case .pendingModeration: "Being checked."
-        default: "Waiting for a person to review it."
+        case .pendingModeration: L10n.Posts.statusChecking
+        default: L10n.Posts.statusHeld
         }
         var parts: [String] = []
         if let reason = post.moderationReason, !reason.isEmpty, !status.waitsForReview { parts.append(reason) }
-        parts.append(status.waitsForReview ? "Only you can see it until then." : "Only you can see it.")
+        parts.append(status.waitsForReview ? L10n.Posts.onlyYouUntilThen : L10n.Posts.onlyYou)
         return PostStatusNote(status: status, title: title, detail: parts.joined(separator: " "))
     }
 
     /// The whole note as one sentence (accessibility label).
-    public var text: String { "\(title) \(detail) \(Self.link)" }
+    public var text: String { [title, detail, Self.link].joined(separator: " ") }
 }
 
 /// Why comments are closed on your own post that isn't public yet (web PostComments `closedCopy`):
@@ -65,12 +65,12 @@ public enum CommentsClosed {
     public static func copy(status raw: String?, own: Bool) -> String? {
         guard own, let raw, raw != PostStatus.published.rawValue else { return nil }
         switch raw {
-        case "pending_moderation": return "Comments open once the automatic check has published your post."
-        case "held": return "Comments open once a person has reviewed your post."
-        case "restricted": return "Comments are closed while a person reviews a report about this post."
-        case "removed": return "Comments are closed because a reviewer removed this post."
-        case "blocked": return "Comments are closed because this post wasn’t published."
-        default: return "Comments open once your post is published."
+        case "pending_moderation": return L10n.Posts.closedChecking
+        case "held": return L10n.Posts.closedHeld
+        case "restricted": return L10n.Posts.closedRestricted
+        case "removed": return L10n.Posts.closedRemoved
+        case "blocked": return L10n.Posts.closedBlocked
+        default: return L10n.Posts.closedUnpublished
         }
     }
 }
@@ -97,22 +97,23 @@ public struct PublishOutcome: Equatable, Sendable {
 
     public var toast: String {
         if blocked {
-            return "Your post wasn’t published. \(reason.flatMap { $0.isEmpty ? nil : $0 } ?? "It may break the Community Guidelines.")"
+            guard let reason, !reason.isEmpty else { return L10n.Composer.toastBlockedGeneric }
+            return L10n.Composer.toastBlocked(reason: reason)
         }
-        if held { return "Your post is waiting for review. Only you can see it until then." }
-        return "Post shared."
+        if held { return L10n.Composer.held }
+        return L10n.Composer.shared
     }
 }
 
 /// The delete confirmation and its toasts (web PostCard delete dialog).
 public enum DeletePostCopy {
-    public static let title = "Delete this post?"
-    public static let body = "It’s removed for everyone, with its photos and videos. People who already saw it may have kept a copy."
-    public static let keep = "Keep post"
-    public static let confirm = "Delete post"
-    public static let deleting = "Deleting…"
-    public static let done = "Post deleted."
-    public static let failed = "Couldn’t delete the post. Try again."
+    public static var title: String { L10n.Posts.deletePostTitle }
+    public static var body: String { L10n.Posts.deletePostBody }
+    public static var keep: String { L10n.Posts.keepPost }
+    public static var confirm: String { L10n.Posts.deletePost }
+    public static var deleting: String { L10n.Posts.deleting }
+    public static var done: String { L10n.Posts.postDeleted }
+    public static var failed: String { L10n.Posts.deletePostError }
 }
 
 // MARK: Reports
@@ -121,7 +122,7 @@ public enum ReportKind: String, CaseIterable, Sendable {
     case post, profile, message
     /// A message request's first message (docs/specs/message-requests.md; web ReportDialog NOUN).
     case messageRequest = "message_request"
-    public var noun: String { self == .messageRequest ? "message request" : rawValue }
+    public var noun: String { self == .messageRequest ? "message request" : rawValue } // i18n-ignore: wording key (ReportCopy maps it to messages)
 }
 
 /// What a person can report and why (matches the server's reasons, web `REPORT_REASONS`).
@@ -147,21 +148,21 @@ public enum ReportReason: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .harassment: "Harassment or bullying"
-        case .hate: "Hate or racism"
-        case .threat: "Threat of violence"
-        case .violence: "Graphic violence"
-        case .sexual: "Sexual content"
-        case .intimateImage: PriorityReasons.intimateImage
-        case .sextortion: PriorityReasons.sextortion
-        case .fakeImage: PriorityReasons.fakeImage
-        case .impersonation: PriorityReasons.impersonation
-        case .childSafety: PriorityReasons.childSafety
-        case .selfHarm: "Encourages self-harm"
-        case .disinformation: "False conspiracy claims"
-        case .toxic: "Insulting or abusive"
-        case .spam: "Spam or advertising"
-        case .other: "Something else"
+        case .harassment: L10n.Moderation.reasonHarassment
+        case .hate: L10n.Moderation.reasonHate
+        case .threat: L10n.Moderation.reasonThreat
+        case .violence: L10n.Moderation.reasonViolence
+        case .sexual: L10n.Moderation.reasonSexual
+        case .intimateImage: L10n.Moderation.reasonIntimateImage
+        case .sextortion: L10n.Moderation.reasonSextortion
+        case .fakeImage: L10n.Moderation.reasonFakeImage
+        case .impersonation: L10n.Moderation.reasonImpersonation
+        case .childSafety: L10n.Moderation.reasonChildSafety
+        case .selfHarm: L10n.Moderation.reasonSelfHarm
+        case .disinformation: L10n.Moderation.reasonDisinformation
+        case .toxic: L10n.Moderation.reasonToxic
+        case .spam: L10n.Moderation.reasonSpamAdvertising
+        case .other: L10n.Moderation.reasonSomethingElse
         }
     }
 }
@@ -201,37 +202,58 @@ public struct ReportRequest: Equatable, Sendable {
 
 /// The report dialog's wording (web ReportDialog.tsx), exact strings.
 public enum ReportCopy {
-    public static let legend = "What’s wrong with it?"
-    public static let noteLabel = "Anything else we should know? (optional)"
+    public static var legend: String { L10n.Moderation.whatsWrong }
+    public static var noteLabel: String { L10n.Moderation.reportNote }
     public static let noteLimit = 1000
-    public static let cancel = "Cancel"
-    public static let send = "Send report"
-    public static let sending = "Sending…"
-    public static let link = "Community Guidelines"
+    public static var cancel: String { L10n.Common.cancel }
+    public static var send: String { L10n.Moderation.sendReport }
+    public static var sending: String { L10n.Moderation.sending }
+    public static var link: String { L10n.Composer.communityGuidelines }
 
-    public static func title(_ kind: ReportKind, noun: String? = nil) -> String { "Report \(noun ?? kind.noun)" }
+    /// "Report post" per thing reported (web ReportDialog `COPY`); `noun` names it when it is not
+    /// the kind itself ("event", "project", "sticker").
+    public static func title(_ kind: ReportKind, noun: String? = nil) -> String {
+        switch noun ?? kind.noun {
+        case "profile": L10n.Moderation.reportProfile
+        case "message": L10n.Moderation.reportMessage
+        case "message request": L10n.Moderation.reportMessageRequest // i18n-ignore: noun key
+        case "sticker": L10n.Moderation.reportSticker
+        case "event": L10n.Moderation.reportEvent
+        case "project": L10n.Moderation.reportProject
+        default: L10n.Moderation.reportPost
+        }
+    }
+
+    static func encrypted(_ noun: String) -> String {
+        switch noun {
+        case "profile": L10n.Moderation.encryptedProfile
+        case "message": L10n.Moderation.encryptedMessage
+        case "message request": L10n.Moderation.encryptedMessageRequest // i18n-ignore: noun key
+        case "sticker": L10n.Moderation.encryptedSticker
+        case "event": L10n.Moderation.encryptedEvent
+        case "project": L10n.Moderation.encryptedProject
+        default: L10n.Moderation.encryptedPost
+        }
+    }
 
     /// What leaves the device, before the "Community Guidelines" link.
     /// `noun`: what is reported when it is not a plain post ("event", "project"; web `noun`).
-    public static func disclosure(_ kind: ReportKind, encrypted: Bool, noun named: String? = nil) -> String {
-        let noun = named ?? kind.noun
-        let first = encrypted
-            ? "This \(noun) is end-to-end encrypted. To report it, your device sends this \(noun)’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared."
-            : "SocialHub checks it automatically and a person reviews your report."
-        let hidden = kind == .post ? "It’s hidden for you straight away. " : ""
-        return "\(first) \(hidden)The person you report isn’t told who reported them."
+    public static func disclosure(_ kind: ReportKind, encrypted isEncrypted: Bool, noun named: String? = nil) -> String {
+        let first = isEncrypted ? encrypted(named ?? kind.noun) : L10n.Moderation.checkedAutomatically
+        let parts = kind == .post ? [first, L10n.Moderation.hiddenForYou, L10n.Moderation.reportedNotTold] : [first, L10n.Moderation.reportedNotTold]
+        return parts.joined(separator: " ")
     }
 
     /// The toast after a post report was sent.
     public static func toast(restricted: Bool) -> String {
-        restricted ? "Thanks. The post is hidden while a person reviews it." : "Thanks for reporting. The post is hidden for you."
+        restricted ? L10n.Moderation.reportThanksRestricted : L10n.Moderation.reportThanksHidden
     }
 
     /// The dialog's error when sending failed.
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
         return raw.contains("429") || CoreErrors.code(error).contains("rate_limited")
-            ? "You sent many reports recently. Try again later." : "Couldn’t send the report. Try again."
+            ? L10n.Moderation.reportRateLimited : L10n.Moderation.reportError
     }
 }
 

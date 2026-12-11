@@ -55,8 +55,8 @@ struct ProfileHomeAddressField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("Home address").font(.lexend(14.4, .semibold))
-                Text("optional").font(.lexend(12)).foregroundStyle(theme.muted)
+                Text(L10n.People.homeAddress).font(.lexend(14.4, .semibold))
+                Text(L10n.People.optional).font(.lexend(12)).foregroundStyle(theme.muted)
             }
             .accessibilityElement(children: .combine)
             if let hint {
@@ -77,19 +77,19 @@ struct ProfileHomeAddressField: View {
             if let point = address.point {
                 ProfileMapPreview(point: point, label: nil, height: 140) {}
                     .allowsHitTesting(false)
-                    .accessibilityLabel("Map of the home address")
+                    .accessibilityLabel(L10n.People.a11yHomeAddressMap)
             }
             Text(address.label).font(.lexend(14)).foregroundStyle(theme.ink)
             HStack(spacing: 10) {
-                ProfileButton(title: "Change address", identifier: "address-change") { editing = true }
-                ProfileButton(title: "Remove address", identifier: "address-remove") { value = nil }
+                ProfileButton(title: L10n.People.changeAddress, identifier: "address-change") { editing = true }
+                ProfileButton(title: L10n.People.removeAddress, identifier: "address-remove") { value = nil }
             }
         }
     }
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Street and number", text: $query)
+            TextField(L10n.People.streetPlaceholder, text: $query)
                 #if os(iOS)
                 .textContentType(.fullStreetAddress)
                 #endif
@@ -97,7 +97,7 @@ struct ProfileHomeAddressField: View {
                 .autocorrectionDisabled()
                 .profileInput()
                 .onSubmit(submit)
-                .accessibilityLabel("Home address")
+                .accessibilityLabel(L10n.People.homeAddress)
                 .accessibilityIdentifier("address-input")
             if !results.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
@@ -117,11 +117,11 @@ struct ProfileHomeAddressField: View {
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Address suggestions")
+                .accessibilityLabel(L10n.People.addressSuggestions)
             } else if searching {
-                Text("Searching…").font(.lexend(13)).foregroundStyle(theme.muted)
+                Text(L10n.People.searching).font(.lexend(13)).foregroundStyle(theme.muted)
             } else if failed {
-                Text("Address search isn't available. Type the address and press Enter.")
+                Text(L10n.People.addressSearchUnavailable)
                     .font(.lexend(13)).foregroundStyle(theme.muted)
             }
             if editing {
@@ -129,7 +129,7 @@ struct ProfileHomeAddressField: View {
                     editing = false
                     query = ""
                 } label: {
-                    Text("Keep current address").font(.lexend(13, .semibold)).foregroundStyle(theme.accent)
+                    Text(L10n.People.keepAddress).font(.lexend(13, .semibold)).foregroundStyle(theme.accent)
                 }
                 .buttonStyle(.pressableFlat)
             }

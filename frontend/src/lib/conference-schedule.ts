@@ -2,7 +2,7 @@ import { scheduleUrl, sessions } from "../../../catalog/congress-40c3.json";
 import type { EventItem } from "./types";
 
 export const congressId = "40c3";
-const venue = "Hamburg Messe";
+const venue = "Hamburg Messe"; // i18n-ignore: conference venue name
 const source = { name: "Chaos Computer Club", url: scheduleUrl };
 const timezone = "Europe/Berlin";
 const date = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: timezone });
@@ -12,12 +12,12 @@ export const conferenceDay = (startsAt: string) => dayKey.format(new Date(starts
 
 const congress: EventItem = {
   id: congressId,
-  title: "40C3: Chaos Communication Congress",
+  title: "40C3: Chaos Communication Congress", // i18n-ignore: published conference title
   date: "27–30 December 2026",
   time: "Hamburg local time",
   startsAt: "2026-12-27T00:00:00+01:00",
   endsAt: "2026-12-31T00:00:00+01:00",
-  description: "Model Citizens, the 40th Chaos Communication Congress.",
+  description: "Model Citizens, the 40th Chaos Communication Congress.", // i18n-ignore: published conference description
   category: "Conference",
   venue,
   address: "Hamburg, Germany",

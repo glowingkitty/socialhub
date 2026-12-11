@@ -21,6 +21,7 @@ import UIKit
 struct ChatScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.inContextPane) private var inPane
     @Environment(\.scrollChrome) private var chrome
@@ -41,6 +42,7 @@ struct ChatScreen: View {
     @State private var pinIndex = 0
     @State private var jumpId: String?
     @State private var jumpCount = 0
+    private let readAloud = ReadAloudPlayer.shared
 
     private var focusedMessage: String? {
         if case .actions(let id)? = controls { return id }
@@ -83,6 +85,7 @@ struct ChatScreen: View {
                     .transition(.opacity.combined(with: .scale(scale: reduced ? 1 : 0.96)))
                     .zIndex(3)
             }
+            if readAloud.confirmation, readAloud.requestingChat == conversationId { ReadAloudDownloadDialog().zIndex(4) }
             if groupInfoOpen {
                 GroupInfoView(conversationId: conversationId, close: { animate(reduced, Motion.small(reduced:)) { groupInfoOpen = false } })
                     .transition(.opacity)
@@ -90,6 +93,27 @@ struct ChatScreen: View {
             }
         }
         .animation(Motion.small(reduced: reduced), value: controls)
+    }
+
+    @ViewBuilder private func readNewMessages(_ chat: Conversation) -> some View {
+        let ids = (model.readAloudUnread[chat.id] ?? []).filter { id in
+            chat.messages.first(where: { $0.id == id }).flatMap { ReadAloud.text($0) } != nil
+        }
+        let speaking = readAloud.currentChat == chat.id
+        if readAloud.requestingChat == chat.id, case .downloading(let progress) = readAloud.state {
+            ProgressView(value: progress) { Text(L10n.Voice.speechDownloading) }
+                .padding(.horizontal, 12)
+        } else if !ids.isEmpty || speaking {
+            HStack {
+                Spacer()
+                ProfileButton(title: speaking ? L10n.Voice.stopSpeaking : L10n.Voice.readNew, kind: .outline,
+                              identifier: "read-aloud-new") {
+                    if speaking { readAloud.stop() }
+                    else { model.speak(ids, in: chat.id) }
+                }
+            }
+            .padding(.horizontal, 12)
+        }
     }
 
     private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil) -> some View {
@@ -125,10 +149,14 @@ struct ChatScreen: View {
                         .blur(radius: focusedMessage == nil ? 0 : 7)
                         // The locked call button's hint hangs below the header, over the messages.
                         .zIndex(1)
-                    if let selection { selectionBar(chat, selection) }
+                    if let selection {
+                        selectionBar(chat, selection)
+                    } else if chat.request == nil {
+                        readNewMessages(chat)
+                    }
                     pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
                     ChatMessageLog(conversation: chat, width: proxy.size.width,
-                                   openMedia: openMedia,
+                                   playInlineVideo: viewer == nil, openMedia: openMedia,
                                    // A request chat is not on the server: nothing to reply to, edit or react.
                                    showActions: { message in if chat.request == nil { controls = .actions(message.id) } },
                                    showReaction: showReaction, expireMedia: expireMedia,
@@ -139,7 +167,20 @@ struct ChatScreen: View {
                     if let reply {
                         HStack(spacing: 8) {
                             ChatMessageQuote(original: reply, replyDraft: true, jump: { jump(reply.id) })
-                            ChatControlButton(title: "×") { self.reply = nil }.accessibilityLabel("Dismiss reply")
+                            ChatControlButton(title: "×") { self.reply = nil }.accessibilityLabel(L10n.Chats.a11yDismissReply)
+                            Spacer()
+                        }.padding(.horizontal, 12).padding(.vertical, 4)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                    }
+                    // A reply to their profile picture (docs/specs/profile-picture-history.md):
+                    // the picture quoted above the composer, ✕ drops it.
+                    if chat.request?.state != .pending, !model.chatBlocked(chat), selection == nil,
+                       let draft = model.waitingPictureReply(in: chat) {
+                        HStack(spacing: 8) {
+                            PictureReplyQuote(reply: draft.reply, draftName: draft.name)
+                            ChatControlButton(title: "×") { model.pictureReplyDraft = nil }
+                                .accessibilityLabel(ProfilePictureCopy.dropReply)
+                                .accessibilityIdentifier("picture-reply-drop")
                             Spacer()
                         }.padding(.horizontal, 12).padding(.vertical, 4)
                             .blur(radius: focusedMessage == nil ? 0 : 7)
@@ -158,7 +199,7 @@ struct ChatScreen: View {
                                                                     meId: model.state.me.id, here: model.hereCenter)
                                         },
                                         onSendMentions: { text, preview, mentions in send(text, preview: preview, mentions: mentions) },
-                                        attachLockedReason: model.guest.active ? "Create a free account to send photos and files" : nil,
+                                        attachLockedReason: model.guest.active ? L10n.Chats.attachLockedGuest : nil,
                                         onSendFile: model.guest.isLive ? sendFile : nil,
                                         onSendMedia: { text, sources, prepared, files in
                                             Haptics.tap()
@@ -199,8 +240,13 @@ struct ChatScreen: View {
             // The `message` moment for notification permission (docs/specs/notification-permission.md).
             askOnOpen()
         }
-        .onChange(of: conversationId) { _, _ in askOnOpen() }
+        .onChange(of: conversationId) { previous, _ in
+            readAloud.leave(previous)
+            askOnOpen()
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { readAloud.leave(conversationId) } }
         .onDisappear {
+            readAloud.leave(conversationId)
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
         }
         .postViewerPresentation(item: $viewer, onDismiss: closeViewer) { target in
@@ -216,7 +262,7 @@ struct ChatScreen: View {
     private var missing: some View {
         VStack(alignment: .leading, spacing: 16) {
             Breadcrumb(title: model.breadcrumbTitle, action: back)
-            Text("This conversation is no longer on this device.")
+            Text(L10n.Chats.chatNoLongerOnDevice)
                 .font(.lexend(16)).foregroundStyle(theme.muted)
             Spacer(minLength: 0)
         }
@@ -261,14 +307,14 @@ struct ChatScreen: View {
         let messages = chat.messages.filter { ids.contains($0.id) }
         let texts = messages.filter { $0.details?.expiry == nil && $0.details?.deleted != true && !$0.text.isEmpty }.map(\.text)
         return HStack(spacing: 5) {
-            ChatControlButton(title: "Cancel") { selection = nil }
-            Text("\(messages.count) selected").font(.lexend(12, .bold)).lineLimit(1)
-            ChatControlButton(title: "Forward") { controls = .forward(messages.map(\.id)) }
+            ChatControlButton(title: L10n.Common.cancel) { selection = nil }
+            Text(L10n.Chats.selectedCount(count: messages.count)).font(.lexend(12, .bold)).lineLimit(1)
+            ChatControlButton(title: L10n.Chats.forward) { controls = .forward(messages.map(\.id)) }
                 .disabled(messages.isEmpty || !messages.allSatisfy(\.mayForward))
-            ChatControlButton(title: "Copy") {
+            ChatControlButton(title: L10n.Common.copy) {
                 if Pasteboard.copy(texts.joined(separator: "\n")) { selection = nil; model.notify("Copied") }
             }.disabled(texts.isEmpty)
-            ChatControlButton(title: "Delete") { controls = .delete(messages.map(\.id)) }.disabled(messages.isEmpty)
+            ChatControlButton(title: L10n.Common.delete) { controls = .delete(messages.map(\.id)) }.disabled(messages.isEmpty)
         }
         .padding(6).accessibilityIdentifier("chat-message-selection")
     }
@@ -285,7 +331,7 @@ struct ChatScreen: View {
                 HStack(spacing: 10) {
                     Image(systemName: "pin").font(.system(size: 16)).frame(width: 20)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Pinned message").font(.lexend(12, .bold))
+                        Text(L10n.Chats.pinnedMessage).font(.lexend(12, .bold))
                         Text(message.text.isEmpty ? "Media" : message.text)
                             .font(.lexend(13)).foregroundStyle(theme.muted).lineLimit(1)
                     }
@@ -304,7 +350,7 @@ struct ChatScreen: View {
             }
             .buttonStyle(.pressable)
             .padding(.horizontal, 5).padding(.top, 6).padding(.bottom, 3)
-            .accessibilityLabel("Jump to pinned message")
+            .accessibilityLabel(L10n.Chats.a11yJumpToPinned)
             .accessibilityValue(message.text.isEmpty ? "Media" : message.text)
             .accessibilityIdentifier("chat-message-pin")
         }
@@ -322,7 +368,7 @@ struct ChatScreen: View {
                 if expiry.status == .unopened { try await model.runMessageAction(.openMedia(message.id), in: conversationId) }
                 if expiry.policy.kind == .once { privateViewer = message.id }
                 viewer = ChatMediaViewerTarget(messageId: message.id, index: index)
-            } catch { model.notify(CoreErrors.message(error, fallback: "Media is no longer available.")) }
+            } catch { model.notify(CoreErrors.message(error, fallback: L10n.Chats.mediaUnavailable)) }
         }
     }
 
@@ -330,7 +376,7 @@ struct ChatScreen: View {
         if reaction.mine {
             Task { @MainActor in
                 do { try await model.runMessageAction(.react(message.id, reaction.emoji, false), in: conversationId) }
-                catch { model.notify(CoreErrors.message(error, fallback: "Couldn’t remove the reaction.")) }
+                catch { model.notify(CoreErrors.message(error, fallback: L10n.Chats.reactionRemoveFailed)) }
             }
         } else {
             controls = .reaction(message.id, reaction.emoji)
@@ -363,9 +409,13 @@ struct ChatScreen: View {
     private func send(_ text: String, preview: ChatLinkPreview?, mentions: [ChatMention]) {
         model.guest.require(.chat) {
             Haptics.tap()
+            // A waiting reply to their profile picture travels with this message.
+            let pictureReply = model.conversation(conversationId).flatMap { model.waitingPictureReply(in: $0) }?.reply
             withAnimation(Motion.small(reduced: reduced)) {
-                model.sendChatMessage(text, in: conversationId, replyTo: reply?.id, linkPreview: preview, mentions: mentions)
+                model.sendChatMessage(text, in: conversationId, replyTo: reply?.id, linkPreview: preview, mentions: mentions,
+                                      pictureReply: pictureReply)
             }
+            if pictureReply != nil { model.pictureReplyDraft = nil }
             reply = nil
             askAfterSend()
         }
@@ -446,9 +496,12 @@ struct RequestComposer: View {
         guard !body.isEmpty else { return }
         Haptics.tap()
         let id = chat.id
+        // A reply to their profile picture: the request carries its reference.
+        let pictureReply = model.waitingPictureReply(in: chat)?.reply
         Task { @MainActor in
             do {
-                try await model.sendRequestChat(id, text: body)
+                try await model.sendRequestChat(id, text: body, pictureReply: pictureReply)
+                if pictureReply != nil { model.pictureReplyDraft = nil }
                 Haptics.success()
                 AccessibilityNotification.Announcement(MessageRequestCopy.requestWaiting(chat.title)).post()
             } catch {
@@ -491,7 +544,7 @@ struct ChatHeader: View {
                 .padding(.vertical, 7.2)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel(backTitle == "Chats" ? "Back to chats" : "Back to \(backTitle)")
+            .accessibilityLabel(backTitle == "Chats" ? L10n.Chats.a11yBackToChats : L10n.Chats.a11yBackTo(name: backTitle))
             .accessibilityIdentifier("breadcrumb")
 
             Button(action: viewProfile) {
@@ -517,8 +570,8 @@ struct ChatHeader: View {
                         } else if let met, !GroupChats.isGroup(conversation) {
                             // "Met at X-Sign · View profile": the place truncates, "View profile" stays.
                             HStack(spacing: 0) {
-                                Text("Met at \(met)").lineLimit(1).truncationMode(.tail)
-                                Text(" · View profile").lineLimit(1).layoutPriority(1)
+                                Text(L10n.Chats.metAt(place: met)).lineLimit(1).truncationMode(.tail)
+                                Text(" · " + L10n.Chats.viewProfile).lineLimit(1).layoutPriority(1)
                             }
                             .font(.lexend(9.6))
                             .foregroundStyle(theme.ink)
@@ -535,7 +588,7 @@ struct ChatHeader: View {
             // Left-aligned right next to the back link, not floating towards the middle (Marco,
             // 30 Nov 2026; web `.chat-header .partner { margin: 0 }`).
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(headerLine)")
+            .accessibilityLabel(GroupChats.isGroup(conversation) ? L10n.Groups.a11yInfoFor(name: conversation.title) : "\(conversation.title), \(headerLine)")
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
             // Top right (owner, 5 Dec 2026, like Telegram; web ChatsPage): "…" opens the chat
             // info page, then the one call button, rightmost (tap: voice, hold: video).
@@ -549,7 +602,7 @@ struct ChatHeader: View {
                         .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Chat info")
+                .accessibilityLabel(L10n.Chats.a11yChatInfo)
                 .accessibilityIdentifier("chat-info-open")
             }
             // Group chats call the whole group (mesh, up to 6; docs/specs/calls.md "Group calls"):
@@ -574,7 +627,7 @@ struct ChatHeader: View {
     }
 
     private var subtitle: String {
-        GroupChats.isGroup(conversation) ? "\(conversation.personIds.count + 1) \(conversation.personIds.isEmpty ? "member" : "members") · Group info" : "View profile"
+        GroupChats.isGroup(conversation) ? "\(conversation.personIds.count + 1) \(conversation.personIds.isEmpty ? "member" : "members") · Group info" : L10n.Chats.viewProfile
     }
 }
 
@@ -598,6 +651,7 @@ struct ChatMessageLog: View {
     @Environment(\.scrollChrome) private var chrome
     let conversation: Conversation
     let width: CGFloat
+    var playInlineVideo = true
     /// Opens the viewer at a photo or video of a message.
     var openMedia: (Message, Int) -> Void = { _, _ in }
     var showActions: (Message) -> Void = { _ in }
@@ -626,7 +680,7 @@ struct ChatMessageLog: View {
                 VStack(spacing: 0) {
                     let pq = conversation.postQuantum == true
                     VStack(spacing: 3) {
-                        Text(model.guest.isLive ? EncryptionLabel.sentence(.chat, postQuantum: pq) : "Demo conversation · saved on this device")
+                        Text(model.guest.isLive ? EncryptionLabel.sentence(.chat, postQuantum: pq) : L10n.Chats.demoNote)
                         // A classical chat upgrades by itself (web ChatsPage `.encryption-hint`).
                         if model.guest.isLive, !pq, conversation.request == nil {
                             Text(EncryptionLabel.upgradeHint).frame(maxWidth: 352).opacity(0.85)
@@ -651,13 +705,13 @@ struct ChatMessageLog: View {
                             .accessibilityIdentifier("chat-meeting-date")
                     }
                     if conversation.group?.pending == true {
-                        Text("This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.")
+                        Text(L10n.Groups.devicePending)
                             .font(.lexend(11.2, .medium)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                             .padding(.bottom, 16)
                             .accessibilityIdentifier("group-pending")
                     } else if conversation.enrolling == true {
                         // Web ChatsPage `.group-pending` (direct chats).
-                        Text("This device is being added to this chat. It happens by itself when \(conversation.title) or another of your devices opens SocialHub. Until then you can read but not send.")
+                        Text(L10n.Chats.enrolling(name: conversation.title))
                             .font(.lexend(11.2, .medium)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                             .padding(.bottom, 16)
                             .accessibilityIdentifier("chat-enrolling")
@@ -699,7 +753,7 @@ struct ChatMessageLog: View {
                         } else if let system = message.system {
                             // Group events and the clear line: a centred line (web `.system-line`).
                             HStack(spacing: 6) {
-                                Text(GroupChats.systemText(system, authorId: message.authorId, connected: { model.person($0)?.connected == true }) { model.person($0)?.name ?? "Someone" })
+                                Text(GroupChats.systemText(system, authorId: message.authorId, connected: { model.person($0)?.connected == true }) { model.person($0)?.name ?? L10n.Chats.someone })
                                 // "Marco cleared the chat · 17:20" (web `[data-system="cleared"]`).
                                 Text(system.type == .cleared ? "· \(message.time)" : message.time).opacity(0.75)
                             }
@@ -783,7 +837,7 @@ struct ChatMessageLog: View {
                     }
                     .buttonStyle(.pressable)
                     .padding(9.6)
-                    .accessibilityLabel("Jump to latest message")
+                    .accessibilityLabel(L10n.Chats.a11yJumpToLatest)
                     .accessibilityIdentifier("chat-jump-latest")
                 }
             }
@@ -843,7 +897,7 @@ struct ChatMessageLog: View {
                 if own { selectionCheck(message) }
                 MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(author) : nil,
                               authorColorSlot: authorColor, maxWidth: bubbleWidth,
-                              chat: conversation, openMedia: { openMedia(message, $0) }, quote: quote,
+                              chat: conversation, playInlineVideo: playInlineVideo, openMedia: { openMedia(message, $0) }, quote: quote,
                               jump: { if let id = message.details?.replyTo { jump(id) } },
                               expire: { expireMedia(message.id) },
                               onAuthor: groupSender ? { openAuthor(message.authorId) } : nil,
@@ -874,9 +928,9 @@ struct ChatMessageLog: View {
             if let reactions = message.details?.reactions, !reactions.isEmpty, selection == nil {
                 FlowLayout(spacing: 5, alignTrailing: own) {
                     ForEach(reactions) { reaction in
-                        ChatControlButton(title: "\(reaction.emoji) \(reaction.people.count)") { showReaction(message, reaction) }
-                            .accessibilityLabel(reaction.mine ? "Remove your \(reaction.emoji) reaction (\(reaction.people.count))"
-                                                              : "\(reaction.emoji) \(reaction.people.count) reactions")
+                        ChatControlButton(title: reaction.emoji + " " + L10nFormat.number(reaction.people.count)) { showReaction(message, reaction) }
+                            .accessibilityLabel(reaction.mine ? L10n.Chats.a11yRemoveYourReaction(emoji: reaction.emoji, count: L10nFormat.number(reaction.people.count))
+                                                              : L10n.Chats.reactionCount(count: reaction.people.count, emoji: reaction.emoji))
                     }
                 }
                 .padding(.leading, groupSender ? 40 : 0)
@@ -893,7 +947,7 @@ struct ChatMessageLog: View {
                         .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { [MessageBubbleBounds.status(message.id): $0] }
                 } else if phase == nil || phase == .sent, message.id == lastOwnSent {
                     // Delivered and Read from the receipts (ChatReceipts.swift; docs/specs/chat-receipts.md).
-                    MessageStatusLine(state: .sent, label: phase == .sent ? "Sent" : ChatReceiptsLogic.label(conversation, message))
+                    MessageStatusLine(state: .sent, label: phase == .sent ? L10n.Chats.statusSent : ChatReceiptsLogic.label(conversation, message))
                 }
             }
         }
@@ -906,13 +960,13 @@ struct ChatMessageLog: View {
         }, including: selection == nil ? .all : .none)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-message-row-\(message.id)")
-        .accessibilityAction(named: Text("Message actions")) {
+        .accessibilityAction(named: Text(L10n.Chats.messageActions)) {
             if selection == nil { showActions(message) }
         }
     }
 
     private var voiceTranscriptionNote: some View {
-        Text("🔒 Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent.")
+        Text("🔒 " + L10n.Voice.deviceEncryptionNote)
             .font(.lexend(11.5))
             .foregroundStyle(theme.muted)
             .multilineTextAlignment(.center)
@@ -950,16 +1004,16 @@ struct ChatMessageLog: View {
         if selection != nil {
             ChatControlButton(title: selection?.contains(message.id) == true ? "✓" : "○") {}
                 .allowsHitTesting(false)
-                .accessibilityLabel("Select message")
+                .accessibilityLabel(L10n.Chats.a11ySelectMessage)
         }
     }
 
     private var welcome: some View {
         VStack(spacing: 8) {
-            Text("Start with a hello.").font(.lexend(22, .bold)).foregroundStyle(theme.ink)
+            Text(L10n.Chats.welcomeTitle).font(.lexend(22, .bold)).foregroundStyle(theme.ink)
             Text(GroupChats.isGroup(conversation)
-                 ? "This is the beginning of the group \u{201C}\(conversation.title)\u{201D}."
-                 : "This is the beginning of your conversation with \(conversation.title).")
+                 ? L10n.Chats.welcomeGroup(name: conversation.title)
+                 : L10n.Chats.welcomeChat(name: conversation.title))
                 .font(.lexend(12.8)).foregroundStyle(theme.ink)
         }
         .multilineTextAlignment(.center)
@@ -969,7 +1023,7 @@ struct ChatMessageLog: View {
 }
 
 func chatSenderName(_ person: Person?) -> String {
-    guard let person else { return "Someone" }
+    guard let person else { return L10n.Chats.someone }
     return person.handle.isEmpty ? person.name : person.handle
 }
 
@@ -1004,7 +1058,7 @@ struct ChatSenderAvatar: View {
     let id: String
 
     var body: some View {
-        Avatar(path: person?.avatar, size: 32, id: id, name: person?.name ?? "Someone")
+        Avatar(path: person?.avatar, size: 32, id: id, name: person?.name ?? L10n.Chats.someone)
     }
 }
 
@@ -1019,6 +1073,7 @@ struct MessageBubble: View {
     let maxWidth: CGFloat
     /// Photos and videos (ChatMediaGridView) above the caption.
     var chat: Conversation? = nil
+    var playInlineVideo = true
     var openMedia: (Int) -> Void = { _ in }
     var quote: Message? = nil
     var jump: () -> Void = {}
@@ -1027,6 +1082,11 @@ struct MessageBubble: View {
     var onAuthor: (() -> Void)? = nil
     /// A mentioned space or event opens its page (docs/specs/chat-mentions.md).
     var onMention: ((ChatMention) -> Void)? = nil
+    private var canSpeak: Bool { chat?.request == nil && chat != nil && ReadAloud.text(message) != nil }
+    private var speaking: Bool {
+        ReadAloudPlayer.shared.currentChat == chat?.id && ReadAloudPlayer.shared.currentMessage == message.id
+    }
+
     private static let authorLight: [UInt32] = [0x9a4233, 0x126568, 0x855116, 0x6352a0, 0x346e42, 0x2f5d91, 0x9c3d66, 0x75501d]
     private static let authorDark: [UInt32] = [0xffa28f, 0x77d6d4, 0xffc776, 0xc0aeff, 0x95d8a2, 0x9fc9ff, 0xf8a5cc, 0xeac395]
 
@@ -1051,7 +1111,7 @@ struct MessageBubble: View {
         })
         // Keep links and media controls independently reachable.
         .accessibilityElement(children: message.sticker == nil && linkAddress == nil && message.callTranscript == nil
-                              && onAuthor == nil && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
+                              && onAuthor == nil && !canSpeak && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
@@ -1088,16 +1148,21 @@ struct MessageBubble: View {
                 }
             }
             if message.details?.forwarded == true {
-                GridRow { Text("Forwarded").font(.lexend(11)).foregroundStyle(theme.muted).padding(.bottom, 4) }
+                GridRow { Text(L10n.Chats.forwarded).font(.lexend(11)).foregroundStyle(theme.muted).padding(.bottom, 4) }
             }
             if message.details?.deleted != true, message.details?.replyTo != nil {
                 GridRow { ChatMessageQuote(original: quote, jump: jump).padding(.bottom, 4) }
+            }
+            // A reply to a profile picture (docs/specs/profile-picture-history.md).
+            if let pictureReply = message.details?.pictureReply {
+                GridRow { PictureReplyQuote(reply: pictureReply).padding(.bottom, 4) }
             }
             if let expiry = message.details?.expiry, expiry.status != .opened, message.upload == nil {
                 GridRow { ChatExpiryIndicator(message: message, open: { openMedia(0) }) }
             } else if let chat, let media = message.media, media.contains(where: ChatMediaLogic.isVisual) {
                 GridRow {
-                    ChatMediaGridView(chat: chat, message: message, width: min(280, maxWidth * 0.8), open: openMedia)
+                    ChatMediaGridView(chat: chat, message: message, width: min(280, maxWidth * 0.8),
+                                      playInlineVideo: playInlineVideo, open: openMedia)
                         .padding(.bottom, message.text.isEmpty ? 2 : 6)
                 }
             }
@@ -1115,20 +1180,20 @@ struct MessageBubble: View {
             if let transcript = message.callTranscript {
                 GridRow {
                     CallTranscriptView(transcript: transcript, otherName: chat.flatMap { GroupChats.isGroup($0) ? nil : $0.title },
-                                       name: { model.person($0)?.name ?? "Someone" })
+                                       name: { model.person($0)?.name ?? L10n.Chats.someone })
                         .frame(maxWidth: min(300, maxWidth * 0.82), alignment: .leading)
                         .padding(.bottom, 2)
                 }
             }
             if message.details?.deleted == true {
                 GridRow {
-                    Text("🗑 This message was deleted").font(.system(size: 16).italic())
+                    Text("🗑 " + L10n.Chats.thisMessageDeleted).font(.system(size: 16).italic())
                         .foregroundStyle(theme.ink.opacity(0.75))
                         .accessibilityIdentifier("deleted-message")
                 }
             } else if let attachment = message.attachment {
                 GridRow {
-                    Text(message.text.isEmpty ? "File: \(attachment)" : "\(message.text)\nFile: \(attachment)")
+                    Text([message.text, L10n.Chats.fileNamed(file: attachment)].filter { !$0.isEmpty }.joined(separator: "\n"))
                         .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
                 }
             } else if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
@@ -1161,6 +1226,20 @@ struct MessageBubble: View {
                     // Disappearing messages (docs/specs/disappearing-messages.md): the timer glyph.
                     if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
                     Text(ChatMessages.editLabel(message))
+                    if canSpeak, let chat {
+                        Button {
+                            if speaking { ReadAloudPlayer.shared.stop() }
+                            else { model.speak([message.id], in: chat.id) }
+                        } label: {
+                            Image(systemName: speaking ? "stop.fill" : "speaker.wave.2")
+                                .font(.system(size: 12, weight: .semibold))
+                                .frame(width: 30, height: 28)
+                                .background(theme.ink.opacity(0.08), in: Capsule())
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(speaking ? L10n.Voice.stopSpeaking : L10n.Voice.speakMessage)
+                        .accessibilityIdentifier("read-aloud-message")
+                    }
                 }
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.muted)
@@ -1271,7 +1350,7 @@ struct MessageStatusLine: View {
     let state: State
     var reason: String? = nil
     /// Sent messages: "Sent", "Delivered", "Read by 2 of 4" or "Read".
-    var label = "Sent"
+    var label = L10n.Chats.statusSent
     var retry: () -> Void = {}
 
     var body: some View {
@@ -1279,13 +1358,13 @@ struct MessageStatusLine: View {
             switch state {
             case .failed:
                 Button(action: retry) {
-                    Text("Not sent · Retry").font(.lexend(11.5, .bold)).foregroundStyle(theme.accent)
+                    Text(L10n.Chats.notSentRetry).font(.lexend(11.5, .bold)).foregroundStyle(theme.accent)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("message-retry")
                 if let reason { Text(reason).font(.lexend(11)).foregroundStyle(theme.muted).multilineTextAlignment(.trailing) }
             case .sending:
-                Text("Sending…").font(.lexend(11.5)).foregroundStyle(theme.muted).accessibilityIdentifier("message-sending")
+                Text(L10n.Chats.sending).font(.lexend(11.5)).foregroundStyle(theme.muted).accessibilityIdentifier("message-sending")
             case .sent:
                 Text(label).font(.lexend(11.5)).foregroundStyle(theme.muted).accessibilityIdentifier("message-sent")
             }

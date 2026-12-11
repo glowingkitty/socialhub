@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import { isPdf, MAX_DOCUMENT_BYTES } from "./chat-files";
 
 const MAX_PREVIEW_SOURCE = MAX_DOCUMENT_BYTES;
@@ -133,7 +134,7 @@ export async function makeDocumentPreview(file: Blob, name: string, mime: string
 
 
 export const isPublicDocumentName = (name: string) => /\.(pdf|docx|xlsx|csv|tsv|txt|md|markdown|pptx)$/i.test(name);
-export const PUBLIC_DOCUMENT_ERROR = "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files.";
+export const publicDocumentError = () => t("composer.publicDocumentTypes");
 
 export async function preparePostDocument(file: File, id: string): Promise<import("./demo-post-media").PreparedPostMedia> {
   if (!file.size) throw new Error("Choose a document that isn’t empty.");

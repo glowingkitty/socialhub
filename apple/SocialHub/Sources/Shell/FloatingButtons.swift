@@ -64,12 +64,12 @@ struct FloatingButtons: View {
 
     private var addLabel: String {
         switch section {
-        case .people: "Add a contact"
-        case .posts: "Write a post"
-        case .events: "Add event"
-        case .spaces: "Add community"
-        case .chats: "Start a chat"
-        default: "Add"
+        case .people: L10n.Settings.addContact
+        case .posts: L10n.Shell.writePost
+        case .events: L10n.Shell.addEvent
+        case .spaces: L10n.Shell.addSpace
+        case .chats: L10n.Shell.startChat
+        default: L10n.Common.add
         }
     }
 }
@@ -153,8 +153,8 @@ struct SectionViewButtons: View {
         .buttonStyle(.pressable)
         .shellControlFocus("filter")
         .shellControlHover("filter")
-        .accessibilityLabel("Search and filter")
-        .accessibilityValue(filterCount > 0 ? "\(filterCount) active filter\(filterCount == 1 ? "" : "s")" : "")
+        .accessibilityLabel(L10n.A11y.searchAndFilter)
+        .accessibilityValue(filterCount > 0 ? L10n.A11y.activeFilters(count: filterCount) : "")
         // Web `data-active`: a search, sort or filter (e.g. "Hide AI-generated media") is on.
         .accessibilityAddTraits(filterActive ? .isSelected : [])
         .accessibilityIdentifier("open-filter")
@@ -170,7 +170,7 @@ struct SectionViewButtons: View {
             .buttonStyle(.pressable)
             .shellControlFocus("map")
             .shellControlHover("map")
-            .accessibilityLabel(mapOn ? "Hide map" : "Show map")
+            .accessibilityLabel(mapOn ? L10n.A11y.hideMap : L10n.A11y.showMap)
             .accessibilityAddTraits(mapOn ? .isSelected : [])
             .accessibilityIdentifier("toggle-map")
             .fabVisibility(visible && !filterOpen && !folded, scales: !reduced)
@@ -189,7 +189,7 @@ struct SectionViewButtons: View {
             .buttonStyle(.pressable)
             .shellControlFocus("grid")
             .shellControlHover("grid")
-            .accessibilityLabel(gridOn ? "Show list" : "Show grid")
+            .accessibilityLabel(gridOn ? L10n.A11y.showList : L10n.A11y.showGrid)
             .accessibilityIdentifier("toggle-grid")
             .fabVisibility(visible && !filterOpen && !folded, scales: !reduced)
             .offset(y: !horizontal && folded && !reduced ? Self.twoButtons + Self.spacing : 0)
@@ -246,7 +246,7 @@ struct ShowControlsButton: View {
             }
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("Show controls")
+        .accessibilityLabel(L10n.A11y.showControls)
         .accessibilityIdentifier("show-controls")
     }
 }

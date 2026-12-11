@@ -127,9 +127,9 @@ enum PlaceLookup {
     static func testNearby(_ point: GeoPoint) -> [NearbyPlace] {
         guard testPlaces else { return [] }
         let places = [
-            (MeetingPlace(name: "xHain Hack & Makespace", address: "Grünberger Straße 16", city: "Berlin", country: "Germany",
+            (MeetingPlace(name: "xHain Hack & Makespace", address: "Grünberger Straße 16", city: "Berlin", country: "Germany", // i18n-ignore: test fixture or place name format
                           latitude: 52.51325, longitude: 13.45375, source: "nearby"), "Hackerspace"),
-            (MeetingPlace(name: "Café Mainzer", address: "Mainzer Straße 3", city: "Berlin", country: "Germany",
+            (MeetingPlace(name: "Café Mainzer", address: "Mainzer Straße 3", city: "Berlin", country: "Germany", // i18n-ignore: test fixture or place name format
                           latitude: 52.5139, longitude: 13.4545, source: "nearby"), "Cafe"),
         ]
         return places.enumerated().map { index, entry in
@@ -140,7 +140,7 @@ enum PlaceLookup {
     static func meetingPlace(_ item: MKMapItem, source: String) -> MeetingPlace {
         let mark = item.placemark
         let street = [mark.thoroughfare, mark.subThoroughfare].compactMap { $0 }.joined(separator: " ")
-        let name = item.name ?? (street.isEmpty ? "Pinned place" : street)
+        let name = item.name ?? (street.isEmpty ? L10n.Places.pinned : street)
         return MeetingPlace(name: name, address: street.isEmpty || street == name ? nil : street,
                             city: mark.locality, country: mark.country,
                             latitude: mark.coordinate.latitude, longitude: mark.coordinate.longitude, source: source)
@@ -152,14 +152,14 @@ enum PlaceLookup {
 
     /// Readable kind from a MapKit category ("MKPOICategoryCafe" → "Cafe").
     static func kind(_ category: MKPointOfInterestCategory?) -> String {
-        guard let raw = category?.rawValue else { return "Place" }
+        guard let raw = category?.rawValue else { return L10n.Places.kindPlace }
         let trimmed = raw.replacingOccurrences(of: "MKPOICategory", with: "")
         var words = ""
         for character in trimmed {
             if character.isUppercase && !words.isEmpty { words.append(" ") }
             words.append(character)
         }
-        return words.isEmpty ? "Place" : words.prefix(1).uppercased() + words.dropFirst().lowercased()
+        return words.isEmpty ? L10n.Places.kindPlace : words.prefix(1).uppercased() + words.dropFirst().lowercased()
     }
 
     /// Named places around a point, closest first.
@@ -193,7 +193,7 @@ enum PlaceLookup {
     /// "City, Country" suggestions for the home cities field.
     static func cities(_ text: String) async throws -> [CityOption] {
         if testing {
-            return text.lowercased().hasPrefix("berl") ? [CityOption(label: "Berlin, Germany", point: GeoPoint(latitude: 52.52, longitude: 13.405))] : []
+            return text.lowercased().hasPrefix("berl") ? [CityOption(label: "Berlin, Germany", point: GeoPoint(latitude: 52.52, longitude: 13.405))] : [] // i18n-ignore: test fixture or place name format
         }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
@@ -204,7 +204,7 @@ enum PlaceLookup {
         for item in response.mapItems {
             let mark = item.placemark
             guard let city = mark.locality ?? item.name else { continue }
-            let label = (mark.country.map { $0 != city ? "\(city), \($0)" : city }) ?? city
+            let label = (mark.country.map { $0 != city ? "\(city), \($0)" : city }) ?? city // i18n-ignore: test fixture or place name format
             guard !seen.contains(label) else { continue }
             seen.insert(label)
             options.append(CityOption(label: label, point: GeoPoint(latitude: mark.coordinate.latitude, longitude: mark.coordinate.longitude)))
@@ -237,10 +237,10 @@ enum PlaceLookup {
 
     /// "City, Country" of a position (web `cityAt`).
     static func city(at point: GeoPoint) async -> String? {
-        if testing { return testPlaces ? "Berlin, Germany" : nil }
+        if testing { return testPlaces ? "Berlin, Germany" : nil } // i18n-ignore: test fixture or place name format
         let location = CLLocation(latitude: point.latitude, longitude: point.longitude)
         guard let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first, let city = mark.locality else { return nil }
-        if let country = mark.country, country != city { return "\(city), \(country)" }
+        if let country = mark.country, country != city { return "\(city), \(country)" } // i18n-ignore: test fixture or place name format
         return city
     }
 }

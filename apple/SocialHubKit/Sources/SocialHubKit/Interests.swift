@@ -156,10 +156,19 @@ public enum Interests {
     }
     static var locale: String { box.lock.withLock { box.locale } }
 
-    static func text(_ values: [String: String]) -> String { values[locale] ?? values["en"] ?? "" }
-    static func words(_ values: [String: [String]]) -> [String] {
-        let current = locale
-        return (values[current] ?? []) + (current == "en" ? [] : values["en"] ?? [])
+    // Labels come from the message catalog (`interests.name<Id>`, `interests.category<Id>`, the same
+    // keys as web `interests.ts`); the English in the catalog JSON is the source and the fallback.
+    static func pascal(_ id: String) -> String {
+        id.split(separator: "_").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
+    }
+    public static func messageKey(_ id: String) -> String { "interests.name" + pascal(id) }
+    public static func categoryMessageKey(_ id: String) -> String { "interests.category" + pascal(id) }
+    static func text(_ entry: CatalogInterest) -> String { L10n.string(messageKey(entry.id), entry.label["en"] ?? "") }
+    static func text(_ category: InterestCategory) -> String { L10n.string(categoryMessageKey(category.id), category.label["en"] ?? "") }
+    /// Search words: English synonyms, plus the English label when the UI shows a translation.
+    static func words(_ entry: CatalogInterest) -> [String] {
+        let english = entry.label["en"] ?? ""
+        return (entry.synonyms["en"] ?? []) + (!english.isEmpty && english != text(entry) ? [english] : [])
     }
 
     /// Lowercase, accents removed, whitespace collapsed: how labels, synonyms and tags are compared.
@@ -182,26 +191,26 @@ public enum Interests {
     /// What a chip shows: the curated label, or the person's own tag. Unknown ids show nothing.
     public static func label(_ key: String) -> String {
         if isCustom(key) { return customText(key) }
-        return catalog.byId[key].map { text($0.label) } ?? ""
+        return catalog.byId[key].map { text($0) } ?? ""
     }
 
     public static func categoryLabel(_ id: String) -> String {
-        catalog.categoryById[id].map { text($0.label) } ?? ""
+        catalog.categoryById[id].map { text($0) } ?? ""
     }
 
     /// The picker's category row, in catalog order.
     public static func categories() -> [(id: String, label: String)] {
-        catalog.categories.map { ($0.id, text($0.label)) }
+        catalog.categories.map { ($0.id, text($0)) }
     }
 
     static func compare(_ a: String, _ b: String) -> ComparisonResult {
-        a.compare(b, options: [], range: nil, locale: Locale(identifier: "en"))
+        a.compare(b, options: [], range: nil, locale: L10n.locale)
     }
 
     /// The pickable entries of one category, A–Z.
     public static func categoryInterests(_ category: String) -> [String] {
         catalog.interests.filter { $0.category == category && $0.retired != true }
-            .map { ($0.id, text($0.label)) }
+            .map { ($0.id, text($0)) }
             .enumerated()
             .sorted { lhs, rhs in
                 let order = compare(lhs.element.1, rhs.element.1)
@@ -226,9 +235,9 @@ public enum Interests {
         guard !q.isEmpty else { return [] }
         var scored: [(id: String, score: Int, via: String?, label: String, order: Int)] = []
         for entry in catalog.interests where entry.retired != true {
-            let label = text(entry.label)
+            let label = text(entry)
             var best: (score: Int, via: String?)?
-            let names = [(label, false)] + words(entry.synonyms).map { ($0, true) }
+            let names = [(label, false)] + words(entry).map { ($0, true) }
             for (name, synonym) in names {
                 let folded = fold(name)
                 let score: Int
@@ -252,7 +261,10 @@ public enum Interests {
 
     /// A typed text that is a curated label or synonym (case- and accent-insensitive).
     public static func curatedFor(_ value: String) -> String? {
-        catalog.exact[fold(value)]
+        let folded = fold(value)
+        if let found = catalog.exact[folded] { return found }
+        // A translated label typed in the UI language.
+        return catalog.interests.first { $0.retired != true && fold(text($0)) == folded }?.id
     }
 
     /// Trim and collapse spaces; the shape every client and the server use for a custom tag.
@@ -281,12 +293,12 @@ public enum Interests {
     public static func tagProblem(_ value: String) -> String {
         let tag = normalizeTag(value)
         let scalars = Array(tag.unicodeScalars)
-        if scalars.count < 2 { return "Use at least 2 characters." }
-        if scalars.count > 40 { return "Use at most 40 characters." }
+        if scalars.count < 2 { return L10n.Interests.tagTooShort }
+        if scalars.count > 40 { return L10n.Interests.tagTooLong }
         let valid = isLetterOrNumber(scalars[0]) && scalars.dropFirst().allSatisfy {
             isLetterOrNumber($0) || isMark($0) || tagPunctuation.contains($0)
         }
-        return valid ? "" : "Use letters, numbers, spaces and & ' - + . # / only."
+        return valid ? "" : L10n.Interests.tagInvalidCharacters
     }
 
     // MARK: People
@@ -372,10 +384,10 @@ public enum Interests {
     public static func add(_ list: [OwnInterest], key: String, visibility: InterestVisibility) -> (list: [OwnInterest], problem: String?) {
         if list.contains(where: { matchKey($0.key) == matchKey(key) }) { return (list, nil) }
         if isCustom(key) && list.filter({ isCustom($0.key) }).count >= maxCustomTags {
-            return (list, "You can add up to \(maxCustomTags) of your own tags.")
+            return (list, L10n.Interests.tooManyCustomTags(count: maxCustomTags))
         }
         if !isCustom(key) && list.filter({ !isCustom($0.key) }).count >= maxInterests {
-            return (list, "You can pick up to \(maxInterests) interests.")
+            return (list, L10n.Interests.tooManyInterests(count: maxInterests))
         }
         return (list + [OwnInterest(key: key, visibility: visibility)], nil)
     }
@@ -417,20 +429,31 @@ public enum Interests {
 
     // MARK: The demo check
 
-    private static let demoBlocked: [(NSRegularExpression, String)] = [
-        (#"\b(kill|murder|shoot(ing)? people|beat(ing)? up|gore|beheading)\b"#, "it looks like it promotes violence"),
-        (#"\b(nazi|white power|subhuman|exterminat)"#, "it looks like hate against people for who they are"),
-        (#"\b(child|minor|teen|underage)s?\b.*\b(sex|nude|porn)|\b(sex|nude|porn)\b.*\b(child|minor|teen|underage)s?\b"#, "it may sexualize minors"),
-        (#"\b(porn|xxx|nude pics|fetish)\b"#, "it looks like explicit sexual content"),
-        (#"\b(selling|buy|dealing)\b.*\b(drugs|cocaine|meth|guns)\b"#, "it looks like illegal trade"),
+    private static let demoBlocked: [(NSRegularExpression, Int)] = [
+        (#"\b(kill|murder|shoot(ing)? people|beat(ing)? up|gore|beheading)\b"#, 0),
+        (#"\b(nazi|white power|subhuman|exterminat)"#, 1),
+        (#"\b(child|minor|teen|underage)s?\b.*\b(sex|nude|porn)|\b(sex|nude|porn)\b.*\b(child|minor|teen|underage)s?\b"#, 2),
+        (#"\b(porn|xxx|nude pics|fetish)\b"#, 3),
+        (#"\b(selling|buy|dealing)\b.*\b(drugs|cocaine|meth|guns)\b"#, 4),
     ].map { (try! NSRegularExpression(pattern: $0.0, options: [.caseInsensitive]), $0.1) }
+
+    /// Why the demo check refused a tag (web `DEMO_BLOCKED`, same messages).
+    static func demoReason(_ index: Int) -> String {
+        switch index {
+        case 0: L10n.Interests.tagRejectedViolence
+        case 1: L10n.Interests.tagRejectedHate
+        case 2: L10n.Interests.tagRejectedMinors
+        case 3: L10n.Interests.tagRejectedSexual
+        default: L10n.Interests.tagRejectedTrade
+        }
+    }
 
     /// The fixture demo's stand-in for the server's guidelines check of a custom tag (the live
     /// build asks the server). It rejects a few test phrases so the flow can be tried offline.
     public static func demoTagCheck(_ tag: String) -> (ok: Bool, reason: String?) {
         let range = NSRange(tag.startIndex..., in: tag)
         for (pattern, why) in demoBlocked where pattern.firstMatch(in: tag, range: range) != nil {
-            return (false, "This tag can\u{2019}t be used on SocialHub: \(why).")
+            return (false, demoReason(why))
         }
         return (true, nil)
     }

@@ -58,12 +58,12 @@ push with the browser key and asserts it has exactly these keys and only random 
     **encrypted snapshot** in IndexedDB (chat names and reminder id → chat, AES-GCM with a
     non-extractable key), or generically. With a visible SocialHub page it hands the push to the
     page instead (one reminder, not two). Reminders it showed are not shown again on next open.
-  - **Not a progressive web app**: no manifest, no install prompt, no fetch handler or caching.
-    Desktop Chrome, Edge, Firefox and Safari deliver Web Push to ordinary websites.
+  - The live build can install as a home-screen web app. Its notification worker has no fetch
+    handler or Cache Storage. Supporting browsers can also deliver Web Push to ordinary websites.
   - Permission is asked **only in context**: the first manual reminder, turning reply reminders
     on, or "Allow notifications" in settings. Never on page load.
-  - **iOS/iPadOS Safari** only allows push for home-screen web apps, so there reminders show while
-    SocialHub is open, and settings say so; the Apple app covers iPhone and iPad.
+  - **iOS/iPadOS Safari** only allows push for home-screen web apps. Ordinary Safari tabs show
+    reminders while SocialHub is open. The Apple app also covers iPhone and iPad.
   - Only signed-up accounts subscribe and sync. Guests and the public demo keep reminders in this
     browser and get them while SocialHub is open.
 - **Apple** (`apple/SocialHub/Sources/Features/Chats/ChatReminders.swift`): no push. Every device

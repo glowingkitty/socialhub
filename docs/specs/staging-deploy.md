@@ -198,3 +198,20 @@ Check from outside the host (an E2B sandbox): `turnutils_stunclient <ip>` answer
 `turnutils_uclient -y -u <expiry:name> -w <base64 HMAC-SHA1(secret, user)> -r <rp id> <ip>` relays
 with 0 lost packets over UDP and with `-t` over TCP. APNs VoIP pushes need `SOCIALHUB_APNS_KEY`
 (or `_KEY_FILE`), `SOCIALHUB_APNS_KEY_ID` and `SOCIALHUB_APNS_TEAM_ID`.
+
+## Web app installation and updates
+
+The standard live web build includes the install manifest and a fingerprint for the exact static
+artifact. The existing notification worker handles Web Push and notification clicks. The worker
+has no fetch handler and never writes to Cache Storage. HTML and SPA rewrites, the manifest, the
+worker and the version probe use `Cache-Control: no-store`. Vite's content-hashed assets receive
+immutable HTTP caching. The Vercel release retains the previous bundle's hashed assets for views
+loaded on demand by open tabs.
+
+An online launch or reload fetches current HTML. An open app checks for a new build on launch,
+resume and reconnect and offers to reload when the user is ready. The staging deploy verifies the
+fingerprint and cache headers on the public alias.
+
+```sh
+scripts/e2b.sh --proof-dir .local/pwa-proof web-core tests/real/pwa.spec.ts --project=pwa
+```

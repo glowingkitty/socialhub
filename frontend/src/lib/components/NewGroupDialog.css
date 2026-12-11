@@ -56,7 +56,7 @@ dialog.group-info-dialog::backdrop {
   background: var(--surface-soft);
   border-radius: 1rem;
   padding: 0.6rem 0.7rem;
-  text-align: left;
+  text-align: start;
   border: 2px solid transparent;
 }
 .group-people[data-component] > button.on {
@@ -84,7 +84,7 @@ dialog.group-info-dialog::backdrop {
   white-space: nowrap;
 }
 .group-people[data-component] .tick {
-  margin-left: auto;
+  margin-inline-start: auto;
   width: 1.5rem;
   height: 1.5rem;
   flex-shrink: 0;

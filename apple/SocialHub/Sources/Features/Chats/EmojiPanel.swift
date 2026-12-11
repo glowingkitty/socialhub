@@ -35,6 +35,21 @@ struct EmojiPanel: View {
 
     static let height: CGFloat = 280
 
+    /// A category's name in the UI language (web `emoji.ts` labelKey); emoji names and search
+    /// words stay English for now.
+    static func categoryLabel(_ id: String, fallback: String) -> String {
+        switch id {
+        case "smileys": L10n.Emoji.categorySmileys
+        case "hearts": L10n.Emoji.categoryHearts
+        case "animals": L10n.Emoji.categoryAnimals
+        case "food": L10n.Emoji.categoryFood
+        case "activities": L10n.Emoji.categoryActivities
+        case "travel": L10n.Emoji.categoryTravel
+        case "objects": L10n.Emoji.categoryObjects
+        default: fallback
+        }
+    }
+
     @State private var tab: Tab = .emoji
     @State private var query = ""
     @State private var recent: [String] = []
@@ -46,10 +61,10 @@ struct EmojiPanel: View {
         var list: [EmojiSection] = []
         let recentItems = EmojiLookup.items(for: recent, in: model.fixtures.emojiCategories)
         if !recentItems.isEmpty {
-            list.append(EmojiSection(id: "recent", label: "Recently used", icon: "🕘", items: recentItems))
+            list.append(EmojiSection(id: "recent", label: L10n.Emoji.recentlyUsed, icon: "🕘", items: recentItems))
         }
         for category in model.fixtures.emojiCategories {
-            list.append(EmojiSection(id: category.id, label: category.label, icon: category.icon, items: category.items))
+            list.append(EmojiSection(id: category.id, label: Self.categoryLabel(category.id, fallback: category.label), icon: category.icon, items: category.items))
         }
         return list
     }
@@ -74,7 +89,7 @@ struct EmojiPanel: View {
             if active == nil { active = sections.first?.id }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Emoji and stickers")
+        .accessibilityLabel(L10n.Emoji.a11yPanel)
         .accessibilityIdentifier("emoji-panel")
     }
 
@@ -83,7 +98,7 @@ struct EmojiPanel: View {
     private var emojiBody: some View {
         VStack(spacing: 0) {
             VStack(spacing: 6.4) {
-                TextField("", text: $query, prompt: Text("Search emoji").foregroundStyle(theme.muted))
+                TextField("", text: $query, prompt: Text(L10n.Emoji.search).foregroundStyle(theme.muted))
                     .font(.lexend(16))
                     .foregroundStyle(theme.ink)
                     #if os(iOS)
@@ -94,7 +109,7 @@ struct EmojiPanel: View {
                     .frame(height: 40)
                     .background(Capsule().fill(theme.page))
                     .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
-                    .accessibilityLabel("Search emoji")
+                    .accessibilityLabel(L10n.Emoji.search)
                     .accessibilityIdentifier("emoji-search")
                 if trimmedQuery.isEmpty { categoryBar }
             }
@@ -159,7 +174,7 @@ struct EmojiPanel: View {
         let results = EmojiLookup.search(query, in: model.fixtures.emojiCategories)
         ScrollView {
             if results.isEmpty {
-                Text("No emoji found for “\(trimmedQuery)”")
+                Text(L10n.Emoji.noResults(query: trimmedQuery))
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .multilineTextAlignment(.center)
@@ -172,7 +187,7 @@ struct EmojiPanel: View {
             }
         }
         .scrollIndicators(.hidden)
-        .accessibilityLabel("Emoji search results")
+        .accessibilityLabel(L10n.Emoji.a11ySearchResults)
     }
 
     private func heading(_ text: String) -> some View {
@@ -234,7 +249,7 @@ struct EmojiPanel: View {
         return builtinPack?.stickers.map { .builtin($0) } ?? []
     }
     private var stickerHeading: String {
-        showRecent ? "Recently used" : ownPack?.title ?? builtinPack?.title ?? ""
+        showRecent ? L10n.Emoji.recentlyUsed : ownPack?.title ?? builtinPack.map(StickerCatalog.title) ?? ""
     }
 
     private var stickerBody: some View {
@@ -242,12 +257,12 @@ struct EmojiPanel: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 3.2) {
                     if !recentPicks.isEmpty {
-                        packButton(id: Self.recentTab, label: "Recently used stickers", on: showRecent) {
+                        packButton(id: Self.recentTab, label: L10n.Emoji.a11yRecentStickers, on: showRecent) {
                             Text("🕘").font(.system(size: 20))
                         }
                     }
                     ForEach(builtinPacks) { item in
-                        packButton(id: item.id, label: item.title, on: item.id == builtinPack?.id) {
+                        packButton(id: item.id, label: StickerCatalog.title(item), on: item.id == builtinPack?.id) {
                             WebPhoto(path: item.stickers.first?.src, contentMode: .fit).frame(width: 28, height: 28)
                         }
                     }
@@ -265,7 +280,7 @@ struct EmojiPanel: View {
                             .frame(width: 40, height: 40)
                     }
                     .buttonStyle(.pressableFlat)
-                    .accessibilityLabel("Manage sticker packs")
+                    .accessibilityLabel(L10n.Emoji.a11yManagePacks)
                     .accessibilityIdentifier("sticker-packs-manage")
                 }
                 .padding(.top, 8.8)
@@ -274,7 +289,7 @@ struct EmojiPanel: View {
             }
             .scrollIndicators(.hidden)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Sticker packs")
+            .accessibilityLabel(L10n.Stickers.packsTitle)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -347,14 +362,14 @@ struct EmojiPanel: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel("Send sticker: \(picked.alt)")
+        .accessibilityLabel(L10n.Emoji.a11ySendSticker(alt: picked.alt))
         .accessibilityIdentifier(cellIdentifier(picked, index: index))
     }
 
     private func cellIdentifier(_ picked: PickedSticker, index: Int) -> String {
         switch picked {
         case .builtin(let sticker): "sticker-\(sticker.id.replacingOccurrences(of: "/", with: "-"))"
-        case .own: "own-sticker-\(index)"
+        case .own: "own-sticker-\(index)" // i18n-ignore: identifier
         }
     }
 
@@ -372,8 +387,8 @@ struct EmojiPanel: View {
 
     private var tabs: some View {
         HStack(spacing: 5.6) {
-            tabButton(.emoji, title: "Emoji")
-            tabButton(.stickers, title: "Stickers")
+            tabButton(.emoji, title: L10n.Emoji.tabEmoji)
+            tabButton(.stickers, title: L10n.Emoji.tabStickers)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 5.6)

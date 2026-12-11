@@ -109,10 +109,12 @@ public enum Gatherings {
 
     /// Card line: "Christopher is going" / "Lena was here", or the empty-state line.
     public static func cardLabel(kind: GatheringKind, names: [String], going: Bool) -> String {
-        if let first = names.first { return "\(firstName(first)) \(kind == .event ? "is going" : "was here")" }
+        if let first = names.first {
+            return kind == .event ? L10n.Events.familiarGoingOne(name: firstName(first)) : L10n.Spaces.visitorsOne(name: firstName(first))
+        }
         switch kind {
-        case .event: return going ? "You’re going" : "Be the first to go"
-        case .space: return "Make this your next place"
+        case .event: return going ? L10n.Events.youreGoing : L10n.Events.beFirst
+        case .space: return L10n.Spaces.nextPlace
         }
     }
 
@@ -120,23 +122,24 @@ public enum Gatherings {
     public static func detailLabel(kind: GatheringKind, names: [String], going: Bool) -> String {
         guard let first = names.first else {
             switch kind {
-            case .event: return going ? "You’re going" : "Be the first to go"
-            case .space: return "Make this your next place"
+            case .event: return going ? L10n.Events.youreGoing : L10n.Events.beFirst
+            case .space: return L10n.Spaces.nextPlace
             }
         }
-        var text = firstName(first)
-        if names.count > 1 { text += " and \(names.count - 1) \(names.count == 2 ? "other" : "others")" }
-        switch kind {
-        case .event: text += names.count == 1 ? " is going" : " are going"
-        case .space: text += names.count == 1 ? " was here" : " were here"
+        let name = firstName(first)
+        if names.count == 1 {
+            return kind == .event ? L10n.Events.familiarGoingOne(name: name) : L10n.Spaces.visitorsOne(name: name)
         }
-        return text
+        return kind == .event ? L10n.Events.familiarGoingMore(count: names.count - 1, name: name)
+            : L10n.Spaces.visitorsMore(count: names.count - 1, name: name)
     }
 
     // MARK: New records (the "Add event" / "Add space" dialog)
 
-    /// "Fri, Oct 30" for a calendar day (web Intl short weekday, short month, numeric day).
+    /// "Fri, Oct 30" for a calendar day (web Intl short weekday, short month, numeric day); other
+    /// languages use their own order and names.
     public static func eventDateLabel(_ date: Date) -> String {
+        if L10n.language != "en" { return L10nFormat.date(date, template: "EEEMMMd") }
         return SharedFormatters.string(date, .format("EEE, MMM d"), locale: Locale(identifier: "en_US_POSIX"),
                                        calendar: Calendar(identifier: .gregorian))
     }
@@ -148,7 +151,7 @@ public enum Gatherings {
         return calendar.date(from: parts)!
     }
     public static let defaultNewTime = "18:00–21:00"
-    public static let defaultNewLocation = "xHain Hack & Makespace"
+    public static let defaultNewLocation = "xHain Hack & Makespace" // i18n-ignore: demo fixture place name
 
     /// A copy of `template` (the first event) as your new event: you are going, nobody else yet;
     /// its curated interest tags from the form (at most five).
@@ -163,7 +166,7 @@ public enum Gatherings {
         event.time = time
         event.attendees = []
         event.going = true
-        event.description = "A new invitation to get together. Created in this browser demo."
+        event.description = "A new invitation to get together. Created in this browser demo." // i18n-ignore: demo fixture content (stands for what people write)
         return event
     }
 
@@ -176,7 +179,7 @@ public enum Gatherings {
         space.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         space.address = location
         space.visitors = []
-        space.description = "A new place for people to meet. Created in this browser demo."
+        space.description = "A new place for people to meet. Created in this browser demo." // i18n-ignore: demo fixture content (stands for what people write)
         space.saved = true
         return space
     }

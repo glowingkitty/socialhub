@@ -63,11 +63,24 @@ struct Theme: Equatable {
 
 struct PaletteInfo: Identifiable, Hashable {
     let id: String
-    let name: String
-    let description: String
     let swatch: Color
+    /// Name and description in the UI language (web palettes.ts `nameKey`, `descriptionKey`).
+    var name: String {
+        switch id {
+        case "lagoon": L10n.Settings.paletteLagoon
+        case "orchid": L10n.Settings.paletteOrchid
+        default: L10n.Settings.paletteTerracotta
+        }
+    }
+    var description: String {
+        switch id {
+        case "lagoon": L10n.Settings.paletteLagoonDescription
+        case "orchid": L10n.Settings.paletteOrchidDescription
+        default: L10n.Settings.paletteTerracottaDescription
+        }
+    }
     static let all = DesignTokens.palettes.map {
-        PaletteInfo(id: $0.id, name: $0.name, description: $0.description, swatch: .rgba($0.swatch))
+        PaletteInfo(id: $0.id, swatch: .rgba($0.swatch))
     }
 }
 

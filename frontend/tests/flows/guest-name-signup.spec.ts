@@ -25,12 +25,12 @@ test('signup step 1 keeps the name from the guest phase and numbers the steps fr
   await preview(page, 'ProfilePhotosStep', 'privateFromGuest');
   await listen(page);
   const step = page.locator('.profile-photos-step');
-  await expect(step.getByText('Step 1 of 4 · photo optional')).toBeVisible();
+  await expect(step.getByText('Step 1 of 5 · photo optional')).toBeVisible();
   await expect(step.getByRole('heading', { name: 'Introduce yourself' })).toBeVisible();
   await expect(step.getByRole('textbox', { name: 'Private name' })).toHaveValue('Marco');
   await step.getByRole('button', { name: 'Continue' }).click();
   await expect.poll(() => events(page)).toEqual(['continue']);
   await preview(page, 'ProfilePhotosStep', 'public');
-  await expect(page.getByText('Step 2 of 4 · optional')).toBeVisible();
+  await expect(page.getByText('Step 2 of 5 · optional')).toBeVisible();
   await healthy(page);
 });

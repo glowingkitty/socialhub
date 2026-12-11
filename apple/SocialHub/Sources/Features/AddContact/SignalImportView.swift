@@ -51,52 +51,52 @@ struct SignalImportView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 3) {
                         if let source { Text(source.title).font(.lexend(14)).foregroundStyle(theme.muted) }
-                        Text(saved != nil ? "Import complete" : result != nil ? "Review contacts" :
-                            source.map { "Import from \($0.title)" } ?? "Add your people")
+                        Text(saved != nil ? L10n.AddContact.importComplete : result != nil ? L10n.AddContact.reviewContacts :
+                            source.map { L10n.AddContact.importFrom(source: $0.title) } ?? L10n.AddContact.addYourPeople)
                             .font(.lexend(28, .bold)).accessibilityAddTraits(.isHeader)
                     }
                     Spacer()
-                    action(saved != nil ? "Done" : onboarding ? "Skip for now" : "Close") { clear(); onClose() }
+                    action(saved != nil ? L10n.Common.done : onboarding ? L10n.Interests.skipForNow : L10n.Common.close) { clear(); onClose() }
                         .disabled(saving)
                 }
                 if let source {
                     if let saved {
                         let total = saved.created + saved.updated
-                        Text("\(total) \(total == 1 ? "contact" : "contacts") \(source == .signal && saved.updated == 0 ? "added" : "imported").")
+                        Text(source == .signal && saved.updated == 0 ? L10n.AddContact.importDoneAdded(count: total) : L10n.AddContact.importDoneImported(count: total))
                         if source == .addressBook {
-                            Text("\(saved.created) new · \(saved.updated) updated")
+                            Text(L10n.AddContact.contactsBookSummary(created: saved.created, updated: saved.updated))
                         } else if source == .telegram || saved.updated > 0 {
-                            Text("\(saved.created) new \(saved.created == 1 ? "contact" : "contacts") · Added \(source.title) to \(saved.updated) existing \(saved.updated == 1 ? "contact" : "contacts").")
+                            Text([L10n.AddContact.importNewCount(count: saved.created), L10n.AddContact.importAddedToExisting(count: saved.updated, source: source.title)].joined(separator: " · "))
                         }
                     } else if let result {
                         review(result, source: source)
                     } else if let progress {
-                        Text(source == .addressBook ? "Reading Contacts" : "Reading \(source.title) export")
-                        ProgressView(value: progress).tint(theme.accent).accessibilityLabel("Reading \(source.title) export")
+                        Text(source == .addressBook ? L10n.AddContact.contactsBookProgress : L10n.AddContact.readingExport(source: source.title))
+                        ProgressView(value: progress).tint(theme.accent).accessibilityLabel(L10n.AddContact.readingExport(source: source.title))
                         action("Cancel", perform: clear)
                     } else if source == .addressBook {
-                        Text("Choose people from the contacts this device can access. You’ll review them before importing.")
+                        Text(L10n.AddContact.contactsBookHint)
                             .foregroundStyle(theme.muted)
-                        action("Read contacts", primary: true, perform: startAddressBook)
+                        action(L10n.AddContact.contactsBookRead, primary: true, perform: startAddressBook)
                     } else {
                         introduction(source)
                     }
-                    action("Change source") { clear(); country = ""; self.source = nil }
+                    action(L10n.AddContact.changeSource) { clear(); country = ""; self.source = nil }
                         .disabled(saving)
                 } else {
-                    Text("Choose a source, then pick the people you want to keep in SocialHub.")
+                    Text(L10n.AddContact.importPickSource)
                         .foregroundStyle(theme.muted)
-                    sourceButton(.addressBook, detail: "Choose people from your device’s contact book")
-                    sourceButton(.signal, detail: "Import contacts from a chat history export")
-                    sourceButton(.telegram, detail: "Import a contacts export from Telegram Desktop")
-                    sourceRow(title: "Profile screenshot", detail: "Read a profile from Instagram or TikTok") {
+                    sourceButton(.addressBook, detail: L10n.AddContact.contactsBookDetail)
+                    sourceButton(.signal, detail: L10n.AddContact.importSignalSource)
+                    sourceButton(.telegram, detail: L10n.AddContact.importTelegramSource)
+                    sourceRow(title: L10n.AddContact.importScreenshotTitle, detail: L10n.AddContact.importScreenshotSource) {
                         screenshot = true
                     } icon: {
                         PlatformIconView(.instagram)
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Private to this device").font(.lexend(14, .bold))
-                        Text("Your files and imported details stay here. Imported people appear in People as contacts. A meeting is recorded separately.")
+                        Text(L10n.AddContact.importPrivate).font(.lexend(14, .bold))
+                        Text(L10n.AddContact.importPrivateBody)
                             .font(.lexend(14)).foregroundStyle(theme.muted)
                     }
                     .padding(16)
@@ -160,32 +160,32 @@ struct SignalImportView: View {
 
     private func introduction(_ source: ContactImportSource) -> some View {
         Group {
-            Text("Processed only on this device. Nothing is uploaded.")
+            Text(L10n.AddContact.importLocalOnly)
             if source == .signal {
-                Text("In Signal, open **Settings → Chats → Export chat history** where available. Select **main.jsonl** or its export folder. Selected contacts keep their names, phone numbers and last-contact dates.")
+                RichText(L10n.AddContact.importSignalHowTo)
             } else {
-                Text("On a computer, open **Telegram Desktop → Settings → Advanced → Export Telegram data**. Tick only **Contacts list**, choose **JSON** and select the exported **result.json**.")
-                Text("Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.")
+                RichText(L10n.AddContact.importTelegramHowTo)
+                Text(L10n.AddContact.importTelegramSkipped)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("Calling code for national numbers (optional)")
+                Text(L10n.AddContact.callingCodeLabel)
                 TextField("+49", text: $country)
                     .padding(10)
                     .frame(maxWidth: 128)
                     .background(RoundedRectangle(cornerRadius: 10).fill(theme.surface))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.line))
-                    .accessibilityLabel("Calling code for national numbers (optional)")
+                    .accessibilityLabel(L10n.AddContact.callingCodeLabel)
                     .accessibilityIdentifier("import-country-code")
-                Text("With a calling code, numbers without + or 00 are treated as national.")
+                Text(L10n.AddContact.callingCodeHint)
                     .font(.lexend(13)).foregroundStyle(theme.muted)
             }
             VStack(alignment: .leading, spacing: 8) {
 #if os(macOS)
-                Text("Drop \(source.filename) here")
+                Text(L10n.AddContact.dropFile(file: source.filename))
 #else
-                Text("Select \(source.filename)")
+                Text(L10n.AddContact.selectFile(file: source.filename))
 #endif
-                action(source == .signal ? "Choose file or folder" : "Choose file", primary: true) { picking = true }
+                action(source == .signal ? L10n.AddContact.chooseFileOrFolder : L10n.AddContact.chooseFile, primary: true) { picking = true }
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -196,9 +196,9 @@ struct SignalImportView: View {
                 start(url)
                 return true
             }
-            action("Try with a sample file") {
+            action(L10n.AddContact.trySample) {
                 guard let url = Bundle.main.url(forResource: source.sample, withExtension: source.fileExtension) else {
-                    error = "Could not open the sample export."
+                    error = L10n.AddContact.sampleOpenFailed
                     return
                 }
                 country = ""
@@ -226,20 +226,20 @@ struct SignalImportView: View {
         let conflicts = plans.filter(\.conflict).count
         return Group {
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(count) \(count == 1 ? "contact" : "contacts") found").font(.lexend(16, .bold))
+                Text(L10n.AddContact.importFound(count: count)).font(.lexend(16, .bold))
                 if source == .signal {
-                    Text("\(result.counts.recipients ?? 0) recipient records · \(result.counts.ignoredRecipients ?? 0) ignored")
-                    Text("\(result.counts.missingNameOrPhone ?? 0) missing a name or valid phone · \(result.counts.withoutDirectChat ?? 0) without a direct chat")
-                    if let skipped = result.counts.skippedLines, skipped > 0 { Text("\(skipped) unreadable lines") }
+                    Text(L10n.AddContact.importRecipients(records: L10nFormat.number(result.counts.recipients ?? 0), ignored: L10nFormat.number(result.counts.ignoredRecipients ?? 0)))
+                    Text(L10n.AddContact.importMissingNameOrPhone(missing: L10nFormat.number(result.counts.missingNameOrPhone ?? 0), noChat: L10nFormat.number(result.counts.withoutDirectChat ?? 0)))
+                    if let skipped = result.counts.skippedLines, skipped > 0 { Text(L10n.AddContact.importUnreadableLines(count: L10nFormat.number(skipped))) }
                 } else if source == .telegram {
                     let missing = result.counts.missingName ?? 0
                     let invalid = result.counts.invalidPhone ?? 0
-                    Text("\(count) \(count == 1 ? "person" : "people") with a number · \(result.counts.noPhone ?? 0) ignored without a number · \(invalid) invalid \(invalid == 1 ? "number" : "numbers")")
-                    if missing > 0 { Text("\(missing) missing a name") }
+                    Text(verbatim: [L10n.AddContact.importWithNumber(count: count), L10n.AddContact.importNoNumber(count: String(result.counts.noPhone ?? 0)), L10n.AddContact.importInvalidNumbers(count: invalid)].joined(separator: " · "))
+                    if missing > 0 { Text(L10n.AddContact.importMissingName(count: String(missing))) }
                 }
-                Text("\(newCount) new · \(updateCount) existing to update · \(alreadyAdded) already added")
+                Text(L10n.AddContact.importReview(new: L10nFormat.number(newCount), update: L10nFormat.number(updateCount), added: L10nFormat.number(alreadyAdded)))
                 if conflicts > 0 {
-                    Text("\(conflicts) with more than one possible match. Review those in People before importing.")
+                    Text(L10n.AddContact.importConflicts(count: conflicts))
                 }
             }
             .font(.lexend(13))
@@ -247,12 +247,12 @@ struct SignalImportView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 16).fill(theme.surfaceSoft))
             if !result.contacts.isEmpty {
-                TextField(source == .addressBook ? "Search name, number or email" : "Search name or number", text: $filter)
+                TextField(source == .addressBook ? L10n.AddContact.contactsBookSearch : L10n.AddContact.searchNameOrNumber, text: $filter)
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 10).fill(theme.surface))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.line))
                     .accessibilityIdentifier("signal-search")
-                checkbox(query.isEmpty ? "Select all" : "Select all matches", checked: all, disabled: available.isEmpty) {
+                checkbox(query.isEmpty ? L10n.AddContact.selectAll : L10n.AddContact.selectAllMatches, checked: all, disabled: available.isEmpty) {
                     if all { selected.subtract(available) } else { selected.formUnion(available) }
                 }
                 .accessibilityIdentifier("signal-select-all")
@@ -261,10 +261,10 @@ struct SignalImportView: View {
                         let plan = keys.plan(contact, source: source)
                         let added = plan.alreadyComplete
                         let details = [
-                            source == .signal ? (contact.lastMessageDate.map { "Last message \($0)" } ?? "No messages") : nil,
-                            added ? "Already added" : nil,
-                            plan.conflict ? "Multiple matches · Review in People" : nil,
-                            plan.hasUpdates ? (source == .addressBook ? "Existing contact · Add details" : "Existing contact · Add \(source.title) link") : nil,
+                            source == .signal ? (contact.lastMessageDate.map { L10n.AddContact.lastMessage(date: $0) } ?? L10n.AddContact.noMessages) : nil,
+                            added ? L10n.AddContact.alreadyAdded : nil,
+                            plan.conflict ? L10n.AddContact.importConflict : nil,
+                            plan.hasUpdates ? (source == .addressBook ? L10n.AddContact.contactsBookUpdate : L10n.AddContact.existingAddLink(source: source.title)) : nil,
                         ].compactMap { $0 }.joined(separator: " · ")
                         Button {
                             if selected.contains(contact.id) { selected.remove(contact.id) }
@@ -299,13 +299,13 @@ struct SignalImportView: View {
                         Divider()
                     }
                 }
-                if visible.isEmpty { Text("No contacts match your search.") }
+                if visible.isEmpty { Text(L10n.AddContact.noMatches) }
             }
             HStack {
-                action(source == .addressBook ? "Read contacts again" : "Choose another file", perform: clear)
+                action(source == .addressBook ? L10n.AddContact.contactsBookReadAgain : L10n.AddContact.chooseAnotherFile, perform: clear)
                     .disabled(saving)
                 Spacer(minLength: 4)
-                action("Import selected (\(chosen.count))", primary: true) {
+                action(L10n.AddContact.importSelected(count: L10nFormat.number(chosen.count)), primary: true) {
                     saving = true
                     Task {
                         defer { saving = false }
@@ -314,7 +314,7 @@ struct SignalImportView: View {
                             clear()
                             saved = added
                         } catch {
-                            self.error = "Could not save the selected contacts. Try again."
+                            self.error = L10n.AddContact.importSaveFailed
                         }
                     }
                 }
@@ -344,7 +344,11 @@ struct SignalImportView: View {
             if owner == nil {
                 draft.name = contact.name
                 draft.importSource = source.rawValue
-                draft.notes = contact.lastMessageDate.map { "Last contact on Signal: \($0)" }
+                draft.phone = contact.id
+                draft.notes = contact.lastMessageDate.map { L10n.AddContact.importNote(date: $0) }
+                draft.accounts = accounts(contact.links)
+                index.insert(model.saveContact(draft, id: nil))
+                created += 1
             }
             let links = source == .addressBook ? plan.extraLinks : plan.links
             draft.accounts += accounts(links)
@@ -372,7 +376,7 @@ struct SignalImportView: View {
                     task = nil
                 }
             } catch {
-                let text = (error as? ContactImportError)?.text ?? "Could not read Contacts."
+                let text = (error as? ContactImportError)?.text ?? L10n.AddContact.contactsBookReadFailed
                 await MainActor.run {
                     guard runID == current else { return }
                     progress = nil
@@ -426,7 +430,7 @@ struct SignalImportView: View {
         guard let source else { return }
         clear()
         guard let countryCode else {
-            error = "Enter a country calling code such as +49, or leave it empty."
+            error = L10n.AddContact.importCallingCodeInvalid
             return
         }
         progress = 0
@@ -534,7 +538,7 @@ private struct ImportedContactIndex {
         let digits = String(rest.filter { $0.isASCII && $0.isNumber })
         if explicit { return digits }
         if digits.hasPrefix("00") { return String(digits.dropFirst(2)) }
-        if countryCode != 0, digits.hasPrefix("0") { return "\(countryCode)\(digits.dropFirst())" }
+        if countryCode != 0, digits.hasPrefix("0") { return "\(countryCode)\(digits.dropFirst())" } // i18n-ignore
         return digits
     }
 }

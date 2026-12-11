@@ -149,7 +149,7 @@ struct PostMediaViewer: View {
         .presentationBackground(.clear)
         .interactiveDismissDisabled()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(draft == nil ? "Fullscreen post media" : "Attachment preview")
+        .accessibilityLabel(draft == nil ? L10n.Posts.a11yFullscreenMedia : L10n.Posts.a11yAttachmentPreview)
         .accessibilityIdentifier("media-viewer")
         .onKeyPress(.escape) {
             leave()
@@ -227,10 +227,10 @@ struct PostMediaViewer: View {
         #endif
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("media-stage")
-        .accessibilityValue(zoom > 1 ? "Zoomed in" : "Actual size")
+        .accessibilityValue(zoom > 1 ? L10n.Posts.a11yZoomedIn : L10n.Posts.a11yActualSize)
         .accessibilityAction(named: Text(immersive ? "Show controls" : "Hide controls")) { toggleImmersive() }
         .accessibilityAction(named: Text(scale > 1 ? "Reset zoom" : "Zoom in")) { toggleZoom() }
-        .accessibilityAction(named: Text("Close fullscreen media")) { leave() }
+        .accessibilityAction(named: Text(L10n.Posts.a11yCloseFullscreen)) { leave() }
     }
 
     /// One item of the strip: -1 above, 0 current, 1 below.
@@ -243,9 +243,9 @@ struct PostMediaViewer: View {
     }
 
     private func stripKey(_ item: Post, _ attachment: PostAttachment?, _ draftItem: PreparedPostMedia?) -> String {
-        if let draftItem { return "draft-\(draftItem.id)" }
-        if let attachment { return "attachment-\(attachment.id.uuidString)" }
-        return "post-\(item.id)"
+        if let draftItem { return "draft-\(draftItem.id)" } // i18n-ignore: id
+        if let attachment { return "attachment-\(attachment.id.uuidString)" } // i18n-ignore: id
+        return "post-\(item.id)" // i18n-ignore: id
     }
 
     private func strip(_ item: Post) -> [StripItem] {
@@ -276,7 +276,7 @@ struct PostMediaViewer: View {
                 PostVideoSurface(playerLayer: playback.layer)
                     .opacity(videoShown ? 1 : 0)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(entry.post.imageAlt ?? "Post video")
+                    .accessibilityLabel(entry.post.imageAlt ?? L10n.Posts.altPostVideo)
                     .accessibilityIdentifier("post-video")
                     .accessibilityHidden(!videoShown)
             }
@@ -307,7 +307,7 @@ struct PostMediaViewer: View {
                 LocalPostImage(attachment: local, part: local.isVideo ? .poster : .full, contentMode: .fit)
                     .checkingSensitive(from: item.authorId)
             } else {
-                WebPhoto(path: item.image ?? "media:post/\(item.id)", contentMode: .fit, placeholderKey: "post/\(item.id)",
+                WebPhoto(path: item.image ?? "media:post/\(item.id)", contentMode: .fit, placeholderKey: "post/\(item.id)", // i18n-ignore: id
                          shape: item.mediaLayout == "portrait" ? .portrait : .landscape)
             }
         }
@@ -315,8 +315,8 @@ struct PostMediaViewer: View {
                 if placeholder { PostPlaySymbol(size: 60) }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(draftItem.map { $0.isVideo ? "Video preview" : "Photo preview" }
-                ?? item.imageAlt ?? (local?.isVideo == true || item.video != nil ? "Post video" : "Photo shared with the post"))
+            .accessibilityLabel(draftItem.map { $0.isVideo ? L10n.Posts.a11yVideoPreview : L10n.Posts.a11yPhotoPreview }
+                ?? item.imageAlt ?? (local?.isVideo == true || item.video != nil ? L10n.Posts.altPostVideo : L10n.Posts.altPhoto))
             .accessibilityIdentifier(placeholder ? "demo-video-placeholder" : "post-image")
     }
 
@@ -556,7 +556,7 @@ struct PostMediaViewer: View {
     private func loadVideoIfReady() {
         if let draft {
             // Draft mode: the prepared video from the draft folder; a photo needs no player.
-            let key = draftItem.map { "draft-\($0.id)" } ?? "draft-\(attachmentIndex)"
+            let key = draftItem.map { "draft-\($0.id)" } ?? "draft-\(attachmentIndex)" // i18n-ignore: id
             guard loadedVideo != key else { return }
             loadedVideo = key
             if let item = draftItem, item.isVideo {
@@ -576,7 +576,7 @@ struct PostMediaViewer: View {
             loadedVideo = local.id.uuidString
             playback.load(post.video, localURL: model.postMedia.url(local, .full), muted: muted)
         } else {
-            let key = "post-\(post.id)-\(attachmentIndex)"
+            let key = "post-\(post.id)-\(attachmentIndex)" // i18n-ignore: id
             guard loadedVideo != key else { return }
             loadedVideo = key
             playback.load(post.video, localURL: nil, muted: muted)
@@ -620,7 +620,7 @@ struct PostMediaViewer: View {
             }
             VStack(spacing: 0) {
                 HStack {
-                    circleButton("xmark", label: "Close fullscreen media", identifier: "close-media") { leave() }
+                    circleButton("xmark", label: L10n.Posts.a11yCloseFullscreen, identifier: "close-media") { leave() }
                     Spacer()
                     // "AI generated" for this item only, level with the close button (web `.viewer-ai`).
                     if draft == nil, PostAI.mediaIsAi(item, position: attachmentIndex) { AiLabel().opacity(faded) }
@@ -649,10 +649,10 @@ struct PostMediaViewer: View {
             if (canGoBack || canGoForward || endsHere) && !commentsOpen && !captionOpen {
                 let forward = canGoForward || endsHere
                 ZStack {
-                    chevronButton("chevron.up", label: "Previous media", identifier: "media-previous") { move(-1, size: size) }
+                    chevronButton("chevron.up", label: L10n.Posts.a11yPreviousMedia, identifier: "media-previous") { move(-1, size: size) }
                         .opacity(canGoBack ? 1 : 0).disabled(!canGoBack).accessibilityHidden(!canGoBack)
                         .offset(y: -arrowOffset)
-                    chevronButton("chevron.down", label: "Next media", identifier: "media-next") { move(1, size: size) }
+                    chevronButton("chevron.down", label: L10n.Posts.a11yNextMedia, identifier: "media-next") { move(1, size: size) }
                         .opacity(forward ? 1 : 0).disabled(!forward).accessibilityHidden(!forward)
                         .offset(y: arrowOffset)
                 }
@@ -739,8 +739,8 @@ struct PostMediaViewer: View {
                 actionTile(icon: .comment, count: item.comments.count)
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Show comments")
-            .accessibilityValue("\(item.comments.count) comments")
+            .accessibilityLabel(L10n.Posts.a11yShowComments)
+            .accessibilityValue(L10n.Posts.a11yCommentCount(count: item.comments.count))
             .accessibilityIdentifier("media-comments")
             if model.showsShareAction(item) {
                 Button {
@@ -752,7 +752,7 @@ struct PostMediaViewer: View {
                         .background(theme.surface, in: RoundedRectangle(cornerRadius: 14))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Share")
+                .accessibilityLabel(L10n.Posts.share)
                 .accessibilityIdentifier("media-share")
             }
             if showsPostOptions(item) { PostOptionsButton(post: item) }
@@ -780,7 +780,7 @@ struct PostMediaViewer: View {
                 playbackControls
             }
             if playback.failed {
-                Text("This video could not be played.").font(.lexend(13))
+                Text(L10n.Posts.videoError).font(.lexend(13))
             }
             if let draft {
                 draftRow(draft)
@@ -796,7 +796,7 @@ struct PostMediaViewer: View {
                                  .compactMap { $0 }.joined(separator: " · ")).font(.lexend(12))
                         }
                         Spacer(minLength: 0)
-                        Button("Download document") {
+                        Button(L10n.Posts.downloadDocument) {
                             let position = attachmentIndex
                             Task { await model.downloadPostDocument(item, position: position, document: document) }
                         }
@@ -848,7 +848,7 @@ struct PostMediaViewer: View {
                 Button {
                     playback.toggleSubtitles()
                 } label: {
-                    Text(playback.preparingSubtitles ? "Transcribing audio…" : playback.subtitlesShown ? "Hide subtitles" : "Show subtitles")
+                    Text(playback.preparingSubtitles ? L10n.Posts.transcribingAudio : playback.subtitlesShown ? L10n.Posts.hideSubtitles : L10n.Posts.showSubtitles)
                         .font(.lexend(13, .semibold)).foregroundStyle(theme.ink)
                         .padding(.horizontal, 13).frame(minHeight: 42)
                         .background(theme.surface, in: Capsule())
@@ -906,8 +906,8 @@ struct PostMediaViewer: View {
         .frame(minWidth: 44)
         .frame(height: 44)
         .accessibilityElement()
-        .accessibilityLabel("Seek video")
-        .accessibilityValue("\(timestamp(scrubTime ?? playback.time)) of \(timestamp(playback.duration))")
+        .accessibilityLabel(L10n.Posts.a11ySeekVideo)
+        .accessibilityValue(L10n.Posts.videoTimeOf(time: timestamp(scrubTime ?? playback.time), duration: timestamp(playback.duration)))
         .accessibilityIdentifier("media-scrub")
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -969,7 +969,7 @@ struct PostMediaViewer: View {
         let busy = item.map { draft.busy.contains($0.id) } ?? false
         return HStack(spacing: 12) {
             if busy {
-                Text("Applying your edits…")
+                Text(L10n.Posts.applyingEdits)
                     .font(.lexend(14))
                     .accessibilityIdentifier("media-draft-status")
             }
@@ -978,7 +978,7 @@ struct PostMediaViewer: View {
                 Button { onEdit(item.id) } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "pencil").font(.system(size: 15, weight: .semibold))
-                        Text("Edit")
+                        Text(L10n.Posts.edit)
                     }
                     .font(.lexend(14, .bold))
                     .padding(.horizontal, 16)
@@ -987,7 +987,7 @@ struct PostMediaViewer: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(busy)
-                .accessibilityLabel("Edit")
+                .accessibilityLabel(L10n.Posts.edit)
                 .accessibilityIdentifier("media-edit")
             }
         }
@@ -1030,11 +1030,11 @@ struct PostMediaViewer: View {
             .buttonStyle(.pressableFlat)
             .accessibilityLabel([name, time, ownAudience?.postLabel].compactMap { $0 }.joined(separator: ", "))
             .accessibilityIdentifier("media-author")
-            .accessibilityHint("Opens the author's profile")
+            .accessibilityHint(L10n.Posts.a11yOpensProfile)
             Spacer(minLength: 0)
             if onPost != nil {
                 Button { leave(postId: item.id) } label: {
-                    Text("View post")
+                    Text(L10n.Posts.viewPost)
                         .font(.lexend(13, .bold))
                         .padding(.horizontal, 12)
                         .frame(minHeight: 44)

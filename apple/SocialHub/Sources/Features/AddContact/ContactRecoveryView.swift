@@ -13,23 +13,23 @@ struct ContactRecoveryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Contact data recovery").font(.lexend(21, .bold)).accessibilityAddTraits(.isHeader)
+                    Text(L10n.AddContact.recoveryTitle).font(.lexend(21, .bold)).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    action("Close", perform: close)
+                    action(L10n.Common.close, perform: close)
                 }
-                Text("Repair your local contacts or remove contacts imported from Signal or Telegram.")
+                Text(L10n.AddContact.recoveryBody)
                 if confirm {
-                    Text("Remove imported contacts from this device? Your other contacts are kept.")
+                    Text(L10n.AddContact.recoveryConfirm)
                     HStack {
-                        action("Cancel") { confirm = false }
+                        action(L10n.Common.cancel) { confirm = false }
                         Spacer()
-                        action("Remove imported contacts", primary: true) { recover(reset: true) }
+                        action(L10n.AddContact.recoveryRemoveImported, primary: true) { recover(reset: true) }
                     }
                 } else {
                     HStack {
-                        action("Repair data", primary: true) { recover(reset: false) }
+                        action(L10n.AddContact.recoveryRepair, primary: true) { recover(reset: false) }
                         Spacer()
-                        action("Reset imported contacts") { status = ""; confirm = true }
+                        action(L10n.AddContact.recoveryReset) { status = ""; confirm = true }
                     }
                 }
                 if !status.isEmpty { Text(status) }
@@ -57,7 +57,7 @@ struct ContactRecoveryView: View {
             }
         }
         confirm = false
-        status = reset ? "Imported contacts reset." : "Local contacts checked and repaired."
+        status = reset ? L10n.AddContact.recoveryResetDone : L10n.AddContact.recoveryRepairDone
     }
 
     private func action(_ title: String, primary: Bool = false, perform: @escaping () -> Void) -> some View {

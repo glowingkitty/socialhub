@@ -1,13 +1,4 @@
-/**
- * Face tracking for profile verification in the browser: YuNet (OpenCV Zoo, MIT, 227 KB) run by
- * the `socialhub-face` WASM module in a worker, loaded only when a verification starts. The
- * module and the model come from SocialHub's own origin (`/models/face/`, pinned by SHA-256);
- * nothing is sent anywhere.
- *
- * The tracker reduces each frame to what the liveness check needs: how many faces, five
- * landmarks and the brightness of the face area. Frames are scaled to at most 320 px, handed to
- * the worker and not kept.
- */
+/** YuNet (OpenCV Zoo, MIT) runs locally on screenshots from Signal import. */
 import type { FivePoints } from "./pose";
 
 export const DETECTOR_MODEL = "face_detection_yunet_2023mar.onnx";

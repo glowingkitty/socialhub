@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import "./HomeCitiesInput.css";
 import { searchCities, type CityOption } from "#lib/places";
@@ -51,11 +52,11 @@ export default function HomeCitiesInput({ value, onChange }: Props) {
   return (
     <div className="home-cities">
       {value.length ? (
-        <ul className="home-cities-chips" aria-label="Home cities">
+        <ul className="home-cities-chips" aria-label={t("people.homeCities")}>
           {value.map((city) => (
             <li key={city}>
               <span>{city}</span>
-              <button type="button" aria-label={`Remove ${city}`} onClick={() => onChange(value.filter((item) => item !== city))}>
+              <button type="button" aria-label={t("people.removeCity", { city })} onClick={() => onChange(value.filter((item) => item !== city))}>
                 ×
               </button>
             </li>
@@ -63,9 +64,9 @@ export default function HomeCitiesInput({ value, onChange }: Props) {
         </ul>
       ) : null}
       <label>
-        <span className="sr-only">{value.length ? "Add another home city" : "Home cities"}</span>
+        <span className="sr-only">{value.length ? t("people.addAnotherHomeCity") : t("people.homeCities")}</span>
         <input
-          placeholder={value.length ? "Add another home city" : "Home cities"}
+          placeholder={value.length ? t("people.addAnotherHomeCity") : t("people.homeCities")}
           value={query}
           autoComplete="off"
           enterKeyHint="done"
@@ -74,7 +75,7 @@ export default function HomeCitiesInput({ value, onChange }: Props) {
         />
       </label>
       {suggestions.length ? (
-        <ul className="home-cities-suggestions" aria-label="City suggestions">
+        <ul className="home-cities-suggestions" aria-label={t("people.citySuggestions")}>
           {suggestions.map((city) => (
             <li key={city.label}>
               <button type="button" onClick={() => add(city)}>

@@ -96,14 +96,16 @@ extension LiveSession {
     /// Send a first message (checked here like the core does). Sending again returns the same
     /// request. Returns its id.
     @discardableResult
-    public func sendMessageRequest(to recipient: String, text: String) async throws -> String {
+    public func sendMessageRequest(to recipient: String, text: String, pictureReply: PictureReply? = nil) async throws -> String {
         let checked: String
         switch MessageRequestText.checked(text) {
         case .success(let value): checked = value
         case .failure(let problem): throw CoreError(problem.rawValue)
         }
-        let result = try await call("message_request_send", ["recipient_id": .string(PublicDirectory.accountId(recipient)),
-                                                             "text": .string(checked)])
+        var args: [String: JSONValue] = ["recipient_id": .string(PublicDirectory.accountId(recipient)), "text": .string(checked)]
+        // A reply to a profile picture carries its reference (docs/specs/profile-picture-history.md).
+        if let pictureReply { args["picture_reply"] = pictureReply.wire }
+        let result = try await call("message_request_send", .object(args))
         try? await refreshMessageRequests()
         return result["id"].string ?? ""
     }

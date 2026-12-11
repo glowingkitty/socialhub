@@ -1,0 +1,23 @@
+.photo-confirmation {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem auto;
+  text-align: center;
+}
+
+.photo-confirmation p {
+  margin: 0;
+}
+
+.photo-confirmation-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.photo-confirmation-local {
+  font-size: 0.85em;
+  opacity: 0.8;
+}

@@ -27,7 +27,8 @@ for (const section of ['events', 'spaces'] as const) {
     await page.goto(`/#${section}`);
     const map = page.getByRole('region', { name: MAPS[section] }).first();
     await expect(map).toBeVisible();
-    const noun = section[0].toUpperCase() + section.slice(1);
+    // Group kickers use the section's label: Spaces are Communities (list-groups.ts NOUN).
+    const noun = section === 'spaces' ? 'Communities' : 'Events';
     // The map sits above the first group.
     const mapBox = (await map.boundingBox())!;
     const first = (await page.locator('.section-list .group-heading').first().boundingBox())!;

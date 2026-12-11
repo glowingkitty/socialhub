@@ -10,7 +10,8 @@ import { demoRejected, rejectDemoRequest, restoreDemoRequest } from "../demo-req
 import { shortPostLink } from "../post-share-route";
 import { demoShareToken } from "../shared-post";
 import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoReportReceipt, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
-import type { Backend, VerificationStatus } from "./types";
+import { t } from "#lib/i18n";
+import type { Backend } from "./types";
 import { testProfileBackgrounds, testProfileImages, testProfileMediaEnabled } from "./test-profile-media";
 import type { Comment } from "../types";
 
@@ -26,22 +27,10 @@ function hideTarget(id: string, parent?: string) {
   saveDemo();
 }
 
-/** Demo profile verification: the liveness check runs for real, the result stays in this browser. */
-const DEMO_VERIFICATION = "socialhub.demoVerification";
-const YEAR_MS = 365 * 24 * 3600 * 1000;
-function demoStatus(): VerificationStatus {
-  try {
-    const v = JSON.parse(localStorage.getItem(DEMO_VERIFICATION) ?? "null") as { verifiedAt: number } | null;
-    if (!v) return { state: "none" };
-    const expiresAt = v.verifiedAt + YEAR_MS;
-    return expiresAt > Date.now() ? { state: "verified", verifiedAt: v.verifiedAt, expiresAt } : { state: "expired", expiresAt };
-  } catch {
-    return { state: "none" };
-  }
-}
 import { fixtureEvents, fixtureProjects } from "../gatherings";
 import { demoAppLockPin, demoSecurity } from "../demo-security";
 import { demoHistory } from "../demo-history";
+import { fixtureProfilePictures } from "../profile-pictures";
 
 /** The demo's invite link version and email setting (this page only). */
 const demoInvite = { version: 1, email: true };
@@ -52,6 +41,8 @@ export const fixtureBackend: Backend = {
   appLockPin: demoAppLockPin,
   // Test builds only: specs may stand in for the real profile picture and background uploads.
   get profileImages() { return testProfileMediaEnabled() ? testProfileImages : undefined; },
+  // Likes and past pictures in this browser (generated pictures for demo people).
+  get profilePictures() { return fixtureProfilePictures; },
   get profileBackgrounds() { return testProfileMediaEnabled() ? testProfileBackgrounds : undefined; },
   savedWhere: "in this browser",
   deletedWhere: "from this browser",
@@ -59,7 +50,7 @@ export const fixtureBackend: Backend = {
   async removalRequest() {
     await checking();
     const id = crypto.randomUUID();
-    return { id, status: "received", message: `Thanks. We received your request. Reference: ${id}. A person will review it and answer you by email.` };
+    return { id, status: "received", message: t("privacy.removalReceived", { id }) };
   },
   // Demo profile link on a reserved example domain (docs/specs/profile-links.md).
   profileLinks: {
@@ -70,7 +61,7 @@ export const fixtureBackend: Backend = {
       return profileLinkUrl({ id: "~me", code, fingerprint: "" }, "https://socialhub.example");
     },
     async chat() {
-      throw new Error("Profile links open in the live app.");
+      throw new Error(t("errors.profileLinksLiveOnly"));
     },
     async met() {
     },
@@ -124,20 +115,6 @@ export const fixtureBackend: Backend = {
       saveDemo();
     },
   },
-  verification: {
-    mode: "demo",
-    blocker: () => null,
-    async status() { return demoStatus(); },
-    // The demo has no private photo of you: there is nothing to compare the live face with.
-    async privatePhoto() { return null; },
-    async submit() {
-      try { localStorage.setItem(DEMO_VERIFICATION, JSON.stringify({ verifiedAt: Date.now() })); } catch { /* private mode */ }
-      return demoStatus();
-    },
-    async remove() {
-      try { localStorage.removeItem(DEMO_VERIFICATION); } catch { /* private mode */ }
-    },
-  },
   events: fixtureEvents,
   projects: fixtureProjects,
   posts: {
@@ -175,6 +152,7 @@ export const fixtureBackend: Backend = {
     async hide() {},
     async moderation() { return demoStanding(); },
     async noticesSeen(ids) { demoNoticesSeen(ids); },
+    async editHistory(post) { return post.previousVersions ?? []; },
     async edit(post, changes) {
       const text = changes.text ?? post.text;
       if (post.audience === "public") {
@@ -189,6 +167,12 @@ export const fixtureBackend: Backend = {
             moderation: { outcome: "block", category: check.category, reason: check.reason, statement: why, flagged: { text: true, media: [] }, attempt: { strike } } };
         }
       }
+      post.previousVersions = [{
+        revision: post.revision ?? 0,
+        createdAt: post.editedAt ?? post.createdAt ?? new Date().toISOString(),
+        text: post.text,
+        place: post.location?.label,
+      }, ...(post.previousVersions ?? [])];
       post.text = text;
       if (changes.location !== undefined) {
         if (changes.location) post.location = changes.location;

@@ -9,10 +9,12 @@ import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import { useStore } from "#lib/store";
+import { t, useLanguage } from "#lib/i18n";
 import "./MessageRequestSettings.css";
 
 export default function ProfileLinkSettings() {
   useStore();
+  useLanguage();
   const links = backend().profileLinks;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -22,9 +24,9 @@ export default function ProfileLinkSettings() {
     setStatus("");
     try {
       await navigator.clipboard.writeText(await links!.own());
-      setStatus("Profile link copied.");
+      setStatus(t("profile.linkCopied"));
     } catch (error) {
-      setStatus(friendlyError(error, "Couldn’t copy your profile link. Try again."));
+      setStatus(friendlyError(error, t("profile.profileLinkCopyFailed")));
     }
   }
   async function reset() {
@@ -33,32 +35,31 @@ export default function ProfileLinkSettings() {
     try {
       await links!.own(true);
       setConfirming(false);
-      setStatus("Profile link reset. Links you shared before no longer work.");
+      setStatus(t("profile.resetDone"));
     } catch (error) {
       setConfirming(false);
-      setStatus(friendlyError(error, "Couldn’t reset your profile link. Try again."));
+      setStatus(friendlyError(error, t("profile.resetFailed")));
     } finally {
       setBusy(false);
     }
   }
   return (
     <div className="message-request-settings" role="group" aria-labelledby="profile-link-settings-title" data-component="ProfileLinkSettings">
-      <h3 id="profile-link-settings-title">Your profile link</h3>
+      <h3 id="profile-link-settings-title">{t("profile.linkSettingsTitle")}</h3>
       <p className="note">
-        Anyone you send it to can open your public profile and message you, also without an account.
-        It doesn’t expire. Reset it if it reached people it shouldn’t have.
+        {t("profile.linkSettingsNote")}
       </p>
       <div className="profile-link-actions">
-        <button type="button" className="button outline" onClick={() => void copy()}>Copy link</button>
-        <button type="button" className="button outline" onClick={() => setConfirming(true)}>Reset link</button>
+        <button type="button" className="button outline" onClick={() => void copy()}>{t("profile.copyLink")}</button>
+        <button type="button" className="button outline" onClick={() => setConfirming(true)}>{t("profile.resetLink")}</button>
       </div>
       <p className="status" role="status">{status}</p>
       {confirming ? (
         <Modal aria-labelledby="profile-link-reset-title" onClose={() => setConfirming(false)} className="modal profile-link-reset-sheet" data-component="ProfileLinkSettings">
-          <h2 id="profile-link-reset-title">Reset your profile link?</h2>
-          <p>Links you shared before stop working right away. Chats that already started stay; block someone to stop them.</p>
-          <button type="button" className="button primary" disabled={busy} onClick={() => void reset()}>{busy ? "Resetting…" : "Reset link"}</button>
-          <button type="button" className="button outline" onClick={() => setConfirming(false)}>Cancel</button>
+          <h2 id="profile-link-reset-title">{t("profile.resetTitle")}</h2>
+          <p>{t("profile.resetBody")}</p>
+          <button type="button" className="button primary" disabled={busy} onClick={() => void reset()}>{busy ? t("profile.resetting") : t("profile.resetLink")}</button>
+          <button type="button" className="button outline" onClick={() => setConfirming(false)}>{t("common.cancel")}</button>
         </Modal>
       ) : null}
     </div>

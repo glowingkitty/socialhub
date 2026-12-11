@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { siInstagram } from "simple-icons";
 import { createImportWorker } from "#lib/signal-import/worker";
 import telegramSample from "#lib/signal-import/telegram-sample.json?raw";
@@ -8,6 +8,31 @@ import { initials } from "#lib/contact-cards";
 import PlatformIcon from "./PlatformIcon";
 import ProfileScreenshotImport from "./ProfileScreenshotImport";
 import "./SignalImport.css";
+import { t, tRich, type PlainMessageKey } from "#lib/i18n";
+
+/** Known English error texts of the offline importer (Rust core, worker) → their messages. */
+const IMPORT_ERRORS: Record<string, PlainMessageKey> = {
+  "Could not read the contact export.": "addContact.importReadFailed", // i18n-ignore
+  "Export exceeds 512 MiB.": "addContact.importTooLarge", // i18n-ignore
+  "No Telegram contacts list found. In Telegram Desktop, select Contacts list and export as JSON.": "addContact.importNoTelegramList", // i18n-ignore
+  "This is a Signal export. Choose Signal to import main.jsonl.": "addContact.importIsSignal", // i18n-ignore
+  "This is an HTML export. In Telegram Desktop, export again with Contacts list selected and choose JSON, then select result.json.": "addContact.importIsHtml", // i18n-ignore
+  "Telegram export exceeds 512 MiB.": "addContact.importTelegramTooLarge", // i18n-ignore
+  "Telegram export contains too many contacts.": "addContact.importTelegramTooMany", // i18n-ignore
+  "Could not read the Telegram export.": "addContact.importTelegramReadFailed", // i18n-ignore
+  "Signal export exceeds 512 MiB.": "addContact.importSignalTooLarge", // i18n-ignore
+  "Could not read the Signal export.": "addContact.importSignalReadFailed", // i18n-ignore
+  "Could not read contacts.list. Choose result.json exported with Contacts list selected.": "addContact.importContactsListFailed", // i18n-ignore
+  "This is a Telegram export. Choose Telegram to import result.json.": "addContact.importIsTelegram", // i18n-ignore
+  "Signal export contains too many recipients or chats.": "addContact.importSignalTooMany", // i18n-ignore
+  "Choose a Signal export containing recipient or chat records.": "addContact.importSignalNoRecords", // i18n-ignore
+};
+/** The importer's error in the UI language (unknown texts as they came). */
+export function importErrorText(text: string): string {
+  const key = IMPORT_ERRORS[text];
+  return key ? t(key) : text;
+}
+const bold = { b: (chunks: ReactNode[]) => <strong>{chunks}</strong> };
 
 export interface SignalImportProps {
   onClose: () => void;
@@ -78,11 +103,11 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
   function start(chosenFile: File | undefined, bundled = false) {
     reset();
     if (!chosenFile || !source) {
-      setError(signal ? "Choose main.jsonl or an export folder containing it." : "Choose result.json.");
+      setError(signal ? t("addContact.importChooseSignalFile") : t("addContact.importChooseTelegramFile"));
       return;
     }
     if (!bundled && !validCode) {
-      setError("Enter a country calling code such as +49, or leave it empty.");
+      setError(t("addContact.importCallingCodeInvalid"));
       return;
     }
     setProgress(0);
@@ -91,7 +116,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
       current = createImportWorker();
     } catch {
       setProgress(undefined);
-      setError("Could not start the offline importer.");
+      setError(t("addContact.importStartFailed"));
       return;
     }
     worker.current = current;
@@ -103,14 +128,14 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
       }
       stop();
       setProgress(undefined);
-      if (data.type === "error") setError(data.text);
+      if (data.type === "error") setError(importErrorText(data.text));
       else setResult(data.result);
     };
     current.onerror = () => {
       if (worker.current !== current) return;
       stop();
       setProgress(undefined);
-      setError("Could not start the offline importer.");
+      setError(t("addContact.importStartFailed"));
     };
     if (bundled) setCountry("");
     current.postMessage({ file: chosenFile, source, countryCode: bundled ? 0 : countryCode });
@@ -138,7 +163,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
       reset();
       setSaved(added);
     } catch {
-      if (alive.current) setError("Could not save the selected contacts. Try again.");
+      if (alive.current) setError(t("addContact.importSaveFailed"));
     } finally {
       if (alive.current) setSaving(false);
     }
@@ -150,87 +175,87 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
       <header>
         <div>
           {source && <p className="contact-import-source-name">{sourceName}</p>}
-          <h1 id="signal-import-title" tabIndex={-1} ref={title}>{saved ? "Import complete" : result ? "Review contacts" : source ? `Import from ${sourceName}` : "Add your people"}</h1>
+          <h1 id="signal-import-title" tabIndex={-1} ref={title}>{saved ? t("addContact.importComplete") : result ? t("addContact.reviewContacts") : source ? t("addContact.importFrom", { source: sourceName }) : t("addContact.addYourPeople")}</h1>
         </div>
-        <button type="button" disabled={saving} onClick={() => { reset(); onClose(); }}>{saved ? "Done" : onboarding ? "Skip for now" : "Close"}</button>
+        <button type="button" disabled={saving} onClick={() => { reset(); onClose(); }}>{saved ? t("common.done") : onboarding ? t("interests.skipForNow") : t("common.close")}</button>
       </header>
       {!source ? (
         <>
-          <p className="contact-import-lead">Choose a source, then pick the people you want to keep in SocialHub.</p>
+          <p className="contact-import-lead">{t("addContact.importPickSource")}</p>
           <div className="signal-sources">
-            <button type="button" aria-label="Signal" onClick={() => setSource("signal")}>
+            <button type="button" aria-label="Signal" onClick={() => setSource("signal")}>{/* i18n-ignore: brand name */}
               <PlatformIcon platform="signal" />
-              <span><strong>Signal</strong><small>Import contacts from a chat history export</small></span>
+              <span><strong>Signal</strong><small>{t("addContact.importSignalSource")}</small></span>{/* i18n-ignore: brand name */}
               <span className="contact-import-chevron" aria-hidden="true">›</span>
             </button>
-            <button type="button" aria-label="Telegram" onClick={() => setSource("telegram")}>
+            <button type="button" aria-label="Telegram" onClick={() => setSource("telegram")}>{/* i18n-ignore: brand name */}
               <PlatformIcon platform="telegram" />
-              <span><strong>Telegram</strong><small>Import a contacts export from Telegram Desktop</small></span>
+              <span><strong>Telegram</strong><small>{t("addContact.importTelegramSource")}</small></span>{/* i18n-ignore: brand name */}
               <span className="contact-import-chevron" aria-hidden="true">›</span>
             </button>
-            <button type="button" aria-label="Profile screenshot" onClick={() => setScreenshot(true)}>
+            <button type="button" aria-label={t("addContact.importScreenshotTitle")} onClick={() => setScreenshot(true)}>
               <span className="platform-icon" aria-hidden="true">
                 <svg viewBox="0 0 46 46" width={46} height={46}>
                   <circle cx="23" cy="23" r="23" fill="#D9D9D9" />
                   <path transform="translate(11 11)" d={siInstagram.path} fill="#161616" />
                 </svg>
               </span>
-              <span><strong>Profile screenshot</strong><small>Read a profile from Instagram or TikTok</small></span>
+              <span><strong>{t("addContact.importScreenshotTitle")}</strong><small>{t("addContact.importScreenshotSource")}</small></span>
               <span className="contact-import-chevron" aria-hidden="true">›</span>
             </button>
           </div>
           <aside className="contact-import-privacy">
-            <strong>Private to this device</strong>
-            <p>Your files and imported details stay here. Imported people appear in People as contacts. A meeting is recorded separately.</p>
+            <strong>{t("addContact.importPrivate")}</strong>
+            <p>{t("addContact.importPrivateBody")}</p>
           </aside>
         </>
       ) : saved !== undefined ? (
         <>
-          <p className="contact-import-success" role="status">{saved.created + saved.updated} {saved.created + saved.updated === 1 ? "contact" : "contacts"} {signal && !saved.updated ? "added" : "imported"}.</p>
+          <p className="contact-import-success" role="status">{t(signal && !saved.updated ? "addContact.importDoneAdded" : "addContact.importDoneImported", { count: saved.created + saved.updated })}</p>
           {(!signal || saved.updated > 0) && (
-            <p>{saved.created} new {saved.created === 1 ? "contact" : "contacts"} · Added {sourceName} to {saved.updated} existing {saved.updated === 1 ? "contact" : "contacts"}.</p>
+            <p>{t("addContact.importNewCount", { count: saved.created })} · {t("addContact.importAddedToExisting", { count: saved.updated, source: sourceName })}</p>
           )}
         </>
       ) : result ? (
         <>
-          <div className="signal-summary" aria-label="Import summary">
-            <strong>{result.counts.contacts} {result.counts.contacts === 1 ? "contact" : "contacts"} found</strong>
+          <div className="signal-summary" aria-label={t("addContact.a11yImportSummary")}>
+            <strong>{t("addContact.importFound", { count: result.counts.contacts })}</strong>
             {"noPhone" in result.counts ? (
               <>
-                <p>{result.counts.contacts} {result.counts.contacts === 1 ? "person" : "people"} with a number · {result.counts.noPhone} ignored without a number · {result.counts.invalidPhone} invalid {result.counts.invalidPhone === 1 ? "number" : "numbers"}</p>
-                {result.counts.missingName > 0 && <p>{result.counts.missingName} missing a name</p>}
+                <p>{t("addContact.importWithNumber", { count: result.counts.contacts })} · {t("addContact.importNoNumber", { count: result.counts.noPhone })} · {t("addContact.importInvalidNumbers", { count: result.counts.invalidPhone })}</p>
+                {result.counts.missingName > 0 && <p>{t("addContact.importMissingName", { count: result.counts.missingName })}</p>}
               </>
             ) : (
               <>
-                <p>{result.counts.recipients} recipient records · {result.counts.ignoredRecipients} ignored</p>
-                <p>{result.counts.missingNameOrPhone} missing a name or valid phone · {result.counts.withoutDirectChat} without a direct chat</p>
-                {result.counts.skippedLines > 0 && <p>{result.counts.skippedLines} unreadable lines</p>}
+                <p>{t("addContact.importRecipients", { records: result.counts.recipients, ignored: result.counts.ignoredRecipients })}</p>
+                <p>{t("addContact.importMissingNameOrPhone", { missing: result.counts.missingNameOrPhone, noChat: result.counts.withoutDirectChat })}</p>
+                {result.counts.skippedLines > 0 && <p>{t("addContact.importUnreadableLines", { count: result.counts.skippedLines })}</p>}
               </>
             )}
-            <p>{review.new} new · {review["add-link"]} existing to update · {review["already-added"]} already added</p>
-            {review.conflict > 0 && <p>{review.conflict} with more than one possible match. Review those in People before importing.</p>}
+            <p>{t("addContact.importReview", { new: review.new, update: review["add-link"], added: review["already-added"] })}</p>
+            {review.conflict > 0 && <p>{t("addContact.importConflicts", { count: review.conflict })}</p>}
           </div>
           {result.contacts.length > 0 && (
             <>
-              <input type="search" aria-label="Search imported contacts" placeholder="Search name or number" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
+              <input type="search" aria-label={t("addContact.a11ySearchImported")} placeholder={t("addContact.searchNameOrNumber")} value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
               <label className="signal-select-all">
                 <input type="checkbox" checked={all} disabled={!selectable.length || saving} onChange={() => {
                   const next = new Set(selected);
                   for (const contact of selectable) all ? next.delete(contact) : next.add(contact);
                   setSelected(next);
                 }} />
-                Select all{query ? " matches" : ""}
+                {query ? t("addContact.selectAllMatches") : t("addContact.selectAll")}
               </label>
-              <ul className="signal-results" aria-label={`${sourceName} contacts`}>
+              <ul className="signal-results" aria-label={t("addContact.a11ySourceContacts", { source: sourceName })}>
                 {visible.map((contact) => {
                   const status = matchContact(contact);
                   const added = status === "already-added";
                   const date = "lastContact" in contact ? signalDate(contact.lastContact) : "";
                   const details = [
-                    signal && (date ? `Last message ${date}` : "No messages"),
-                    added && "Already added",
-                    status === "conflict" && "Multiple matches · Review in People",
-                    status === "add-link" && `Existing contact · Add ${sourceName} link`,
+                    signal && (date ? t("addContact.lastMessage", { date }) : t("addContact.noMessages")),
+                    added && t("addContact.alreadyAdded"),
+                    status === "conflict" && t("addContact.importConflict"),
+                    status === "add-link" && t("addContact.existingAddLink", { source: sourceName }),
                   ].filter(Boolean).join(" · ");
                   return (
                     <li key={contact.phones[0]}>
@@ -250,36 +275,36 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
                   );
                 })}
               </ul>
-              {visible.length === 0 && <p>No contacts match your search.</p>}
+              {visible.length === 0 && <p>{t("addContact.noMatches")}</p>}
             </>
           )}
           <footer>
-            <button type="button" disabled={saving} onClick={reset}>Choose another file</button>
+            <button type="button" disabled={saving} onClick={reset}>{t("addContact.chooseAnotherFile")}</button>
             <button type="button" className="signal-primary" disabled={!canSave.length || saving} onClick={() => void save()}>
-              Import selected ({canSave.length})
+              {t("addContact.importSelected", { count: canSave.length })}
             </button>
           </footer>
         </>
       ) : progress !== undefined ? (
         <div className="signal-progress">
-          <label>Reading {sourceName} export <progress value={progress} max={1} /></label>
-          <button type="button" onClick={reset}>Cancel</button>
+          <label>{t("addContact.readingExport", { source: sourceName })} <progress value={progress} max={1} /></label>
+          <button type="button" onClick={reset}>{t("common.cancel")}</button>
         </div>
       ) : (
         <>
-          <p className="contact-import-lead">Processed only on this device. Nothing is uploaded.</p>
+          <p className="contact-import-lead">{t("addContact.importLocalOnly")}</p>
           {signal ? (
-            <p>In Signal, open <strong>Settings → Chats → Export chat history</strong> where available. Select <strong>main.jsonl</strong> or its export folder. Selected contacts keep their names, phone numbers and last-contact dates.</p>
+            <p>{tRich("addContact.importSignalHowTo", bold)}</p>
           ) : (
             <>
-              <p>On a computer, open <strong>Telegram Desktop → Settings → Advanced → Export Telegram data</strong>. Tick only <strong>Contacts list</strong>, choose <strong>JSON</strong> and select the exported <strong>result.json</strong>.</p>
-              <p>Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.</p>
+              <p>{tRich("addContact.importTelegramHowTo", bold)}</p>
+              <p>{t("addContact.importTelegramSkipped")}</p>
             </>
           )}
           <label className="signal-country">
-            <span>Calling code for national numbers (optional)</span>
+            <span>{t("addContact.callingCodeLabel")}</span>
             <input type="tel" placeholder="+49" value={country} onChange={(e) => setCountry(e.currentTarget.value)} />
-            <small>With a calling code, numbers without + or 00 are treated as national.</small>
+            <small>{t("addContact.callingCodeHint")}</small>
           </label>
           <div className={dragging ? "signal-drop dragging" : "signal-drop"}
             onDragEnter={(e) => { e.preventDefault(); drag.current++; setDragging(true); }}
@@ -304,11 +329,11 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
                 start(main ?? (files.length === 1 ? files[0] : undefined));
               }
             }}>
-            <p>Drop {filename} here</p>
+            <p>{t("addContact.dropFile", { file: filename })}</p>
             <div>
-              <button type="button" className="signal-primary" onClick={() => file.current?.click()}>Choose file</button>
+              <button type="button" className="signal-primary" onClick={() => file.current?.click()}>{t("addContact.chooseFile")}</button>
               {signal && "webkitdirectory" in document.createElement("input") &&
-                <button type="button" onClick={() => folder.current?.click()}>Choose export folder</button>}
+                <button type="button" onClick={() => folder.current?.click()}>{t("addContact.chooseExportFolder")}</button>}
             </div>
           </div>
           <input hidden ref={file} type="file" accept={signal ? ".jsonl,.json,.html,.htm" : ".json,.jsonl,.html,.htm"} onChange={(e) => {
@@ -322,10 +347,10 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
             e.currentTarget.value = "";
             if (files) start(source);
           }} />
-          <button type="button" className="signal-sample" onClick={() => start(new File([signal ? signalSample : telegramSample], filename), true)}>Try with a sample file</button>
+          <button type="button" className="signal-sample" onClick={() => start(new File([signal ? signalSample : telegramSample], filename), true)}>{t("addContact.trySample")}</button>
         </>
       )}
-      {source && !saving && <button type="button" className="signal-change-source" onClick={() => { reset(); setCountry(""); setSource(undefined); }}>Change source</button>}
+      {source && !saving && <button type="button" className="signal-change-source" onClick={() => { reset(); setCountry(""); setSource(undefined); }}>{t("addContact.changeSource")}</button>}
       {error && <p role="alert" className="signal-error">{error}</p>}
     </section>
   );

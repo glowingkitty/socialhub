@@ -117,6 +117,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
             "created_at": a.created_at.to_rfc3339(), "plan": a.plan, "profile_status": a.profile_status,
             "public_profile": a.public_profile, "share_met_history": a.share_met_history,
             "listed_in_people": a.discovery_listed, "message_requests_open": a.message_requests_open,
+            "language": a.language,
             "public_keys": {"auth": a.auth_public_key, "signing": a.signing_public_key, "receiving": a.receiving_public_key, "pq": a.pq_identity},
             "key_bundle": a.bundle}),
     );
@@ -139,6 +140,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("followers_count", "SELECT count(*) AS n FROM follow_edges WHERE peer_id=$1"),
         ("audiences", "SELECT id, kind, version FROM audience_epochs WHERE owner_id=$1 ORDER BY kind, version"),
         ("posts", "SELECT p.id, p.kind, p.revision, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
+        ("post_edit_history", "SELECT v.post_id, v.revision, v.version_at, v.record FROM post_edit_history v JOIN posts p ON p.id=v.post_id WHERE p.author_id=$1 ORDER BY p.sequence, v.revision"),
         ("likes", "SELECT post_id, created_at FROM post_likes WHERE account_id=$1"),
         ("hidden_posts", "SELECT post_id, created_at FROM post_hides WHERE account_id=$1"),
         ("events", "SELECT id, title, description, starts_at, ends_at, external_url FROM events WHERE owner_id=$1"),
@@ -202,6 +204,8 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("restrictions", "account_restrictions", "SELECT public_posts_until, suspended_until, note, updated_at FROM account_restrictions WHERE account_id=$1"),
         ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
         ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, crop, version, updated_at FROM profile_images WHERE account_id=$1"),
+        ("profile_pictures", "profile_pictures", "SELECT id, kind, set_at, retired_at, objects, encrypted, ai, visibility FROM profile_pictures WHERE account_id=$1 ORDER BY set_at"),
+        ("profile_picture_likes", "profile_picture_likes", "SELECT picture_id, created_at FROM profile_picture_likes WHERE account_id=$1"),
         ("image_checks", "image_checks", "SELECT kind, sha256s, ok, result, created_at FROM image_checks WHERE account_id=$1"),
         // Plan quotas and the launch promo (docs/specs/subscriptions.md).
         ("quota_usage", "quota_usage", "SELECT metric, period, period_start, used FROM quota_usage WHERE account_id=$1 ORDER BY period_start, metric, period"),
@@ -283,11 +287,13 @@ async fn delete_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Js
     };
     sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)")
         .bind(&id).bind(&email).bind(hash(format!("{id}{code}").as_bytes())).execute(&s.pool).await?;
-    let product = &s.settings.product_name;
-    let body = format!(
-        "Your code to delete your {product} account: {code}\n\nIt expires in 10 minutes. If you did not ask to delete your account, ignore this email and consider changing how you sign in."
-    );
-    let subject = format!("{product} account deletion code");
+    let lang = crate::i18n::of(&a);
+    let args = [
+        ("product", s.settings.product_name.as_str()),
+        ("code", code.as_str()),
+    ];
+    let body = crate::i18n::t(lang, "email.deleteCodeBody", &args);
+    let subject = crate::i18n::t(lang, "email.deleteCodeSubject", &args);
     let mailbox = json!({"email": email, "subject": subject, "body": body});
     crate::api::deliver_email(
         &s,
@@ -382,7 +388,8 @@ async fn delete(
     let objects = drain_objects(&s, 500).await?;
     if let Some(email) = &a.email {
         // The account is gone; a failed email must not undo or fail the deletion.
-        let _ = send_confirmation(&s, email, a.username.as_deref().unwrap_or("")).await;
+        let lang = crate::i18n::of(&a);
+        let _ = send_confirmation(&s, lang, email, a.username.as_deref().unwrap_or("")).await;
     }
     Ok(Json(
         json!({"deleted":true,"kind":report["kind"],"rows":report["rows"],"objects_deleted_now":objects}),
@@ -471,6 +478,13 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         // Public profile images and backgrounds are plain objects; private ones are media
         // objects (above).
         sqlx::query("INSERT INTO object_deletions(key) SELECT unnest(objects) FROM profile_images WHERE account_id=$1 AND kind IN ('public','background') ON CONFLICT DO NOTHING")
+            .bind(id)
+            .execute(&mut *c)
+            .await?;
+    }
+    if exists(c, "profile_pictures").await? {
+        // Past public (or revealed) pictures are plain objects too.
+        sqlx::query("INSERT INTO object_deletions(key) SELECT unnest(objects) FROM profile_pictures WHERE account_id=$1 AND NOT encrypted ON CONFLICT DO NOTHING")
             .bind(id)
             .execute(&mut *c)
             .await?;
@@ -994,6 +1008,8 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         "image_checks",
         "interest_checks",
         "profile_images",
+        "profile_picture_likes",
+        "profile_pictures",
         "quota_usage",
         "promo_grants",
         "profile_verifications",
@@ -1174,8 +1190,8 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         // Owner decision 5 Dec 2026: a replaced verified private picture is kept 30 days for
         // "Restore previous picture"; then its row goes and its media objects expire.
         ("previous_private_images", "WITH gone AS (DELETE FROM previous_private_images WHERE expires_at < now() RETURNING account_id) DELETE FROM profile_images i USING gone WHERE i.account_id=gone.account_id AND i.kind='private_previous'".into()),
-        ("image_checks", "DELETE FROM image_checks c WHERE c.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images p WHERE p.check_id=c.id)".into()),
         ("csam_reports", format!("DELETE FROM csam_reports WHERE status='reported' AND retain_until < now() AND account_id NOT IN ({H})")),
+        ("image_checks", "DELETE FROM image_checks c WHERE c.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images p WHERE p.check_id=c.id) AND NOT EXISTS (SELECT 1 FROM profile_pictures pp WHERE pp.check_id=c.id)".into()),
         // Unanswered connection requests (declined ones are deleted at once).
         ("connection_requests_pending_30", format!("DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id) AND r.sender_id NOT IN ({H}) AND r.recipient_id NOT IN ({H})")),
         // F18: delivered notifications after a day.
@@ -1246,16 +1262,23 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
 
 /// Confirmation after a deletion. Development without a mail provider writes it to the
 /// development mailbox (`.local/development-mailbox/deleted-<uuid>`), which tests read.
-pub async fn send_confirmation(s: &AppState, email: &str, username: &str) -> Result<()> {
-    let product = &s.settings.product_name;
-    let subject = format!("Your {product} account was deleted");
-    let body = format!(
-        "Your {product} account{} and all data our server held for it have been deleted.\n\n\
-         Messages you already sent stay on the devices of the people who received them.\n\
-         We keep only what the law or abuse prevention requires, as described in our privacy policy.\n\n\
-         If you did not delete your account, reply to this email.",
-        if username.is_empty() { String::new() } else { format!(" @{username}") }
-    );
+/// `lang`: the account's language, read before the account was deleted.
+pub async fn send_confirmation(
+    s: &AppState,
+    lang: &str,
+    email: &str,
+    username: &str,
+) -> Result<()> {
+    let args = [
+        ("product", s.settings.product_name.as_str()),
+        ("username", username),
+    ];
+    let subject = crate::i18n::t(lang, "email.deletedSubject", &args);
+    let body = if username.is_empty() {
+        crate::i18n::t(lang, "email.deletedBody", &args)
+    } else {
+        crate::i18n::t(lang, "email.deletedBodyNamed", &args)
+    };
     let mailbox = json!({"email": email, "subject": subject, "body": body});
     let name = format!("deleted-{}", security::uid());
     crate::api::deliver_email(s, email, &subject, &body, &name, mailbox).await

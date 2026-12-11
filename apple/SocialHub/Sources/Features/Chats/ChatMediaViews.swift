@@ -22,6 +22,7 @@ struct ChatMediaGridView: View {
     let chat: Conversation
     let message: Message
     let width: CGFloat
+    var playInlineVideo = true
     let open: (Int) -> Void
 
     /// Photos and videos only (voice messages and files: ChatFilesView), by their index in the message.
@@ -54,7 +55,8 @@ struct ChatMediaGridView: View {
     }
 
     private func tile(_ index: Int, position: Int) -> some View {
-        ChatMediaTile(chat: chat, message: message, index: index, more: ChatMediaLogic.more(media, at: position)) { open(index) }
+        ChatMediaTile(chat: chat, message: message, index: index, more: ChatMediaLogic.more(media, at: position),
+                      playInlineVideo: playInlineVideo) { open(index) }
     }
 
     private func uploadBar(_ upload: MessageUpload) -> some View {
@@ -63,18 +65,18 @@ struct ChatMediaGridView: View {
                 Button {
                     Task { await model.uploadChatMedia(message.id) }
                 } label: {
-                    Text("Not sent · Retry").font(.lexend(12, .bold)).foregroundStyle(Color.hex(0xa52a2a))
+                    Text(L10n.Chats.notSentRetry).font(.lexend(12, .bold)).foregroundStyle(Color.hex(0xa52a2a))
                         .padding(.horizontal, 12.8).frame(minHeight: 30).background(Capsule().fill(.white))
                 }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("chat-media-retry")
             } else {
-                Text(upload.phase == .preparing ? "Preparing…" : upload.phase == .sending ? "Sending…"
-                     : "Uploading \(upload.total > 0 ? 100 * upload.done / upload.total : 0)%")
+                Text(upload.phase == .preparing ? L10n.Chats.preparing : upload.phase == .sending ? L10n.Chats.sending
+                     : L10n.Chats.uploading(percent: L10nFormat.number(upload.total > 0 ? 100 * upload.done / upload.total : 0)))
                     .font(.lexend(12)).foregroundStyle(.white)
                 if upload.phase == .uploading {
                     ProgressView(value: Double(upload.done), total: Double(max(upload.total, 1))).tint(.white)
-                        .accessibilityLabel("Upload progress")
+                        .accessibilityLabel(L10n.Chats.a11yUploadProgress)
                 }
             }
         }
@@ -94,7 +96,9 @@ private struct DecodedChatThumbnail: @unchecked Sendable {
 struct ChatMediaTile: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppModel.self) private var model
+    @AppStorage("blockStrangerNudes") private var protectStrangers = true
     let chat: Conversation
     let message: Message
     let index: Int
@@ -103,13 +107,25 @@ struct ChatMediaTile: View {
     var accessibility: String? = nil
     var identifier: String? = nil
     var compactVideo = false
+    var playInlineVideo = false
     let open: () -> Void
     @Environment(\.displayScale) private var displayScale
     @State private var tileSize: CGSize = .zero
     @State private var thumb: CGImage?
     @State private var state = "loading"
+    @State private var visible = false
+    @State private var inlinePlayback = MutedInlinePlayback()
+    @State private var temporaryVideo: URL?
+
+    private var startInlineVideo: Bool {
+        visible && playInlineVideo && scenePhase == .active && state == "ready" &&
+        item?.kind == .video && message.details?.expiry == nil && message.upload == nil
+    }
+    private var inlinePlaying: Bool { startInlineVideo && inlinePlayback.ready }
 
     private var item: ChatMedia? { message.media?[safe: index] }
+
+    private var blocksNudity: Bool { protectStrangers && model.isStrangerPhoto(message, index: index) }
 
     private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
     private var cache: ChatMediaCache { ChatMediaCache.shared }
@@ -117,15 +133,15 @@ struct ChatMediaTile: View {
     var body: some View {
         Group {
             if state == "expired" {
-                Text("Expired").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                Text(L10n.Groups.expired).font(.lexend(12.8)).foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity)
                     .background(theme.surfaceStrong)
-                    .accessibilityLabel("\(label), expired")
+                    .accessibilityLabel(L10n.Chats.tileExpired(label: label))
             } else if state == "unavailable" || state == "requested" {
                 ChatMediaUnavailable(blur: item?.blur, requested: state == "requested", compact: tileSize.width < 150) {
                     model.requestMedia(chat.id, message.id, index)
                 }
-                .accessibilityIdentifier(identifier.map { "\($0)-unavailable" } ?? "chat-media-unavailable-\(index)")
+                .accessibilityIdentifier(identifier.map { "\($0)-unavailable" } ?? "chat-media-unavailable-\(index)") // i18n-ignore: automation identifier
             } else if state == "tap" {
                 Button { model.allowMediaDownload(chat.id, message.id, index) } label: { tapContent }
                     .buttonStyle(.pressableFlat)
@@ -137,17 +153,51 @@ struct ChatMediaTile: View {
                     // Like post media: a pinch opens the viewer with the zoom carrying on.
                     .onPinchOpen(open)
                     .accessibilityLabel(accessibility ?? label)
-                    .accessibilityIdentifier(identifier ?? "chat-media-tile-\(index)")
+                    .accessibilityValue(inlinePlaying ? L10n.Chats.playingMuted : "")
+                    .accessibilityIdentifier(identifier ?? "chat-media-tile-\(index)") // i18n-ignore: automation identifier
                     // Sensitive Content Warning (system setting): received photos from people who
                     // aren't close friends are checked on this device and blurred with "Show anyway".
                     .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
-                                         check: item?.kind == .image && model.checksImages(from: message.authorId),
+                                         check: item?.kind == .image && !blocksNudity && model.checksImages(from: message.authorId),
                                          image: thumb, compact: true)
+                    .strangerPhotoGuard(key: itemKey, enabled: blocksNudity, image: thumb)
             }
         }
+        .onScrollVisibilityChange(threshold: 0.5) { visible = $0 }
+        .task(id: startInlineVideo) {
+            if startInlineVideo { await loadInlineVideo() }
+            else { stopInlineVideo() }
+        }
+        .onDisappear { stopInlineVideo() }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { tileSize = $0 }
         .task(id: "\(message.id)/\(index)/\(requestedPixels)/\(preferredPart.rawValue)/\(item?.local?["thumb"] ?? "")/\(cache.revisions[itemKey] ?? 0)") {
             await load()
+        }
+    }
+
+    private func loadInlineVideo() async {
+        do {
+            let bytes = try await model.chatMediaData(chat, message, index: index, part: .full)
+            guard !Task.isCancelled else { return }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("chat-inline-\(UUID().uuidString).mp4")
+            try await Task.detached { try bytes.write(to: url, options: .atomic) }.value
+            guard !Task.isCancelled else {
+                try? FileManager.default.removeItem(at: url)
+                return
+            }
+            temporaryVideo = url
+            inlinePlayback.prepare(url, gravity: .resizeAspectFill)
+            inlinePlayback.play(exclusive: false)
+        } catch {
+            // Keep the poster when inline playback cannot load the clip.
+        }
+    }
+
+    private func stopInlineVideo() {
+        inlinePlayback.stop()
+        if let temporaryVideo {
+            try? FileManager.default.removeItem(at: temporaryVideo)
+            self.temporaryVideo = nil
         }
     }
 
@@ -156,7 +206,7 @@ struct ChatMediaTile: View {
     private var tapContent: some View {
         ZStack {
             theme.surfaceStrong
-            if let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
+            if !blocksNudity, let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
                 blur.resizable().aspectRatio(contentMode: .fill).blur(radius: 14)
             }
             VStack(spacing: 4) {
@@ -185,7 +235,7 @@ struct ChatMediaTile: View {
     private var content: some View {
         ZStack {
             theme.surfaceStrong
-            if let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
+            if !blocksNudity, let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
                 blur.resizable().aspectRatio(contentMode: .fill).blur(radius: 10)
             }
             if let thumb {
@@ -193,7 +243,7 @@ struct ChatMediaTile: View {
                     .transition(.opacity)
             }
             if state == "failed" {
-                Text("Couldn’t load · Tap to retry").font(.lexend(11)).foregroundStyle(.white)
+                Text(L10n.Chats.mediaRetryDevice).font(.lexend(11)).foregroundStyle(.white)
                     .padding(6).background(Capsule().fill(.black.opacity(0.5)))
             }
             if item?.kind == .video, compactVideo {
@@ -205,8 +255,15 @@ struct ChatMediaTile: View {
                     .padding(5.6)
                     .accessibilityIdentifier("chat-info-duration")
             } else if item?.kind == .video {
-                Image(systemName: "play.fill").font(.system(size: 18)).foregroundStyle(.white)
-                    .frame(width: 44, height: 44).background(Circle().fill(.black.opacity(0.45)))
+                if playInlineVideo {
+                    PostVideoSurface(playerLayer: inlinePlayback.layer)
+                        .opacity(inlinePlaying ? 1 : 0)
+                        .accessibilityHidden(true).allowsHitTesting(false)
+                }
+                if !inlinePlaying {
+                    Image(systemName: "play.fill").font(.system(size: 18)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44).background(Circle().fill(.black.opacity(0.45)))
+                }
                 if let duration = item?.duration {
                     Text(ChatMediaLogic.clock(duration)).font(.lexend(11).monospacedDigit()).foregroundStyle(.white)
                         .padding(.horizontal, 6.4).padding(.vertical, 1.6)
@@ -352,6 +409,7 @@ struct ChatMediaViewer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.theme) private var theme
+    @AppStorage("blockStrangerNudes") private var protectStrangers = true
     let chatId: String
     let start: ChatMediaViewerTarget
     let close: () -> Void
@@ -417,7 +475,7 @@ struct ChatMediaViewer: View {
         .onKeyPress(.rightArrow) { move(1); return .handled }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-media-viewer")
-        .accessibilityAction(named: Text("Close fullscreen media")) { close() }
+        .accessibilityAction(named: Text(L10n.Chats.a11yCloseViewer)) { close() }
     }
 
     /// The item in view and its neighbours above and below, so the next one is loaded before it
@@ -537,7 +595,7 @@ struct ChatMediaViewer: View {
                     Text("×").font(.lexend(22)).foregroundStyle(.black).frame(width: 44, height: 44).background(Circle().fill(.white))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close fullscreen media")
+                .accessibilityLabel(L10n.Chats.a11yCloseViewer)
                 .accessibilityIdentifier("chat-media-close")
                 Spacer()
             }
@@ -548,13 +606,13 @@ struct ChatMediaViewer: View {
             }
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2.4) {
-                    Text(entry.message.authorId == "me" ? "You" : model.person(entry.message.authorId)?.name ?? "Someone")
+                    Text(entry.message.authorId == "me" ? L10n.Chats.you : model.person(entry.message.authorId)?.name ?? L10n.Chats.someone)
                         .font(.lexend(15.2, .bold))
                     Text("\(entry.message.time)\(all.count > 1 ? " · \(position + 1) of \(all.count)" : "")").font(.lexend(12)).opacity(0.75)
                         .accessibilityIdentifier("chat-media-position")
                     if !entry.message.text.isEmpty { Text(entry.message.text).font(.lexend(14.4)).lineLimit(3) }
                     if entry.message.details?.expiry?.policy.kind == .once {
-                        Text("People can still take screenshots or screen recordings.").font(.lexend(12)).opacity(0.75)
+                        Text(L10n.Chats.deviceScreenshots).font(.lexend(12)).opacity(0.75)
                     }
                 }
                 .foregroundStyle(.white)
@@ -563,13 +621,13 @@ struct ChatMediaViewer: View {
                     if let exportURL {
                         // The system share sheet: Save Image / Save Video (Photos), Save to Files, AirDrop …
                         ShareLink(item: exportURL) {
-                            Text("Save or share").font(.lexend(14.4, .medium)).foregroundStyle(.black)
+                            Text(L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(.black)
                                 .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
                         }
                         .accessibilityIdentifier("chat-media-share")
                     } else {
                         Button { prepareExport(chat, entry) } label: {
-                            Text(busy ? "Preparing…" : "Save or share").font(.lexend(14.4, .medium)).foregroundStyle(.black)
+                            Text(busy ? L10n.Chats.preparing : L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(.black)
                                 .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
                         }
                         .buttonStyle(.pressable)
@@ -610,22 +668,22 @@ struct ChatMediaViewer: View {
                         .background(.white.opacity(0.18), in: Circle())
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(playing ? "Pause video" : "Play video")
+                .accessibilityLabel(playing ? L10n.Chats.a11yPauseVideo : L10n.Chats.a11yPlayVideo)
                 .accessibilityIdentifier("chat-media-play")
                 Text(ChatMediaLogic.clock(elapsed.rounded(.down)))
                 Slider(value: Binding(get: { elapsed }, set: { seconds in
                     player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
                 }), in: 0...max(duration, 0.01))
                 .tint(.white).disabled(duration == 0)
-                .accessibilityLabel("Video progress")
+                .accessibilityLabel(L10n.Chats.a11yVideoProgress)
                 Text(ChatMediaLogic.clock(duration))
                 Button { muted.toggle() } label: {
-                    Text(muted ? "Sound off" : "Sound on").font(.lexend(11, .semibold))
+                    Text(muted ? L10n.Chats.soundOff : L10n.Chats.soundOn).font(.lexend(11, .semibold))
                         .foregroundStyle(theme.accent).padding(.horizontal, 11)
                         .frame(minHeight: 42).background(theme.surface, in: Capsule())
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(muted ? "Unmute video" : "Mute video")
+                .accessibilityLabel(muted ? L10n.Chats.a11yUnmuteVideo : L10n.Chats.a11yMuteVideo)
                 .accessibilityIdentifier("chat-media-mute")
             }
             .foregroundStyle(.white)
@@ -643,7 +701,7 @@ struct ChatMediaViewer: View {
                 .background(.black.opacity(0.55), in: Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(step < 0 ? "Previous media" : "Next media")
+        .accessibilityLabel(step < 0 ? L10n.Chats.a11yPreviousMedia : L10n.Chats.a11yNextMedia)
     }
 
     /// Decrypt (if needed) and name the full file, then the share sheet button appears.
@@ -652,10 +710,19 @@ struct ChatMediaViewer: View {
         Task { @MainActor in
             defer { busy = false }
             do {
+                let key = MediaSyncLogic.itemKey(chat: chat.id, message: entry.message.id, index: entry.index)
+                if protectStrangers, model.isStrangerPhoto(entry.message, index: entry.index),
+                   !SensitiveContent.shared.revealed.contains(key) {
+                    let bytes = try await model.chatMediaData(chat, entry.message, index: entry.index, part: .full)
+                    guard (try? await PrivatePhotoChecks.shared.isSensitive(bytes)) == false else {
+                        model.notify(L10n.Chats.photoRevealBeforeSharing)
+                        return
+                    }
+                }
                 exportURL = try await model.chatMediaExport(chat, entry.message, index: entry.index)
             } catch {
                 model.notify(entry.message.details?.expiry == nil && MediaSyncLogic.isGone(error) ? MediaSyncLogic.Copy.notAvailable
-                             : ChatMediaLogic.isExpired(error) ? "This has expired." : "That didn’t work. Try again.")
+                             : ChatMediaLogic.isExpired(error) ? L10n.Chats.mediaHasExpired : L10n.Chats.tryAgainError)
             }
         }
     }
@@ -668,6 +735,7 @@ private struct ChatMediaPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("blockStrangerNudes") private var protectStrangers = true
     let chat: Conversation
     let message: Message
     let index: Int
@@ -700,7 +768,7 @@ private struct ChatMediaPage: View {
         ZStack {
             if expired {
                 // View-once and timed media only.
-                Text("Media expired").font(.lexend(14.4)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
+                Text(L10n.Chats.mediaExpired).font(.lexend(14.4)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
             } else if syncState == "unavailable" || syncState == "requested" {
                 ChatMediaUnavailable(blur: nil, requested: syncState == "requested", dark: true) {
                     model.requestMedia(chat.id, message.id, index)
@@ -751,8 +819,13 @@ private struct ChatMediaPage: View {
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         // Sensitive Content Warning (system setting): blurred with "Show anyway".
                         .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
-                                             check: item?.kind == .image && model.checksImages(from: message.authorId),
+                                             check: item?.kind == .image
+                                                 && !(protectStrangers && model.isStrangerPhoto(message, index: index))
+                                                 && model.checksImages(from: message.authorId),
                                              data: full ?? preview)
+                        .strangerPhotoGuard(key: "\(chat.id)/\(message.id)/\(index)",
+                                            enabled: protectStrangers && model.isStrangerPhoto(message, index: index),
+                                            data: full ?? preview)
                         .gesture(MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }
                             .onEnded { value in
                                 switch ViewerZoom.afterPinch(current: Double(scale), magnification: Double(value.magnification)) {
@@ -775,7 +848,7 @@ private struct ChatMediaPage: View {
                         }
                         .onTapGesture(perform: toggleChrome)
                 }
-                .accessibilityLabel(item?.filename.map { "Photo \($0)" } ?? "Photo")
+                .accessibilityLabel(item?.filename.map { L10n.Chats.photoNamed(file: $0) } ?? L10n.Chats.photo)
                 .accessibilityValue(scale > 1 ? "Zoomed \(String(format: "%.1f", Double(scale)))×" : "")
             } else {
                 ProgressView().tint(.white)

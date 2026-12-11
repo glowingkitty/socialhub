@@ -5,6 +5,7 @@
  * demo keep them in this browser. The Apple app mirrors this in `NotificationTypeSettingsView.swift`.
  */
 import { NOTIFICATION_SWITCHES, type NotificationSwitch, type NotificationSwitches } from "#lib/notification-settings";
+import { t, useLanguage } from "#lib/i18n";
 import "./ReminderSettings.css";
 
 export interface NotificationTypeSettingsProps {
@@ -17,10 +18,11 @@ export interface NotificationTypeSettingsProps {
 }
 
 export default function NotificationTypeSettings(props: NotificationTypeSettingsProps) {
+  useLanguage();
   return (
-    <div className="reminder-settings notification-types" role="group" aria-label="Notify me about" data-component="NotificationTypeSettings">
-      <p className="heading" data-component="NotificationTypeSettings">{"Notify me about"}</p>
-      {NOTIFICATION_SWITCHES.map(({ id, label }) => (
+    <div className="reminder-settings notification-types" role="group" aria-label={t("notifications.typesHeading")} data-component="NotificationTypeSettings">
+      <p className="heading" data-component="NotificationTypeSettings">{t("notifications.typesHeading")}</p>
+      {NOTIFICATION_SWITCHES.map(({ id, labelKey }) => (
         <label key={id} className="call-relay-toggle" data-component="NotificationTypeSettings">
           <input
             type="checkbox"
@@ -30,13 +32,13 @@ export default function NotificationTypeSettings(props: NotificationTypeSettings
             data-switch={id}
             data-component="NotificationTypeSettings"
           />
-          <span data-component="NotificationTypeSettings">{label}</span>
+          <span data-component="NotificationTypeSettings">{t(labelKey)}</span>
         </label>
       ))}
       <p className="note" data-component="NotificationTypeSettings">
         {props.mode === "account"
-          ? "On all your devices. Previews are end-to-end encrypted: only your devices can read who wrote and what. Muted chats never notify."
-          : "In this browser. Muted chats never notify."}
+          ? t("notifications.typesNoteAccount")
+          : t("notifications.typesNoteBrowser")}
       </p>
       {props.error ? <p className="note failed" role="alert" data-component="NotificationTypeSettings">{props.error}</p> : null}
     </div>

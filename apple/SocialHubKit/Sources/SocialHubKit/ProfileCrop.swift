@@ -58,6 +58,19 @@ public enum ProfileCrop {
         return CropRect(x: (width - w) * p.x, y: (height - h) * p.y, width: w, height: h)
     }
 
+    /// The same single-face framing as the browser editor. The detector box is normalized.
+    public static func aroundFace(width: Double, height: Double, normalized box: CropRect) -> CropPoint {
+        let edge = min(width, height)
+        let boxSize = max(box.width * width, box.height * height)
+        let zoom = min(CropPoint.maxZoom, max(1, edge / (2 * boxSize)))
+        let side = edge / zoom
+        func position(_ center: Double, _ size: Double) -> Double {
+            size > side ? (center - side / 2) / (size - side) : 0.5
+        }
+        return CropPoint(x: position((box.x + box.width / 2) * width, width),
+                         y: position((box.y + box.height / 2) * height, height), zoom: zoom).cleaned
+    }
+
     /// True when the whole picture already is the crop (its aspect, centred, unzoomed): nothing to cut.
     public static func isWhole(width: Double, height: Double, aspect: Double, point: CropPoint) -> Bool {
         let r = rect(width: width, height: height, aspect: aspect, point: point)
@@ -123,15 +136,18 @@ public enum ProfileCrop {
     public static func describe(_ point: CropPoint) -> String {
         func number(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(v) }
         let p = point.cleaned
-        return "{\"x\":\(number(p.x)),\"y\":\(number(p.y)),\"zoom\":\(number(p.zoom))}"
+        return "{\"x\":\(number(p.x)),\"y\":\(number(p.y)),\"zoom\":\(number(p.zoom))}" // i18n-ignore: serialized crop coordinates
     }
 
     // Copy shared with the web editor (ProfileCropEditor, pickers).
     public static func label(_ shape: CropShape, kind: ProfileImageKind) -> String {
-        shape == .picture ? "Crop your \(kind.rawValue) photo" : "Crop your \(kind.rawValue) background"
+        if shape == .picture {
+            return kind == .private ? L10n.Profile.cropPrivatePhoto : L10n.Profile.cropPublicPhoto
+        }
+        return kind == .private ? L10n.Profile.cropPrivateBackground : L10n.Profile.cropPublicBackground
     }
-    public static func zoomLabel(_ shape: CropShape, kind: ProfileImageKind) -> String { "\(label(shape, kind: kind)) zoom" }
-    public static let hint = "Only the part inside the frame is used. Drag or use the arrow keys to move the picture; plus and minus zoom."
-    public static let pictureStatus = "Drag and zoom. Only the square is uploaded; the circle is what your picture shows."
-    public static let backgroundStatus = "Drag and zoom to choose your profile header. Only the part in the frame is uploaded; People cards show its middle."
+    public static func zoomLabel(_ shape: CropShape, kind: ProfileImageKind) -> String { L10n.Profile.a11yZoomOf(label: label(shape, kind: kind)) }
+    public static var hint: String { L10n.Profile.cropHint }
+    public static var pictureStatus: String { L10n.Profile.cropPictureStatus }
+    public static var backgroundStatus: String { L10n.Profile.cropBackgroundStatus }
 }

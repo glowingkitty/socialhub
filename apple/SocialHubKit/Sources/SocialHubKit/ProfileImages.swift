@@ -25,47 +25,47 @@ public enum ProfileImageKind: String, CaseIterable, Sendable {
 /// The exact web wording (ProfileImagePicker.tsx COPY, ProfilePhotosStep.tsx HEADINGS, ProfilePage.tsx).
 public enum ProfileImageCopy {
     public static func title(_ kind: ProfileImageKind) -> String {
-        kind == .private ? "Private photo" : "Public photo"
+        kind == .private ? L10n.Profile.photoTitlePrivate : L10n.Profile.photoTitlePublic
     }
 
     public static func intro(_ kind: ProfileImageKind) -> String {
-        kind == .private ? "A clear photo of you helps people you’ve met recognise you."
-            : "This is the picture everyone sees on your profile."
+        kind == .private ? L10n.Profile.photoIntroPrivate
+            : L10n.Profile.photoIntroPublic
     }
 
     /// The preview image's accessibility label.
     public static func alt(_ kind: ProfileImageKind) -> String {
-        kind == .private ? "Your private photo" : "Your public photo"
+        kind == .private ? L10n.Profile.photoAltPrivate : L10n.Profile.photoAltPublic
     }
 
     public static func note(_ kind: ProfileImageKind) -> String {
-        kind == .private ? "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it."
-            : "Checked once when you upload it. Anyone can see it."
+        kind == .private ? L10n.Profile.photoNotePrivate
+            : L10n.Profile.photoNotePublic
     }
 
     /// The choose button's accessibility label (the visible text is `chooseLabel`).
     public static func chooseAccessibility(_ kind: ProfileImageKind) -> String {
-        kind == .private ? "Choose a private photo" : "Choose a public photo"
+        kind == .private ? L10n.Profile.a11yChoosePrivatePhoto : L10n.Profile.a11yChoosePublicPhoto
     }
 
     public static func removeAccessibility(_ kind: ProfileImageKind) -> String {
-        "Remove \(title(kind).lowercased())"
+        kind == .private ? L10n.Profile.a11yRemovePrivatePhoto : L10n.Profile.a11yRemovePublicPhoto
     }
 
-    public static let use = "Use this photo"
-    public static let tryAgain = "Try again"
-    public static let remove = "Remove"
-    public static let guidelinesLink = "Read the community guidelines"
+    public static var use: String { L10n.Profile.useThisPhoto }
+    public static var tryAgain: String { L10n.Profile.tryAgain }
+    public static var remove: String { L10n.Common.remove }
+    public static var guidelinesLink: String { L10n.Profile.guidelinesLink }
 
     // Signup steps: 1 is the private name (required) with the optional private photo
     // (PrivateName.swift), 2 the optional public photo.
     public static func stepTitle(_ kind: ProfileImageKind) -> String {
-        kind == .private ? PrivateName.stepTitle : "Add a public photo"
+        kind == .private ? PrivateName.stepTitle : L10n.Profile.stepTitlePublic
     }
 
     public static func stepLead(_ kind: ProfileImageKind) -> String {
         kind == .private ? PrivateName.stepLead
-            : "Your public photo is what everyone sees. It can be anything that feels like you."
+            : L10n.Profile.stepLeadPublic
     }
 
     /// Photos are steps 1 and 2; the interests step follows (ProfileInterestsStep). Numbered
@@ -73,30 +73,30 @@ public enum ProfileImageCopy {
     public static func stepProgress(_ kind: ProfileImageKind) -> String {
         if kind == .private { return PrivateName.stepProgress }
         let step = SignupSteps.progress(.publicPhoto)
-        return "Step \(step.index) of \(step.total) · optional"
+        return L10n.Profile.stepProgressOptional(index: step.index, total: step.total)
     }
 
     public static func stepLater(_ kind: ProfileImageKind) -> String {
-        kind == .private ? PrivateName.stepLater : "You can change or remove it any time in Edit profile."
+        kind == .private ? PrivateName.stepLater : L10n.Profile.stepLaterPublic
     }
 
     /// Only the public step can be skipped (the private one needs the name); interests follow.
-    public static let skip = "Skip for now"
+    public static var skip: String { L10n.Profile.skipForNow }
 
     public static func next(_ kind: ProfileImageKind) -> String {
-        kind == .public ? "Continue" : PrivateName.stepContinue
+        kind == .public ? L10n.Common.continue : PrivateName.stepContinue
     }
 
     // Edit profile sheet (accounts).
-    public static let editTitle = "Edit profile"
-    public static let editLead = "Your private name and photo are for people you meet; your username and public photo are what everyone sees."
-    public static let editClose = "Close edit profile"
+    public static var editTitle: String { L10n.Profile.editProfileTitle }
+    public static var editLead: String { L10n.Profile.editProfileLead }
+    public static var editClose: String { L10n.Profile.a11yCloseEditProfile }
 
     /// AppShell / ProfileCard accessibility suffixes for a public picture labelled AI generated.
-    public static let ownAvatarAi = "Your profile, picture AI generated"
-    public static let cardAiSuffix = ", profile picture AI generated"
+    public static var ownAvatarAi: String { L10n.Profile.a11yOwnAvatarAi }
+    public static var cardAiSuffix: String { L10n.Profile.a11yPictureAiSuffix }
     /// People cards: the background is labelled AI generated (web ProfileCard aria-label).
-    public static let cardBackgroundAiSuffix = ", background AI generated"
+    public static var cardBackgroundAiSuffix: String { L10n.Profile.a11yBackgroundAiSuffix }
 }
 
 // MARK: Rejections
@@ -118,17 +118,17 @@ public enum ProfileImageRejection: String, CaseIterable, Sendable {
 
     public var text: String {
         switch self {
-        case .noFace: "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you."
-        case .aiGenerated: "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you."
-        case .explicit: "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine."
-        case .guidelines: "This picture breaks the community guidelines."
-        case .invalid: "This picture couldn’t be prepared. Try another one."
-        case .notAllowed: "This picture can’t be used."
-        case .unavailable: "Pictures can’t be checked right now. Try again in a few minutes."
-        case .paused: "Photo checks are paused on our side, so this picture wasn’t saved. We’ve been alerted and are fixing it; you don’t need to keep trying."
-        case .suspended: "Your account is suspended and will be reviewed."
-        case .accountRequired: "Create an account to add profile photos."
-        case .failed: "This picture couldn’t be saved. Try again."
+        case .noFace: L10n.Profile.rejectNoFace
+        case .aiGenerated: L10n.Profile.rejectAiGenerated
+        case .explicit: L10n.Profile.rejectExplicit
+        case .guidelines: L10n.Profile.rejectGuidelines
+        case .invalid: L10n.Profile.rejectInvalid
+        case .notAllowed: L10n.Profile.rejectNotAllowed
+        case .unavailable: L10n.Profile.rejectUnavailable
+        case .paused: L10n.Profile.rejectPaused
+        case .suspended: L10n.Profile.rejectSuspended
+        case .accountRequired: L10n.Profile.rejectAccountRequired
+        case .failed: L10n.Profile.rejectFailed
         }
     }
 
@@ -213,9 +213,9 @@ public enum ProfileImagePickerState: Equatable, Sendable {
     /// The choose button's visible title.
     public var chooseLabel: String {
         switch self {
-        case .empty, .preparing: "Choose a photo"
-        case .done: "Change photo"
-        default: "Choose another"
+        case .empty, .preparing: L10n.Profile.choosePhoto
+        case .done: L10n.Profile.changePhoto
+        default: L10n.Profile.chooseAnother
         }
     }
 
@@ -223,7 +223,7 @@ public enum ProfileImagePickerState: Equatable, Sendable {
     public var choosePrimary: Bool { self == .empty }
     public var showsUse: Bool { step == "cropping" }
     /// "Use this photo" for a new photo, "Save position" for a reposition.
-    public var useLabel: String { if case .cropping(_, _, false) = self { "Save position" } else { "Use this photo" } }
+    public var useLabel: String { if case .cropping(_, _, false) = self { L10n.Profile.savePosition } else { L10n.Profile.useThisPhoto } }
     /// The crop editor shows (with Cancel) while cropping.
     public var cropping: Bool { step == "cropping" }
     public var cropPoint: CropPoint? { if case .cropping(_, let point, _) = self { point } else { nil } }
@@ -239,10 +239,10 @@ public enum ProfileImagePickerState: Equatable, Sendable {
     /// The status line (empty: hidden).
     public var statusText: String {
         switch self {
-        case .preparing: "Preparing your photo…"
+        case .preparing: L10n.Profile.preparingPhoto
         case .cropping: ProfileCrop.pictureStatus
-        case .checking: "Checking your photo…"
-        case .done(_, let ai): ai ? "Saved. It’s labelled “AI generated” for everyone." : "Saved."
+        case .checking: L10n.Profile.checkingPhoto
+        case .done(_, let ai): ai ? L10n.Profile.savedAiForEveryone : L10n.Profile.saved
         default: ""
         }
     }
@@ -359,9 +359,9 @@ public enum ProfilePhotoError: Error, Equatable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .unsupported: "Choose a JPEG, PNG, WebP or HEIC photo."
-        case .tooLarge: "A photo can be up to 40 MB."
-        case .unreadable: "This picture couldn’t be prepared. Try another one."
+        case .unsupported: L10n.Profile.photoUnsupported
+        case .tooLarge: L10n.Profile.photoTooLarge
+        case .unreadable: L10n.Profile.rejectInvalid
         }
     }
 }
@@ -521,6 +521,9 @@ public protocol ProfileImageBackend: AnyObject {
     func currentProfileImage(_ kind: ProfileImageKind) -> OwnProfileImage?
     /// Checks (once, on the server) and saves a prepared picture (three sizes); returns its AI label.
     func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool
+    /// Reposition (`samePicture`): the same picture in a new crop, no past picture, likes kept
+    /// (docs/specs/profile-picture-history.md).
+    func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture, samePicture: Bool) async throws -> Bool
     func removeProfileImage(_ kind: ProfileImageKind) async throws
     var profileImageStore: ProfileImageStore { get }
     /// The saved picture's large size (Reposition crops it again); nil: use the small one.
@@ -529,6 +532,9 @@ public protocol ProfileImageBackend: AnyObject {
 
 extension ProfileImageBackend {
     public func largeProfileImage(_ kind: ProfileImageKind) async -> Data? { nil }
+    public func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture, samePicture: Bool) async throws -> Bool {
+        try await setProfileImage(kind, photo)
+    }
 }
 
 /// An own saved image: its small size's path, (public) AI label and how many sizes it has
@@ -554,6 +560,7 @@ public final class ProfileImagePickerModel {
     public typealias PrepareAnnotated = @Sendable (Data, CropPoint, [InkStroke]) async throws -> PreparedProfilePicture
     /// Checks a chosen file before the editor opens (type and size); throws to refuse it.
     public typealias Validate = @Sendable (Data) async throws -> Void
+    public typealias InitialCrop = @Sendable (Data) async -> CropPoint
 
     public let kind: ProfileImageKind
     public private(set) var state: ProfileImagePickerState
@@ -561,20 +568,25 @@ public final class ProfileImagePickerModel {
     @ObservationIgnored private let prepare: Prepare
     @ObservationIgnored private let prepareAnnotated: PrepareAnnotated?
     @ObservationIgnored private let validate: Validate
+    @ObservationIgnored private let initialCrop: InitialCrop
     /// The picture being cropped (in memory only; never uploaded).
     @ObservationIgnored private var source: Data?
     @ObservationIgnored private var prepared: PreparedProfilePicture?
+    /// The prepared crop is a reposition of the saved picture (the same picture, no past one).
+    @ObservationIgnored private var repositioning = false
     /// Previews this picker added to the store (removed on reset and when it goes away).
     @ObservationIgnored private var previews: [String] = []
     @ObservationIgnored private let store: ProfileImageStore
 
     public init(kind: ProfileImageKind, backend: ProfileImageBackend?, store: ProfileImageStore = .shared,
-                validate: @escaping Validate = { _ in }, prepare: @escaping Prepare, prepareAnnotated: PrepareAnnotated? = nil) {
+                validate: @escaping Validate = { _ in }, initialCrop: @escaping InitialCrop = { _ in .center },
+                prepare: @escaping Prepare, prepareAnnotated: PrepareAnnotated? = nil) {
         self.kind = kind
         self.backend = backend
         self.prepare = prepare
         self.prepareAnnotated = prepareAnnotated
         self.validate = validate
+        self.initialCrop = initialCrop
         self.store = backend?.profileImageStore ?? store
         if let saved = backend?.currentProfileImage(kind) {
             state = .done(preview: saved.path, ai: saved.ai)
@@ -585,12 +597,12 @@ public final class ProfileImagePickerModel {
 
     public var canRetry: Bool { prepared != nil }
 
-    private func open(_ data: Data, fresh: Bool) {
+    private func open(_ data: Data, fresh: Bool, point: CropPoint = .center) {
         source = data
         prepared = nil
         let preview = store.add(data, name: "crop-\(kind.rawValue)")
         previews.append(preview)
-        state = .cropping(preview: preview, point: .center, fresh: fresh)
+        state = .cropping(preview: preview, point: point, fresh: fresh)
     }
 
     /// A photo from the system picker: `load` reads its bytes; then the square crop editor opens.
@@ -600,7 +612,9 @@ public final class ProfileImagePickerModel {
         do {
             let data = try await load()
             try await validate(data)
-            open(data, fresh: true)
+            let point = await initialCrop(data)
+            guard !Task.isCancelled, state == .preparing else { return }
+            open(data, fresh: true, point: point)
         } catch {
             source = nil
             prepared = nil
@@ -626,6 +640,7 @@ public final class ProfileImagePickerModel {
         if case .cropping(let preview, let current, _) = state {
             guard let source else { return }
             let at = (point ?? current).cleaned
+            if case .cropping(_, _, let fresh) = state { repositioning = !fresh }
             state = .checking(preview: preview)
             do {
                 if kind == .public, !strokes.isEmpty, let prepareAnnotated {
@@ -651,8 +666,9 @@ public final class ProfileImagePickerModel {
     private func upload(_ backend: ProfileImageBackend, _ photo: PreparedProfilePicture, preview: String) async {
         state = .checking(preview: preview)
         do {
-            let ai = try await backend.setProfileImage(kind, photo)
+            let ai = try await backend.setProfileImage(kind, photo, samePicture: repositioning)
             prepared = nil
+            repositioning = false
             state = .done(preview: backend.currentProfileImage(kind)?.path ?? preview, ai: ai)
         } catch {
             state = .rejected(preview: preview, reason: ProfileImageRejection.from(error))

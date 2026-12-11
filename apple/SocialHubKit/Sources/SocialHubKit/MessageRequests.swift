@@ -41,6 +41,8 @@ public struct MessageRequest: Identifiable, Equatable, Sendable {
     public var personId: String
     /// The card picture (live: the public picture URL; demo: the fixture avatar).
     public var avatar: String
+    /// The request replies to a profile picture (docs/specs/profile-picture-history.md).
+    public var pictureReply: PictureReply?
 
     public init(id: String, state: String = "pending", chatId: String? = nil, createdAt: String = "", text: String?,
                 unreadable: Bool = false, person: Person, personId: String? = nil, avatar: String = "") {
@@ -61,6 +63,7 @@ public struct MessageRequest: Identifiable, Equatable, Sendable {
                   createdAt: json["created_at"].string ?? "", text: text,
                   unreadable: json["unreadable"].bool ?? (text == nil), person: person,
                   avatar: PublicPreviewAPI.photoURL(api: api, author: personId, version: person.photoVersion))
+        pictureReply = PictureReply(wire: json["picture_reply"])
     }
 
     /// The name on the card: the public name, else the username.
@@ -159,83 +162,83 @@ public enum MessageRequestText {
 
     /// The counter under the field: "N/500" (characters of the trimmed text, as the core counts).
     public static func counter(_ text: String) -> String {
-        "\(text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count)/\(maxChars)"
+        "\(text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count)/\(maxChars)" // i18n-ignore: counter
     }
 }
 
 /// The wording (web MessageRequestCards / RequestComposer / MessageRequestSettings).
 public enum MessageRequestCopy {
     // People section
-    public static let title = "Wants to message you"
+    public static var title: String { L10n.Requests.mrCardsTitle }
     /// The accept stamp and the caption under the check (web MESSAGE_COPY.accept).
-    public static let accept = "Reply"
-    public static let rejectStamp = "Decline"
-    public static let report = "Report"
-    public static let block = "Block"
+    public static var accept: String { L10n.Requests.mrReply }
+    public static var rejectStamp: String { L10n.Requests.mrDecline }
+    public static var report: String { L10n.Requests.report }
+    public static var block: String { L10n.Requests.block }
     public static func more(_ count: Int) -> String? {
-        count <= 0 ? nil : count == 1 ? "1 more request" : "\(count) more requests"
+        count <= 0 ? nil : L10n.Requests.moreCount(count: count)
     }
     /// The line under the name on the card.
     public static func detail(_ request: MessageRequest) -> String {
-        request.person.city.map { "Message request · \($0)" } ?? "Message request"
+        request.person.city.map { L10n.Requests.mrDetailCity(city: $0) } ?? L10n.Requests.mrDetail
     }
-    public static func acceptLabel(_ name: String) -> String { "Accept message request from \(name)" }
-    public static func declineLabel(_ name: String) -> String { "Decline message request from \(name)" }
-    public static let declineHint = "They aren’t told."
-    public static func accepted(_ name: String) -> String { "Chat with \(name) opened." }
-    public static func declined(_ name: String) -> String { "Declined \(name). You can undo this in Settings." }
-    public static func cardLabel(_ name: String) -> String { "\(name) wants to message you." }
-    public static let unreadable = "This message couldn’t be opened on this device."
-    public static func blockQuestion(_ name: String) -> String { "Block \(name)?" }
+    public static func acceptLabel(_ name: String) -> String { L10n.Requests.mrAcceptLabel(name: name) }
+    public static func declineLabel(_ name: String) -> String { L10n.Requests.mrDeclineLabel(name: name) }
+    public static var declineHint: String { L10n.Requests.mrDeclineHint }
+    public static func accepted(_ name: String) -> String { L10n.Requests.mrAccepted(name: name) }
+    public static func declined(_ name: String) -> String { L10n.Requests.mrDeclined(name: name) }
+    public static func cardLabel(_ name: String) -> String { L10n.Requests.mrCardLabel(name: name) }
+    public static var unreadable: String { L10n.Requests.mrUnreadable }
+    public static func blockQuestion(_ name: String) -> String { L10n.Requests.blockQuestion(name: name) }
     public static func blockConfirm(_ name: String) -> String {
-        "\(name) can’t send you message requests or see you in People anymore. They aren’t told."
+        L10n.Requests.mrBlockConfirm(name: name)
     }
-    public static func blocked(_ name: String) -> String { "\(name) is blocked. They can’t send you requests anymore." }
-    public static let reported = "Thanks for reporting. A person will look at it."
+    public static func blocked(_ name: String) -> String { L10n.Requests.mrBlocked(name: name) }
+    public static var reported: String { L10n.Requests.reported }
 
     // A public profile (the request itself is written in a request chat, RequestChats.swift)
-    public static let message = "Message"
+    public static var message: String { L10n.Requests.message }
     /// The profile's Message button once a request is pending.
-    public static let sent = "Request sent"
-    public static let guest = "Sign up to send message requests"
+    public static var sent: String { L10n.Requests.requestSent }
+    public static var guest: String { L10n.Requests.mrGuest }
 
     // Settings → Privacy and security
-    public static let settingsTitle = "Message requests and People"
-    public static let allowSetting = "Allow message requests from people you haven’t met"
-    public static let allowHelp = "When off, your Message button is hidden for people you haven’t met."
-    public static let hideSetting = "Hide me from People discovery"
-    public static let hideHelp = "Your public profile stays reachable by link, but isn’t listed in People."
-    public static let declinedList = "Declined message requests"
-    public static let declinedNote = "They aren’t told. To them, the request still looks sent, and they can’t send another until you undo it."
-    public static let noDeclined = "No declined message requests."
-    public static func undoLabel(_ name: String) -> String { "Undo decline: \(name)" }
-    public static func restored(_ name: String) -> String { "\(name) is back in your requests in People." }
+    public static var settingsTitle: String { L10n.Requests.mrTitle }
+    public static var allowSetting: String { L10n.Requests.mrAllow }
+    public static var allowHelp: String { L10n.Requests.mrAllowNote }
+    public static var hideSetting: String { L10n.Requests.mrHide }
+    public static var hideHelp: String { L10n.Requests.mrHideNote }
+    public static var declinedList: String { L10n.Requests.declinedTitle }
+    public static var declinedNote: String { L10n.Requests.declinedNote }
+    public static var noDeclined: String { L10n.Requests.declinedEmpty }
+    public static func undoLabel(_ name: String) -> String { L10n.Requests.a11yUndoDecline(name: name) }
+    public static func restored(_ name: String) -> String { L10n.Requests.restored(name: name) }
 
     /// The chat's first message when it came from an accepted request.
-    public static let chatLabel = "Message request"
+    public static var chatLabel: String { L10n.Requests.mrDetail }
 
     // Edit profile
-    public static let publicProfileTitle = "Public profile"
-    public static let publicCity = "Public city"
-    public static let publicCityHelp = "Shown on your public profile and used to sort People by distance. Only the city, never your address."
-    public static let publicName = "Public display name"
-    public static let savePublicProfile = "Save public profile"
+    public static var publicProfileTitle: String { L10n.People.publicProfile }
+    public static var publicCity: String { L10n.People.publicCity }
+    public static var publicCityHelp: String { L10n.People.publicCityHelp }
+    public static var publicName: String { L10n.People.publicName }
+    public static var savePublicProfile: String { L10n.People.savePublicProfile }
 
     // People directory
-    public static let directoryFailed = "Public profiles couldn’t load."
-    public static let directoryMoreFailed = "More public profiles couldn’t load."
-    public static let directoryLoading = "Loading more people…"
+    public static var directoryFailed: String { L10n.People.directoryFailed }
+    public static var directoryMoreFailed: String { L10n.People.directoryMoreFailed }
+    public static var directoryLoading: String { L10n.People.directoryLoading }
 
     /// A request chat's error for a core/server error (web `messageRequestError`).
     public static func error(_ message: String) -> String {
-        if message.contains("message_request_empty") { return "Write a first message." }
-        if message.contains("message_request_too_long") { return "Keep it to \(MessageRequestText.maxChars) characters." }
-        if message.contains("message_requests_off") { return "They don’t take message requests right now." }
-        if message.contains("rate_limited") || message.contains("429") { return "You sent many message requests today. Try again tomorrow." }
-        if message.contains("message_request_waiting") { return "They already sent you a request. Look in People." }
-        if message.contains("already_connected") { return "You’re already connected. Open your chat instead." }
-        if message.contains("signup_required") { return "Sign up to send message requests." }
-        return "Couldn’t send it. Try again."
+        if message.contains("message_request_empty") { return L10n.Requests.errEmpty }
+        if message.contains("message_request_too_long") { return L10n.Requests.errTooLong(count: String(MessageRequestText.maxChars)) }
+        if message.contains("message_requests_off") { return L10n.Requests.errOff }
+        if message.contains("rate_limited") || message.contains("429") { return L10n.Requests.errRateLimited }
+        if message.contains("message_request_waiting") { return L10n.Requests.errWaiting }
+        if message.contains("already_connected") { return L10n.Requests.errConnected }
+        if message.contains("signup_required") { return L10n.Requests.errSignup }
+        return L10n.Requests.errSend
     }
 }
 
@@ -246,7 +249,7 @@ public enum MessageRequestCopy {
 public enum DemoMessageRequests {
     public static let prefix = "demo-message-request-"
     public static let requesters: [(personId: String, text: String)] = [
-        ("jonas", "Hi! Our Sunday canal loop passes your street. Want to join us this week?"),
+        ("jonas", "Hi! Our Sunday canal loop passes your street. Want to join us this week?"), // i18n-ignore: demo user content
     ]
 
     static func view(_ person: SocialHubKit.Person, text: String) -> MessageRequest {

@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import {
   Fragment,
   useEffect,
@@ -23,18 +24,18 @@ export default function PublicProfileBanner(props: Props) {
         className={["public-banner"].filter(Boolean).join(" ")}
         data-component="PublicProfileBanner"
       >
-        <strong data-component="PublicProfileBanner">SocialHub</strong>
+        <strong data-component="PublicProfileBanner">SocialHub</strong>{/* i18n-ignore: brand name */}
         <p data-component="PublicProfileBanner">
-          Stay in touch with people you met.
+          {t("profile.publicBannerLead")}
           <br data-component="PublicProfileBanner" />
-          With privacy, encryption &amp; no ads.
+          {t("profile.publicBannerPrivacy")}
         </p>
         <button
           onClick={onSignup}
           className={["signup"].filter(Boolean).join(" ")}
           data-component="PublicProfileBanner"
         >
-          Signup
+          {t("people.guestSignUp")}
         </button>
         <button
           onClick={() =>
@@ -43,7 +44,7 @@ export default function PublicProfileBanner(props: Props) {
           className={["learn"].filter(Boolean).join(" ")}
           data-component="PublicProfileBanner"
         >
-          Click here to learn more
+          {t("profile.publicBannerLearn")}
         </button>
         <div
           id={"public-profile-info"}
@@ -51,18 +52,17 @@ export default function PublicProfileBanner(props: Props) {
           data-component="PublicProfileBanner"
         >
           <h2 data-component="PublicProfileBanner">
-            Meet, connect and stay in touch.
+            {t("profile.publicBannerMoreTitle")}
           </h2>
           <p data-component="PublicProfileBanner">
-            This interactive UI uses sample people and browser-local data.
-            Create a demo profile to explore the connected screens.
+            {t("profile.publicBannerMoreBody")}
           </p>
           <button
             popoverTarget={"public-profile-info"}
             popoverTargetAction={"hide"}
             data-component="PublicProfileBanner"
           >
-            Close
+            {t("common.close")}
           </button>
         </div>
       </div>

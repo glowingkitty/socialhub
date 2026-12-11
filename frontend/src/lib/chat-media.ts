@@ -30,6 +30,7 @@ import { getMedia, putMedia, type StoredPart } from "./media-store";
 import { mediaPolicy, mediaSync } from "./media-sync";
 import { REAL_BACKEND } from "./backend/mode";
 import { demoMediaFetch } from "./demo-media-sync";
+import { t } from "./i18n";
 
 /** Anything a chat message can carry: a photo or video with sizes, or a voice message or file. */
 export type ChatItem = PreparedChatMedia | PreparedChatFile;
@@ -69,10 +70,10 @@ async function blurOf(thumbnail: Blob): Promise<string> {
 
 /** Prepare the chosen photos and videos on this device (in order). */
 export async function prepareChatMedia(files: File[], onProgress?: (share: number) => void): Promise<PreparedChatMedia[]> {
-  if (files.length > MAX_CHAT_MEDIA) throw new Error(`You can send up to ${MAX_CHAT_MEDIA} photos and videos at once.`);
+  if (files.length > MAX_CHAT_MEDIA) throw new Error(t("chats.tooManyMedia", { max: MAX_CHAT_MEDIA }));
   const out: PreparedChatMedia[] = [];
   for (const [index, file] of files.entries()) {
-    if (!isPostVideo(file) && file.size > MAX_POST_FILE_BYTES) throw new Error("Each photo can be up to 40 MB.");
+    if (!isPostVideo(file) && file.size > MAX_POST_FILE_BYTES) throw new Error(t("chats.photoTooLarge"));
     const prepared = await preparePostMedia(file, {
       onProgress: (share) => onProgress?.((index + share) / files.length),
     });
@@ -324,12 +325,12 @@ export function chatMediaFilename(message: Message, index: number, type = "") {
   const pad = (n: number) => String(n).padStart(2, "0");
   const stamp = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}-${pad(when.getMinutes())}`;
   const kind = item?.kind === "video" ? "video" : "photo";
-  return `SocialHub ${kind} ${stamp}.${extension(type, kind)}`;
+  return `SocialHub ${kind} ${stamp}.${extension(type, kind)}`; // i18n-ignore: a download file name
 }
 
 /** Save the decrypted file with its name (web: a download). */
 export async function downloadChatMedia(chat: Conversation, message: Message, index: number) {
-  if (message.expiry) throw new Error("Disappearing media can’t be saved.");
+  if (message.expiry) throw new Error(t("chats.disappearingMediaNoSave"));
   const blob = await chatMediaBlob(chat, message, index);
   const href = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -343,7 +344,7 @@ export async function downloadChatMedia(chat: Conversation, message: Message, in
 
 /** Share the decrypted file through the system (Save to Photos/Files where offered). */
 export async function shareChatMedia(chat: Conversation, message: Message, index: number) {
-  if (message.expiry) throw new Error("Disappearing media can’t be saved.");
+  if (message.expiry) throw new Error(t("chats.disappearingMediaNoSave"));
   const blob = await chatMediaBlob(chat, message, index);
   const file = new File([blob], chatMediaFilename(message, index, blob.type), { type: blob.type });
   await navigator.share({ files: [file] });

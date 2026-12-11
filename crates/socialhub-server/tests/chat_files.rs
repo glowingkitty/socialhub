@@ -89,10 +89,15 @@ fn voice_messages_files_limits_guests_and_transcripts() {
     assert_eq!(body["media"][1]["filename"], "Plan.pdf");
     assert_eq!(bob.chat_media(&chat, &id_, 0, "full").unwrap(), audio);
     assert_eq!(bob.chat_media(&chat, &id_, 1, "full").unwrap(), doc);
-    // One size only for voice and files.
+    // One size only for voice; a file has a thumb only when its sender added a document
+    // preview (b6e326e5), and this one has none.
+    fail(
+        bob.chat_media(&chat, &id_, 0, "thumb"),
+        "invalid_media_part",
+    );
     fail(
         bob.chat_media(&chat, &id_, 1, "thumb"),
-        "invalid_media_part",
+        "404: media_part_unavailable",
     );
     assert_eq!(
         s.count("SELECT count(*) FROM media_objects WHERE purpose='chat_file'"),

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
+import { t } from "#lib/i18n";
 import "./ChatMediaViewer.css";
 
 interface Props {
@@ -55,13 +56,13 @@ export default function ChatPdfViewer({ url, name }: Props) {
   return (
     <section className="cmv-pdf" data-component="ChatPdfViewer" aria-label={name}>
       {image && !error ? <div className="cmv-pdf-page" ref={setHost} /> : (
-        <p role="status">{error ? "This page couldn’t be displayed. Use Download to open the PDF." : "Opening PDF…"}</p>
+        <p role="status">{error ? t("chats.pdfPageError") : t("chats.openingPdf")}</p>
       )}
       {pdf && pdf.numPages > 1 && (
-        <div className="cmv-pdf-controls" role="group" aria-label="PDF pages">
-          <button type="button" className="button" onClick={() => turn(-1)} disabled={page === 1}>Previous page</button>
+        <div className="cmv-pdf-controls" role="group" aria-label={t("chats.a11yPdfPages")}>
+          <button type="button" className="button" onClick={() => turn(-1)} disabled={page === 1}>{t("chats.previousPage")}</button>
           <span aria-live="polite">{page} / {pdf.numPages}</span>
-          <button type="button" className="button" onClick={() => turn(1)} disabled={page === pdf.numPages}>Next page</button>
+          <button type="button" className="button" onClick={() => turn(1)} disabled={page === pdf.numPages}>{t("chats.nextPage")}</button>
         </div>
       )}
     </section>

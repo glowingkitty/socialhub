@@ -922,8 +922,19 @@ impl<T: Transport> Client<T> {
 mod tests {
     use super::*;
     #[test]
+    fn a_public_text_post_keeps_its_body_without_media() {
+        // The server refuses a public body with keys beyond text, location and media; a
+        // text-only post must not gain an empty "media" key on the way.
+        let master = json!(encoded([17; 32]));
+        let mut body = json!({"text":"Public canal meetup."});
+        seal_public_drawings(&mut body, &master, &json!("author"), "post").unwrap();
+        assert_eq!(body, json!({"text":"Public canal meetup."}));
+        open_public_drawings(&mut body, Some(&master), &json!("author"), "post");
+        assert_eq!(body, json!({"text":"Public canal meetup."}));
+    }
+    #[test]
     fn public_drawings_are_recoverable_only_for_the_author_and_original_post() {
-        let master = json!(encoded(&[17; 32]));
+        let master = json!(encoded([17; 32]));
         let author = json!("author");
         let drawing = json!(
             r##"{"version":1,"strokes":[{"color":"#e32f49","width":0.012,"points":[{"x":0.2,"y":0.3}]}]}"##

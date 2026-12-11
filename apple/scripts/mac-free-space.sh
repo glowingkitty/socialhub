@@ -14,7 +14,9 @@
 #   4. tool caches through their own commands: Homebrew, npm, pnpm, pip; Cargo registry/git caches
 #   5. rebuildable build output in the repositories and all their git worktrees: target,
 #      node_modules, .vite and dist directories, and old apple/build/testflight-* / mac-check-*
-#      run folders (the newest of each stays), ONLY when git reports them as ignored
+#      run folders (the newest of each stays), ONLY when git reports them as ignored; build
+#      products (dd, derived, rust) of other apple/build run folders and of ad-hoc simulator checks
+#      (~/.socialhub-simulator/*/derived) idle for 6 hours, only under the Xcode lock
 #   6. git worktrees that are fully saved: no changes or untracked files, no stash for their
 #      branch, every commit on a remote branch, not locked, not used by a running process and not
 #      changed in the last 6 hours; removed with `git worktree remove` (never --force) + prune.
@@ -27,6 +29,8 @@
 # provisioning profiles, tracked files or any repository with unsaved work.
 #
 # Repositories (step 5, 6): SOCIALHUB_CLEANUP_REPOS (space-separated paths; default: this repo).
+# An isolated check retry can set SOCIALHUB_RECLAIM_RETRY_PRODUCTS=1 with its own
+# SOCIALHUB_CURRENT_RUN_DIR to reclaim transient products from its previous attempt.
 # Runs under the machine-wide Xcode lock, so no build is using the files it removes; the release
 # script calls it while already holding the lock.
 set -euo pipefail
@@ -181,6 +185,9 @@ remove "$HOME/.cargo/registry/src" "Cargo registry sources"
 remove "$HOME/.cargo/git/checkouts" "Cargo git checkouts"
 done_early
 
+# True when nothing in the folder changed in the last 6 hours (stops at the first recent file).
+idle() { [[ -z "$(find "$1" -mmin -360 -print -quit 2>/dev/null)" ]]; }
+
 # --- 5. rebuildable output in repositories and worktrees -----------------------------------------
 repos="${SOCIALHUB_CLEANUP_REPOS:-$root}"
 trees="$(mktemp)"
@@ -242,7 +249,55 @@ while IFS= read -r tree; do
       fi
     done
   done
+  # Build products of any other per-run folder under apple/build (ad-hoc review or check runs such
+  # as apple/build/staging-review-<sha>): Xcode DerivedData (`dd`, `dd-*`, `derived`) and Rust
+  # output (`rust`), when git ignores them and nothing in them changed for 6 hours. Logs, screens,
+  # proof and XCFrameworks beside them stay. Only under the Xcode lock (no build is using them).
+  if [[ "${SOCIALHUB_XCODE_LOCK_HELD:-}" == 1 ]]; then
+    for products in "$tree"/apple/build/*/dd "$tree"/apple/build/*/dd-* "$tree"/apple/build/*/derived "$tree"/apple/build/*/rust; do
+      [[ -d "$products" ]] || continue
+      case "$products" in "$tree"/apple/build/core/*) continue ;; esac
+      run="$(dirname "$products")"
+      [[ "$run" != "${SOCIALHUB_CURRENT_RUN_DIR:-}" ]] || continue
+      idle "$products" || { log "kept $products (changed in the last 6 hours)"; continue; }
+      if git -C "$tree" check-ignore -q -- "${products#"$tree"/}" 2>/dev/null; then
+        remove "$products" "build products of an old run"
+      fi
+    done
+    # A retry can rebuild its own intermediates. Keep the resolved packages, simulator
+    # framework, logs and recordings so this doesn't repeat downloads or lose evidence.
+    run="${SOCIALHUB_CURRENT_RUN_DIR:-}"
+    if [[ "${SOCIALHUB_RECLAIM_RETRY_PRODUCTS:-}" == 1 && -d "$run" && ! -L "$run" && ! -L "$tree/apple/build" &&
+          "$(dirname "$run")" == "$tree/apple/build" && "$run" != "$tree/apple/build/core" ]] &&
+        (( $(free_kb) < minimum_gb * 1048576 )); then
+      for products in "$run/rust" "$run/dd/Build" "$run/dd/ModuleCache.noindex"; do
+        if [[ -d "$products" && ! -L "$products" && ! -L "$(dirname "$products")" ]] &&
+            git -C "$tree" check-ignore -q -- "${products#"$tree"/}" 2>/dev/null; then
+          remove "$products" "intermediate products of the requesting retry"
+        fi
+      done
+    fi
+  fi
 done < "$trees"
+# DerivedData of ad-hoc simulator checks (~/.socialhub-simulator/<check>/derived, beside the
+# check's own worktree `src` and its `proof`): rebuildable, about 5 GB each. Removed when nothing in
+# it changed for 6 hours and only under the Xcode lock; the worktree and proof stay.
+if [[ "${SOCIALHUB_XCODE_LOCK_HELD:-}" == 1 ]]; then
+  for products in "$HOME"/.socialhub-simulator/*/derived; do
+    [[ -d "$products" ]] || continue
+    idle "$products" || { log "kept $products (changed in the last 6 hours)"; continue; }
+    remove "$products" "simulator check build products"
+  done
+  # The same ad-hoc checks can leave a complete, regenerable framework inside their
+  # worktree. Keep any unsaved source, screenshots and logs in that worktree.
+  for products in "$HOME"/.socialhub-simulator/*/src/apple/build/core/SocialHubCore.xcframework; do
+    [[ -d "$products" && "$(cd "$products" && pwd -P)" == "$products" ]] || continue
+    check_tree="${products%/apple/build/core/SocialHubCore.xcframework}"
+    git -C "$check_tree" check-ignore -q -- apple/build/core/SocialHubCore.xcframework || continue
+    idle "$products" || { log "kept $products (changed in the last 6 hours)"; continue; }
+    remove "$products" "simulator check generated framework"
+  done
+fi
 done_early
 
 # --- 6. fully saved git worktrees ----------------------------------------------------------------

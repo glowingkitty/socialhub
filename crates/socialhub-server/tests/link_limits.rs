@@ -13,7 +13,9 @@ fn day(n: u32) -> Window {
 
 #[test]
 fn group_links_default_to_30_days_and_never_is_still_allowed() {
-    let s = System::new();
+    // A group name needs the guideline check: without a moderation provider the server refuses
+    // it (group_name_check_unavailable), so the test double is on.
+    let s = System::configured(|s| s.moderation.provider = "mock".into());
     let mut alice = s.user("alice", false);
     alice.publish_device().unwrap();
     let chat = alice.create_group("Just me", &[], None).unwrap();

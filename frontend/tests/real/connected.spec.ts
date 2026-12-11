@@ -15,6 +15,15 @@ async function connections(page: Page) {
   return sheet;
 }
 
+/** The development entitlement (paid, validated profile) from a CLI device of each account. */
+async function entitle(...accounts: Account[]) {
+  for (const a of accounts) {
+    const cli = cliDevice();
+    await cli.login(a.email);
+    cli.run(['development-entitlement']);
+  }
+}
+
 async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   const sending = await connections(sender);
   await sending.getByLabel('Find by username').fill(b.username);
@@ -59,6 +68,9 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     const recipient = await other.newPage();
     await signUp(page, a);
     await signUp(recipient, b);
+    // Finding someone by username needs a paid, validated profile on both sides (`/people`);
+    // test accounts get it from the CLI.
+    await entitle(a, b);
     await connect(page, recipient, a, b);
     captions.endStep('Sign in to two test accounts and accept the connection.');
 
@@ -79,14 +91,18 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     await recipient.getByRole('button', { name: new RegExp(a.username) }).first().click();
     await expect(messages(recipient).getByText(text)).toBeVisible();
     const fileText = 'Only the conversation can read this document.';
+    // Files go up as encrypted chunks (`/media/{id}/chunks/{n}`, b80cbb58), which can start as
+    // soon as the file is chosen: listen before choosing it.
+    const upload = recipient.waitForRequest((req) => /\/media\/[^/]+\/chunks\/\d+$/.test(req.url()) && req.method() === 'PUT');
     const fileChooser = recipient.waitForEvent('filechooser');
     await recipient.getByRole('button', { name: 'Attach a file', exact: true }).click();
     await (await fileChooser).setFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
     await recipient.getByRole('textbox', { name: 'Message', exact: true }).fill('See the meeting notes.');
-    const upload = recipient.waitForRequest((req) => req.url().includes('/attachments/') && req.method() === 'PUT');
     await recipient.getByRole('button', { name: 'Send', exact: true }).click();
     const attachmentRequest = await upload;
-    expect(attachmentRequest.postData()).not.toContain(fileText);
+    const sealed = attachmentRequest.postDataBuffer();
+    expect(sealed?.length).toBeGreaterThan(0);
+    expect(sealed!.toString('latin1')).not.toContain(fileText);
     expect((await attachmentRequest.response())?.ok()).toBeTruthy();
     await page.bringToFront();
     const downloadButton = messages(page).getByRole('button', { name: 'Download meeting.txt' });
@@ -117,12 +133,8 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     const recipient = await other.newPage();
     await signUp(page, author);
     await signUp(recipient, reader);
+    await entitle(author, reader);
     await connect(page, recipient, author, reader);
-    for (const a of [author, reader]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
-    }
     const settings = await connections(page);
     await settings.getByRole('button', { name: `Add ${reader.username} to close friends` }).click();
     await expect(settings.getByRole('button', { name: `Remove ${reader.username} from close friends` })).toBeVisible();
@@ -162,17 +174,30 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     const headers = { authorization: (await (await readerFeed).allHeaders()).authorization };
     const grants = await recipient.request.get(API_URL + '/audiences/grants', { headers, params: { epoch_ids: rotated.header.epoch_id } });
     expect(grants.ok()).toBeTruthy();
-    expect(await grants.json()).toEqual({ grants: [] });
-    const hidden = await recipient.request.get(API_URL + '/posts/' + rotated.header.post_id, { headers });
-    expect(hidden.status()).toBe(404);
-    captions.endStep('Remove the close friend and publish with a fresh key. The removed account receives no grant.');
+    // Close friends are private (0400144f, docs/specs/posting.md "Close friends are private"):
+    // every met connection gets exactly one packet for each close-friends version, the real key
+    // for members and a same-size decoy for everyone else, so the server can't tell who is a
+    // close friend. The removed friend holds only the decoy for the new version: the post is
+    // delivered as ciphertext, never in plaintext, and their app can't open it (hidden above).
+    const received = (await grants.json()).grants as { epoch_id: string; kind: string }[];
+    expect(received.map(({ epoch_id, kind }) => ({ epoch_id, kind }))).toEqual([{ epoch_id: rotated.header.epoch_id, kind: 'close' }]);
+    const delivered = await recipient.request.get(API_URL + '/posts/' + rotated.header.post_id, { headers });
+    expect(delivered.ok()).toBeTruthy();
+    expect(await delivered.text()).not.toContain(after);
+    captions.endStep('Remove the close friend and publish with a fresh key. The removed account only holds a decoy and can’t read it.');
 
     await card.getByRole('button', { name: 'Like post' }).click();
     await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
     await card.locator('[data-post-action="comments"]').click();
     await card.getByRole('textbox', { name: 'Add a comment' }).fill('I can bring a map.');
+    // The comment shows at once; reload only after the server has it (a public comment is
+    // checked first), or the reload can cut the request off.
+    const commented = recipient.waitForResponse((r) => r.url() === API_URL + '/posts' && r.request().method() === 'POST');
     await card.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(card.getByText('I can bring a map.')).toBeVisible();
+    const comment = await commented;
+    expect(comment.ok()).toBeTruthy();
+    expect((await comment.json()).status).toBe('published');
     await recipient.reload();
     await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
     await card.locator('[data-post-action="comments"]').click();
@@ -194,16 +219,26 @@ test('public feed filters, likes and replies work, and close-friend removal rota
   }
 });
 
-test('a cold page opens a seeded feed with 240 encrypted posts and loads older entries', async ({ page }, info) => {
+// Your own posts show only as "Your latest post" above the feed (fe012a23, owner decision 5 Dec
+// 2026), so the 240 seeded posts come from a connection: the reader's feed pages through them.
+test('a cold page opens a seeded feed with 240 encrypted posts and loads older entries', async ({ page, browser }, info) => {
   const a = account('scalefeed');
+  const author = account('scaleauthor');
   const started = performance.now();
   await page.goto('/#people');
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   const firstScreenMs = Math.round(performance.now() - started);
   await signUp(page, a);
+  const other = await browser.newContext();
+  try {
+    await signUp(await other.newPage(), author);
+    await entitle(a, author);
+    await connect(page, other.pages()[0], a, author);
+  } finally {
+    await other.close();
+  }
   const cli = cliDevice();
-  await cli.login(a.email);
-  cli.run(['development-entitlement']);
+  await cli.login(author.email);
   cli.seedFeed();
 
   const feed = performance.now();

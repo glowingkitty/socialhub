@@ -151,6 +151,10 @@ test('tapping a pin opens the profile with the slide-in; clusters zoom in', { ta
   // Zoomed out over Berlin, the contact and Marco merge into a numbered cluster; tapping it zooms in.
   await page.getByRole('button', { name: 'Show map' }).click();
   const map = page.getByRole('region', { name: 'Map of people' });
+  // Current-city pins (6c2327f3) sit at the Berlin centre and would hold the contact's home pin
+  // in their cluster; this test is about home pins, so that layer is hidden.
+  await map.getByRole('button', { name: 'Current city', exact: true }).click();
+  await expect(map.getByRole('button', { name: 'Current city', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(map.getByRole('button', { name: 'Robin Lee', exact: true })).toBeVisible();
   const cluster = map.getByRole('button', { name: /people here\. Zoom in/ }).first();
   for (let step = 0; step < 6 && !(await cluster.isVisible()); step++) {

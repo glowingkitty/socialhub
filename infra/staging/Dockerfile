@@ -27,6 +27,8 @@ COPY crates/ crates/
 COPY frontend/src/lib/interests/catalog.json frontend/src/lib/interests/catalog.json
 # The server and core embed the About me story prompts (crates/*/src/about_story.rs).
 COPY frontend/src/lib/story-prompts.json frontend/src/lib/story-prompts.json
+# The server embeds its email and push texts per language (crates/socialhub-server/build.rs).
+COPY frontend/src/lib/i18n/messages/ frontend/src/lib/i18n/messages/
 COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/build-face.sh scripts/build-whistle.sh scripts/pack-face-model.sh scripts/
 RUN set -eu; triple="$(cat /target-triple)"; \
     if [ "$TARGETARCH" != "$BUILDARCH" ]; then \
@@ -65,9 +67,10 @@ FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS web-build
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN corepack pnpm install --frozen-lockfile
-COPY frontend/index.html frontend/vite.config.ts ./
+COPY frontend/index.html frontend/vite.config.ts frontend/pwa-build.ts ./
 COPY frontend/static/ static/
 COPY frontend/src/ src/
+COPY catalog/congress-40c3.json /src/catalog/
 COPY --from=rust-build /src/frontend/src/lib/backend/generated/ ./src/lib/backend/generated/
 COPY --from=rust-build /src/frontend/src/lib/signal-import/generated/ ./src/lib/signal-import/generated/
 # Profile verification: the face-match WASM and the SHA-256 pinned models, served from this origin.
@@ -76,10 +79,11 @@ COPY --from=rust-build /src/frontend/src/lib/verification/generated/ ./src/lib/v
 COPY --from=rust-build /src/frontend/static/models/face/ ./static/models/face/
 # Rough browser transcripts: the Whistle WASM; its SHA-256 pinned model is fetched below.
 COPY --from=rust-build /src/frontend/src/lib/whistle/generated/ ./src/lib/whistle/generated/
-COPY frontend/scripts/fetch-face-models.mjs frontend/scripts/fetch-whistle-model.mjs scripts/
-RUN node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs
+COPY frontend/scripts/fetch-face-models.mjs frontend/scripts/fetch-whistle-model.mjs frontend/scripts/fetch-profile-photo-models.mjs scripts/
+RUN node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs && node scripts/fetch-profile-photo-models.mjs
 ARG SOCIALHUB_ORIGIN
 ARG SOCIALHUB_PUBLIC_API_URL
+ARG VITE_DESERT_ANT_API_KEY
 RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL="${SOCIALHUB_PUBLIC_API_URL:-${SOCIALHUB_ORIGIN}/api}" \
     corepack pnpm exec vite build --outDir build-real
 # Native app passkeys and universal links (apple/project.yml associated domains): the apps

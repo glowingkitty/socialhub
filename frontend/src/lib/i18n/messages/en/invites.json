@@ -1,0 +1,20 @@
+{
+  "linkFailed": "Couldn’t create this invite link. Try again.",
+  "invited": "You’re invited to SocialHub",
+  "signUp": "Create an account to connect with the person who sent you this invite.",
+  "connected": "Their name and photo are in People now.",
+  "checking": "Checking the invite…",
+  "message": "Hi {name}! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:",
+  "messageNoName": "Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:",
+  "copied": "Invite copied, paste it in the chat",
+  "shareTitle": "Join me on SocialHub",
+  "errorUsed": "This invite has been used or has expired. Ask for a new one, or scan their code when you meet.",
+  "errorMismatch": "This invite doesn’t match the person it names. Ask them to send it again.",
+  "openFailed": "Couldn’t open this invite. Try again.",
+  "a11yClose": "Close invite",
+  "signUpButton": "Sign up",
+  "logIn": "Log in",
+  "title": "Invite",
+  "connectedTitle": "You’re connected",
+  "liveOnly": "Invite links open in the live app."
+}

@@ -39,7 +39,7 @@ struct SealedChatListVault: ChatListVault {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: Self.account,
         ]
         #if os(macOS)
         if dataProtection { query[kSecUseDataProtectionKeychain as String] = true }

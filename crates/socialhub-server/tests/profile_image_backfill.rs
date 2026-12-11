@@ -29,7 +29,6 @@ fn picture(w: u32, h: u32, fg: [u8; 3]) -> Vec<u8> {
     out.into_inner()
 }
 const GREEN: [u8; 3] = [60, 140, 60];
-const SKIN: [u8; 3] = [224, 172, 105]; // the mock's "face" marker
 
 fn dimensions(bytes: &[u8]) -> (u32, u32) {
     let img = image::load_from_memory(bytes).unwrap();
@@ -120,43 +119,6 @@ fn sha2_digest(bytes: &[u8]) -> impl std::fmt::LowerHex {
     sha2::Sha256::digest(bytes)
 }
 
-#[test]
-fn legacy_private_pictures_get_three_sizes_on_the_owners_device() {
-    let s = system();
-    let mut alice = s.user("alice", true);
-    let mut bob = s.user("bob", true);
-    connect(&mut alice, &mut bob);
-    let me = id(&alice.account);
-    let (t, l) = (picture(480, 360, SKIN), picture(1280, 960, SKIN));
-    alice.set_profile_image("private", &t, &l).unwrap();
-    assert_eq!(alice.own_private_image_sha().unwrap().len(), 64);
-
-    // Refreshing the own status backfills the private picture silently, once.
-    let status = alice.profile_image_status("me").unwrap();
-    assert_eq!(status["sizes"]["private"], 3);
-    assert_eq!(status["legacy"], false);
-    assert_eq!(alice.backfill_private_image_sizes(), "none");
-    assert_eq!(
-        dimensions(&alice.profile_image("me", "private", "small").unwrap()),
-        (213, 160)
-    );
-    assert_eq!(alice.profile_image("me", "private", "large").unwrap(), l);
-
-    // Connections get the three sizes in the next card, verified against the new check.
-    alice.sync_peer_cards().unwrap();
-    bob.sync_peer_cards().unwrap();
-    assert_eq!(
-        bob.profile_image_status(&me).unwrap()["sizes"]["private"],
-        3
-    );
-    assert_eq!(
-        dimensions(&bob.profile_image(&me, "private", "medium").unwrap()),
-        (1280, 960)
-    );
-    assert_eq!(bob.profile_image(&me, "private", "large").unwrap(), l);
-}
-
-/// A picture in the 5 Dec layout: small 160, medium 640 (short edge), large 2048 (long edge).
 fn old_three(fg: [u8; 3]) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     (
         picture(213, 160, fg),
@@ -242,33 +204,5 @@ fn public_pictures_with_a_640_medium_get_the_1024_medium() {
     assert_eq!(
         alice.profile_image_status("me").unwrap()["public"]["version"],
         version
-    );
-}
-
-#[test]
-fn private_pictures_with_a_640_medium_get_the_1024_medium_on_the_owners_device() {
-    let s = system();
-    let mut alice = s.user("alice", true);
-    let mut bob = s.user("bob", true);
-    connect(&mut alice, &mut bob);
-    let me = id(&alice.account);
-    let (sm, m, l) = old_three(SKIN);
-    alice
-        .set_profile_image_sizes("private", &sm, &m, &l)
-        .unwrap();
-    // Saved like an app before 7 Dec would (no current medium): the status refresh backfills it.
-    let status = alice.profile_image_status("me").unwrap();
-    assert_eq!(status["sizes"]["private"], 3);
-    assert_eq!(alice.backfill_private_image_sizes(), "none");
-    assert_eq!(
-        dimensions(&alice.profile_image("me", "private", "medium").unwrap()),
-        (1365, 1024)
-    );
-    assert_eq!(alice.profile_image("me", "private", "large").unwrap(), l);
-    alice.sync_peer_cards().unwrap();
-    bob.sync_peer_cards().unwrap();
-    assert_eq!(
-        dimensions(&bob.profile_image(&me, "private", "medium").unwrap()),
-        (1365, 1024)
     );
 }

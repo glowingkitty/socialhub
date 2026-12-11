@@ -86,7 +86,7 @@ public enum ProfileLinks {
         let base = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
         var fragment = "c=" + InviteLinks.formEncode(code)
         if !fingerprint.isEmpty { fragment += "&f=" + InviteLinks.formEncode(fingerprint) }
-        return "\(base)/u/\(ShareLinks.encodeComponent(id))#\(fragment)"
+        return "\(base)/u/\(ShareLinks.encodeComponent(id))#\(fragment)" // i18n-ignore: URL
     }
 
     /// The demo's own link (web fixtures.ts `profileLinks`).
@@ -115,7 +115,7 @@ public enum ProfileLinks {
     public static func decodeInspect(_ data: Data, status: Int) throws -> OpenedProfileLink {
         let json = (try? JSONDecoder().decode(JSONValue.self, from: data)) ?? .null
         guard (200..<300).contains(status) else {
-            throw CoreError(json["detail"].string ?? "profile_link_\(status)")
+            throw CoreError(json["detail"].string ?? "profile_link_\(status)") // i18n-ignore: error code
         }
         var profile: DirectoryPerson?
         if !json["profile"].isNull, let raw = try? JSONEncoder().encode(json["profile"]) {
@@ -129,17 +129,17 @@ public enum ProfileLinks {
     /// What a link that can't be used means for the visitor (web `profileLinkProblem`).
     public static func problem(_ code: String) -> String {
         if code.contains("profile_link_unavailable") || code.contains("_404") || code.hasPrefix("404") {
-            return "This link doesn’t work anymore. Ask them for their current profile link."
+            return L10n.Profile.linkProblemUnavailable
         }
-        if code.contains("own_profile_link") { return "This is your own profile link. Share it with people you want to hear from." }
+        if code.contains("own_profile_link") { return L10n.Profile.linkProblemOwn }
         if code.contains("verification_failed") || code.contains("identity_changed") {
-            return "This link doesn’t match the person it names. Ask them to send it again."
+            return L10n.Profile.linkProblemMismatch
         }
-        if code.contains("profile_link_busy") { return "They’re getting a lot of new messages right now. Try again later." }
+        if code.contains("profile_link_busy") { return L10n.Profile.linkProblemBusy }
         if code.contains("rate_limited") || code.contains("_429") || code.hasPrefix("429") {
-            return "Too many new chats right now. Try again later."
+            return L10n.Profile.linkProblemRateLimited
         }
-        return "Couldn’t open this profile link. Try again."
+        return L10n.Profile.linkProblemGeneric
     }
 
     /// The sheet's error stage (the link itself doesn't work) rather than a retry.
@@ -147,57 +147,57 @@ public enum ProfileLinks {
         code.contains("unavailable") || code.contains("own_profile") || code.contains("verification") || code.contains("identity_changed")
     }
 
-    public static let shareText = "Message me on SocialHub:"
-    public static let shareTitle = "SocialHub"
-    public static let copied = "Profile link copied. Anyone you send it to can message you."
-    public static let shareButton = "Share profile link"
-    public static let copyButton = "Copy profile link"
-    public static let getSocialHub = "Get SocialHub"
-    public static let newHere = "New here?"
+    public static var shareText: String { L10n.Profile.shareText }
+    public static let shareTitle = "SocialHub" // i18n-ignore: app name
+    public static var copied: String { L10n.Profile.profileLinkCopied }
+    public static var shareButton: String { L10n.Profile.shareProfileLink }
+    public static var copyButton: String { L10n.Profile.copyProfileLink }
+    public static var getSocialHub: String { L10n.Profile.getSocialHub }
+    public static var newHere: String { L10n.Profile.newHereShort }
 
     /// The name sheet (web ProfileLinkPanel).
     public enum Sheet {
-        public static func title(_ name: String) -> String { "Message \(name)" }
-        public static let note = "End-to-end encrypted · No account needed"
+        public static func title(_ name: String) -> String { L10n.Profile.linkSheetTitle(name: name) }
+        public static var note: String { L10n.Profile.linkSheetNote }
         public static func help(_ name: String) -> String {
-            "How \(name) sees you. End-to-end encrypted; it stays on this device until you create an account."
+            L10n.Profile.linkSheetHelp(name: name)
         }
-        public static let consentError = "Accept the Terms of Use and the Privacy Policy to start the chat."
-        public static let start = "Start chat"
-        public static let starting = "Starting…"
+        public static var consentError: String { L10n.Profile.linkSheetConsentError }
+        public static var start: String { L10n.Profile.linkSheetStart }
+        public static var starting: String { L10n.Profile.linkSheetStarting }
     }
 
     /// The top of a chat that started through a profile link (web LinkChatTop).
     public enum ChatTop {
-        public static let ownerRest = "wrote via your profile link. You haven’t met in person."
-        public static func owner(_ name: String) -> String { "\(name) \(ownerRest)" }
-        public static let met = "We’ve met in person"
-        public static func waiting(_ name: String) -> String { "Waiting for \(name) to confirm" }
-        public static func metTitle(_ name: String) -> String { "Met \(name) in person?" }
+        public static var ownerRest: String { L10n.Profile.linkChatOwnerRest }
+        public static func owner(_ name: String) -> String { name + " " + ownerRest }
+        public static var met: String { L10n.Profile.linkChatMet }
+        public static func waiting(_ name: String) -> String { L10n.Profile.linkChatWaiting(name: name) }
+        public static func metTitle(_ name: String) -> String { L10n.Profile.linkChatMetTitle(name: name) }
         public static func metBody(_ name: String) -> String {
-            "Only if you really have. \(name) gets a request to confirm. Once they do, you’re connected and see each other’s private profiles."
+            L10n.Profile.linkChatMetBody(name: name)
         }
-        public static let metConfirm = "Yes, we’ve met"
-        public static let sending = "Sending…"
-        public static let metFailed = "Couldn’t send it. Try again."
-        public static func sent(_ name: String) -> String { "Request sent. Waiting for \(name) to confirm." }
-        public static let notNow = "Not now"
-        public static let guestTitle = "This is SocialHub"
-        public static let guestIntro = "A private social network for the people you’ve met in person. Your chats are end-to-end encrypted."
-        public static let guestSignup = "Sign up to keep your chats on all your devices, post, and use everything else. This chat comes with you."
+        public static var metConfirm: String { L10n.Profile.linkChatMetConfirm }
+        public static var sending: String { L10n.Profile.sending }
+        public static var metFailed: String { L10n.Profile.linkChatMetFailed }
+        public static func sent(_ name: String) -> String { L10n.Profile.linkChatSent(name: name) }
+        public static var notNow: String { L10n.Profile.notNow }
+        public static var guestTitle: String { L10n.Profile.guestTitle }
+        public static var guestIntro: String { L10n.Profile.guestIntro }
+        public static var guestSignup: String { L10n.Profile.guestSignup }
     }
 
     /// Settings → Privacy and security → Your profile link (web ProfileLinkSettings).
     public enum Settings {
-        public static let title = "Your profile link"
-        public static let note = "Anyone you send it to can open your public profile and message you, also without an account. It doesn’t expire. Reset it if it reached people it shouldn’t have."
-        public static let copy = "Copy link"
-        public static let reset = "Reset link"
-        public static let resetting = "Resetting…"
-        public static let copied = "Profile link copied."
-        public static let resetDone = "Profile link reset. Links you shared before no longer work."
-        public static let resetTitle = "Reset your profile link?"
-        public static let resetBody = "Links you shared before stop working right away. Chats that already started stay; block someone to stop them."
+        public static var title: String { L10n.Profile.linkSettingsTitle }
+        public static var note: String { L10n.Profile.linkSettingsNote }
+        public static var copy: String { L10n.Profile.copyLink }
+        public static var reset: String { L10n.Profile.resetLink }
+        public static var resetting: String { L10n.Profile.resetting }
+        public static var copied: String { L10n.Profile.linkCopied }
+        public static var resetDone: String { L10n.Profile.resetDone }
+        public static var resetTitle: String { L10n.Profile.resetTitle }
+        public static var resetBody: String { L10n.Profile.resetBody }
     }
 }
 

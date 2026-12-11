@@ -15,6 +15,7 @@
  * `busy`, `hangup`, `media` {muted, camera, screen}. Each carries `from` (the sender's participant
  * id, `account:join`) and, when meant for one device, `to`.
  */
+import { t } from "#lib/i18n";
 import { calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import { endTone, startTone, stopTone } from "./ringtone";
 import { toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
@@ -827,7 +828,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       if (!s.view.videoAllowed) return;
       const track = await cameraTrack(s.view.facing);
       if (!track) {
-        deps.notify("SocialHub needs your camera for video. Allow it in your browser’s settings.");
+        deps.notify(t("calls.cameraNeeded"));
         return;
       }
       await useCamera(s, track);

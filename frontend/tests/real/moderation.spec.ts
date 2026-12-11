@@ -167,3 +167,49 @@ test('reports answer at once both ways, human review, the statement of reasons w
     await context.close();
   }
 });
+
+test('readers open previous end-to-end encrypted post versions', async ({ page, browser }, info) => {
+  test.setTimeout(240_000);
+  const captions = proofCaptions(info);
+  const reader = account('reader');
+  const writer = account('writer');
+  const context = await browser.newContext();
+  try {
+    const author = await context.newPage();
+    await signUp(page, reader);
+    await signUp(author, writer);
+    for (const account of [reader, writer]) {
+      const cli = cliDevice();
+      await cli.login(account.email);
+      cli.run(['development-entitlement']);
+    }
+    await connect(author, page, writer, reader);
+
+    const original = 'Meet for tea by the canal on Saturday.';
+    const edited = 'Meet for tea by the canal on Saturday at noon.';
+    await author.goto('/#posts');
+    await write(author, original, 'met');
+    await expect(author.locator('[data-pinned-post]')).toContainText(original);
+    const currentPost = await openLatestOwnPost(author);
+    await currentPost.getByRole('button', { name: 'Post options' }).click();
+    await author.getByRole('menuitem', { name: 'Edit post' }).click();
+    const edit = author.getByRole('dialog', { name: 'Edit post' });
+    await edit.getByRole('textbox', { name: 'Post text' }).fill(edited);
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(edit).toHaveCount(0);
+    captions.endStep('The reader signs in and connects with the author, who edits a met-only post.');
+
+    await page.goto('/#posts');
+    await article(page, edited).getByRole('button', { name: 'Post options' }).click();
+    await page.getByRole('menuitem', { name: 'Edit history' }).click();
+    const history = page.getByRole('dialog', { name: 'Edit history' });
+    await expect(history.getByRole('listitem')).toHaveCount(1);
+    await expect(history.getByRole('listitem')).toContainText(original);
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('private-post-edit-history.png'), scale: 'css' });
+    captions.endStep('The reader opens edit history and sees the original signed, encrypted version.');
+    await captions.save();
+  } finally {
+    await context.close();
+  }
+});

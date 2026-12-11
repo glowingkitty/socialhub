@@ -16,7 +16,7 @@ use crate::{
     security::keyed,
     state::AppState,
 };
-use axum::{extract::State, routing::post, Json, Router};
+use axum::{extract::State, http::HeaderMap, routing::post, Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -49,6 +49,9 @@ struct NoticeCreate {
     email: String,
     /// "I believe in good faith that the information in this request is accurate and complete."
     good_faith: bool,
+    /// The sender's language for the answer and the emails (else `Accept-Language`).
+    #[serde(default)]
+    language: Option<String>,
 }
 
 fn valid_email(email: &str) -> bool {
@@ -58,8 +61,10 @@ fn valid_email(email: &str) -> bool {
 async fn create(
     State(s): State<AppState>,
     ip: ClientIp,
+    h: HeaderMap,
     ApiJson(d): ApiJson<NoticeCreate>,
 ) -> Result<Json<Value>> {
+    let lang = crate::i18n::request_language(d.language.as_deref(), &h);
     let about = d.about.trim();
     let explanation = d.explanation.trim();
     let email = d.email.trim();
@@ -89,21 +94,22 @@ async fn create(
     .await?;
     let id = uuid::Uuid::new_v4().to_string();
     sqlx::query(
-        "INSERT INTO removal_notices(id,about,reason,explanation,email)VALUES($1,$2,$3,$4,$5)",
+        "INSERT INTO removal_notices(id,about,reason,explanation,email,language)VALUES($1,$2,$3,$4,$5,$6)",
     )
     .bind(&id)
     .bind(about)
     .bind(&d.reason)
     .bind(explanation)
     .bind(email)
+    .bind(lang)
     .execute(&s.pool)
     .await?;
     notify_admin(&s, &id, &d.reason, about).await;
-    confirm(&s, &id, email).await;
+    confirm(&s, lang, &id, email).await;
     Ok(Json(json!({
         "id": id,
         "status": "received",
-        "message": format!("Thanks. We received your request. Reference: {id}. A person will review it and answer you by email."),
+        "message": crate::i18n::t(lang, "server.noticeReceived", &[("id", &id)]),
     })))
 }
 
@@ -127,7 +133,7 @@ pub async fn first_today(s: &AppState, key: &str) -> bool {
 }
 
 /// The admin gets ids and the review commands, never the request's content. Several requests
-/// about the same thing on one day send one email.
+/// about the same thing on one day send one email. Operator email: stays English.
 async fn notify_admin(s: &AppState, id: &str, reason: &str, about: &str) {
     let Some(to) = s.settings.moderation.admin_email.clone() else {
         return;
@@ -160,7 +166,7 @@ async fn notify_admin(s: &AppState, id: &str, reason: &str, about: &str) {
 }
 
 /// Confirmation of receipt to the sender (DSA Art. 16(4)), at most a few a day per address.
-async fn confirm(s: &AppState, id: &str, email: &str) {
+async fn confirm(s: &AppState, lang: &str, id: &str, email: &str) {
     let who = keyed("notice-email", &email.to_lowercase())[..32].to_owned();
     let allowed = limits::check(
         s,
@@ -176,13 +182,9 @@ async fn confirm(s: &AppState, id: &str, email: &str) {
     if !allowed {
         return;
     }
-    let subject = format!(
-        "{}: we received your removal request",
-        s.settings.product_name
-    );
-    let body = format!(
-        "We received your removal request.\n\nReference: {id}\n\nA person will review it and tell you what we decided. We use this email address only to answer your request.\n\nIf you didn't send this request, you can ignore this email.\n"
-    );
+    let args = [("product", s.settings.product_name.as_str()), ("id", id)];
+    let subject = crate::i18n::t(lang, "email.noticeReceiptSubject", &args);
+    let body = crate::i18n::t(lang, "email.noticeReceiptBody", &args);
     send(
         s,
         email,
@@ -233,31 +235,40 @@ pub async fn decide(
     } else {
         "dismissed"
     };
-    let row: Option<String> = sqlx::query_scalar("UPDATE removal_notices SET status=$2,decision=$3,decided_at=now() WHERE id=$1 AND status='open' RETURNING email")
+    let row: Option<(String, Option<String>)> = sqlx::query_as("UPDATE removal_notices SET status=$2,decision=$3,decided_at=now() WHERE id=$1 AND status='open' RETURNING email, language")
         .bind(id)
         .bind(status)
         .bind(json!({"action":action,"note":note,"by":"person"}))
         .fetch_optional(&state.pool)
         .await?;
-    let Some(email) = row else {
+    let Some((email, language)) = row else {
         return Ok(None);
     };
-    let subject = format!(
-        "{}: decision on your removal request",
-        state.settings.product_name
+    let lang = crate::i18n::normalize(language.as_deref().unwrap_or(""));
+    let product = [("product", state.settings.product_name.as_str())];
+    let subject = crate::i18n::t(lang, "email.noticeDecisionSubject", &product);
+    let mut outcome = crate::i18n::t(
+        lang,
+        if status == "actioned" {
+            "email.noticeDecisionActioned"
+        } else {
+            "email.noticeDecisionDismissed"
+        },
+        &[],
     );
-    let outcome = if status == "actioned" {
-        "We reviewed your request and acted on it."
-    } else {
-        "We reviewed your request and decided not to remove the content."
-    };
-    let reason = if note.is_empty() {
-        String::new()
-    } else {
-        format!("\n\nWhy: {note}")
-    };
-    let body = format!(
-        "{outcome}{reason}\n\nReference: {id}\n\nIf you disagree, reply to this email or contact a dispute settlement body under the EU Digital Services Act (Art. 21), or a court.\n"
+    if !note.is_empty() {
+        // The reviewer's note is shown as written.
+        outcome.push_str("\n\n");
+        outcome.push_str(&crate::i18n::t(
+            lang,
+            "email.noticeDecisionWhy",
+            &[("note", note)],
+        ));
+    }
+    let body = crate::i18n::t(
+        lang,
+        "email.noticeDecisionBody",
+        &[("outcome", &outcome), ("id", id)],
     );
     send(
         state,

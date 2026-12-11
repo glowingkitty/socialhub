@@ -51,8 +51,8 @@
 }
 .request-identity {
   position: absolute;
-  left: 12px;
-  right: 12px;
+  inset-inline-start: 12px;
+  inset-inline-end: 12px;
   bottom: 10px;
   display: grid;
   gap: 2px;
@@ -78,8 +78,8 @@
   opacity: 0;
   transition: opacity 120ms ease;
 }
-.request-stamp.accept { left: 12px; color: var(--success); transform: rotate(-10deg); }
-.request-stamp.reject { right: 12px; color: #a52a2a; transform: rotate(10deg); }
+.request-stamp.accept { inset-inline-start: 12px; color: var(--success); transform: rotate(-10deg); }
+.request-stamp.reject { inset-inline-end: 12px; color: #a52a2a; transform: rotate(10deg); }
 .request-card.lean-accept .request-stamp.accept,
 .request-card.lean-reject .request-stamp.reject { opacity: 1; }
 .request-action {
@@ -106,7 +106,9 @@
 .request-caption {
   position: absolute;
   top: calc(100% + 6px);
-  white-space: nowrap;
+  inline-size: calc(var(--request-button) + var(--request-gap));
+  text-align: center;
+  overflow-wrap: anywhere;
   font-size: .75rem;
   font-weight: 600;
   color: var(--success);

@@ -25,9 +25,20 @@ export interface InviteTarget {
   message: string;
 }
 
+/**
+ * The words of an invite. This module stays free of the i18n runtime (unit specs run it in
+ * Node), so the English defaults live here and the app passes translated words
+ * (`inviteWords()` in components/InviteSheet.tsx).
+ */
+export interface InviteWords {
+  message: (firstName: string) => string;
+  copied: string;
+  shareTitle: string;
+}
+
 export function inviteMessage(firstName: string) {
-  const greeting = firstName ? `Hi ${firstName}!` : "Hi!";
-  return `${greeting} I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:`;
+  const greeting = firstName ? `Hi ${firstName}!` : "Hi!"; // i18n-ignore: English default, see InviteWords
+  return `${greeting} I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:`; // i18n-ignore: English default, see InviteWords
 }
 
 const digits = (value: string) => value.replace(/[^\d]/g, "");
@@ -73,15 +84,15 @@ export function messageTarget(contact: Pick<SavedContact, "phone" | "accounts">)
     if (href) return { kind: account.platform as MessageTarget["kind"], href, label: names[account.platform as keyof typeof names] };
   }
   const other = (contact.accounts ?? []).find((item) => !MESSENGERS.has(item.platform) && item.href);
-  if (other?.href) return { kind: "link", href: other.href, label: other.label || "Link" };
+  if (other?.href) return { kind: "link", href: other.href, label: other.label || "Link" }; // i18n-ignore: canonical text, shown through linkText()
   const phone = contact.phone?.replace(/[^\d+]/g, "") ?? "";
   if (digits(phone)) return { kind: "sms", href: `sms:${phone}`, label: "SMS" };
   return null;
 }
 
 /** The invite for this contact's first saved messenger. */
-export function inviteTarget(contact: Pick<SavedContact, "name" | "phone" | "accounts">, firstName = contact.name.trim().split(/\s+/)[0] ?? "", link = DEMO_INVITE_LINK): InviteTarget {
-  const message = inviteMessage(firstName);
+export function inviteTarget(contact: Pick<SavedContact, "name" | "phone" | "accounts">, firstName = contact.name.trim().split(/\s+/)[0] ?? "", link = DEMO_INVITE_LINK, words?: Pick<InviteWords, "message">): InviteTarget {
+  const message = (words?.message ?? inviteMessage)(firstName);
   const copyText = `${message} ${link}`;
   const text = encodeURIComponent(copyText);
   const phone = contact.phone?.trim() ?? "";
@@ -116,9 +127,11 @@ export interface InviteEnvironment {
   copy: (text: string) => Promise<void>;
   share?: (data: ShareData) => Promise<void>;
   toast: (message: string) => void;
+  /** Translated toast and share-sheet title (English defaults otherwise). */
+  words?: Pick<InviteWords, "copied" | "shareTitle">;
 }
 
-export const INVITE_COPIED = "Invite copied, paste it in the chat";
+export const INVITE_COPIED = "Invite copied, paste it in the chat"; // i18n-ignore: English default, see InviteWords
 
 /** Carry out an invite: open the prefilled link, or copy + toast + open, or share. */
 export async function sendInvite(target: InviteTarget, env: InviteEnvironment) {
@@ -129,13 +142,13 @@ export async function sendInvite(target: InviteTarget, env: InviteEnvironment) {
   if (target.href) {
     // Copy first (still inside the tap), then open the chat/profile link.
     await env.copy(target.copyText);
-    env.toast(INVITE_COPIED);
+    env.toast(env.words?.copied ?? INVITE_COPIED);
     env.open(target.href);
     return "copied";
   }
   if (env.share) {
     try {
-      await env.share({ title: "Join me on SocialHub", text: target.message, url: target.url });
+      await env.share({ title: env.words?.shareTitle ?? "Join me on SocialHub" /* i18n-ignore: English default */, text: target.message, url: target.url });
       return "shared";
     } catch (error) {
       // Dismissing the sheet is a choice, not a failure.
@@ -143,7 +156,7 @@ export async function sendInvite(target: InviteTarget, env: InviteEnvironment) {
     }
   }
   await env.copy(target.copyText);
-  env.toast(INVITE_COPIED);
+  env.toast(env.words?.copied ?? INVITE_COPIED);
   return "copied";
 }
 

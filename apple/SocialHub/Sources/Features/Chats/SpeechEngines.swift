@@ -17,16 +17,20 @@ import WhisperKit
 
 /// Configured once, before the first Voz model loads.
 enum DesertAntSetup {
+    static let apiKey: String = {
+        let key = (Bundle.main.object(forInfoDictionaryKey: "DesertAntAPIKey") as? String ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return key.hasPrefix("$(") ? "" : key
+    }()
     /// The production key comes from the build setting `DESERT_ANT_API_KEY` (Info.plist
     /// `DesertAntAPIKey`; empty by default, never committed). Optional: without it the SDK
     /// loads and runs models the same way (no key required, Marco 5 Dec 2026).
     static let configured: Void = {
+        _ = URLProtocol.registerClass(DesertAntPhotoLicenseProtocol.self)
         // Avoid the private Core ML key the SDK sets on M6/A20 Pro chips (App Review risk).
         DesertAnt.fasterNeuralEngineCompile = false
         DesertAnt.logLevel = .error
-        let key = (Bundle.main.object(forInfoDictionaryKey: "DesertAntAPIKey") as? String ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if !key.isEmpty, !key.hasPrefix("$(") { DesertAnt.configure(apiKey: key) }
+        if !apiKey.isEmpty { DesertAnt.configure(apiKey: apiKey) }
     }()
 }
 
@@ -122,8 +126,8 @@ struct WhisperSpeech: SpeechModel {
 
 /// UI tests (`-SHTestTranscriber`): a fixed transcript at once, no model and no download.
 struct TestSpeech: SpeechModel {
-    static let sentText = "Bring the drill to the workshop on Saturday."
-    static let receivedText = "See you at the workshop at ten."
+    static let sentText = "Bring the drill to the workshop on Saturday." // i18n-ignore: sample message content
+    static let receivedText = "See you at the workshop at ten." // i18n-ignore: sample message content
     func transcribe(audio: URL) async throws -> SpeechResult {
         try? await Task.sleep(for: .milliseconds(200))
         // The seeded received message (AppModel.seedTranscriptFixture) vs. a recording just sent.

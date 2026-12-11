@@ -53,7 +53,7 @@ struct MentionPicker: View {
             VStack(alignment: .leading, spacing: 2) {
                 if spaces.isEmpty && events.isEmpty {
                     let trimmed = query.trimmingCharacters(in: .whitespaces)
-                    Text(trimmed.isEmpty ? "No communities, events or projects yet" : "No communities, events or projects match “\(trimmed)”")
+                    Text(trimmed.isEmpty ? L10n.Chats.mentionNone : L10n.Chats.mentionNoMatch(query: trimmed))
                         .font(.lexend(13.6)).foregroundStyle(theme.muted)
                         .padding(9.6)
                         .accessibilityIdentifier("mention-empty")
@@ -73,7 +73,7 @@ struct MentionPicker: View {
         .overlay(RoundedRectangle(cornerRadius: 14.4, style: .continuous).strokeBorder(theme.line))
         .shadow(color: theme.buttonShadow, radius: 4, x: 0, y: 2)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Mention a community, event or project")
+        .accessibilityLabel(L10n.Chats.a11yMentionPicker)
         .accessibilityIdentifier("mention-picker")
     }
 
@@ -141,7 +141,7 @@ struct MentionCard: View {
         if let onOpen {
             Button { onOpen(mention) } label: { label }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Open \(mention.kind == .space ? "community" : mention.kind.rawValue) \(mention.name)")
+                .accessibilityLabel(mention.accessibilityOpenLabel)
                 .accessibilityIdentifier("mention-card-\(mention.kind.rawValue)-\(mention.id)")
         } else {
             label.accessibilityElement(children: .combine)

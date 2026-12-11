@@ -27,6 +27,12 @@ export interface ModerationStatement {
  */
 export interface CrosspostLink { service: string; url: string }
 export interface PostLocation { precision: 'city' | 'country' | 'exact'; label: string; latitude: number; longitude: number; }
+export interface PostEditVersion {
+  revision: number;
+  createdAt: string;
+  text: string;
+  place?: string;
+}
 export interface Post { /** Demo filler (demo-filler.ts): display only, never sent anywhere. */ dummy?: boolean; id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean;
   /** Media positions (0-based, in attachment order) labelled AI generated; absent = `ai` describes the first media. */
   aiMedia?: number[]; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation;
@@ -41,6 +47,7 @@ export interface Post { /** Demo filler (demo-filler.ts): display only, never se
   crosspostLinks?: CrosspostLink[];
   /** Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited. */
   revision?: number; editedAt?: string;
+  previousVersions?: PostEditVersion[];
   profilePinnedAt?: string;
   /** "Paid partnership" label under the author row. */
   paidPartnership?: boolean;
@@ -172,7 +179,7 @@ export type MessageAction =
  * taken when it was sent, carried only inside the encrypted message.
  */
 export interface MessageMention { kind: "space" | "event" | "project"; id: string; name: string; /** Events: ISO start. */ startsAt?: string; /** Spaces: city or district; events: the venue. */ area?: string; }
-export interface Message { /** Spaces and events named with "@". */ mentions?: MessageMention[]; id: string; /** The first message of an accepted message request (docs/specs/message-requests.md). */ messageRequest?: boolean; sequence?: number; replyTo?: string; linkPreview?: LinkPreview; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** A call's transcript sections (shown instead of the text). */ callTranscript?: CallTranscriptRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; /** Disappearing messages (docs/specs/disappearing-messages.md): when this message vanishes on every device (ISO). */ expiresAt?: string; }
+export interface Message { /** A reply to a profile picture (docs/specs/profile-picture-history.md): its owner and id, not the picture. */ pictureReply?: import("./backend/types").PictureReply; /** Spaces and events named with "@". */ mentions?: MessageMention[]; id: string; /** The first message of an accepted message request (docs/specs/message-requests.md). */ messageRequest?: boolean; sequence?: number; replyTo?: string; linkPreview?: LinkPreview; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** A call's transcript sections (shown instead of the text). */ callTranscript?: CallTranscriptRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; /** Disappearing messages (docs/specs/disappearing-messages.md): when this message vanishes on every device (ISO). */ expiresAt?: string; }
 /**
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
  * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.

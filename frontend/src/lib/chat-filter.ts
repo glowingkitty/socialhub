@@ -11,13 +11,15 @@
 import { relationOf } from "./circle-order";
 import { observable } from "./store";
 import type { Conversation, Person } from "./types";
+import { t } from "./i18n";
+import type { PlainKey } from "./chat-actions";
 
 export type ChatWho = "all" | "close" | "met" | "groups";
-export const CHAT_WHO: { id: ChatWho; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "close", label: "Close friends" },
-  { id: "met", label: "People you’ve met" },
-  { id: "groups", label: "Groups" },
+export const CHAT_WHO: { id: ChatWho; labelKey: PlainKey }[] = [
+  { id: "all", labelKey: "chats.filterAll" },
+  { id: "close", labelKey: "chats.filterClose" },
+  { id: "met", labelKey: "chats.filterMet" },
+  { id: "groups", labelKey: "chats.filterGroups" },
 ];
 
 export const chatFilter = observable({ who: "all" as ChatWho, unread: false, unanswered: false });
@@ -40,6 +42,6 @@ export function activeChatFilters(filter: Filter) {
 
 /** "Close friends · Unread", for the "Filtered: … · Clear" hint. */
 export function chatFilterLabel(filter: Filter) {
-  return [filter.who !== "all" ? CHAT_WHO.find(({ id }) => id === filter.who)!.label : "", filter.unread ? "Unread" : "", filter.unanswered ? "Unanswered" : ""]
+  return [filter.who !== "all" ? t(CHAT_WHO.find(({ id }) => id === filter.who)!.labelKey) : "", filter.unread ? t("chats.filterUnread") : "", filter.unanswered ? t("chats.filterUnanswered") : ""]
     .filter(Boolean).join(" · ");
 }

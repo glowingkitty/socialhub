@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import "./EmojiPanel.css";
-import { EMOJI_CATEGORIES, recentEmoji, rememberEmoji, searchEmoji, type EmojiItem } from "#lib/emoji";
-import { STICKER_PACKS } from "#lib/stickers";
+import { EMOJI_CATEGORIES, emojiCategoryLabel, recentEmoji, rememberEmoji, searchEmoji, type EmojiItem } from "#lib/emoji";
+import { STICKER_PACKS, stickerAltText, stickerPackTitle } from "#lib/stickers";
+import { t } from "#lib/i18n";
 import { reducedMotion } from "#lib/motion";
 import type { MessageSticker } from "#lib/types";
 import { stickerSrc } from "#lib/media";
@@ -58,8 +59,8 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
   }, [open, tab]);
 
   const sections = [
-    ...(recent.length ? [{ id: "recent", label: "Recently used", icon: "🕘", items: recent }] : []),
-    ...EMOJI_CATEGORIES,
+    ...(recent.length ? [{ id: "recent", label: t("emoji.recentlyUsed"), icon: "🕘", items: recent }] : []),
+    ...EMOJI_CATEGORIES.map((category) => ({ ...category, label: emojiCategoryLabel(category) })),
   ];
   const results = query.trim() ? searchEmoji(query) : null;
   const builtinPack = STICKER_PACKS.find((item) => item.id === packId);
@@ -71,7 +72,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
     : ownPack
       ? ownPack.stickers.map((sticker) => ({ kind: "own", sticker, pack: ownPack, alt: stickerAlt(sticker, ownPack) }))
       : pack!.stickers.map((sticker) => ({ kind: "builtin", sticker }));
-  const heading = showRecent ? "Recently used" : (ownPack?.title ?? pack!.title);
+  const heading = showRecent ? t("emoji.recentlyUsed") : (ownPack?.title ?? stickerPackTitle(pack!));
 
   function pickSticker(picked: PickedSticker) {
     if (picked.kind === "own" && !onOwnSticker) return;
@@ -154,21 +155,21 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
   );
 
   return (
-    <div id={id} role="region" aria-label="Emoji and stickers" className="emoji-panel" data-component="EmojiPanel">
+    <div id={id} role="region" aria-label={t("emoji.a11yPanel")} className="emoji-panel" data-component="EmojiPanel">
       {tab === "emoji" ? (
         <div role="tabpanel" id={`${base}-emoji`} aria-labelledby={`${base}-emoji-tab`} className="panel-body" data-component="EmojiPanel">
           <div className="panel-top" data-component="EmojiPanel">
             <input
               type="search"
               className="emoji-search"
-              aria-label="Search emoji"
-              placeholder="Search emoji"
+              aria-label={t("emoji.search")}
+              placeholder={t("emoji.search")}
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
               data-component="EmojiPanel"
             />
             {results ? null : (
-              <div role="toolbar" aria-label="Emoji categories" className="categories" data-component="EmojiPanel">
+              <div role="toolbar" aria-label={t("emoji.a11yCategories")} className="categories" data-component="EmojiPanel">
                 {sections.map((section) => (
                   <button
                     key={section.id}
@@ -189,14 +190,14 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
           </div>
           <div ref={scroller} className="panel-scroll" onScroll={scrolled} onKeyDown={gridKeys} data-component="EmojiPanel">
             {results ? (
-              <section aria-label="Emoji search results" data-component="EmojiPanel">
+              <section aria-label={t("emoji.a11ySearchResults")} data-component="EmojiPanel">
                 {results.length ? (
                   <div className="emoji-grid" data-component="EmojiPanel">
                     {results.map((item, index) => emojiButton(item, index === 0))}
                   </div>
                 ) : (
                   <p className="panel-empty" role="status" data-component="EmojiPanel">
-                    No emoji found for “{query.trim()}”
+                    {t("emoji.noResults", { query: query.trim() })}
                   </p>
                 )}
               </section>
@@ -216,13 +217,13 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
         </div>
       ) : (
         <div role="tabpanel" id={`${base}-stickers`} aria-labelledby={`${base}-stickers-tab`} className="panel-body" data-component="EmojiPanel">
-          <div role="toolbar" aria-label="Sticker packs" className="categories packs" data-component="EmojiPanel">
+          <div role="toolbar" aria-label={t("stickers.packsTitle")} className="categories packs" data-component="EmojiPanel">
             {recentPicks.length ? (
               <button
                 type="button"
                 className="category pack"
-                aria-label="Recently used stickers"
-                title="Recently used"
+                aria-label={t("emoji.a11yRecentStickers")}
+                title={t("emoji.recentlyUsed")}
                 aria-pressed={showRecent}
                 onMouseDown={holdFocus}
                 onClick={() => setPackId("recent")}
@@ -236,8 +237,8 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
                 key={item.id}
                 type="button"
                 className="category pack"
-                aria-label={item.title}
-                title={item.title}
+                aria-label={stickerPackTitle(item)}
+                title={stickerPackTitle(item)}
                 aria-pressed={item.id === pack?.id && !showRecent}
                 onMouseDown={holdFocus}
                 onClick={() => setPackId(item.id)}
@@ -264,8 +265,8 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
             <button
               type="button"
               className="category pack manage"
-              aria-label="Manage sticker packs"
-              title="Manage packs"
+              aria-label={t("emoji.a11yManagePacks")}
+              title={t("emoji.managePacks")}
               onClick={() => setManaging(true)}
               data-component="EmojiPanel"
             >
@@ -279,7 +280,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
             {picks.length ? (
               <div className="sticker-grid" data-component="EmojiPanel">
                 {picks.map((picked, index) => {
-                  const alt = picked.kind === "builtin" ? picked.sticker.alt : picked.alt;
+                  const alt = picked.kind === "builtin" ? stickerAltText(picked.sticker) : picked.alt;
                   return (
                     <button
                       key={picked.sticker.id}
@@ -287,7 +288,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
                       data-cell
                       tabIndex={index === 0 ? 0 : -1}
                       className="sticker-cell"
-                      aria-label={`Send sticker: ${alt}`}
+                      aria-label={t("emoji.a11ySendSticker", { alt })}
                       title={alt}
                       onMouseDown={holdFocus}
                       onClick={() => pickSticker(picked)}
@@ -304,7 +305,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
               </div>
             ) : (
               <p className="panel-empty" role="status" data-component="EmojiPanel">
-                No stickers in this pack yet. Add some in Manage packs.
+                {t("emoji.packEmpty")}
               </p>
             )}
           </div>
@@ -319,7 +320,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
           ) : null}
         </div>
       )}
-      <div role="tablist" aria-label="Emoji or stickers" className="panel-tabs" data-component="EmojiPanel">
+      <div role="tablist" aria-label={t("emoji.a11yPanelTabs")} className="panel-tabs" data-component="EmojiPanel">
         {(["emoji", "stickers"] as const).map((name) => (
           <button
             key={name}
@@ -333,7 +334,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
             onClick={() => setTab(name)}
             data-component="EmojiPanel"
           >
-            {name === "emoji" ? "Emoji" : "Stickers"}
+            {name === "emoji" ? t("emoji.tabEmoji") : t("emoji.tabStickers")}
           </button>
         ))}
       </div>

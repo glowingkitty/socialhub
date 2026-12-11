@@ -1,0 +1,15 @@
+{
+  "logIn": "Button, tab and form name: sign in to an existing account.",
+  "signUp": "Tab and form name: create a new account.",
+  "linkDevice": "Tab in the account dialog: link this device to an account that is signed in elsewhere.",
+  "or": "Divider between the passkey button and the email/password fields.",
+  "approve": "Button: allow a new device to join the account.",
+  "account": "Heading of the account sheet.",
+  "guestProfileName": "Name shown for your own profile while you're a guest without a name.",
+  "guestTagline": "Guest start screen tagline; each line break is shown as a new line (web and Apple People/GuestIntro).",
+  "guestDataNoteDevice": "Apple app (People/GuestIntro.swift) version of guestDataNote.",
+  "a11yGuestDataNoteDevice": "Apple app accessibility label (People/GuestIntro.swift).",
+  "approveNoteApp": "Apple wording of approveNote.",
+  "linkApprovedApp": "Apple wording after the other device approved the link.",
+  "someoneNearby": "Default name of a new contact who shared no name."
+}

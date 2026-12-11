@@ -45,14 +45,14 @@ use crate::{
     state::AppState,
 };
 use axum::{
-    Json, Router,
     extract::{Path, State},
     http::HeaderMap,
     routing::{get, post, put},
+    Json, Router,
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use sqlx::PgConnection;
 
 pub const REASONS: [&str; 15] = [
@@ -258,16 +258,20 @@ async fn stored_check(c: &mut PgConnection, key: &str) -> Result<Option<CheckRow
 }
 
 /// The answer the reporter sees.
-fn answer(id: &str, hidden: bool, row: Option<&CheckRow>, stored: bool) -> Value {
+fn answer(lang: &str, id: &str, hidden: bool, row: Option<&CheckRow>, stored: bool) -> Value {
     let (result, category, reason) = row
         .map(|(r, c, why)| (r.as_str(), c.as_str(), why.as_str()))
         .unwrap_or(("unavailable", "none", ""));
-    let message = match result {
-        "removed" => "Thanks. This breaks our community guidelines, so it was removed.",
-        "allowed" => "Thanks. We checked it, and it doesn't break our community guidelines.",
-        "review" => "Thanks. A person will take a closer look.",
-        _ => "Thanks. We couldn't check it automatically, so a person will review it.",
-    };
+    let message = crate::i18n::t(
+        lang,
+        match result {
+            "removed" => "server.reportRemoved",
+            "allowed" => "server.reportAllowed",
+            "review" => "server.reportReview",
+            _ => "server.reportUnavailable",
+        },
+        &[],
+    );
     json!({
         "id": id, "status": "received", "hidden": hidden,
         "restricted": result == "removed",
@@ -315,6 +319,7 @@ async fn receipt(
     report: FiledReport,
     reporter: &str,
     target: &str,
+    language: &str,
 ) -> Result<Value> {
     let manual_post = report.post_revision.is_some() && report.version_key.is_none();
     let checked = match report.version_key {
@@ -330,7 +335,7 @@ async fn receipt(
         _ => checked,
     };
     let hidden = social::hidden(c, reporter, target).await?;
-    let mut result = answer(&report.id, hidden, row.as_ref(), true);
+    let mut result = answer(language, &report.id, hidden, row.as_ref(), true);
     result["reported_at"] = json!(report.created_at);
     Ok(result)
 }
@@ -364,7 +369,7 @@ async fn post_receipt(
     let mut c = s.pool.acquire().await?;
     let p = view_reportable_post(&mut c, &id, &a.id).await?;
     let result = match filed_report(&mut c, &a.id, "post", &id, Some(p.revision)).await? {
-        Some(report) => receipt(&mut c, report, &a.id, &id).await?,
+        Some(report) => receipt(&mut c, report, &a.id, &id, crate::i18n::of(&a)).await?,
         None => Value::Null,
     };
     Ok(Json(result))
@@ -464,7 +469,9 @@ async fn create(
             if hide {
                 hide_post(&mut c, &a.id, &d.target_id).await?;
             }
-            return Ok(Json(receipt(&mut c, existing, &a.id, &d.target_id).await?));
+            return Ok(Json(
+                receipt(&mut c, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?,
+            ));
         }
         p
     };
@@ -575,7 +582,8 @@ async fn create(
                 hide_post(&mut tx, &a.id, &d.target_id).await?;
             }
             if let Some(existing) = existing {
-                let result = receipt(&mut tx, existing, &a.id, &d.target_id).await?;
+                let result =
+                    receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
                 tx.commit().await?;
                 return Ok(Json(result));
             }
@@ -584,7 +592,7 @@ async fn create(
                 notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
             }
             let row = for_reporter(Some(row), urgent);
-            let mut result = answer(&d.id, hide, row.as_ref(), true);
+            let mut result = answer(crate::i18n::of(&a), &d.id, hide, row.as_ref(), true);
             result["reported_at"] = json!(created_at);
             return Ok(Json(result));
         }
@@ -638,7 +646,8 @@ async fn create(
             hide_post(&mut tx, &a.id, &d.target_id).await?;
         }
         if let Some(existing) = existing {
-            let result = receipt(&mut tx, existing, &a.id, &d.target_id).await?;
+            let result =
+                receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
             tx.commit().await?;
             return Ok(Json(result));
         }
@@ -647,7 +656,7 @@ async fn create(
             notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
         }
         let row = ("review".into(), category, String::new());
-        let mut result = answer(&d.id, hide, Some(&row), false);
+        let mut result = answer(crate::i18n::of(&a), &d.id, hide, Some(&row), false);
         result["reported_at"] = json!(created_at);
         return Ok(Json(result));
     }
@@ -680,7 +689,13 @@ async fn create(
         let row = verdict
             .as_ref()
             .map(|v| (result.to_owned(), v.category.clone(), v.reason.clone()));
-        return Ok(Json(answer(&d.id, false, row.as_ref(), false)));
+        return Ok(Json(answer(
+            crate::i18n::of(&a),
+            &d.id,
+            false,
+            row.as_ref(),
+            false,
+        )));
     };
     let author = subject.clone().unwrap_or_default();
     let mut row: Option<CheckRow> = None;
@@ -697,7 +712,7 @@ async fn create(
         let p = reportable.as_ref().expect("verified post");
         if inserted && result == "removed" {
             let removal = json!({"outcome":"removed","category":v.category,"reason":v.reason,"automated":true,
-                "statement":crate::strikes::statement("removed",&v.category,&v.reason,true,Some(&d.target_id))});
+                "statement":crate::strikes::statement(crate::i18n::DEFAULT,"removed",&v.category,&v.reason,true,Some(&d.target_id))});
             sqlx::query("UPDATE posts SET status='restricted',moderation=$1 WHERE id=$2 AND revision=$3 AND header->>'payload_digest'=$4 AND status IN('published','development_fixture')")
                 .bind(&removal)
                 .bind(&d.target_id)
@@ -766,7 +781,7 @@ async fn create(
         hide_post(&mut tx, &a.id, &d.target_id).await?;
     }
     if let Some(existing) = existing {
-        let result = receipt(&mut tx, existing, &a.id, &d.target_id).await?;
+        let result = receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
         tx.commit().await?;
         return Ok(Json(result));
     }
@@ -781,7 +796,7 @@ async fn create(
         notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
     }
     let row = for_reporter(row, urgent);
-    let mut result = answer(&d.id, hide, row.as_ref(), false);
+    let mut result = answer(crate::i18n::of(&a), &d.id, hide, row.as_ref(), false);
     result["reported_at"] = json!(created_at);
     Ok(Json(result))
 }
@@ -799,6 +814,7 @@ fn for_reporter(row: Option<CheckRow>, urgent: bool) -> Option<CheckRow> {
 /// Email the admin about a priority report: ids and the review commands only, never content
 /// or who reported it. One email per reported item a day (a Dragonfly key), however many
 /// people report it; without Dragonfly it is sent anyway.
+/// Operator email: stays English (not in the message catalog, docs/i18n.md).
 async fn notify_priority(s: &AppState, report: &str, kind: &str, target: &str, category: &str) {
     let Some(to) = s.settings.moderation.admin_email.clone() else {
         return;
@@ -1078,7 +1094,7 @@ async fn decide_post(
             note
         };
         json!({"outcome":"removed","category":"other","reason":why,"automated":false,
-            "statement":crate::strikes::statement("removed","other",why,false,Some(post))})
+            "statement":crate::strikes::statement(crate::i18n::DEFAULT,"removed","other",why,false,Some(post))})
     } else {
         json!({"outcome":"allow","category":"none","reason":""})
     };
@@ -1092,12 +1108,20 @@ async fn decide_post(
         .execute(&mut *tx)
         .await?
         .rows_affected();
-    anyhow::ensure!(
-        n != 0
-            || status != "published"
-            || (report_revision.is_some() && current_revision != Some(revision)),
-        "post cannot be published from its current moderation state"
-    );
+    let stale_report = report_revision.is_some() && current_revision != Some(revision);
+    if n == 0 && status == "published" && !stale_report {
+        // A live post the guard above kept (pictures not yet hash-checked, or Jev-held in the
+        // beta) stays where it is. A rejected attempt is no longer in `posts` (it moved to
+        // `rejected_posts`): allowing it (an upheld appeal) only stops it counting.
+        let live: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM posts WHERE id=$1)")
+            .bind(post)
+            .fetch_one(&mut *tx)
+            .await?;
+        anyhow::ensure!(
+            !live,
+            "post cannot be published from its current moderation state"
+        );
+    }
     changed["post"] = json!({"id":post,"status":status,"updated":n});
     let report_status = if status == "removed" {
         "actioned"

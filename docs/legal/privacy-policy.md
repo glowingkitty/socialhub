@@ -24,7 +24,7 @@ Questions and requests: [contact@openmates.org](mailto:contact@openmates.org). A
 - Only what you publish for everyone is readable on our side: public posts, public events and projects, places, your public profile, and your username.
 - We keep as little as possible, and delete it as soon as we no longer need it.
 - In the settings menu you can download all your data ("Export my data") and delete everything ("Delete account"), as a guest or with an account.
-- Profile verification is optional. The face check happens only on your phone or computer; no video, photo or face data is saved or sent to us.
+- Your device checks private profile photos before encrypting them. Up to five people you met by QR can privately confirm that the picture looks like you.
 
 ## What stays on your phone or computer
 
@@ -116,8 +116,8 @@ What it doesn't cover yet:
 
 ## Keeping SocialHub safe
 
-- **Checking public content.** Before a public post, event, project or profile picture is shown, and after every edit of an event or project, it is checked automatically against our [Community Guidelines](/legal/guidelines): its text and pictures, and for videos a few still frames. We also check whether pictures look AI-generated (shown as a label) and, for your private profile picture, whether it clearly shows a face. Your private profile picture is checked once before your device encrypts it; we keep only the result and a fingerprint of it, never the picture itself. If a check can't run, a person reviews the post instead. If an edit isn't allowed, the previous version stays.
-- **Group names and photos** are checked once before your device encrypts them, like a profile picture: the name's text against the guidelines, the photo against the guidelines and for nudity. We keep only the result (and for a photo, its fingerprint), never the name or the photo.
+- **Checking public content.** Before a public post, event, project or profile picture is shown, and after every edit of an event or project, it is checked automatically against our [Community Guidelines](/legal/guidelines): its text and pictures, and for videos a few still frames. We also check whether public pictures look AI-generated and show a label where appropriate. If a check can't run, a person reviews the post instead. If an edit isn't allowed, the previous version stays.
+- **Group names and photos** are checked once before your device encrypts them: the name's text against the guidelines, the photo against the guidelines and for nudity. We keep only the result (and for a photo, its fingerprint), never the name or the photo.
 - **We never scan** your chats, your contacts or posts, events and projects for people you have met. They can only be reported.
 - **Reports.** If you report something, we keep your report, the reason and your note. For an encrypted post, your device shares the key of that one post with us, so we can read exactly that post and nothing else. The person you report is not told who reported them. Reports about intimate images, threats to share them, fake or AI images of you, impersonation and child safety go to a person first.
 - **Removal requests.** Anyone, with or without an account, can ask us to remove content with the form at /removal-request (also in Settings). We keep what you write in it and your email address, which we use only to confirm that we received your request and to tell you our decision.
@@ -127,7 +127,7 @@ What it doesn't cover yet:
 - **AI labels before you post.** While you write a public post, each photo or video is checked for AI generation as soon as it has uploaded, so you see the label before posting. This happens only for public posts, never for posts to people you have met or close friends. We keep only the result for that photo or video (AI or not, and a score), never the picture, and posting uses that result instead of checking again. If you switch the post to people you've met or close friends, the label disappears and nothing more is checked. When a picture or video is found to be AI-generated, your device writes one marker into it saying so (the standard IPTC "digital source type", nothing else) and uploads it again, so the marker stays with the file when it is shared or downloaded. Posts for people you have met or close friends are never checked and never get this marker.
 - **What the checks send, and to whom.** Nothing that identifies you (no name, email address or account details) goes to these services; only what is being checked:
   - **The moderation model** (Jev, run by TypeSafe AI): the text of a public post, event, project, group name or tag, and smaller copies (at most 960 pixels) of its pictures: every size of each photo and, for a video, its poster frame and four still frames.
-  - **Sightengine**: one copy of each public photo (the feed size), or a video's poster frame and four still frames, to check for AI generation and nudity; and your profile pictures, to check for nudity and, for the private one, a face.
+  - **Sightengine**: one copy of each public photo (the feed size), or a video's poster frame and four still frames, to check for AI generation and nudity; and your public profile picture, to check for nudity.
 - **What we keep from the checks.** The result of each check (allowed, held, blocked or labelled, with its category and score) as long as the post, picture or account exists; a rejected post for 90 days (see above); a picture's fingerprint where noted above; nothing of known abuse material except what the law requires for the report. The services themselves may keep what they receive only as their agreements with us allow. [Retention per provider to be confirmed in the data processing agreements.]
 
 ### Known child sexual abuse material
@@ -140,16 +140,13 @@ Private profile media, end-to-end encrypted posts for people you have met or clo
 
 If we confirm a match, we block and delete the content and suspend the account pending review. We keep only the fingerprint and the details needed for the report, for as long as reporting obligations and any applicable legal hold require. We never use match data for AI training.
 
-## Profile verification (optional)
+## Private profile photo checks
 
-You can show the people you have met that your private profile photo really shows you and is recent. They then see a small badge next to your name. Nobody has to do this, nothing else depends on it, and we never ask for an ID document.
+Your device checks whether a face is visible and whether the picture contains nudity before encrypting and saving it. The photo check runs on your device using Face and Moderator by [Desert Ant Labs](https://desertant.com). We receive fingerprints of the prepared images and the encrypted pictures that your selected audience can open. Supported Apple releases can include proof that the check ran in the official app. The web check is marked unverified.
 
-- **How it works:** after you agree on the consent screen, your camera opens. You move your head around and then follow a few head movements in a random order, so a photo or a recorded video can't pass. The app compares a few still images from the camera with your private photo using face-recognition software that runs inside the app. This uses biometric data, a special kind of personal data (Art. 9 GDPR).
-- **What never leaves your device:** the camera video, the still images and the face measurements the software computes. They stay in your device's memory only for the few seconds of the check and are then thrown away. They are not saved, not uploaded and not sent to us or anyone else. The face-recognition software comes with the app or from our own server; no other company takes part.
-- **What we keep:** only the result, signed by your device: that you verified, when, with which app version, how many head movements you did, and a fingerprint (hash) of the private photo you were checked against. This is not biometric data and can't be turned back into your face. We show the badge only to people you have met, never on your public profile.
-- **How long:** the badge ends when you change or remove your private photo (we then delete the result) or after 12 months. You can remove it any time in the settings menu ("Profile verified" → "Remove verification").
-- **What the badge means:** your app confirmed a live face matching your private photo. It is not an identity check and doesn't confirm your name or age. Because the check runs on your device, a manipulated app could fake it.
-- **Why we may do this:** only with your explicit permission (Art. 9(2)(a) GDPR), asked before every check. You can withdraw it any time by removing the verification. [For legal review: whether processing that never leaves the device counts as our processing; we treat it as such to be safe. DPIA notes in docs/specs/profile-verification.md.]
+Your browser downloads the models from SocialHub on first use. The Apple app downloads the model files from Hugging Face when needed. Desert Ant Labs receives basic licence information, including a random installation ID, model and SDK versions, the app or website identifier, platform, and the licence key or token. It receives the connection's IP address and ordinary network headers. It receives no photos, detector results, messages or audio.
+
+We can ask up to the first five people you met by QR whether the private photo looks like you. A new picture can get a new question. Each person can answer once for that picture. Your profile shows the overall status. You never receive a list of voters or individual answers. Three Yes answers with at most one No confirm the photo. Two No answers mark it as unconfirmed and we invite you to choose a more accurate photo.
 
 ## How long we keep things
 
@@ -163,7 +160,7 @@ You can show the people you have met that your private profile photo really show
 - **Our record of moderation decisions** (who decided, what, why, when): at least one year, and as long as the account it is about is suspended.
 - **Signed-in devices:** 30 days after a device was signed out, or 90 days after it was last used. **Security events:** 90 days.
 - **Profile picture checks:** one day, unless the picture is in use.
-- **Profile verification:** the signed result until you change or remove the verified photo, remove the verification or delete your account; it is not shown after 12 months. No video, images or face data are ever kept.
+- **Private profile photo confirmation:** we store the question and answer with that photo’s check record. We remove them when we clean up the check after the photo is replaced or removed, or when either account is deleted.
 - **Connection requests:** a declined request is deleted at once; an unanswered one after 30 days.
 - **Guest identities:** 3 months after the device last connected.
 - **Your account and what you published:** until you delete it.
@@ -187,15 +184,23 @@ What we keep after a deletion, and why: records about reports concerning you and
 
 We share data with the police or other authorities only when a court order or another binding legal order requires it, and we check that it is valid first. We hand over only what we actually have; messages and private posts are end-to-end encrypted, so we can't read them. Where the law allows, we tell you about the request. If an order asks us to keep the data of a named account, we keep what we already have for that account until the order ends, even if a normal deletion period passes or the account is deleted; we don't start collecting anything new. We publish the number of requests and orders once a year in a transparency report.
 
+## iOS and iPadOS Spotlight search
+
+While signed in, SocialHub can make profiles, events, communities and posts available in system search. The protected Core Spotlight index stays on the device. It contains limited profile information, event and community titles, and text from posts the app can currently show, including private posts. The index excludes contact details, addresses, attachments and chats. Turn off Show SocialHub in Spotlight under Privacy to remove the index. SocialHub clears it on sign-out and while app lock is enabled.
+
 ## Cross-posting through Buffer (optional)
 
-You can connect your own account at **Buffer** (Buffer Inc., USA), a service that publishes posts on other social networks, so that a public post you make on SocialHub is also posted to the channels you connected there (for example Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook). Nothing is sent to Buffer unless you connect it and choose channels for a post.
+You can connect your own accounts at **Buffer** (Buffer Inc., USA), a service that publishes posts on other social networks, so that a public post you make on SocialHub is also posted to the channels you connected there (for example Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook). Nothing is sent to Buffer unless you connect it and choose channels for a post.
 
-- **What you give us:** a personal API key that you create in your Buffer account. Your app stores it end-to-end encrypted with your other settings, so we can't read it at rest. Buffer doesn't accept requests straight from browsers or apps, so each time you check the key, refresh your channels or cross-post, your app sends the key to our server for that one request and our server passes it on to Buffer. We don't store the key, write it to logs, or keep it after the request.
+- **What you give us:** a personal API key that you create for each Buffer account. Your app stores each key end-to-end encrypted with your other settings, so we can't read it at rest. Buffer doesn't accept requests straight from browsers or apps, so each time you check the key, refresh your channels or cross-post, your app sends the key to our server for that one request and our server passes it on to Buffer. We don't store the key, write it to logs, or keep it after the request.
 - **What we send to Buffer:** only for **public** posts you choose to cross-post: the post's text and its photos or videos in full quality, without hidden metadata such as the location where they were taken, plus the channels you chose and whether to publish now or add the post to your Buffer queue. Met and close-friends posts are never sent. Buffer and the networks you chose then publish the post under their own terms and privacy policies, and it stays there until you delete it there.
 - **What we keep:** for each cross-posted post, which channels you chose (their Buffer id, network and display name), whether sending worked, Buffer's error message if it didn't, and a link to the published post. Only you see this, next to your post. It is deleted with the post or your account.
-- **How to stop:** disconnect Buffer in Settings → Connected accounts. This removes the key from all your devices. Posts already published on other networks stay there; delete them there if you want. You can also revoke the key in your Buffer account at any time.
+- **How to stop:** disconnect Buffer in Settings → Connected accounts. This removes that account’s key from all your devices. Posts already published on other networks stay there; delete them there if you want. You can also revoke the key in your Buffer account at any time.
 - **Why we may do this:** to carry out what you asked for (Art. 6(1)(b) GDPR). Buffer receives the data as the service you chose, under your own agreement with Buffer, not as our processor. [For legal review: confirm this role split and the transfer basis to the USA.]
+
+### Managed Discord and Telegram channels
+
+You can also connect an incoming Discord webhook or a Telegram bot with posting rights in a channel you manage. We store the credential end-to-end encrypted with your settings. When you check a connection or send a chosen public post, our server passes the credential only to the corresponding service and does not keep it. The selected service receives the post and its attachments under its own terms. Disconnect the destination in Settings → Connected accounts to remove the credential from your devices. Previously published posts remain with the destination.
 
 ## Who helps us
 
@@ -222,7 +227,6 @@ When a helper is outside the EU, we rely on the EU's approved safeguards for suc
 - To keep SocialHub safe and working: security limits, checks of public content, reports.
 - Because the law requires it: reporting serious crimes, keeping records of moderation decisions.
 - With your permission: your location, camera, photos and NFC, only when you use them.
-- With your explicit permission: the optional face check for profile verification, on your device only (Art. 9(2)(a) GDPR).
 
 Storing things on your device is limited to what the app needs to work, so we don't ask for cookie consent: there are no cookies and no tracking.
 

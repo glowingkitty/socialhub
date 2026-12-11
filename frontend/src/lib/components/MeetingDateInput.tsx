@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { localMeetingInput, meetingPrecision, type MeetingPrecision } from "#lib/meeting-date";
+import { t, useLanguage } from "#lib/i18n";
+import { formatDate } from "#lib/i18n/format";
 
-const months = Array.from({ length: 12 }, (_, index) =>
-  new Intl.DateTimeFormat(undefined, { month: "long" }).format(new Date(2000, index, 1)));
+/** Month names in the UI language (built at render time, so a language switch updates them). */
+const monthNames = () => Array.from({ length: 12 }, (_, index) => formatDate(new Date(2000, index, 1), { month: "long" }));
 
 export default function MeetingDateInput({ value, onChange }: { value?: string; onChange: (value?: string) => void }) {
+  useLanguage();
+  const months = monthNames();
   const [precision, setPrecision] = useState(meetingPrecision(value));
   const [year, setYear] = useState(value?.slice(0, 4) ?? "");
   const [month, setMonth] = useState(value?.slice(5, 7) ?? "");
@@ -14,23 +18,23 @@ export default function MeetingDateInput({ value, onChange }: { value?: string; 
       : undefined);
   }
 
-  return <div className="meeting-date-fields" role="group" aria-label="When you met">
+  return <div className="meeting-date-fields" role="group" aria-label={t("places.whenMet")}>
     <label>
-      <span>When you met</span>
+      <span>{t("places.whenMet")}</span>
       <select value={precision} onChange={(event) => {
         const next = event.currentTarget.value as MeetingPrecision;
         setPrecision(next);
         if (next === "unset" || next === "exact") onChange(undefined);
         else updatePartial(next, year, month);
       }}>
-        <option value="unset">Choose date precision</option>
-        <option value="year">Year only</option>
-        <option value="month">Month and year</option>
-        <option value="exact">Date and time</option>
+        <option value="unset">{t("places.precisionChoose")}</option>
+        <option value="year">{t("places.precisionYear")}</option>
+        <option value="month">{t("places.precisionMonth")}</option>
+        <option value="exact">{t("places.dateAndTime")}</option>
       </select>
     </label>
     {precision === "year" || precision === "month" ? <label>
-      <span>Year</span>
+      <span>{t("places.year")}</span>
       <input inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={year} onChange={(event) => {
         const next = event.currentTarget.value.replace(/\D/g, "");
         setYear(next);
@@ -38,18 +42,18 @@ export default function MeetingDateInput({ value, onChange }: { value?: string; 
       }} />
     </label> : null}
     {precision === "month" ? <label>
-      <span>Month</span>
+      <span>{t("places.month")}</span>
       <select value={month} onChange={(event) => {
         const next = event.currentTarget.value;
         setMonth(next);
         updatePartial(precision, year, next);
       }}>
-        <option value="">Choose month</option>
+        <option value="">{t("places.chooseMonth")}</option>
         {months.map((label, index) => <option key={label} value={String(index + 1).padStart(2, "0")}>{label}</option>)}
       </select>
     </label> : null}
     {precision === "exact" ? <label>
-      <span>Date and time</span>
+      <span>{t("places.dateAndTime")}</span>
       <input type="datetime-local" value={meetingPrecision(value) === "exact" ? localMeetingInput(value) : ""} onChange={(event) => {
         const date = event.currentTarget.value;
         if (date) {

@@ -1,0 +1,22 @@
+{
+  "usernameNote": "handle is the @username",
+  "appearance": "Label of the light/dark/system choice",
+  "appearanceSystem": "Follow the device's light/dark setting",
+  "paletteTerracotta": "Color palette name",
+  "paletteLagoon": "Color palette name",
+  "paletteOrchid": "Color palette name",
+  "samplePopulation": "Demo setting: how many sample people live nearby",
+  "securitySignOut": "Button: sign a device out of the account",
+  "deviceSignedIn": "day is “today”, “yesterday” (settings.dayToday/dayYesterday) or a date like “6 Dec”",
+  "deviceActive": "day is “today”, “yesterday” or a date",
+  "dayToday": "Lowercase, inside “Signed in {day}”",
+  "dayYesterday": "Lowercase, inside “Signed in {day}”",
+  "autoDownloadType": "Column heading: the kind of media",
+  "autoDownloadOnWifi": "type is a media kind such as “Photos”",
+  "autoDownloadOnCellular": "type is a media kind such as “Photos”",
+  "mediaPhoto": "Lowercase, inside “Delete {file} from {chat}”",
+  "storageUsedBy": "size is like “4.2 MB”",
+  "deleteChatBodyWeb": "files is like “3 files” (settings.storageFiles)",
+  "deleteChatBodyApple": "files is like “3 files” (settings.storageFiles)",
+  "earlierChat": "Name shown for stored media of a chat that no longer exists"
+}

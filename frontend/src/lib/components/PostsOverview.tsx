@@ -33,6 +33,7 @@ import { AiLabel } from "./MediaBadges";
 import { clearPostMapFocus, focusFor, PostListScopeContext, type PostListScope } from "#lib/post-place";
 import { useStore } from "#lib/store";
 import "./PostsOverview.css";
+import { t } from "#lib/i18n";
 
 /**
  * No infinite scroll (owner rule): the feed shows `pageSize` posts, then a break with people,
@@ -232,7 +233,7 @@ export default function PostsOverview({
       try {
         await paging.onLoadOlder();
       } catch (error) {
-        notify(error instanceof Error ? error.message : "Couldn’t load more posts.");
+        notify(error instanceof Error ? error.message : t("posts.loadMoreError"));
       } finally {
         setLoadingMore(false);
       }
@@ -274,7 +275,7 @@ export default function PostsOverview({
   const moreButton = hasMore ? (
     <div className="posts-more" data-component="PostsOverview">
       <button type="button" className="button outline posts-more-button" disabled={loadingMore} aria-busy={loadingMore || undefined} onClick={() => void showMore()}>
-        {loadingMore ? "Loading posts…" : "Show more posts"}
+        {t(loadingMore ? "posts.loadingPosts" : "posts.showMorePosts")}
       </button>
     </div>
   ) : null;
@@ -329,7 +330,7 @@ export default function PostsOverview({
       inProfile={profile}
       expanded={map}
       onCollapse={() => { if (focus) clearPostMapFocus(); onCollapse(); }}
-      listLabel={profile ? "Profile posts" : "Posts by city"}
+      listLabel={t(profile ? "posts.listProfilePosts" : "posts.listByCity")}
       listClassName={profile
         ? `profile-posts-content posts-view-width${grid ? "" : " posts-list-width"}`
         : `sc-postspage page-content posts-view-content section-card-width posts-view-width${grid ? "" : " posts-list-width"}`}
@@ -340,7 +341,7 @@ export default function PostsOverview({
               active={map}
               pins={pins}
               center={profile ? undefined : knownCity(circleContext(demo.me).city)}
-              label="Map of posts"
+              label={t("posts.mapOfPosts")}
               noun="posts"
               onOpen={onPins ? (id) => onPins([id]) : onOpen}
               onOpenMany={onPins}
@@ -350,14 +351,14 @@ export default function PostsOverview({
         </div>
       }
     >
-      {target && !targetAvailable ? <p role="status" className="empty">This post isn’t available on this device.</p> : null}
+      {target && !targetAvailable ? <p role="status" className="empty">{t("posts.targetUnavailable")}</p> : null}
       {top}
       {pinned && !grid ? <LatestOwnRow key={pinned.id} post={pinned}
         collapsed={pinnedCollapsed && !showPinned ? (
           <div className="latest-own-collapsed" data-pinned-collapsed data-pinned-post data-post-id={pinned.id}>
             <AiLabel />
-            <span>Hidden by your filter: this post has AI media.</span>
-            <button type="button" className="text-button" onClick={() => setShowPinned(true)}>Show post</button>
+            <span>{t("posts.pinnedAiHidden")}</span>
+            <button type="button" className="text-button" onClick={() => setShowPinned(true)}>{t("posts.showPost")}</button>
           </div>
         ) : undefined}
         onAuthor={onAuthor}
@@ -367,7 +368,7 @@ export default function PostsOverview({
       {aiHidden > 0 ? (
         <p className="ai-hidden-note" role="status" data-ai-hidden={aiHidden}>
           {hiddenAiText(aiHidden)}{" "}
-          <button type="button" className="text-button" onClick={() => setHideAiMedia(false)}>Show them</button>
+          <button type="button" className="text-button" onClick={() => setHideAiMedia(false)}>{t("posts.showThem")}</button>
         </p>
       ) : null}
       <div ref={listRoot} className="posts-view-transition" key={grid ? "grid" : "list"} data-post-view={grid ? "grid" : "list"}>
@@ -375,7 +376,7 @@ export default function PostsOverview({
           section="posts"
           idPrefix={listId}
           groups={pagedGroups}
-          empty={empty ?? <p className="empty">{grid ? "No media posts match your filters." : "No posts match your search and filters."}</p>}
+          empty={empty ?? <p className="empty">{t(grid ? "posts.noMediaMatch" : "posts.noPostsMatch")}</p>}
         >
           {(group) => chunksOf(group.items, starts.get(group.key) ?? 0, paging ? pageSize : Infinity).map((chunk) => {
             const end = chunk.start + chunk.items.length;
@@ -397,7 +398,7 @@ export default function PostsOverview({
       </div>
       {!endsAtBreak ? moreButton : null}
       {ownOpenPost ? (
-        <PostSheet label="Your latest post" onClose={() => setOwnOpen(null)}>
+        <PostSheet label={t("posts.yourLatestPost")} onClose={() => setOwnOpen(null)}>
           <div data-own-post-open={ownOpenPost.id}>
             <PostCard post={ownOpenPost} query={query} onAuthor={(id) => { setOwnOpen(null); onAuthor(id); }} startsWithComments />
           </div>

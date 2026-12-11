@@ -36,7 +36,7 @@ public struct PostDocument: Codable, Hashable, Sendable {
         self.pages = pages
     }
 
-    public static let publicError = "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files."
+    public static var publicError: String { L10n.Composer.publicDocumentTypes }
 
     public var allowsPublic: Bool {
         ["pdf", "docx", "xlsx", "pptx", "csv", "tsv", "txt", "md", "markdown"].contains((filename as NSString).pathExtension.lowercased())

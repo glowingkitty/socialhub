@@ -1,4 +1,5 @@
 import type { InkStroke } from "./drawing";
+import type { PlainKey } from "./moderation-copy";
 /**
  * Photo edits on this device, before a post's media pipeline (docs: composer media preview).
  *
@@ -42,27 +43,28 @@ export const ORIGINAL_EDIT: PhotoEdit = {
   brightness: 0, contrast: 0, saturation: 0, warmth: 0, filter: null, filterStrength: 1,
 };
 
-export const ASPECTS: readonly { id: AspectPreset; label: string; ratio: number | null }[] = [
-  { id: "free", label: "Free", ratio: null },
-  { id: "square", label: "Square", ratio: 1 },
-  { id: "4:5", label: "4:5", ratio: 4 / 5 },
-  { id: "16:9", label: "16:9", ratio: 16 / 9 },
+/** `label`: a message key; render it with `t(label)`. */
+export const ASPECTS: readonly { id: AspectPreset; label: PlainKey; ratio: number | null }[] = [
+  { id: "free", label: "composer.photoAspectFree", ratio: null },
+  { id: "square", label: "composer.photoAspectSquare", ratio: 1 },
+  { id: "4:5", label: "composer.photoAspect45", ratio: 4 / 5 },
+  { id: "16:9", label: "composer.photoAspect169", ratio: 16 / 9 },
 ];
 
-export const FILTERS: readonly { id: FilterId; label: string }[] = [
-  { id: "vivid", label: "Vivid" },
-  { id: "warm", label: "Warm" },
-  { id: "cool", label: "Cool" },
-  { id: "faded", label: "Faded" },
-  { id: "mono", label: "Mono" },
-  { id: "vintage", label: "Vintage" },
+export const FILTERS: readonly { id: FilterId; label: PlainKey }[] = [
+  { id: "vivid", label: "composer.photoFilterVivid" },
+  { id: "warm", label: "composer.photoFilterWarm" },
+  { id: "cool", label: "composer.photoFilterCool" },
+  { id: "faded", label: "composer.photoFilterFaded" },
+  { id: "mono", label: "composer.photoFilterMono" },
+  { id: "vintage", label: "composer.photoFilterVintage" },
 ];
 
 export const ADJUSTMENTS = [
-  { id: "brightness", label: "Brightness" },
-  { id: "contrast", label: "Contrast" },
-  { id: "saturation", label: "Saturation" },
-  { id: "warmth", label: "Warmth" },
+  { id: "brightness", label: "composer.photoBrightness" },
+  { id: "contrast", label: "composer.photoContrast" },
+  { id: "saturation", label: "composer.photoSaturation" },
+  { id: "warmth", label: "composer.photoWarmth" },
 ] as const;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));

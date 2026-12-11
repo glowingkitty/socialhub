@@ -28,7 +28,7 @@ struct DirectoryMoreView: View {
                     .font(.lexend(14.4))
                     .foregroundStyle(theme.muted)
                     .multilineTextAlignment(.center)
-                ProfileButton(title: "Try again", kind: .outline, identifier: "directory-more-retry", action: onMore)
+                ProfileButton(title: L10n.Common.retry, kind: .outline, identifier: "directory-more-retry", action: onMore)
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, 24)

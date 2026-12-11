@@ -27,7 +27,7 @@ struct TopBar: View {
                 }
                 .buttonStyle(.pressable)
                 .shellControlFocus("menu")
-                .accessibilityLabel("Open menu")
+                .accessibilityLabel(L10n.A11y.openMenu)
                 .accessibilityIdentifier("open-menu")
                 .padding(.top, 16)
             }
@@ -46,7 +46,7 @@ struct TopBar: View {
                     }
                     .buttonStyle(.pressable)
                     .shellControlFocus("share")
-                    .accessibilityLabel("Share your profile")
+                    .accessibilityLabel(L10n.A11y.shareProfile)
                     .accessibilityIdentifier("share-profile")
                     .padding(.top, 22.5)
                     .padding(.trailing, -5)
@@ -74,7 +74,7 @@ struct TopBar: View {
                     }
                     .buttonStyle(.pressable)
                     .shellControlFocus("profile")
-                    .accessibilityLabel(model.person("me")?.avatarAi == true ? ProfileImageCopy.ownAvatarAi : "Your profile")
+                    .accessibilityLabel(model.person("me")?.avatarAi == true ? ProfileImageCopy.ownAvatarAi : L10n.A11y.ownProfile)
                     .accessibilityIdentifier("my-profile")
                     .padding(.top, 6.5)
                     .zIndex(1)

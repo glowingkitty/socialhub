@@ -8,7 +8,7 @@
 .buffer-settings .status { font-size: .8rem; color: var(--muted); }
 .buffer-settings .status:empty { display: none; }
 .buffer-settings a { text-decoration: underline; text-underline-offset: 3px; }
-.buffer-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; font-size: .85rem; line-height: 1.45; }
+.buffer-steps { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: 4px; font-size: .85rem; line-height: 1.45; }
 .buffer-notice { padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); }
 .buffer-connect { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
 .buffer-connect label, .buffer-connect input { grid-column: 1 / -1; }
@@ -33,7 +33,8 @@
 .buffer-other .buffer-channel { grid-template-columns: 30px 1fr; opacity: .6; }
 .buffer-channel input, .buffer-radio input { width: 20px; height: 20px; accent-color: var(--accent); }
 .buffer-channel-name { display: grid; min-width: 0; }
-.buffer-channel-name, .buffer-channel-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buffer-channel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buffer-channel-name small { white-space: normal; overflow-wrap: anywhere; }
 .buffer-radio { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: .9rem; }
 .buffer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .buffer-actions .button {

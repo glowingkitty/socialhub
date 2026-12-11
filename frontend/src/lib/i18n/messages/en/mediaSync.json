@@ -1,0 +1,14 @@
+{
+  "notAvailable": "Not available on this device",
+  "request": "Request from your other device",
+  "requested": "Requested · waiting for your other device",
+  "tapToDownload": "Tap to download",
+  "download": "Download",
+  "downloading": "Downloading…",
+  "requestFailed": "The request couldn’t be sent. Try again.",
+  "keptDefault": "Kept in the chat",
+  "transferring": "Transferring chats and media from your other device",
+  "transferringPercent": "Transferring chats and media from your other device · {percent, number} %",
+  "availableUntilToday": "Available until today · Get the app to keep it",
+  "availableDays": "{count, plural, one {Available for # more day · Get the app to keep it} other {Available for # more days · Get the app to keep it}}"
+}

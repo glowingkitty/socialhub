@@ -10,6 +10,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import Modal from "#lib/Modal";
 import { reducedMotion } from "#lib/motion";
 import "./PostSheet.css";
+import { t } from "#lib/i18n";
 
 /** How far a downward swipe must travel (or how fast) before it closes the sheet. */
 const CLOSE_DISTANCE = 90;
@@ -24,7 +25,7 @@ if (typeof document !== "undefined") {
   }, true);
 }
 
-export default function PostSheet({ label, closeLabel = "Close post", onClose, children }: {
+export default function PostSheet({ label, closeLabel = t("posts.closePost"), onClose, children }: {
   label: string;
   closeLabel?: string;
   onClose: () => void;

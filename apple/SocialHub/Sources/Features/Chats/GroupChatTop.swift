@@ -28,7 +28,7 @@ struct GroupChatTop: View {
             Button { inviting = true } label: { entry }
                 .buttonStyle(.pressable)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Invite people")
+                .accessibilityLabel(L10n.Groups.invitePeople)
                 .accessibilityValue(GroupChats.inviteSubtitle(members))
                 .accessibilityIdentifier("group-chat-invite")
             let requests = model.joinRequests(conversation.id)
@@ -37,7 +37,7 @@ struct GroupChatTop: View {
                     ForEach(requests) { request in card(request) }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Asking to join")
+                .accessibilityLabel(L10n.Groups.a11yAskingToJoin)
                 .accessibilityIdentifier("group-join-requests")
             }
             if !error.isEmpty {
@@ -63,7 +63,7 @@ struct GroupChatTop: View {
                 .frame(width: 38, height: 38)
                 .background(Circle().fill(theme.accent))
             VStack(alignment: .leading, spacing: 2) {
-                Text("Invite people").font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
+                Text(L10n.Groups.invitePeople).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
                 Text(GroupChats.inviteSubtitle(members)).font(.lexend(12.8)).foregroundStyle(full ? theme.accent : theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -76,9 +76,14 @@ struct GroupChatTop: View {
     }
 
     private func card(_ request: GroupJoinRequest) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            (Text(request.name).bold() + Text(" " + GroupInvites.requestLine)
-                + Text(request.guest ? GroupInvites.requestGuest : "").foregroundColor(theme.muted))
+        // Insert the name after parsing the translated tags so the name stays literal.
+        let namePlaceholder = "\u{FFFC}"
+        let title = L10n.segments(GroupInvites.requestLine(namePlaceholder)).reduce(Text(verbatim: "")) { title, segment in
+            let text = Text(verbatim: segment.text.replacingOccurrences(of: namePlaceholder, with: request.name))
+            return title + (segment.tag == "b" ? text.bold() : text)
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            (title + Text(request.guest ? GroupInvites.requestGuest : "").foregroundColor(theme.muted))
                 .font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if full {
@@ -87,20 +92,20 @@ struct GroupChatTop: View {
             }
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                Button { run(request.id) { try await model.declineJoin(conversation.id, request: request.id) } then: { model.notify("Request declined") } } label: {
-                    GroupButtonLabel(title: "Decline")
+                Button { run(request.id) { try await model.declineJoin(conversation.id, request: request.id) } then: { model.notify(L10n.Groups.joinDeclined) } } label: {
+                    GroupButtonLabel(title: L10n.Chats.reqDecline)
                 }
                 .buttonStyle(.pressable)
                 .disabled(!busy.isEmpty)
-                .accessibilityLabel("Decline \(request.name)")
+                .accessibilityLabel(L10n.Groups.a11yDecline(name: request.name))
                 .accessibilityIdentifier("group-join-decline-\(request.id)")
-                Button { run(request.id) { try await model.approveJoin(conversation.id, request: request.id) } then: { model.notify("Added to the group") } } label: {
-                    GroupButtonLabel(title: busy == request.id ? "Adding…" : request.approved ? "Accepted" : "Accept", primary: true)
+                Button { run(request.id) { try await model.approveJoin(conversation.id, request: request.id) } then: { model.notify(L10n.Groups.joinAccepted) } } label: {
+                    GroupButtonLabel(title: busy == request.id ? L10n.Groups.adding : request.approved ? L10n.Groups.accepted : L10n.Groups.accept, primary: true)
                 }
                 .buttonStyle(.pressable)
                 .disabled(!busy.isEmpty || full || request.approved)
                 .opacity(full || request.approved ? 0.6 : 1)
-                .accessibilityLabel("Accept \(request.name)")
+                .accessibilityLabel(L10n.Groups.a11yAccept(name: request.name))
                 .accessibilityIdentifier("group-join-accept-\(request.id)")
             }
         }
@@ -119,7 +124,7 @@ struct GroupChatTop: View {
                 Haptics.tap()
                 then()
             } catch {
-                self.error = CoreErrors.message(error, fallback: "That didn\u{2019}t work. Try again.")
+                self.error = CoreErrors.message(error, fallback: L10n.Chats.tryAgainError)
             }
             busy = ""
         }
@@ -138,14 +143,14 @@ struct GroupInviteSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text("Invite people").font(.lexend(19.2, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+                Text(L10n.Groups.invitePeople).font(.lexend(19.2, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button(action: close) {
                     Text("×").font(.lexend(24)).foregroundStyle(theme.ink)
                         .frame(width: 36, height: 36).background(Circle().fill(theme.surfaceSoft))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close invite people")
+                .accessibilityLabel(L10n.Groups.a11yCloseInvite)
                 .accessibilityIdentifier("group-invite-close")
             }
             .padding(.bottom, 16)

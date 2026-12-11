@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { OSM_ATTRIBUTION, TILE_URL, tilePosition } from "#lib/places";
 import "./MapPreview.css";
+import { t } from "#lib/i18n";
 import "#lib/map-pin.css";
 import { watchMapTheme } from "#lib/map-theme";
 import { PLACE_PIN_TIP, placePinSvg } from "#lib/map-pin-svg";
@@ -60,7 +61,7 @@ export default function MapPreview({ latitude, longitude, label, zoom = 16, smal
       className={["map-preview", "located", small ? "small" : ""].filter(Boolean).join(" ")}
       data-loaded={loaded || undefined}
       role={href ? undefined : "img"}
-      aria-label={href ? undefined : label ? `Map of ${label}` : (description ?? "Map of the meeting place")}
+      aria-label={href ? undefined : label ? t("places.mapOf", { label }) : (description ?? t("places.mapOfMeetingPlace"))}
     >
       <div className="map-tiles" style={{ transform: `translate(${-offsetX}px, ${-offsetY}px)` }}>
         {tileOffsets(radius.y).flatMap((row) =>
@@ -93,7 +94,7 @@ export default function MapPreview({ latitude, longitude, label, zoom = 16, smal
         dangerouslySetInnerHTML={{ __html: placePinSvg() }}
       />
       {label ? <span className="map-label">{label}</span> : null}
-      {href ? <a className="map-open" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" aria-label={linkLabel ?? "Open in Maps"} /> : null}
+      {href ? <a className="map-open" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" aria-label={linkLabel ?? t("places.openInMaps")} /> : null}
       {passive ? <span className="map-attribution">{OSM_ATTRIBUTION}</span>
         : <a className="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">{OSM_ATTRIBUTION}</a>}
     </div>

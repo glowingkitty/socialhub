@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "#lib/backend";
 import { parseContactLink, sameAccount } from "#lib/contact-links";
@@ -13,6 +14,8 @@ interface Props {
   onClose: () => void;
   onboarding?: boolean;
 }
+
+const PLATFORM_NAMES = { instagram: "Instagram", tiktok: "TikTok" } as const;
 
 export default function ProfileScreenshotImport({ onBack, onClose, onboarding }: Props) {
   useStore();
@@ -88,8 +91,8 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
         setUsePhoto(true);
       }
     } catch {
-      if (!controller.signal.aborted) setError(resources.current ? "Text could not be read. You can enter it below." :
-        "Choose a PNG, JPEG or WebP screenshot under 25 MB.");
+      if (!controller.signal.aborted) setError(resources.current ? t("addContact.screenshotReadFailed") :
+        t("addContact.screenshotFileTypes"));
     } finally {
       if (!controller.signal.aborted) setWorking(false);
     }
@@ -124,7 +127,7 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
       setProfile(undefined);
       setSaved(owner ? "updated" : "added");
     } catch {
-      setError("Could not save this contact. Try again.");
+      setError(t("addContact.screenshotSaveFailed"));
     } finally {
       setSaving(false);
     }
@@ -141,19 +144,19 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
   return (
     <section className="signal-import contact-import screenshot-import" aria-labelledby="signal-import-title">
       <header>
-        <h1 id="signal-import-title" ref={title} tabIndex={-1}>{saved ? "Import complete" : picture && !working ? "Review profile" : "Import a profile screenshot"}</h1>
-        <button type="button" disabled={saving} onClick={onClose}>{saved ? "Done" : onboarding ? "Skip for now" : "Close"}</button>
+        <h1 id="signal-import-title" ref={title} tabIndex={-1}>{saved ? t("addContact.importComplete") : picture && !working ? t("addContact.screenshotReview") : t("addContact.screenshotImport")}</h1>
+        <button type="button" disabled={saving} onClick={onClose}>{saved ? t("common.done") : onboarding ? t("interests.skipForNow") : t("common.close")}</button>
       </header>
-      {saved ? <p className="contact-import-success" role="status">Contact {saved}.</p> : <>
-        <p className="contact-import-lead">Choose a screenshot of a profile page. Text and photos are processed on this device.</p>
-        <div className="screenshot-platform" role="group" aria-label="Profile app">
-          <span>Profile app</span>
+      {saved ? <p className="contact-import-success" role="status">{t(saved === "updated" ? "addContact.screenshotUpdated" : "addContact.screenshotAdded")}</p> : <>
+        <p className="contact-import-lead">{t("addContact.screenshotIntro")}</p>
+        <div className="screenshot-platform" role="group" aria-label={t("addContact.screenshotApp")}>
+          <span>{t("addContact.screenshotApp")}</span>
           {(["instagram", "tiktok"] as const).map((option) => (
             <button type="button" key={option} className={platform === option ? "signal-primary" : ""}
               aria-pressed={platform === option} disabled={saving} onClick={() => {
                 setPlatform(option);
                 setOwnerId("");
-              }}>{option === "instagram" ? "Instagram" : "TikTok"}</button>
+              }}>{PLATFORM_NAMES[option]}</button>
           ))}
         </div>
         <input ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
@@ -161,34 +164,34 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
           event.currentTarget.value = "";
           if (file) void choose(file);
         }} />
-        <button className="signal-primary screenshot-picker" type="button" disabled={saving || working} onClick={() => picker.current?.click()}>{picture ? "Choose another screenshot" : "Choose screenshot"}</button>
-        {working && <p role="status">Reading text on this device…</p>}
+        <button className="signal-primary screenshot-picker" type="button" disabled={saving || working} onClick={() => picker.current?.click()}>{picture ? t("addContact.screenshotChooseAnother") : t("addContact.screenshotChoose")}</button>
+        {working && <p role="status">{t("addContact.screenshotReading")}</p>}
         {picture && !working && <form className="screenshot-review" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <div className="screenshot-fields">
-            <label>Name <input value={name} onChange={(event) => { setName(event.currentTarget.value); setOwnerId(""); }} maxLength={100} /></label>
-            <label>Username <input value={handle} onChange={(event) => { setHandle(event.currentTarget.value); setOwnerId(""); }} required maxLength={31} autoCapitalize="none" spellCheck={false} /></label>
+            <label>{t("profile.nameLabel")} <input value={name} onChange={(event) => { setName(event.currentTarget.value); setOwnerId(""); }} maxLength={100} /></label>
+            <label>{t("addContact.screenshotUsername")} <input value={handle} onChange={(event) => { setHandle(event.currentTarget.value); setOwnerId(""); }} required maxLength={31} autoCapitalize="none" spellCheck={false} /></label>
           </div>
           {!!profile?.lines.length && <details>
-            <summary>Recognized text</summary>
+            <summary>{t("addContact.screenshotRecognizedText")}</summary>
             <ul>{profile.lines.map((line) => <li key={line}>{line}</li>)}</ul>
           </details>}
           {!!matches.length && <fieldset className="screenshot-matches">
-            <legend>Suggested matches</legend>
-            {!exact.length && <label><input type="radio" name="screenshot-contact-match" checked={!owner} onChange={() => setOwnerId("")} /> Add as a new contact</label>}
+            <legend>{t("addContact.screenshotMatches")}</legend>
+            {!exact.length && <label><input type="radio" name="screenshot-contact-match" checked={!owner} onChange={() => setOwnerId("")} /> {t("addContact.screenshotNewContact")}</label>}
             {matches.map(matchOption)}
           </fieldset>}
           <details className="screenshot-photo">
-            <summary>Profile photo</summary>
+            <summary>{t("addContact.screenshotPhoto")}</summary>
             {!owner?.photoId ? <>
-              <p>Click or tap to center the crop on the profile photo.</p>
-              <button type="button" className="screenshot-crop" aria-label="Select photo crop"
+              <p>{t("addContact.screenshotCropHint")}</p>
+              <button type="button" className="screenshot-crop" aria-label={t("addContact.screenshotSelectCrop")}
                 style={{ width: `min(100%, 22rem, ${360 * picture.width / picture.height}px)` }} onClick={(event) => {
                 const rect = event.currentTarget.getBoundingClientRect();
                 const x = event.detail ? (event.clientX - rect.x) * picture.width / rect.width : picture.width / 2;
                 const y = event.detail ? (event.clientY - rect.y) * picture.height / rect.height : picture.height * .25;
                 adjust(x, y, size);
               }}>
-                <img src={picture.url} alt="Selected screenshot" />
+                <img src={picture.url} alt={t("addContact.screenshotSelected")} />
                 {crop && usePhoto && <span aria-hidden="true" style={{
                   left: `${(crop.x - crop.size / 2) / picture.width * 100}%`,
                   top: `${(crop.y - crop.size / 2) / picture.height * 100}%`,
@@ -197,21 +200,21 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
                 }} />}
               </button>
               {crop && <div className="screenshot-crop-controls">
-                <label>Horizontal position <input type="range" min={size / 2} max={picture.width - size / 2} value={crop.x} onChange={(event) => adjust(event.currentTarget.valueAsNumber, crop.y, size)} /></label>
-                <label>Vertical position <input type="range" min={size / 2} max={picture.height - size / 2} value={crop.y} onChange={(event) => adjust(crop.x, event.currentTarget.valueAsNumber, size)} /></label>
-                <label>Crop size <input type="range" min={Math.min(24, picture.width, picture.height)} max={Math.min(picture.width, picture.height)} value={size} onChange={(event) => adjust(crop.x, crop.y, event.currentTarget.valueAsNumber)} /></label>
-                <label><input type="checkbox" checked={usePhoto} onChange={(event) => setUsePhoto(event.currentTarget.checked)} /> Keep the cropped photo</label>
+                <label>{t("addContact.screenshotHorizontal")} <input type="range" min={size / 2} max={picture.width - size / 2} value={crop.x} onChange={(event) => adjust(event.currentTarget.valueAsNumber, crop.y, size)} /></label>
+                <label>{t("addContact.screenshotVertical")} <input type="range" min={size / 2} max={picture.height - size / 2} value={crop.y} onChange={(event) => adjust(crop.x, event.currentTarget.valueAsNumber, size)} /></label>
+                <label>{t("addContact.screenshotCropSize")} <input type="range" min={Math.min(24, picture.width, picture.height)} max={Math.min(picture.width, picture.height)} value={size} onChange={(event) => adjust(crop.x, crop.y, event.currentTarget.valueAsNumber)} /></label>
+                <label><input type="checkbox" checked={usePhoto} onChange={(event) => setUsePhoto(event.currentTarget.checked)} /> {t("addContact.screenshotKeepCrop")}</label>
               </div>}
-            </> : <p>The existing photo will be kept.</p>}
+            </> : <p>{t("addContact.screenshotKeepExisting")}</p>}
           </details>
           <div className="screenshot-save">
             <span className="contact-import-avatar" aria-hidden="true">{initials(name || handle || "?")}</span>
-            <button type="submit" className="signal-primary" disabled={!maySave || saving}>{owner ? "Update contact" : "Add contact"}</button>
+            <button type="submit" className="signal-primary" disabled={!maySave || saving}>{owner ? t("addContact.screenshotUpdateContact") : t("shell.sectionAddContact")}</button>
           </div>
         </form>}
       </>}
       {error && <p role="alert" className="signal-error">{error}</p>}
-      <button type="button" className="signal-change-source" disabled={saving} onClick={onBack}>Change source</button>
+      <button type="button" className="signal-change-source" disabled={saving} onClick={onBack}>{t("addContact.changeSource")}</button>
     </section>
   );
 }

@@ -10,6 +10,7 @@
  * generated (tests/flows/profile-ai-labels.spec.ts). Never set in a normal build.
  */
 import { demo } from "../demo";
+import { fixturePictureReplaced } from "../profile-pictures";
 import type { BackgroundKind, ProfileBackground } from "../profile-backgrounds";
 import type { ProfileBackgroundsBackend, ProfileImageKind, ProfileImagesBackend } from "./types";
 
@@ -50,10 +51,13 @@ function applyBackgrounds() {
 export const testProfileImages: ProfileImagesBackend = {
   available: () => testProfileMediaEnabled(),
   current: (kind) => pictures[kind],
-  async set(kind, { small, medium, large }) {
+  async set(kind, { small, medium, large }, options) {
     const ai = looksAi();
     if (ai && kind === "private") throw new Error("422: image_ai_generated");
     record({ what: "picture", kind, small, medium, large });
+    // A replaced picture becomes a past picture (Only me); Reposition keeps it the same picture.
+    const replaced = pictures[kind];
+    if (replaced && !options?.samePicture) fixturePictureReplaced(replaced.large);
     pictures[kind] = { url: URL.createObjectURL(small), medium: URL.createObjectURL(medium), large: URL.createObjectURL(large), ai, sizes: 3 };
     applyPictures();
     return { ai };

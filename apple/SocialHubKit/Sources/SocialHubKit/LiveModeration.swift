@@ -52,6 +52,11 @@ extension LiveSession {
         _ = try await call("report_human_review", ["id": .string(reportId), "note": .string(note)])
     }
 
+    public func postEditHistory(_ id: String) async throws -> [PostEditVersion] {
+        let result = try await call("post_edit_history", ["id": .string(id)])
+        return result["versions"].array?.compactMap(PostEditVersion.init) ?? []
+    }
+
     /// Edits one's post (text and place). A public edit is checked first; blocked or held it is not
     /// applied and the previous version stays.
     public func editPost(_ id: String, text: String?, location: PostLocation??) async throws -> EditResult {

@@ -11,8 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
 import { openCropSource, prepareProfilePictureCrop, type CropSource, type ProfilePicture } from "./demo-post-media";
-import { CENTER, cleanCrop, type CropPoint } from "./profile-crop";
-import { pictureReplaced } from "./verification/state";
+import { CENTER, cleanCrop, cropAroundFace, type CropPoint } from "./profile-crop";
+import { t, type MessageKey, type MessageParams } from "./i18n";
 
 export type { ProfileImageKind } from "./backend/types";
 
@@ -32,21 +32,32 @@ export type ProfileImageRejection =
   | "no_face" | "ai_generated" | "explicit" | "guidelines" | "invalid" | "not_allowed"
   | "unavailable" | "paused" | "suspended" | "account_required" | "failed";
 
-export const REJECTION_TEXT: Record<ProfileImageRejection, string> = {
-  no_face: "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.",
+/** A message key without placeholders. */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
+/** A record whose values are the messages of `keys`, translated when read (never at import). */
+export function translatedRecord<K extends string>(keys: Record<K, PlainKey>): Record<K, string> {
+  const record = {} as Record<K, string>;
+  for (const key of Object.keys(keys) as K[]) Object.defineProperty(record, key, { get: () => t(keys[key]), enumerable: true });
+  return record;
+}
+
+export const REJECTION_KEYS: Record<ProfileImageRejection, PlainKey> = {
+  no_face: "profile.rejectNoFace",
   // The private picture must be a real photo (the server refuses AI-generated ones): no "Try again",
   // the same picture would fail again; only "Choose another" and "Cancel".
-  ai_generated: "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.",
-  explicit: "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.",
-  guidelines: "This picture breaks the community guidelines.",
-  invalid: "This picture couldn’t be prepared. Try another one.",
-  not_allowed: "This picture can’t be used.",
-  unavailable: "Pictures can’t be checked right now. Try again in a few minutes.",
-  paused: "Photo checks are paused on our side, so this picture wasn’t saved. We’ve been alerted and are fixing it; you don’t need to keep trying.",
-  suspended: "Your account is suspended and will be reviewed.",
-  account_required: "Create an account to add profile photos.",
-  failed: "This picture couldn’t be saved. Try again.",
+  ai_generated: "profile.rejectAiGenerated",
+  explicit: "profile.rejectExplicit",
+  guidelines: "profile.rejectGuidelines",
+  invalid: "profile.rejectInvalid",
+  not_allowed: "profile.rejectNotAllowed",
+  unavailable: "profile.rejectUnavailable",
+  paused: "profile.rejectPaused",
+  suspended: "profile.rejectSuspended",
+  account_required: "profile.rejectAccountRequired",
+  failed: "profile.rejectFailed",
 };
+export const REJECTION_TEXT = translatedRecord(REJECTION_KEYS);
 
 /** Core error ("422: image_no_face", …) → the reason shown under the picker. */
 export function profileImageRejection(error: unknown): ProfileImageRejection {
@@ -82,10 +93,14 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     saved ? { step: "done", preview: saved.url, ai: saved.ai } : { step: "empty" });
   /** The picture being cropped (stays on this device). */
   const source = useRef<CropSource | null>(null);
+  /** Reposition: the same picture in a new crop (no past picture; likes kept). */
+  const samePicture = useRef(false);
   /** The prepared crop, kept for "Try again". */
   const prepared = useRef<ProfilePicture | null>(null);
   const urls = useRef<string[]>([]);
+  const openVersion = useRef(0);
   useEffect(() => () => {
+    ++openVersion.current;
     source.current?.dispose();
     // Saved previews belong to the backend's cache; only the prepared ones are ours.
     for (const url of urls.current) if (url !== images?.current(kind)?.url) URL.revokeObjectURL(url);
@@ -96,13 +111,22 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     source.current = null;
   }
   async function open(blob: Blob, fresh: boolean, check: boolean) {
+    const version = ++openVersion.current;
     setState({ step: "preparing" });
     try {
       dropSource();
       prepared.current = null;
-      source.current = await openCropSource(blob, { check });
-      setState({ step: "cropping", preview: source.current.preview, point: CENTER, fresh });
+      const picture = await openCropSource(blob, { check });
+      if (version !== openVersion.current) { picture.dispose(); return; }
+      source.current = picture;
+      samePicture.current = !fresh;
+      const face = fresh ? await import("./private-photo/check")
+        .then(({ locateProfileFace }) => locateProfileFace(blob)).catch(() => undefined) : undefined;
+      if (version !== openVersion.current) return;
+      const point = face ? cropAroundFace(picture.width, picture.height, face) : CENTER;
+      setState({ step: "cropping", preview: picture.preview, point, fresh });
     } catch {
+      if (version !== openVersion.current) return;
       dropSource();
       setState({ step: "rejected", reason: "invalid" });
     }
@@ -145,9 +169,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     if (!images) return;
     setState({ step: "checking", preview });
     try {
-      const { ai, verification } = await images.set(kind, photo);
-      // A verified person's badge was removed (not clearly the same person): the card returns.
-      if (kind === "private") pictureReplaced(verification ?? "none");
+      const { ai } = await images.set(kind, photo, { samePicture: samePicture.current });
       prepared.current = null;
       setState({ step: "done", preview: images.current(kind)?.url ?? preview, ai });
     } catch (error) {
@@ -168,6 +190,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
   }
   /** Back to the saved image (or empty) after a rejection or a cancelled crop. */
   function reset() {
+    ++openVersion.current;
     prepared.current = null;
     dropSource();
     const current = images?.current(kind);

@@ -1,5 +1,6 @@
 import { useStore } from "#lib/store";
 import { social } from "#lib/social";
+import { t } from "#lib/i18n";
 import "./NavBadge.css";
 
 /** Count of open connection requests on the People tab (nothing when there are none). */
@@ -13,7 +14,7 @@ export default function NavBadge({ section }: { section: string }) {
   return (
     <span className="nav-badge" data-testid={`${section}-badge`} data-component="NavBadge">
       <span aria-hidden="true">{count > 9 ? "9+" : count}</span>
-      <span className="sr-only">, {count} connection {count === 1 ? "request" : "requests"}</span>
+      <span className="sr-only">, {t("a11y.connectionRequestsBadge", { count })}</span>
     </span>
   );
 }

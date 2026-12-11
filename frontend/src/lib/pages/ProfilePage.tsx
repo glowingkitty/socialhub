@@ -1,5 +1,10 @@
 import AvatarViewer, { ViewerAiLabel } from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
+import { language, t, tRich, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
+import ProfilePictureCarousel from "#lib/components/ProfilePictureCarousel";
+import { useProfilePictures } from "#lib/profile-pictures";
+import { setPictureReplyDraft } from "#lib/picture-reply";
+import type { ProfilePicture } from "#lib/backend/types";
 import { backgroundOf } from "#lib/profile-backgrounds";
 import { CENTER, HEADER_ASPECT, PICTURE_ASPECT } from "#lib/profile-crop";
 import { useCroppedImage } from "#lib/use-cropped-image";
@@ -86,8 +91,8 @@ import { ContactImportFlow } from "./SignalImportPage";
 import ProfileInterestsStep from "#lib/components/ProfileInterestsStep";
 import { ownInterests, ownMatchKeys, splitInterests, visibleInterests, type OwnInterest } from "#lib/interests";
 import ProfileNamesForm from "#lib/components/ProfileNamesForm";
-import VerifyProfileCard from "#lib/components/VerifyProfileCard";
-import { hideVerifyCard, openVerification, refreshVerification, replacedPicture, restorePreviousPicture, showVerifyCard, verification } from "#lib/verification/state";
+import PhotoConfirmation from "#lib/components/PhotoConfirmation";
+import type { PhotoConfirmation as Confirmation } from "#lib/backend/types";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
@@ -117,10 +122,17 @@ function sharedEntries(person: { handle: string; contacts?: Parameters<typeof fi
   return fixtureSharedEntries(person.contacts ?? { signal: `${handle}.01`, email: `${handle}@example.test` });
 }
 
-/** One tab bar for every profile; saved contacts start on About me. */
-const MUTUAL_TAB = "We both have met";
-const PERSON_TABS = ["Posts", "About me", MUTUAL_TAB, "Events", "Projects"];
-const CONTACT_TABS = ["About me", "Posts", MUTUAL_TAB, "Events", "Projects"];
+/** One tab bar for every profile; saved contacts start on About me. The English names are the
+ * tab ids (saved in `demo.profileTabs`, used by tests); TAB_LABELS translates them. */
+const MUTUAL_TAB = "We both have met"; // i18n-ignore: tab id
+const PERSON_TABS = ["Posts", "About me", MUTUAL_TAB, "Events", "Projects"]; // i18n-ignore: tab ids
+const CONTACT_TABS = ["About me", "Posts", MUTUAL_TAB, "Events", "Projects"]; // i18n-ignore: tab ids
+/** A message key without placeholders (keys built from data are cast to it). */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+const TAB_LABELS: Record<string, PlainKey> = {
+  Posts: "common.posts", "About me": "profile.tabAbout", [MUTUAL_TAB]: "profile.tabMutual", Events: "common.events", Projects: "profile.tabProjects",
+};
+const tabLabel = (tab: string) => (TAB_LABELS[tab] ? t(TAB_LABELS[tab]) : tab);
 
 export default function ProfilePage({
   personId = "me",
@@ -132,9 +144,10 @@ export default function ProfilePage({
   publicView = false,
   guestSample = false,
   initialTab = "",
-  backLabel = "People",
+  backLabel,
 }: Props) {
   useStore();
+  useLanguage();
   const page = usePage();
   const state = useMutableState(() => ({
     /** Block and report from the profile (owner, 6 Dec 2026). */
@@ -159,10 +172,6 @@ export default function ProfilePage({
   const guestAccount = useGuestAccount();
   // This profile was opened through its owner's profile link (with the code).
   const viaLink = !!linkFor(personId);
-  // Own profile: the verification state for the recommendation card and the badge.
-  useEffect(() => {
-    if (personId === "me") void refreshVerification();
-  }, [personId]);
   const metHere = useRef<HTMLElement>(null);
   const scrollToMet = useRef(false);
   const pictureOrigin = useRef<HTMLElement | null>(null);
@@ -198,19 +207,30 @@ export default function ProfilePage({
   const connectedView = !publicProfile && !guestSample && relationOf(person) !== "other";
   // Someone else's profile (Block and Report); a guest gets the guest card instead of the tabs.
   const otherPerson = !own && !contact && !guestSample && !person.dummy;
+  const profileImages = backend().profileImages;
+  const [photoConfirmation, setPhotoConfirmation] = useState<{ person: string; value: Confirmation | null }>();
+  const shownConfirmation = photoConfirmation?.person === personId && !publicProfile ? photoConfirmation.value : null;
+  useEffect(() => {
+    if (publicProfile || contact || guestSample || (!own && !personId.startsWith("acct:"))) return;
+    let active = true;
+    void profileImages?.confirmation?.(personId).then(value => {
+      if (active) setPhotoConfirmation({ person: personId, value });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [profileImages, personId, publicProfile, contact, guestSample, own, displayPerson.avatar]);
   const guestPerson = otherPerson && !!person.guest;
   const blocked = otherPerson && isBlocked(person.id);
   const safetyActions = otherPerson ? (
     <div className="sc-profilepage profile-safety">
       {blocked ? (
         <button type="button" className="text-button" onClick={() => void unblockPerson(person.id).then(
-          () => notify(`${person.name.split(" ")[0]} is unblocked.`),
-          (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")))}>Unblock</button>
+          () => notify(t("profile.unblocked", { name: person.name.split(" ")[0] })),
+          (error) => notify(friendlyError(error, t("profile.unblockFailed"))))}>{t("profile.unblock")}</button>
       ) : (
-        <button type="button" className="text-button danger" onClick={() => (state.blockAsk = true)}>Block</button>
+        <button type="button" className="text-button danger" onClick={() => (state.blockAsk = true)}>{t("profile.block")}</button>
       )}
       <span aria-hidden="true">·</span>
-      <button type="button" className="text-button" onClick={() => (state.reporting = true)}>Report</button>
+      <button type="button" className="text-button" onClick={() => (state.reporting = true)}>{t("profile.report")}</button>
     </div>
   ) : null;
   /** You share a group with them right now (it vouches for a one-to-one chat with a guest). */
@@ -259,6 +279,14 @@ export default function ProfilePage({
     state.mediaSheet === "background" ? shownBackground?.header : state.mediaSheet && displayPerson.avatar ? largeAvatar || undefined : undefined,
     state.mediaSheet === "background" ? HEADER_ASPECT : PICTURE_ASPECT,
     state.mediaSheet === "background" ? shownBackground?.crop.header ?? CENTER : CENTER);
+  // Profile picture history (docs/specs/profile-picture-history.md): the pictures this viewer
+  // may see, swiped in the full-screen viewer, with likes and Reply.
+  const pictureViewer = state.mediaSheet === "picture" && !mediaContact && !ownMediaEditable && !guestSample && !person.dummy;
+  const { pictures: allPictures, setPictures } = useProfilePictures(own ? "me" : person.id, pictureViewer);
+  // Your own public view shows what everyone sees: the public picture and past ones for everyone.
+  const shownPictures = own && publicProfile
+    ? allPictures?.filter((p) => p.current ? p.kind === "public" : p.visibility === "everyone") ?? null
+    : allPictures;
   const tabKey = contact ? `contact:${contact.id}` : personId;
   // Only real shared connections; the tab is left out when there are none.
   const mutuals = contact || own ? [] : mutualConnections(person, demo.people);
@@ -282,7 +310,7 @@ export default function ProfilePage({
   // "You met at …": open About me (if needed), then scroll smoothly to We met here.
   function showMetHere() {
     scrollToMet.current = true;
-    if (state.tab !== "About me") selectTab("About me");
+    if (state.tab !== "About me") selectTab("About me"); // i18n-ignore: tab id
     else revealMetHere();
   }
   function revealMetHere() {
@@ -303,7 +331,7 @@ export default function ProfilePage({
     state.signup = false;
     state.signupInterests = true;
     goto(sectionHref("profile"));
-    notify("Your browser-local demo profile is ready.");
+    notify(t("profile.demoReady"));
   }
 
   let requestSent = !!demo.meetingRequests[personId];
@@ -343,7 +371,13 @@ export default function ProfilePage({
     saveDemo();
   }
 
-  function message() {
+  /** Reply to a profile picture: the same chat as Message, with the picture quoted above the composer. */
+  function replyToPicture(picture: ProfilePicture) {
+    state.mediaSheet = null;
+    message({ owner: person.id, picture: picture.id, name: (person.privateName || person.name).split(" ")[0] });
+  }
+
+  function message(reply?: { owner: string; picture: string; name: string }) {
     // A saved contact without SocialHub: open their messenger directly (Signal →
     // WhatsApp → Telegram → Instagram, then other links, then SMS).
     if (contact) {
@@ -352,7 +386,7 @@ export default function ProfilePage({
       if (peer && chats) {
         void backend().refreshPeople?.().then(() => {
           if (!demo.people.some(({ id, connected }) => id === peer && connected)) {
-            notify("You can chat once they accept your connection.");
+            notify(t("profile.chatAfterAccept"));
             return;
           }
           return chats.create(peer).then((id) => goto(sectionHref("chats", { preservePanel: false, query: { panel: `chat:${id}` } })));
@@ -361,10 +395,11 @@ export default function ProfilePage({
       }
       const target = messageTarget(contact);
       if (target) browserInviteEnvironment(notify).open(target.href);
-      else notify("No messenger or phone number saved for this contact.");
+      else notify(t("profile.noMessenger"));
       return;
     }
     function showChat(id: string) {
+      if (reply) setPictureReplyDraft(id, reply);
       if (panel) openPanel({ kind: "chat", id });
       else void goto(sectionHref("chats", { query: { panel: `chat:${id}` } }));
     }
@@ -391,7 +426,7 @@ export default function ProfilePage({
     if (!person.connected && !existing && (person.id.startsWith("acct:") || person.publicDirectory)) {
       // Guests keep the same Message button; tapping it explains why and offers sign-up.
       if (guestAccount) {
-        notify("Sign up to send message requests.");
+        notify(t("profile.signupForRequests"));
         guestAccount("signup");
         return;
       }
@@ -430,8 +465,8 @@ export default function ProfilePage({
     state.closeFriendTick++;
     const first = (contact ? contactDisplayName(contact) : person.name).split(" ")[0];
     state.closeFriendNote = target.closeFriend
-      ? `${first} is now a close friend. ${contact ? "" : person.homeAddress ? "Shares their home address with you." : "No home address shared."}`.trim()
-      : `${first} is now a person you’ve met.`;
+      ? t(contact ? "profile.closeFriendNow" : person.homeAddress ? "profile.closeFriendNowHome" : "profile.closeFriendNowNoHome", { name: first })
+      : t("profile.metNow", { name: first });
   }
 
   /** Remove connection (after its confirmation): no longer met, no longer a close friend. */
@@ -445,24 +480,24 @@ export default function ProfilePage({
     person.closeFriend = false;
     delete demo.meetingRequests[person.id];
     saveDemo();
-    state.closeFriendNote = `You’re no longer connected with ${person.name.split(" ")[0]}.`;
+    state.closeFriendNote = t("profile.disconnected", { name: person.name.split(" ")[0] });
   }
 
   /** "We've met", confirmed in the sheet: they'll be asked to confirm. */
   function sendMeetingRequest() {
     const remote = backend().requestConnection;
     if (remote && person.id.startsWith("acct:")) {
-      void remote(person.id).then(() => notify("Connection request sent."), (error: Error) => notify(error.message));
+      void remote(person.id).then(() => notify(t("profile.connectionRequestSent")), (error: Error) => notify(error.message));
       return;
     }
-    demo.meetingRequests[person.id] = "We’ve met";
+    demo.meetingRequests[person.id] = "We’ve met"; // i18n-ignore: stored request kind
     saveDemo();
-    notify(`Request sent. ${person.name.split(" ")[0]} will be asked to confirm.`);
+    notify(t("profile.meetRequestSent", { name: person.name.split(" ")[0] }));
   }
   function withdrawMeetingRequest() {
     delete demo.meetingRequests[person.id];
     saveDemo();
-    notify("Request withdrawn.");
+    notify(t("profile.requestWithdrawn"));
   }
 
   async function invite() {
@@ -479,10 +514,11 @@ export default function ProfilePage({
       if (REAL_BACKEND) env.open = (href) => location.assign(href);
       await sendInvite(inviteTarget(contact, contactDisplayName(contact).split(" ")[0], url), env);
     } catch (error) {
-      notify(friendlyError(error, "Couldn’t open the invite. Try again."));
+      notify(friendlyError(error, t("profile.inviteFailed")));
     }
   }
 
+  const backName = backLabel ?? t("common.people");
   return (
     <>
       <div
@@ -506,13 +542,13 @@ export default function ProfilePage({
           className={["sc-profilepage", "back-wrap"].filter(Boolean).join(" ")}
         >
           <button
-            aria-label={`Back to ${backLabel.toLowerCase()}`}
+            aria-label={t("profile.a11yBackTo", { label: language() === "de" ? backName : backName.toLocaleLowerCase(language()) })}
             onClick={onBack || (() => goto(sectionHref("people")))}
             className={["sc-profilepage", "back"].filter(Boolean).join(" ")}
           >
             <Icon name={"memberBack"}></Icon>
             <span className={["sc-profilepage"].filter(Boolean).join(" ")}>
-              {backLabel}
+              {backName}
             </span>
           </button>
         </div>
@@ -525,12 +561,24 @@ export default function ProfilePage({
           person={contact ? undefined : displayPerson}
           contact={contact}
           own={own && !publicProfile && !contact}
+          photoConfirmed={shownConfirmation?.state === "verified"}
+          photoConfirmation={shownConfirmation ? <PhotoConfirmation
+            key={shownConfirmation.prompt ?? personId}
+            confirmation={shownConfirmation}
+            own={own}
+            onUpdate={own && ownMediaEditable ? () => { state.mediaSheet = "picture"; } : undefined}
+            onAnswer={profileImages?.confirmPhoto ? async (check, yes) => {
+              await profileImages.confirmPhoto?.(personId, check, yes);
+              const value = await profileImages.confirmation?.(personId).catch(() => null);
+              setPhotoConfirmation({ person: personId, value: value ?? null });
+            } : undefined}
+          /> : null}
           pending={requestSent}
           pendingMessage={social.messageOutgoing.some((request) => request.personId === person.id && request.state === "pending")}
           hideMeet={!!guestAccount || !!displayPerson.publicDirectory || guestPerson}
-          tag={guestPerson ? "Guest" : undefined}
+          tag={guestPerson ? t("profile.guestTag") : undefined}
           onFollow={guestPerson ? undefined : follow}
-          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink ? undefined : message}
+          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink ? undefined : () => message()}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onRelation={setRelation}
@@ -539,7 +587,7 @@ export default function ProfilePage({
           onShare={!contact && !guestSample && !own && !guestPerson && canShareProfile(displayPerson, !!guestAccount) ? () => (state.sharing = true) : undefined}
           onEditName={ownEditable ? () => {
             // The name is edited in place in About me.
-            if (state.tab !== "About me") selectTab("About me");
+            if (state.tab !== "About me") selectTab("About me"); // i18n-ignore: tab id
             requestAnimationFrame(() => requestAnimationFrame(() => nameEditor.current?.()));
           } : undefined}
           onMetAt={showMetHere}
@@ -555,7 +603,7 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
-        {mediaContact && !mediaContact.photoId ? <ImageFileInput hidden ref={contactPhotoInput} label="Upload contact profile picture" onChoose={setContactPhotoFile} /> : null}
+        {mediaContact && !mediaContact.photoId ? <ImageFileInput hidden ref={contactPhotoInput} label={t("profile.a11yUploadContactPicture")} onChoose={setContactPhotoFile} /> : null}
         {mediaContact && contactPhotoFile ? <ContactImageCrop file={contactPhotoFile} shape="picture"
           onCancel={() => setContactPhotoFile(undefined)}
           onSave={async (photo) => {
@@ -564,29 +612,29 @@ export default function ProfilePage({
           }} /> : null}
         {viaLink && guestAccount && !hasLocalProfile() ? (
           <p className="get-socialhub-hint">
-            New here? <button type="button" className="button outline" onClick={() => guestAccount("signup")}>Get SocialHub</button>
+            {tRich("profile.newHere", { button: (text) => <button type="button" className="button outline" onClick={() => guestAccount("signup")}>{text}</button> })}
           </p>
         ) : null}
         {guestPerson ? (
           <div className="sc-profilepage page-content narrow guest-card" data-guest-card>
-            <h2>About me</h2>
-            <p>{displayPerson.name} joined without an account. Guests can send text and stickers, not photos or files, and have no public profile.</p>
+            <h2>{t("profile.tabAbout")}</h2>
+            <p>{t("profile.guestCardBody", { name: displayPerson.name })}</p>
             {safetyActions}
           </div>
         ) : null}
         {state.blockAsk ? (
           <ConfirmSheet
-            title={`Block ${person.name.split(" ")[0]}?`}
-            body={`${person.name.split(" ")[0]} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people.`}
-            confirm="Block"
+            title={t("profile.blockTitle", { name: person.name.split(" ")[0] })}
+            body={t("profile.blockBody", { name: person.name.split(" ")[0] })}
+            confirm={t("profile.block")}
             danger
             onCancel={() => (state.blockAsk = false)}
             onConfirm={() => {
               state.blockAsk = false;
               void blockFromChat(person).then(() => {
                 saveDemo();
-                notify(`${person.name.split(" ")[0]} is blocked. They won’t be told.`);
-              }, (error) => notify(friendlyError(error, "Couldn’t block them. Try again.")));
+                notify(t("profile.blocked", { name: person.name.split(" ")[0] }));
+              }, (error) => notify(friendlyError(error, t("profile.blockFailed"))));
             }}
           />
         ) : null}
@@ -594,7 +642,7 @@ export default function ProfilePage({
           <ReportDialog kind="profile" encrypted={false} onClose={() => (state.reporting = false)} onSend={async (reason, note) => {
             const report = backend().posts?.report;
             if (report && person.id.startsWith("acct:")) await report({ kind: "profile", id: person.id, reason, note });
-            notify("Thanks for reporting. A person will look at it.");
+            notify(t("profile.reportThanks"));
           }} />
         ) : null}
         {state.sharing ? <ProfileShareSheet person={displayPerson} onClose={() => (state.sharing = false)} /> : null}
@@ -603,38 +651,22 @@ export default function ProfilePage({
             ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet} origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)} />
             : ownMediaEditable
               ? <ProfileMediaSheet kind={state.mediaSheet} origin={pictureOrigin.current} name={displayPerson.privateName || displayPerson.name} onClose={() => (state.mediaSheet = null)} />
-              : readOnlyMedia ? <AvatarViewer aria-label={state.mediaSheet === "picture" ? "Profile picture" : "Profile background"}
+              : readOnlyMedia ? <AvatarViewer aria-label={state.mediaSheet === "picture" ? t("profile.pictureTitle") : t("profile.backgroundTitle")}
                   origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)}
-                  header={(close) => <div className="av-heading"><h2>{state.mediaSheet === "picture" ? "Profile picture" : "Profile background"}</h2>
+                  header={(close) => <div className="av-heading"><h2>{state.mediaSheet === "picture" ? t("profile.pictureTitle") : t("profile.backgroundTitle")}</h2>
                     {(state.mediaSheet === "picture" ? displayPerson.avatarAi : shownBackground?.ai) ? <ViewerAiLabel /> : null}
-                    <button className="button outline" type="button" onClick={close}>Close</button></div>}>
-                  <ProfileZoomImage key={readOnlyMedia} src={readOnlyMedia} alt={displayPerson.name} />
+                    <button className="button outline" type="button" onClick={close}>{t("common.close")}</button></div>}>
+                  {pictureViewer && shownPictures?.length ? (
+                    <ProfilePictureCarousel personId={own ? "me" : person.id} own={own} pictures={shownPictures} alt={displayPerson.name}
+                      current={readOnlyMedia} onChange={setPictures}
+                      onReply={!own && !contact && !blocked && !guestPerson && !(!displayPerson.connected && displayPerson.messageRequests === false && !viaLink)
+                        ? replyToPicture : undefined} />
+                  ) : <ProfileZoomImage key={readOnlyMedia} src={readOnlyMedia} alt={displayPerson.name} />}
                 </AvatarViewer> : null
         ) : null}
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}
         </p>
-        {own && !publicProfile && !contact && !guestSample && showVerifyCard() ? (
-          <div className="sc-profilepage page-content narrow verify-card-wrap">
-            <VerifyProfileCard
-              expired={verification.status?.state === "expired"}
-              replaced={replacedPicture()}
-              canRestore={!!verification.status?.previous && !!backend().verification?.restorePrevious}
-              restoring={verification.restoring}
-              onRestore={() => {
-                void restorePreviousPicture().then(
-                  (s) => s && notify(s.state === "verified" ? "Your previous picture and its check mark are back." : "Your previous picture is back."),
-                  () => notify("Couldn’t restore your previous picture. Try again."),
-                );
-              }}
-              onVerify={openVerification}
-              onHide={() => {
-                hideVerifyCard();
-                notify("You can verify your profile any time from the settings menu.");
-              }}
-            />
-          </div>
-        ) : null}
         <div
           className={["sc-profilepage", "page-content narrow", !contact && state.tab === "Posts" && "profile-posts-tab"]
             .filter(Boolean)
@@ -643,7 +675,7 @@ export default function ProfilePage({
         >
           <div
             role={"tablist"}
-            aria-label={"Profile sections"}
+            aria-label={t("profile.a11yTabs")}
             className={["sc-profilepage", "tabs", contact ? "contact-tabs" : ""].filter(Boolean).join(" ")}
           >
             {tabs.map((item) => (
@@ -655,7 +687,7 @@ export default function ProfilePage({
                   onClick={() => selectTab(item)}
                   className={["sc-profilepage"].filter(Boolean).join(" ")}
                 >
-                  {item}
+                  {tabLabel(item)}
                 </button>
               </Fragment>
             ))}
@@ -664,12 +696,12 @@ export default function ProfilePage({
             state.tab === "About me" ? (
               <ProfileCards ref={metHere} contact={contact} onEdit={onEdit} onDelete={onDelete} />
             ) : (
-              <section className="sc-profilepage panel invite-state" aria-label={`${state.tab}: invite`}>
+              <section className="sc-profilepage panel invite-state" aria-label={t("profile.a11yTabInvite", { tab: tabLabel(state.tab) })}>
                 <p className="sc-profilepage">
-                  Invite {contactDisplayName(contact).split(" ")[0]} to SocialHub to see their posts and the events you both went to
+                  {t("profile.inviteToSee", { name: contactDisplayName(contact).split(" ")[0] })}
                 </p>
                 <button type="button" onClick={invite} className="sc-profilepage button primary">
-                  Invite
+                  {t("profile.invite")}
                 </button>
               </section>
             )
@@ -696,13 +728,12 @@ export default function ProfilePage({
                     <h2
                       className={["sc-profilepage"].filter(Boolean).join(" ")}
                     >
-                      {"A little about "}
-                      {own ? "me" : person.name.split(" ")[0]}
+                      {own ? t("story.aboutHeading") : t("profile.aboutOtherHeading", { name: person.name.split(" ")[0] })}
                     </h2>
                     {aboutText ? (
                       <p className="sc-profilepage about-text">{aboutText}</p>
                     ) : (
-                      <p className="sc-profilepage muted">{own ? "Nothing here yet." : `${person.name.split(" ")[0]} hasn’t written anything yet.`}</p>
+                      <p className="sc-profilepage muted">{own ? t("story.emptyOwn") : t("story.emptyOther", { name: person.name.split(" ")[0] })}</p>
                     )}
                     {/* Public first, then private ones for people they've met; shared ones are highlighted (compared on this device). */}
                     <InterestChips
@@ -714,19 +745,19 @@ export default function ProfilePage({
                       <>
                         <div className="sc-profilepage divider"></div>
                         <p className="sc-profilepage muted about-city">
-                          {"From "}{aboutCity}{person.country && !aboutCity.includes(",") ? `, ${person.country}` : ""}
+                          {person.country && !aboutCity.includes(",") ? t("story.fromCityCountry", { city: aboutCity, country: person.country }) : t("story.fromCity", { city: aboutCity })}
                         </p>
                       </>
                     ) : null}
                     {!own && !publicProfile && !guestSample && relationOf(person) === "other" ? (
                       <p className={["sc-profilepage", "muted"].join(" ")}>
-                        {"Personal contact details are shared after a meeting request is accepted."}
+                        {t("profile.contactDetailsAfterAccept")}
                       </p>
                     ) : null}
                   </section>}
                   {/* The About me story after the about text: public items for everyone, private ones for connections (lib/about-story.ts). */}
                   {ownEditable || guestSample ? null : (
-                    <StoryView personId={person.id} label={own ? "My story" : `${person.name.split(" ")[0]}’s story`}
+                    <StoryView personId={person.id} label={own ? t("story.storyHeading") : t("story.storyOf", { name: person.name.split(" ")[0] })}
                       items={mergeStory(person.publicStory, connectedView && !own ? person.privateStory : [])} />
                   )}
                   {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
@@ -736,14 +767,14 @@ export default function ProfilePage({
                 </>
               ) : (
                 <>
-                  {state.tab === "We both have met" ? (
+                  {state.tab === MUTUAL_TAB ? (
                     <>
                       <h2
                         className={["sc-profilepage", "subheading"]
                           .filter(Boolean)
                           .join(" ")}
                       >
-                        {"Familiar faces"}
+                        {t("profile.familiarFaces")}
                       </h2>
                       <div
                         className={["sc-profilepage", "mutual-grid"]
@@ -780,8 +811,8 @@ export default function ProfilePage({
                       {state.tab === "Events" ? (
                         <>
                           <EventsPage profile={{ personId: person.id, items: personEvents,
-                            empty: ownEditable ? "You haven’t added any events yet. Tap + to create one." : "No events yet." }} />
-                          {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label="Create event" onClick={() => setComposingEvent(true)}>+</button> : null}
+                            empty: ownEditable ? t("profile.eventsEmptyOwn") : t("profile.eventsEmpty") }} />
+                          {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateEvent")} onClick={() => setComposingEvent(true)}>+</button> : null}
                           {composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
                             onSaved={(id) => openPanel({ kind: "event", id }, { preserveParent: true })} /> : null}
                         </>
@@ -807,7 +838,7 @@ export default function ProfilePage({
                               </Fragment>
                             ))}
                             {own && !guestSample && !publicProfile ? (
-                              <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label="Create project" onClick={() => setComposingProject(true)}>+</button>
+                              <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateProject")} onClick={() => setComposingProject(true)}>+</button>
                             ) : null}
                             {composingProject ? (
                               <ProjectComposer onClose={() => setComposingProject(false)} onSaved={() => setProjectsRevision((n) => n + 1)} />
@@ -819,7 +850,7 @@ export default function ProfilePage({
                                     .filter(Boolean)
                                     .join(" ")}
                                 >
-                                  {ownEditable ? "You haven’t added any projects yet. Tap + to create one." : "No projects yet."}
+                                  {ownEditable ? t("profile.projectsEmptyOwn") : t("profile.projectsEmpty")}
                                 </p>
                               </>
                             ) : null}
@@ -837,12 +868,12 @@ export default function ProfilePage({
         {state.signup ? (
           <>
             <Modal
-              aria-label={"Create a demo profile"}
+              aria-label={t("profile.demoSignupTitle")}
               onClose={() => (state.signup = false)}
               className={["sc-profilepage", "modal"].filter(Boolean).join(" ")}
             >
               <button
-                aria-label={"Close signup"}
+                aria-label={t("profile.a11yCloseSignup")}
                 onClick={() => (state.signup = false)}
                 className={["sc-profilepage", "close"]
                   .filter(Boolean)
@@ -851,10 +882,10 @@ export default function ProfilePage({
                 {"×"}
               </button>
               <h2 className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                {"Create a demo profile"}
+                {t("profile.demoSignupTitle")}
               </h2>
               <p className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                {"Try the app with example data saved in this browser."}
+                {t("profile.demoSignupLead")}
               </p>
               <form
                 onSubmit={demoSignup}
@@ -863,7 +894,7 @@ export default function ProfilePage({
                   .join(" ")}
               >
                 <label className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                  {"Name"}
+                  {t("profile.nameLabel")}
                   <input
                     required
                     maxLength={80}
@@ -875,11 +906,11 @@ export default function ProfilePage({
                   />
                 </label>
                 <label className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                  {"Email"}
+                  {t("profile.emailLabel")}
                   <input
                     type={"email"}
                     required
-                    placeholder={"you@example.test"}
+                    placeholder={"you@example.test"} // i18n-ignore: example address
                     value={state.signupEmail}
                     onChange={(event) => {
                       state.signupEmail = event.currentTarget.value;
@@ -892,7 +923,7 @@ export default function ProfilePage({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {"Create demo profile"}
+                  {t("profile.demoSignupSubmit")}
                 </button>
               </form>
             </Modal>
@@ -905,7 +936,7 @@ export default function ProfilePage({
         )}
         {state.signupInterests ? (
           <Modal className="sc-profilepage modal" aria-labelledby="profile-interests-title" onClose={() => (state.signupInterests = false)}>
-            <button aria-label="Close interests" onClick={() => (state.signupInterests = false)} className="sc-profilepage close">×</button>
+            <button aria-label={t("profile.a11yCloseInterests")} onClick={() => (state.signupInterests = false)} className="sc-profilepage close">×</button>
             <ProfileInterestsStep onDone={() => { state.signupInterests = false; state.signupPeople = true; }} />
           </Modal>
         ) : null}

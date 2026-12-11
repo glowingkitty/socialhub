@@ -55,11 +55,10 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   const panel = card.getByRole('region', { name: 'Share post' });
   await expectCentered(panel);
   // Marco's post is for people he has met: only he can make a link (it would carry the key);
-  // others can still send its address to their own chats (it opens only for its audience).
+  // others can send its address only to chats with people both have met (c31b912f).
   const link = new URL('/p/craft-night', baseURL).href;
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
   await expect(panel.getByRole('img', { name: 'QR code for this post' })).toHaveCount(0);
-  await expect(panel.getByText('Only the author can share a link to this post.')).toBeVisible();
   await comments.click();
   await expect(panel).toHaveCount(0);
   await expect(commentPanel).toBeVisible();
@@ -69,9 +68,9 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   await share.click();
   const send = panel.getByRole('button', { name: 'Send', exact: true });
   const recents = panel.getByRole('group', { name: 'Recent contacts and groups' });
-  await expect(recents.getByRole('button')).toHaveText(['Christopher', 'Friday Makers', 'Lena', 'Sofia']);
+  await expect(recents.getByRole('button')).toHaveText(['Christopher', 'Lena']);
   await expect(send).toBeDisabled();
-  for (const name of ['Christopher', 'Friday Makers, group']) {
+  for (const name of ['Christopher', 'Lena']) {
     const button = recents.getByRole('button', { name, exact: true });
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -79,10 +78,10 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   const writes: string[] = [];
   page.on('request', (request) => { if (request.method() !== 'GET') writes.push(request.url()); });
   await send.click();
-  await expect(panel.getByRole('status').filter({ hasText: 'Sent to Christopher and Friday Makers.' })).toBeVisible();
+  await expect(panel.getByRole('status').filter({ hasText: 'Sent to Christopher and Lena.' })).toBeVisible();
   await expect(send).toBeDisabled();
   expect(writes).toEqual([]);
-  for (const [id, title] of [['christopher', 'Christopher'], ['makers', 'Friday Makers']]) {
+  for (const [id, title] of [['christopher', 'Christopher'], ['lena', 'Lena']]) {
     await page.goto(`/?panel=chat:${id}#chats`);
     const chat = page.getByRole('region', { name: `Conversation with ${title}`, exact: true });
     // The link shows as a preview named by its host; find it by its address.

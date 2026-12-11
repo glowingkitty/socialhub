@@ -7,7 +7,7 @@
 .filter-fab.sc-appshell {
   position: fixed;
   bottom: var(--filter-control-bottom);
-  left: var(--filter-control-left);
+  inset-inline-start: var(--filter-control-left);
   border-radius: 50%;
   width: 48px;
   height: 48px;
@@ -21,7 +21,7 @@
 .filter-indicator {
   position: absolute;
   top: 5px;
-  right: 5px;
+  inset-inline-end: 5px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -31,7 +31,7 @@
 /* With a count: a small numbered badge instead of the dot. */
 .filter-indicator.filter-count {
   top: 1px;
-  right: 1px;
+  inset-inline-end: 1px;
   width: auto;
   min-width: 18px;
   height: 18px;
@@ -47,7 +47,7 @@
 .filter-panel {
   position: fixed;
   inset: auto;
-  left: var(--filter-control-left);
+  inset-inline-start: var(--filter-control-left);
   bottom: calc(var(--filter-control-bottom) + 60px);
   margin: 0;
   width: min(360px, calc(100vw - var(--filter-control-left) - 12px));

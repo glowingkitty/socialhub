@@ -22,6 +22,7 @@ pub mod error;
 pub mod gatherings;
 pub mod group_links;
 pub mod http;
+pub mod i18n;
 pub mod image_limits;
 pub mod interests;
 pub mod invite_links;
@@ -38,11 +39,14 @@ pub mod notices;
 pub mod notifications;
 pub mod pairing;
 pub mod passkeys;
+mod photo_app_attest;
+mod photo_confirmation;
 pub mod privacy;
 mod private_profile;
 pub mod profile_image_backfill;
 pub mod profile_images;
 pub mod profile_links;
+pub mod profile_pictures;
 pub mod provider_health;
 pub mod push_test;
 pub mod quota;
@@ -88,7 +92,6 @@ pub fn app(state: AppState) -> Router {
         .merge(profile_links::router())
         .merge(message_requests::router())
         .merge(private_profile::router())
-        .merge(verification::router())
         .merge(key_release::router())
         .merge(records::router())
         .merge(telegram_stickers::router())
@@ -106,6 +109,9 @@ pub fn app(state: AppState) -> Router {
         .merge(strikes::router())
         .merge(quota::router())
         .merge(profile_images::router())
+        .merge(photo_confirmation::router())
+        .merge(photo_app_attest::router())
+        .merge(profile_pictures::router())
         .merge(interests::router())
         .merge(spaces::router())
         .merge(chat::router())
@@ -118,6 +124,7 @@ pub fn app(state: AppState) -> Router {
         .merge(login::router())
         .merge(privacy::router())
         .merge(account_security::router())
+        .merge(i18n::router())
         .fallback_service(
             tower_http::services::ServeDir::new(
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),

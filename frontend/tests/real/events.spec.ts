@@ -241,13 +241,14 @@ test('creating an event suggests the same public event of someone else: open it 
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
     captions.endStep('Bob opens it instead of creating a duplicate and joins: he is going.');
 
-    // Alice never gets her own event suggested back.
+    // Alice never gets her own event suggested back. Only the run's unique word: "walk" alone
+    // also matches other specs' public walks on the same server (any shared word counts).
     await go(page, '/#events', alice);
     await page.getByRole('button', { name: 'Add event', exact: true }).click();
     const own = page.getByRole('form', { name: 'Create event' });
     const ownSearch = page.waitForResponse((res) => res.url().startsWith(API_URL + '/events/similar') && res.ok());
-    await own.getByLabel('Event name').fill(`${tag.toLowerCase()} walk`);
-    await ownSearch;
+    await own.getByLabel('Event name').fill(tag.toLowerCase());
+    expect((await (await ownSearch).json()).events).toEqual([]);
     await expect(own.getByRole('region', { name: 'Is it one of these?' })).toHaveCount(0);
   } finally {
     await context.close();

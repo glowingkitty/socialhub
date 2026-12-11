@@ -6,6 +6,7 @@
  * Apple: `NotificationAskCardView`. AppShell shows it (lib/notification-ask-flow.ts).
  */
 import { useEffect, useId } from "react";
+import { t, useLanguage } from "#lib/i18n";
 import "./NotificationAskCard.css";
 
 export interface NotificationAskCardProps {
@@ -29,6 +30,7 @@ export function BellMark() {
 
 export default function NotificationAskCard({ kind, title, body, primaryLabel, onPrimary, onDismiss, inline = false }: NotificationAskCardProps) {
   const id = useId();
+  useLanguage();
   useEffect(() => {
     // Escape is "Not now" wherever the focus is (the card doesn't take the focus from the composer).
     const escape = (event: KeyboardEvent) => {
@@ -49,7 +51,7 @@ export default function NotificationAskCard({ kind, title, body, primaryLabel, o
         <p id={`${id}-body`}>{body}</p>
       </div>
       <div className="notification-ask-actions">
-        <button type="button" className="button outline" onClick={onDismiss}>Not now</button>
+        <button type="button" className="button outline" onClick={onDismiss}>{t("notifications.askNotNow")}</button>
         <button type="button" className="button primary" onClick={onPrimary}>{primaryLabel}</button>
       </div>
     </section>

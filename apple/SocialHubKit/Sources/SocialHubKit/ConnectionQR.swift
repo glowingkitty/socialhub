@@ -26,14 +26,14 @@ public enum ConnectionQR {
 
     public static func text(token: String, username: String, key: String? = nil) -> String {
         var fields: [String] = []
-        if !username.isEmpty { fields.append("u=\(username)") }
-        if let key, !key.isEmpty { fields.append("k=\(key)") }
-        return fields.isEmpty ? token : "\(token)#\(fields.joined(separator: "&"))"
+        if !username.isEmpty { fields.append("u=\(username)") } // i18n-ignore: URL
+        if let key, !key.isEmpty { fields.append("k=\(key)") } // i18n-ignore: URL
+        return fields.isEmpty ? token : "\(token)#\(fields.joined(separator: "&"))" // i18n-ignore: URL
     }
 
     public static func url(token: String, username: String, key: String? = nil, origin: String = ShareLinks.liveOrigin) -> String {
         let suffix = text(token: token, username: username, key: key).components(separatedBy: "#").dropFirst().first
-        return "\(origin)/connect#c=\(token)" + (suffix.map { "&" + $0 } ?? "")
+        return "\(origin)/connect#c=\(token)" + (suffix.map { "&" + $0 } ?? "") // i18n-ignore: URL
     }
 
     /// The code of a scanned link or a legacy QR.

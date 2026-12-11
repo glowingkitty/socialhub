@@ -19,10 +19,10 @@ public struct ChatFilter: Equatable, Sendable {
         /// Web `CHAT_WHO` labels, in the same order as `allCases`.
         public var label: String {
             switch self {
-            case .all: "All"
-            case .close: "Close friends"
-            case .met: "People you’ve met"
-            case .groups: "Groups"
+            case .all: L10n.Chats.filterAll
+            case .close: L10n.Chats.filterClose
+            case .met: L10n.Chats.filterMet
+            case .groups: L10n.Chats.filterGroups
             }
         }
     }

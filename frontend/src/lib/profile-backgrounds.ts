@@ -12,7 +12,7 @@ import { backend } from "./backend";
 import { coverSrc } from "./media";
 import { openCropSource, prepareProfileBackgroundCrop, type CropSource } from "./demo-post-media";
 import { CENTER, cleanCrop, type CropPoint } from "./profile-crop";
-import { profileImageRejection, type ProfileImageRejection } from "./profile-images";
+import { profileImageRejection, REJECTION_KEYS, translatedRecord, type ProfileImageRejection } from "./profile-images";
 import { photoUrl } from "./photo-store";
 import type { Person, SavedContact } from "./types";
 
@@ -107,19 +107,12 @@ export function generatedProfileBackground(id: string): string {
 }
 
 export type BackgroundRejection = ProfileImageRejection;
-export const BACKGROUND_REJECTION_TEXT: Record<BackgroundRejection, string> = {
-  no_face: "This picture can’t be used.",
-  ai_generated: "This picture can’t be used.",
-  explicit: "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.",
-  guidelines: "This picture breaks the community guidelines.",
-  invalid: "This picture couldn’t be prepared. Try another one.",
-  not_allowed: "This picture can’t be used.",
-  unavailable: "Pictures can’t be checked right now. Try again in a few minutes.",
-  paused: "Photo checks are paused on our side, so this picture wasn’t saved. We’ve been alerted and are fixing it; you don’t need to keep trying.",
-  suspended: "Your account is suspended and will be reviewed.",
-  account_required: "Create an account to add a background.",
-  failed: "This picture couldn’t be saved. Try again.",
-};
+export const BACKGROUND_REJECTION_TEXT: Record<BackgroundRejection, string> = translatedRecord({
+  ...REJECTION_KEYS,
+  no_face: "profile.rejectNotAllowed",
+  ai_generated: "profile.rejectNotAllowed",
+  account_required: "profile.rejectAccountRequiredBackground",
+});
 
 /**
  * What a background picker shows. `preview` is the header size (object URL); while cropping it is

@@ -45,7 +45,7 @@ extension AppModel {
             }, record: { [weak self] call, record in self?.recordDemoCall(call, record) }, supportsScreenShare: Self.screenShareSupported)
             demo.groupChat = { [weak self] id in
                 guard let self, let chat = self.state.conversations.first(where: { $0.id == id }), GroupChats.isGroup(chat) else { return nil }
-                let members: [(id: String, name: String)] = chat.personIds.filter { $0 != "me" }.map { (id: $0, name: self.person($0)?.name ?? "Someone") }
+                let members: [(id: String, name: String)] = chat.personIds.filter { $0 != "me" }.map { (id: $0, name: self.person($0)?.name ?? L10n.Calls.someone) }
                 return (title: chat.title, members: members)
             }
             demo.alwaysRelay = alwaysRelayCalls

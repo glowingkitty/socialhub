@@ -50,5 +50,5 @@ dialog.chat-media-composer[open] { display: flex; flex-direction: column; gap: 0
 .chat-media-strip div { flex: 0 0 3.5rem; position: relative; }
 .chat-media-strip div > button:first-child { padding: 0; overflow: hidden; width: 3.5rem; height: 3.5rem; }
 .chat-media-strip :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
-.chat-media-strip button.chat-media-remove { position: absolute; top: 0; right: 0; min-height: 1.5rem; min-width: 1.5rem; line-height: 1; padding: 0.1rem; }
+.chat-media-strip button.chat-media-remove { position: absolute; top: 0; inset-inline-end: 0; min-height: 1.5rem; min-width: 1.5rem; line-height: 1; padding: 0.1rem; }
 .chat-media-composer textarea { flex: 1; min-width: 0; min-height: 2.5rem; font-size: 1rem; padding: 0.5rem; color: inherit; background: #25252e; border: 1px solid #747480; border-radius: 0.75rem; resize: vertical; }

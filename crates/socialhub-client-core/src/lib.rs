@@ -56,6 +56,7 @@ pub mod private_profile;
 pub mod profile_image;
 pub mod profile_image_backfill;
 pub mod profile_links;
+pub mod profile_pictures;
 pub mod receipts;
 pub mod recovery;
 pub mod relations;
@@ -239,6 +240,9 @@ pub struct Client<T: Transport> {
     /// What this installation is, sent as `X-SocialHub-Platform` (`web`, `iphone`, `ipad`,
     /// `mac`, `watch`, `cli`, `tui`; empty: not sent). docs/specs/account-security.md.
     pub device_platform: String,
+    /// The app's UI language (`de`; empty: not sent), sent as `Accept-Language` so emails and
+    /// answers before sign-in use it, and stored on the account (`set_language`). docs/i18n.md.
+    pub language: String,
     /// A device link approved by a signed-in device (`pair id`, `poll token`): sent with the
     /// sign-in that finishes the link, so the server counts it as a strong sign-in.
     pub(crate) pair_proof: Option<(String, String)>,
@@ -295,6 +299,7 @@ impl<T: Transport> Client<T> {
             audiences_checked: false,
             device_healed: false,
             device_platform: String::new(),
+            language: String::new(),
             pair_proof: None,
             password_proof: None,
             pending_login: None,
@@ -2969,6 +2974,25 @@ mod tests {
         c.email = json!("alice@example.test");
         c
     }
+
+    #[test]
+    fn private_profile_check_is_paused_without_network_requests() {
+        let mut client = unlocked();
+        let photo = b"synthetic private photo";
+        let two_sizes = client.set_profile_image("private", photo, photo);
+        let three_sizes = client.set_profile_image_sizes("private", photo, photo, photo);
+        let same_person = client.set_private_image_same_person(
+            photo,
+            photo,
+            photo,
+            crate::verification::METHODS[0],
+        );
+        for result in [two_sizes, three_sizes, same_person] {
+            assert_eq!(result.unwrap_err().to_string(), "503: image_check_paused");
+        }
+        assert!(client.transport.requests.lock().unwrap().is_empty());
+    }
+
     #[test]
     fn imports_and_later_edits_stay_out_of_the_sync_queue() {
         let mut c = unlocked();

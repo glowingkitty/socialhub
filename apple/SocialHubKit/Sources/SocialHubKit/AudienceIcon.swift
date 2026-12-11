@@ -31,7 +31,7 @@ public enum AudienceKind: String, CaseIterable, Sendable {
     /// Met ↔ Close friend on a profile.
     public init(relation: ProfileRelation) { self = relation == .closeFriend ? .close : .met }
 
-    /// The Posts filters "Close friends" and "We’ve met" (others have no icon).
+    /// The Posts filters L10n.Posts.audienceLabelClose and "We’ve met" (others have no icon).
     public init?(postFilter: PostFilter) {
         switch postFilter {
         case .close: self = .close
@@ -40,7 +40,7 @@ public enum AudienceKind: String, CaseIterable, Sendable {
         }
     }
 
-    /// The People filters "Close friends" and "Connected people" (others have no icon).
+    /// The People filters L10n.Posts.audienceLabelClose and "Connected people" (others have no icon).
     public init?(circleFilter: CircleFilter) {
         switch circleFilter {
         case .close: self = .close
@@ -75,9 +75,9 @@ public enum AudienceKind: String, CaseIterable, Sendable {
     /// What the author's audience icon on a post says (web PostCard `AUDIENCE_LABEL`).
     public var postLabel: String {
         switch self {
-        case .public: "Public: anyone can see it"
-        case .met: "People you have met"
-        case .close: "Close friends"
+        case .public: L10n.Posts.audienceLabelPublic
+        case .met: L10n.Posts.audienceLabelMet
+        case .close: L10n.Posts.audienceLabelClose
         }
     }
 }
@@ -103,8 +103,8 @@ public enum PostOwnIcons {
         "M10.5 7.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1",
     ]
     public static let linkLineWidth: Double = 1.6
-    public static let linkLabel = "Shared by link. Manage the link"
-    public static let linkHint = "Anyone with the link can read this post"
+    public static var linkLabel: String { L10n.Posts.a11ySharedByLink }
+    public static var linkHint: String { L10n.Posts.sharedByLinkHint }
 
     /// Shown only on your own posts, never on a post opened by share link.
     public static func shows(own: Bool, sharedLink: Bool) -> Bool { own && !sharedLink }
@@ -117,6 +117,6 @@ public enum PostOwnIcons {
     /// "People you have met. Change who can see this" (web `aria-label`).
     public static func audienceLabel(_ audience: String, canChange: Bool = true) -> String {
         let label = (AudienceKind(audience: audience) ?? .met).postLabel
-        return canChange ? "\(label). Change who can see this" : label
+        return canChange ? L10n.Posts.a11yAudienceChange(audience: label) : label
     }
 }

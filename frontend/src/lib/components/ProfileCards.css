@@ -91,7 +91,7 @@ h2[data-component="ProfileCards"] {
 }
 .contact-notes[data-component="ProfileCards"] {
   white-space: pre-wrap;
-  text-align: left;
+  text-align: start;
   font-size: 0.85rem;
   padding: 12px 14px;
   border-radius: 16px;
@@ -179,7 +179,7 @@ h2[data-component="ProfileCards"] {
   padding: 0;
   display: grid;
   border-top: 1px solid var(--line);
-  text-align: left;
+  text-align: start;
 }
 .about-rows li[data-component="ProfileCards"] {
   display: grid;

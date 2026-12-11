@@ -8,7 +8,7 @@ import SwiftUI
 import SocialHubKit
 
 struct PersonGlyphShape: Shape {
-    private static let shoulders = SVGPath.parse("M12 54c1.8-10.6 10.2-17 20-17s18.2 6.4 20 17c.3 1.7-1 3-2.7 3H14.7c-1.7 0-3-1.3-2.7-3Z")
+    private static let shoulders = SVGPath.parse("M12 54c1.8-10.6 10.2-17 20-17s18.2 6.4 20 17c.3 1.7-1 3-2.7 3H14.7c-1.7 0-3-1.3-2.7-3Z") // i18n-ignore
 
     func path(in rect: CGRect) -> Path {
         let scale = min(rect.width, rect.height) / 64

@@ -11,45 +11,64 @@ import Foundation
 public enum DisappearingTimer {
     public struct Option: Hashable, Identifiable, Sendable {
         public let seconds: Int
-        public let label: String
-        public let short: String
         public var id: Int { seconds }
+
+        public var label: String {
+            switch seconds {
+            case 0: L10n.Common.off
+            case 30: L10n.Chats.disappear30s
+            case 300: L10n.Chats.disappear5m
+            case 3600: L10n.Chats.disappear1h
+            case 28800: L10n.Chats.disappear8h
+            case 86400: L10n.Chats.disappear1d
+            case 604800: L10n.Chats.disappear1w
+            case 2419200: L10n.Chats.disappear4w
+            default: L10n.Chats.disappearSeconds(count: seconds)
+            }
+        }
+
+        public var short: String {
+            switch seconds {
+            case 0: L10n.Common.off
+            case 30: L10n.Chats.disappear30sShort
+            case 300: L10n.Chats.disappear5mShort
+            case 3600: L10n.Chats.disappear1hShort
+            case 28800: L10n.Chats.disappear8hShort
+            case 86400: L10n.Chats.disappear1dShort
+            case 604800: L10n.Chats.disappear1wShort
+            case 2419200: L10n.Chats.disappear4wShort
+            default: L10n.Chats.disappearSeconds(count: seconds)
+            }
+        }
     }
 
     /// Off, 30 seconds … 4 weeks (web `DISAPPEARING_OPTIONS`, same order and wording).
-    public static let options: [Option] = [
-        Option(seconds: 0, label: "Off", short: "Off"),
-        Option(seconds: 30, label: "30 seconds", short: "30 s"),
-        Option(seconds: 300, label: "5 minutes", short: "5 min"),
-        Option(seconds: 3600, label: "1 hour", short: "1 h"),
-        Option(seconds: 28800, label: "8 hours", short: "8 h"),
-        Option(seconds: 86400, label: "1 day", short: "1 day"),
-        Option(seconds: 604800, label: "1 week", short: "1 week"),
-        Option(seconds: 2419200, label: "4 weeks", short: "4 weeks"),
-    ]
+    public static let options: [Option] = [0, 30, 300, 3600, 28800, 86400, 604800, 2419200].map { Option(seconds: $0) }
 
     public static func isOption(_ seconds: Int) -> Bool { options.contains { $0.seconds == seconds } }
 
     /// "Off", "30 seconds", "1 hour" …
     public static func label(_ seconds: Int?) -> String {
         let value = seconds ?? 0
-        return options.first { $0.seconds == value }?.label ?? "\(value) seconds"
+        return Option(seconds: value).label
     }
 
     /// The line at the top of the chat history.
     public static func topLine(_ seconds: Int?) -> String {
-        (seconds ?? 0) != 0 ? "Messages disappear \(label(seconds)) after they’re sent." : "Disappearing messages are off."
+        (seconds ?? 0) != 0 ? L10n.Chats.disappearTopOn(duration: label(seconds)) : L10n.Chats.disappearTopOff
     }
 
-    public static let title = "Disappearing messages"
-    public static let note = "New messages in this chat disappear for everyone this long after they’re sent. Messages sent before a change keep their timer."
-    public static let adminsOnly = "Only admins can change this."
-    public static let tapToChange = "Tap to change."
-    public static let changeFailed = "Couldn’t change disappearing messages. Try again."
+    public static var title: String { L10n.Chats.disappearingTitle }
+    public static var note: String { L10n.Chats.disappearNote }
+    public static var adminsOnly: String { L10n.Chats.disappearAdminsOnly }
+    public static var tapToChange: String { L10n.Chats.disappearingTapToChange }
+    public static var changeFailed: String { L10n.Chats.disappearingError }
 
-    /// The system line of a change: "Marco set disappearing messages to 1 hour".
-    public static func systemText(who: String, seconds: Int?) -> String {
-        (seconds ?? 0) != 0 ? "\(who) set disappearing messages to \(label(seconds))" : "\(who) turned off disappearing messages"
+    /// The system line of a change: "Marco set disappearing messages to 1 hour"; `who` nil = you.
+    public static func systemText(who: String?, seconds: Int?) -> String {
+        let on = (seconds ?? 0) != 0
+        guard let who else { return on ? L10n.Chats.sysTimerSetYou(duration: label(seconds)) : L10n.Chats.sysTimerOffYou }
+        return on ? L10n.Chats.sysTimerSet(name: who, duration: label(seconds)) : L10n.Chats.sysTimerOff(name: who)
     }
 
     /// Who may change it: both people in a one-to-one chat; admins in a group. Accounts: the core says.
@@ -61,11 +80,11 @@ public enum DisappearingTimer {
     /// "Disappears in 59 min" (the timer glyph's label).
     public static func disappearsIn(expiresAt: Date, now: Date = Date()) -> String {
         let left = max(0, expiresAt.timeIntervalSince(now))
-        if left < 60 { return "Disappears in \(max(1, Int(left.rounded(.up)))) s" }
-        if left < 3600 { return "Disappears in \(Int((left / 60).rounded(.up))) min" }
-        if left < 86400 { return "Disappears in \(Int((left / 3600).rounded(.up))) h" }
-        let days = Int((left / 86400).rounded(.up))
-        return "Disappears in \(days) \(days == 1 ? "day" : "days")"
+        func count(_ unit: Double) -> Int { max(1, Int((left / unit).rounded(.up))) }
+        if left < 60 { return L10n.Chats.disappearsInSeconds(count: count(1)) }
+        if left < 3600 { return L10n.Chats.disappearsInMinutes(count: count(60)) }
+        if left < 86400 { return L10n.Chats.disappearsInHours(count: count(3600)) }
+        return L10n.Chats.disappearsInDays(count: count(86400))
     }
 
     /// Messages that vanish with the timer (not system lines).

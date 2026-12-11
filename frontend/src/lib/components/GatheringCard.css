@@ -3,7 +3,7 @@
   height: 8.125rem;
   display: grid;
   grid-template-columns: 36% 1fr;
-  text-align: left;
+  text-align: start;
   background: var(--surface);
   padding: 0;
   border-radius: var(--radius);
@@ -27,7 +27,7 @@
 }
 .gathering-map-credit {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: 0;
   padding: 0.125rem 0.25rem;
   font-size: 0.625rem;
@@ -82,15 +82,15 @@ strong[data-component="GatheringCard"] {
   border-radius: 50%;
   object-fit: cover;
   border: 1px solid var(--page);
-  margin-right: -0.625rem;
+  margin-inline-end: -0.625rem;
 }
 .faces[data-component="GatheringCard"]
   img[data-component="GatheringCard"]:last-child {
-  margin-right: 0;
+  margin-inline-end: 0;
 }
 .status[data-component="GatheringCard"] {
   position: absolute;
-  left: 0.5rem;
+  inset-inline-start: 0.5rem;
   bottom: 0.5rem;
   border-radius: 1rem;
   padding: 0.15rem 0.4rem;
@@ -121,11 +121,11 @@ strong[data-component="GatheringCard"] {
   .faces[data-component="GatheringCard"] img[data-component="GatheringCard"] {
     width: 1.875rem;
     height: 1.875rem;
-    margin-right: -0.9375rem;
+    margin-inline-end: -0.9375rem;
   }
   .faces[data-component="GatheringCard"]
     img[data-component="GatheringCard"]:last-child {
-    margin-right: 0;
+    margin-inline-end: 0;
   }
   .status[data-component="GatheringCard"] {
     font-size: 0.7rem;
@@ -164,12 +164,12 @@ strong[data-component="GatheringCard"] {
     img[data-component="GatheringCard"] {
     width: 1.25rem;
     height: 1.25rem;
-    margin-right: -0.625rem;
+    margin-inline-end: -0.625rem;
   }
   .compact[data-component="GatheringCard"]
     .faces[data-component="GatheringCard"]
     img[data-component="GatheringCard"]:last-child {
-    margin-right: 0;
+    margin-inline-end: 0;
   }
 }
 @media (max-width: 260px) {

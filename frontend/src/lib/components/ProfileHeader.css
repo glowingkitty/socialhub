@@ -170,7 +170,7 @@ h1[data-component="ProfileHeader"] {
   background: var(--page);
   border: 1px solid var(--line);
   box-shadow: 0 12px 36px color-mix(in srgb, var(--ink) 22%, transparent);
-  text-align: left;
+  text-align: start;
 }
 .relation-item[data-component="ProfileHeader"] {
   display: flex;
@@ -178,7 +178,7 @@ h1[data-component="ProfileHeader"] {
   gap: 8px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 12px 8px 8px;
+  padding-block: 8px 8px; padding-inline: 8px 12px;
   border-radius: 10px;
   background: none;
   color: var(--ink);
@@ -210,7 +210,7 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   width: min(100% - 24px, 420px);
   gap: 12px;
   padding: 24px;
-  text-align: left;
+  text-align: start;
 }
 .confirm-sheet[data-component="ProfileHeader"] h2 {
   font-size: 1.15rem;
@@ -370,7 +370,7 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
 .portrait-wrap[data-component="ProfileHeader"] .portrait-ai[data-component="MediaBadges"] {
   position: absolute;
   z-index: 1;
-  left: calc(50% - 14px);
+  inset-inline-start: calc(50% - 14px);
   bottom: -14px;
 }
 /* Own profile: @username small under the private name (lib/display-name.ts). */
@@ -384,8 +384,8 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
 .header-bg-edit[data-component="ProfileHeader"] {
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
   height: var(--visible-h, 167px);
   clip-path: ellipse(var(--circle-rx, 293.5px) var(--circle-ry, 293.5px) at 50% var(--circle-cy, -126.5px));
 }
@@ -401,7 +401,7 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
 .profile-header[data-component="ProfileHeader"] > .header-ai[data-component="MediaBadges"] {
   position: absolute;
   z-index: 1;
-  left: calc(50% - 14px);
+  inset-inline-start: calc(50% - 14px);
   top: 26px;
 }
 @media (max-width: 260px) {
@@ -462,18 +462,18 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   pointer-events: none;
 }
 .portrait-wrap[data-component="ProfileHeader"] .portrait-badge[data-component="ProfileHeader"] {
-  right: calc(14.6% - 16px);
+  inset-inline-end: calc(14.6% - 16px);
   bottom: calc(14.6% - 16px);
 }
 .profile-header[data-component="ProfileHeader"] > .bg-badge[data-component="ProfileHeader"] {
-  left: var(--bg-badge-x, calc(100% - 52px));
+  inset-inline-start: var(--bg-badge-x, calc(100% - 52px));
   top: var(--bg-badge-y, 120px);
 }
 @media (max-width: 700px) {
   .portrait-wrap[data-component="ProfileHeader"] .portrait-badge[data-component="ProfileHeader"] {
     width: 28px;
     height: 28px;
-    right: calc(14.6% - 14px);
+    inset-inline-end: calc(14.6% - 14px);
     bottom: calc(14.6% - 14px);
   }
 }

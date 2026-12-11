@@ -10,7 +10,9 @@ for (const tab of tabs) {
   test(`active ${tab} tab sits flush inside the bar`, async ({ page }, testInfo) => {
     await page.goto(`/#${tab}`);
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
-    const active = nav.getByRole('link', { name: tab[0].toUpperCase() + tab.slice(1), exact: true });
+    // The spaces section is labelled Communities (9d41556c); its route stays #spaces.
+    const label = tab === 'spaces' ? 'Communities' : tab[0].toUpperCase() + tab.slice(1);
+    const active = nav.getByRole('link', { name: label, exact: true });
     await expect(active).toHaveAttribute('aria-current', 'page');
     await page.mouse.move(0, 0);
     await settled(page);

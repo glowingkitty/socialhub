@@ -158,13 +158,13 @@ struct ReportSheet: View {
             if let answer {
                 answerPart(answer)
             } else if step == .lookupError {
-                Text("Couldn’t load the report. Try again.").foregroundStyle(theme.error)
-                ChatDialogButton(title: "Try again", identifier: "report-retry-lookup") {
+                Text(L10n.Moderation.reportLookupFailed).foregroundStyle(theme.error)
+                ChatDialogButton(title: L10n.Common.retry, identifier: "report-retry-lookup") {
                     step = .choose
                     lookupAttempt += 1
                 }
             } else if lookup != nil && !lookedUp {
-                Text("Looking up reports…").foregroundStyle(theme.muted)
+                Text(L10n.Moderation.reportLookup).foregroundStyle(theme.muted)
             } else {
                 choosePart
             }
@@ -268,7 +268,7 @@ struct ReportSheet: View {
             Text(ReportSheetCopy.answer(answer)).foregroundStyle(theme.ink)
                 .accessibilityIdentifier("report-sheet-answer")
             if let date = answer.reportedAt {
-                Text("Reported \(date.formatted(date: .abbreviated, time: .shortened))")
+                Text(L10n.Moderation.reportedAt(when: L10nFormat.date(date, template: "yMMMdjjmm")))
                     .foregroundStyle(theme.ink)
                     .accessibilityIdentifier("report-sheet-reported-at")
             } else if answer.stored {

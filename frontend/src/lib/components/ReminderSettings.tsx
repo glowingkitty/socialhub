@@ -6,7 +6,8 @@
  * (docs/specs/push-notifications.md).
  * The Apple app mirrors this in `ReminderSettingsView.swift`.
  */
-import { DELAY_CHOICES, reminderStatus, type ReminderMode } from "#lib/reply-reminders";
+import { t, useLanguage } from "#lib/i18n";
+import { DELAY_CHOICES, delayLabel, reminderStatus, type ReminderMode } from "#lib/reply-reminders";
 import type { PushSupport } from "#lib/web-push";
 import type { PushTestView } from "#lib/push-test";
 import "./ReminderSettings.css";
@@ -27,31 +28,32 @@ export interface ReminderSettingsProps {
 }
 
 export default function ReminderSettings(props: ReminderSettingsProps) {
+  useLanguage();
   const status = reminderStatus(props);
   return (
-    <div className="reminder-settings" role="group" aria-label="Reply reminders" data-component="ReminderSettings">
+    <div className="reminder-settings" role="group" aria-label={t("notifications.replyRemindersLabel")} data-component="ReminderSettings">
       <label data-component="ReminderSettings">
-        {"Reply reminders"}
+        {t("notifications.replyRemindersLabel")}
         <select
-          aria-label="Reply reminders"
+          aria-label={t("notifications.replyRemindersLabel")}
           value={props.delayMinutes === null ? "off" : String(props.delayMinutes)}
           onChange={(event) => props.onDelay(event.currentTarget.value === "off" ? null : Number(event.currentTarget.value))}
           data-component="ReminderSettings"
         >
           {DELAY_CHOICES.map((choice) => (
-            <option key={choice.label} value={choice.minutes === null ? "off" : String(choice.minutes)}>
-              {choice.label}
+            <option key={String(choice.minutes)} value={choice.minutes === null ? "off" : String(choice.minutes)}>
+              {delayLabel(choice.minutes)}
             </option>
           ))}
         </select>
       </label>
       <p className="note" data-component="ReminderSettings">
-        {"When someone is waiting for your reply and you haven’t set a reminder for that chat. "}
+        {t("notifications.replyRemindersIntro")}{" "}
         {status.note}
       </p>
       {status.allow ? (
         <button type="button" className="allow" onClick={props.onAllow} data-component="ReminderSettings">
-          {"Allow notifications"}
+          {t("notifications.allowNotifications")}
         </button>
       ) : null}
       <button
@@ -62,11 +64,11 @@ export default function ReminderSettings(props: ReminderSettingsProps) {
         aria-describedby="push-test-result"
         data-component="ReminderSettings"
       >
-        {props.test.state === "sending" ? "Sending…" : "Send test notification"}
+        {props.test.state === "sending" ? t("notifications.testSending") : t("notifications.testSend")}
       </button>
       <div id="push-test-result" className="push-test" role="status" aria-live="polite" data-component="ReminderSettings">
         {props.test.state === "idle" ? (
-          <p className="note" data-component="ReminderSettings">{"Checks that notifications reach each of your devices."}</p>
+          <p className="note" data-component="ReminderSettings">{t("notifications.testIdle")}</p>
         ) : null}
         {props.test.state === "error" ? (
           <p className="note failed" data-component="ReminderSettings">{props.test.message}</p>

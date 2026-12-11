@@ -19,6 +19,7 @@ import { useStore } from "#lib/store";
 import { avatarPlaceholder } from "#lib/media";
 import GroupJoinPanel, { type JoinStage } from "./GroupJoinPanel";
 import type { JoinWaiting } from "#lib/group-invite";
+import { t } from "#lib/i18n";
 import "./GroupJoinSheet.css";
 
 /** The blurred chat behind the sheet: the group's header and a few message shapes. */
@@ -82,7 +83,7 @@ export default function GroupJoinSheet() {
         setStage("ready");
       } catch (failure) {
         if (active.current !== operation) return;
-        setError(inviteProblem(failure) ?? friendlyError(failure, "This invite link couldn’t be opened. Check your connection and try again."));
+        setError(inviteProblem(failure) ?? friendlyError(failure, t("groups.openError")));
         setStage("error");
       }
     })();
@@ -111,7 +112,7 @@ export default function GroupJoinSheet() {
     } catch (failure) {
       if (active.current !== operation) return;
       const problem = inviteProblem(failure);
-      setError(problem ?? friendlyError(failure, "You couldn’t join. Try again."));
+      setError(problem ?? friendlyError(failure, t("groups.joinError")));
       setStage(problem ? "error" : "ready");
     }
   }

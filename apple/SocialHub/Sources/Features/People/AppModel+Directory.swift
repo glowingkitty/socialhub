@@ -71,7 +71,7 @@ extension AppModel {
             ownPublicProfile = try? await live.publicProfile()
         }
         let near = directoryNear
-        let key = "\(mode.rawValue):\(near ?? "")"
+        let key = "\(mode.rawValue):\(near ?? "")" // i18n-ignore: cache key
         var refresh = !more
         if key != directoryKey {
             directoryKey = key

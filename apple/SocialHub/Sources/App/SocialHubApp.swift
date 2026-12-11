@@ -33,6 +33,9 @@
 // Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
 import SwiftUI
 import SocialHubKit
+#if os(iOS)
+import CoreSpotlight
+#endif
 
 @main
 struct SocialHubApp: App {
@@ -54,6 +57,7 @@ struct SocialHubApp: App {
             return arguments[index + 1]
         }
         let testing = arguments.contains("-SHUITest")
+        if testing, !arguments.contains("-SHKeepLanguage") { L10n.setPreference(nil) }
         // UI tests: the one-time share-link warning shows again unless a test says it was seen.
         if testing {
             if arguments.contains("-SHShareLinkWarned") { ShareLinkWarning().remember() } else { ShareLinkWarning().reset() }
@@ -74,10 +78,6 @@ struct SocialHubApp: App {
         // UI tests: the app lock starts off unless a test relaunches to see it lock (`-SHKeepAppLock`).
         if testing, !arguments.contains("-SHKeepAppLock") {
             UserDefaults.standard.removeObject(forKey: AppLockSettings.storageKey)
-        }
-        if testing, !arguments.contains("-SHKeepVerification") {
-            UserDefaults.standard.removeObject(forKey: VerifyCard.hiddenKey)
-            DemoVerificationStore().remove()
         }
         let fixtures: DemoFixtures
         do {
@@ -136,11 +136,11 @@ struct SocialHubApp: App {
            let index = model.state.posts.firstIndex(where: { $0.id == latest.id }) {
             model.state.posts[index].audience = "public"
             model.state.posts[index].status = PostStatus.blocked.rawValue
-            model.state.posts[index].moderationReason = "It looks like a threat of violence."
+            model.state.posts[index].moderationReason = "It looks like a threat of violence." // i18n-ignore: UI test fixture
         }
         // UI tests: the web preview posts with AI labels (PostsPreviewStates.swift).
         if testing, arguments.contains("-SHPublicPostsPreview") {
-            let json = #"""
+            let json = /* i18n-ignore: UI test fixture JSON */ #"""
             {"posts":[{"id":"guest-1","username":"harbourlight","text":"Evening light over the stalls.","created_at":"2026-11-29T18:59:00Z",
             "location":{"precision":"city","label":"Berlin","lat_e6":52520000,"lon_e6":13405000},
             "media":[{"index":0,"mime":"image/png","size":68,"preview":false}],
@@ -166,8 +166,10 @@ struct SocialHubApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(model)
+            LanguageRoot {
+                RootView()
+            }
+            .environment(model)
         }
         #if os(macOS)
         .defaultSize(width: 1180, height: 820)
@@ -181,6 +183,9 @@ struct RootView: View {
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    #if os(iOS)
+    @State private var spotlightResult: String?
+    #endif
     @State private var showsDesign = ProcessInfo.processInfo.arguments.contains("-SHDesign")
 
     private var dark: Bool {
@@ -193,13 +198,41 @@ struct RootView: View {
 
     var body: some View {
         let theme = Theme.resolve(palette: model.settings.palette, dark: dark)
+        #if os(iOS)
+        let spotlight = model.spotlightSnapshot
+        #endif
         AppShell()
+            #if os(iOS)
+            .onChange(of: spotlight, initial: true) { _, snapshot in
+                SpotlightSearch.shared.update(snapshot)
+                if !model.spotlightEnabled || model.appLock.settings.enabled { spotlightResult = nil }
+                if let result = spotlightResult, model.openSpotlightResult(result, snapshot: snapshot) {
+                    spotlightResult = nil
+                }
+            }
+            .task(id: spotlightResult) {
+                guard let identifier = spotlightResult, let live = model.guest.live else { return }
+                await live.start()
+                guard !Task.isCancelled, live.isSignedIn, model.spotlightEnabled, !model.appLock.settings.enabled else { return }
+                model.restoreFeedCache()
+                if model.openSpotlightResult(identifier, snapshot: model.spotlightSnapshot) {
+                    spotlightResult = nil
+                    return
+                }
+                if await model.loadSpotlightDestination(identifier, live: live) { spotlightResult = nil }
+            }
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                guard model.spotlightEnabled, !model.appLock.settings.enabled,
+                      let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+                if !model.openSpotlightResult(identifier, snapshot: spotlight) { spotlightResult = identifier }
+            }
+            #endif
             #if os(macOS)
             .modifier(PostViewerOverlayHost())
             #endif
             .overlay {
                 if let code = model.deviceApprovalCode {
-                    AccountDialogOverlay(label: "Link a device", close: { model.deviceApprovalCode = nil }) {
+                    AccountDialogOverlay(label: L10n.Settings.linkDevice, close: { model.deviceApprovalCode = nil }) {
                         DeviceApprovalView(code: code) { model.deviceApprovalCode = nil }
                     }
                     .transition(.opacity)
@@ -235,6 +268,8 @@ struct RootView: View {
             // Request pushes: the device token, sent again whenever an account signs in.
             .task { AlertPushes.shared.start(model) }
             .task(id: model.guest.live?.isSignedIn == true) { await AlertPushes.shared.sync() }
+            // The UI language for emails and pushes (LanguageSync.swift), again after sign-in.
+            .task(id: "\(model.guest.live != nil)\(model.guest.live?.isSignedIn == true)") { await LanguageSync.shared.sync(model) }
             // Hidden-post notices (a confirmed report): an in-app banner once per notice, a local
             // notification when one is found while the app goes to the background (web
             // moderation-notices.ts and the service worker's push; AppModel+Moderation.swift).
@@ -265,6 +300,9 @@ struct RootView: View {
                 // Media sync: the next background refresh (new media kept while the app is closed).
                 if phase == .background { MediaSyncBackground.shared.schedule() }
                 if phase == .active { model.scheduleMediaPass() }
+                #if os(iOS)
+                if phase == .active { SpotlightSearch.shared.update(model.spotlightSnapshot) }
+                #endif
             }
             // Own post links, `/p/<id>`, share links `/s/<token>#k=<key>` (they open the
             // author's profile with the post pinned) and invite links `/i/<token>#f=…&n=…` (the

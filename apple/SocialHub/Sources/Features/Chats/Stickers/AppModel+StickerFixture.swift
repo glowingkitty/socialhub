@@ -1,5 +1,5 @@
 // UI tests and previews only (`-SHUITest -SHStickerFixture`, fixture mode): one own pack
-// "Test pack" (shared Telegram link) with a generated square sticker, and a received own-pack
+// "Test pack" (shared Telegram link) with a generated square sticker, and a received own-pack // i18n-ignore: UI-test fixture content
 // sticker from Christopher with "Add this pack". The artwork is drawn by this code (no media).
 //
 // Web counterparts: frontend/tests/flows/stickers-chat.spec.ts (fixtures made in the test)
@@ -18,7 +18,7 @@ extension AppModel {
         let store = stickerLibrary.store
         guard store.canEdit, let image = Self.fixtureArtwork(), let part = try? StickerImaging.square(image) else { return }
         do {
-            let pack = try await store.createPack("Test pack", source: .telegram(name: "TestPack", title: "Test pack",
+            let pack = try await store.createPack("Test pack", source: .telegram(name: "TestPack", title: "Test pack", // i18n-ignore: UI-test fixture content
                                                                                   link: "https://t.me/addstickers/TestPack", stickerType: "regular"))
             try await store.updatePack(pack.id, title: nil, order: nil, share: true)
             let sticker = try await store.addSticker(pack.id, PreparedSticker(main: part, format: .png), emoji: "🟣")
@@ -27,7 +27,7 @@ extension AppModel {
                   let author = state.conversations[index].personIds.first else { return }
             let received = MessageSticker(id: "own/\(sticker.id)", pack: "own", src: "", alt: "🟣 from Test pack",
                                           own: OwnMessageSticker(format: .png, emoji: "🟣",
-                                                                 pack: .init(title: "Test pack", link: "https://t.me/addstickers/TestPack"),
+                                                                 pack: .init(title: "Test pack", link: "https://t.me/addstickers/TestPack"), // i18n-ignore: UI-test fixture content
                                                                  libraryId: sticker.id))
             var message = ChatMessages.make(text: ChatMessages.stickerText(received), sticker: received, id: "sticker-fixture-received")
             message.authorId = author

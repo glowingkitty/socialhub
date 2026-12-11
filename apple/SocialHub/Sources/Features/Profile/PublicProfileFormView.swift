@@ -59,7 +59,7 @@ struct PublicProfileFormView: View {
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.page))
                 .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("City suggestions")
+                .accessibilityLabel(L10n.People.citySuggestions)
                 .accessibilityIdentifier("public-city-options")
             }
             Text(MessageRequestCopy.publicCityHelp)
@@ -68,7 +68,7 @@ struct PublicProfileFormView: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer(minLength: 0)
-                ProfileButton(title: saving ? "Saving…" : MessageRequestCopy.savePublicProfile, kind: .outline,
+                ProfileButton(title: saving ? L10n.Profile.saving : MessageRequestCopy.savePublicProfile, kind: .outline,
                               identifier: "public-profile-save", action: save)
                     .disabled(saving)
                     .opacity(saving ? 0.6 : 1)
@@ -139,9 +139,9 @@ struct PublicProfileFormView: View {
                 try await model.savePublicProfile(name: name.trimmingCharacters(in: .whitespacesAndNewlines), city: label, point: point)
                 savedCity = label
                 suggestions = []
-                status = "Saved."
+                status = L10n.Profile.saved
             } catch {
-                status = CoreErrors.message(error, fallback: "Couldn’t save your public profile.")
+                status = CoreErrors.message(error, fallback: L10n.People.publicProfileSaveFailed)
             }
             saving = false
             AccessibilityNotification.Announcement(status).post()

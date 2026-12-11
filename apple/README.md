@@ -205,6 +205,35 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Localization: `LocalizationTests` checks supported-language selection and fallback.
+  `LocalizationUITests` checks manual German selection, the matching
+  `settings-language-german` web reference state, and persistence after relaunch.
+- Post edit cutoffs and history. Kit `ModerationTests` checks the three rejection messages and
+  dates and fields in the history response. `ModerationUITests` drives all three rejection states
+  and opens two versions as a reader, with names matching the web reference screenshots.
+
+- Image protection. `ProfileCropTests.testNormalizedFaceBoundsDetermineTheSquareCrop` covers the
+  shared face geometry. `ProfileImagesUITests` includes the `faceCrop` picker state.
+  `SettingsMenuUITests.testStrangerPhotoProtectionIsOnByDefault` covers the local privacy setting.
+
+
+- Private profile photos. `ProfilePhotoConfirmationTests` checks the native licence allowlist and
+  keeps peer status independent of Apple attestation. The browser references are
+  `profile-photo-question`, `profile-photo-owner-not-confirmed` and `profile-photo-owner-attested`.
+  `PhotoConfirmationUITests` exercises the question and captures these three states.
+  A signed supported build is required to exercise Apple's App Attest grant. Simulator and older
+  macOS builds show an unverified local check.
+- Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). Added the Buffer account decoder and Spotlight route tests to the kit. Added the iOS settings and Buffer audience XCUITests, with named states `buffer-multi-account`, `buffer-multi-audience`, `crosspost-direct-settings`, `crosspost-direct-audience` and `spotlight-off`. Buffer reference images were captured from the matching web previews for iPhone, iPad and Mac sizes. The Foundation kit compiled on Linux. Simulator screenshots and Spotlight discovery, open and removal remain unverified.
+
+- Native read aloud. `ReadAloudTests` covers the unread boundary, expired text and long messages.
+  `ReadAloudUITests.testSpeakMessagePromptsForTheOptionalModel` covers the consent screen.
+  The native-only speaker and model storage controls have no web counterpart by owner decision.
+
+- Native voice summaries (11 Dec 2026). `VoiceSummaryTests` covers eligibility, Unicode chunking
+  and bullet limits. `TranscriptionUITests/testLongVoiceSummarySitsAboveTheTranscript` uses a
+  synthetic transcript and deterministic bullets for the layout and captures
+  `*-light-chat-voice-summary`.
+
 - Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md). Kit `HistoryLogicTests.swift`:
   `HistoryCopyTests` (web wording, platform names, errors, key confirmation, lines, the core's
   JSON, the `socialhub-history-setup` prompt and `newDeviceOps`), `DemoHistoryTests` (backup key
@@ -301,13 +330,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   and `event-cover-drawing`.
   These match the states registered in `frontend/scripts/apple-reference.mjs`.
 
-- Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
-  and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
-  The simulator tests measure app memory and scroll deceleration and capture the matching
-  guest catalog states. The build Mac timed out over SSH during implementation.
-  The overview uses MapKit on Apple (allowed map-provider difference). The Watch header
-  opens its interactive map full screen. Public snapshot URLs and imagery match the web.
-  Demo and encrypted locations without an uploaded picture use an original placeholder.
+- Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`.
+  The two catalog UI tests ran in the iPhone and iPad simulators on 11 Dec 2026.
 
 - Offline chat history, feed cache and banner (8 Dec 2026). Kit: `OfflineCacheTests` (offline the
   whole saved history shows, not only deleted lines; back online the server history replaces it,
@@ -444,6 +468,18 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `EventsProjectsUITests.testAddressChoiceApprovalAndQuestionsAreSavedAndKept`. Kit and its tests
   compiled on Linux (the Linux kit test runner crashes while listing tests, as before). The
   SwiftUI app was not compiled (no Xcode on the dev server).
+- Profile picture likes, replies and history (7 Dec 2026, docs/specs/profile-picture-history.md).
+  New: kit `ProfilePicturesTests` (list/likes/reply parsing, `picture_reply` in chat bubbles and
+  message requests, the exact copy, the carousel model, and the live ops against the fake core:
+  `profile_pictures`, bytes by `picture:<id>`, like, likes, visibility, delete, `chat_send` and
+  `message_request_send` with `picture_reply`, Reposition's `same_picture`); UI
+  `ProfilePictureHistoryUITests` (demo: Christopher's 1 of 3, like 4 → 5, reply → chat with the
+  quote, send, × drops it; your own past picture: Only me → Everyone, "Liked by", Delete →
+  "Deleted."; screenshots `<device>-light-profile-picture-viewer`,
+  `<device>-light-picture-reply-composer`, `<device>-light-own-past-picture`).
+  Kit compiled on Linux (tests built, not run: the Linux kit test runner crashes while listing
+  `CallTranscribeTests`, on main before this change); the parsing, copy and carousel cases were
+  checked through a scratch program against the same kit (all matched). No Apple tests on the Mac.
 - Voice message previews in the chat list (7 Dec 2026, Marco; docs/specs/voice-transcription.md
   "Previews", mirrors web `chat-list-voice-preview.spec.ts` and `voice-preview.spec.ts`). Rows
   (iPhone, iPad, Mac, Watch) show "🎤 0:07 · <transcript>" for sent and received voice messages,
@@ -3080,6 +3116,28 @@ a real device, iPad or Mac. Written but unrun: `VisibleMarkersTests` and `Search
 passed alone on Linux, the rest of the kit tests not run. Parity: no web change; no intended visible
 difference except that card maps are still images.
 
+### Shared card-image check (11 Dec 2026)
+
+`LiveCatalogUITests.testEventScrollFootprint` and `testSpaceScrollFootprint` passed on the
+iPhone 17 and 11-inch iPad Air (M3) simulators with iOS 26.5. Both Release builds used the
+staging catalog at `f26c7fe1`, the same test and Rust core, and the same three scroll
+iterations. The comparison used `15e493b8` and `1b217983`, each with the one-line Swift
+compile fix from `6c2c70c4` and the Watch dependency omitted from the simulator-only scheme.
+Neither build crashed in these checks.
+
+| Device and list | Mean peak physical app memory | Mean scroll deceleration duration |
+| --- | ---: | ---: |
+| iPhone Events | 129.6 → 123.1 MB | 2.432 → 2.438 s |
+| iPhone Spaces | 179.5 → 143.4 MB | 2.427 → 2.431 s |
+| iPad Events | 161.1 → 146.2 MB | 2.416 → 2.416 s |
+| iPad Spaces | 210.6 → 160.2 MB | 2.441 → 2.415 s |
+
+The named guest catalog screenshots show one interactive overview map and the same attributed
+card images as web staging. The overview uses MapKit on Apple (allowed map-provider difference).
+The captures use the platform's safe areas and local time zone. The Watch header opens its
+interactive map full screen. Demo and encrypted locations without an uploaded picture use an
+original placeholder. The check covered the iPhone and iPad guest lists.
+
 ## Chat list instantly from an encrypted cache (6 Dec 2026)
 
 Marco: Chats showed "no chats" for a few seconds. Now the list draws from a sealed file before the
@@ -3511,11 +3569,74 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 `202612072339` compiled and processed for iOS and macOS. The remaining login and protection
 UI cases are listed under "Written but unrun".
 
+## Profile picture likes, replies and history (7 Dec 2026)
+
+Same as web (docs/specs/profile-picture-history.md), through the same core ops
+(`LiveProfilePictures.swift`, kit `ProfilePictures.swift`):
+- **Viewer** (someone's picture, `ProfilePictureCarouselView` in `ReadOnlyProfileMediaViewer`): the
+  pictures this viewer may see, current first, swiped sideways and with ‹ › ("Previous picture",
+  "Next picture"; arrow keys on iPad/Mac keyboards), "2 of 5" and "From <month year>" on past ones;
+  the heart with the count ("Like picture"/"Unlike picture", haptic on like; accounts only, never
+  your own) and the reply button ("Reply to picture") wherever the profile shows Message.
+- **Reply**: the same path as the profile's Message button (`AppModel.messagePerson`, shared with
+  `ProfilePage`): chat, request chat, profile link, shared group, guest sign-up; blocked people and
+  message-requests-off strangers get no button. "Replying to Ana’s profile picture" with the small
+  picture and ✕ above the composer (also the request composer); the message carries
+  `picture_reply {owner, picture}` (`chat_send` / `message_request_send`). Bubbles and incoming
+  request cards show the quote; the owner reads "Replied to your profile picture"; a deleted or
+  hidden picture shows "Profile picture no longer available". Past pictures keep only their large
+  size; the quote decodes it at the drawn size (`ProfileImageFill`).
+- **Own pictures** (`ProfileMediaSheet`): Private · Public · Past (n); each past picture with Only
+  me · People I’ve met · Everyone ("Making it public…" while an encrypted one is revealed), its
+  likes ("Liked by" panel) and Delete (one tap, "Deleted" toast). The current pictures show their
+  count, which opens "Liked by". Reposition sends `same_picture` (no past picture, likes kept).
+- **Demo** (fixtures, kit `DemoProfilePictures`, same as web `fixtureProfilePictures`): every
+  person's current picture plus two past pictures generated in code (`<id>:past-1` Everyone,
+  `<id>:past-2` People I’ve met, connections only; drawn by `GeneratedAvatarFill` from the seed
+  "<id>/past-n", the web's generated SVG pattern, no media files), the same "From" dates (fixture
+  now 1 Dec 2026) and seeded like counts; your own `me:now` and `me:past-1` (Only me, "Liked by"
+  the first fixture people). Your own demo picture opens the read-only viewer with the owner
+  controls on past pictures (as the web demo outside its test-only profile media mode); the kit's
+  `replaced(previous:samePicture:)` keeps a replaced own picture as a past one (Only me) unless it
+  was a Reposition, but the Apple demo has no own-picture upload to call it from.
+- **Watch**: no full-screen profile picture viewer on watchOS, so nothing to add there.
+
+Parity differences: allowed — haptic on like; swipes are a SwiftUI drag (web pointer events).
+Parity pass (7 Dec 2026, against web `ProfilePictureCarousel`, `PictureLikers`, `PictureQuote`,
+`ProfileMediaSheet`): wording, labels, the Past (n) tab rule (shown while there are past pictures
+or while open) and "No past pictures." match; "Liked by" is a modal on web and a panel over the
+viewer on Apple (same content).
+Translation (11 Dec 2026): all of it is in the `pictures` namespace (web `t("pictures.…")`, Apple
+`L10n.Pictures` through `ProfilePictureCopy`), English and German; month/year and counts use the
+locale formatters. Apple's Reply button now shows its word next to the icon, like the web.
+
 ## Pending web changes
+
+- Localization. The `settings-language-german` web references and SwiftUI Appearance source use
+  wrap-capable choice buttons. Confirm the named German state in the iPhone and iPad simulators
+  and review its macOS layout. The Watch and notification extension still need native display
+  verification. System-owned permission prompts and pickers follow the OS language, an allowed
+  platform difference.
+- Post edit rules and history. Phone and laptop web captures show the three rejection messages and
+  the reader’s list of prior versions. The SwiftUI source uses the same menu order, text, dated
+  rows and Done action. History spacing, typography, and focus still need a native simulator
+  comparison. Private share links still show the latest revision only on both platforms.
+
+- Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
+
+- Voice summaries are an owner-approved native-only feature on iPhone, iPad and Mac. They appear
+  before the existing transcript on eligible Apple Intelligence devices. Web keeps its transcript
+  without the summary. The optional model for devices without Apple Intelligence requires the
+  [offline evaluation](../docs/reports/voice-summary-models.md).
 
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.
 - Follow-up parity work: Apple still needs native keyboard navigation for the post mention picker, full project mention discovery beyond the current account and locally loaded items, and verification of multi-place Communities on the native map. Watch shows project mentions as readable chips.
+- Inline chat video. `ChatMediaUITests.testVisibleVideoPlaysMutedInTheChatBubble` drives the
+  `chat-video-inline` reference state. Web and Apple start eligible videos muted and looping
+  in visible bubbles. The poster stays in place for expiring media and unavailable downloads.
+  Geometry, timing, and scrolling interruptions need a native simulator comparison.
+
 - Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
   playback muted, repeat the clip and reset sound on navigation. Both expose play and pause,
   elapsed time, seeking, duration and a sound toggle above the caption. The native slider

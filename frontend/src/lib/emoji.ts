@@ -2,6 +2,11 @@
  * Local emoji set for the chat composer's emoji panel (UI prototype): categories with
  * names and search keywords, plus "recently used" kept in this browser only.
  */
+import { t, type MessageKey, type MessageParams } from "#lib/i18n";
+
+/** A catalog key whose message takes no values (so `t(key)` needs no second argument). */
+export type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
 export interface EmojiItem {
   char: string;
   name: string;
@@ -9,17 +14,19 @@ export interface EmojiItem {
 }
 export interface EmojiCategory {
   id: string;
+  /** English name (the Apple fixtures' fallback); the UI shows `emojiCategoryLabel`. */
   label: string;
   /** Shown on the category tab. */
   icon: string;
   items: EmojiItem[];
 }
 
-// "emoji name; extra search words" per line.
+// "emoji name; extra search words" per line. Names and search words stay English for now (the
+// emoji's accessible name and search); category names are translated.
 const RAW: [string, string, string, string][] = [
   [
     "smileys",
-    "Smileys & people",
+    "Smileys & people", // i18n-ignore: English fallback (exported to the Apple fixtures); shown through emojiCategoryLabel
     "😀",
     `😀 grinning face; happy smile
 😃 grinning face with big eyes; happy joy
@@ -62,7 +69,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "hearts",
-    "Hearts & feelings",
+    "Hearts & feelings", // i18n-ignore: English fallback (exported to the Apple fixtures); shown through emojiCategoryLabel
     "❤️",
     `❤️ red heart; love like
 🧡 orange heart; love
@@ -85,7 +92,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "animals",
-    "Animals & nature",
+    "Animals & nature", // i18n-ignore: English fallback (exported to the Apple fixtures); shown through emojiCategoryLabel
     "🐱",
     `🐶 dog face; puppy pet
 🐱 cat face; kitten pet
@@ -113,7 +120,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "food",
-    "Food & drink",
+    "Food & drink", // i18n-ignore: English fallback (exported to the Apple fixtures); shown through emojiCategoryLabel
     "🍕",
     `🍎 red apple; fruit
 🍓 strawberry; fruit
@@ -138,7 +145,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "activities",
-    "Activities",
+    "Activities", // i18n-ignore: English fallback (exported to the Apple fixtures); shown through emojiCategoryLabel
     "⚽",
     `⚽ soccer ball; football sport
 🏀 basketball; sport
@@ -161,7 +168,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "travel",
-    "Travel & places",
+    "Travel & places", // i18n-ignore: English fallback (exported to the Apple fixtures); shown through emojiCategoryLabel
     "🚆",
     `🚆 train; travel
 🚇 metro; subway u-bahn
@@ -182,7 +189,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "objects",
-    "Objects & symbols",
+    "Objects & symbols", // i18n-ignore: English fallback (exported to the Apple fixtures); shown through emojiCategoryLabel
     "💡",
     `📱 mobile phone; phone
 💻 laptop; computer work
@@ -219,6 +226,22 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = RAW.map(([id, label, icon, line
     return { char, name: name.trim(), keywords: extra.trim().split(/\s+/).filter(Boolean) };
   }),
 }));
+
+/** Category id → its name in the catalog (same ids on Apple, `EmojiPanel.categoryLabel`). */
+const LABEL_KEYS: Record<string, PlainKey> = {
+  smileys: "emoji.categorySmileys",
+  hearts: "emoji.categoryHearts",
+  animals: "emoji.categoryAnimals",
+  food: "emoji.categoryFood",
+  activities: "emoji.categoryActivities",
+  travel: "emoji.categoryTravel",
+  objects: "emoji.categoryObjects",
+};
+/** A category's name in the UI language. */
+export function emojiCategoryLabel(category: Pick<EmojiCategory, "id" | "label">) {
+  const key = LABEL_KEYS[category.id];
+  return key ? t(key) : category.label;
+}
 
 const ALL = EMOJI_CATEGORIES.flatMap((category) => category.items);
 const BY_CHAR = new Map(ALL.map((item) => [item.char, item]));

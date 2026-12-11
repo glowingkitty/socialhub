@@ -15,7 +15,7 @@ struct CatalogMapImage<Placeholder: View>: View {
                     image.resizable().scaledToFit()
                 }
                 .overlay(alignment: .topTrailing) {
-                    Text("© OpenStreetMap")
+                    Text(verbatim: "© OpenStreetMap") // i18n-ignore: map attribution
                         .font(.system(size: 10))
                         .foregroundStyle(Color.black)
                         .padding(.horizontal, 4)

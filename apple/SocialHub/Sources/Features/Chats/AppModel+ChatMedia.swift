@@ -233,7 +233,7 @@ extension AppModel {
                 for item in items { files.remove(item.0.id) }
                 guard conversation(chatId)?.messages.contains(where: { $0.id == pendingId }) == true else { return }
                 removeMessage(chatId, pendingId)
-                notify((error as? LocalizedError)?.errorDescription ?? "These photos or videos couldn’t be prepared.")
+                notify((error as? LocalizedError)?.errorDescription ?? L10n.Chats.mediaPrepareError)
                 return
             }
             guard conversation(chatId)?.messages.contains(where: { $0.id == pendingId }) == true else {
@@ -306,9 +306,9 @@ extension AppModel {
             guard !Task.isCancelled else { return }
             // Keep the reason (shown under "Not sent · Retry") and log it for device diagnostics.
             let raw = (error as? CoreError)?.raw ?? String(describing: error)
-            chatSendLog.error("chat media send failed: \(raw, privacy: .public)")
+            chatSendLog.error("chat media send failed: \(raw, privacy: .public)") // i18n-ignore: OSLog diagnostic
             patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .failed, error: raw) }
-            notify(CoreErrors.message(error, fallback: "The message couldn’t be sent. Try again."))
+            notify(CoreErrors.message(error, fallback: L10n.Chats.sendError))
         }
     }
 

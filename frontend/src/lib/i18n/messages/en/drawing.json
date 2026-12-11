@@ -1,0 +1,19 @@
+{
+  "tools": "Drawing tools",
+  "canvas": "Drawing canvas",
+  "pen": "Pen",
+  "eraser": "Eraser",
+  "undo": "Undo drawing",
+  "redo": "Redo drawing",
+  "shapeCorrection": "Shape correction",
+  "colorBlack": "Black",
+  "colorWhite": "White",
+  "colorRed": "Red",
+  "colorYellow": "Yellow",
+  "colorGreen": "Green",
+  "colorBlue": "Blue",
+  "sketch": "Sketch",
+  "addSketch": "Add sketch",
+  "saveFailed": "Couldn’t save the sketch.",
+  "unavailable": "Drawing isn’t available here."
+}

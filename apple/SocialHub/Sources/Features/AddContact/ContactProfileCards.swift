@@ -26,20 +26,20 @@ struct ContactProfileCards: View {
             PrivateMessengersView(contact: contact)
             AboutRows {
                 if let cities = contact.homeCities, !cities.isEmpty {
-                    AboutRow(label: "Home cities", value: cities.joined(separator: " · "))
+                    AboutRow(label: L10n.People.homeCities, value: cities.joined(separator: " · "))
                         .accessibilityIdentifier("profile-home-cities")
                 }
                 if let address = contact.homeAddress {
-                    AboutRow(label: "Home address", value: address.label,
+                    AboutRow(label: L10n.People.homeAddress, value: address.label,
                              action: { open(MapsLink.url(label: address.label, point: address.point)) },
-                             actionLabel: "Open \(name)'s home address in Maps")
+                             actionLabel: L10n.People.a11yOpenHomeAddress(name: name))
                         .accessibilityIdentifier("profile-home-address")
                 }
                 Group {
                     if let place = contact.meetingPlace {
                         MeetingPlaceDetails(place: place)
                     } else {
-                        AboutRow(label: "We met here", value: "Not recorded", empty: true)
+                        AboutRow(label: L10n.People.weMetHere, value: L10n.People.notRecorded, empty: true)
                     }
                 }
                 .metHereScrollTarget()
@@ -55,7 +55,7 @@ struct ContactProfileCards: View {
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
             }
             actions
-            Text("Saved only on this device.")
+            Text(L10n.People.savedOnlyDevice)
                 .font(.lexend(10.4))
                 .foregroundStyle(theme.muted)
         }
@@ -72,7 +72,7 @@ struct ContactProfileCards: View {
     private var actions: some View {
         ChipFlow(spacing: 14, lineSpacing: 10, centered: true) {
             Button { model.editContact(contact.id, reduced: reduced) } label: {
-                Text("Edit contact")
+                Text(L10n.People.editContact)
                     .font(.lexend(16, .bold))
                     .foregroundStyle(theme.inverse)
                     .padding(.horizontal, 18)
@@ -83,7 +83,7 @@ struct ContactProfileCards: View {
             .accessibilityIdentifier("contact-edit")
             if confirmDelete {
                 Button(action: delete) {
-                    Text("Delete \(name)")
+                    Text(L10n.People.deleteName(name: name))
                         .font(.lexend(16, .bold))
                         .foregroundStyle(Color.white)
                         .padding(.horizontal, 18)
@@ -92,9 +92,9 @@ struct ContactProfileCards: View {
                 }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("contact-delete-confirm")
-                TextLink(title: "Keep contact", color: theme.muted, size: 13.6) { confirmDelete = false }
+                TextLink(title: L10n.People.keepContact, color: theme.muted, size: 13.6) { confirmDelete = false }
             } else {
-                TextLink(title: "Delete contact", color: theme.muted, size: 13.6) { confirmDelete = true }
+                TextLink(title: L10n.People.deleteContact, color: theme.muted, size: 13.6) { confirmDelete = true }
                     .accessibilityIdentifier("contact-delete")
             }
         }
@@ -109,7 +109,7 @@ struct ContactProfileCards: View {
             model.pop()
             model.deleteContact(id)
         }
-        model.notify("Contact deleted from this device.")
+        model.notify(L10n.People.contactDeletedDevice)
     }
 }
 
@@ -122,14 +122,14 @@ struct ContactInviteState: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Invite \(firstName) to SocialHub to see their posts and the events you both went to")
+            Text(L10n.People.inviteToSee(name: firstName))
                 .font(.lexend(16))
                 .foregroundStyle(theme.ink)
                 .multilineTextAlignment(.center)
                 .lineSpacing(5)
                 .frame(maxWidth: 300)
             Button(action: invite) {
-                Text("Invite")
+                Text(L10n.People.invite)
                     .font(.lexend(14.4, .medium))
                     .foregroundStyle(theme.inverse)
                     .padding(.vertical, 11).padding(.horizontal, 19)
@@ -144,7 +144,7 @@ struct ContactInviteState: View {
         .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surfaceSoft))
         .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(tab.rawValue): invite")
+        .accessibilityLabel(L10n.People.a11yInvitePanel(tab: tab.rawValue))
         .accessibilityIdentifier("contact-invite-panel")
     }
 }
@@ -157,8 +157,8 @@ struct MeetingPlaceDetails: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            AboutRow(label: "We met here", value: MapsLink.placeLine(place), action: open,
-                     actionLabel: "Open \(place.name) in Maps")
+            AboutRow(label: L10n.People.weMetHere, value: MapsLink.placeLine(place), action: open,
+                     actionLabel: L10n.People.a11yOpenInMaps(place: place.name))
             if let date = MeetingDate.detail(place.date) {
                 Text(date).font(.lexend(13)).foregroundStyle(theme.ink)
                     .accessibilityIdentifier("profile-meeting-date")
@@ -166,7 +166,7 @@ struct MeetingPlaceDetails: View {
             if let point = place.point {
                 Button(action: open) { MapPreviewView(point: point, small: true, span: 2_500) }
                     .buttonStyle(.pressableFlat)
-                    .accessibilityLabel("Open map of \(place.name)")
+                    .accessibilityLabel(L10n.People.a11yOpenMapOf(place: place.name))
                     .accessibilityIdentifier("profile-meeting-map")
             }
         }

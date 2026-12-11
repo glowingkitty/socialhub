@@ -9,6 +9,7 @@ import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import type { ItemMedia } from "#lib/backend/types";
 import { POST_MEDIA_ACCEPT, isPostVideo, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
+import { t } from "#lib/i18n";
 import { postMedia } from "#lib/demo-post-store";
 import type { Post } from "#lib/types";
 
@@ -40,14 +41,13 @@ function Tile({ media, itemId, onRemove, onEdit, disabled, uploadPhase }: { medi
     return () => URL.revokeObjectURL(url);
   }, [media, itemId]);
   const video = "keep" in media ? false : media.kind === "video";
-  const noun = video ? "video" : "photo";
   return (
     <li className="item-media-tile" data-upload={uploadPhase} data-component="ItemMediaField">
-      <img ref={image} alt={video ? "Video preview" : "Photo preview"} />
-      {uploadPhase === "uploaded" && <span className="item-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
-      {onEdit && <button type="button" className="item-media-edit" aria-label="Edit photo" title="Edit photo" disabled={disabled}
+      <img ref={image} alt={t(video ? "composer.altVideoPreview" : "composer.altPhotoPreview")} />
+      {uploadPhase === "uploaded" && <span className="item-tile-done" role="img" aria-label={t(video ? "composer.a11yVideoUploaded" : "composer.a11yPhotoUploaded")}>✓</span>}
+      {onEdit && <button type="button" className="item-media-edit" aria-label={t("composer.photoEditTitle")} title={t("composer.photoEditTitle")} disabled={disabled}
         onClick={onEdit}><EditorIconSvg name="draw" size={16} /></button>}
-      <button type="button" aria-label={`Remove ${noun}`} disabled={disabled} onClick={onRemove}>×</button>
+      <button type="button" aria-label={t(video ? "composer.a11yRemoveVideo" : "composer.a11yRemovePhoto")} disabled={disabled} onClick={onRemove}>×</button>
     </li>
   );
 }
@@ -74,7 +74,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
     setError("");
     const room = max - latest.current.length;
     const chosen = files.slice(0, Math.max(0, room));
-    if (files.length > room) setError(max === 1 ? "An event has one cover photo or video." : `Up to ${max} photos and videos.`);
+    if (files.length > room) setError(max === 1 ? t("composer.oneCover") : t("composer.upToMedia", { max }));
     for (const file of chosen) {
       setPreparing((n) => n + 1);
       try {
@@ -86,7 +86,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
         latest.current = next;
         onChange(next);
       } catch (failure) {
-        setError(failure instanceof Error && failure.message ? failure.message : "Couldn’t prepare that file.");
+        setError(failure instanceof Error && failure.message ? failure.message : t("composer.prepareError"));
       } finally {
         setPreparing((n) => n - 1);
       }
@@ -110,7 +110,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
       latest.current = next;
       onChange(next);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn’t apply the photo edits.");
+      setError(failure instanceof Error ? failure.message : t("composer.applyEditsError"));
     } finally { setPreparing((n) => n - 1); }
   }
   const editingOrigin = editing ? originals.current.get(editing.id) : undefined;
@@ -118,7 +118,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
   return (
     <div className="item-media-field" data-component="ItemMediaField">
       {value.length || preparing ? (
-        <ul className="item-media-list" aria-label="Attachments">
+        <ul className="item-media-list" aria-label={t("composer.a11yAttachments")}>
           {value.map((media, index) => (
             <Tile key={"keep" in media ? `keep-${media.keep}` : media.id} media={media} itemId={itemId} disabled={disabled}
               onEdit={"keep" in media || media.kind === "video" ? undefined : () => setEditing(media)}
@@ -131,7 +131,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
                 onChange(value.filter((_, i) => i !== index));
               }} />
           ))}
-          {preparing ? <li className="item-media-tile item-media-preparing" aria-label="Preparing media…"><span className="item-tile-badge">Preparing…</span></li> : null}
+          {preparing ? <li className="item-media-tile item-media-preparing" aria-label={t("composer.a11yPreparingMedia")}><span className="item-tile-badge">{t("composer.preparing")}</span></li> : null}
         </ul>
       ) : null}
       {value.length < max ? (

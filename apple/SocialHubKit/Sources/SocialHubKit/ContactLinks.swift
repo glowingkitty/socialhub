@@ -49,8 +49,8 @@ extension ContactPlatform {
         case .tiktok: "TikTok"
         case .bluesky: "Bluesky"
         case .mastodon: "Mastodon"
-        case .link: "Link"
-        case .text: "Text"
+        case .link: L10n.AddContact.platformLink
+        case .text: L10n.AddContact.platformText
         }
     }
 
@@ -194,7 +194,7 @@ public enum ContactLinks {
         guard isHTTP(url), url.username.isEmpty, url.password.isEmpty, url.port.isEmpty else { return nil }
         let parts = segments(url)
         func profile(_ platform: ContactPlatform, _ href: String, _ handle: String, label: String? = nil) -> ParsedContactLink {
-            ParsedContactLink(platform: platform, kind: "\(platform.rawValue)-profile", raw: raw, href: href,
+            ParsedContactLink(platform: platform, kind: "\(platform.rawValue)-profile", raw: raw, href: href, // i18n-ignore
                               label: label ?? "@\(handle)", handle: handle)
         }
         if parts.count == 2, parts[0] == "in",
@@ -210,7 +210,7 @@ public enum ContactLinks {
         if url.hostname == "bsky.app", parts.count == 2, parts[0] == "profile" {
             let actor = parts[1]
             if matches("^did:plc:[a-z2-7]{24}$", actor) {
-                return profile(.bluesky, "https://bsky.app/profile/\(actor)", actor, label: "Bluesky profile")
+                return profile(.bluesky, "https://bsky.app/profile/\(actor)", actor, label: "Bluesky profile") // i18n-ignore: canonical text, shown through displayText(_:)
             }
             if actor.utf8.count <= 199,
                matches(federatedDomain, actor, ignoreCase: true) {
@@ -229,7 +229,7 @@ public enum ContactLinks {
         guard matches("^[A-Za-z0-9_]{1,30}$", username),
               matches(federatedDomain, host), username.utf8.count + host.utf8.count <= 198,
               !otherAtProfileDomains.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
-        let identity = "\(username.lowercased())@\(host)"
+        let identity = "\(username.lowercased())@\(host)" // i18n-ignore
         return ParsedContactLink(platform: .mastodon, kind: "mastodon-profile", raw: raw,
                                  href: "https://\(host)/@\(username)", label: "@\(identity)", handle: identity)
     }
@@ -242,16 +242,16 @@ public enum ContactLinks {
         if url.protocolText == "instagram:" {
             let username = url.queryValue("username") ?? ""
             if url.hostname == "user" && matches(instagramUsername, username) { return profile(username) }
-            return ParsedContactLink(platform: .instagram, kind: "app-link", raw: raw, href: nil, label: "Instagram app link",
-                                     note: "This app-only link can't be opened from the browser.")
+            return ParsedContactLink(platform: .instagram, kind: "app-link", raw: raw, href: nil, label: "Instagram app link", // i18n-ignore: canonical text, shown through displayText(_:)
+                                     note: "This app-only link can't be opened from the browser.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         if host == "ig.me" {
             let parts = segments(url)
             let first = element(parts, 0)
             let username = first == "m" ? element(parts, 1) : first
             if let username, !username.isEmpty, first != "j", matches(instagramUsername, username) { return profile(username) }
-            return ParsedContactLink(platform: .instagram, kind: first == "j" ? "invite" : "link", raw: raw, href: url.href, label: "Instagram link",
-                                     note: first == "j" ? "Group chat invite, not a person." : nil)
+            return ParsedContactLink(platform: .instagram, kind: first == "j" ? "invite" : "link", raw: raw, href: url.href, label: "Instagram link", // i18n-ignore: canonical text, shown through displayText(_:)
+                                     note: first == "j" ? "Group chat invite, not a person." : nil) // i18n-ignore: canonical text, shown through displayText(_:)
         }
         guard instagramHosts.contains(host), isHTTP(url) else { return nil }
         let parts = segments(url)
@@ -262,10 +262,10 @@ public enum ContactLinks {
         if !username.isEmpty && matches(instagramUsername, username) { return profile(username) }
         let first = element(parts, 0)
         let kind = first == "share" ? "share" : (first != nil ? "post" : "link")
-        let note: String? = kind == "share" ? "Opaque share link: it doesn't reveal the username."
-            : kind == "post" ? "Links to a post, not a profile." : nil
+        let note: String? = kind == "share" ? "Opaque share link: it doesn't reveal the username." // i18n-ignore: canonical text, shown through displayText(_:)
+            : kind == "post" ? "Links to a post, not a profile." : nil // i18n-ignore: canonical text, shown through displayText(_:)
         return ParsedContactLink(platform: .instagram, kind: kind, raw: raw, href: url.href,
-                                 label: kind == "share" ? "Instagram share link" : "Instagram link", note: note)
+                                 label: kind == "share" ? "Instagram share link" : "Instagram link", note: note) // i18n-ignore: canonical text, shown through displayText(_:)
     }
 
     static func whatsapp(_ raw: String, _ url: WebURL) -> ParsedContactLink? {
@@ -275,12 +275,12 @@ public enum ContactLinks {
         }
         if url.protocolText == "whatsapp:" {
             if let phone = digitsToPhone(url.queryValue("phone") ?? "") { return phoneResult(phone) }
-            return ParsedContactLink(platform: .whatsapp, kind: "app-link", raw: raw, href: nil, label: "WhatsApp app link",
-                                     note: "This app-only link can't be opened from the browser.")
+            return ParsedContactLink(platform: .whatsapp, kind: "app-link", raw: raw, href: nil, label: "WhatsApp app link", // i18n-ignore: canonical text, shown through displayText(_:)
+                                     note: "This app-only link can't be opened from the browser.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         guard isHTTP(url) else { return nil }
         if host == "chat.whatsapp.com" {
-            return ParsedContactLink(platform: .whatsapp, kind: "group", raw: raw, href: url.href, label: "Group invite", note: "Group invite, not a person.")
+            return ParsedContactLink(platform: .whatsapp, kind: "group", raw: raw, href: url.href, label: "Group invite", note: "Group invite, not a person.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         guard whatsappHosts.contains(host) else { return nil }
         let parts = segments(url)
@@ -288,12 +288,12 @@ public enum ContactLinks {
         let second = element(parts, 1)
         if host.hasSuffix("wa.me") {
             if first == "qr", second != nil {
-                return ParsedContactLink(platform: .whatsapp, kind: "qr", raw: raw, href: url.href, label: "Opaque QR code",
-                                         note: "Contains no phone number. It stops working if they reset their WhatsApp QR code.")
+                return ParsedContactLink(platform: .whatsapp, kind: "qr", raw: raw, href: url.href, label: "Opaque QR code", // i18n-ignore: canonical text, shown through displayText(_:)
+                                         note: "Contains no phone number. It stops working if they reset their WhatsApp QR code.") // i18n-ignore: canonical text, shown through displayText(_:)
             }
             if first == "message", second != nil {
-                return ParsedContactLink(platform: .whatsapp, kind: "business", raw: raw, href: url.href, label: "Business message link",
-                                         note: "Opaque business link: no phone number.")
+                return ParsedContactLink(platform: .whatsapp, kind: "business", raw: raw, href: url.href, label: "Business message link", // i18n-ignore: canonical text, shown through displayText(_:)
+                                         note: "Opaque business link: no phone number.") // i18n-ignore: canonical text, shown through displayText(_:)
             }
             if first == "c", let second, let phone = digitsToPhone(second) { return phoneResult(phone, "catalog") }
             if let first, let phone = digitsToPhone(first) { return phoneResult(phone) }
@@ -302,9 +302,9 @@ public enum ContactLinks {
             if let phone = digitsToPhone(url.queryValue("phone") ?? "") { return phoneResult(phone) }
         }
         if first == "channel" {
-            return ParsedContactLink(platform: .whatsapp, kind: "channel", raw: raw, href: url.href, label: "Channel", note: "Links to a channel, not a person.")
+            return ParsedContactLink(platform: .whatsapp, kind: "channel", raw: raw, href: url.href, label: "Channel", note: "Links to a channel, not a person.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
-        return ParsedContactLink(platform: .whatsapp, kind: "link", raw: raw, href: url.href, label: "WhatsApp link")
+        return ParsedContactLink(platform: .whatsapp, kind: "link", raw: raw, href: url.href, label: "WhatsApp link") // i18n-ignore: canonical text, shown through displayText(_:)
     }
 
     /// Same acceptance rule as the Rust core's import-signal.
@@ -344,14 +344,14 @@ public enum ContactLinks {
     static func signal(_ raw: String, _ url: WebURL) -> ParsedContactLink? {
         let host = url.hostname.lowercased()
         if host == "signal.group" && url.protocolText == "https:" {
-            return ParsedContactLink(platform: .signal, kind: "group", raw: raw, href: url.href, label: "Group link", note: "Group link, not a person.")
+            return ParsedContactLink(platform: .signal, kind: "group", raw: raw, href: url.href, label: "Group link", note: "Group link, not a person.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         guard host == "signal.me" else { return nil }
         let link = signalHTTPS(raw)
         if !isCoreSignalLink(link) {
             return ParsedContactLink(platform: .link, kind: "url", raw: raw, href: safeSchemes.contains(url.protocolText) ? url.href : nil,
                                      label: url.hostname,
-                                     note: "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.")
+                                     note: "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         let fragment = String(url.hash.dropFirst())
         let href = link
@@ -362,10 +362,10 @@ public enum ContactLinks {
             }
         }
         if fragment.hasPrefix("eu/") {
-            return ParsedContactLink(platform: .signal, kind: "username-link", raw: raw, href: href, label: "Username link",
-                                     note: "Encrypted username link: it doesn't reveal the username or phone number. It stops working if they reset it.")
+            return ParsedContactLink(platform: .signal, kind: "username-link", raw: raw, href: href, label: "Username link", // i18n-ignore: canonical text, shown through displayText(_:)
+                                     note: "Encrypted username link: it doesn't reveal the username or phone number. It stops working if they reset it.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
-        return ParsedContactLink(platform: .signal, kind: "link", raw: raw, href: href, label: "Signal link", note: "Opaque Signal link.")
+        return ParsedContactLink(platform: .signal, kind: "link", raw: raw, href: href, label: "Signal link", note: "Opaque Signal link.") // i18n-ignore: canonical text, shown through displayText(_:)
     }
 
     static func telegram(_ raw: String, _ url: WebURL) -> ParsedContactLink? {
@@ -378,12 +378,12 @@ public enum ContactLinks {
             ParsedContactLink(platform: .telegram, kind: "phone", raw: raw, href: "https://t.me/\(value)", label: value, phone: value)
         }
         func invite() -> ParsedContactLink {
-            ParsedContactLink(platform: .telegram, kind: "invite", raw: raw, href: appOnly ? nil : url.href, label: "Invite link",
-                              note: "Group or channel invite, not a person.")
+            ParsedContactLink(platform: .telegram, kind: "invite", raw: raw, href: appOnly ? nil : url.href, label: "Invite link", // i18n-ignore: canonical text, shown through displayText(_:)
+                              note: "Group or channel invite, not a person.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         func token() -> ParsedContactLink {
-            ParsedContactLink(platform: .telegram, kind: "contact-token", raw: raw, href: appOnly ? nil : url.href, label: "Temporary profile link",
-                              note: "Temporary link: Telegram lets it expire, and it doesn't reveal the username.")
+            ParsedContactLink(platform: .telegram, kind: "contact-token", raw: raw, href: appOnly ? nil : url.href, label: "Temporary profile link", // i18n-ignore: canonical text, shown through displayText(_:)
+                              note: "Temporary link: Telegram lets it expire, and it doesn't reveal the username.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         if appOnly {
             let domain = url.queryValue("domain") ?? ""
@@ -392,8 +392,8 @@ public enum ContactLinks {
             if host == "resolve", let number { return phone(number) }
             if host == "contact" { return token() }
             if host == "join" { return invite() }
-            return ParsedContactLink(platform: .telegram, kind: "app-link", raw: raw, href: nil, label: "Telegram app link",
-                                     note: "This app-only link can't be opened from the browser.")
+            return ParsedContactLink(platform: .telegram, kind: "app-link", raw: raw, href: nil, label: "Telegram app link", // i18n-ignore: canonical text, shown through displayText(_:)
+                                     note: "This app-only link can't be opened from the browser.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         guard isHTTP(url) else { return nil }
         if let found = groups("^([a-z0-9_]+)\\.t\\.me$", host, ignoreCase: true), let subdomain = found[1],
@@ -414,15 +414,64 @@ public enum ContactLinks {
         if !telegramReserved.contains(first.lowercased()) && matches(telegramUsername, first) {
             if let second, matches("^[0-9]+$", second) {
                 var post = username(first, "post")
-                post.note = "Links to a message; saved as its sender's or channel's username."
+                post.note = "Links to a message; saved as its sender's or channel's username." // i18n-ignore: canonical text, shown through displayText(_:)
                 return post
             }
             return username(first)
         }
-        return ParsedContactLink(platform: .telegram, kind: "link", raw: raw, href: url.href, label: "Telegram link")
+        return ParsedContactLink(platform: .telegram, kind: "link", raw: raw, href: url.href, label: "Telegram link") // i18n-ignore: canonical text, shown through displayText(_:)
     }
 
     // MARK: Public API
+
+    /// A saved account's label or note in the UI language (web `linkText`): the parser's fixed
+    /// labels and notes are canonical English, saved with the account; handles, numbers and host
+    /// names pass through unchanged.
+    public static func displayText(_ text: String) -> String {
+        switch text {
+        case "Bluesky profile": return L10n.AddContact.linkBlueskyProfile // i18n-ignore
+        case "Instagram app link": return L10n.AddContact.linkInstagramApp // i18n-ignore
+        case "Instagram link": return L10n.AddContact.linkInstagram // i18n-ignore
+        case "Instagram share link": return L10n.AddContact.linkInstagramShare // i18n-ignore
+        case "WhatsApp app link": return L10n.AddContact.linkWhatsappApp // i18n-ignore
+        case "Group invite": return L10n.AddContact.linkGroupInvite // i18n-ignore
+        case "Opaque QR code": return L10n.AddContact.linkOpaqueQr // i18n-ignore
+        case "Business message link": return L10n.AddContact.linkBusiness // i18n-ignore
+        case "Channel": return L10n.AddContact.linkChannel // i18n-ignore
+        case "WhatsApp link": return L10n.AddContact.linkWhatsapp // i18n-ignore
+        case "Group link": return L10n.AddContact.linkGroup // i18n-ignore
+        case "Username link": return L10n.AddContact.linkUsername // i18n-ignore
+        case "Signal link": return L10n.AddContact.linkSignal // i18n-ignore
+        case "Invite link": return L10n.AddContact.linkInvite // i18n-ignore
+        case "Temporary profile link": return L10n.AddContact.linkTemporaryProfile // i18n-ignore
+        case "Telegram app link": return L10n.AddContact.linkTelegramApp // i18n-ignore
+        case "Telegram link": return L10n.AddContact.linkTelegram // i18n-ignore
+        case "This app-only link can't be opened from the browser.": return L10n.AddContact.noteAppOnly // i18n-ignore
+        case "Group chat invite, not a person.": return L10n.AddContact.noteGroupChatInvite // i18n-ignore
+        case "Opaque share link: it doesn't reveal the username.": return L10n.AddContact.noteOpaqueShare // i18n-ignore
+        case "Links to a post, not a profile.": return L10n.AddContact.notePost // i18n-ignore
+        case "Group invite, not a person.": return L10n.AddContact.noteGroupInvite // i18n-ignore
+        case "Contains no phone number. It stops working if they reset their WhatsApp QR code.": return L10n.AddContact.noteWhatsappQr // i18n-ignore
+        case "Opaque business link: no phone number.": return L10n.AddContact.noteBusiness // i18n-ignore
+        case "Links to a channel, not a person.": return L10n.AddContact.noteChannel // i18n-ignore
+        case "Group link, not a person.": return L10n.AddContact.noteGroupLink // i18n-ignore
+        case "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.": return L10n.AddContact.noteSignalFormat // i18n-ignore
+        case "Encrypted username link: it doesn't reveal the username or phone number. It stops working if they reset it.": return L10n.AddContact.noteSignalUsername // i18n-ignore
+        case "Opaque Signal link.": return L10n.AddContact.noteSignalOpaque // i18n-ignore
+        case "Group or channel invite, not a person.": return L10n.AddContact.noteTelegramInvite // i18n-ignore
+        case "Temporary link: Telegram lets it expire, and it doesn't reveal the username.": return L10n.AddContact.noteTelegramTemporary // i18n-ignore
+        case "Links to a message; saved as its sender's or channel's username.": return L10n.AddContact.noteTelegramMessage // i18n-ignore
+        case "Very long text; saved as plain text.": return L10n.AddContact.noteLongText // i18n-ignore
+        case "Signal has no public link for a typed username; search it in Signal.": return L10n.AddContact.noteSignalTyped // i18n-ignore
+        default:
+            let prefix = "Unsupported ", suffix = ": link; saved as text, not as a link." // i18n-ignore
+            if text.hasPrefix(prefix), text.hasSuffix(suffix), text.count > prefix.count + suffix.count {
+                let scheme = String(text.dropFirst(prefix.count).dropLast(suffix.count))
+                return L10n.AddContact.noteUnsupported(scheme: scheme)
+            }
+            return text
+        }
+    }
 
     /// Detect the platform of scanned or pasted text. Returns nil for empty input.
     public static func parse(_ raw: String) -> ParsedContactLink? {
@@ -430,7 +479,7 @@ public enum ContactLinks {
         if value.isEmpty { return nil }
         if value.utf16.count > maxLength {
             return ParsedContactLink(platform: .text, kind: "text", raw: raw, href: nil, label: prefix(value, 60) + "…",
-                                     note: "Very long text; saved as plain text.")
+                                     note: "Very long text; saved as plain text.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         // Signal's app scheme (`sgnl://signal.me/…`) is read as its https link.
         let sgnl = value.lowercased().hasPrefix("sgnl://signal.me/") || value.lowercased().hasPrefix("sgnl://signal.me#")
@@ -446,7 +495,7 @@ public enum ContactLinks {
                 return ParsedContactLink(platform: .link, kind: url.scheme, raw: raw, href: url.href, label: label)
             }
             return ParsedContactLink(platform: .text, kind: "text", raw: raw, href: nil, label: prefix(value, 80),
-                                     note: "Unsupported \(url.scheme): link; saved as text, not as a link.")
+                                     note: "Unsupported \(url.scheme): link; saved as text, not as a link.") // i18n-ignore: canonical text, shown through displayText(_:)
         }
         return ParsedContactLink(platform: .text, kind: "text", raw: raw, href: nil,
                                  label: value.count > 80 ? prefix(value, 80) + "…" : value)
@@ -459,12 +508,12 @@ public enum ContactLinks {
         var compact = value.replacingOccurrences(of: "[\\s().-]", with: "", options: .regularExpression)
         if compact.hasPrefix("00") { compact = "+" + compact.dropFirst(2) }
         let phone = compact.hasPrefix("+") ? digitsToPhone(compact) : nil
-        if value.isEmpty { return .error("Type a username or phone number.") }
+        if value.isEmpty { return .error(L10n.AddContact.typedEmpty) }
         switch platform {
         case .bluesky:
             let url = matches(federatedDomain, name, ignoreCase: true) ? toURL("https://bsky.app/profile/\(name)") : toURL(value)
             if let url, let link = socialProfile(typed, url), link.platform == .bluesky { return .account(link) }
-            return .error("Enter a Bluesky handle or profile link, e.g. @name.bsky.social.")
+            return .error(L10n.AddContact.typedBluesky)
         case .mastodon:
             if let url = toURL(value) {
                 if let link = socialProfile(typed, url), link.platform == .mastodon { return .account(link) }
@@ -472,10 +521,10 @@ public enum ContactLinks {
                 let parts = name.split(separator: "@", omittingEmptySubsequences: false)
                 if parts.count == 2, let link = mastodonProfile(typed, String(parts[0]), String(parts[1])) { return .account(link) }
             }
-            return .error("Enter a Mastodon address or profile link, e.g. @name@mastodon.social.")
+            return .error(L10n.AddContact.typedMastodon)
         case .instagram:
             guard matches(instagramUsername, name) else {
-                return .error("Instagram usernames use letters, numbers, dots and underscores (max 30).")
+                return .error(L10n.AddContact.typedInstagram)
             }
             return .account(ParsedContactLink(platform: .instagram, kind: "profile", raw: typed, href: "https://www.instagram.com/\(name)/", label: "@\(name)", handle: name))
         case .telegram:
@@ -483,21 +532,21 @@ public enum ContactLinks {
                 return .account(ParsedContactLink(platform: .telegram, kind: "phone", raw: typed, href: "https://t.me/\(phone)", label: phone, phone: phone))
             }
             guard matches(telegramUsername, name) else {
-                return .error("Telegram usernames start with a letter and have 4–32 letters, numbers or underscores.")
+                return .error(L10n.AddContact.typedTelegram)
             }
             return .account(ParsedContactLink(platform: .telegram, kind: "profile", raw: typed, href: "https://t.me/\(name)", label: "@\(name)", handle: name))
         case .whatsapp:
-            guard let phone else { return .error("Type the WhatsApp number with its country code, e.g. +49 151 2345678.") }
+            guard let phone else { return .error(L10n.AddContact.typedWhatsapp) }
             return .account(ParsedContactLink(platform: .whatsapp, kind: "phone", raw: typed, href: "https://wa.me/\(phone.dropFirst())", label: phone, phone: phone))
         case .signal:
             if let phone {
                 return .account(ParsedContactLink(platform: .signal, kind: "phone", raw: typed, href: "https://signal.me/#p/\(phone)", label: phone, phone: phone))
             }
             guard matches("^[A-Za-z_][A-Za-z0-9_]{2,31}\\.[0-9]{2,9}$", name) else {
-                return .error("Signal usernames look like name.42, or type a phone number with its country code.")
+                return .error(L10n.AddContact.typedSignal)
             }
             return .account(ParsedContactLink(platform: .signal, kind: "username", raw: typed, href: nil, label: name, handle: name,
-                                              note: "Signal has no public link for a typed username; search it in Signal."))
+                                              note: "Signal has no public link for a typed username; search it in Signal.")) // i18n-ignore: canonical text, shown through displayText(_:)
         }
     }
 

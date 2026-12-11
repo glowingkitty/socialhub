@@ -104,7 +104,7 @@ struct ContactDetailScreen: View {
         let lives = (contact.homeCities ?? []).joined(separator: " · ")
         let metAt = contact.meetingPlace.flatMap { $0.name.isEmpty ? nil : MeetingDate.summary($0) }
         return ProfileHeaderView(name: name, photo: nil, personId: ContactBook.person(contact).id, photoData: photo,
-                                 portraitLabel: photo == nil ? name : "Photo of \(name)",
+                                 portraitLabel: photo == nil ? name : L10n.People.photoOf(name: name),
                                  lives: lives, metAt: metAt, topOffset: topOffset, wide: wide,
                                  onMetAt: showMetHere,
                                  backgroundContactPhotoId: contact.backgroundId,
@@ -120,10 +120,10 @@ struct ContactDetailScreen: View {
     private func actions(_ contact: SavedContact, name: String) -> some View {
         let first = ProfileInfo.firstName(name)
         let messenger = ContactInvite.messageTarget(contact)
-        let hint = messenger.map { "Message \(first) on \($0.label)" } ?? "No messenger or phone number saved"
+        let hint = messenger.map { L10n.People.messageOn(name: first, platform: $0.label) } ?? L10n.People.noMessenger
         return HStack(alignment: .center, spacing: 10) {
-            ProfileSideAction(label: "Invite to SocialHub", glyph: .invite, identifier: "profile-invite",
-                              accessibility: "Invite \(first) to SocialHub") {
+            ProfileSideAction(label: L10n.People.inviteToSocialHub, glyph: .invite, identifier: "profile-invite",
+                              accessibility: L10n.People.a11yInviteName(name: first)) {
                 Haptics.tap()
                 model.contactInvite(contact.id)
             }
@@ -190,7 +190,7 @@ struct ContactDetailScreen: View {
                 guard value != current else { return }
                 Haptics.tap()
                 model.contactSetRelation(contact.id, value)
-                let note = value == .closeFriend ? "\(first) is now a close friend." : "\(first) is now a person you’ve met."
+                let note = value == .closeFriend ? L10n.People.nowCloseFriend(name: first) : L10n.People.nowMet(name: first)
                 AccessibilityNotification.Announcement(note).post()
             }, remove: {
                 menuOpen = false
@@ -206,7 +206,7 @@ struct ContactDetailScreen: View {
 
     private func missing(top: CGFloat) -> some View {
         // One navigation control: the back button labelled with its destination (no Close).
-        Text("This contact isn’t saved on this device.")
+        Text(L10n.People.contactMissingDevice)
             .font(.lexend(16))
             .foregroundStyle(theme.ink)
             .frame(maxWidth: .infinity)

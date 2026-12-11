@@ -27,7 +27,7 @@ struct SystemPostCamera: UIViewControllerRepresentable {
         picker.videoQuality = .typeHigh
         picker.videoMaximumDuration = PostMediaLimits.maxVideoSeconds
         picker.delegate = context.coordinator
-        picker.accessibilityLabel = "Take a photo or video"
+        picker.accessibilityLabel = L10n.Composer.a11yTakePhoto
         return picker
     }
 

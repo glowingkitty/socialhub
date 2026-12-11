@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
 
+/** A People card: it shows the first name, its label the full one (0abee53e). */
+const card = (page: Page, name: string) => page.locator('.people-grid').getByRole('button', { name: `View ${name}'s profile` });
+
 // The private name (how someone introduces themselves) against the real server: asked at signup
 // together with the private photo, read by a scanner with the key from the QR code (contact
 // prefill), shown to connections instead of the username, editable in place on the own profile, and never
@@ -84,9 +87,8 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
 
     // B sees A by the private name (from A's encrypted peer card), not by the username.
     await other.goto('/#people');
-    const grid = other.locator('.people-grid');
-    await expect(grid.getByText(privateName, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
-    await expect(grid.getByText(a.username, { exact: true })).toHaveCount(0);
+    await expect(card(other, privateName).first()).toBeVisible({ timeout: 60_000 });
+    await expect(card(other, a.username)).toHaveCount(0);
 
     // Sharing a new method and scanning again updates the existing encrypted contact.
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();
@@ -143,7 +145,7 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
 
     await expect(async () => {
       await other.goto('/#people');
-      await expect(other.locator('.people-grid').getByText(renamed, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+      await expect(card(other, renamed).first()).toBeVisible({ timeout: 10_000 });
     }).toPass({ timeout: 90_000 });
     await other.screenshot({ path: info.outputPath('connection-sees-private-name.png') });
 

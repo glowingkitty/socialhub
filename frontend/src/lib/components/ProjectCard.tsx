@@ -14,6 +14,7 @@ import { useLocalValue } from "./component-state";
 import MediaBadges from "./MediaBadges";
 import "./ProjectCard.css";
 import { AUDIENCE_BADGE } from "#lib/gatherings";
+import { t } from "#lib/i18n";
 import type { Project } from "#lib/types";
 import { pictureSrc } from "#lib/media";
 import { postMedia } from "#lib/demo-post-store";
@@ -31,7 +32,7 @@ export default function ProjectCard(props: Props) {
     <>
       <button
         onClick={onOpen}
-        aria-label={`View project ${project.title}`}
+        aria-label={t("events.viewProject", { title: project.title })}
         className={["project-card"].filter(Boolean).join(" ")}
         data-component="ProjectCard"
       >
@@ -40,7 +41,7 @@ export default function ProjectCard(props: Props) {
         <span data-component="ProjectCard">
           <strong data-component="ProjectCard">{project.title}</strong>
           <small data-component="ProjectCard">
-            {project.audience ? <>{isAudienceKind(project.audience) ? <AudienceIcon kind={project.audience} size={14} /> : null} {AUDIENCE_BADGE[project.audience]}</> : `${project.memberIds.length} people making together`}
+            {project.audience ? <>{isAudienceKind(project.audience) ? <AudienceIcon kind={project.audience} size={14} /> : null} {t(AUDIENCE_BADGE[project.audience])}</> : t("events.peopleMakingCount", { count: project.memberIds.length })}
           </small>
           <p data-component="ProjectCard">{project.description}</p>
         </span>

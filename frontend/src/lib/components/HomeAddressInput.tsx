@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import "./HomeAddressInput.css";
 import MapPreview from "./MapPreview";
@@ -91,19 +92,19 @@ export default function HomeAddressInput({ value, onChange, near, hint, allowCit
   return (
     <div className="home-address" role="group" aria-labelledby="home-address-title">
       <span id="home-address-title" className="home-address-title">
-        Home address <small>optional</small>
+        {t("people.homeAddress")} <small>{t("people.optional")}</small>
       </span>
       {hint ? <p className="home-address-hint">{hint}</p> : null}
       {value && !editing ? (
         <div className="home-address-chosen">
-          <MapPreview latitude={value.latitude} longitude={value.longitude} zoom={16} small description="Map of the home address" />
+          <MapPreview latitude={value.latitude} longitude={value.longitude} zoom={16} small description={t("people.a11yHomeAddressMap")} />
           <p className="home-address-label">{value.label}</p>
           <div className="home-address-actions">
             <button type="button" onClick={() => setEditing(true)}>
-              Change address
+              {t("people.changeAddress")}
             </button>
             <button type="button" onClick={() => onChange(null)}>
-              Remove address
+              {t("people.removeAddress")}
             </button>
           </div>
         </div>
@@ -111,8 +112,8 @@ export default function HomeAddressInput({ value, onChange, near, hint, allowCit
       {showInput ? (
         <div className="home-address-controls">
           <input
-            aria-label="Home address"
-            placeholder={allowCity ? "City or street and number" : "Street and number"}
+            aria-label={t("people.homeAddress")}
+            placeholder={allowCity ? t("people.addressPlaceholder") : t("people.streetPlaceholder")}
             value={query}
             autoComplete="off"
             enterKeyHint="done"
@@ -121,7 +122,7 @@ export default function HomeAddressInput({ value, onChange, near, hint, allowCit
             onChange={(event) => setQuery(event.currentTarget.value)}
           />
           {results.length ? (
-            <ul ref={list} className="home-address-results" aria-label="Address suggestions">
+            <ul ref={list} className="home-address-results" aria-label={t("people.addressSuggestions")}>
               {results.map((address) => (
                 <li key={address.label}>
                   <button type="button" onClick={() => choose(address)}>
@@ -131,18 +132,18 @@ export default function HomeAddressInput({ value, onChange, near, hint, allowCit
               ))}
             </ul>
           ) : status === "searching" ? (
-            <p className="home-address-status">Searching…</p>
+            <p className="home-address-status">{t("people.searching")}</p>
           ) : status === "failed" ? (
             <p className="home-address-status" role="status">
-              Address search isn't available. Type the address and press Enter.
+              {t("people.addressSearchUnavailableWeb")}
             </p>
           ) : null}
           {allowCity && typed && !results.length && status !== "searching" ? (
-            <button type="button" className="home-address-cancel" onClick={() => choose({ label: typed, source: "typed" })}>Use typed address</button>
+            <button type="button" className="home-address-cancel" onClick={() => choose({ label: typed, source: "typed" })}>{t("people.useTypedAddress")}</button>
           ) : null}
           {editing ? (
             <button type="button" className="home-address-cancel" onClick={() => { setEditing(false); setQuery(""); }}>
-              Keep current address
+              {t("people.keepAddress")}
             </button>
           ) : null}
         </div>

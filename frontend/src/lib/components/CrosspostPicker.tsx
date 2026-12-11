@@ -1,5 +1,6 @@
+import { t } from "#lib/i18n";
 /** Buffer destinations inside the public audience selector. */
-import { channelName, serviceName, usable, type BufferChannel, type CrosspostProblem } from "#lib/crosspost";
+import { channelName, isDirect, serviceName, usable, type BufferChannel, type CrosspostProblem, type CrosspostMode } from "#lib/crosspost";
 import { ServiceBadge } from "./BufferSettings";
 import "./CrosspostPicker.css";
 
@@ -9,19 +10,21 @@ export interface CrosspostPickerProps {
   selected: string[];
   kinds: string[];
   problems: Record<string, CrosspostProblem[]>;
+  mode?: CrosspostMode;
   onToggle: (channelId: string, on: boolean) => void;
 }
 
-export default function CrosspostPicker({ id, channels, selected, kinds, problems, onToggle }: CrosspostPickerProps) {
+export default function CrosspostPicker({ id, channels, selected, kinds, problems, mode, onToggle }: CrosspostPickerProps) {
   const choosable = channels.filter(usable);
   return (
     <div id={id} className="crosspost-picker" role="group" aria-labelledby={`${id}-title`} data-component="CrosspostPicker">
-      <h3 id={`${id}-title`}>Also post to your connected accounts</h3>
+      <h3 id={`${id}-title`}>{t("crosspost.pickerHeading")}</h3>
       {choosable.length ? <ul>
         {choosable.map((channel) => {
           const on = selected.includes(channel.id);
           const all = problems[channel.id] ?? [];
-          const blocked = all.some((p) => p.level === "block" && p.constraint !== "text");
+          const queueBlocked = mode === "queue" && isDirect(channel.service);
+          const blocked = queueBlocked || all.some((p) => p.level === "block" && p.constraint !== "text");
           const attachment = all.find((problem) => problem.attachment !== undefined);
           const list = on ? all.filter((p) => p.level !== "block" || (!attachment && p.constraint !== "text")) : [];
           const note = on && attachment ? incompatibility(channel, attachment, kinds) : "";
@@ -31,7 +34,7 @@ export default function CrosspostPicker({ id, channels, selected, kinds, problem
                 <input type="checkbox" checked={on && !blocked} disabled={blocked} onChange={(event) => onToggle(channel.id, event.currentTarget.checked)}
                   aria-describedby={list.length || note ? `${id}-${channel.id}-problems` : undefined} />
                 <ServiceBadge service={channel.service} />
-                <span className="crosspost-name">{channelName(channel)}<small>{serviceName(channel.service)}</small></span>
+                <span className="crosspost-name">{channelName(channel)}<small>{serviceName(channel.service)}{queueBlocked ? " · " + t("crosspost.requiredNow") : ""}{channel.account_hint ? " · " + t("crosspost.accountKeyEnding", { hint: channel.account_hint }) : ""}</small></span>
               </label>
               {list.length || note ? <ul id={`${id}-${channel.id}-problems`} className="crosspost-problems">
                 {note && <li data-level="block">{note}</li>}
@@ -42,7 +45,7 @@ export default function CrosspostPicker({ id, channels, selected, kinds, problem
             </li>
           );
         })}
-      </ul> : <p className="crosspost-empty" role="status">No Buffer channels SocialHub can post to. Add them in Buffer, then refresh in Settings → Connected accounts.</p>}
+      </ul> : <p className="crosspost-empty" role="status">{t("crosspost.pickerEmpty")}</p>}
     </div>
   );
 }
@@ -63,6 +66,8 @@ export function attachmentNotes(
 
 function incompatibility(channel: BufferChannel, issue: CrosspostProblem, kinds: string[]): string {
   const index = issue.attachment!;
-  const attachment = kinds[index] === "video" ? "the video" : `photo ${index + 1}`;
-  return `${serviceName(channel.service)} turned off: ${issue.text}. Remove ${attachment} to post there too.`;
+  const service = serviceName(channel.service);
+  return kinds[index] === "video"
+    ? t("crosspost.turnedOffVideo", { service, problem: issue.text })
+    : t("crosspost.turnedOffPhoto", { service, problem: issue.text, number: index + 1 });
 }
