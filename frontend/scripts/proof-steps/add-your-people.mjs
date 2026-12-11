@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 
 export default async function (page, { checkpoint, caption }) {
-  await page.goto("/profile?view=public");
+  const base = page.url();
+  await page.goto(new URL("/profile?view=public", base).href);
   await page.getByRole("button", { name: "Signup", exact: true }).click();
   const signup = page.getByRole("dialog", { name: "Create a demo profile" });
   await signup.getByLabel("Name", { exact: true }).fill("Robin Example");
@@ -14,7 +15,7 @@ export default async function (page, { checkpoint, caption }) {
   await page.waitForTimeout(900);
   await checkpoint("onboarding");
   await onboarding.getByRole("button", { name: "Skip for now" }).click();
-  await page.goto("/#people");
+  await page.goto(new URL("/#people", base).href);
   await page.getByRole("link", { name: "Add your people", exact: true }).click();
   await expect(page.locator(".contact-import").getByRole("heading", { name: "Add your people" })).toBeVisible();
   caption("Open Add your people from the People page.");
