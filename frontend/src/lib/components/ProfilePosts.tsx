@@ -139,7 +139,9 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         </section> : visit ? <SharedVisitPost where="profile" /> : null}
           {pinnedPosts.length > 0 && <section className="profile-pinned-posts" aria-label="Pinned posts">
             <h2>Pinned posts</h2>
-            {pinnedPosts.map((post) => <PostCard key={post.id} post={post} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />)}
+            {pinnedPosts.map((post) => <div data-post-id={post.id} key={post.id}>
+              <PostCard post={post} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />
+            </div>)}
           </section>}
         </>}
         aiHidden={ai.hidden}
@@ -152,7 +154,8 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         // The name and avatar always open the author's profile (owner, 30 Nov 2026), here too.
         onAuthor={(id) => void openAuthorPosts(id)}
         onPins={(ids) => setCluster(ids)}
-        empty={!posts.length ? <p className="empty">No posts to show yet.</p> : undefined}
+        empty={!posts.length ? <p className="empty">No posts to show yet.</p>
+          : pinnedPosts.length ? <></> : undefined}
       />
       {cluster.length ? (
         <PostSheet label={cluster.length === 1 ? "Post" : "Posts at this location"} closeLabel={cluster.length === 1 ? "Close post" : "Close posts"}

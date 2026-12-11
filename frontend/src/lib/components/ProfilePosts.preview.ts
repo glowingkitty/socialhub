@@ -9,7 +9,7 @@ export default {
 export const variants = {
   empty: { posts: [] },
   pinned: {
-    posts: posts.filter((post) => post.authorId === "lena").map((post, index) =>
-      index === 1 ? { ...post, profilePinnedAt: "2026-12-10T12:15:00Z" } : post),
+    posts: posts.filter((post) => post.authorId === "lena").map((post) =>
+      post.id === "quiet-sunday" ? { ...post, profilePinnedAt: "2026-12-10T12:15:00Z" } : post),
   },
 };
