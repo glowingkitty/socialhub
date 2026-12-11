@@ -2626,6 +2626,10 @@ impl<T: Transport + Clone> Session<T> {
     }
     /// Decrypted bytes of a post's media item (`part`: "full" or "preview").
     pub fn post_media(&mut self, post: &str, index: usize, part: &str) -> Result<Vec<u8>> {
+        // A restored feed can draw its cached preview before this session has fetched manifests.
+        if !self.post_media.contains_key(post) && !self.shared_links.contains_key(post) {
+            self.call("post_get", &json!({"id": post}), None)?;
+        }
         let manifest = self
             .post_media
             .get(post)

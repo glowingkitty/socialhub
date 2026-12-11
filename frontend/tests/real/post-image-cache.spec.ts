@@ -2,22 +2,34 @@ import { expect, test, type Page } from '@playwright/test';
 import { account, opened, signUp } from './backend';
 import { proofCaptions } from './proof';
 
-function savedBytes(page: Page) {
-  return page.evaluate(() => new Promise<number>((resolve) => {
-    const open = indexedDB.open('socialhub-feed-v1');
-    open.onupgradeneeded = () => open.transaction?.abort();
-    open.onerror = () => resolve(0);
-    open.onsuccess = () => {
-      const db = open.result;
-      const read = db.transaction('lists').objectStore('lists').get('current');
-      read.onerror = () => { db.close(); resolve(0); };
-      read.onsuccess = () => { db.close(); resolve(read.result?.data?.byteLength ?? 0); };
+async function observeFullPhotoCache(page: Page) {
+  await page.addInitScript(() => {
+    const fullPhotoRecords = new WeakSet<ArrayBuffer>();
+    const encrypt = SubtleCrypto.prototype.encrypt;
+    SubtleCrypto.prototype.encrypt = async function (algorithm, key, plaintext) {
+      const sealed = await encrypt.call(this, algorithm, key, plaintext);
+      if (typeof algorithm === 'object' && 'additionalData' in algorithm &&
+          new TextDecoder().decode(algorithm.additionalData as BufferSource) === 'socialhub-feed:1') {
+        const feed = JSON.parse(new TextDecoder().decode(plaintext));
+        if (Object.keys(feed.media).some(key => key.endsWith('/full'))) fullPhotoRecords.add(sealed);
+      }
+      return sealed;
     };
-  }));
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'lists' && fullPhotoRecords.has(value?.data)) {
+        this.transaction.addEventListener('complete', () => {
+          document.documentElement.dataset.fullPhotoCached = 'true';
+        }, { once: true });
+      }
+      return put.call(this, value, key);
+    };
+  });
 }
 
 test('reloading an encrypted post reuses its full photo without fetching a media chunk', async ({ page }, info) => {
   const captions = proofCaptions(info);
+  await observeFullPhotoCache(page);
   await signUp(page, account('imagecache'));
   await page.goto('/#posts');
   await opened(page);
@@ -56,14 +68,12 @@ test('reloading an encrypted post reuses its full photo without fetching a media
     await expect.poll(() => full.evaluate((node: HTMLImageElement) => node.naturalWidth).catch(() => 0)).toBe(1400);
   }
 
-  await expect.poll(() => savedBytes(page)).toBeGreaterThan(0);
-  const feedSize = await savedBytes(page);
   const coldStart = Date.now();
   await openPhoto();
   const coldMs = Date.now() - coldStart;
   expect(chunks).toBeGreaterThan(0);
   const coldChunks = chunks;
-  await expect.poll(() => savedBytes(page)).toBeGreaterThan(feedSize);
+  await expect(page.locator("html")).toHaveAttribute("data-full-photo-cached", "true");
   captions.endStep('The first full-size view decrypted and saved the photo on this device.');
 
   await page.reload();
