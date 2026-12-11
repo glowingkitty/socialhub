@@ -22,6 +22,7 @@ pub mod error;
 pub mod gatherings;
 pub mod group_links;
 pub mod http;
+pub mod i18n;
 pub mod interests;
 pub mod invite_links;
 pub mod key_release;
@@ -115,6 +116,7 @@ pub fn app(state: AppState) -> Router {
         .merge(login::router())
         .merge(privacy::router())
         .merge(account_security::router())
+        .merge(i18n::router())
         .fallback_service(
             tower_http::services::ServeDir::new(
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),

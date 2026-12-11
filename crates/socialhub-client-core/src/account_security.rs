@@ -74,7 +74,7 @@ impl<T: Transport> Client<T> {
         state.insert("session_device".into(), json!(secret));
         Some(secret)
     }
-    /// `X-SocialHub-Device` and `X-SocialHub-Platform` for every request.
+    /// `X-SocialHub-Device`, `X-SocialHub-Platform` and `Accept-Language` for every request.
     pub(crate) fn device_headers(&mut self, headers: &mut BTreeMap<String, String>) {
         if let Some(secret) = self.device_secret() {
             headers.insert(
@@ -85,6 +85,25 @@ impl<T: Transport> Client<T> {
         if !self.device_platform.is_empty() {
             headers.insert("X-SocialHub-Platform".into(), self.device_platform.clone());
         }
+        if !self.language.is_empty() {
+            headers.insert("Accept-Language".into(), self.language.clone());
+        }
+    }
+    /// The app's UI language (`de`, `pt-BR`): sent with every request from now on, and stored on
+    /// the account when signed in (or an online guest) so emails and pushes use it
+    /// (`PUT /settings/language`). Returns `{language, languages}` or `{}` when not signed in.
+    pub fn set_language(&mut self, language: &str) -> Result<Value> {
+        ensure!(valid_language(language), "invalid_language");
+        self.language = language.to_owned();
+        if self.token.is_null() {
+            return Ok(json!({}));
+        }
+        self.call(
+            "PUT",
+            "/settings/language",
+            Some(json!({"language": language})),
+            BTreeMap::new(),
+        )
     }
     /// `{devices:[{id,label,platform,created_at,last_seen_at,current}], reauth_until}`.
     pub fn security_devices(&mut self) -> Result<Value> {
@@ -117,6 +136,15 @@ impl<T: Transport> Client<T> {
         ensure!(body["method"].is_string(), "invalid_method");
         self.post_json("/me/security/reauth", body)
     }
+}
+
+/// A BCP 47 language tag the apps use: `de`, `pt-BR`, `zh-Hant`.
+pub fn valid_language(tag: &str) -> bool {
+    let mut parts = tag.split('-');
+    let primary = parts.next().unwrap_or("");
+    (2..=3).contains(&primary.len())
+        && primary.chars().all(|c| c.is_ascii_lowercase())
+        && parts.all(|p| (2..=4).contains(&p.len()) && p.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
 #[cfg(test)]

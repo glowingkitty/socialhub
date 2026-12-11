@@ -117,6 +117,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
             "created_at": a.created_at.to_rfc3339(), "plan": a.plan, "profile_status": a.profile_status,
             "public_profile": a.public_profile, "share_met_history": a.share_met_history,
             "listed_in_people": a.discovery_listed, "message_requests_open": a.message_requests_open,
+            "language": a.language,
             "public_keys": {"auth": a.auth_public_key, "signing": a.signing_public_key, "receiving": a.receiving_public_key, "pq": a.pq_identity},
             "key_bundle": a.bundle}),
     );
@@ -277,11 +278,13 @@ async fn delete_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Js
     };
     sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)")
         .bind(&id).bind(&email).bind(hash(format!("{id}{code}").as_bytes())).execute(&s.pool).await?;
-    let product = &s.settings.product_name;
-    let body = format!(
-        "Your code to delete your {product} account: {code}\n\nIt expires in 10 minutes. If you did not ask to delete your account, ignore this email and consider changing how you sign in."
-    );
-    let subject = format!("{product} account deletion code");
+    let lang = crate::i18n::of(&a);
+    let args = [
+        ("product", s.settings.product_name.as_str()),
+        ("code", code.as_str()),
+    ];
+    let body = crate::i18n::t(lang, "email.deleteCodeBody", &args);
+    let subject = crate::i18n::t(lang, "email.deleteCodeSubject", &args);
     let mailbox = json!({"email": email, "subject": subject, "body": body});
     crate::api::deliver_email(
         &s,
@@ -376,7 +379,8 @@ async fn delete(
     let objects = drain_objects(&s, 500).await?;
     if let Some(email) = &a.email {
         // The account is gone; a failed email must not undo or fail the deletion.
-        let _ = send_confirmation(&s, email, a.username.as_deref().unwrap_or("")).await;
+        let lang = crate::i18n::of(&a);
+        let _ = send_confirmation(&s, lang, email, a.username.as_deref().unwrap_or("")).await;
     }
     Ok(Json(
         json!({"deleted":true,"kind":report["kind"],"rows":report["rows"],"objects_deleted_now":objects}),
@@ -1230,16 +1234,23 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
 
 /// Confirmation after a deletion. Development without a mail provider writes it to the
 /// development mailbox (`.local/development-mailbox/deleted-<uuid>`), which tests read.
-pub async fn send_confirmation(s: &AppState, email: &str, username: &str) -> Result<()> {
-    let product = &s.settings.product_name;
-    let subject = format!("Your {product} account was deleted");
-    let body = format!(
-        "Your {product} account{} and all data our server held for it have been deleted.\n\n\
-         Messages you already sent stay on the devices of the people who received them.\n\
-         We keep only what the law or abuse prevention requires, as described in our privacy policy.\n\n\
-         If you did not delete your account, reply to this email.",
-        if username.is_empty() { String::new() } else { format!(" @{username}") }
-    );
+/// `lang`: the account's language, read before the account was deleted.
+pub async fn send_confirmation(
+    s: &AppState,
+    lang: &str,
+    email: &str,
+    username: &str,
+) -> Result<()> {
+    let args = [
+        ("product", s.settings.product_name.as_str()),
+        ("username", username),
+    ];
+    let subject = crate::i18n::t(lang, "email.deletedSubject", &args);
+    let body = if username.is_empty() {
+        crate::i18n::t(lang, "email.deletedBody", &args)
+    } else {
+        crate::i18n::t(lang, "email.deletedBodyNamed", &args)
+    };
     let mailbox = json!({"email": email, "subject": subject, "body": body});
     let name = format!("deleted-{}", security::uid());
     crate::api::deliver_email(s, email, &subject, &body, &name, mailbox).await

@@ -38,6 +38,9 @@ use ApiQuery as Query;
 #[serde(deny_unknown_fields)]
 struct Email {
     email: String,
+    /// The app's language for the code email (docs/i18n.md); else `Accept-Language`.
+    #[serde(default)]
+    language: Option<String>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -314,6 +317,7 @@ async fn email_request(
     State(s): State<AppState>,
     ApiJson(d): ApiJson<Email>,
 ) -> Result<Json<Value>> {
+    let hint = crate::i18n::request_language(d.language.as_deref(), &h);
     if !(3..=254).contains(&d.email.chars().count()) {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -334,11 +338,10 @@ async fn email_request(
             // "you already have an account" email instead of a code, so the form doesn't
             // reveal which addresses have accounts.
             crate::security::rate_strict(&s, &crate::security::email_key(&email), 5).await?;
-            let subject = format!("{} sign-up", s.settings.product_name);
-            let body = format!(
-                "Someone tried to create a {} account with this email address. You already have an account: log in instead. If it wasn't you, ignore this email.",
-                s.settings.product_name
-            );
+            let lang = crate::i18n::email_language(&s, &email, Some(hint)).await;
+            let product = [("product", s.settings.product_name.as_str())];
+            let subject = crate::i18n::t(lang, "email.signupExistingSubject", &product);
+            let body = crate::i18n::t(lang, "email.signupExistingBody", &product);
             let id = uid();
             deliver_email(
                 &s,
@@ -346,7 +349,7 @@ async fn email_request(
                 &subject,
                 &body,
                 &id,
-                json!({"email":email,"existing":true}),
+                json!({"email":email,"existing":true,"subject":subject,"body":body}),
             )
             .await?;
             return Ok(Json(
@@ -354,7 +357,14 @@ async fn email_request(
             ));
         }
     }
-    let id = issue_email_code(&s, &email, "verification").await?;
+    let id = create_email_code(
+        &s,
+        &email,
+        "verification",
+        CodeDelivery::Required,
+        Some(hint),
+    )
+    .await?;
     Ok(Json(
         json!({"verification_id": id, "delivery": delivery(&s)}),
     ))
@@ -371,7 +381,7 @@ fn delivery(s: &AppState) -> &'static str {
 /// Email a 6-digit, single-use, 10-minute code (signup, login on a new device, re-auth).
 /// At most 5 requests a minute and 5 live codes per address. Returns the verification id.
 pub(crate) async fn issue_email_code(s: &AppState, email: &str, kind: &str) -> Result<String> {
-    create_email_code(s, email, kind, CodeDelivery::Required).await
+    create_email_code(s, email, kind, CodeDelivery::Required, None).await
 }
 
 enum CodeDelivery {
@@ -386,7 +396,7 @@ pub(crate) async fn reserve_email_code(
     kind: &str,
     deliver: bool,
 ) -> Result<String> {
-    create_email_code(s, email, kind, CodeDelivery::Anonymous { deliver }).await
+    create_email_code(s, email, kind, CodeDelivery::Anonymous { deliver }, None).await
 }
 
 async fn create_email_code(
@@ -394,6 +404,7 @@ async fn create_email_code(
     email: &str,
     kind: &str,
     delivery: CodeDelivery,
+    hint: Option<&str>,
 ) -> Result<String> {
     crate::security::rate_strict(s, &crate::security::email_key(email), 5).await?;
     let count: i64 = sqlx::query_scalar(
@@ -412,18 +423,30 @@ async fn create_email_code(
     let mut tx = s.pool.begin().await?;
     sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)").bind(&id).bind(email).bind(verifier).execute(&mut *tx).await?;
     if !matches!(delivery, CodeDelivery::Anonymous { deliver: false }) {
-        let subject = format!("{} {kind} code", s.settings.product_name);
-        let body = format!(
-            "Your {} {kind} code: {code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
-            s.settings.product_name
-        );
+        // The account's language, else the request's (signup), else English.
+        let lang = crate::i18n::email_language(s, email, hint).await;
+        let (subject_key, body_key) = match kind {
+            "login" => ("email.codeLoginSubject", "email.codeLoginBody"),
+            "legacy login" => ("email.codeLegacyLoginSubject", "email.codeLegacyLoginBody"),
+            "recovery" => ("email.codeRecoverySubject", "email.codeRecoveryBody"),
+            _ => (
+                "email.codeVerificationSubject",
+                "email.codeVerificationBody",
+            ),
+        };
+        let args = [
+            ("product", s.settings.product_name.as_str()),
+            ("code", code.as_str()),
+        ];
+        let subject = crate::i18n::t(lang, subject_key, &args);
+        let body = crate::i18n::t(lang, body_key, &args);
         let sent = deliver_email(
             s,
             email,
             &subject,
             &body,
             &id,
-            json!({"email":email,"code":code}),
+            json!({"email":email,"code":code,"subject":subject,"body":body}),
         )
         .await;
         // Anonymous flows retain a reservation when delivery fails, so a failed provider
@@ -479,8 +502,8 @@ pub(crate) async fn deliver_email(
             })?;
     } else if let Some(host) = &s.settings.smtp_host {
         use lettre::{
-            AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
-            transport::smtp::authentication::Credentials,
+            transport::smtp::authentication::Credentials, AsyncSmtpTransport, AsyncTransport,
+            Message, Tokio1Executor,
         };
         let message = Message::builder()
             .from(

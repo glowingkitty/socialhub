@@ -45,22 +45,23 @@ pub const ATTEMPT_WINDOW_DAYS: i64 = 7;
 /// Categories whose rejected attempt is a strike at once: credible threats of violence.
 pub const IMMEDIATE_CATEGORIES: &[&str] = &["threat"];
 
-/// Guideline categories in plain words (the apps' `CATEGORY_LABELS`).
-pub fn category_label(category: &str) -> &'static str {
-    match category {
-        "harassment" => "Harassment or bullying",
-        "hate" => "Hate",
-        "violence" => "Violence",
-        "threat" => "Threat of violence",
-        "sexual" => "Sexual content",
-        "child_safety" => "Endangering a child",
-        "self_harm" => "Encouraging self-harm",
-        "disinformation" => "False conspiracy claims",
-        "toxic" => "Insulting or abusive content",
-        "illegal" => "Illegal content or trade",
-        "spam" => "Spam or ads",
-        _ => "Our community guidelines",
-    }
+/// Guideline categories in plain words (the apps' `CATEGORY_LABELS`), in `lang`.
+pub fn category_label(lang: &str, category: &str) -> String {
+    let key = match category {
+        "harassment" => "server.categoryHarassment",
+        "hate" => "server.categoryHate",
+        "violence" => "server.categoryViolence",
+        "threat" => "server.categoryThreat",
+        "sexual" => "server.categorySexual",
+        "child_safety" => "server.categoryChildSafety",
+        "self_harm" => "server.categorySelfHarm",
+        "disinformation" => "server.categoryDisinformation",
+        "toxic" => "server.categoryToxic",
+        "illegal" => "server.categoryIllegal",
+        "spam" => "server.categorySpam",
+        _ => "server.categoryOther",
+    };
+    crate::i18n::t(lang, key, &[])
 }
 
 pub fn router() -> Router<AppState> {
@@ -80,8 +81,10 @@ fn ts(d: Option<DateTime<Utc>>) -> Value {
 /// used, and how to appeal. `decision`: `removed` (a post or comment hidden for everyone else),
 /// `not_published` (a public post, comment or edit rejected before it was shown), `held` (waits
 /// for a person), `strike`, `public_pause` or `suspended`. `post_id` names what an appeal is
-/// about; account restrictions are appealed through their strikes.
+/// about; account restrictions are appealed through their strikes. The fixed texts are in
+/// `lang` (the reader's); `reason` is stored text and stays as it is.
 pub fn statement(
+    lang: &str,
     decision: &str,
     category: &str,
     reason: &str,
@@ -99,14 +102,14 @@ pub fn statement(
         "reason": reason,
         "guideline": format!("/legal/guidelines#{anchor}"),
         "automated": automated,
-        "automated_note": if automated {
-            "This decision was made automatically by our moderation system. A person reviews it if you appeal."
+        "automated_note": crate::i18n::t(lang, if automated {
+            "server.statementAutomated"
         } else {
-            "A person made this decision."
-        },
+            "server.statementPerson"
+        }, &[]),
         "appeal": match post_id {
-            Some(id) => json!({"route": format!("/posts/{id}/appeal"), "how": "Tap Appeal and tell us why you think this is a mistake. A person will review it."}),
-            None => json!({"how": "Appeal the strikes that led to this, or reply to the email from the moderation team. A person will review it."}),
+            Some(id) => json!({"route": format!("/posts/{id}/appeal"), "how": crate::i18n::t(lang, "server.statementAppealPost", &[])}),
+            None => json!({"how": crate::i18n::t(lang, "server.statementAppealAccount", &[])}),
         },
     })
 }
@@ -126,21 +129,25 @@ type StandingRow = (
 );
 
 /// What the account's active strikes mean next, in plain words (emails, notices and the
-/// Moderation status page say the same). Moderation never deletes an account.
-pub fn next_step(active: usize, public_until: Option<DateTime<Utc>>, suspended: bool) -> String {
-    let date = |d: DateTime<Utc>| d.format("%-d %B %Y").to_string();
+/// Moderation status page say the same), in `lang`. Moderation never deletes an account.
+pub fn next_step(
+    lang: &str,
+    active: usize,
+    public_until: Option<DateTime<Utc>>,
+    suspended: bool,
+) -> String {
     if suspended || active >= 3 {
-        return "This is your third strike: your account is suspended until a person has reviewed it. You can still read posts and chat. Your account is not deleted; only a person can decide that after the review.".into();
+        return crate::i18n::t(lang, "server.nextStepThird", &[]);
     }
-    match active {
-        0 => String::new(),
-        1 => "This is your first strike, a warning. It counts for 30 days. A second strike within that time means 7 days without public posting. A third strike suspends your account until a person has reviewed it; it is not deleted.".into(),
-        _ => format!(
-            "This is your second strike: you can't post publicly {}. A third strike within 30 days suspends your account until a person has reviewed it; it is not deleted.",
-            public_until
-                .map(|d| format!("until {}", date(d)))
-                .unwrap_or_else(|| "for 7 days".into())
+    match (active, public_until) {
+        (0, _) => String::new(),
+        (1, _) => crate::i18n::t(lang, "server.nextStepFirst", &[]),
+        (_, Some(d)) => crate::i18n::t(
+            lang,
+            "server.nextStepSecondUntil",
+            &[("date", &crate::i18n::long_date(lang, d))],
         ),
+        (_, None) => crate::i18n::t(lang, "server.nextStepSecond", &[]),
     }
 }
 
@@ -185,24 +192,36 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
     let public_until = public_until.filter(|t| *t > now);
     let suspended = suspended_until.is_some_and(|t| t > now) || review;
     let n = strikes.len();
+    let language: Option<Option<String>> =
+        sqlx::query_scalar("SELECT language FROM accounts WHERE id=$1")
+            .bind(account)
+            .fetch_optional(&mut *c)
+            .await?;
+    let lang = crate::i18n::normalize(language.flatten().as_deref().unwrap_or(""));
     let mut restrictions = vec![];
     if suspended {
         restrictions.push(statement(
+            lang,
             "suspended",
             "",
-            if review {
-                "Your account reached three strikes, so it is suspended until a person has reviewed it."
-            } else {
-                "Your account is suspended."
-            },
+            &crate::i18n::t(
+                lang,
+                if review {
+                    "server.restrictionReview"
+                } else {
+                    "server.restrictionSuspended"
+                },
+                &[],
+            ),
             true,
             None,
         ));
     } else if public_until.is_some() {
         restrictions.push(statement(
+            lang,
             "public_pause",
             "",
-            "Two active strikes pause public posting for a while.",
+            &crate::i18n::t(lang, "server.restrictionPublicPause", &[]),
             true,
             None,
         ));
@@ -218,7 +237,7 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
                 "appeal_decided_at":appeal_decided.map(|t| t.to_rfc3339()),
                 // attempt (rejected before publishing), tag (a rejected interest tag) or report.
                 "source":source.as_deref().unwrap_or("attempt"),
-                "statement":statement("strike",category,reason,true,post.as_deref()),
+                "statement":statement(lang,"strike",category,reason,true,post.as_deref()),
             });
             if *attempts > 0 {
                 v["attempts_counted"] = json!(attempts);
@@ -233,7 +252,7 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
         "restrictions": restrictions,
         // What one more strike would lead to.
         "next": match n { 0 => "warning", 1 => "public_pause", _ => "suspension" },
-        "next_step": next_step(n, public_until, suspended),
+        "next_step": next_step(lang, n, public_until, suspended),
         // Hidden posts and comments the author was told about (never who reported them).
         "notices": notices.iter().map(|(id, kind, post, category, reason, at, seen)| json!({
             "id":id,"kind":kind,"post_id":post,"category":category,"reason":reason,
@@ -681,8 +700,11 @@ pub async fn create_notice(
 }
 
 /// The email about a hidden post or comment: plain text, no content of the post, never who
-/// reported it; the category, the link to the hidden post and what the strike means next.
+/// reported it; the category, the link to the hidden post and what the strike means next
+/// (`next`, already in `lang`).
+#[allow(clippy::too_many_arguments)]
 pub fn notice_email(
+    lang: &str,
     product: &str,
     web_url: &str,
     notice: &str,
@@ -691,31 +713,27 @@ pub fn notice_email(
     category: &str,
     next: &str,
 ) -> (String, String) {
-    let noun = if kind == "comment_hidden" {
-        "comment"
+    let (subject, body) = if kind == "comment_hidden" {
+        ("email.hiddenCommentSubject", "email.hiddenCommentBody")
     } else {
-        "post"
+        ("email.hiddenPostSubject", "email.hiddenPostBody")
     };
     let link = format!(
         "{}{}",
         web_url.trim_end_matches('/'),
         notice_link(notice, kind, post_id)
     );
-    let subject = format!("{product}: one of your {noun}s was hidden");
-    let body = format!(
-        "One of your {noun}s on {product} was reported, and our check confirmed that it breaks the community guidelines: {}.\n\n\
-It is now hidden. Only you can still see it, marked as hidden{}:\n{link}\n\n\
-If you think this is a mistake, open the link and tap Appeal. A person will review it.\n\n\
-What this means for your account:\n{next}\n\n\
-We never say who reported a {noun}.\n",
-        category_label(category),
-        if noun == "post" {
-            ", at the top of your profile"
-        } else {
-            ""
-        },
-    );
-    (subject, body)
+    let category = category_label(lang, category);
+    let args = [
+        ("product", product),
+        ("category", category.as_str()),
+        ("link", link.as_str()),
+        ("next", next),
+    ];
+    (
+        crate::i18n::t(lang, subject, &args),
+        crate::i18n::t(lang, body, &args),
+    )
 }
 
 /// After the strike for a hidden post committed: email the author (if the account has an
@@ -728,13 +746,13 @@ pub async fn notify_author(s: &AppState, notice: &str) {
 }
 
 async fn deliver_notice(s: &AppState, notice: &str) -> anyhow::Result<()> {
-    let row: Option<(String, String, String, String, Option<String>)> = sqlx::query_as(
-        "SELECT n.account_id,n.kind,n.post_id,n.category,a.email FROM moderation_notices n JOIN accounts a ON a.id=n.account_id WHERE n.id=$1",
+    let row: Option<(String, String, String, String, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT n.account_id,n.kind,n.post_id,n.category,a.email,a.language FROM moderation_notices n JOIN accounts a ON a.id=n.account_id WHERE n.id=$1",
     )
     .bind(notice)
     .fetch_optional(&s.pool)
     .await?;
-    let Some((account, kind, post_id, category, email)) = row else {
+    let Some((account, kind, post_id, category, email, language)) = row else {
         return Ok(());
     };
     let standing = {
@@ -745,6 +763,7 @@ async fn deliver_notice(s: &AppState, notice: &str) -> anyhow::Result<()> {
     };
     if let Some(email) = email {
         let (subject, body) = notice_email(
+            crate::i18n::normalize(language.as_deref().unwrap_or("")),
             &s.settings.product_name,
             s.settings.web_url(),
             notice,

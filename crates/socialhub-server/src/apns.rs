@@ -369,6 +369,7 @@ pub async fn record(
 }
 
 /// A loud log line and an email to the admin (`SOCIALHUB_ADMIN_EMAIL`), if one is set.
+/// Operator texts stay English (not in the message catalog; docs/i18n.md).
 pub async fn alert(s: &AppState, what: &str, body: &str) {
     eprintln!("ALERT push: {what}: {}", body.lines().next().unwrap_or(""));
     let Some(to) = s.settings.moderation.admin_email.clone() else {
@@ -533,6 +534,7 @@ pub fn alert_payload(body: &str, kind: &str, extra: &Value) -> Value {
 /// Visible notifications to the account's Apple devices that registered an alert token
 /// (requests, group join requests). The text is fixed and names no one; the app loads what it
 /// is about itself. The topic is the app's bundle id (the VoIP topic without `.voip`).
+/// `body` is already in the recipient's language (`i18n::t`).
 pub async fn alert_pushes(
     s: &AppState,
     account: &str,

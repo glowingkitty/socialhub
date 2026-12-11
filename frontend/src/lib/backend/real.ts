@@ -1389,6 +1389,7 @@ function signedIn(status: CoreStatus) {
   demo.me.privateInterests = [];
   delete demo.me.homeAddress;
   if (status.account?.username) setLocalUsername(status.account.username);
+  void import("./language-sync").then(({ syncLanguage }) => syncLanguage(core)).catch(() => {});
   void Promise.all([refreshContacts(), refreshConnections()]).catch((e) => (session.error = String(e.message ?? e)));
   startSyncLoop();
   startSocial(socialSource);
@@ -2773,6 +2774,7 @@ async function initializeRealBackend() {
 function adoptStarted(started: Started) {
   session.timings = started.timings ?? session.timings;
   checkCachedAccount(started);
+  void import("./language-sync").then(({ syncLanguage }) => syncLanguage(core)).catch(() => {});
   // Calls ring as soon as this device has an online identity (also a guest that goes online later).
   void import("../calls/real").then(({ startRealCalls }) =>
     startRealCalls({ core, self: () => session.status?.account?.id ?? null, refreshChat: readChat, preferences: realBackend.preferences }),

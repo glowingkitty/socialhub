@@ -458,7 +458,8 @@ async fn web(
 /// and the device's own sealed preview.
 pub struct Alert<'a> {
     pub kind: &'a str,
-    /// Generic text shown when the preview can't be opened.
+    /// The generic text shown when the preview can't be opened: a `server` message key,
+    /// written in each recipient's language (docs/i18n.md).
     pub body: &'a str,
     pub extra: Value,
     pub thread: Option<String>,
@@ -472,8 +473,9 @@ pub struct Alert<'a> {
 /// The payload of [`Alert`] for one device. The generic text is the alert's title, as on the
 /// web ("New message", "Someone liked your post"); the extension replaces it when it can open the
 /// sealed preview.
-pub fn alert_payload(alert: &Alert<'_>, sealed: Option<&str>) -> Value {
-    let mut aps = json!({"alert": {"title": alert.body}, "sound": "default", "mutable-content": 1});
+pub fn alert_payload(alert: &Alert<'_>, lang: &str, sealed: Option<&str>) -> Value {
+    let title = crate::i18n::t(lang, alert.body, &[]);
+    let mut aps = json!({"alert": {"title": title}, "sound": "default", "mutable-content": 1});
     if let Some(thread) = &alert.thread {
         aps["thread-id"] = json!(thread);
     }
@@ -492,6 +494,7 @@ pub fn alert_payload(alert: &Alert<'_>, sealed: Option<&str>) -> Value {
     payload
 }
 async fn apple(s: &AppState, account: &str, alert: &Alert<'_>, previews: &Previews) {
+    let lang = crate::i18n::account_language(s, account).await;
     let result = apns::push_each(
         s,
         apns::Table::Alert,
@@ -506,7 +509,7 @@ async fn apple(s: &AppState, account: &str, alert: &Alert<'_>, previews: &Previe
         },
         |d| {
             (!alert.macos_only || d.platform == "macos")
-                .then(|| alert_payload(alert, sealed_for(previews, d.device_id.as_deref())))
+                .then(|| alert_payload(alert, lang, sealed_for(previews, d.device_id.as_deref())))
         },
     )
     .await;
@@ -558,9 +561,9 @@ pub fn message(
         let alert = Alert {
             kind: "message",
             body: if group {
-                "New message in a group"
+                "server.pushNewGroupMessage"
             } else {
-                "New message"
+                "server.pushNewMessage"
             },
             extra: inner.clone(),
             thread: Some(chat.clone()),
@@ -615,7 +618,7 @@ pub fn comment(
         }
         let alert = Alert {
             kind: "comment",
-            body: "New comment on your post",
+            body: "server.pushNewComment",
             extra: inner,
             thread: Some(root.clone()),
             collapse: Some(comment.clone()),
@@ -699,7 +702,7 @@ async fn like_push(s: &AppState, post: &str, author: &str, count: i32, previews:
     }
     let alert = Alert {
         kind: "like",
-        body: "Someone liked your post",
+        body: "server.pushLike",
         extra: inner,
         thread: Some(post.to_owned()),
         collapse: Some(format!("like:{post}")),
@@ -773,7 +776,7 @@ pub async fn call_apple(
         let ring = s.settings.limits.calls.ring_seconds;
         let alert = Alert {
             kind: "call",
-            body: "Incoming call",
+            body: "server.pushIncomingCall",
             extra,
             thread: Some(chat.to_owned()),
             collapse: Some(format!("call:{call}")),
@@ -785,7 +788,7 @@ pub async fn call_apple(
     } else {
         let alert = Alert {
             kind: "missed_call",
-            body: "Missed call",
+            body: "server.pushMissedCall",
             extra,
             thread: Some(chat.to_owned()),
             collapse: Some(format!("call:{call}")),
@@ -825,7 +828,7 @@ mod tests {
     fn alerts_are_mutable_and_carry_only_the_device_preview() {
         let alert = Alert {
             kind: "message",
-            body: "New message",
+            body: "server.pushNewMessage",
             extra: json!({"chat": "c1", "group": false}),
             thread: Some("c1".into()),
             collapse: Some("m1".into()),
@@ -834,10 +837,14 @@ mod tests {
             expiration: None,
         };
         assert_eq!(
-            alert_payload(&alert, Some("SEALED")),
+            alert_payload(&alert, "en", Some("SEALED")),
             json!({"aps":{"alert":{"title":"New message"},"sound":"default","mutable-content":1,"thread-id":"c1"},
                    "kind":"message","chat":"c1","group":false,"sealed":"SEALED"})
         );
-        assert!(alert_payload(&alert, None).get("sealed").is_none());
+        assert!(alert_payload(&alert, "en", None).get("sealed").is_none());
+        assert_eq!(
+            alert_payload(&alert, "fr", None)["aps"]["alert"]["title"],
+            "Nouveau message"
+        );
     }
 }

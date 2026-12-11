@@ -254,16 +254,20 @@ async fn stored_check(c: &mut PgConnection, key: &str) -> Result<Option<CheckRow
 }
 
 /// The answer the reporter sees.
-fn answer(id: &str, hidden: bool, row: Option<&CheckRow>, stored: bool) -> Value {
+fn answer(lang: &str, id: &str, hidden: bool, row: Option<&CheckRow>, stored: bool) -> Value {
     let (result, category, reason) = row
         .map(|(r, c, why)| (r.as_str(), c.as_str(), why.as_str()))
         .unwrap_or(("unavailable", "none", ""));
-    let message = match result {
-        "removed" => "Thanks. This breaks our community guidelines, so it was removed.",
-        "allowed" => "Thanks. We checked it, and it doesn't break our community guidelines.",
-        "review" => "Thanks. A person will take a closer look.",
-        _ => "Thanks. We couldn't check it automatically, so a person will review it.",
-    };
+    let message = crate::i18n::t(
+        lang,
+        match result {
+            "removed" => "server.reportRemoved",
+            "allowed" => "server.reportAllowed",
+            "review" => "server.reportReview",
+            _ => "server.reportUnavailable",
+        },
+        &[],
+    );
     json!({
         "id": id, "status": "received", "hidden": hidden,
         "restricted": result == "removed",
@@ -355,7 +359,7 @@ async fn create(
         };
         let hidden = social::hidden(&mut c, &a.id, &d.target_id).await?;
         let row = for_reporter(row, was_urgent);
-        return Ok(Json(answer(&existing, hidden, row.as_ref(), true)));
+        return Ok(Json(answer(crate::i18n::of(&a), &existing, hidden, row.as_ref(), true)));
     }
     crate::limits::check_actor_strict(
         &s,
@@ -479,7 +483,13 @@ async fn create(
                 notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
             }
             let row = for_reporter(Some(row), urgent);
-            return Ok(Json(answer(&d.id, hide, row.as_ref(), true)));
+            return Ok(Json(answer(
+                crate::i18n::of(&a),
+                &d.id,
+                hide,
+                row.as_ref(),
+                true,
+            )));
         }
     }
     let images = if public {
@@ -535,7 +545,13 @@ async fn create(
             notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
         }
         let row = ("review".into(), category, String::new());
-        return Ok(Json(answer(&d.id, hide, Some(&row), false)));
+        return Ok(Json(answer(
+            crate::i18n::of(&a),
+            &d.id,
+            hide,
+            Some(&row),
+            false,
+        )));
     }
     // The reporter's category is a hint for the model: the last line, which the Jev state
     // turns into its `reported_as` field.
@@ -566,7 +582,13 @@ async fn create(
         let row = verdict
             .as_ref()
             .map(|v| (result.to_owned(), v.category.clone(), v.reason.clone()));
-        return Ok(Json(answer(&d.id, false, row.as_ref(), false)));
+        return Ok(Json(answer(
+            crate::i18n::of(&a),
+            &d.id,
+            false,
+            row.as_ref(),
+            false,
+        )));
     };
     let author = subject.clone().unwrap_or_default();
     let mut row: Option<CheckRow> = None;
@@ -582,7 +604,7 @@ async fn create(
             .rows_affected() > 0;
         if inserted && result == "removed" {
             let removal = json!({"outcome":"removed","category":v.category,"reason":v.reason,"automated":true,
-                "statement":crate::strikes::statement("removed",&v.category,&v.reason,true,Some(&d.target_id))});
+                "statement":crate::strikes::statement(crate::i18n::DEFAULT,"removed",&v.category,&v.reason,true,Some(&d.target_id))});
             sqlx::query("UPDATE posts SET status='restricted',moderation=$1 WHERE id=$2 AND status IN('published','development_fixture')")
                 .bind(&removal)
                 .bind(&d.target_id)
@@ -659,7 +681,13 @@ async fn create(
         notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
     }
     let row = for_reporter(row, urgent);
-    Ok(Json(answer(&d.id, hide, row.as_ref(), false)))
+    Ok(Json(answer(
+        crate::i18n::of(&a),
+        &d.id,
+        hide,
+        row.as_ref(),
+        false,
+    )))
 }
 
 /// What a priority reporter is told: unless the post was removed, a person decides.
@@ -935,7 +963,7 @@ async fn decide_post(
             note
         };
         json!({"outcome":"removed","category":"other","reason":why,"automated":false,
-            "statement":crate::strikes::statement("removed","other",why,false,Some(post))})
+            "statement":crate::strikes::statement(crate::i18n::DEFAULT,"removed","other",why,false,Some(post))})
     } else {
         json!({"outcome":"allow","category":"none","reason":""})
     };

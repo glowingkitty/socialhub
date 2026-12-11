@@ -510,6 +510,7 @@ pub(crate) async fn projection(
                 };
                 if let Some(decision) = decision {
                     view["moderation"]["statement"] = crate::strikes::statement(
+                        crate::i18n::of(a),
                         decision,
                         m["category"].as_str().unwrap_or("none"),
                         m["reason"].as_str().unwrap_or(""),

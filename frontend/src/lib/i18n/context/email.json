@@ -1,0 +1,5 @@
+{
+  "noticeDecisionBody": "{outcome} is noticeDecisionActioned or noticeDecisionDismissed, optionally followed by noticeDecisionWhy.",
+  "securityAlertBody": "{alert} is one of the server.security* sentences.",
+  "codeLegacyLoginSubject": "The email code for an older account's first login after the login change."
+}
