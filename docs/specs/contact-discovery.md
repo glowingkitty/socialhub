@@ -34,19 +34,24 @@ Prefixes are unsigned 16-bit integers. Snapshot geometry permits 4–1,024 bucke
 bucket must contain 2,000–8,192 distinct correctly routed digests. The development file holds a
 one-byte prefix width followed by each bucket in prefix order. A bucket contains a 16-bit count
 and fixed 76-byte digest-and-box entries sorted by digest. Responses contain the three requested
-buckets in request order. The client can reuse a decoy response for another real bucket needed in
-the same check.
+buckets in request order. At load time the server pads every bucket to the same entry count
+with random prefix-matching dummy entries that cannot produce a valid match. The client shuffles
+the real reads and plans them all before sending requests. Earlier decoy responses do not decide
+which prefixes it requests later in the check.
 
 Fixed three-prefix requests hide which of those buckets the client needed. They disclose all
 three possible prefixes to the bucket service. At 10,000 entries the test registry has four
 buckets, so a response carries roughly three quarters of its opaque entries. Repeated reads can
-collect most or all of an index and correlated requests can narrow the candidates. Permission
-budgets limit that work. Response lengths reveal bucket populations.
+collect most or all of an index. If an observer can link repeated checks, intersecting the fresh
+decoy sets can narrow the real prefix. Permission budgets limit the work. Uniform response sizes
+hide which bucket populations were returned.
 
 An account session and a registered device can issue blinded one-use permits. The issuer has a
-separate VOPRF seed and charges three quota units per permit. The nonce and epoch are local inputs
-to blinding. The bucket request is 78 bytes with the epoch, fresh nonce, privately verifiable tag
-and three prefixes. The read endpoint rejects session, cookie and device headers, consumes each
+separate VOPRF seed and charges three quota units per permit. Each hour has a distinct private key.
+The issuer accepts requests for the current or next epoch and evaluates using that epoch's key.
+The client pins the expected keys from trusted configuration. Public bucket metadata supplies
+only geometry and the current epoch. The nonce and epoch are also local inputs to blinding. The
+bucket request is 78 bytes with the epoch, fresh nonce, privately verifiable tag and three prefixes. The read endpoint rejects query strings, referrers, session, cookie and device headers, consumes each
 nonce once and charges a site-wide window atomically. Only the replay nonce and aggregate count
 go into the temporary cache. Responses carry `Cache-Control: no-store`. The app adds no lookup
 content to logs. The permit mechanism uses the Privacy Pass separation of issuance and redemption
@@ -84,4 +89,5 @@ unchanged. The endpoints fail closed when the shared counter is unavailable.
 
 References: [RFC 9497](https://www.rfc-editor.org/rfc/rfc9497.html),
 [Privacy Pass architecture](https://www.rfc-editor.org/rfc/rfc9576.html),
+[Oblivious HTTP](https://www.rfc-editor.org/rfc/rfc9458.html),
 [proof-of-concept transport comparison](../reports/contact-discovery-retrieval.md).

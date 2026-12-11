@@ -3,7 +3,7 @@ use crate::{decoded, encoded, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 use socialhub_crypto::{
-    contact_buckets::{lookup_indices, prefix, read_bucket, LookupPermit, REQUEST_BYTES},
+    contact_buckets::{lookup_plan, prefix, read_bucket, LookupPermit, REQUEST_BYTES},
     contact_discovery::{BlindedHandle, Digest32, HandleMaterial, ACCOUNT_BOX_BYTES},
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -18,6 +18,7 @@ impl<T: Transport> Client<T> {
     ) -> Result<Vec<Digest32>> {
         let reply = self.blinded_evaluations(
             "/contact-discovery/evaluate",
+            None,
             inputs.iter().map(|value| value.as_bytes()),
         )?;
         reply
@@ -29,6 +30,7 @@ impl<T: Transport> Client<T> {
     fn blinded_evaluations<'a>(
         &mut self,
         path: &str,
+        permit_epoch: Option<u64>,
         inputs: impl IntoIterator<Item = &'a [u8]>,
     ) -> Result<Vec<(BlindedHandle, Vec<u8>, Vec<u8>)>> {
         let blinds = inputs
@@ -37,7 +39,11 @@ impl<T: Transport> Client<T> {
             .collect::<Result<Vec<_>>>()?;
         ensure!((1..=64).contains(&blinds.len()), "invalid_discovery_batch");
         let blinded: Vec<_> = blinds.iter().map(|(_, point)| encoded(point)).collect();
-        let reply = self.post_json(path, json!({ "blinded": blinded }))?;
+        let mut packet = json!({ "blinded": blinded });
+        if let Some(epoch) = permit_epoch {
+            packet["epoch"] = json!(epoch);
+        }
+        let reply = self.post_json(path, packet)?;
         let reply = reply.as_array().context("invalid_discovery_evaluation")?;
         ensure!(reply.len() == blinds.len(), "invalid_discovery_evaluation");
         blinds
@@ -65,6 +71,7 @@ impl<T: Transport> Client<T> {
         let inputs: Vec<_> = (0..count).map(|_| LookupPermit::new_input(epoch)).collect();
         let reply = self.blinded_evaluations(
             "/contact-discovery/permits",
+            Some(epoch),
             inputs.iter().map(|(_, input)| input.as_slice()),
         )?;
         inputs
@@ -87,6 +94,7 @@ impl<T: Transport> Client<T> {
     ) -> Result<Vec<HandleMaterial>> {
         let reply = self.blinded_evaluations(
             "/contact-discovery/evaluate",
+            None,
             inputs.iter().map(|value| value.as_bytes()),
         )?;
         reply
@@ -245,13 +253,13 @@ impl<T: AnonymousBucketTransport> BucketLookup for PlainBucketLookup<T> {
     type Connect = [u8; ACCOUNT_BOX_BYTES];
 
     fn fetch(&mut self, indices: &[u16]) -> Result<BTreeMap<u16, Vec<BucketEntry<Self::Connect>>>> {
-        let requested: BTreeSet<_> = indices.iter().copied().collect();
+        let plan = lookup_plan(indices.iter().copied(), self.prefix_bits)?;
+        ensure!(
+            self.permits.len() >= plan.len(),
+            "contact_discovery_permits_exhausted"
+        );
         let mut result = BTreeMap::new();
-        for &real in &requested {
-            if result.contains_key(&real) {
-                continue;
-            }
-            let indices = lookup_indices(real, self.prefix_bits)?;
+        for (real, indices) in plan {
             let permit = self
                 .permits
                 .pop_front()
@@ -260,7 +268,7 @@ impl<T: AnonymousBucketTransport> BucketLookup for PlainBucketLookup<T> {
             let mut input = response.as_slice();
             for index in indices {
                 let entries = read_bucket(&mut input)?;
-                if requested.contains(&index) && !result.contains_key(&index) {
+                if index == real {
                     let entries = entries
                         .map(|entry| {
                             ensure!(

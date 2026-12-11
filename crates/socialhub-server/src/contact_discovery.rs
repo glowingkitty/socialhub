@@ -65,6 +65,13 @@ struct BlindRequest {
     blinded: Vec<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PermitRequest {
+    epoch: u64,
+    blinded: Vec<String>,
+}
+
 #[derive(Serialize)]
 struct Evaluation {
     point: String,
@@ -89,20 +96,33 @@ async fn evaluate(
 async fn permits(
     State(s): State<AppState>,
     h: HeaderMap,
-    ApiJson(input): ApiJson<BlindRequest>,
+    ApiJson(input): ApiJson<PermitRequest>,
 ) -> Result<Json<Vec<Evaluation>>> {
     let account = current(&s, &h).await?;
-    let key = s
+    let schedule = s
         .discovery_permits
-        .clone()
+        .as_ref()
         .ok_or_else(ApiError::unavailable)?;
+    let current_epoch = crate::contact_buckets::epoch(&s);
+    if !(current_epoch..=current_epoch + 1).contains(&input.epoch) {
+        return Err(ApiError::invalid("invalid_discovery_permit_epoch"));
+    }
     let device = crate::account_security::session_device(&s, &h)
         .await?
         .ok_or_else(|| ApiError::new(403, "device_unknown"))?;
     use socialhub_crypto::contact_buckets::BUCKETS_PER_LOOKUP;
     let units = (input.blinded.len() * BUCKETS_PER_LOOKUP) as u32;
     crate::limits::check_contact_discovery(&s, &account.id, &device, units).await?;
-    evaluate_points(key, input).await
+    let key = schedule
+        .key(input.epoch)
+        .map_err(|_| ApiError::new(503, "contact_discovery_unavailable"))?;
+    evaluate_points(
+        std::sync::Arc::new(key),
+        BlindRequest {
+            blinded: input.blinded,
+        },
+    )
+    .await
 }
 
 async fn evaluate_points(

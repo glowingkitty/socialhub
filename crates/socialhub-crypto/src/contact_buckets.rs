@@ -57,6 +57,22 @@ pub fn lookup_indices(real: u16, prefix_bits: u8) -> Result<[u16; BUCKETS_PER_LO
     Ok(indices)
 }
 
+/// Plan all requests independently of the responses and shuffle the order of the real reads.
+pub fn lookup_plan(
+    indices: impl IntoIterator<Item = u16>,
+    prefix_bits: u8,
+) -> Result<Vec<(u16, [u16; BUCKETS_PER_LOOKUP])>> {
+    let mut real: Vec<_> = indices
+        .into_iter()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    real.shuffle(&mut OsRng);
+    real.into_iter()
+        .map(|index| Ok((index, lookup_indices(index, prefix_bits)?)))
+        .collect()
+}
+
 pub fn validate_indices(indices: &[u16; BUCKETS_PER_LOOKUP], prefix_bits: u8) -> Result<()> {
     let count = bucket_count(prefix_bits)?;
     ensure!(
@@ -112,6 +128,12 @@ mod tests {
                 validate_indices(&indices, size).unwrap();
             }
         }
+        let plan = lookup_plan([1, 0, 1, 2, 3], 2).unwrap();
+        assert_eq!(
+            plan.iter().map(|(real, _)| *real).collect::<BTreeSet<_>>(),
+            BTreeSet::from([0, 1, 2, 3])
+        );
+        assert!(plan.iter().all(|(real, queries)| queries.contains(real)));
         assert!(validate_indices(&[0, 0, 1], 2).is_err());
     }
 }

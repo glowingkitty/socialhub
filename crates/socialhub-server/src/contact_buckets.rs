@@ -6,22 +6,22 @@ use crate::{
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, State},
-    http::{header, HeaderMap},
+    http::{header, HeaderMap, Uri},
     response::{IntoResponse, Response},
     routing::{get, post},
     Router,
 };
+use rand::{rngs::OsRng, RngCore};
 use socialhub_crypto::contact_buckets::{
-    bucket_count, prefix, read_bucket, validate_indices, LookupPermit, BUCKETS_PER_LOOKUP,
-    PERMIT_EPOCH_SECONDS, REQUEST_BYTES,
+    append_bucket, bucket_count, prefix, read_bucket, validate_indices, LookupPermit, OpaqueEntry,
+    BUCKETS_PER_LOOKUP, ENTRY_BYTES, PERMIT_EPOCH_SECONDS, REQUEST_BYTES,
 };
-use std::ops::Range;
+use std::collections::BTreeMap;
 use subtle::ConstantTimeEq;
 
 pub struct Snapshot {
     bits: u8,
-    body: Vec<u8>,
-    buckets: Vec<Range<usize>>,
+    buckets: Vec<Vec<u8>>,
 }
 
 impl Snapshot {
@@ -40,8 +40,8 @@ impl Snapshot {
             .ok_or_else(|| anyhow::anyhow!("empty_discovery_snapshot"))?;
         let mut buckets = Vec::new();
         for index in 0..bucket_count(bits)? {
-            let start = body.len() - tail.len();
             let mut last = None;
+            let mut entries = BTreeMap::new();
             for entry in read_bucket(&mut tail)? {
                 anyhow::ensure!(
                     prefix(&entry.digest, bits)? == index,
@@ -52,22 +52,56 @@ impl Snapshot {
                     "duplicate_or_unsorted_digest"
                 );
                 last = Some(entry.digest);
+                entries.insert(entry.digest, entry.account_box);
             }
-            buckets.push(start..body.len() - tail.len());
+            buckets.push(entries);
         }
         anyhow::ensure!(tail.is_empty(), "invalid_discovery_snapshot_trailer");
+        let padded_count = buckets
+            .iter()
+            .map(BTreeMap::len)
+            .max()
+            .unwrap_or_default()
+            .next_multiple_of(256);
+        let mut encoded = Vec::with_capacity(buckets.len());
+        let shift = 16 - bits;
+        for (index, mut entries) in buckets.into_iter().enumerate() {
+            while entries.len() < padded_count {
+                let mut digest = [0; 32];
+                OsRng.fill_bytes(&mut digest);
+                let random = u16::from_be_bytes([digest[0], digest[1]]) & ((1 << shift) - 1);
+                digest[..2].copy_from_slice(&((index as u16) << shift | random).to_be_bytes());
+                entries.entry(digest).or_insert_with(|| {
+                    let mut account_box =
+                        [0; socialhub_crypto::contact_discovery::ACCOUNT_BOX_BYTES];
+                    OsRng.fill_bytes(&mut account_box);
+                    account_box
+                });
+            }
+            let mut entries_bytes = Vec::with_capacity(padded_count * ENTRY_BYTES);
+            for (digest, account_box) in entries {
+                entries_bytes.extend_from_slice(
+                    &OpaqueEntry {
+                        digest,
+                        account_box,
+                    }
+                    .to_bytes(),
+                );
+            }
+            let mut bucket = Vec::with_capacity(entries_bytes.len() + 2);
+            append_bucket(&mut bucket, &entries_bytes)?;
+            encoded.push(bucket);
+        }
         Ok(Self {
             bits,
-            body,
-            buckets,
+            buckets: encoded,
         })
     }
 
     fn lookup(&self, indices: [u16; BUCKETS_PER_LOOKUP]) -> Vec<u8> {
-        let ranges = indices.map(|index| self.buckets[usize::from(index)].clone());
-        let mut body = Vec::with_capacity(ranges.iter().map(Range::len).sum());
-        for range in ranges {
-            body.extend_from_slice(&self.body[range]);
+        let mut body = Vec::with_capacity(BUCKETS_PER_LOOKUP * self.buckets[0].len());
+        for index in indices {
+            body.extend_from_slice(&self.buckets[usize::from(index)]);
         }
         body
     }
@@ -82,10 +116,14 @@ pub fn router() -> Router<AppState> {
         )
 }
 
-fn credentialless(h: &HeaderMap) -> Result<()> {
+fn credentialless(h: &HeaderMap, uri: &Uri) -> Result<()> {
+    if uri.query().is_some() {
+        return Err(ApiError::invalid("discovery_query_forbidden"));
+    }
     for name in [
         "authorization",
         "cookie",
+        "referer",
         "x-socialhub-device",
         "x-socialhub-platform",
         "x-socialhub-test-account",
@@ -101,32 +139,34 @@ pub fn epoch(s: &AppState) -> u64 {
     s.now().timestamp().max(0) as u64 / PERMIT_EPOCH_SECONDS
 }
 
-async fn info(State(s): State<AppState>, h: HeaderMap) -> Result<Response> {
-    credentialless(&h)?;
+async fn info(State(s): State<AppState>, h: HeaderMap, uri: Uri) -> Result<Response> {
+    credentialless(&h, &uri)?;
     let snapshot = s
         .discovery_snapshot
         .as_ref()
         .ok_or_else(ApiError::unavailable)?;
-    let issuer = s
-        .discovery_permits
+    s.discovery_permits
         .as_ref()
         .ok_or_else(ApiError::unavailable)?;
-    use base64::{engine::general_purpose::STANDARD, Engine};
     let body = axum::Json(serde_json::json!({
         "prefix_bits": snapshot.bits,
         "permit_epoch": epoch(&s),
-        "permit_key": STANDARD.encode(issuer.public_key()),
     }));
     Ok(([(header::CACHE_CONTROL, "no-store")], body).into_response())
 }
 
-async fn buckets(State(s): State<AppState>, h: HeaderMap, body: Bytes) -> Result<Response> {
-    credentialless(&h)?;
+async fn buckets(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    uri: Uri,
+    body: Bytes,
+) -> Result<Response> {
+    credentialless(&h, &uri)?;
     let snapshot = s
         .discovery_snapshot
         .as_ref()
         .ok_or_else(ApiError::unavailable)?;
-    let issuer = s
+    let schedule = s
         .discovery_permits
         .as_ref()
         .ok_or_else(ApiError::unavailable)?;
@@ -141,8 +181,9 @@ async fn buckets(State(s): State<AppState>, h: HeaderMap, body: Bytes) -> Result
         return Err(ApiError::new(401, "discovery_permit_expired"));
     }
     let input = LookupPermit::input(permit.epoch, &permit.nonce);
-    let expected = issuer
-        .enrolled_digest(&input)
+    let expected = schedule
+        .key(permit.epoch)
+        .and_then(|issuer| issuer.enrolled_digest(&input))
         .map_err(|_| ApiError::new(503, "contact_discovery_unavailable"))?;
     if !bool::from(permit.tag.ct_eq(&expected)) {
         return Err(ApiError::new(401, "invalid_discovery_permit"));
@@ -163,7 +204,7 @@ async fn buckets(State(s): State<AppState>, h: HeaderMap, body: Bytes) -> Result
 async fn redeem(s: &AppState, permit: LookupPermit) -> Result<()> {
     let now = s.now().timestamp().max(0) as u64;
     let retry = 60 - now % 60;
-    let ttl = PERMIT_EPOCH_SECONDS - now % PERMIT_EPOCH_SECONDS + 5;
+    let ttl = 2 * PERMIT_EPOCH_SECONDS - now % PERMIT_EPOCH_SECONDS;
     let namespace = &s.settings.limits.namespace;
     let spent = format!(
         "socialhub:discovery:{namespace}:spent:{}:{}",

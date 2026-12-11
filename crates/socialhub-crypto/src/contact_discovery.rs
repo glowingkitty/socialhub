@@ -132,12 +132,20 @@ impl DiscoveryKey {
     pub fn enrolled_digest(&self, verified_input: &[u8]) -> Result<Digest32> {
         Ok(digest(&self.0.evaluate(verified_input)?))
     }
+}
 
-    pub fn from_permit_seed(seed: &[u8; 32]) -> Result<Self> {
-        Ok(Self(VoprfServer::new_from_seed(
-            seed,
-            b"socialhub/contact-bucket-issuer/v1",
-        )?))
+/// A dedicated key schedule. An issuance key can only mint permits for its bound epoch.
+pub struct PermitKeySchedule(zeroize::Zeroizing<[u8; 32]>);
+
+impl PermitKeySchedule {
+    pub fn new(seed: [u8; 32]) -> Self {
+        Self(zeroize::Zeroizing::new(seed))
+    }
+
+    pub fn key(&self, epoch: u64) -> Result<DiscoveryKey> {
+        let mut info = b"socialhub/contact-bucket-issuer/v2\0".to_vec();
+        info.extend_from_slice(&epoch.to_be_bytes());
+        Ok(DiscoveryKey(VoprfServer::new_from_seed(&*self.0, &info)?))
     }
 }
 

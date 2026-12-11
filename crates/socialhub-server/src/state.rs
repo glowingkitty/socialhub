@@ -319,7 +319,7 @@ pub struct AppState {
     pub cache: redis::Client,
     pub(crate) discovery_snapshot: Option<std::sync::Arc<crate::contact_buckets::Snapshot>>,
     pub(crate) discovery_permits:
-        Option<std::sync::Arc<socialhub_crypto::contact_discovery::DiscoveryKey>>,
+        Option<std::sync::Arc<socialhub_crypto::contact_discovery::PermitKeySchedule>>,
     pub(crate) discovery_key:
         Option<std::sync::Arc<socialhub_crypto::contact_discovery::DiscoveryKey>>,
     /// In-process counters: the fallback rate limiter used while Dragonfly fails, and the guest
@@ -369,8 +369,9 @@ impl AppState {
                 let mut bytes = [0; 32];
                 hex::decode_to_slice(seed, &mut bytes)
                     .map_err(|_| anyhow::anyhow!("invalid contact discovery permit seed"))?;
-                socialhub_crypto::contact_discovery::DiscoveryKey::from_permit_seed(&bytes)
-                    .map(std::sync::Arc::new)
+                Ok::<_, anyhow::Error>(std::sync::Arc::new(
+                    socialhub_crypto::contact_discovery::PermitKeySchedule::new(bytes),
+                ))
             })
             .transpose()?;
         Ok(Self {

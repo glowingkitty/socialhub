@@ -10,7 +10,9 @@ use socialhub_crypto::{
         append_bucket, lookup_indices, prefix, LookupPermit, OpaqueEntry, ENTRY_BYTES,
         REQUEST_BYTES,
     },
-    contact_discovery::{Digest32, DiscoveryKey, ACCOUNT_BOX_BYTES},
+    contact_discovery::{
+        BlindedHandle, Digest32, DiscoveryKey, PermitKeySchedule, ACCOUNT_BOX_BYTES,
+    },
 };
 use std::time::Instant;
 
@@ -103,9 +105,6 @@ fn boxes_open_only_on_exact_matches_and_requests_have_no_account_credentials() {
     // Bootstrap a development evaluator so the publisher gets the box key by blinding.
     let issuer = System::configured(|s| s.contact_discovery_seed = Some(hex::encode(HANDLE_SEED)));
     let handle_key = DiscoveryKey::from_seed(&HANDLE_SEED).unwrap().public_key();
-    let permit_key = DiscoveryKey::from_permit_seed(&PERMIT_SEED)
-        .unwrap()
-        .public_key();
     let canonical = phone_input("+1 (202) 555-0132").unwrap();
     let mut owner = issuer.user("discoverable", false);
     owner.set_contact_discovery(true).unwrap();
@@ -138,6 +137,8 @@ fn boxes_open_only_on_exact_matches_and_requests_have_no_account_credentials() {
     let mut viewer = server.user("viewer", false);
     viewer.transport.sent.clear();
     let epoch = current_epoch(&server);
+    let schedule = PermitKeySchedule::new(PERMIT_SEED);
+    let permit_key = schedule.key(epoch).unwrap().public_key();
     let mut permits = viewer
         .issue_discovery_permits(epoch, &permit_key, 2)
         .unwrap();
@@ -193,6 +194,56 @@ fn boxes_open_only_on_exact_matches_and_requests_have_no_account_credentials() {
     assert_eq!(response.status().as_u16(), 422);
     assert_eq!(http.send(extra).status().as_u16(), 200);
     assert_eq!(http.send(extra).status().as_u16(), 409);
+    assert_eq!(
+        http.client
+            .post(format!("{}?account=synthetic", http.url))
+            .body(extra.to_vec())
+            .send()
+            .unwrap()
+            .status()
+            .as_u16(),
+        422
+    );
+
+    let far_future = epoch + 10;
+    let wrong_key = schedule.key(far_future).unwrap().public_key();
+    fail(
+        viewer.issue_discovery_permits(far_future, &wrong_key, 1),
+        "invalid_discovery_permit_epoch",
+    );
+
+    // Even when the advertised epoch is accepted, a blinded input targeting a different
+    // epoch receives a tag made with the advertised epoch's key.
+    let upcoming = epoch + 1;
+    let (nonce, input) = LookupPermit::new_input(upcoming);
+    let (state, point) = BlindedHandle::new(&input).unwrap();
+    let reply = viewer
+        .post_json(
+            "/contact-discovery/permits",
+            serde_json::json!({
+                "epoch": epoch,
+                "blinded": [socialhub_client_core::encoded(point)]
+            }),
+        )
+        .unwrap();
+    let tag = state
+        .finish(
+            &socialhub_client_core::decoded(&reply[0]["point"]).unwrap(),
+            &socialhub_client_core::decoded(&reply[0]["proof"]).unwrap(),
+            &permit_key,
+        )
+        .unwrap();
+    server
+        .state
+        .clock_offset
+        .store(3_600, std::sync::atomic::Ordering::Relaxed);
+    let trapped = LookupPermit {
+        epoch: upcoming,
+        nonce,
+        tag,
+    }
+    .request(indices);
+    assert_eq!(http.send(trapped).status().as_u16(), 401);
 }
 
 #[test]
@@ -201,9 +252,6 @@ fn load_large_buckets_at_10k_and_100k() {
     const REQUESTS: usize = 128;
     const WORKERS: usize = 16;
     const ACCOUNTS: usize = 4;
-    let permit_key = DiscoveryKey::from_permit_seed(&PERMIT_SEED)
-        .unwrap()
-        .public_key();
     println!("opt_ins,buckets,min_bucket_entries,requests,concurrency,req_per_second,p95_ms,mean_response_bytes");
     for (size, bits) in [(10_000, 2), (100_000, 5)] {
         let chosen = OpaqueEntry {
@@ -223,6 +271,10 @@ fn load_large_buckets_at_10k_and_100k() {
             .unwrap();
         let server = start(&snapshot);
         let epoch = current_epoch(&server);
+        let permit_key = PermitKeySchedule::new(PERMIT_SEED)
+            .key(epoch)
+            .unwrap()
+            .public_key();
         let mut permits = Vec::new();
         for index in 0..ACCOUNTS {
             let mut viewer = server.user(&format!("load_client_{index}"), false);
@@ -281,6 +333,7 @@ fn load_large_buckets_at_10k_and_100k() {
         });
         let elapsed = start.elapsed().as_secs_f64();
         results.sort_unstable();
+        assert!(results.iter().all(|(_, size)| *size == results[0].1));
         let p95 = results[(REQUESTS * 95).div_ceil(100) - 1].0.as_secs_f64() * 1000.0;
         let mean = results.iter().map(|(_, size)| size).sum::<usize>() / REQUESTS;
         println!(
