@@ -42,4 +42,3 @@ export function parseIcs(raw) {
   }
   return { cal, events };
 }
-

@@ -924,7 +924,7 @@ pub(crate) async fn after_write(
                 let allowed: bool = sqlx::query_scalar(
                     "SELECT EXISTS(SELECT 1 FROM posts
                     WHERE id=$1 AND id<>$2 AND author_id=$3 AND kind='event' AND visibility='public'
-                    AND NOT (payload ? 'parent_event_id'))",
+                    AND payload->>'parent_event_id' IS NULL)",
                 )
                 .bind(parent)
                 .bind(&p.id)
