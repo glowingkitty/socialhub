@@ -65,7 +65,10 @@ test.describe('wide shell controls', () => {
     });
   }
 
-  test('reveals at both edges, stays open over controls, and folds on the next scroll away', async ({ page }) => {
+  // Hidden bars return at the top of the list or by keyboard; hovering the screen edges no longer
+  // reveals them (user-testing fixes 0abee53e; Mac: 50271dd4). The pointer over the bars or at an
+  // edge still keeps shown bars from folding.
+  test('return at the top, not at the edges, stay open over controls, and fold on the next scroll away', async ({ page }) => {
     await page.goto('/#posts');
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
     const menu = page.getByRole('button', { name: 'Open settings' });
@@ -75,24 +78,31 @@ test.describe('wide shell controls', () => {
     await expect(hidden(page)).toHaveCount(1);
     await scrollList(page, -32);
     await expect(fallback).toBeVisible();
+    await expect(hidden(page)).toHaveCount(1);
 
-    await page.mouse.move(720, 42);
-    await expect(nav).toBeVisible();
-    await expect(menu).toBeVisible();
+    for (const y of [42, 868]) {
+      await page.mouse.move(720, y);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1);
+      await expect(hidden(page)).toHaveCount(1);
+    }
     for (const edge of await page.locator('[data-scroll-owner="main-content"]').all()) {
       await expect(edge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(edge).toHaveCSS("background-image", /rgba\(0, 0, 0, 0\.1\) 0%.*rgba\(0, 0, 0, 0\) 100%/);
       await expect(edge).toHaveCSS("mask-image", /linear-gradient/);
       await expect(edge).toHaveCSS("pointer-events", "none");
     }
-    await page.mouse.move(720, 450);
-    await expect(nav).toBeVisible();
+    const toTop = async () => {
+      await page.mouse.move(720, 450);
+      for (let i = 0; i < 10 && await page.evaluate(() => scrollY) > 1; i++) await page.mouse.wheel(0, -400);
+      await expect(hidden(page)).toHaveCount(0);
+      await expect(nav).toBeVisible();
+      await expect(menu).toBeVisible();
+    };
+    await toTop();
     await page.mouse.wheel(0, 135);
     await expect(hidden(page)).toHaveCount(1);
 
-    await page.mouse.move(720, 868);
-    await expect(nav).toBeVisible();
-    await expect(menu).toBeVisible();
+    await toTop();
     await nav.getByRole('link', { name: 'Posts' }).hover();
     const scroll = await page.evaluate(() => scrollY);
     await page.mouse.wheel(0, 110);
@@ -116,8 +126,12 @@ test.describe('wide shell controls', () => {
         context.getImageData(Math.floor(x * bitmap.width / width), Math.floor(y * bitmap.height / height), 1, 1).data[0]);
     }, { png: image.toString('base64'), width, height });
     const before = await sample(await page.screenshot());
+    // Revealed by keyboard (edge hover no longer reveals, 0abee53e); focus leaves again so no
+    // focus ring is sampled.
     await page.mouse.move(width / 2, height - 12);
+    await page.keyboard.press('Tab');
     await expect(hidden(page)).toHaveCount(0);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const fade = page.locator('[data-scroll-owner="main-content"][data-scroll-edge="bottom"]');
     await expect(fade).toHaveCSS('opacity', '1');
     const revealed = await page.screenshot();
@@ -189,7 +203,8 @@ for (const [width, height] of [[390, 844], [768, 1024]]) {
   });
 }
 
-test('mouse edges recover after resizing in both directions while the bars are hidden', async ({ page, viewport }) => {
+// The bars come back at the top (no edge hover since 0abee53e) after resizing in both directions.
+test('hidden bars recover at the top after resizing in both directions', async ({ page, viewport }) => {
   test.skip(viewport!.width < 900, 'Run the responsive sequence in a fine pointer context.');
   await page.setViewportSize({ width: 2560, height: 1024 });
   await page.goto('/#posts');
@@ -205,13 +220,12 @@ test('mouse edges recover after resizing in both directions while the bars are h
     await expect(hidden(page)).toHaveCount(1);
     for (const edge of [8, height - 8]) {
       await page.mouse.move(width / 2, edge);
-      await expect(hidden(page)).toHaveCount(0);
-      await expect(nav).toBeVisible();
-      await expect(nav.getByRole('link', { name: 'Posts' })).toHaveCSS('pointer-events', 'auto');
-      await scrollList(page, 80);
       await expect(hidden(page)).toHaveCount(1);
     }
-    await page.mouse.move(width / 2, 8);
+    await page.mouse.move(Math.min(260, width / 2), height / 2);
+    for (let i = 0; i < 10 && await page.evaluate(() => scrollY) > 1; i++) await page.mouse.wheel(0, -400);
     await expect(hidden(page)).toHaveCount(0);
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Posts' })).toHaveCSS('pointer-events', 'auto');
   }
 });

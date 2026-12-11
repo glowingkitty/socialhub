@@ -48,7 +48,8 @@ for (const [kind, start, open, back] of DETAILS) {
   });
 }
 
-test('scrolling a detail screen hides the bars; they come back once scrolling stops', async ({ page }) => {
+// Hidden bars return only at the top of the pane (user-testing fixes, 0abee53e).
+test('scrolling a detail screen hides the bars; they come back at the top of the pane', async ({ page }) => {
   test.skip(!phone(page), 'Phones: the pane scrolls on its own.');
   await page.goto('/#events');
   await page.getByRole('button', { name: /^View / }).first().click();
@@ -56,7 +57,13 @@ test('scrolling a detail screen hides the bars; they come back once scrolling st
   await page.mouse.move(200, 500);
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 150);
   await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
-  await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/, { timeout: 6000 });
+  const pane = page.locator('#context-pane');
+  // Stopping, or scrolling up part of the way, keeps them hidden.
+  await page.mouse.wheel(0, -100);
+  await expect.poll(() => pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(1);
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
+  for (let i = 0; i < 10 && await pane.evaluate((element) => element.scrollTop) > 1; i++) await page.mouse.wheel(0, -400);
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
   await tabBarUsable(page);
 });
 

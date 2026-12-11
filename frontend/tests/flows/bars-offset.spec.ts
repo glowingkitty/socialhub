@@ -1,6 +1,7 @@
 // Floating buttons follow the bars (owner request 29 Nov 2026): with the bars shown they sit above
 // the tab bar; when scrolling hides the bars they slide to the bottom edge (safe-area aware) and
-// come back with them, with the same timing; reduced motion drops the slide. The detail screen's
+// come back with them, with the same timing; reduced motion drops the slide. Hidden bars return
+// only once the list or pane is back at its top (user-testing fixes, 0abee53e). The detail screen's
 // floating back button hides and returns with the top bars. One shared offset
 // (components/bars-offset.css). Phones only. Native: FloatingButtonsUITests.
 import { test, expect, type Page } from '@playwright/test';
@@ -26,6 +27,8 @@ const settledControls = async (page: Page) => {
   await expect.poll(async () => { const now = JSON.stringify(await controls(page)); const same = now === last; last = now; return same; }, { intervals: [120, 120, 120, 200, 300] }).toBe(true);
   return JSON.parse(last) as Awaited<ReturnType<typeof controls>>;
 };
+/** How far the scrolled list (or the phone's detail pane) is from its top. */
+const scrolled = (page: Page) => () => page.evaluate(() => document.getElementById('context-pane')?.scrollTop || window.scrollY);
 async function hideBars(page: Page) {
   await page.mouse.move(200, 450);
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 160);
@@ -61,8 +64,13 @@ for (const [name, url] of SCREENS) {
       const back = page.locator('#context-pane').getByRole('button', { name: /^Back to /i }).first();
       await expect(back).toHaveCSS('opacity', '0');
     }
-    // Back once scrolling stops: above the tab bar again, the back button too.
-    await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/, { timeout: 6000 });
+    // Pausing or scrolling up part of the way keeps them hidden (0abee53e).
+    await page.mouse.wheel(0, -120);
+    await expect.poll(scrolled(page)).toBeGreaterThan(1);
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
+    // Back at the top: above the tab bar again, the back button too.
+    for (let i = 0; i < 10 && await scrolled(page)() > 1; i++) await page.mouse.wheel(0, -400);
+    await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
     const again = await settledControls(page);
     const barAgain = await navTop(page);
     for (const control of again) expect(control.bottom).toBeLessThanOrEqual(barAgain - 4);

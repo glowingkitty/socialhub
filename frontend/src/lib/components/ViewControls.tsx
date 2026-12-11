@@ -46,6 +46,9 @@ export default function ViewControls({
 
   useEffect(() => { if (blocked) setCollapsedFor(""); }, [blocked]);
   const locallyCollapsed = collapsed && !sectionCollapse;
+  // `initiallyCollapsed` (previews) starts collapsed even at the top; it reopens on the next scroll
+  // to the top or a tap, like a collapse made by scrolling.
+  const startCollapsed = useRef(initiallyCollapsed);
   useEffect(() => {
     if (!locallyCollapsed) return;
     const pane = handle.current?.closest<HTMLElement>(".context-pane");
@@ -54,7 +57,8 @@ export default function ViewControls({
       if ((pane?.scrollTop ?? window.scrollY) <= 1) setCollapsedFor("");
     };
     target.addEventListener("scroll", check, { passive: true });
-    check();
+    if (!startCollapsed.current) check();
+    startCollapsed.current = false;
     return () => target.removeEventListener("scroll", check);
   }, [locallyCollapsed]);
 

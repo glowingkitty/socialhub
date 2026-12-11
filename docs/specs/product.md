@@ -313,9 +313,10 @@ Signal and Telegram imports fill the same fields and merge by phone and account 
 duplicates. For SocialHub people the Message button stays the in-app chat; their private
 entries are deep links in the card.
 
-**Bars come back** 2.5 s after scrolling stops (`frontend/src/lib/scroll-idle.ts`) on every
-screen. Under reduced motion they fade instead of sliding. The next scroll hides them again, and
-mouse users still reveal them by hovering the edges.
+**Bars come back** once the list or detail pane is back at its top (user-testing fixes,
+11 Dec 2026); pausing or scrolling up part of the way keeps them hidden, and hovering the screen
+edges no longer reveals them. Keyboard users bring them back with Tab, and the collapsed view
+controls' Show controls button restores them. Under reduced motion they fade instead of sliding.
 
 Open points (owner): the server's connection rows still hold a plain `close` flag, used to grant
 close-friend post keys (`crates/socialhub-server/src/social.rs`, security-privacy.md question 9).

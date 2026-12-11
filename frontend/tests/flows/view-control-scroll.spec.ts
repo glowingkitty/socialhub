@@ -14,7 +14,7 @@ async function wheel(page: Page, surface: Locator, delta: number) {
   await page.mouse.wheel(0, delta);
 }
 
-test('posts use the ordinary page width and the floating control collapses in both directions', async ({ page }) => {
+test('posts use the ordinary page width and the floating control collapses while scrolling down', async ({ page }) => {
   await page.goto('/#posts');
   const main = page.locator('#main-content');
   const content = main.locator('.posts-view-content');
@@ -65,7 +65,12 @@ test('posts use the ordinary page width and the floating control collapses in bo
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   await expect(shell.locator('.app-header')).toHaveCSS('opacity', '1');
   await expect.poll(async () => (await addButton.boundingBox())!.y).toBeCloseTo(add!.y, 0);
+  // Scrolling up keeps the controls open; only scrolling down collapses them (0abee53e).
   await wheel(page, content, -150);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(150);
+  await expect(filter).toBeVisible();
+  await expect(options).toHaveCount(0);
+  await wheel(page, content, 290);
   await expect(options).toBeVisible();
   await addButton.click();
   const composer = page.getByRole('form', { name: 'Create a post' });
@@ -115,7 +120,7 @@ test('profile controls track only the profile scroller and respect the Posts rea
   await expect(eventControls.getByRole('button', { name: 'Search and filter' })).toBeVisible();
 });
 
-test('the detail breadcrumb hides with the top bars and comes back with them', async ({ page }, info) => {
+test('the detail breadcrumb hides with the top bars and comes back with them at the top', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The desktop split keeps its shared bars.');
   await page.goto('/?panel=event:crafting#events');
   const pane = page.getByRole('region', { name: 'Event details' });
@@ -127,7 +132,13 @@ test('the detail breadcrumb hides with the top bars and comes back with them', a
   await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
   // Owner request 29 Nov 2026: it leaves with the top bars instead of covering the content.
   await expect(crumb).toHaveCSS('opacity', '0');
-  await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/, { timeout: 6000 });
+  // The bars, and the breadcrumb with them, return at the top of the pane (0abee53e).
+  const scroller = page.locator('#context-pane');
+  await wheel(page, pane, -120);
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(1);
+  await expect(crumb).toHaveCSS('opacity', '0');
+  for (let i = 0; i < 10 && await scroller.evaluate((element) => element.scrollTop) > 1; i++) await wheel(page, pane, -400);
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
   await expect(crumb).toHaveCSS('opacity', '1');
   await crumb.click();
   await expect(pane).toHaveCount(0);

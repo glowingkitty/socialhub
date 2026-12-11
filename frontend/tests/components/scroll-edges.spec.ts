@@ -15,6 +15,12 @@ test('scrollable content fades only toward available content and leaves controls
   await page.mouse.move(width / 2, 420);
   await page.mouse.wheel(0, 500);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  // Scrolling hid the bars and the fades leave with them; hidden bars return only at the top or
+  // by keyboard (0abee53e), so Tab brings them back while the content stays scrolled.
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
+  await expect(top).toHaveCSS('opacity', '0');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
   await expect(top).toHaveCSS('opacity', '1');
   await expect(page.locator('.app-header')).toHaveCSS('background-image', 'none');
   await expect(page.locator('.app-header')).toHaveCSS('backdrop-filter', 'none');
@@ -23,7 +29,8 @@ test('scrollable content fades only toward available content and leaves controls
   expect(fade).not.toBeNull(); expect(content).not.toBeNull();
   expect(fade!.y).toBe(0);
   expect(Math.abs(fade!.width - content!.width)).toBeLessThan(2);
-  await page.keyboard.press('End');
+  // To the end without a scroll gesture (a gesture would hide the bars again).
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await expect(bottom).toHaveCSS('opacity', '0');
   await expect(top).toHaveCSS('opacity', '1');
   // The fade overlays must never intercept a floating navigation control.
