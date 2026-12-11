@@ -26,7 +26,12 @@ async function connectByQr(owner: Page, friend: Page, friendName: string) {
   await owner.goto('/#people');
 }
 
+// Needs the relay-only server (`scripts/e2b.sh --relay-only web-core tests/real/chat-history.spec.ts`):
+// with the legacy reads the account's archive would show the history anyway and prove nothing.
+const RELAY_ONLY = process.env.SOCIALHUB_CHAT_RELAY_EARLY_DELETE === 'true';
+
 test('a new browser brings its history from a signed-in browser after comparing the code', async ({ page: laptop, browser }, info) => {
+  test.skip(!RELAY_ONLY, 'needs the relay-only server: scripts/e2b.sh --relay-only web-core tests/real/chat-history.spec.ts');
   test.setTimeout(300_000);
   // Two clips: the signed-in browser (`video`, the test page) and the new browser (`receiver`).
   const sender = proofCaptions(info);
@@ -70,6 +75,16 @@ test('a new browser brings its history from a signed-in browser after comparing 
   await signedIn(second, a);
   await second.goto('/#chats');
   receiver.begin();
+  // Relay-only: the server hands this browser none of the earlier messages.
+  const row = second.getByRole('button', { name: new RegExp(`^Open conversation with ${friendName}`) });
+  if (await row.waitFor({ timeout: 20_000 }).then(() => true, () => false)) {
+    await row.click();
+    await messages(second).waitFor();
+    await second.waitForTimeout(4000); // several syncs: nothing may arrive
+    await expect(messages(second).getByText('Saturday market at nine?')).toHaveCount(0);
+    await expect(messages(second).getByText('Bring the big basket')).toHaveCount(0);
+  }
+  receiver.endStep('New browser: signed in, but the earlier messages aren’t here.');
   const banner = second.getByRole('region', { name: 'Chat history' });
   await expect(banner).toBeVisible(SYNC);
   await banner.getByRole('button', { name: 'Choose' }).click();
@@ -91,11 +106,15 @@ test('a new browser brings its history from a signed-in browser after comparing 
   await laptop.waitForTimeout(1500);
   sender.endStep(`Signed-in browser: Settings → Backups shows code ${code}; Send history.`);
 
-  await expect(second.getByText(/\d+ messages? moved to this device\./)).toBeVisible({ timeout: 60_000 });
+  const moved = second.getByText(/\d+ messages? moved to this device\./);
+  await expect(moved).toBeVisible({ timeout: 60_000 });
+  // Both earlier messages came by the transfer (at least these two; nothing came from the server).
+  expect(Number((await moved.textContent())!.match(/\d+/)![0])).toBeGreaterThanOrEqual(2);
   await expect(waiting).toHaveCount(0);
   await expect(banner).toHaveCount(0);
   await second.getByRole('button', { name: new RegExp(`^Open conversation with ${friendName}`) }).click(SYNC);
   await expect(messages(second).getByText('Saturday market at nine?')).toBeVisible(SYNC);
+  await expect(messages(second).getByText('Bring the big basket')).toBeVisible(SYNC);
   await second.waitForTimeout(1500);
   receiver.endStep('New browser: the history arrives; the chat opens with the earlier messages.');
   await sender.save();
