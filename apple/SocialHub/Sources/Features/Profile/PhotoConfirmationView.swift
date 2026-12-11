@@ -64,3 +64,30 @@ struct PhotoConfirmationView: View {
         .disabled(sending)
     }
 }
+
+enum PhotoConfirmationPreview {
+    static var launch: String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-SHUITest"), let flag = args.firstIndex(of: "-SHPhotoConfirmationPreview"),
+              args.indices.contains(flag + 1) else { return nil }
+        return args[flag + 1]
+    }
+
+    @ViewBuilder
+    static func view(_ variant: String) -> some View {
+        let own = variant != "question"
+        let attested = variant == "owner-attested"
+        let state = own ? (attested ? "verified" : "not_confirmed") : "pending"
+        let value: JSONValue = ["state": .string(state), "prompt": own ? .null : "example-check",
+                                "local_check": attested ? "attested" : "unverified"]
+        if let model = ProfilePhotoConfirmation(value) {
+            VStack {
+                PhotoConfirmationView(confirmation: model, own: own, onAnswer: { _, _ in }, onUpdate: {})
+                Spacer()
+            }
+            .padding(.top, 30)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.background)
+        }
+    }
+}

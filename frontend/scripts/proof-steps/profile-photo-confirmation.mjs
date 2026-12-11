@@ -1,8 +1,9 @@
 export default async function record(page, { caption, checkpoint }) {
   const prompt = page.getByText("Does this photo look like them?", { exact: true });
   await prompt.waitFor({ state: "visible" });
-  caption("An eligible connection sees a private question below the photo.");
+  caption("The private question offers Yes and No.");
   await checkpoint("question");
+  await page.waitForTimeout(1400);
   await page.getByRole("button", { name: "Yes", exact: true }).click();
   await prompt.waitFor({ state: "detached" });
   caption("The question disappears after the answer is accepted.");

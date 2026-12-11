@@ -208,6 +208,7 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Private profile photos. `ProfilePhotoConfirmationTests` checks the native licence allowlist and
   keeps peer status independent of Apple attestation. The browser references are
   `profile-photo-question`, `profile-photo-owner-not-confirmed` and `profile-photo-owner-attested`.
+  `PhotoConfirmationUITests` exercises the question and captures these three states.
   A signed supported build is required to exercise Apple's App Attest grant. Simulator and older
   macOS builds show an unverified local check.
 

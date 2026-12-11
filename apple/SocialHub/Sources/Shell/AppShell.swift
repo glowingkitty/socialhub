@@ -381,6 +381,9 @@ struct AppShell: View {
                     ProfileImagePreviewLayer(component: preview.component, variant: preview.variant)
                         .zIndex(35)
                 }
+                if let variant = PhotoConfirmationPreview.launch {
+                    PhotoConfirmationPreview.view(variant).zIndex(35)
+                }
                 if let variant = ProfileNamesPreviews.launch {
                     ProfileNamesPreviewLayer(variant: variant)
                         .zIndex(35)
