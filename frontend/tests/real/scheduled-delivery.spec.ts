@@ -4,7 +4,7 @@ import { account, signUp } from "./backend";
 import { proofCaptions } from "./proof";
 import { API_URL } from "../../playwright.real.config";
 
-test("the web composer schedules a public post for server release while closed", async ({ page, context }, info) => {
+test("the web composer schedules and edits a public post for server release while closed", async ({ page, context }, info) => {
   test.skip(process.env.SOCIALHUB_E2B_CALL_BUDGET !== "1", "Requires the isolated database and worker");
   const captions = proofCaptions(info);
   const a = account("postqueue");
@@ -32,6 +32,19 @@ test("the web composer schedules a public post for server release while closed",
   await expect(list.getByText(body)).toBeVisible();
   captions.endStep("The server has approved the post and the composer shows its scheduled publication time.");
   await page.screenshot({ path: info.outputPath("scheduled-post.png") });
+
+  const editedBody = "The community garden opens tomorrow at noon.";
+  await list.getByRole("button", { name: "Edit schedule" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit schedule" });
+  await editor.getByLabel("Post text").fill(editedBody);
+  const due = new Date(Date.now() + 2 * 60 * 60_000);
+  const local = new Date(due.getTime() - due.getTimezoneOffset() * 60_000);
+  await editor.getByLabel("Date and time").fill(local.toISOString().slice(0, 16));
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(list.getByText(editedBody)).toBeVisible();
+  captions.endStep("The edited text and new publication time appear in the schedule list.");
+  await page.screenshot({ path: info.outputPath("edited-post.png") });
+
   expect(result.id).toMatch(/^[a-f0-9-]{36}$/);
   await captions.save();
   await page.close();
@@ -44,6 +57,6 @@ test("the web composer schedules a public post for server release while closed",
   await expect.poll(() => sql(`SELECT status FROM posts WHERE id='${result.id}'`), { timeout: 30_000 }).toBe("published");
   const reopened = await context.newPage();
   await reopened.goto("/#posts");
-  await expect(reopened.locator("article").filter({ hasText: body }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(reopened.locator("article").filter({ hasText: editedBody }).first()).toBeVisible({ timeout: 30_000 });
   await reopened.screenshot({ path: info.outputPath("released-post.png") });
 });
