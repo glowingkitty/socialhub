@@ -1,3 +1,4 @@
+import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { acceptProfileSheet, account, cliDevice, guestName, opened, signUp, startSignUp, type Account, openAccount } from './backend';
 import { API_URL } from '../../playwright.real.config';
@@ -10,23 +11,7 @@ import { API_URL } from '../../playwright.real.config';
 const NO_FACE_TEXT = 'We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.';
 
 test.beforeEach(async ({ context }) => {
-  // Only test routing swaps the worker for the generated colour fixtures in this file. The
-  // component worker test runs the pinned inference libraries without this route.
-  await context.route(/\/assets\/private-photo-check-[\w-]+\.js$/, route => route.fulfill({
-    contentType: 'application/javascript',
-    body: `
-      self.onmessage = async ({ data: { id, photo } }) => {
-        const bitmap = await createImageBitmap(photo);
-        const canvas = new OffscreenCanvas(1, 1);
-        const drawing = canvas.getContext("2d");
-        drawing.drawImage(bitmap, Math.floor(bitmap.width / 2), Math.floor(bitmap.height / 2), 1, 1, 0, 0, 1, 1);
-        const [red, green, blue] = drawing.getImageData(0, 0, 1, 1).data;
-        bitmap.close();
-        const face = red > green + 25 && green > blue + 25;
-        self.postMessage({ id, result: face ? "passed" : "image_no_face" });
-      };
-    `,
-  }));
+  await mockPrivatePhotoChecker(context);
 });
 
 type Kind = 'face' | 'face2' | 'plain' | 'cyan' | 'landscape';

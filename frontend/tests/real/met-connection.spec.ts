@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
 import { editAbout } from './own-about';
+import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 import { proofCaptions } from './proof';
 
 /** A People card: it shows the first name, its label the full one (0abee53e). */
@@ -45,7 +46,7 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await browser.newContext(record({ width: 1440, height: 900 })),
     await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ...record({ width: 390, height: 844 }) }),
   ];
-  await mockPlaces(contexts[1]);
+  await Promise.all([mockPrivatePhotoChecker(contexts[0]), mockPlaces(contexts[1])]);
   try {
     const [a, b] = await Promise.all(contexts.map((c) => c.newPage()));
     // The owner signs up with a private name and an About me for people they've met.

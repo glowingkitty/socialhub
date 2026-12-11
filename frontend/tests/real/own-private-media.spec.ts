@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 import { account, enrollAuthenticator, logIn, startSignUp } from './backend';
 
 // Marco, 7 Dec 2026 (docs/specs/profile-images.md "Own devices"): the same account on iPhone and
@@ -61,6 +62,7 @@ async function ownAvatar(page: Page, shown?: Locator): Promise<Kind | 'loading' 
 test('another own device shows the replaced private picture, never the public one', async ({ page: laptop, browser }, info) => {
   test.setTimeout(300_000);
   const a = account('ownpriv');
+  await mockPrivatePhotoChecker(laptop.context());
   await startSignUp(laptop, a);
   const first = laptop.getByRole('dialog', { name: 'Introduce yourself' });
   await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
@@ -72,7 +74,8 @@ test('another own device shows the replaced private picture, never the public on
   await expect(second.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
   await second.getByRole('button', { name: 'Continue' }).click();
   await laptop.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-  await laptop.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await laptop.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+  await laptop.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
   await expect.poll(() => ownAvatar(laptop), { timeout: 60_000 }).toBe('face');
   const secret = await enrollAuthenticator(laptop);
 
