@@ -101,11 +101,12 @@ for(const screen of [
 ])test(`${screen.route} phone retains its first-card reference position`,async({page},info)=>{
  test.skip(info.project.name!=='phone');await page.setViewportSize({width:390,height:812});await page.goto(`/${screen.route}`);
  // People: the demo's request cards sit above the grid (docs/specs/invite-links.md); the reference is the grid without them.
- if(screen.route==='people'){for(const name of ['Amina','Sofia','Ellie']){await page.getByRole('button',{name:`Reject ${name}`,exact:true}).click();}await expect(page.getByTestId('request-card')).toHaveCount(0);
-  // …and the demo message request (docs/specs/message-requests.md).
+ if(screen.route==='people'){
+  // One stack (docs/specs/message-requests.md "One request stack"): the demo message request first, then the three "says you've met".
   await page.getByRole('button',{name:'Decline message request from spokeandsteel.cc',exact:true}).click();
-  // The decline is stored once the card has left (its status line says so); reloading earlier raced it.
-  await expect(page.getByText('Declined spokeandsteel.cc. You can undo this in Settings.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByTestId('request-card')).toHaveCount(0);await expect(page.getByTestId('message-request-card')).toHaveCount(0);}
+  for(const name of ['Amina','Sofia','Ellie']){await page.getByRole('button',{name:`Reject ${name}`,exact:true}).click();}await expect(page.getByTestId('request-card')).toHaveCount(0);
+  // The last reject is stored once the card has left (its follow-up says so); reloading earlier raced it.
+  await expect(page.getByRole('group',{name:'Block or report Ellie'})).toBeVisible();await page.reload();await expect(page.getByTestId('request-card')).toHaveCount(0);await expect(page.getByTestId('message-request-card')).toHaveCount(0);}
  await geometry(page.locator(screen.selector).first(),screen.box);await healthy(page);await screenshot(page,`${screen.route}-phone-390x812`);
 });
 test('desktop profile route retains People master list and original right-panel geometry',async({page},info)=>{

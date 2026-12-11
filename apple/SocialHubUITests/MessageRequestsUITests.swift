@@ -1,20 +1,21 @@
 // Message requests and public profiles in People (docs/specs/message-requests.md) in the fixture
-// demo: the "Wants to message you" card (Jonas, his first message under the card, Report and
-// Block below, above and apart from "These people say you've met"), accept → the chat that
+// demo: the one request stack (Jonas's "Wants to message you" card first, his first message under
+// it, "1 of 4", Report and Block in the card's "…" menu and once more right after a decline, then
+// "Says you've met" with where and when), accept → the chat that
 // starts with "Message request", silent decline → Settings → Undo, Block asks first, Message on a
 // stranger's public profile opening a request chat (hint, text only, the first message as the
 // request, "Request sent · waiting for …"), the Settings group "Message requests and People", and
 // no email toggle for them (requests arrive quietly).
 // Named screenshots (state ids matching the web components spec
-// frontend/tests/components/message-request-cards.spec.ts; frontend/scripts/apple-reference.mjs
-// has no message-request entries yet): people-message-request-card, message-request-accepted-chat,
+// frontend/tests/components/people-requests.spec.ts and frontend/scripts/apple-reference.mjs):
+// people-message-request-card, people-requests-menu, people-requests-follow-up, message-request-accepted-chat,
 // message-request-block-confirm, request-chat-draft, request-chat-waiting,
 // settings-message-requests.
 //
 // Written but unrun (owner rule, 28 Nov 2026: Apple tests are not run on the Mac); listed in
 // apple/README.md "Written but unrun". Never in the cloud or on the dev server.
 //
-// Web counterparts: frontend/tests/components/message-request-cards.spec.ts,
+// Web counterparts: frontend/tests/components/people-requests.spec.ts,
 // frontend/tests/real/message-requests.spec.ts, frontend/tests/real/guest-preview.spec.ts
 import XCTest
 
@@ -27,9 +28,9 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    // MARK: People cards
+    // MARK: People: the one request stack (docs/specs/message-requests.md "One request stack")
 
-    func testMessageRequestCardIsDistinctAndShowsTheFirstMessage() {
+    func testMessageRequestCardIsFirstInTheOneStackWithItsMessageAndCount() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "people")
             let card = any(app, "message-request-card")
@@ -42,19 +43,28 @@ final class MessageRequestsUITests: SocialHubUITestCase {
             let accept = app.buttons["message-request-accept"]
             XCTAssertEqual(decline.label, "Decline message request from Jonas")
             XCTAssertEqual(accept.label, "Accept message request from Jonas")
-            // Outside the card like the connection requests, level with its middle.
+            // Outside the card, level with its middle.
             XCTAssertLessThan(decline.frame.maxX, card.frame.minX)
             XCTAssertGreaterThan(accept.frame.minX, card.frame.maxX)
-            XCTAssertTrue(app.buttons["message-request-report"].exists)
-            XCTAssertTrue(app.buttons["message-request-block"].exists)
-            // Its own stack, above "These people say you've met".
-            let meet = any(app, "request-card")
-            if meet.waitForExistence(timeout: 3) {
-                XCTAssertLessThan(card.frame.maxY, meet.frame.minY)
-            }
+            // One card at a time: "says you've met" waits behind it; "1 of 4" under it.
+            XCTAssertFalse(any(app, "request-card").exists)
+            XCTAssertEqual(any(app, "request-position").label, "Request 1 of 4")
+            // No visible Report / Block: they sit in the "…" menu.
+            XCTAssertFalse(app.buttons["message-request-report"].exists)
+            XCTAssertFalse(app.buttons["message-request-block"].exists)
+            XCTAssertEqual(app.buttons["request-options"].label, "More options for Jonas")
             snapshot(app, "\(device)-\(appearance)-people-message-request-card")
             app.terminate()
         }
+    }
+
+    func testTheOptionsMenuHasReportAndBlock() {
+        let app = launch(section: "people")
+        waitFor(any(app, "message-request-card"))
+        app.buttons["request-options"].tap()
+        waitFor(app.buttons["request-menu-report"])
+        XCTAssertTrue(app.buttons["request-menu-block"].exists)
+        snapshot(app, "\(device)-light-people-requests-menu")
     }
 
     func testAcceptOpensTheChatStartingWithTheRequest() {
@@ -69,12 +79,22 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         XCTAssertFalse(any(app, "message-request-card").waitForExistence(timeout: 2), "accepted requests leave People")
     }
 
-    func testDeclineIsSilentAndUndoInSettings() {
+    func testDeclineOffersBlockAndReportThenUndoInSettings() {
         let app = launch(section: "people")
         waitFor(any(app, "message-request-card"))
         app.buttons["message-request-reject"].tap()
-        waitFor(any(app, "message-request-status"))
-        XCTAssertEqual(any(app, "message-request-status").label, "Declined Jonas. You can undo this in Settings.")
+        // The follow-up: the decline's status, then Report and Block once for that person.
+        let follow = any(app, "request-follow-up")
+        waitFor(follow)
+        XCTAssertEqual(follow.label, "Block or report Jonas")
+        XCTAssertEqual(any(app, "request-status").label, "Declined Jonas. You can undo this in Settings. Also block or report them?")
+        XCTAssertTrue(app.buttons["request-follow-up-report"].exists)
+        XCTAssertTrue(app.buttons["request-follow-up-block"].exists)
+        // The next card moved forward: the first "says you've met", with where and when.
+        waitFor(any(app, "request-card"))
+        waitFor(any(app, "request-met-where"))
+        XCTAssertEqual(any(app, "request-position").label, "Request 1 of 3")
+        snapshot(app, "\(device)-light-people-requests-follow-up")
 
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "privacy")
@@ -88,32 +108,50 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         XCTAssertEqual(any(app, "message-request-settings-status").label, "Jonas is back in your requests in People.")
     }
 
-    func testBlockAsksFirstThenRemovesTheRequest() {
+    func testBlockFromTheMenuAsksFirstThenRemovesTheRequest() {
         let app = launch(section: "people")
         waitFor(any(app, "message-request-card"))
-        app.buttons["message-request-block"].tap()
-        let dialog = any(app, "message-request-block-dialog")
+        app.buttons["request-options"].tap()
+        app.buttons["request-menu-block"].tap()
+        let dialog = any(app, "request-block-dialog")
         waitFor(dialog)
         waitFor(app.staticTexts["Jonas can’t send you message requests or see you in People anymore. They aren’t told."])
         snapshot(app, "\(device)-light-message-request-block-confirm")
-        app.buttons["message-request-block-cancel"].tap()
+        app.buttons["request-block-cancel"].tap()
         XCTAssertTrue(any(app, "message-request-card").exists, "Cancel keeps the request")
-        app.buttons["message-request-block"].tap()
-        app.buttons["message-request-block-confirm"].tap()
-        waitFor(any(app, "message-request-tools-status"))
-        XCTAssertEqual(any(app, "message-request-tools-status").label, "Jonas is blocked. They can’t send you requests anymore.")
+        app.buttons["request-options"].tap()
+        app.buttons["request-menu-block"].tap()
+        app.buttons["request-block-confirm"].tap()
+        waitFor(any(app, "people-requests-status"))
+        XCTAssertEqual(any(app, "people-requests-status").label, "Jonas is blocked. They can’t send you requests anymore.")
         XCTAssertFalse(any(app, "message-request-card").exists)
     }
 
-    func testReportOpensTheReportDialogForTheMessage() {
+    func testBlockFromTheFollowUpAfterDeclining() {
         let app = launch(section: "people")
         waitFor(any(app, "message-request-card"))
-        app.buttons["message-request-report"].tap()
+        app.buttons["message-request-reject"].tap()
+        waitFor(app.buttons["request-follow-up-block"])
+        app.buttons["request-follow-up-block"].tap()
+        waitFor(any(app, "request-block-dialog"))
+        XCTAssertFalse(any(app, "request-follow-up").exists, "the follow-up is offered once")
+        app.buttons["request-block-confirm"].tap()
+        waitFor(any(app, "people-requests-status"))
+        XCTAssertEqual(any(app, "people-requests-status").label, "Jonas is blocked. They can’t send you requests anymore.")
+        // The next card ("says you've met") stays.
+        XCTAssertTrue(any(app, "request-card").exists)
+    }
+
+    func testReportFromTheMenuOpensTheReportDialogForTheMessage() {
+        let app = launch(section: "people")
+        waitFor(any(app, "message-request-card"))
+        app.buttons["request-options"].tap()
+        app.buttons["request-menu-report"].tap()
         waitFor(any(app, "report-dialog"))
         waitFor(app.staticTexts["Report message request"])
     }
 
-    // MARK: Request chat (web message-request-cards.spec.ts "a message request is written in a chat")
+    // MARK: Request chat (web people-requests.spec.ts "a message request is written in a chat")
 
     func testMessageOnAStrangersProfileOpensARequestChat() {
         let app = launch(section: "people", extra: ["-SHPublicStranger", "amina", "-SHOpenPerson", "amina"])

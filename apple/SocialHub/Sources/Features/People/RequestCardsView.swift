@@ -1,16 +1,18 @@
-// "These people say you've met" at the top of People (docs/specs/invite-links.md): one square
+// The request stack at the top of People (docs/specs/invite-links.md, docs/specs/message-requests.md):
+// message requests and "says you've met" share one stack (PeopleRequestsView.swift), one square
 // card at a time in the People card style, with the private name and photo they sent with the
 // request (else their generated avatar) and how they asked. Reject (X, left) and "We've met"
 // (green check, right) sit outside the card; the card can also be dragged right (accept) or left
 // (reject) with a slight tilt (at most 14°) and a "We've met" / "Reject" stamp, springing back
 // otherwise. With the card focused (keyboard on iPad and Mac) ← rejects and → accepts; VoiceOver
-// has both as actions. "N more requests" below. Accept opens "where you met"; reject is silent
+// has both as actions. The next requests peek out under the card (like the in-app banner stack) and
+// "1 of N" sits below; a "…" button on the card opens Report and Block, offered once more right
+// after a reject. Accept opens "where you met"; reject is silent
 // ("Rejected <name>. You can undo this in Settings."). Haptics on accept and reject are native
 // extras. Reduce Motion: no fly-out, the card just changes.
 //
-// The same stack serves message requests ("Wants to message you", MessageRequestCardsView.swift):
-// the words come from a `RequestCardsCopy` (web `RequestCardsCopy`, MEET_COPY / MESSAGE_COPY),
-// and a message request adds its first message under the card and Report / Block below.
+// Each card's words come from a `RequestCardsCopy` (web `RequestCardsCopy`, MEET_COPY / MESSAGE_COPY);
+// a message request adds its first message under the card, a meet request where and when.
 //
 // Web counterparts: frontend/src/lib/components/RequestCards.tsx, RequestCards.css,
 // frontend/src/lib/pages/PeoplePage.tsx (acceptRequest, rejectRequest)
@@ -41,16 +43,39 @@ extension MessageRequest: RequestCardItem {
     var photo: Data? { nil }
 }
 
-/// The words and accessibility identifiers of one kind of request stack (web `RequestCardsCopy`).
+/// One card of the People request stack (Kit PeopleRequestItem): a message request or a
+/// "says you've met" request.
+extension PeopleRequestItem: RequestCardItem {
+    var personId: String {
+        switch self {
+        case .message(let request): request.personId
+        case .meet(let request): request.personId
+        }
+    }
+    var name: String {
+        switch self {
+        case .message(let request): request.name
+        case .meet(let request): request.name
+        }
+    }
+    var avatar: String {
+        switch self {
+        case .message(let request): request.avatar
+        case .meet(let request): request.avatar
+        }
+    }
+    var photo: Data? {
+        if case .meet(let request) = self { return request.photo }
+        return nil
+    }
+}
+
 struct RequestCardsCopy<Item: RequestCardItem> {
-    /// Identifier prefix: `<id>-cards`, `<id>-card`, `<id>-accept`, `<id>-reject`, `<id>-more`, `<id>-status`.
     var id: String
     var title: String
-    /// The line under the name on the card.
     var detail: (Item) -> String
     var label: (Item) -> String
     var hint: String
-    /// The accept stamp and the caption under the check.
     var accept: String
     var acceptLabel: (Item) -> String
     var rejectLabel: (Item) -> String
@@ -60,42 +85,48 @@ struct RequestCardsCopy<Item: RequestCardItem> {
     var rejected: (Item) -> String
 }
 
-extension RequestCardsCopy where Item == PendingRequest {
-    /// "These people say you've met" (web MEET_COPY).
-    static var meet: RequestCardsCopy<PendingRequest> {
-        RequestCardsCopy(id: "request", title: RequestCopy.title, detail: { RequestCopy.via($0.via) },
-                         label: { RequestCopy.cardLabel($0) }, hint: L10n.Requests.meetSwipeHint,
+extension RequestCardsCopy where Item == PeopleRequestItem {
+    /// "Says you've met" (web MEET_COPY).
+    static var meet: RequestCardsCopy<PeopleRequestItem> {
+        RequestCardsCopy(id: "request", title: RequestCopy.title,
+                         detail: { if case .meet(let request) = $0 { RequestCopy.via(request.via) } else { "" } },
+                         label: { if case .meet(let request) = $0 { RequestCopy.cardLabel(request) } else { $0.name } },
+                         hint: L10n.Requests.meetSwipeHint,
                          accept: L10n.Requests.meetAccept, acceptLabel: { RequestCopy.acceptLabel($0.name) },
                          rejectLabel: { RequestCopy.rejectLabel($0.name) }, rejectStamp: L10n.Requests.rejectStamp,
                          rejectHint: L10n.Requests.mrDeclineHint,
                          accepted: { RequestCopy.connected($0.name) }, rejected: { RequestCopy.rejected($0.name) })
     }
-}
 
-extension RequestCardsCopy where Item == MessageRequest {
     /// "Wants to message you" (web MESSAGE_COPY).
-    static var message: RequestCardsCopy<MessageRequest> {
-        RequestCardsCopy(id: "message-request", title: MessageRequestCopy.title, detail: { MessageRequestCopy.detail($0) },
+    static var message: RequestCardsCopy<PeopleRequestItem> {
+        RequestCardsCopy(id: "message-request", title: MessageRequestCopy.title,
+                         detail: { if case .message(let request) = $0 { MessageRequestCopy.detail(request) } else { "" } },
                          label: { MessageRequestCopy.cardLabel($0.name) }, hint: L10n.Requests.mrSwipeHint,
                          accept: MessageRequestCopy.accept, acceptLabel: { MessageRequestCopy.acceptLabel($0.name) },
                          rejectLabel: { MessageRequestCopy.declineLabel($0.name) }, rejectStamp: MessageRequestCopy.rejectStamp,
                          rejectHint: MessageRequestCopy.declineHint,
                          accepted: { MessageRequestCopy.accepted($0.name) }, rejected: { MessageRequestCopy.declined($0.name) })
     }
-}
 
-extension RequestCardsView where Item == PendingRequest, Detail == EmptyView, Footer == EmptyView {
-    /// "These people say you've met": accept opens "where you met" (web PeoplePage RequestCards).
-    init(requests: [PendingRequest], availableWidth: CGFloat) {
-        self.init(requests: requests, availableWidth: availableWidth, copy: .meet,
-                  accept: { model, request, _ in try await model.acceptRequest(request) },
-                  afterAccept: { model, request, reduced in model.openAccepted(request, reduced: reduced) },
-                  reject: { model, request in try await model.rejectRequest(request) },
-                  detail: { _ in EmptyView() }, footer: { _, _ in EmptyView() })
+    static func of(_ item: PeopleRequestItem) -> RequestCardsCopy<PeopleRequestItem> {
+        item.kind == .message ? .message : .meet
     }
 }
 
-struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View {
+/// A "…" menu entry on a request card.
+struct RequestMenuItem: Identifiable {
+    let id: String
+    let title: String
+    var danger = false
+    let run: () -> Void
+}
+
+/// The request stack at the top of People (web RequestCards.tsx): one square card at a time, the
+/// others peeking behind it like the in-app banner stack, "1 of N" under it, ✕/✓ outside the card,
+/// swipe left/right, a "…" menu (Report, Block) on the card and a Block/Report follow-up after a
+/// reject.
+struct RequestCardsView<Item: RequestCardItem, Detail: View, FollowUp: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
@@ -103,26 +134,32 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
     let requests: [Item]
     /// The column width the stage can use (the card shrinks on narrow phones).
     let availableWidth: CGFloat
-    let copy: RequestCardsCopy<Item>
+    /// The words of each card; one stack holds message requests and "says you've met".
+    let copyOf: (Item) -> RequestCardsCopy<Item>
+    /// The whole stack's name for VoiceOver.
+    var label: String?
     /// Accept: the full action (connect, or open the chat); `afterAccept` runs once the card left.
     let accept: @MainActor (AppModel, Item, Bool) async throws -> Void
     let afterAccept: (@MainActor (AppModel, Item, Bool) -> Void)?
     /// Silent reject / decline: nothing is sent to them; Settings lists it to undo.
     let reject: @MainActor (AppModel, Item) async throws -> Void
-    /// Under the card: a message request's first message.
+    /// The card's "…" menu (Report, Block); the closure passed in takes the card off the stack.
+    let menu: ((Item, @escaping () -> Void) -> [RequestMenuItem])?
+    /// Under the card: a message request's first message, or where and when you met.
     let detail: (Item) -> Detail
-    /// Under the buttons: Report and Block (`hide` takes the card away).
-    let footer: (Item, @escaping () -> Void) -> Footer
+    /// Right after a reject, in place of the status line: Block or Report them too.
+    let followUp: (Item, @escaping () -> Void) -> FollowUp
 
-    init(requests: [Item], availableWidth: CGFloat, copy: RequestCardsCopy<Item>,
+    init(requests: [Item], availableWidth: CGFloat, copy: @escaping (Item) -> RequestCardsCopy<Item>, label: String? = nil,
          accept: @escaping @MainActor (AppModel, Item, Bool) async throws -> Void,
          afterAccept: (@MainActor (AppModel, Item, Bool) -> Void)? = nil,
          reject: @escaping @MainActor (AppModel, Item) async throws -> Void,
+         menu: ((Item, @escaping () -> Void) -> [RequestMenuItem])? = nil,
          @ViewBuilder detail: @escaping (Item) -> Detail,
-         @ViewBuilder footer: @escaping (Item, @escaping () -> Void) -> Footer) {
-        self.requests = requests; self.availableWidth = availableWidth; self.copy = copy
-        self.accept = accept; self.afterAccept = afterAccept; self.reject = reject
-        self.detail = detail; self.footer = footer
+         @ViewBuilder followUp: @escaping (Item, @escaping () -> Void) -> FollowUp) {
+        self.requests = requests; self.availableWidth = availableWidth; self.copyOf = copy; self.label = label
+        self.accept = accept; self.afterAccept = afterAccept; self.reject = reject; self.menu = menu
+        self.detail = detail; self.followUp = followUp
     }
 
     @State private var hidden: [String] = []
@@ -131,6 +168,11 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
     @State private var dx: CGFloat = 0
     @State private var dragging = false
     @State private var leaving: RequestSwipe.Decision?
+    /// The request just rejected, while its Block/Report follow-up shows.
+    @State private var rejected: Item?
+    @State private var menuOpen = false
+    /// The next card moves forward from the pile.
+    @State private var arriving = false
     @FocusState private var cardFocused: Bool
 
 
@@ -139,6 +181,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
     var body: some View {
         Group {
             if let current = visible.first {
+                let copy = copyOf(current)
                 VStack(spacing: 10) {
                     Text(copy.title)
                         .font(.lexend(16, .semibold))
@@ -147,29 +190,38 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("\(copy.id)-cards-title")
                     HStack(spacing: RequestCardsStyle.gap) {
-                        rejectButton(current)
-                        card(current)
-                        acceptButton(current)
+                        rejectButton(current, copy)
+                        pile(current, copy)
+                        acceptButton(current, copy)
                     }
+                    // Room for the peeking cards under the pile.
+                    .padding(.bottom, 10 * CGFloat(min(max(visible.count - 1, 0), 2)))
+                    .zIndex(1)
                     detail(current)
-                    footer(current) { hidden.append(current.id) }
-                    if let more = RequestCopy.more(visible.count - 1) {
-                        Text(more)
-                            .font(.lexend(13.6))
+                    if let position = PeopleRequestStack.position(count: visible.count) {
+                        Text(position)
+                            .font(.lexend(12.8))
+                            .monospacedDigit()
                             .foregroundStyle(theme.muted)
-                            .padding(.top, 4)
-                            .accessibilityIdentifier("\(copy.id)-more")
+                            .padding(.top, 8)
+                            .accessibilityLabel(PeopleRequestStack.positionLabel(count: visible.count))
+                            .accessibilityIdentifier("request-position")
                     }
-                    statusLine
+                    after
                 }
                 .padding(.top, 16)
                 .padding(.bottom, 26)
                 .onChange(of: current.id) { _, _ in
                     dx = 0
                     leaving = nil
+                    menuOpen = false
+                    guard !reduced else { return }
+                    arriving = true
+                    withAnimation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.24)) { arriving = false }
+                    AccessibilityNotification.Announcement(PeopleRequestStack.positionLabel(count: visible.count)).post()
                 }
-            } else if !status.isEmpty {
-                statusLine.padding(.top, 12)
+            } else if !status.isEmpty || rejected != nil {
+                after.padding(.top, 12).padding(.bottom, 18)
             }
         }
         .frame(maxWidth: .infinity)
@@ -177,7 +229,16 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
             hidden.removeAll { !ids.contains($0) }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("\(copy.id)-cards")
+        .accessibilityLabel(label ?? "")
+        .accessibilityIdentifier("request-stack")
+    }
+
+    @ViewBuilder private var after: some View {
+        if let rejected {
+            followUp(rejected) { withAnimation(Motion.fade) { self.rejected = nil } }
+        } else {
+            statusLine
+        }
     }
 
     @ViewBuilder private var statusLine: some View {
@@ -187,7 +248,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
                 .foregroundStyle(theme.muted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("\(copy.id)-status")
+                .accessibilityIdentifier("request-status")
         }
     }
 
@@ -197,7 +258,63 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
         min(260, max(168, availableWidth - 2 * RequestCardsStyle.buttonSize - 2 * RequestCardsStyle.gap - 40))
     }
 
-    private func card(_ request: Item) -> some View {
+    /// The card with the next requests peeking out under it (web .request-peek), and its "…" menu.
+    private func pile(_ request: Item, _ copy: RequestCardsCopy<Item>) -> some View {
+        let count = visible.count
+        return ZStack {
+            if count > 2 { peek(depth: 2) }
+            if count > 1 { peek(depth: 1) }
+            card(request, copy)
+                .scaleEffect(arriving ? 0.94 : 1)
+                .offset(y: arriving ? 10 : 0)
+                .opacity(arriving ? 0.6 : 1)
+        }
+        .overlay(alignment: .topTrailing) {
+            if menuOpen, let items = menu?(request, { hidden.append(request.id) }), !items.isEmpty {
+                PostActionsMenu(items: items.map { PostMenuItem(id: $0.id, title: $0.title, danger: $0.danger) },
+                                label: PeopleRequestStack.optionsLabel(request.name),
+                                menuIdentifier: "request-menu", itemPrefix: "request-menu-") { chosen in
+                    menuOpen = false
+                    items.first { $0.id == chosen.id }?.run()
+                }
+                .frame(width: PostActionsMenu.width)
+                .offset(x: 8, y: 52)
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+            }
+        }
+        .zIndex(2)
+    }
+
+    private func peek(depth: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(theme.surfaceSoft)
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+            .frame(width: side - 24 * depth, height: side)
+            .offset(y: 10 * depth)
+            .accessibilityHidden(true)
+    }
+
+    private func optionsButton(_ request: Item) -> some View {
+        Button {
+            withAnimation(reduced ? Motion.fade : .spring(response: 0.25, dampingFraction: 0.85)) { menuOpen.toggle() }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(Color.white)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Color.hex(0x171717, alpha: 0xa6)))
+                .shadow(color: theme.buttonShadow, radius: 4, x: 0, y: 2)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.pressable)
+        .disabled(busy)
+        .padding(8)
+        .accessibilityLabel(PeopleRequestStack.optionsLabel(request.name))
+        .accessibilityIdentifier("request-options")
+    }
+
+    private func card(_ request: Item, _ copy: RequestCardsCopy<Item>) -> some View {
         let offset: CGFloat = leaving == .accept ? RequestSwipe.exitOffset : leaving == .reject ? -RequestSwipe.exitOffset : dx
         let lean = leaving ?? RequestSwipe.lean(offset: Double(dx))
         return ZStack(alignment: .bottomLeading) {
@@ -222,12 +339,12 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
         }
         .overlay(alignment: .topLeading) {
             stamp(copy.accept, color: theme.success, angle: -10)
-                .padding(.leading, 12).padding(.top, 14)
+                .padding(.leading, 12).padding(.top, 52)
                 .opacity(lean == .accept ? 1 : 0)
         }
         .overlay(alignment: .topTrailing) {
             stamp(copy.rejectStamp, color: RequestCardsStyle.rejectRed, angle: 10)
-                .padding(.trailing, 12).padding(.top, 14)
+                .padding(.trailing, 12).padding(.top, 52)
                 .opacity(lean == .reject ? 1 : 0)
         }
         .frame(width: side, height: side)
@@ -257,6 +374,9 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
         .accessibilityAction(named: Text(copy.accept)) { decide(.accept, request) }
         .accessibilityAction(named: Text(copy.rejectStamp)) { decide(.reject, request) }
         .accessibilityIdentifier("\(copy.id)-card")
+        .overlay(alignment: .topTrailing) {
+            if menu != nil && leaving == nil && dx == 0 { optionsButton(request) }
+        }
     }
 
     @ViewBuilder private func photo(_ request: Item) -> some View {
@@ -305,7 +425,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
 
     // MARK: Buttons
 
-    private func rejectButton(_ request: Item) -> some View {
+    private func rejectButton(_ request: Item, _ copy: RequestCardsCopy<Item>) -> some View {
         Button { decide(.reject, request) } label: {
             StrokeGlyph(path: "M6 6l12 12M18 6 6 18", size: 26, lineWidth: 2.4) // i18n-ignore: SVG path
                 .foregroundStyle(theme.ink)
@@ -322,7 +442,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
         .accessibilityIdentifier("\(copy.id)-reject")
     }
 
-    private func acceptButton(_ request: Item) -> some View {
+    private func acceptButton(_ request: Item, _ copy: RequestCardsCopy<Item>) -> some View {
         Button { decide(.accept, request) } label: {
             StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 26, lineWidth: 2.6) // i18n-ignore: SVG path
                 .foregroundStyle(Color.white)
@@ -355,6 +475,8 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
         guard !busy else { return }
         busy = true
         status = ""
+        rejected = nil
+        menuOpen = false
         dragging = false
         leaving = kind
         if kind == .accept { Haptics.success() } else { Haptics.tap() }
@@ -366,12 +488,13 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
                     try? await Task.sleep(for: wait)
                     hidden.append(request.id)
                     try await reject(model, request)
-                    status = copy.rejected(request)
+                    status = copyOf(request).rejected(request)
+                    rejected = request
                 } else {
                     try await accept(model, request, reduced)
                     try? await Task.sleep(for: wait)
                     hidden.append(request.id)
-                    status = copy.accepted(request)
+                    status = copyOf(request).accepted(request)
                     afterAccept?(model, request, reduced)
                 }
                 AccessibilityNotification.Announcement(status).post()

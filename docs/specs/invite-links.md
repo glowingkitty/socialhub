@@ -57,17 +57,22 @@ Web `lib/invite-link.ts` and `InviteSheet.tsx`, Apple `InviteLinks.swift` and `I
   QR code inspects `lookups.code_inspects` (30/min, 300/h, 1000/day). See
   [rate limits](rate-limits.md).
 
-## People: "These people say you've met"
+## People: "Says you've met"
 
-- At the top of People, above everything else: one square card at a time in the People card
-  style, with the private name and photo from the request (else the generated avatar of their
-  key) and "Through your invite link" / "Scanned your code".
+- At the top of People, above everything else, in the **one request stack** shared with message
+  requests ([message requests](message-requests.md#one-request-stack)): one square card at a time
+  in the People card style, labelled "Says you've met", with the private name and photo from the
+  request (else the generated avatar of their key), "Through your invite link" / "Scanned your
+  code", and under the card where and when they say you met ("Met at Mauerpark flea market ·
+  2 days ago") when the request carries it.
 - Buttons outside the card: left **X** (reject), right a green **check** with "We've met"
   (accept). Both are buttons with accessible names ("Reject Ari", "We've met: accept Ari").
 - The card can be dragged: right accepts, left rejects, with a slight tilt (at most 14°) and a
   "We've met" / "Reject" stamp. It stays a card, not a full screen. Focused card: ← rejects,
   → accepts.
-- "N more requests" under the card.
+- "1 of N" under the card while more requests wait (the others peek out behind it); a "…" menu on
+  the card has Report (as their profile) and Block, and right after a reject the stack offers Block
+  and Report once more for that person.
 - **Accept** runs the same connect as the QR flow (connections both ways, peer cards with the
   private profile key, chat keys and the met audience key), then opens "where you met": the
   contact form, prefilled with their private name and photo.

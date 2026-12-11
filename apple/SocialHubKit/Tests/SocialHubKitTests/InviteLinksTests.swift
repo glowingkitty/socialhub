@@ -68,9 +68,7 @@ final class InviteLinksTests: XCTestCase {
     }
 
     func testRequestWording() {
-        XCTAssertNil(RequestCopy.more(0))
-        XCTAssertEqual(RequestCopy.more(1), "1 more request")
-        XCTAssertEqual(RequestCopy.more(2), "2 more requests")
+        XCTAssertEqual(RequestCopy.title, "Says you’ve met")
         XCTAssertEqual(RequestCopy.pending(1), "1 person says you’ve met")
         XCTAssertEqual(RequestCopy.pending(2), "2 people say you’ve met")
         XCTAssertEqual(RequestCopy.via("link"), "Through your invite link")

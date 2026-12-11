@@ -9,7 +9,7 @@
   "viaChat": "From your chat",
   "viaLink": "Through your invite link",
   "viaOther": "Sent you a request",
-  "meetTitle": "These people say you’ve met",
+  "meetTitle": "Says you’ve met",
   "meetRole": "connection request",
   "meetLabel": "{name} says you’ve met. {via}.",
   "meetAccept": "We’ve met",
@@ -20,7 +20,6 @@
   "meetAccepted": "Connected with {name}.",
   "meetRejected": "Rejected {name}. You can undo this in Settings.",
   "failed": "That didn’t work. Try again.",
-  "moreCount": "{count, plural, one {# more request} other {# more requests}}",
   "pendingSaysMet": "{count, plural, one {# person says you’ve met} other {# people say you’ve met}}",
   "composerWaiting": "Request sent · waiting for {name}. You can write more once they accept.",
   "composerHint": "{name} hasn’t met you yet: your first message goes as a request (text only, up to {count} characters).",
@@ -128,5 +127,13 @@
   "sensitiveShowAnyway": "Show anyway",
   "meetSwipeHint": "Swipe right if you’ve met, left to reject.",
   "mrSwipeHint": "Swipe right to reply, left to decline.",
-  "mrMessagePreview": "First message: {message}"
+  "mrMessagePreview": "First message: {message}",
+  "stackLabel": "Requests",
+  "position": "{index} of {count}",
+  "a11yPosition": "Request {index} of {count}",
+  "a11yOptions": "More options for {name}",
+  "metAt": "Met at {place}",
+  "followUpLabel": "Block or report {name}",
+  "followUpHint": "Also block or report them?",
+  "stackSwipeHint": "Swipe right to accept, left to decline."
 }

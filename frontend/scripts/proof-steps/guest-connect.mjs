@@ -60,7 +60,7 @@ export default async function steps(page, { device, caption, checkpoint }) {
     await banner.click();
     const card = page.getByTestId("request-card");
     await card.waitFor({ timeout: 30000 });
-    caption("These people say you've met: one card with their private name.");
+    caption("Says you’ve met: one card with their private name.");
     await pause(page, 1500);
     await checkpoint("request-card");
     await page.getByRole("button", { name: `We’ve met: accept ${friend}` }).click();

@@ -9,7 +9,7 @@
   "viaChat": "Aus eurem Chat",
   "viaLink": "Über deinen Einladungslink",
   "viaOther": "Hat dir eine Anfrage geschickt",
-  "meetTitle": "Diese Personen sagen, ihr habt euch getroffen",
+  "meetTitle": "Sagt, ihr habt euch getroffen",
   "meetRole": "Kontaktanfrage",
   "meetLabel": "{name} sagt, ihr habt euch getroffen. {via}.",
   "meetAccept": "Getroffen",
@@ -20,7 +20,6 @@
   "meetAccepted": "Mit {name} verbunden.",
   "meetRejected": "{name} abgelehnt. Du kannst das in den Einstellungen rückgängig machen.",
   "failed": "Das hat nicht geklappt. Versuch es noch mal.",
-  "moreCount": "{count, plural, one {# weitere Anfrage} other {# weitere Anfragen}}",
   "pendingSaysMet": "{count, plural, one {# Person sagt, ihr habt euch getroffen} other {# Personen sagen, ihr habt euch getroffen}}",
   "composerWaiting": "Anfrage gesendet · warte auf {name}. Du kannst weiterschreiben, sobald die Anfrage angenommen ist.",
   "composerHint": "{name} hat dich noch nicht getroffen: Deine erste Nachricht wird als Anfrage gesendet (nur Text, bis zu {count} Zeichen).",
@@ -128,5 +127,13 @@
   "sensitiveShowAnyway": "Trotzdem zeigen",
   "meetSwipeHint": "Wisch nach rechts, wenn ihr euch getroffen habt, nach links zum Ablehnen.",
   "mrSwipeHint": "Wisch nach rechts zum Antworten, nach links zum Ablehnen.",
-  "mrMessagePreview": "Erste Nachricht: {message}"
+  "mrMessagePreview": "Erste Nachricht: {message}",
+  "stackLabel": "Anfragen",
+  "position": "{index} von {count}",
+  "a11yPosition": "Anfrage {index} von {count}",
+  "a11yOptions": "Weitere Optionen für {name}",
+  "metAt": "Getroffen: {place}",
+  "followUpLabel": "{name} blockieren oder melden",
+  "followUpHint": "Auch blockieren oder melden?",
+  "stackSwipeHint": "Nach rechts wischen zum Annehmen, nach links zum Ablehnen."
 }
