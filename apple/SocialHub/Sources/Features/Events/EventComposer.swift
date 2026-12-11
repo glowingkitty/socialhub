@@ -306,8 +306,9 @@ struct EventComposer: View {
             Text(ItemCopy.questionsLabel).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
             ForEach(Array(questions.enumerated()), id: \.element.id) { entry in
                 let index = entry.offset
+                let number = L10nFormat.number(index + 1)
                 VStack(alignment: .leading, spacing: 4) {
-                    ItemTextField(label: L10n.Events.questionNumber(number: L10nFormat.number(index + 1)), identifier: "event-question-\(index)",
+                    ItemTextField(label: L10n.Events.questionNumber(number: number), identifier: "event-question-\(index)",
                                   text: Binding(get: { questions[safe: index]?.text ?? "" },
                                                 set: { if questions.indices.contains(index) { questions[index].text = $0 } }),
                                   limit: ItemCopy.maxQuestion)
@@ -320,7 +321,7 @@ struct EventComposer: View {
                         ItemButton(title: L10n.Common.remove, kind: .plain, identifier: "event-question-remove-\(index)") {
                             if questions.indices.contains(index) { questions.remove(at: index) }
                         }
-                        .accessibilityLabel(L10n.Events.removeQuestion(number: index + 1))
+                        .accessibilityLabel(L10n.Events.removeQuestion(number: number))
                     }
                 }
             }
