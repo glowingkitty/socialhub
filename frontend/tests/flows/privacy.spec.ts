@@ -130,6 +130,8 @@ test('a guest exports everything on the device as a ZIP, offline', async ({ page
 
 test('a guest deletes everything this device stored', async ({ page, context }, info) => {
   await seedGuestData(page);
+  await expect.poll(() => page.evaluate(async () =>
+    (await indexedDB.databases()).some(db => db.name === 'socialhub-diagnostics'))).toBe(true);
   await openMenu(page);
   await page.getByRole('button', { name: 'Delete account' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete account' });

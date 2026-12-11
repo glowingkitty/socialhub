@@ -2,8 +2,10 @@
  * Everything SocialHub keeps in this browser (docs/legal/data-inventory.md "On the device"):
  * read for the data export and wiped for "Delete account". Storage names are listed here once.
  */
+import { DIAGNOSTICS_DB, stopDiagnosticsForDeviceWipe } from "#lib/diagnostics/log";
+
 /** IndexedDB databases the app creates (the encrypted device journal and the demo stores). */
-export const DEVICE_DATABASES = ["socialhub-device-v1", "socialhub-device", "socialhub-ui-demo-photos", "socialhub-ui-demo-posts", "socialhub-voice-drafts", "socialhub-chat-list-v1", "socialhub-media-v1"] as const;
+export const DEVICE_DATABASES = ["socialhub-device-v1", "socialhub-device", "socialhub-ui-demo-photos", "socialhub-ui-demo-posts", "socialhub-voice-drafts", "socialhub-chat-list-v1", "socialhub-media-v1", "socialhub-feed-v1", DIAGNOSTICS_DB] as const;
 /** Every localStorage / sessionStorage key the app writes starts with this. */
 export const KEY_PREFIX = "socialhub";
 
@@ -104,6 +106,7 @@ function deleteDatabase(name: string): Promise<void> {
  * case a future version adds them). Returns what was removed.
  */
 export async function wipeDevice(): Promise<{ keys: number; databases: string[] }> {
+  await stopDiagnosticsForDeviceWipe();
   let keys = 0;
   for (const storage of [globalThis.localStorage, globalThis.sessionStorage]) {
     if (!storage) continue;
