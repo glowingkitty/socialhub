@@ -213,5 +213,9 @@ for (const [kind, id, section] of [['event', 'crafting', 'events'], ['space', 'x
     await expect(sharing.getByRole('button', { name: 'Friday Makers, group' })).toBeVisible();
     await expect(sharing.getByRole('button', { name: 'Repost' })).toBeEnabled();
     await expect(sharing.getByRole('button', { name: 'Quote' })).toBeEnabled();
+    await expect.poll(async () => {
+      const box = await sharing.boundingBox();
+      return box ? Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2) : Infinity;
+    }).toBeLessThan(2);
   });
 }
