@@ -16,19 +16,19 @@ public enum GroupChats {
     public static let recentLimit = 4
 
     /// "Group is full (20/20)" (web `groupFullText`).
-    public static func fullText(_ members: Int = memberMax) -> String { "Group is full (\(members)/\(memberMax))" }
+    public static func fullText(_ members: Int = memberMax) -> String { L10n.Groups.full(count: members, max: memberMax) }
     /// The "Invite people" entry at the top of a group chat (web `GroupChatTop`).
     public static func inviteSubtitle(_ members: Int) -> String {
-        members >= memberMax ? fullText(members) : "Share a link or QR code \u{00B7} \(members)/\(memberMax) members"
+        members >= memberMax ? fullText(members) : L10n.Groups.shareLinkMembers(count: members, max: memberMax)
     }
     /// Group info's members heading: "6 of 20 members", or the full text.
     public static func membersHeading(_ members: Int) -> String {
-        members >= memberMax ? fullText(members) : "\(members) of \(memberMax) members"
+        members >= memberMax ? fullText(members) : L10n.Groups.membersOfMax(count: members, max: memberMax)
     }
-    public static let nameMissing = "Give the group a name."
-    public static let inviteNote = "Up to \(memberMax) people, you included. You can skip this and share the group\u{2019}s invite link later."
-    public static let detailsNote = "The name and photo are end-to-end encrypted: only members see them. They\u{2019}re checked against the community guidelines first."
-    public static let noRecent = "No recent chats yet. Search for people, or skip and invite them by link later."
+    public static var nameMissing: String { L10n.Groups.nameMissing }
+    public static var inviteNote: String { L10n.Groups.inviteNote(max: memberMax) }
+    public static var detailsNote: String { L10n.Groups.nameNote }
+    public static var noRecent: String { L10n.Groups.noRecentChats }
 
     /// The line under a name in the picker: the private name and @handle, no relationship label.
     public static func pickerDetail(_ person: Person) -> String {
@@ -81,16 +81,16 @@ public enum GroupChats {
             .filter { CircleOrder.relation($0) != .other }
             .filter { !liveOnly || $0.id.hasPrefix(LiveMirror.personPrefix) }
             .filter { !exclude.contains($0.id) }
-            .filter { query.isEmpty || "\($0.name) \($0.privateName ?? "") \($0.handle)".lowercased().contains(query) }
+            .filter { query.isEmpty || "\($0.name) \($0.privateName ?? "") \($0.handle)".lowercased().contains(query) } // i18n-ignore: search text
             .sorted { a, b in
                 (a.closeFriend == true) != (b.closeFriend == true) ? a.closeFriend == true : a.name.localizedCompare(b.name) == .orderedAscending
             }
     }
 
     static func names(_ ids: [String], name: (String) -> String) -> String {
-        let list = ids.map { $0 == "me" ? "you" : name($0) }
-        if list.count > 2 { return list.dropLast().joined(separator: ", ") + " and " + list.last! }
-        return list.joined(separator: " and ")
+        let list = ids.map { $0 == "me" ? L10n.Groups.youObject : name($0) }
+        guard list.count >= 2, let last = list.last else { return list.joined() }
+        return L10n.Groups.namesAnd(rest: list.dropLast().joined(separator: ", "), last: last)
     }
 
     /// The line shown for a group event, e.g. "Lena added Noah and you" (web `systemText`).
@@ -98,25 +98,30 @@ public enum GroupChats {
     /// gave in their "joined" line.
     public static func systemText(_ event: GroupEvent, authorId: String, connected: (String) -> Bool = { _ in false },
                                   name: (String) -> String) -> String {
-        let who = authorId == "me" ? "You" : name(authorId)
+        let me = authorId == "me"
+        let who = name(authorId)
         let ids = event.ids ?? []
         switch event.type {
-        case .created: return "\(who) created the group" + (event.name.map { " \u{201C}\($0)\u{201D}" } ?? "")
-        case .added: return "\(who) added \(names(ids, name: name))"
-        case .removed: return "\(who) removed \(names(ids, name: name))"
-        case .left: return "\(who) left"
-        case .renamed: return "\(who) renamed the group to \u{201C}\(event.name ?? "")\u{201D}"
-        case .cleared: return "\(who) cleared the chat"
-        case .photo: return "\(who) changed the group photo"
-        case .photo_removed: return "\(who) removed the group photo"
+        case .created:
+            if let group = event.name { return me ? L10n.Groups.sysCreatedNamedYou(group: group) : L10n.Groups.sysCreatedNamed(name: who, group: group) }
+            return me ? L10n.Groups.sysCreatedYou : L10n.Groups.sysCreated(name: who)
+        case .added: return me ? L10n.Groups.sysAddedYou(people: names(ids, name: name)) : L10n.Groups.sysAdded(name: who, people: names(ids, name: name))
+        case .removed: return me ? L10n.Groups.sysRemovedYou(people: names(ids, name: name)) : L10n.Groups.sysRemoved(name: who, people: names(ids, name: name))
+        case .left: return me ? L10n.Groups.sysLeftYou : L10n.Groups.sysLeft(name: who)
+        case .renamed: return me ? L10n.Groups.sysRenamedYou(group: event.name ?? "") : L10n.Groups.sysRenamed(name: who, group: event.name ?? "")
+        case .cleared: return me ? L10n.Groups.sysClearedYou : L10n.Groups.sysCleared(name: who)
+        case .photo: return me ? L10n.Groups.sysPhotoYou : L10n.Groups.sysPhoto(name: who)
+        case .photo_removed: return me ? L10n.Groups.sysPhotoRemovedYou : L10n.Groups.sysPhotoRemoved(name: who)
         case .admin:
-            return event.admin == true ? "\(who) made \(names(ids, name: name)) an admin" : "\(who) made \(names(ids, name: name)) a member"
+            let people = names(ids, name: name)
+            if event.admin == true { return me ? L10n.Groups.sysMadeAdminYou(people: people) : L10n.Groups.sysMadeAdmin(name: who, people: people) }
+            return me ? L10n.Groups.sysMadeMemberYou(people: people) : L10n.Groups.sysMadeMember(name: who, people: people)
         case .joined:
+            if me { return L10n.Groups.sysJoinedYou }
             let given = event.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let known = authorId == "me" ? "You" : connected(authorId) || given.isEmpty ? name(authorId) : given
-            return "\(known) joined via invite link"
+            return L10n.Groups.sysJoined(name: connected(authorId) || given.isEmpty ? name(authorId) : given)
         // Disappearing messages (docs/specs/disappearing-messages.md), in one-to-one chats too.
-        case .timer: return DisappearingTimer.systemText(who: who, seconds: event.seconds)
+        case .timer: return DisappearingTimer.systemText(who: me ? nil : who, seconds: event.seconds)
         }
     }
 
@@ -125,7 +130,7 @@ public enum GroupChats {
     /// (`TranscriptLookup`; the one inside the message wins).
     public static func preview(_ message: Message, name: (String) -> String, transcript: String? = nil) -> String {
         if let system = message.system { return systemText(system, authorId: message.authorId, name: name) }
-        if message.details?.deleted == true { return "🗑 Message deleted" }
+        if message.details?.deleted == true { return "🗑 " + L10n.Chats.messageDeleted }
         let media = message.media ?? []
         var icons: [String] = []
         if media.contains(where: { $0.kind == .image }) { icons.append("📷") }

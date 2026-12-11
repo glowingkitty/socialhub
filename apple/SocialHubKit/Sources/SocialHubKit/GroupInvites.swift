@@ -134,7 +134,7 @@ public enum GroupInvites {
     /// The link to share (web `groupInviteUrl`).
     public static func url(_ invite: GroupInvite, origin: String = ShareLinks.liveOrigin) -> String {
         let base = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
-        return "\(base)/g/\(invite.token)#k=\(invite.key)"
+        return "\(base)/g/\(invite.token)#k=\(invite.key)" // i18n-ignore: URL
     }
 
     // MARK: Admin choices
@@ -142,21 +142,30 @@ public enum GroupInvites {
     public struct ExpiryChoice: Equatable, Hashable, Sendable {
         /// Days; 0 = never.
         public var days: Int
-        public var label: String
+        public var label: String { Self.label(days) }
+
+        static func label(_ days: Int) -> String {
+            switch days {
+            case 1: L10n.Groups.expiry1d
+            case 7: L10n.Groups.expiry7d
+            case 30: L10n.Groups.expiry30d
+            default: L10n.Groups.expiryNever
+            }
+        }
     }
     /// Expiry choices (web `EXPIRY_CHOICES`).
     public static let expiryChoices: [ExpiryChoice] = [
-        ExpiryChoice(days: 1, label: "1 day"),
-        ExpiryChoice(days: 7, label: "7 days"),
-        ExpiryChoice(days: 30, label: "30 days"),
-        ExpiryChoice(days: 0, label: "Never"),
+        ExpiryChoice(days: 1),
+        ExpiryChoice(days: 7),
+        ExpiryChoice(days: 30),
+        ExpiryChoice(days: 0),
     ]
     /// A new link works for 30 days (owner, 6 Dec 2026; web `DEFAULT_EXPIRY_DAYS`).
     public static let defaultExpiryDays = 30
     /// Most-joins choices (0 = no limit; web `MAX_JOIN_CHOICES`).
     public static let maxJoinChoices = [0, 10, 25, 50, 100]
 
-    public static func maxJoinLabel(_ value: Int) -> String { value == 0 ? "No limit" : "Up to \(value)" }
+    public static func maxJoinLabel(_ value: Int) -> String { value == 0 ? L10n.Groups.noLimit : L10n.Groups.upTo(count: value) }
 
     /// The expiry choice closest to a link's remaining time (30 days for a fresh link; web
     /// GroupInviteLink `expiryChoice`).
@@ -172,20 +181,22 @@ public enum GroupInvites {
     /// "Expires in 6 days", "Expires today", "Expires tomorrow", "Never expires", "Expired"
     /// (web `expiryText`).
     public static func expiryText(_ expiresAt: String?, now: Date = Date()) -> String {
-        guard let expiresAt else { return "Never expires" }
-        guard let date = SharedFormatters.parseISO(expiresAt) else { return "Never expires" }
+        guard let expiresAt else { return L10n.Groups.neverExpires }
+        guard let date = SharedFormatters.parseISO(expiresAt) else { return L10n.Groups.neverExpires }
         let seconds = date.timeIntervalSince(now)
-        if seconds <= 0 { return "Expired" }
+        if seconds <= 0 { return L10n.Groups.expired }
         let days = Int((seconds / 86_400).rounded(.down))
-        if days < 1 { return "Expires today" }
-        return days == 1 ? "Expires tomorrow" : "Expires in \(days) days"
+        if days < 1 { return L10n.Groups.expiresToday }
+        return days == 1 ? L10n.Groups.expiresTomorrow : L10n.Groups.expiresInDays(count: days)
     }
 
     /// "Expires in 6 days · 3 people joined of 10" (web GroupInviteLink `.gl-meta`).
     public static func metaLine(_ link: GroupInviteLink, now: Date = Date()) -> String {
-        let state = link.active ? expiryText(link.expiresAt, now: now) : "This link has stopped working"
-        let joined = link.joins == 1 ? "1 person joined" : "\(link.joins) people joined"
-        return "\(state) · \(joined)" + (link.maxJoins.map { $0 > 0 ? " of \($0)" : "" } ?? "")
+        let state = link.active ? expiryText(link.expiresAt, now: now) : L10n.Groups.linkStopped
+        let joined = (link.maxJoins ?? 0) > 0
+            ? L10n.Groups.joinedCountOf(count: link.joins, max: link.maxJoins ?? 0)
+            : L10n.Groups.joinedCount(count: link.joins)
+        return "\(state) · \(joined)" // i18n-ignore: two messages and a separator
     }
 
     // MARK: Problems
@@ -198,17 +209,17 @@ public enum GroupInvites {
 
     public static func problem(message: String) -> String? {
         func has(_ codes: String...) -> Bool { codes.contains { message.contains($0) } }
-        if has("group_link_expired") { return "This invite link has expired. Ask an admin of the group for a new one." }
+        if has("group_link_expired") { return L10n.Groups.problemExpired }
         if has("group_link_unavailable", "invalid_group_link") || containsWord(message, "gone") {
-            return "This invite link doesn\u{2019}t work anymore. It was reset or turned off by an admin. Ask them for a new one."
+            return L10n.Groups.problemUnavailable
         }
-        if has("group_link_full") { return "This invite link has reached its limit of people who can join. Ask an admin for a new one." }
-        if has("group_full") { return "\(GroupChats.fullText()). Ask an admin to make room." }
-        if has("removed_from_group") { return "An admin removed you from this group, so the link can\u{2019}t add you again." }
+        if has("group_link_full") { return L10n.Groups.problemLinkFull }
+        if has("group_full") { return L10n.Groups.problemGroupFull }
+        if has("removed_from_group") { return L10n.Groups.problemRemoved }
         if has("declined") { return declined }
-        if has("refused") { return "This invite link couldn\u{2019}t be checked. Ask an admin of the group for a new one." }
+        if has("refused") { return L10n.Groups.problemRefused }
         if has("group_join_rate_limited", "group_link_rate_limited", "group_link_busy") {
-            return "Too many people are joining right now. Try again in a few minutes."
+            return L10n.Groups.problemRateLimited
         }
         return nil
     }
@@ -229,48 +240,49 @@ public enum GroupInvites {
     // MARK: Copy (web GroupInviteLink.tsx, GroupJoinPanel.tsx)
 
     public static func lead(_ groupName: String) -> String {
-        "Anyone with this link can ask to join \u{201C}\(groupName)\u{201D}, also without an account. They see messages from when they join."
+        L10n.Groups.linkLead(name: groupName)
     }
     /// "Who can join" (web GroupInviteLink): 1 = approve each person (default), 0 = anyone.
-    public static let approvalChoices: [(Int, String)] = [(1, "Approve each person who joins"), (0, "Anyone with the link can join")]
-    public static let approvalNote = "An admin approves each person who joins."
-    public static let declined = "An admin of the group declined your request to join."
+    public static var approvalChoices: [(Int, String)] { [(1, L10n.Groups.approveEach), (0, L10n.Groups.anyoneCanJoin)] }
+    public static var approvalNote: String { L10n.Groups.approvalNote }
+    public static var declined: String { L10n.Groups.problemDeclined }
     /// The link view of a full group (web `.gl-full`).
     public static func linkFull(_ members: Int) -> String {
-        "\(GroupChats.fullText(members)). The link admits no one until there\u{2019}s room; requests wait."
+        L10n.Groups.fullLinkWaits(count: members, max: GroupChats.memberMax)
     }
     /// The join sheet of a full group (web GroupJoinPanel).
     public static func joinFull(_ preview: GroupInvitePreview) -> String {
-        "Group is full (\(preview.members)/\(preview.capacity)). Ask an admin to make room."
+        L10n.Groups.fullAskAdmin(count: preview.members, max: preview.capacity)
     }
     /// While a join waits (web GroupJoinPanel `waiting`).
     public static func waitingText(_ reason: JoinWaiting, capacity: Int = GroupChats.memberMax) -> String {
         switch reason {
-        case .approval: "Asked to join. Waiting for an admin to accept you\u{2026} You can leave this open."
-        case .room: "Accepted. Group is full (\(capacity)/\(capacity)), so you\u{2019}re added as soon as there\u{2019}s room."
+        case .approval: L10n.Groups.waitingApproval
+        case .room: L10n.Groups.waitingRoom(max: capacity)
         case .device: waiting
         }
     }
     /// A join request card at the top of a group chat (web `GroupChatTop`).
-    public static let requestLine = "wants to join via invite link"
-    public static let requestGuest = " \u{00B7} no account yet"
-    public static func requestFull(_ members: Int) -> String { "\(GroupChats.fullText(members)). They\u{2019}re added when there\u{2019}s room." }
-    public static let off = "The invite link is off. Anyone with a new link can join without an account."
-    public static let resetConfirm = "The current link stops working at once. People who haven\u{2019}t joined yet need the new one."
-    public static let revokeConfirm = "The link stops working at once. You can make a new one later."
-    public static let privacy = "The link\u{2019}s key stays in the link and on members\u{2019} devices, so the server can\u{2019}t read the group\u{2019}s name or let anyone in by itself. A member\u{2019}s device checks each person who joins and adds them. Guests can send text and stickers and join calls; photos, videos, voice messages and files need a free account."
-    public static func shareText(_ groupName: String) -> String { "Join \u{201C}\(groupName)\u{201D} on SocialHub" }
+    /// "<b>Name</b> wants to join via invite link" (a `RichText` message).
+    public static func requestLine(_ name: String) -> String { L10n.Groups.wantsToJoin(name: name) }
+    public static var requestGuest: String { L10n.Groups.noAccountYet }
+    public static func requestFull(_ members: Int) -> String { L10n.Groups.fullAddedLater(count: members, max: GroupChats.memberMax) }
+    public static var off: String { L10n.Groups.linkOff }
+    public static var resetConfirm: String { L10n.Groups.resetConfirm }
+    public static var revokeConfirm: String { L10n.Groups.revokeConfirm }
+    public static var privacy: String { L10n.Groups.linkPrivacy }
+    public static func shareText(_ groupName: String) -> String { L10n.Groups.shareText(name: groupName) }
 
     public static func members(_ count: Int) -> String {
-        (count == 1 ? "1 member" : "\(count) members") + " · end-to-end encrypted"
+        L10n.Groups.membersEncrypted(count: count)
     }
-    public static let joinNote = "You\u{2019}ll see messages from when you join. No account needed."
-    public static let nameHelp = "How the group sees you. End-to-end encrypted; it stays on this device until you create an account."
-    public static let consentError = "Accept the Terms of Use and the Privacy Policy to join."
-    public static let waiting = "Waiting for a member\u{2019}s device to add you\u{2026} This usually takes a few seconds."
-    public static let openFailed = "This invite link couldn\u{2019}t be opened. Check your connection and try again."
-    public static let joinFailed = "You couldn\u{2019}t join. Try again."
-    public static let fixtureOnly = "Group invite links open in the live app."
+    public static var joinNote: String { L10n.Groups.joinNote }
+    public static var nameHelp: String { L10n.Groups.nameHelp }
+    public static var consentError: String { L10n.Groups.consentMissing }
+    public static var waiting: String { L10n.Groups.waitingDevice }
+    public static var openFailed: String { L10n.Groups.openError }
+    public static var joinFailed: String { L10n.Groups.joinError }
+    public static var fixtureOnly: String { L10n.Groups.fixtureOnly }
 
     /// How often the joiner asks whether a member's device added it (web `JOIN_POLL_MS`).
     public static let pollInterval: Duration = .milliseconds(1500)
@@ -284,7 +296,7 @@ public enum GroupInvites {
 
 public extension DemoState {
     /// The group a link from elsewhere opens in the demo (it has no server to ask).
-    static let sampleInviteGroup = "Climbing crew"
+    static let sampleInviteGroup = "Climbing crew" // i18n-ignore: demo content
 
     private func linkGroupIndex(_ id: String, admin: Bool) throws -> Int {
         guard let index = conversations.firstIndex(where: { $0.id == id }), conversations[index].group != nil else {
@@ -425,7 +437,7 @@ public extension DemoState {
         conversations[index].group?.joinRequests?.removeAll { $0.id == request }
     }
 
-    private static func sampleId(_ invite: GroupInvite) -> String { "group-link-\(invite.token.prefix(12))" }
+    private static func sampleId(_ invite: GroupInvite) -> String { "group-link-\(invite.token.prefix(12))" } // i18n-ignore: id
     private var sampleMembers: [String] { Array(people.filter { !DemoFiller.isDemoFiller($0) }.prefix(4).map(\.id)) }
 
     func inspectGroupLink(_ invite: GroupInvite, now: Date = Date()) throws -> GroupInvitePreview {

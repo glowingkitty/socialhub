@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Modal from "#lib/Modal";
 import { mediaClock } from "#lib/chat-media";
+import { t, useLanguage, type MessageKey } from "#lib/i18n";
 import "./ChatCamera.css";
 
 /**
@@ -34,12 +35,12 @@ export async function cameraAvailability(): Promise<CameraAvailability> {
 }
 
 type Problem = "denied" | "missing" | "busy" | "failed";
-const problemText: Record<Problem, string> = {
-  denied: "Camera access was denied. Allow it in your browser settings to take photos and videos here.",
-  missing: "No camera was found on this device.",
-  busy: "The camera is in use by another app. Close it and try again.",
-  failed: "The camera couldn’t start. Try again.",
-};
+const problemText = {
+  denied: "chats.camDenied",
+  missing: "chats.camMissing",
+  busy: "chats.camBusy",
+  failed: "chats.camFailed",
+} as const satisfies Record<Problem, MessageKey>;
 function problemOf(error: unknown): Problem {
   const name = (error as { name?: string })?.name;
   if (name === "NotAllowedError" || name === "SecurityError") return "denied";
@@ -70,6 +71,7 @@ export default function ChatCamera({ onClose, onCapture }: Props) {
   const chunks = useRef<Blob[]>([]);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
+  useLanguage();
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [cameras, setCameras] = useState(1);
   const [mode, setMode] = useState<"photo" | "video">("photo");
@@ -221,44 +223,44 @@ export default function ChatCamera({ onClose, onCapture }: Props) {
 
   const mirrored = facing === "user";
   return (
-    <Modal aria-label="Camera" className="chat-camera" onClose={() => { if (!recording) onClose(); }}>
+    <Modal aria-label={t("chats.a11yCamera")} className="chat-camera" onClose={() => { if (!recording) onClose(); }}>
       <div className="chat-camera-stage">
         {problem ? (
           <div className="chat-camera-problem" role="alert">
-            <p>{problemText[problem]}</p>
-            {problem !== "denied" && problem !== "missing" ? <button type="button" onClick={() => void open(facing)}>Try again</button> : null}
+            <p>{t(problemText[problem])}</p>
+            {problem !== "denied" && problem !== "missing" ? <button type="button" onClick={() => void open(facing)}>{t("chats.tryAgain")}</button> : null}
           </div>
         ) : (
           <video ref={video} autoPlay playsInline muted data-mirrored={mirrored || undefined}
-            onLoadedData={() => setReady(true)} aria-label="Camera preview" />
+            onLoadedData={() => setReady(true)} aria-label={t("chats.a11yCameraPreview")} />
         )}
-        {recording ? <span className="chat-camera-time" role="timer" aria-label="Recording time">
+        {recording ? <span className="chat-camera-time" role="timer" aria-label={t("chats.a11yRecordingTime")}>
           <i aria-hidden="true" />{mediaClock(elapsed)}
         </span> : null}
-        {silent && recording ? <span className="chat-camera-note" role="status">Microphone is off: this video has no sound.</span> : null}
+        {silent && recording ? <span className="chat-camera-note" role="status">{t("chats.camNoSound")}</span> : null}
       </div>
       <header>
-        <button type="button" aria-label="Close camera" disabled={recording} onClick={onClose}>×</button>
-        {torch !== "none" ? <button type="button" aria-label="Flash" aria-pressed={torch === "on"} onClick={() => void flash()}>
+        <button type="button" aria-label={t("chats.a11yCloseCamera")} disabled={recording} onClick={onClose}>×</button>
+        {torch !== "none" ? <button type="button" aria-label={t("chats.a11yFlash")} aria-pressed={torch === "on"} onClick={() => void flash()}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill={torch === "on" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" /></svg>
         </button> : null}
       </header>
       <footer>
-        <div className="chat-camera-modes" role="group" aria-label="Camera mode">
-          <button type="button" aria-pressed={mode === "photo"} disabled={recording} onClick={() => setMode("photo")}>Photo</button>
-          <button type="button" aria-pressed={mode === "video"} disabled={recording} onClick={() => setMode("video")}>Video</button>
+        <div className="chat-camera-modes" role="group" aria-label={t("chats.a11yCameraMode")}>
+          <button type="button" aria-pressed={mode === "photo"} disabled={recording} onClick={() => setMode("photo")}>{t("chats.camPhoto")}</button>
+          <button type="button" aria-pressed={mode === "video"} disabled={recording} onClick={() => setMode("video")}>{t("chats.camVideo")}</button>
         </div>
         <div className="chat-camera-bar">
           <span className="chat-camera-side" />
           <button type="button" className="chat-camera-shutter" data-recording={recording || undefined} data-mode={mode}
-            aria-label={recording ? "Stop recording" : mode === "video" ? "Start recording" : "Take a photo"}
+            aria-label={recording ? t("chats.a11yStopRecording") : mode === "video" ? t("chats.a11yStartRecording") : t("chats.a11yTakePhoto")}
             disabled={!ready || !!problem}
             onPointerDown={press} onPointerUp={release} onPointerCancel={release} onPointerLeave={release}
             onContextMenu={(event) => event.preventDefault()}
             // Keyboard and screen readers click without a pointer press.
             onClick={(event) => { if (event.detail === 0 && ready && !problem) tap(); }}><span /></button>
           <span className="chat-camera-side">
-            {cameras > 1 ? <button type="button" aria-label="Switch camera" disabled={recording}
+            {cameras > 1 ? <button type="button" aria-label={t("chats.a11ySwitchCamera")} disabled={recording}
               onClick={() => setFacing((side) => (side === "user" ? "environment" : "user"))}>
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H9M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H15M4 4l3 3M20 20l-3-3M8 12a4 4 0 0 1 8 0 4 4 0 0 1-8 0Z" />

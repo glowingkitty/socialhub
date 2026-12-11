@@ -24,6 +24,8 @@ import { transcribeHere, useRoughState, useVoiceTranscript } from "#lib/voice-tr
 import { MODEL_MB } from "#lib/whistle/model";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
+import { t, useLanguage } from "#lib/i18n";
+import { formatNumber } from "#lib/i18n/format";
 import "./ChatFiles.css";
 
 interface Props {
@@ -127,11 +129,11 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
     if (event.key === "End") { event.preventDefault(); seek(duration); }
   }
   if (source?.state === "expired")
-    return <p className="cf-expired" data-component="ChatFiles">This voice message has expired.</p>;
+    return <p className="cf-expired" data-component="ChatFiles">{t("chats.voiceExpired")}</p>;
   if (source?.state === "requested")
-    return <p className="cf-expired" role="status" data-component="ChatFiles">Voice message · Requested · waiting for your other device</p>;
+    return <p className="cf-expired" role="status" data-component="ChatFiles">{t("chats.voiceRequested")}</p>;
   if (source?.state === "unavailable")
-    return <p className="cf-expired" role="status" data-component="ChatFiles">Voice message not available on this device · Open on your phone</p>;
+    return <p className="cf-expired" role="status" data-component="ChatFiles">{t("chats.voiceNotHere")}</p>;
   const row = (layer: "base" | "played") => (
     <div className="cf-bars" data-layer={layer} aria-hidden={layer === "played" || undefined} data-component="ChatFiles">
       {bars.map((bar, i) => <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} data-component="ChatFiles" />)}
@@ -139,7 +141,7 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   );
   return (
     <div ref={root} className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
-      <button type="button" className="cf-play" aria-label={tap ? `Download voice message${item.size ? `, ${formatBytes(item.size)}` : ""}` : playing ? "Pause voice message" : "Play voice message"}
+      <button type="button" className="cf-play" aria-label={tap ? (item.size ? t("chats.a11yDownloadVoiceSize", { size: formatBytes(item.size) }) : t("chats.a11yDownloadVoice")) : playing ? t("chats.a11yPauseVoice") : t("chats.a11yPlayVoice")}
         onClick={toggle} data-tap={tap || undefined} data-component="ChatFiles">
         {wanted && source?.state === "loading" ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : tap ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -148,16 +150,16 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
       </button>
       {/* Tap or drag to seek. The bright copy of the bars is clipped at the position, so the
           played part grows smoothly, also within a bar. */}
-      <div ref={wave} className="cf-wave" role="slider" tabIndex={0} aria-label="Voice message position" aria-valuemin={0} aria-valuemax={Math.round(duration)}
-        aria-valuenow={Math.round(time)} aria-valuetext={`${mediaClock(time)} of ${mediaClock(duration)}`}
+      <div ref={wave} className="cf-wave" role="slider" tabIndex={0} aria-label={t("chats.a11yVoicePosition")} aria-valuemin={0} aria-valuemax={Math.round(duration)}
+        aria-valuenow={Math.round(time)} aria-valuetext={t("chats.voicePositionValue", { time: mediaClock(time), duration: mediaClock(duration) })}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); scrub(event); }} onPointerMove={scrub} onKeyDown={keys}
         style={{ ["--played" as string]: `${share * 100}%` }} data-component="ChatFiles">
         {row("base")}
         {row("played")}
       </div>
       <span className="cf-time" data-component="ChatFiles">{mediaClock(playing || time ? time : duration)}</span>
-      <button type="button" className="cf-speed" aria-label={`Playback speed ${speed}×`} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} data-component="ChatFiles">
-        {speed}×
+      <button type="button" className="cf-speed" aria-label={t("chats.a11yPlaybackSpeed", { speed: formatNumber(speed) })} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} data-component="ChatFiles">
+        {formatNumber(speed)}×
       </button>
       {source?.url ? (
         <audio ref={audio} src={source.url} preload="auto"
@@ -190,24 +192,24 @@ function TranscribeHere({ chat, message, index }: { chat: Conversation; message:
     return (
       <div className="cf-rough-busy" role="status" data-component="ChatFiles">
         {state.phase === "loading" && !cached
-          ? <><progress max={1} value={share} aria-label="Getting the transcriber" data-component="ChatFiles" /> Getting the transcriber… {Math.round(share * 100)} %</>
-          : <><span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" /> Transcribing in this browser…</>}
+          ? <><progress max={1} value={share} aria-label={t("chats.a11yGettingTranscriber")} data-component="ChatFiles" /> {t("chats.gettingTranscriber", { percent: Math.round(share * 100) })}</>
+          : <><span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" /> {t("chats.transcribingHere")}</>}
       </div>
     );
   }
   // This build has no transcriber (WASM or model missing): as before, the app transcribes.
   if (state?.phase === "failed" && /^transcriber_(unavailable|model_unavailable)$/.test(state.error)) {
-    return <small className="cf-transcribe-note" data-component="ChatFiles">Open the app to transcribe</small>;
+    return <small className="cf-transcribe-note" data-component="ChatFiles">{t("chats.openAppToTranscribe")}</small>;
   }
   if (state?.phase === "failed" && state.error === "transcriber_empty") {
-    return <small className="cf-transcribe-note" data-component="ChatFiles">No speech found</small>;
+    return <small className="cf-transcribe-note" data-component="ChatFiles">{t("chats.noSpeech")}</small>;
   }
   return (
     <div className="cf-transcribe-here" data-component="ChatFiles">
       <button type="button" onClick={() => void transcribeHere(chat, message, index)} data-component="ChatFiles">
-        {state?.phase === "failed" ? "Couldn't transcribe. Try again" : "Transcribe here"}
+        {state?.phase === "failed" ? t("chats.transcribeRetry") : t("chats.transcribeHere")}
       </button>
-      <small data-component="ChatFiles">Rough, made in this browser{cached ? "" : ` · ${MODEL_MB} MB once`}. The app's is better.</small>
+      <small data-component="ChatFiles">{cached ? t("chats.roughNote") : t("chats.roughNoteDownload", { size: formatNumber(MODEL_MB) })}</small>
     </div>
   );
 }
@@ -229,11 +231,11 @@ function Transcript({ text, lang, rough }: { text: string; lang?: string; rough?
   }, [text, open]);
   return (
     <div className="cf-transcript" data-open={open || undefined} data-component="ChatFiles">
-      <p ref={body} lang={lang} aria-label="Transcript" data-component="ChatFiles">{text.trim()}</p>
+      <p ref={body} lang={lang} aria-label={t("chats.a11yTranscript")} data-component="ChatFiles">{text.trim()}</p>
       {long || open ? (
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-component="ChatFiles">{open ? "Show less" : "Show more"}</button>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-component="ChatFiles">{open ? t("common.showLess") : t("common.showMore")}</button>
       ) : null}
-      {rough ? <small className="cf-rough" title="Made by a smaller model in a browser; the app replaces it with its own" data-component="ChatFiles">Rough transcript</small> : null}
+      {rough ? <small className="cf-rough" title={t("chats.roughTranscriptHint")} data-component="ChatFiles">{t("chats.roughTranscript")}</small> : null}
     </div>
   );
 }
@@ -250,13 +252,14 @@ function FileIcon({ name, mime }: { name: string; mime?: string }) {
 }
 
 export function RiskyFileDialog({ name, onCancel, onConfirm }: { name: string; onCancel: () => void; onConfirm: () => void }) {
+  useLanguage();
   return (
     <Modal aria-labelledby="risky-title" className="cf-risky" onClose={onCancel} role="alertdialog" data-component="ChatFiles">
-      <h2 id="risky-title" data-component="ChatFiles">Open this file?</h2>
+      <h2 id="risky-title" data-component="ChatFiles">{t("chats.riskyTitle")}</h2>
       <p data-component="ChatFiles">{riskyWarning(name)}</p>
       <div className="cf-risky-actions" data-component="ChatFiles">
-        <button type="button" onClick={onCancel} autoFocus data-component="ChatFiles">Cancel</button>
-        <button type="button" className="danger" onClick={onConfirm} data-component="ChatFiles">Download anyway</button>
+        <button type="button" onClick={onCancel} autoFocus data-component="ChatFiles">{t("common.cancel")}</button>
+        <button type="button" className="danger" onClick={onConfirm} data-component="ChatFiles">{t("chats.downloadAnyway")}</button>
       </div>
     </Modal>
   );
@@ -282,8 +285,8 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
       setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (error) {
       notify(/^410\b|expired/.test((error as Error).message)
-        ? /requested/.test((error as Error).message) ? `Requested “${name}” from your other device. Try again once it’s there.` : `“${name}” isn’t on the server any more. Open it on your phone.`
-        : `“${name}” couldn’t be downloaded. Try again.`);
+        ? /requested/.test((error as Error).message) ? t("chats.fileRequested", { file: name }) : t("chats.fileGone", { file: name })
+        : t("chats.fileDownloadError", { file: name }));
     } finally {
       setBusy(false);
     }
@@ -297,16 +300,16 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
             {thumb ? <img className="cf-document-thumb" src={thumb} alt="" /> : <FileIcon name={name} mime={item.mime} />}
             <span className="cf-file-text" data-component="ChatFiles">
               <strong data-component="ChatFiles">{name}</strong>
-              <small data-component="ChatFiles">{[item.size ? formatBytes(item.size) : null, item.pages ? `${item.pages} ${item.pages === 1 ? "page" : "pages"}` : null, riskyFile(name) ? "Check before opening" : null].filter(Boolean).join(" · ")}</small>
+              <small data-component="ChatFiles">{[item.size ? formatBytes(item.size) : null, item.pages ? t("chats.pageCount", { count: item.pages }) : null, riskyFile(name) ? t("chats.checkBeforeOpening") : null].filter(Boolean).join(" · ")}</small>
             </span>
           </>
         );
         return viewable ? (
           <button type="button" className="cf-file-main" onClick={onOpen}
-            aria-label={`Open ${name}, ${item.size ? formatBytes(item.size) : "file"}`} data-component="ChatFiles">{body}</button>
+            aria-label={t("chats.a11yOpenFile", { file: name, size: item.size ? formatBytes(item.size) : t("chats.fileWord") })} data-component="ChatFiles">{body}</button>
         ) : <span className="cf-file-main" data-component="ChatFiles">{body}</span>;
       })()}
-      <button type="button" className="cf-download" aria-label={`Download ${name}`} onClick={download} disabled={busy} data-component="ChatFiles">
+      <button type="button" className="cf-download" aria-label={t("chats.a11yDownloadFile", { file: name })} onClick={download} disabled={busy} data-component="ChatFiles">
         {busy ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </button>
@@ -317,6 +320,7 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
 
 export default function ChatFiles({ chat, message, onOpen, onRetry }: Props) {
   useStore();
+  useLanguage();
   const entries = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => item.kind === "audio" || item.kind === "file");
   if (!entries.length) return null;
   const upload = message.upload;
@@ -330,21 +334,21 @@ export default function ChatFiles({ chat, message, onOpen, onRetry }: Props) {
         <div className="cf-upload" role="status" data-phase={upload.phase} data-component="ChatFiles">
           {upload.phase === "failed" ? (
             <>
-              <button type="button" onClick={onRetry} data-component="ChatFiles">Not sent · Retry</button>
+              <button type="button" onClick={onRetry} data-component="ChatFiles">{t("chats.notSentRetry")}</button>
               {/* Why it failed, so a failure can be told apart (Apple: ChatFilesUploadRow). */}
               {upload.error ? (
                 <small className="cf-upload-error" data-component="ChatFiles">
-                  {friendlyError(upload.error, "The message couldn’t be sent.")} ({errorCode(upload.error)})
+                  {friendlyError(upload.error, t("chats.sendFailed"))} ({errorCode(upload.error)})
                 </small>
               ) : null}
             </>
           ) : (
             <span data-component="ChatFiles">
-              {upload.phase === "preparing" ? "Preparing…" : upload.phase === "sending" ? "Sending…"
-                : `Uploading ${upload.total ? Math.round((100 * upload.done) / upload.total) : 0}%`}
+              {upload.phase === "preparing" ? t("chats.preparing") : upload.phase === "sending" ? t("chats.sending")
+                : t("chats.uploading", { percent: upload.total ? Math.round((100 * upload.done) / upload.total) : 0 })}
             </span>
           )}
-          {upload.phase === "uploading" ? <progress max={upload.total || 1} value={upload.done} aria-label="Upload progress" data-component="ChatFiles" /> : null}
+          {upload.phase === "uploading" ? <progress max={upload.total || 1} value={upload.done} aria-label={t("chats.a11yUploadProgress")} data-component="ChatFiles" /> : null}
         </div>
       ) : null}
     </div>

@@ -17,6 +17,7 @@ import { chatMediaUrl, isVisual, mediaClock, retryChatMedia } from "#lib/chat-me
 import { formatBytes } from "#lib/chat-files";
 import { allowMedia, availabilityLine, daysLeft, showsAvailability } from "#lib/media-sync";
 import type { Conversation, Message } from "#lib/types";
+import { t, tRich, useLanguage } from "#lib/i18n";
 import "./ChatMediaGrid.css";
 
 interface Props {
@@ -55,31 +56,40 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
     return () => { observer.disconnect(); window.removeEventListener("resize", update); };
   }, [thumb.url, item.width, item.height]);
   const [loaded, setLoaded] = useState(false);
-  const label = `${item.kind === "video" ? `Video${item.duration ? ` (${mediaClock(item.duration)})` : ""}` : "Photo"} ${position + 1} of ${total}`;
+  const at = { position: position + 1, total };
+  const label = item.kind === "video"
+    ? (item.duration ? t("chats.tileVideoDuration", { ...at, duration: mediaClock(item.duration) }) : t("chats.tileVideo", at))
+    : t("chats.tilePhoto", at);
+  const openLabel = item.kind === "video"
+    ? (item.duration ? t("chats.tileOpenVideoDuration", { ...at, duration: mediaClock(item.duration) }) : t("chats.tileOpenVideo", at))
+    : t("chats.tileOpenPhoto", at);
   if (thumb.state === "expired") {
     return (
-      <div className="cm-tile expired" role="img" aria-label={`${label}, expired`} data-component="ChatMediaGrid">
-        <span data-component="ChatMediaGrid">Media expired</span>
+      <div className="cm-tile expired" role="img" aria-label={t("chats.tileExpired", { label })} data-component="ChatMediaGrid">
+        <span data-component="ChatMediaGrid">{t("chats.mediaExpired")}</span>
       </div>
     );
   }
   if (thumb.state === "tap" || thumb.state === "requested" || thumb.state === "unavailable") {
     // Only the blurred preview from the message: nothing was fetched.
-    const what = item.kind === "video" ? "video" : "photo";
+    const video = item.kind === "video";
+    const tapLabel = item.size
+      ? t(video ? "chats.tapDownloadVideoSize" : "chats.tapDownloadPhotoSize", { ...at, size: formatBytes(item.size) })
+      : t(video ? "chats.tapDownloadVideo" : "chats.tapDownloadPhoto", at);
     return (
       <div className="cm-tile waiting" data-state={thumb.state} style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined}
         role="group" aria-label={label} data-component="ChatMediaGrid">
         {thumb.state === "tap" ? (
           <button type="button" className="cm-download" onClick={() => allowMedia(chat, message, index)}
-            aria-label={`Tap to download ${what} ${position + 1} of ${total}${item.size ? `, ${formatBytes(item.size)}` : ""}`} data-component="ChatMediaGrid">
+            aria-label={tapLabel} data-component="ChatMediaGrid">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <span data-component="ChatMediaGrid">Tap to download</span>
+            <span data-component="ChatMediaGrid">{t("chats.tapToDownload")}</span>
             {item.size ? <small data-component="ChatMediaGrid">{formatBytes(item.size)}</small> : null}
           </button>
         ) : (
           <span className="cm-gone" role="status" data-component="ChatMediaGrid">
-            {thumb.state === "requested" ? <>Requested · waiting for your other device</>
-              : <><strong data-component="ChatMediaGrid">Not available on this device</strong> Open on your phone</>}
+            {thumb.state === "requested" ? t("chats.mediaRequestedWaiting")
+              : tRich("chats.notAvailableOpenPhone", { b: (chunks) => <strong data-component="ChatMediaGrid">{chunks}</strong> })}
           </span>
         )}
         {item.kind === "video" && item.duration ? <span className="cm-duration" aria-hidden="true" data-component="ChatMediaGrid">{mediaClock(item.duration)}</span> : null}
@@ -88,12 +98,12 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
   }
   return (
     // The same thumbnail as posts: tap opens the viewer, a pinch opens it with the zoom carrying on.
-    <MediaThumbnail className="cm-tile" aria-label={`Open ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onOpen={onOpen}
+    <MediaThumbnail className="cm-tile" aria-label={openLabel} onOpen={onOpen}
       style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state}
       data-source={thumb.source} data-component="ChatMediaGrid">
       {sharp ? <img ref={image} src={sharp} alt="" draggable={false} onLoad={() => setLoaded(true)} data-component="ChatMediaGrid" /> : null}
       {thumb.state === "failed" ? (
-        <span className="cm-failed" data-component="ChatMediaGrid">Couldn’t load</span>
+        <span className="cm-failed" data-component="ChatMediaGrid">{t("chats.couldntLoad")}</span>
       ) : null}
       {item.kind === "video" ? (
         <>
@@ -110,6 +120,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
 
 export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native }: Props) {
   useStore();
+  useLanguage();
   // Photos and videos only (voice messages and files: ChatFiles), with their index in the message.
   const visual = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => isVisual(item));
   const media = visual.map(({ item }) => item);
@@ -133,22 +144,22 @@ export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native }
         {upload ? (
           <div className="cm-upload" role="status" data-phase={upload.phase} data-component="ChatMediaGrid">
             {upload.phase === "failed" ? (
-              <button type="button" onClick={onRetry} data-component="ChatMediaGrid">Not sent · Retry</button>
+              <button type="button" onClick={onRetry} data-component="ChatMediaGrid">{t("chats.notSentRetry")}</button>
             ) : (
               <span data-component="ChatMediaGrid">
-                {upload.phase === "preparing" ? "Preparing…" : upload.phase === "sending" ? "Sending…"
-                  : `Uploading ${upload.total ? Math.round((100 * upload.done) / upload.total) : 0}%`}
+                {upload.phase === "preparing" ? t("chats.preparing") : upload.phase === "sending" ? t("chats.sending")
+                  : t("chats.uploading", { percent: upload.total ? Math.round((100 * upload.done) / upload.total) : 0 })}
               </span>
             )}
             {upload.phase === "uploading" ? (
-              <progress max={upload.total || 1} value={upload.done} aria-label="Upload progress" data-component="ChatMediaGrid" />
+              <progress max={upload.total || 1} value={upload.done} aria-label={t("chats.a11yUploadProgress")} data-component="ChatMediaGrid" />
             ) : null}
           </div>
         ) : null}
       </div>
       {expired ? null : failed ? (
         <button type="button" className="cm-retry" onClick={() => visual.forEach(({ index }) => retryChatMedia(chat, message, index))} data-component="ChatMediaGrid">
-          Couldn’t load · Try again
+          {t("chats.couldntLoadRetry")}
         </button>
       ) : null}
       {!expired && !gone && showsAvailability(message, native) ? (

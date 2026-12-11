@@ -1,5 +1,6 @@
 import type { MentionCandidate } from "#lib/chat-mentions";
 import MentionIcon from "./MentionIcon";
+import { t } from "#lib/i18n";
 import "./MentionPicker.css";
 
 interface Props {
@@ -19,15 +20,15 @@ interface Props {
  */
 export default function MentionPicker({ id, query, spaces, events, active, onPick, onHover }: Props) {
   const sections = [
-    { title: "Spaces", kind: "space" as const, items: spaces, offset: 0 },
-    { title: "Events", kind: "event" as const, items: events, offset: spaces.length },
+    { title: t("common.spaces"), kind: "space" as const, items: spaces, offset: 0 },
+    { title: t("common.events"), kind: "event" as const, items: events, offset: spaces.length },
   ];
   const empty = !spaces.length && !events.length;
   return (
-    <div className="mention-picker" id={id} role="listbox" aria-label="Mention a space or event" data-component="MentionPicker">
+    <div className="mention-picker" id={id} role="listbox" aria-label={t("chats.a11yMentionPicker")} data-component="MentionPicker">
       {empty ? (
         <p className="mention-empty" role="status" data-component="MentionPicker">
-          {query.trim() ? `No spaces or events match “${query.trim()}”` : "No spaces or events yet"}
+          {query.trim() ? t("chats.mentionNoMatch", { query: query.trim() }) : t("chats.mentionNone")}
         </p>
       ) : sections.map((section) => section.items.length ? (
         <div className="mention-section" role="group" aria-label={section.title} key={section.kind} data-component="MentionPicker">

@@ -113,12 +113,12 @@ public enum RequestChats {
 extension MessageRequestCopy {
     /// Above the composer of an unsent request chat (web RequestComposer).
     public static func requestHint(_ name: String) -> String {
-        "\(ProfileInfo.firstName(name)) hasn’t met you yet: your first message goes as a request (text only, up to \(MessageRequestText.maxChars) characters)."
+        L10n.Chats.requestHint(name: ProfileInfo.firstName(name), max: MessageRequestText.maxChars)
     }
     /// The chat header's line while the request waits.
-    public static func requestStatus(_ name: String) -> String { "Request sent · waiting for \(ProfileInfo.firstName(name))" }
+    public static func requestStatus(_ name: String) -> String { L10n.Chats.requestPending(name: ProfileInfo.firstName(name)) }
     /// In place of the composer while the request waits.
-    public static func requestWaiting(_ name: String) -> String { "\(requestStatus(name)). You can write more once they accept." }
+    public static func requestWaiting(_ name: String) -> String { L10n.Chats.requestWaiting(name: ProfileInfo.firstName(name)) }
     /// The locked attach button of a request chat.
-    public static let textOnly = "Message requests are text only"
+    public static var textOnly: String { L10n.Chats.requestTextOnly }
 }

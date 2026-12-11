@@ -12,5 +12,7 @@
   "expiry30d": "Invite link expiry choice",
   "expiryNever": "Invite link expiry choice",
   "expired": "Invite link state",
-  "expiresInDays": "Only used for 2 days or more"
+  "expiresInDays": "Only used for 2 days or more",
+  "namePlaceholder": "Example group name",
+  "noAccountYet": "Appended after the join request line; starts with a space and a dot"
 }

@@ -15,6 +15,7 @@ import { isGroup } from "./group-chats";
 import { privateRecordFor } from "./private-messengers";
 import { relationOf } from "./circle-order";
 import type { Conversation } from "./types";
+import { t } from "./i18n";
 
 /** The venue's name, else its city; trimmed, nothing when neither is saved. */
 export function metLabel(place: { name?: string; city?: string } | null | undefined): string | null {
@@ -41,5 +42,5 @@ export function chatMeetingLine(chat: Conversation): string | null {
   if (!label) return null;
   const date = place?.date;
   const when = date && date.length > 10 ? meetingDetail(date) : "";
-  return `You met at ${label}${when ? ` · ${when}` : ""}`;
+  return when ? t("chats.youMetAtWhen", { place: label, when }) : t("chats.youMetAt", { place: label });
 }
