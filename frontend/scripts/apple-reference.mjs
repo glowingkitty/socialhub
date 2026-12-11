@@ -144,6 +144,12 @@ export const STATES = [
   ...["connectedAi", "backgroundAi", "bothAi"].map((variant) => ({
     id: `profile-header-ai-${variant}`, path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".portrait-wrap", ".portrait-wrap .portrait-ai", ".profile-header > .header-ai", ".profile-header h1"] })),
+  // A private picture and background still on their way to this device (Marco, 7 Dec 2026;
+  // docs/specs/profile-images.md "Own devices"): the loading fill, never the public ones. Apple:
+  // `-SHProfileHeaderPreview <variant>`, ProfileImagesUITests, same names.
+  ...["ownPrivateLoading", "connectedPrivateLoading"].map((variant) => ({
+    id: `profile-header-${variant}`, path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".portrait-wrap", ".portrait[data-loading]", ".header-bg[data-loading]", ".profile-header h1"] })),
   ...["aiPicture", "aiBoth", "aiBothReveal"].map((variant) => ({
     id: `profile-card-ai-${variant}`, path: "/dev/preview/ProfileCard", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".profile-card", ".profile-card .portrait", ".profile-card .portrait-ai", ".profile-card > .background-ai", ".profile-card .identity strong"] })),
