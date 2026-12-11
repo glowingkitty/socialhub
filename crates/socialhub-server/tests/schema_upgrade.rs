@@ -63,25 +63,49 @@ async fn exercise_upgrade(state: &AppState) -> Result<()> {
         .bind(&account).bind(&bundle).execute(&state.pool).await?;
     sqlx::query("INSERT INTO encrypted_records(owner_id,id,purpose,revision,envelope,updated_at)VALUES($1,$2,'contact',5,$3,now())").bind(&account).bind(&record).bind(&envelope).execute(&state.pool).await?;
     sqlx::query("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash,created_at)VALUES($1,$2,NULL,$1,NULL,'public','{}','retained-signature','retained-notice','{\"text\":\"retained body\"}',NULL,'published','retained-request-hash',now())").bind(&post).bind(&account).execute(&state.pool).await?;
-    let before: Value = sqlx::query_scalar("SELECT json_build_object('account',(to_jsonb(a)-'device_origin'-'last_seen_at'-'synthetic'-'discovery_listed'-'message_requests_open'-'pq_identity'-'password_verifier'-'second_factor'-'expires_at'-'language'),'record',(to_jsonb(r)-'seq'-'deleted'-'write_id'-'object_refs'),'post',(to_jsonb(p)-'moderation'-'deleted_at'-'labels'-'kind'-'revision'-'updated_at'-'previous'-'edited_at'-'paid_partnership'-'profile_pinned_at'-'engagement_edit_locked')) FROM accounts a JOIN encrypted_records r ON r.owner_id=a.id JOIN posts p ON p.author_id=a.id WHERE a.id=$1").bind(&account).fetch_one(&state.pool).await?;
+    let snapshot = "SELECT json_build_object('account', to_jsonb(a), 'record', to_jsonb(r), 'post', to_jsonb(p))
+                    FROM accounts a JOIN encrypted_records r ON r.owner_id = a.id
+                    JOIN posts p ON p.author_id = a.id WHERE a.id = $1";
+    let before: Value = sqlx::query_scalar(snapshot)
+        .bind(&account)
+        .fetch_one(&state.pool)
+        .await?;
     let identity: i64 = sqlx::query_scalar("SELECT sequence FROM posts WHERE id=$1")
         .bind(&post)
         .fetch_one(&state.pool)
         .await?;
     state.migrate().await?;
-    let after: Value = sqlx::query_scalar("SELECT json_build_object('account',(to_jsonb(a)-'device_origin'-'last_seen_at'-'synthetic'-'discovery_listed'-'message_requests_open'-'pq_identity'-'password_verifier'-'second_factor'-'expires_at'-'language'),'record',(to_jsonb(r)-'seq'-'deleted'-'write_id'-'object_refs'),'post',(to_jsonb(p)-'moderation'-'deleted_at'-'labels'-'kind'-'revision'-'updated_at'-'previous'-'edited_at'-'paid_partnership'-'profile_pinned_at'-'engagement_edit_locked')) FROM accounts a JOIN encrypted_records r ON r.owner_id=a.id JOIN posts p ON p.author_id=a.id WHERE a.id=$1").bind(&account).fetch_one(&state.pool).await?;
-    ensure!(
-        before == after,
-        "SQLx adoption changed retained account, encrypted record or post"
-    );
-    // Columns added after Alembic 0001 start empty for retained rows: English (0103), not pinned
-    // (0067) and, for a post below the engagement thresholds, still editable (0073).
-    let added = sqlx::query("SELECT a.language, p.profile_pinned_at IS NULL AS unpinned, p.engagement_edit_locked FROM accounts a JOIN posts p ON p.author_id=a.id WHERE a.id=$1")
+    let after: Value = sqlx::query_scalar(snapshot)
         .bind(&account)
         .fetch_one(&state.pool)
         .await?;
+    // Compare every field in the original dump, including nulls. New columns can be
+    // added without updating this legacy-row comparison.
+    for table in ["account", "record", "post"] {
+        let fields = before[table]
+            .as_object()
+            .expect("legacy row is a JSON object");
+        for (column, value) in fields {
+            ensure!(
+                after[table].get(column) == Some(value),
+                "SQLx adoption changed retained {table}.{column}"
+            );
+        }
+    }
+    // Retained rows keep English, opt out of discovery and have no scheduled time or pin.
+    // A post below the engagement thresholds is still editable.
+    let added = sqlx::query(
+        "SELECT a.language, a.contact_discovery, p.scheduled_at IS NULL AS unscheduled,
+                                   p.profile_pinned_at IS NULL AS unpinned, p.engagement_edit_locked
+                            FROM accounts a JOIN posts p ON p.author_id = a.id WHERE a.id = $1",
+    )
+    .bind(&account)
+    .fetch_one(&state.pool)
+    .await?;
     ensure!(
         added.get::<Option<String>, _>("language").is_none()
+            && !added.get::<bool, _>("contact_discovery")
+            && added.get::<bool, _>("unscheduled")
             && added.get::<bool, _>("unpinned")
             && !added.get::<bool, _>("engagement_edit_locked"),
         "SQLx adoption gave retained rows non-default values in later columns"
