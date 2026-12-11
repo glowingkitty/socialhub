@@ -205,6 +205,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- December 11 user testing: `PeopleTests.testMapCameraSpanStaysWithinWorldBounds`,
+  `PeopleUITests.testMapToggleShowsPeopleMap`,
+  `LandscapeUITests.testWideTabSwitchKeepsOpenChat`,
+  `PostComposerUITests.testScrollingPastThePostInputDismissesTheKeyboardAndKeepsDraft`,
+  `AccountProtectionTests.testPasswordLoginWithEmailCodeSignsInWhenChatRefreshFails`, and
+  `OfflineCacheTests.testTheFeedRestoresSmallAuthorThumbnailsOnlyForItsAccount`.
+  The kit and its tests compile. The build Mac was unreachable for Simulator checks.
+  The web references show the same chat alongside Posts and the feed after scrolling past the
+  input. Allowed differences are MapKit tiles, the native keyboard, and device-local cache storage.
+
 - Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
   and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
   The simulator tests measure app memory and scroll deceleration and capture the matching
@@ -3377,6 +3387,11 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- December 11 user testing: compare the new Simulator captures with the web references
+  `landscape-chat-pane-across-tabs`, `post-composer-scrolled`, and `people-map` when the Mac
+  is reachable. The original iOS map exception and new-user login failure still need a native
+  reproduction. The SocialHub voice-call report and its reproduction remain outstanding.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.
