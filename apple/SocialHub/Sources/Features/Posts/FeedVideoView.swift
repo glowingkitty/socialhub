@@ -9,37 +9,60 @@ private final class FeedPlayback {
     static weak var current: FeedPlayback?
     let layer = AVPlayerLayer()
     private var player: AVQueuePlayer?
+    private var loadedURL: URL?
     private var loop: AVPlayerLooper?
     private var observation: NSKeyValueObservation?
+    private var preparation: NSKeyValueObservation?
     private(set) var ready = false
 
-    func play(_ url: URL) {
-        if Self.current === self, player != nil { return }
-        Self.current?.stop()
-        Self.current = self
+    func prepare(_ url: URL) {
+        guard loadedURL != url else { return }
+        stop()
+        loadedURL = url
         let queue = AVQueuePlayer()
         queue.isMuted = true
         loop = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
         player = queue
         layer.videoGravity = .resizeAspect
         layer.player = queue
+        preparation = queue.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self, let player = self.player, player.status == .readyToPlay,
+                      Self.current !== self else { return }
+                player.preroll(atRate: 1) { _ in }
+            }
+        }
         observation = layer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] _, _ in
             Task { @MainActor in
                 guard let self, self.player != nil else { return }
                 self.ready = self.layer.isReadyForDisplay
             }
         }
-        queue.play()
+    }
+
+    func play() {
+        guard let player, Self.current !== self else { return }
+        Self.current?.pause()
+        Self.current = self
+        player.cancelPendingPrerolls()
+        player.play()
+    }
+
+    func pause() {
+        player?.pause()
+        if Self.current === self { Self.current = nil }
     }
 
     func stop() {
-        player?.pause()
+        pause()
         observation = nil
+        preparation = nil
+        player?.cancelPendingPrerolls()
         layer.player = nil
         player = nil
         loop = nil
         ready = false
-        if Self.current === self { Self.current = nil }
+        loadedURL = nil
     }
 }
 
@@ -48,30 +71,39 @@ struct FeedVideoView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var playback = FeedPlayback()
     @State private var visible = false
+    @State private var nearby = false
+
+    private struct PlaybackState: Equatable {
+        let near: Bool
+        let play: Bool
+        let url: URL?
+    }
     let post: Post
     let attachment: PostAttachment?
     let enabled: Bool
 
     var body: some View {
-        let eligible = enabled && visible && scenePhase == .active
-        let url = source()
+        let active = enabled && scenePhase == .active
+        let state = PlaybackState(near: active && (nearby || visible), play: active && visible, url: source())
         PostVideoSurface(playerLayer: playback.layer)
-            .opacity(playback.ready ? 1 : 0)
+            .opacity(state.play && playback.ready ? 1 : 0)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onScrollVisibilityChange(threshold: 0.30) { visible = $0 }
-            .task(id: eligible) {
-                guard eligible else { playback.stop(); return }
-                if url == nil {
-                    try? await Task.sleep(for: .milliseconds(180))
-                    if !Task.isCancelled { model.loadFullLiveMedia(post.id) }
-                }
+            .onGeometryChange(for: Bool.self) { geometry in
+                guard let scroll = geometry.bounds(of: .scrollView) else { return false }
+                let rect = geometry.frame(in: .scrollView)
+                return rect.maxY >= scroll.minY - 350 && rect.minY <= scroll.maxY + 350
+            } action: { nearby = $0 }
+            .task(id: state.near && state.url == nil) {
+                guard state.near, state.url == nil else { return }
+                try? await Task.sleep(for: .milliseconds(180))
+                if !Task.isCancelled { model.loadFullLiveMedia(post.id) }
             }
-            .onChange(of: eligible, initial: true) { _, play in
-                if play, let url { playback.play(url) } else { playback.stop() }
-            }
-            .onChange(of: url) { _, updated in
-                if eligible, let updated { playback.play(updated) }
+            .onChange(of: state, initial: true) { _, updated in
+                guard updated.near, let url = updated.url else { playback.stop(); return }
+                playback.prepare(url)
+                if updated.play { playback.play() } else { playback.pause() }
             }
             .onDisappear { playback.stop() }
     }

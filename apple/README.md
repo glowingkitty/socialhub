@@ -205,6 +205,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Video playback. `ChatMediaUITests.testChatVideoStartsMutedAndResetsBetweenItems` exercises
+  a newly sent video, the sound control and the mute reset after browsing to another item and
+  back. The `chat-video-loop` screenshots match the corresponding web reference state.
+
 - Design system. `DesignTokensTests` checks palette fallback, appearance values and aliases.
   `DesignCatalogUITests` covers both appearances on iPhone, iPad and Mac and the report error on
   iPhone and iPad. Reference states use `design-foundations`, `design-sheet` and `design-sheet-error`.
@@ -3432,6 +3436,12 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
+  playback muted, repeat the clip and reset sound on navigation. Apple uses AVKit’s playback
+  controls with a separate sound button. Matching the browser’s custom playback bar is a
+  parity defect. Verify the loop, preloading and the named screenshots in a simulator when
+  the batched build is available. The system share sheet is an allowed platform difference.
 
 - Design system parity review. The hidden native catalog opens with `socialhub://design` and
   uses the same palette roles, typography scale, fixtures and report states as `/design`. The

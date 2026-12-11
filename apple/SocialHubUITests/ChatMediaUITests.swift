@@ -74,6 +74,26 @@ final class ChatMediaUITests: SocialHubUITestCase {
         }
     }
 
+    func testChatVideoStartsMutedAndResetsBetweenItems() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "chats", extra: ["-SHTestChatMedia"])
+            sendMedia(app, caption: "A short video from the walk.")
+            app.buttons["chat-media-tile-2"].tap()
+            let sound = app.buttons["chat-media-mute"]
+            waitFor(sound)
+            XCTAssertEqual(sound.label, "Unmute video")
+            snapshot(app, "\(device)-\(appearance)-chat-video-loop")
+            sound.tap()
+            XCTAssertEqual(sound.label, "Mute video")
+            app.swipeDown()
+            waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2 of 3'")).firstMatch)
+            app.swipeUp()
+            waitFor(sound)
+            XCTAssertEqual(sound.label, "Unmute video")
+            app.terminate()
+        }
+    }
+
     func testComposerToolsAndRetentionScreenshot() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "chats", extra: ["-SHTestChatMedia"])
