@@ -183,6 +183,7 @@ final class ConnectFlowTests: XCTestCase {
         let started = clock.now
         let run = RevealFlow.Animation(from: 0.3, to: 1)
         XCTAssertEqual(run.duration, 0.38 * 0.7, accuracy: 0.0001)
+        XCTAssertEqual(run.value(at: -0.016), 0.3, accuracy: 0.0001)
         XCTAssertEqual(run.value(at: clock.now - started), 0.3, accuracy: 0.0001, "starts where the drag left it: no jump")
         var previous = 0.3
         var steps: [Double] = []
