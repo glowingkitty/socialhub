@@ -1,7 +1,7 @@
 // "Bring your chat history" (docs/specs/chat-history.md "New device"): from one of your signed-in
 // devices (it shows the same code and you approve there), from a backup file or the cloud backup,
 // or continue without history. Opened from the chat list banner after signing in on a new device
-// and from Settings → Storage & data → Chat history. While waiting it looks for the approval every
+// and from Settings → Backups. While waiting it looks for the approval every
 // 3 s; the core imports the history, the journal commits it, and only then is the transfer
 // completed (CoreClient `afterCommit`).
 //

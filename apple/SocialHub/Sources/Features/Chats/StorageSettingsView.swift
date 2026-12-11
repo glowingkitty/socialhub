@@ -6,7 +6,7 @@
 // "Not available on this device" with "Request from your other device". The fixture demo lists
 // its media sync fixtures (`-SHMediaSyncPreview`, the web's `?media-demo`).
 //
-// Chat history (backups, restores, new devices) comes first (Features/Settings/ChatHistorySettingsView),
+// Chat history (backups, restores, new devices) lives in Settings → Backups (ChatHistorySettingsView),
 // and native devices choose how much media they keep (MediaCacheCap; 10 GB to start, oldest first).
 //
 // Web counterparts: frontend/src/lib/components/StorageAndData.tsx, StorageSettings.tsx (+ .css),
@@ -29,8 +29,6 @@ struct StorageSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            // Backups, restores and new devices (docs/specs/chat-history.md), first like the web.
-            ChatHistorySettingsView()
             autoDownload
             storage
         }

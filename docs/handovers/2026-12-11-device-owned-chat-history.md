@@ -43,9 +43,22 @@ This handover records source findings, implementation in progress, and the remai
     attachment manifest scrubbed (stickers, link previews, group photos included); disappearing
     and view-limited messages excluded; account-bound envelope.
   - New devices no longer receive history from the old unapproved `history_requests` path.
-  - Web: Settings → Storage & data → Chat history, the new-device setup and banner; browsers keep
+  - Web: Settings → Backups (own group on web and Apple), the new-device setup and banner; browsers keep
     messages and photo previews only, full files open transiently.
   - Export, account deletion (backup objects) and the data inventory cover the new tables.
+  - Codex review (11 Dec 2026), fixed: backups no longer count as coverage for early deletion
+    (a backup's time doesn't prove which messages it holds); phase 2 reads are device-scoped;
+    floors a restore couldn't fetch offline stay pending until the next sync; the new-device poll
+    no longer restarts on every re-render.
+
+## Open follow-ups
+
+- Exact per-message backup coverage (the message ids of the confirmed local and current cloud
+  snapshot), so a user-owned backup can stand in for a native copy again.
+- Optional media in cloud backups (the 1 GB cap is configured; backups are messages-only).
+- Per-message deletion floors, so an older backup can't show a message deleted for everyone on a
+  device that never received the deletion.
+- Turning on phase 2 in production after reviewing phase-1 coverage (Marco).
 
 ## Relay and migration
 

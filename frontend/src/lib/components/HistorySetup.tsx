@@ -2,10 +2,10 @@
  * Bring chat history to this device (docs/specs/chat-history.md "New device"): transfer from one
  * of your signed-in devices (it shows the same code and you approve there), restore a backup file
  * or the cloud backup, or continue without history. Shown after signing in on a new device and
- * from Settings → Storage & data → Chat history.
+ * from Settings → Backups.
  * Apple counterpart: apple/SocialHub/Sources/Features/Settings/HistorySetupView.swift.
  */
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Modal from "#lib/Modal";
 import { notify } from "#lib/demo";
 import type { HistoryBackend, OwnHistoryTransfer } from "#lib/backend/types";
@@ -21,9 +21,9 @@ export const SETUP_COPY = {
   file: "From a backup file",
   cloud: "From the cloud backup",
   skip: "Continue without history",
-  skipNote: "New messages arrive as usual. You can bring history later in Settings → Storage & data.",
+  skipNote: "New messages arrive as usual. You can bring history later in Settings → Backups.",
   waitingTitle: "Approve on your other device",
-  waitingNote: "Open SocialHub on a device where you’re signed in. Go to Settings → Storage & data → Chat history and send history to this device if it shows this code:",
+  waitingNote: "Open SocialHub on a device where you’re signed in. Go to Settings → Backups and send history to this device if it shows this code:",
   waitingOffline: "Your other device needs to be online. This request waits for 24 hours.",
   declined: "Your other device declined. You can ask again.",
   expired: "The request expired. You can ask again.",
@@ -42,21 +42,26 @@ export default function HistorySetup({ history, onClose, pollEvery = 3000 }: His
   const [transfer, setTransfer] = useState<OwnHistoryTransfer>({ status: "none" });
   const [error, setError] = useState("");
   const id = useId();
+  // The parent re-renders often (the real build refreshes every second) and passes fresh
+  // closures: keep them in refs so the poll below isn't restarted before it ever fires.
+  const latest = useRef({ history, onClose });
+  latest.current = { history, onClose };
   useEffect(() => {
     if (step !== "transfer" || transfer.status !== "requested") return;
     let alive = true;
     const timer = setInterval(() => {
-      void history.transferStatus().then((next) => {
+      void latest.current.history.transferStatus().then((next) => {
         if (!alive) return;
+        setError("");
         setTransfer(next);
         if (next.status === "complete") {
           notify(SETUP_COPY.done(next.messages));
-          onClose();
+          latest.current.onClose();
         }
-      }, () => {});
+      }, (failure) => { if (!alive) return; console.warn("history transfer:", String((failure as Error)?.message ?? failure)); setError(historyError(failure)); });
     }, pollEvery);
     return () => { alive = false; clearInterval(timer); };
-  }, [step, transfer.status, history, onClose, pollEvery]);
+  }, [step, transfer.status, pollEvery]);
   async function ask() {
     setError("");
     try {

@@ -1,5 +1,5 @@
 // Device-owned chat history (docs/specs/chat-history.md): messages live on the account's devices
-// and the server only passes new ones on. This file holds the wording of Settings → Storage & data
+// and the server only passes new ones on. This file holds the wording of Settings → Backups
 // → Chat history, "Bring your chat history" and the chat list banner, the shapes of the core's
 // `chat_backup_*` and `history_transfer_*` results, the live service over the shared core and the
 // fixture demo's stand-in. Encryption, backup files, cloud upload, transfer sealing and restores
@@ -92,9 +92,9 @@ public enum HistoryCopy {
     public static let setupFile = "From a backup file"
     public static let setupCloud = "From the cloud backup"
     public static let setupSkip = "Continue without history"
-    public static let setupSkipNote = "New messages arrive as usual. You can bring history later in Settings → Storage & data."
+    public static let setupSkipNote = "New messages arrive as usual. You can bring history later in Settings → Backups."
     public static let waitingTitle = "Approve on your other device"
-    public static let waitingNote = "Open SocialHub on a device where you’re signed in. Go to Settings → Storage & data → Chat history and send history to this device if it shows this code:"
+    public static let waitingNote = "Open SocialHub on a device where you’re signed in. Go to Settings → Backups and send history to this device if it shows this code:"
     public static let waitingOffline = "Your other device needs to be online. This request waits for 24 hours."
     public static let waitingDeclined = "Your other device declined. You can ask again."
     public static let waitingExpired = "The request expired. You can ask again."

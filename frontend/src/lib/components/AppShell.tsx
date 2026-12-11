@@ -88,6 +88,7 @@ import ProfileLinkSheet from "./ProfileLinkSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
 import StorageAndData from "./StorageAndData";
+import ChatHistorySettings from "./ChatHistorySettings";
 import BufferSettings from "./BufferSettings";
 import ModerationStatus from "./ModerationStatus";
 import { startModerationNotices } from "#lib/moderation-notices";
@@ -1013,6 +1014,11 @@ export default function AppShell({
                   // Auto-download and what this browser keeps (docs/specs/media-sync.md).
                   id: "storage", label: "Storage & data", icon: "storage",
                   content: <StorageAndData />,
+                },
+                {
+                  // Chat history backups, restores and new devices (docs/specs/chat-history.md).
+                  id: "backups", label: "Backups", icon: "backups",
+                  content: <ChatHistorySettings history={backend().history} />,
                 },
                 {
                   id: "data", label: "Data: export and import", icon: "data",

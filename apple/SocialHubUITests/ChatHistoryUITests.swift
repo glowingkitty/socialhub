@@ -28,7 +28,7 @@ final class ChatHistoryUITests: SocialHubUITestCase {
     private func openStorage(_ app: XCUIApplication) {
         app.buttons["open-menu"].tap()
         waitFor(any(app, "demo-menu"))
-        openSettingsGroup(app, "storage")
+        openSettingsGroup(app, "backups")
         waitFor(any(app, "chat-history-settings"))
     }
 

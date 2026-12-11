@@ -12,7 +12,7 @@ Code: server `crates/socialhub-server/src/relay.rs` (deliveries, acknowledgement
 chunked blobs, cloud backup, transfers), migration `0066_device_owned_history.sql`, the send log
 (`0065`); core `crates/socialhub-client-core/src/chat_history.rs` and `chat_backup.rs`; bridge ops
 in `crates/socialhub-web-core/src/lib.rs` (`relay_ack*`, `chat_backup_*`, `history_transfer_*`);
-web `ChatHistorySettings.tsx`, `HistorySetup.tsx`, `HistoryBanner.tsx`, `core.worker.ts`
+web Settings → Backups `ChatHistorySettings.tsx`, `HistorySetup.tsx`, `HistoryBanner.tsx`, `core.worker.ts`
 (`afterCommit`); Apple `LiveHistory.swift`, `ChatHistorySettingsView.swift`,
 `HistorySetupView.swift`, `CoreBridge.swift`. Tests: `crates/socialhub-server/tests/chat_history.rs`,
 `frontend/tests/flows/chat-history.spec.ts`, `frontend/tests/components/chat-history-previews.spec.ts`.
@@ -27,6 +27,10 @@ web `ChatHistorySettings.tsx`, `HistorySetup.tsx`, `HistoryBanner.tsx`, `core.wo
   eligible device gets a placeholder that can never be acknowledged, so its copy can't end early.
   The sending device counts as delivered. Identical packet bytes for several devices are one row in
   `chat_messages` and one delivery per device.
+- **Device-scoped reads (phase 2).** With early deletion on, `GET /chats/{id}/messages` serves an
+  application packet only to the devices in its snapshot, archive grant or not: a device added later
+  gets older history only from an approved transfer or a backup. Rows without a snapshot (written
+  before `0066`) keep the legacy reads until their ordinary expiry.
 - **Acknowledgement.** `POST /chats/deliveries/ack {messages}` is bound to the session's pinned MLS
   device (`login_sessions.device_id → account_devices.mls_device_id`); ids not addressed to it are
   ignored, repeats are harmless. Reads (`GET /chats/{id}/messages`) filter welcomes to the session's
@@ -52,10 +56,15 @@ web `ChatHistorySettings.tsx`, `HistorySetup.tsx`, `HistoryBanner.tsx`, `core.wo
    `expires_at` to now; the regular expiry deletes it, so **legal holds apply unchanged** and held
    rows stay out of reads) when, ten minutes after it was accepted:
    - every snapshotted device that is still active acknowledged it, and
-   - for application messages, every recipient account has a **native** acknowledgement (iPhone,
-     iPad, Mac, CLI; a browser or an unknown client never counts, since browsers can be evicted)
-     **or** a backup it owns covering the message (a confirmed local backup file or the current
-     cloud backup, `chat_backup_coverage` / `chat_backups.covered_through`).
+   - for application messages, every recipient account has a **native** acknowledgement of this
+     packet (iPhone, iPad, Mac, CLI; a browser or an unknown client never counts, since browsers
+     can be evicted).
+   Backups don't count yet. A backup is one device's journal at one moment: a browser that missed
+   messages, or a newer backup from another device, would claim coverage by time it doesn't have
+   (Codex review, 11 Dec 2026; regression in `deliveries_end_early_only_after_durable_acks_and_a_native_copy`).
+   Counting them needs exact per-message coverage of the confirmed local and the current cloud
+   snapshot; until then `chat_backup_coverage` and `chat_backups.covered_through` are shown to the
+   user only. An account with browsers only keeps the ordinary 30-day window.
    Control packets (commits, welcomes, resets) end once every eligible device processed them.
 3. Turning phase 2 on in production is Marco's call after reviewing phase-1 coverage. The
    production retention review must include database storage versions and disaster-recovery
@@ -64,8 +73,9 @@ web `ChatHistorySettings.tsx`, `HistorySetup.tsx`, `HistoryBanner.tsx`, `core.wo
 ## New device
 
 After signing in on a device (log in, device link or recovery; not sign-up) the chat list shows
-**"Bring your chat history to this device"** (closeable, never over the list). Settings → Storage &
-data → Chat history → "Bring history to this device" opens the same choices:
+**"Bring your chat history to this device"** (closeable, never over the list). **Settings →
+Backups** (its own group, after Storage & data, on web and Apple) → "Bring history to this device"
+opens the same choices:
 
 - **From another device.** The new device creates an ephemeral X-Wing key pair (kept in its
   encrypted journal) and posts a request signed with the account key that names its pinned device
@@ -96,6 +106,8 @@ data → Chat history → "Bring history to this device" opens the same choices:
   for everyone and deletion floors kept, every attachment manifest removed wherever it sits
   (photos, files, sticker artwork, link preview images, group photos), and no disappearing or
   view-limited messages.
+- **Where.** Settings → Backups holds the backup file, cloud backup, restore and the devices
+  asking for history; Storage & data keeps auto-download and the media kept on the device.
 - **Cloud backup (opt-in).** The same file, uploaded as 1 MiB chunks with SHA-256 digests
   (`/me/chat-blobs`), published as the account's current backup (`PUT /me/chat-backup`) only after
   every chunk arrived; the previous backup is retired afterwards, unfinished uploads after 24 hours,
@@ -105,7 +117,12 @@ data → Chat history → "Bring history to this device" opens the same choices:
   100 MB cloud limit. Save a backup file instead." Backups are messages-only today; the 1 GB media
   cap is configured but unused. Cost illustration in the handover.
 - **Restore.** File or cloud, with the backup key; a wrong key or another account's file changes
-  nothing. Current deletions and clears are applied first when the server is reachable.
+  nothing. The account's current deletions and clears (`GET /me/history-floors`) are applied
+  before merging: a cloud restore and a transfer import fail without them; a file restored offline
+  merges and keeps the floors pending (`history_floors_pending`), applied at the next chat sync.
+  A message deleted for everyone after the backup stays hidden wherever its deletion control
+  arrived; a device that never received that control (added after it expired) can show it again
+  from an older backup. Closing that needs per-message deletion floors (follow-up).
 - **Gentle copy.** "If every device and backup is gone, earlier messages can’t be recovered. New
   messages still arrive."
 

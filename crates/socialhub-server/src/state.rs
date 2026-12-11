@@ -76,7 +76,7 @@ pub struct Settings {
     pub apns_team_id: Option<String>,
     /// Device-owned history, migration phase 2 (`SOCIALHUB_CHAT_RELAY_EARLY_DELETE`): end the
     /// server's copy of a packet once every eligible device acknowledged it and each recipient
-    /// has a native copy or a backup. Off by default: phase 1 only collects coverage while the
+    /// has an acknowledged native copy; reads are then device-scoped. Off by default: phase 1 only collects coverage while the
     /// legacy reads keep working (docs/specs/chat-history.md "Migration").
     pub chat_relay_early_delete: bool,
     /// Tests only: an APNs stand-in base URL (`SOCIALHUB_APNS_URL`); unset means Apple's hosts.

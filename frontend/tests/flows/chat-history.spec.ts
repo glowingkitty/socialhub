@@ -1,4 +1,4 @@
-// Settings → Storage & data → Chat history in the fixture demo (docs/specs/chat-history.md): a
+// Settings → Backups in the fixture demo (docs/specs/chat-history.md): a
 // backup file with a backup key shown once, restoring it (wrong key first), opt-in cloud backup,
 // approving a new device by its code, and bringing history to this browser. The real build runs
 // the same UI on the shared core (server tests: crates/socialhub-server/tests/chat_history.rs).
@@ -9,7 +9,7 @@ import { openSettings } from '../settings';
 
 test('a backup file with its key, a restore, cloud backup and a new device', async ({ page }) => {
   await page.goto('/#people');
-  const menu = await openSettings(page, 'Storage & data');
+  const menu = await openSettings(page, 'Backups');
   const history = menu.locator('[data-component="ChatHistorySettings"]').first();
   await expect(history.getByRole('heading', { name: 'Chat history' })).toBeVisible();
   await expect(history.getByText('No backup file yet.')).toBeVisible();
@@ -64,7 +64,7 @@ test('a backup file with its key, a restore, cloud backup and a new device', asy
 
 test('bringing history to this browser from another device', async ({ page }) => {
   await page.goto('/#people');
-  const menu = await openSettings(page, 'Storage & data');
+  const menu = await openSettings(page, 'Backups');
   await menu.getByRole('button', { name: 'Bring history to this browser' }).click();
   const setup = page.getByRole('dialog', { name: 'Bring your chat history' });
   await expect(setup.getByRole('button', { name: /From a backup file/ })).toBeVisible();

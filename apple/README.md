@@ -3894,7 +3894,7 @@ UI cases are listed under "Written but unrun".
 ## Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md)
 
 - Messages live on the account's devices; the server only relays them. Same flows and copy as the
-  web (`HistoryCopy` in `SocialHubKit/LiveHistory.swift`): Settings → Storage & data → Chat history
+  web (`HistoryCopy` in `SocialHubKit/LiveHistory.swift`): Settings → Backups
   (`Features/Settings/ChatHistorySettingsView.swift`) with a backup file (recommended; the backup
   key is shown once, confirmed by its last 4 characters, never leaves the device), opt-in cloud
   backup (100 MB of messages, "Turn off and delete"), restore from a file or the cloud backup,

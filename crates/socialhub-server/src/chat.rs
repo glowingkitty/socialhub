@@ -1461,10 +1461,33 @@ async fn chat_messages(
         .map(|r| r.get::<i32, _>("sequence"))
         .unwrap_or(q.after);
     let has_more = rows.len() as i64 == q.limit;
+    // Relay-only mode (phase 2, docs/specs/chat-history.md "Relay"): an application packet with a
+    // delivery snapshot reaches only the devices in it. A device added later gets older history
+    // only from an approved transfer or a backup, never from the server. Rows from before the
+    // snapshots (no deliveries) keep the legacy reads until they expire.
+    let addressed: std::collections::HashMap<String, bool> = if s.settings.chat_relay_early_delete {
+        let ids: Vec<String> = rows.iter().map(|r| r.get::<String, _>("id")).collect();
+        sqlx::query_as(
+            "SELECT message_id, bool_or(account_id=$2 AND device_id=$3) FROM chat_deliveries
+              WHERE message_id = ANY($1) GROUP BY message_id",
+        )
+        .bind(&ids)
+        .bind(&a.id)
+        .bind(device.as_deref().unwrap_or(""))
+        .fetch_all(&mut *conn)
+        .await?
+        .into_iter()
+        .collect()
+    } else {
+        Default::default()
+    };
     let mut out = vec![];
     for row in rows {
         let kind: String = row.get("kind");
         let destination: Option<String> = row.get("destination_id");
+        if kind == "application" && addressed.get(&row.get::<String, _>("id")) == Some(&false) {
+            continue;
+        }
         // Welcomes go to one account; an application message with a destination was sent by
         // someone the viewer blocked and stays with the sender's own devices.
         if (kind == "welcome" || (kind == "application" && destination.is_some()))

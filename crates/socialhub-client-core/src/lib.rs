@@ -1947,6 +1947,8 @@ impl<T: Transport> Client<T> {
         let mut replenish = false;
         let info = self.get(&format!("/chats/{chat_id}"))?;
         self.remember_chat_roles(chat_id, &info);
+        // A backup restored offline still owes the account's current deletions and clears.
+        self.apply_pending_history_floors();
         self.prune_expired(chat_id);
         let receipts = loop {
             let response = self.query(

@@ -139,7 +139,7 @@ fn settle(s: &System) {
 }
 
 #[test]
-fn deliveries_end_early_only_after_durable_acks_and_a_native_copy_or_backup() {
+fn deliveries_end_early_only_after_durable_acks_and_a_native_copy() {
     let s = system(true);
     let (mut ari, mut bo, chat) = pair_of_friends(&s, "relay");
     let first = send(&mut ari, &chat, "stored on both phones");
@@ -204,12 +204,27 @@ fn deliveries_end_early_only_after_durable_acks_and_a_native_copy_or_backup() {
         1,
         "a browser copy alone never ends it"
     );
-    ok(&mut bo, "chat_backup_key", json!({"create":true}));
-    let file = bo.chat_backup_file().unwrap();
-    assert!(!file.is_empty());
-    ok(&mut bo, "chat_backup_saved", json!({}));
+    // Regression (Codex review, 11 Dec 2026): a newer backup made on another device that never
+    // stored this message (empty or partial), saved locally and in the cloud, must not end it.
+    // Backups don't count at all until they can prove exactly which messages they hold.
+    let mut fresh = pair(&s, &mut bo);
+    ok(&mut fresh, "chat_backup_key", json!({"create":true}));
+    assert!(!fresh.chat_backup_file().unwrap().is_empty());
+    ok(&mut fresh, "chat_backup_saved", json!({}));
+    ok(&mut fresh, "chat_backup_upload", json!({}));
     settle(&s);
-    assert_eq!(on_server(&s, &second), 0, "the user's own backup covers it");
+    assert_eq!(
+        on_server(&s, &second),
+        1,
+        "a newer backup from a device without it covers nothing"
+    );
+    // Not even the browser's own backup ends it: only a native copy does.
+    ok(&mut bo, "chat_backup_key", json!({"create":true}));
+    assert!(!bo.chat_backup_file().unwrap().is_empty());
+    ok(&mut bo, "chat_backup_saved", json!({}));
+    ok(&mut bo, "chat_backup_upload", json!({}));
+    settle(&s);
+    assert_eq!(on_server(&s, &second), 1, "backups never end a relay copy");
 }
 
 #[test]
@@ -435,4 +450,47 @@ fn a_transfer_waits_for_approval_and_reaches_only_the_new_device() {
         ok(&mut third, "history_transfer_status", json!({}))["status"],
         "declined"
     );
+}
+
+/// What a device added after a message was sent finds for it on the server, while the packet is
+/// still queued for the account's other device.
+fn queued_message_on_a_new_device(early: bool) -> (bool, bool) {
+    let s = system(early);
+    let (mut ari, mut bo, chat) = pair_of_friends(&s, if early { "scoped" } else { "legacy" });
+    send(&mut ari, &chat, "queued for the old phone");
+    let mut fresh = pair(&s, &mut bo);
+    let _ = fresh.call("chat_messages", &json!({"id":chat}), None);
+    let _ = fresh.call("chat_messages", &json!({"id":chat,"archive":true}), None);
+    let before = texts(&mut fresh, &chat)
+        .iter()
+        .any(|t| t == "queued for the old phone");
+    // The approved transfer brings it from the old phone.
+    ok(&mut bo, "chat_messages", json!({"id":chat}));
+    ok(&mut fresh, "history_transfer_request", json!({}));
+    let request = ok(&mut bo, "history_transfer_requests", json!({}))
+        .as_array()
+        .unwrap()[0]
+        .clone();
+    ok(
+        &mut bo,
+        "history_transfer_approve",
+        json!({"id":request["id"]}),
+    );
+    assert_eq!(
+        ok(&mut fresh, "history_transfer_import", json!({}))["status"],
+        "imported"
+    );
+    let after = texts(&mut fresh, &chat)
+        .iter()
+        .any(|t| t == "queued for the old phone");
+    (before, after)
+}
+
+#[test]
+fn relay_only_reads_reach_only_the_devices_a_packet_was_queued_for() {
+    // Phase 1 keeps the legacy reads: the account's archive still serves the new device.
+    assert_eq!(queued_message_on_a_new_device(false), (true, true));
+    // Relay-only: the server never hands an old packet to a device added later; only the
+    // approved transfer does.
+    assert_eq!(queued_message_on_a_new_device(true), (false, true));
 }

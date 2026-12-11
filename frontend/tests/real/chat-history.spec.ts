@@ -32,7 +32,13 @@ test('a new browser brings its history from a signed-in browser after comparing 
   const a = account('history');
   const friendName = guestName('history');
   const friend = await browser.newPage();
-  const second = await (await browser.newContext()).newPage();
+  const secondContext = await browser.newContext();
+  const second = await secondContext.newPage();
+  // Every look for the approval (the worker's GET /me/history-transfers/{id}).
+  let looks = 0;
+  secondContext.on('request', (request) => { if (request.method() === 'GET' && /\/me\/history-transfers\/[^/?]+$/.test(request.url())) looks++; });
+  second.on('console', (message) => { if (message.type() === 'warning' || message.type() === 'error') console.log(`[second] ${message.text()}`); });
+  laptop.on('console', (message) => { if (message.type() === 'error') console.log(`[laptop] ${message.text()}`); });
   await signUp(laptop, a);
   const secret = await enrollAuthenticator(laptop);
   await connectByQr(laptop, friend, friendName);
@@ -65,10 +71,12 @@ test('a new browser brings its history from a signed-in browser after comparing 
   const waiting = second.getByRole('dialog', { name: 'Approve on your other device' });
   const codeLabel = await waiting.getByLabel(/^Code \d{3} \d{3}$/).getAttribute('aria-label');
   const code = codeLabel!.replace('Code ', '');
+  // It keeps looking while it waits (the app re-renders every second; that must not reset it).
+  await expect.poll(() => looks, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
   captions.endStep(`The new browser asks for history and shows code ${code}.`);
 
   // The signed-in browser shows the same code and sends the history.
-  await openSettings(laptop, 'Storage & data');
+  await openSettings(laptop, 'Backups');
   const requests = laptop.getByRole('list', { name: 'Devices asking for your history' });
   await expect(requests.getByText(code)).toBeVisible({ timeout: 30_000 });
   await laptop.getByRole('button', { name: `Send history to the Browser, code ${code}` }).click();

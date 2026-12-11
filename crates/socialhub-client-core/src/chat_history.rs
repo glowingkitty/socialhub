@@ -127,6 +127,30 @@ impl<T: Transport> Client<T> {
         Ok(applied)
     }
 
+    /// Apply the floors a restore couldn't fetch (offline). Kept pending until they arrive, so
+    /// a deleted or cleared chat can't stay back on this device.
+    pub(crate) fn apply_pending_history_floors(&mut self) {
+        if self.state["history_floors_pending"] != true {
+            return;
+        }
+        if self.apply_history_floors().is_ok() {
+            if let Some(state) = self.state.as_object_mut() {
+                state.remove("history_floors_pending");
+            }
+            let _ = self.persist();
+        }
+    }
+
+    /// Floors before merging older messages; when the server can't answer, the merge goes ahead
+    /// and the floors follow at the next sync (`apply_pending_history_floors`).
+    fn floors_before_merge(&mut self) -> bool {
+        if self.apply_history_floors().is_ok() {
+            return true;
+        }
+        self.state["history_floors_pending"] = json!(true);
+        false
+    }
+
     // ---- chunked blobs ---------------------------------------------------------------------
 
     fn upload_blob(&mut self, purpose: &str, data: &[u8]) -> Result<String> {
@@ -275,7 +299,7 @@ impl<T: Transport> Client<T> {
     /// Restore from a backup file with the user's recovery key. Current deletions are applied
     /// first when the server is reachable. The key is kept for later backups.
     pub fn chat_backup_restore(&mut self, data: &[u8], key: &str) -> Result<Value> {
-        let floors = self.apply_history_floors().is_ok();
+        let floors = self.floors_before_merge();
         let restored = self.restore_chat_backup(data, key)?;
         if !self.state["chat_backup"]["key"].is_string() {
             self.state["chat_backup"]["key"] = json!(key);
@@ -289,6 +313,8 @@ impl<T: Transport> Client<T> {
         let status = self.get("/me/chat-backup")?;
         ensure!(status["backup"].is_object(), "no_cloud_backup");
         let data = self.download_blob(&status["backup"], MAX_CHAT_BACKUP_BYTES)?;
+        // Online by definition: the floors must arrive before anything merges.
+        self.apply_history_floors()?;
         self.chat_backup_restore(&data, key)
     }
 
@@ -506,7 +532,7 @@ impl<T: Transport> Client<T> {
         let plain = socialhub_crypto::open_bytes(&key, &envelope, &context)?;
         let export: Value = serde_json::from_slice(&plain).context("invalid_transfer")?;
         ensure!(export["v"] == 1, "unsupported_transfer");
-        let _ = self.apply_history_floors();
+        self.apply_history_floors()?;
         for (chat, through) in export["deleted_chats"].as_object().into_iter().flatten() {
             if let Some(through) = through.as_u64() {
                 if uuid::Uuid::parse_str(chat).is_ok() && through > self.deleted_through(chat) {

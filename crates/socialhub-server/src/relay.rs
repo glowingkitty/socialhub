@@ -237,7 +237,10 @@ async fn floors(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
 }
 
 /// Worker (phase 2 only): end the server's copy of packets every eligible device stored, when
-/// each recipient account also has a native copy or a backup covering it. The row is only hidden
+/// each recipient account also has an acknowledged native copy of an application message.
+/// Backups don't count: a backup's time says nothing about which messages it holds (it is one
+/// device's journal, maybe a browser that missed some, and a newer one replaces it), so only
+/// a native acknowledgement of this very packet proves a copy outside an evictable browser. The row is only hidden
 /// here (`expires_at`); the regular expiry deletes it, so legal holds apply unchanged.
 pub(crate) async fn early_delete(tx: &mut PgConnection) -> Result<u64> {
     let ended = sqlx::query(&format!(
@@ -252,9 +255,7 @@ pub(crate) async fn early_delete(tx: &mut PgConnection) -> Result<u64> {
            AND (m.kind <> 'application' OR NOT EXISTS (
              SELECT 1 FROM chat_deliveries d WHERE d.message_id=m.id
                AND NOT EXISTS (SELECT 1 FROM chat_deliveries n WHERE n.message_id=m.id AND n.account_id=d.account_id
-                               AND n.acked_at IS NOT NULL AND n.durable='native')
-               AND NOT EXISTS (SELECT 1 FROM chat_backup_coverage b WHERE b.account_id=d.account_id AND b.covered_through >= m.created_at)
-               AND NOT EXISTS (SELECT 1 FROM chat_backups b WHERE b.account_id=d.account_id AND b.covered_through >= m.created_at)))"
+                               AND n.acked_at IS NOT NULL AND n.durable='native')))"
     ))
     .execute(&mut *tx)
     .await?

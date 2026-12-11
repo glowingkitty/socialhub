@@ -708,13 +708,13 @@ STATES.push(
     measure: ['[role="dialog"][aria-label="Settings"]', 'role=list[name="Storage by chat"]', 'role=list[name="Largest files"]'] },
 );
 
-// Device-owned chat history (docs/specs/chat-history.md, 11 Dec 2026): Settings → Storage & data →
-// Chat history, the backup key shown once, "Bring your chat history" and its code, and the chat
+// Device-owned chat history (docs/specs/chat-history.md, 11 Dec 2026): Settings → Backups,
+// the backup key shown once, "Bring your chat history" and its code, and the chat
 // list banner after signing in on a new device (`seed` keeps the web's prompt flag; Apple
 // `-SHHistorySetupDue`). Native: ChatHistoryUITests (same state names).
 const openHistorySettings = [
   { click: 'button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible' },
-  { click: 'role=button[name="Storage & data"]', waitFor: '[data-component="ChatHistorySettings"]' },
+  { click: 'role=button[name="Backups"]', waitFor: '[data-component="ChatHistorySettings"]' },
 ];
 STATES.push(
   { id: "settings-chat-history", path: "/", hash: "people", devices: composerDevices, fresh: true, explicit: true,

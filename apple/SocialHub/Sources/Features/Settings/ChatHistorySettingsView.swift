@@ -1,4 +1,4 @@
-// Settings → Storage & data → Chat history (docs/specs/chat-history.md): messages live on your
+// Settings → Backups (docs/specs/chat-history.md): messages live on your
 // devices; the server only passes them on. A backup file (recommended) or an opt-in cloud backup,
 // both sealed with a backup key that never leaves this device and is shown once, restores, and
 // new-device transfers approved here when the code matches. Native devices keep history for good,

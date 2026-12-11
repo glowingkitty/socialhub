@@ -1,6 +1,5 @@
 /**
- * Settings → Storage & data (docs/specs/media-sync.md "5." and "6."): chat history backups and
- * transfers (docs/specs/chat-history.md), the auto-download switches
+ * Settings → Storage & data (docs/specs/media-sync.md "5." and "6."): the auto-download switches
  * and what this browser keeps, read from the encrypted media store (`media-store.ts`). Deleting
  * only removes this browser's copies; the bubbles then load from the server again while it still
  * has the file. Apple: `StorageSettingsView.swift`.
@@ -12,9 +11,7 @@ import { forgetStoredMedia } from "#lib/chat-media";
 import { ensureMediaDemo } from "#lib/demo-media-sync";
 import { deleteStoredChat, deleteStoredItem, getMedia, mediaStoreAvailable, mediaUsage, onMediaStoreChange } from "#lib/media-store";
 import { effectiveSettings, loadAutoDownloadDefaults, mediaDemo, setAutoDownload } from "#lib/media-sync";
-import { backend } from "#lib/backend";
 import AutoDownloadSettings from "./AutoDownloadSettings";
-import ChatHistorySettings from "./ChatHistorySettings";
 import StorageSettings, { type StorageView } from "./StorageSettings";
 
 const LARGEST = 10;
@@ -53,7 +50,6 @@ export default function StorageAndData() {
   }, []);
   return (
     <>
-      <ChatHistorySettings history={backend().history} />
       <AutoDownloadSettings settings={effectiveSettings()} onChange={setAutoDownload} />
       <StorageSettings usage={usage} unavailable={!mediaStoreAvailable()}
         onDeleteFile={(file) => {

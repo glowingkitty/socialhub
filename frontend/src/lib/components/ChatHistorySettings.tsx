@@ -1,5 +1,5 @@
 /**
- * Settings → Storage & data → Chat history (docs/specs/chat-history.md): messages live on your
+ * Settings → Backups (docs/specs/chat-history.md): messages live on your
  * devices; the server only passes them on. A backup file (recommended) or an opt-in cloud backup,
  * both sealed with a backup key that never leaves this device, restores and new-device transfers
  * approved here with a matching code. Browser storage is requested as persistent.
