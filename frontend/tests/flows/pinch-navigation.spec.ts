@@ -118,6 +118,8 @@ test("a minimized Events or Spaces map expands when pinched", async ({ page }) =
     await pinch(map, true);
     await expect.poll(async () => (await map.boundingBox())?.height).toBeGreaterThan(mini + 100);
     await expect(map).not.toHaveAttribute("data-pinch-expand", "true");
+    await expect(map.locator(".leaflet-control-zoom")).toBeVisible();
+    await expect(map.locator(".leaflet-tile-loaded").first()).toBeVisible();
     expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
   }
 });
