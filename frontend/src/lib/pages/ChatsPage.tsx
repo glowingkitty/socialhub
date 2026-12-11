@@ -620,7 +620,10 @@ export default function ChatsPage({
     const first = sequenced ?? (chat.unread > 0 && incoming.length
       ? incoming.at(-Math.min(chat.unread, incoming.length)) : undefined);
     setUnread(first ? { chatId: chat.id, first: first.id } : undefined);
-    if (chat.unread) { chat.unread = 0; saveDemo(); }
+    if (chat.unread) {
+      chat.unread = 0;
+      if (!window.location.pathname.startsWith("/dev/preview/")) saveDemo();
+    }
   }
   useLayoutEffect(() => {
     openingChat.current = undefined;

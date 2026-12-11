@@ -7,11 +7,11 @@ export default async function (page, { checkpoint, armAudio }) {
 
   const firstAudio = await armAudio('[data-message-id="first-unread-voice"] audio');
   await first.getByRole("button", { name: "Play voice message" }).click();
-  await first.locator("audio").waitFor();
+  await first.locator("audio").waitFor({ state: "attached" });
   const firstClip = firstAudio();
   const secondAudio = await armAudio('[data-message-id="second-unread-voice"] audio');
   await second.and(page.locator("[data-playback-current]")).waitFor();
-  await second.locator("audio").waitFor();
+  await second.locator("audio").waitFor({ state: "attached" });
   const secondClip = secondAudio();
   await checkpoint("playing-voice");
 
