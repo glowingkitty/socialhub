@@ -23,5 +23,7 @@
   "filterGoing": "Filter: events I'm going to",
   "linkLabel": "Text shown for a link",
   "questionRequired": "{question} is the host's sign-up question",
-  "questionOptional": "{question} is the host's sign-up question"
+  "questionOptional": "{question} is the host's sign-up question",
+  "noticeSomeEvent": "Fallback title in an event notice when the title is unknown",
+  "noticeDismiss": "{notice} is the notice text"
 }

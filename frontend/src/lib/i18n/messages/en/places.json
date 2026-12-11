@@ -71,5 +71,9 @@
   "mapOfPeople": "Map of people",
   "legendHome": "Home",
   "legendMet": "Where we met",
-  "mapPins": "Map pins"
+  "mapPins": "Map pins",
+  "closeFilters": "Close filters",
+  "sort": "Sort",
+  "resetFilters": "Reset filters",
+  "showResults": "Show results"
 }

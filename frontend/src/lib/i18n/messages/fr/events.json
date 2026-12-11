@@ -249,5 +249,12 @@
   "questionRequired": "{question} (obligatoire)",
   "questionOptional": "{question} (facultatif)",
   "hostOnlyList": "Toi seul, en tant qu’organisateur, vois cette liste.",
-  "noMembers": "Pas encore de membres dans le projet."
+  "noMembers": "Pas encore de membres dans le projet.",
+  "searchEvents": "Rechercher des événements",
+  "searchEventsPrompt": "Rechercher des événements…",
+  "a11yOpensProfile": "Ouvre le profil",
+  "noticeSomeEvent": "Un événement",
+  "noticeView": "Voir",
+  "noticeDismiss": "Ignorer : {notice}",
+  "noticesLabel": "Nouvelles des événements"
 }

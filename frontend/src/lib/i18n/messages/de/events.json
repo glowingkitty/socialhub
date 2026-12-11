@@ -249,5 +249,12 @@
   "questionRequired": "{question} (Pflicht)",
   "questionOptional": "{question} (optional)",
   "hostOnlyList": "Nur du als Gastgeber siehst diese Liste.",
-  "noMembers": "Noch keine Projektmitglieder."
+  "noMembers": "Noch keine Projektmitglieder.",
+  "searchEvents": "Events durchsuchen",
+  "searchEventsPrompt": "Events durchsuchen …",
+  "a11yOpensProfile": "Öffnet das Profil",
+  "noticeSomeEvent": "Ein Event",
+  "noticeView": "Ansehen",
+  "noticeDismiss": "Ausblenden: {notice}",
+  "noticesLabel": "Event-Neuigkeiten"
 }

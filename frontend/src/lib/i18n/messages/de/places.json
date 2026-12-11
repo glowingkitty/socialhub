@@ -71,5 +71,9 @@
   "mapOfPeople": "Karte der Leute",
   "legendHome": "Zuhause",
   "legendMet": "Wo wir uns getroffen haben",
-  "mapPins": "Kartenmarkierungen"
+  "mapPins": "Kartenmarkierungen",
+  "closeFilters": "Filter schließen",
+  "sort": "Sortieren",
+  "resetFilters": "Filter zurücksetzen",
+  "showResults": "Ergebnisse zeigen"
 }

@@ -21,5 +21,10 @@
   "unavailableBody": "Il a peut-être été retiré ou n’est pas listé pour toi.",
   "emptySaved": "Tu n’as encore enregistré aucun espace correspondant.",
   "emptyNoMatch": "Aucun espace ne correspond à ta recherche.",
-  "emptyNone": "Il n’y a pas encore d’espaces."
+  "emptyNone": "Il n’y a pas encore d’espaces.",
+  "searchSpaces": "Rechercher des espaces",
+  "searchSpacesPrompt": "Rechercher des espaces…",
+  "a11yExpanded": "Développé",
+  "a11yCollapsed": "Réduit",
+  "a11yShowsMap": "Affiche la carte"
 }

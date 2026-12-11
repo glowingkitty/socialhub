@@ -71,5 +71,9 @@
   "mapOfPeople": "Mapa de personas",
   "legendHome": "Casa",
   "legendMet": "Dónde nos conocimos",
-  "mapPins": "Marcadores del mapa"
+  "mapPins": "Marcadores del mapa",
+  "closeFilters": "Cerrar filtros",
+  "sort": "Ordenar",
+  "resetFilters": "Restablecer filtros",
+  "showResults": "Ver resultados"
 }

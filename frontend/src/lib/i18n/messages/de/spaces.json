@@ -21,5 +21,10 @@
   "unavailableBody": "Vielleicht wurde er entfernt oder ist für dich nicht gelistet.",
   "emptySaved": "Du hast noch keine passenden Spaces gespeichert.",
   "emptyNoMatch": "Keine Spaces passen zu deiner Suche.",
-  "emptyNone": "Es gibt noch keine Spaces."
+  "emptyNone": "Es gibt noch keine Spaces.",
+  "searchSpaces": "Spaces durchsuchen",
+  "searchSpacesPrompt": "Spaces durchsuchen …",
+  "a11yExpanded": "Ausgeklappt",
+  "a11yCollapsed": "Eingeklappt",
+  "a11yShowsMap": "Zeigt die Karte"
 }

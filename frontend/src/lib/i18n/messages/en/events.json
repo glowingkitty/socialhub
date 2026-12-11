@@ -249,5 +249,12 @@
   "questionRequired": "{question} (required)",
   "questionOptional": "{question} (optional)",
   "hostOnlyList": "Only you as the host see this list.",
-  "noMembers": "No project members yet."
+  "noMembers": "No project members yet.",
+  "searchEvents": "Search events",
+  "searchEventsPrompt": "Search events…",
+  "a11yOpensProfile": "Opens the profile",
+  "noticeSomeEvent": "An event",
+  "noticeView": "View",
+  "noticeDismiss": "Dismiss: {notice}",
+  "noticesLabel": "Event updates"
 }

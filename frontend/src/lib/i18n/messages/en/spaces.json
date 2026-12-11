@@ -21,5 +21,10 @@
   "unavailableBody": "It may have been removed, or it isn’t listed for you.",
   "emptySaved": "You haven’t saved any matching spaces yet.",
   "emptyNoMatch": "No spaces match your search.",
-  "emptyNone": "There are no spaces yet."
+  "emptyNone": "There are no spaces yet.",
+  "searchSpaces": "Search spaces",
+  "searchSpacesPrompt": "Search spaces…",
+  "a11yExpanded": "Expanded",
+  "a11yCollapsed": "Collapsed",
+  "a11yShowsMap": "Shows the map"
 }

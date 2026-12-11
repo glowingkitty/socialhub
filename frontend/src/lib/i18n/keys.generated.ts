@@ -39,6 +39,7 @@ export interface MessageParams {
   "common.showMore": undefined;
   "common.spaces": undefined;
   "common.yes": undefined;
+  "events.a11yOpensProfile": undefined;
   "events.a11yOpensSpace": undefined;
   "events.accept": undefined;
   "events.acceptName": { "name": string | number };
@@ -186,8 +187,12 @@ export interface MessageParams {
   "events.noticeCancelled": { "title": string | number };
   "events.noticeChanged": { "title": string | number };
   "events.noticeDeclined": { "title": string | number };
+  "events.noticeDismiss": { "notice": string | number };
   "events.noticeInvited": { "title": string | number };
   "events.noticeSignup": { "title": string | number };
+  "events.noticeSomeEvent": undefined;
+  "events.noticeView": undefined;
+  "events.noticesLabel": undefined;
   "events.onTheMap": undefined;
   "events.online": undefined;
   "events.onlineEvent": undefined;
@@ -253,6 +258,8 @@ export interface MessageParams {
   "events.rsvpSummary": { "going": string | number; "interested": string | number };
   "events.saveChanges": undefined;
   "events.saving": undefined;
+  "events.searchEvents": undefined;
+  "events.searchEventsPrompt": undefined;
   "events.searching": undefined;
   "events.seeComing": undefined;
   "events.seeComingWaiting": { "count": number };
@@ -296,6 +303,7 @@ export interface MessageParams {
   "language.systemWithCurrent": { "language": string | number };
   "places.aroundYou": undefined;
   "places.chooseMonth": undefined;
+  "places.closeFilters": undefined;
   "places.clusterPeople": { "count": number };
   "places.clusterPosts": { "count": number };
   "places.communityListing": undefined;
@@ -349,12 +357,15 @@ export interface MessageParams {
   "places.precisionYear": undefined;
   "places.recommended": undefined;
   "places.remove": undefined;
+  "places.resetFilters": undefined;
   "places.searchAnother": undefined;
   "places.searching": undefined;
   "places.seeEvents": undefined;
   "places.seePeople": undefined;
   "places.seeSpaces": undefined;
   "places.selected": undefined;
+  "places.showResults": undefined;
+  "places.sort": undefined;
   "places.sourceName": { "name": string | number };
   "places.spanHours": { "count": number };
   "places.spanMinutes": { "count": number };
@@ -367,6 +378,9 @@ export interface MessageParams {
   "places.whereMet": undefined;
   "places.whereMetName": { "name": string | number };
   "places.year": undefined;
+  "spaces.a11yCollapsed": undefined;
+  "spaces.a11yExpanded": undefined;
+  "spaces.a11yShowsMap": undefined;
   "spaces.allSpaces": undefined;
   "spaces.comeSayHello": undefined;
   "spaces.communitySpaces": undefined;
@@ -385,6 +399,8 @@ export interface MessageParams {
   "spaces.noWebsiteSample": undefined;
   "spaces.save": undefined;
   "spaces.saved": undefined;
+  "spaces.searchSpaces": undefined;
+  "spaces.searchSpacesPrompt": undefined;
   "spaces.unavailableBody": undefined;
   "spaces.unavailableTitle": undefined;
   "spaces.visitorsMore": { "count": number; "name": string | number };

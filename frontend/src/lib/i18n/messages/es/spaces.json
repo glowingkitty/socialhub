@@ -21,5 +21,10 @@
   "unavailableBody": "Puede que se haya eliminado o que no esté visible para ti.",
   "emptySaved": "Todavía no has guardado ningún espacio que coincida.",
   "emptyNoMatch": "Ningún espacio coincide con tu búsqueda.",
-  "emptyNone": "Todavía no hay espacios."
+  "emptyNone": "Todavía no hay espacios.",
+  "searchSpaces": "Buscar espacios",
+  "searchSpacesPrompt": "Buscar espacios…",
+  "a11yExpanded": "Desplegado",
+  "a11yCollapsed": "Contraído",
+  "a11yShowsMap": "Muestra el mapa"
 }

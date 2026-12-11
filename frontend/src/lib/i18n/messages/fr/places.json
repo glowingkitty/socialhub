@@ -71,5 +71,9 @@
   "mapOfPeople": "Carte des personnes",
   "legendHome": "Domicile",
   "legendMet": "Où on s’est rencontrés",
-  "mapPins": "Épingles de la carte"
+  "mapPins": "Épingles de la carte",
+  "closeFilters": "Fermer les filtres",
+  "sort": "Trier",
+  "resetFilters": "Réinitialiser les filtres",
+  "showResults": "Voir les résultats"
 }

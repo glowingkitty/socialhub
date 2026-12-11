@@ -249,5 +249,12 @@
   "questionRequired": "{question} (obligatoria)",
   "questionOptional": "{question} (opcional)",
   "hostOnlyList": "Solo tú, como anfitrión, ves esta lista.",
-  "noMembers": "Todavía no hay miembros en el proyecto."
+  "noMembers": "Todavía no hay miembros en el proyecto.",
+  "searchEvents": "Buscar eventos",
+  "searchEventsPrompt": "Buscar eventos…",
+  "a11yOpensProfile": "Abre el perfil",
+  "noticeSomeEvent": "Un evento",
+  "noticeView": "Ver",
+  "noticeDismiss": "Descartar: {notice}",
+  "noticesLabel": "Novedades de eventos"
 }
