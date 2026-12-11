@@ -11,13 +11,13 @@ struct GuestIntro: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("SocialHub")
+            Text(verbatim: "SocialHub") // i18n-ignore: brand
                 .font(.lexend(38, .bold))
                 .accessibilityAddTraits(.isHeader)
-            Text("Meet friends in person &\nstay connected.\nNo ads, no bots, privacy first.")
+            Text(L10n.People.guestTagline)
                 .font(.lexend(16, .semibold))
             Button(action: onSignup) {
-                Text(hasGuestData ? "Sign up to sync" : "Sign up")
+                Text(hasGuestData ? L10n.People.guestSignUpSync : L10n.People.guestSignUp)
                     .font(.lexend(16, .bold))
                     .foregroundStyle(theme.inverse)
                     .padding(.horizontal, 28)
@@ -30,10 +30,10 @@ struct GuestIntro: View {
                 // Its own card (owner request 30 Nov 2026; web `.guest-sync-note`): the guest's data
                 // lives only on this device.
                 HStack(alignment: .top, spacing: 10) {
-                    StrokeGlyph(path: "M4 5.5h16v10H4zM2.5 18.5h19M12 8.5v3.5M12 14.2h.01", size: 20, lineWidth: 1.8)
+                    StrokeGlyph(path: "M4 5.5h16v10H4zM2.5 18.5h19M12 8.5v3.5M12 14.2h.01", size: 20, lineWidth: 1.8) // i18n-ignore: SVG path
                         .foregroundStyle(theme.accent)
                         .padding(.top, 1)
-                    Text("Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.")
+                    Text(L10n.People.guestDataNote)
                         .font(.lexend(13))
                         .lineSpacing(2)
                         .multilineTextAlignment(.leading)
@@ -44,15 +44,15 @@ struct GuestIntro: View {
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceStrong.opacity(0.7)))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.")
+                .accessibilityLabel(L10n.People.a11yGuestDataNote)
                 .accessibilityIdentifier("guest-sync-note")
             }
-            Button(expanded ? "Show less" : "Or learn more") { expanded.toggle() }
+            Button(expanded ? L10n.Common.showLess : L10n.People.guestLearnMore) { expanded.toggle() }
                 .font(.lexend(16, .semibold))
                 .foregroundStyle(theme.muted)
                 .buttonStyle(.pressable)
             if expanded {
-                Text("Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.")
+                Text(L10n.People.guestMore)
                     .font(.lexend(16))
                     .frame(maxWidth: 464)
             }
@@ -89,21 +89,30 @@ struct GuestSignupPreview: View {
     @State private var check: UsernameCheck?
     let onClose: () -> Void
 
-    init(initialTab: String = "Sign up", onClose: @escaping () -> Void) {
+    init(initialTab: String = "Sign up", onClose: @escaping () -> Void) { // i18n-ignore: tab id
         _tab = State(initialValue: initialTab)
         self.onClose = onClose
     }
 
-    private let tabs = ["Sign up", "Log in", "Link device"]
+    /// Tab ids (English, also used by `guest.signupTab`); shown through `tabLabel`.
+    private let tabs = ["Sign up", "Log in", "Link device"] // i18n-ignore: tab ids
+
+    private func tabLabel(_ id: String) -> String {
+        switch id {
+        case "Log in": L10n.People.guestLogIn // i18n-ignore: tab id
+        case "Link device": L10n.People.guestLinkDevice // i18n-ignore: tab id
+        default: L10n.People.guestSignUp
+        }
+    }
 
     var body: some View {
-        AccountDialogOverlay(label: "SocialHub account", close: onClose) { content }
+        AccountDialogOverlay(label: L10n.People.guestAccountDialog, close: onClose) { content }
     }
 
     private var content: some View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text(tab).font(.lexend(22, .semibold)).accessibilityAddTraits(.isHeader)
+                    Text(tabLabel(tab)).font(.lexend(22, .semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button(action: onClose) {
                         Image(systemName: "xmark")
@@ -111,14 +120,14 @@ struct GuestSignupPreview: View {
                             .background(theme.surfaceSoft, in: Circle())
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Close")
+                    .accessibilityLabel(L10n.Common.close)
                 }
                 HStack(spacing: 3) {
                     ForEach(tabs, id: \.self) { label in
                         Button {
                             tab = label
                         } label: {
-                            Text(label)
+                            Text(tabLabel(label))
                                 .font(.lexend(12.8, tab == label ? .semibold : .regular))
                                 .foregroundStyle(tab == label ? theme.ink : theme.muted)
                                 .frame(maxWidth: .infinity, minHeight: 42)
@@ -132,19 +141,19 @@ struct GuestSignupPreview: View {
                 }
                 .padding(3)
                 .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14))
-                .accessibilityLabel("Account options")
+                .accessibilityLabel(L10n.People.guestAccountOptions)
                 if model.guest.isLive {
                     switch tab {
-                    case "Log in": LiveLoginForm(done: onClose)
-                    case "Link device": LiveLinkDeviceForm(done: onClose)
+                    case "Log in": LiveLoginForm(done: onClose) // i18n-ignore: tab id
+                    case "Link device": LiveLinkDeviceForm(done: onClose) // i18n-ignore: tab id
                     default: LiveSignupForm(done: onClose)
                     }
                 } else {
-                    if tab == "Sign up" {
+                    if tab == "Sign up" { // i18n-ignore: tab id
                         SignupUsernameField(name: $name, check: $check)
                             .onAppear { if name.isEmpty { name = model.guest.username } }
                     }
-                    Text("Account setup is available in the web preview.")
+                    Text(L10n.People.guestWebOnly)
                         .font(.lexend(14))
                         .foregroundStyle(theme.muted)
                         .accessibilityIdentifier("guest-signup-web-only")
@@ -218,7 +227,7 @@ struct SignupUsernameField: View {
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Available usernames")
+                .accessibilityLabel(L10n.People.guestUsernames)
                 .accessibilityIdentifier("signup-suggestions")
             }
         }
@@ -239,7 +248,7 @@ struct SignupUsernameField: View {
     private var status: String {
         if !problem.isEmpty { return problem }
         guard let check else { return "" }
-        return check.available ? "\(name) is available." : "\(name) is already taken."
+        return check.available ? L10n.People.usernameAvailable(name: name) : L10n.People.usernameTaken(name: name)
     }
 }
 
@@ -254,7 +263,7 @@ struct GuestPreviewLabel: View {
     var overlay = false
 
     var body: some View {
-        Text("Dummy")
+        Text(L10n.People.dummyLabel)
             .font(.lexendFixed(12, .semibold))
             .foregroundStyle(overlay ? Color.white : theme.ink)
             .padding(.horizontal, 9)

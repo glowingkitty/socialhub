@@ -40,7 +40,7 @@ struct NotificationTypeSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Notify me about")
+            Text(L10n.Notifications.typesHeading)
                 .font(.lexend(12, .semibold))
                 .foregroundStyle(theme.ink)
                 .padding(.bottom, 2)
@@ -66,7 +66,7 @@ struct NotificationTypeSettingsView: View {
         }
         .padding(.top, 14)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Notify me about")
+        .accessibilityLabel(L10n.Notifications.typesHeading)
         .accessibilityIdentifier("notify-switches")
         .task(id: model.notificationSwitchesOnAccount) {
             // A failed load keeps what is shown (all on); the next visit tries again.

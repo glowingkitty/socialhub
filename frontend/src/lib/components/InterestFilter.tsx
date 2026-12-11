@@ -1,3 +1,4 @@
+import { t, useLanguage } from "#lib/i18n";
 import { interestLabel, isShared, matchKey } from "#lib/interests";
 
 interface Props {
@@ -14,11 +15,12 @@ interface Props {
  * selected interest; everything is compared on this device.
  */
 export default function InterestFilter({ options, selected, onChange, mine }: Props) {
+  useLanguage();
   if (!options.length) return null;
   const on = new Set(selected.map(matchKey));
   return (
     <fieldset className="interest-filter" data-component="InterestFilter">
-      <legend>Interests</legend>
+      <legend>{t("interests.title")}</legend>
       <div className="interest-options">
         {options.map((key) => {
           const checked = on.has(matchKey(key));
@@ -27,12 +29,12 @@ export default function InterestFilter({ options, selected, onChange, mine }: Pr
               <input type="checkbox" checked={checked} onChange={() => onChange(checked
                 ? selected.filter((value) => matchKey(value) !== matchKey(key))
                 : [...selected, key])} />
-              <span>{interestLabel(key)}{isShared(key, mine) ? <span className="sr-only">, also yours</span> : null}</span>
+              <span>{interestLabel(key)}{isShared(key, mine) ? <span className="sr-only">{t("interests.a11yAlsoYoursSuffix")}</span> : null}</span>
             </label>
           );
         })}
       </div>
-      <p className="filter-hint">Match any selected interest.</p>
+      <p className="filter-hint">{t("interests.filterHint")}</p>
     </fieldset>
   );
 }

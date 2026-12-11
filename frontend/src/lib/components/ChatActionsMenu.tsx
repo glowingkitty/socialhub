@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { ChatAction } from "#lib/chat-actions";
-import { ACTION_LABEL } from "#lib/chat-actions";
+import { ACTION_LABEL, isMuted } from "#lib/chat-actions";
+import { t } from "#lib/i18n";
 import type { Conversation } from "#lib/types";
 import { actionName } from "./ChatSwipeRow";
 import "./ChatActionsMenu.css";
@@ -50,7 +51,7 @@ export default function ChatActionsMenu({ chat, now, anchor, opener, onAction, o
     <div
       ref={menu}
       role="menu"
-      aria-label={`Actions for ${chat.title}`}
+      aria-label={t("chats.a11yActionsFor", { name: chat.title })}
       className="chat-actions-menu"
       onKeyDown={(event) => {
         const list = items();
@@ -84,7 +85,7 @@ export default function ChatActionsMenu({ chat, now, anchor, opener, onAction, o
           <span className="chat-menu-dot" aria-hidden="true" />
           {/* "Mark as unread/read"; the others by their short label, "…" where a picker follows. */}
           {action === "unread" ? actionName(action, chat, now) : ACTION_LABEL(action, chat, now)}
-          {action === "remind" || (action === "mute" && ACTION_LABEL(action, chat, now) === "Mute") ? "…" : ""}
+          {action === "remind" || (action === "mute" && !isMuted(chat, now)) ? "…" : ""}
         </button>
       ))}
     </div>,

@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
+import { t } from "#lib/i18n";
 import "./MessageRequestSettings.css";
 
 export default function ReadReceiptSettings() {
@@ -16,7 +17,7 @@ export default function ReadReceiptSettings() {
   useEffect(() => {
     if (!live) return;
     let active = true;
-    chats!.readReceiptDefault!().then((value) => active && setOn(value), (error) => active && setStatus(friendlyError(error, "Couldn’t load this setting.")));
+    chats!.readReceiptDefault!().then((value) => active && setOn(value), (error) => active && setStatus(friendlyError(error, t("privacy.loadSettingFailed"))));
     return () => { active = false; };
   }, [live]);
   if (!live) return null;
@@ -27,24 +28,20 @@ export default function ReadReceiptSettings() {
     setOn(next);
     try {
       await chats!.setReadReceipts!("default", undefined, next);
-      setStatus("Saved.");
+      setStatus(t("privacy.saved"));
     } catch (error) {
       setOn(before);
-      setStatus(friendlyError(error, "Couldn’t save the setting."));
+      setStatus(friendlyError(error, t("privacy.saveSettingFailed")));
     }
   }
   return (
     <div className="message-request-settings" role="group" aria-labelledby="read-receipt-settings-title" data-component="ReadReceiptSettings">
-      <h3 id="read-receipt-settings-title">Read receipts</h3>
+      <h3 id="read-receipt-settings-title">{t("privacy.readReceiptsTitle")}</h3>
       <label className="toggle-row">
         <input type="checkbox" checked={on ?? false} disabled={on === null} onChange={(event) => void change(event.currentTarget.checked)} data-testid="read-receipts-default" />
-        <span>Show when I’ve read messages</span>
+        <span>{t("privacy.readReceiptsToggle")}</span>
       </label>
-      <p className="note">
-        Off by default. In a one-to-one chat they show only when you both have them on: turn them off and you
-        won’t see others’ either. Each chat can have its own choice in its info; groups have one setting for
-        everyone. “Delivered” always shows. Receipts are end-to-end encrypted.
-      </p>
+      <p className="note">{t("privacy.readReceiptsHelp")}</p>
       <p className="status" role="status">{status}</p>
     </div>
   );

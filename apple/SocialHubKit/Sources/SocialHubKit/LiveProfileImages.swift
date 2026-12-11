@@ -85,8 +85,8 @@ extension LiveSession: ProfileImageBackend {
         } else {
             ownMediaSync.publicVersion = nil
         }
-        sizedProfileImages[Self.sizedKey("me", path, .medium)] = profileImageStore.add(photo.medium, name: "me-\(kind.rawValue)-medium")
-        sizedProfileImages[Self.sizedKey("me", path, .large)] = profileImageStore.add(photo.large, name: "me-\(kind.rawValue)-large")
+        sizedProfileImages[Self.sizedKey("me", path, .medium)] = profileImageStore.add(photo.medium, name: "me-\(kind.rawValue)-medium") // i18n-ignore: image cache key
+        sizedProfileImages[Self.sizedKey("me", path, .large)] = profileImageStore.add(photo.large, name: "me-\(kind.rawValue)-large") // i18n-ignore: image cache key
         return ai
     }
 

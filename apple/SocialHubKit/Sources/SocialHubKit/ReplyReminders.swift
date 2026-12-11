@@ -15,18 +15,21 @@ import Foundation
 public enum ReplyReminders {
     public static let defaultDelayMinutes = 2 * 24 * 60
     /// Settings choices in web order; nil is Off.
-    public static let choices: [(minutes: Int?, label: String)] = [
-        (nil, "Off"),
-        (60, "After 1 hour"),
-        (24 * 60, "After 1 day"),
-        (2 * 24 * 60, "After 2 days"),
-        (3 * 24 * 60, "After 3 days"),
-        (7 * 24 * 60, "After 1 week"),
-    ]
-    public static let title = "Waiting for your reply"
-    public static let manualBody = "Time to follow up."
+    public static let delays: [Int?] = [nil, 60, 24 * 60, 2 * 24 * 60, 3 * 24 * 60, 7 * 24 * 60]
+    /// The delay choices with their labels in the UI language ("Off", "After 1 hour" … "After 1 week").
+    public static var choices: [(minutes: Int?, label: String)] { delays.map { ($0, label($0)) } }
+    /// "Off", "After 1 hour", "After 2 days", "After 1 week" (web `delayLabel`).
+    public static func label(_ minutes: Int?) -> String {
+        guard let minutes else { return L10n.Common.off }
+        if minutes > 0, minutes % (7 * 24 * 60) == 0 { return L10n.Notifications.delayWeeks(count: minutes / (7 * 24 * 60)) }
+        if minutes > 0, minutes % (24 * 60) == 0 { return L10n.Notifications.delayDays(count: minutes / (24 * 60)) }
+        if minutes > 0, minutes % 60 == 0 { return L10n.Notifications.delayHours(count: minutes / 60) }
+        return L10n.Notifications.delayMinutes(count: minutes)
+    }
+    public static var title: String { L10n.Notifications.replyTitle }
+    public static var manualBody: String { L10n.Notifications.manualBody }
     public static func manualTitle(_ chatTitle: String) -> String {
-        chatTitle.isEmpty ? "Chat reminder" : "Reminder: \(chatTitle)"
+        chatTitle.isEmpty ? L10n.Notifications.manualTitleUnnamed : L10n.Notifications.manualTitle(name: chatTitle)
     }
 
     /// Someone else wrote last (account chats: the server says so).
@@ -69,14 +72,14 @@ public enum ReplyReminders {
     public static func text(_ titles: [String]) -> String {
         let known = titles.filter { !$0.isEmpty }
         if known.isEmpty {
-            return titles.count > 1 ? "\(titles.count) chats are waiting for your reply" : "A chat is waiting for your reply"
+            return titles.count > 1 ? L10n.Notifications.replyUnknownMany(count: titles.count) : L10n.Notifications.replyUnknownOne
         }
-        if titles.count == 1 { return "Chat with \(known[0]) is waiting for your reply" }
+        if titles.count == 1 { return L10n.Notifications.replyOne(name: known[0]) }
         let more = titles.count - min(known.count, 2)
-        if more == 0 { return "\(known[0]) and \(known[1]) are waiting for your reply" }
+        if more == 0 { return L10n.Notifications.replyTwo(first: known[0], second: known[1]) }
         return known.count > 1
-            ? "\(known[0]), \(known[1]) and \(more) more are waiting for your reply"
-            : "\(known[0]) and \(more) more are waiting for your reply"
+            ? L10n.Notifications.replyTwoMore(count: more, first: known[0], second: known[1])
+            : L10n.Notifications.replyOneMore(count: more, first: known[0])
     }
 
     /// Demo chats: remember when a wait was first seen (a time for the delay to count from) and
@@ -106,8 +109,8 @@ public enum ReplyReminders {
         public var body: String
     }
 
-    public static func manualId(_ chatId: String) -> String { "chat-reminder-\(chatId)" }
-    public static func replyId(_ chatId: String) -> String { "reply-reminder-\(chatId)" }
+    public static func manualId(_ chatId: String) -> String { "chat-reminder-\(chatId)" } // i18n-ignore
+    public static func replyId(_ chatId: String) -> String { "reply-reminder-\(chatId)" } // i18n-ignore
 
     /// The notifications to schedule at `now`: every future manual reminder and every future
     /// reply reminder. Titles and bodies name the chat only, never a message.
@@ -130,13 +133,12 @@ public enum ReplyReminders {
     /// (web `reminderStatus`; the app shows notifications itself, so there is no iOS-Safari case).
     public static func status(delayMinutes: Int?, permission: Permission) -> (note: String, allow: Bool) {
         if delayMinutes == nil {
-            return ("No reminders for chats waiting for your reply. Reminders you set yourself still arrive.", false)
+            return (L10n.Notifications.statusOff, false)
         }
         switch permission {
-        case .notDetermined: return ("Allow notifications to get reminders while SocialHub is closed.", true)
-        case .denied:
-            return ("Notifications are off for SocialHub in Settings, so reminders show only while the app is open.", false)
-        case .granted: return ("Reminders arrive even when SocialHub is closed. They name the chat, never the message.", false)
+        case .notDetermined: return (L10n.Notifications.statusAllowAccount, true)
+        case .denied: return (L10n.Notifications.statusDeniedDevice, false)
+        case .granted: return (L10n.Notifications.statusSubscribed, false)
         }
     }
 }

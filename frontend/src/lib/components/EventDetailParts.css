@@ -34,7 +34,7 @@
 .event-area-note { display: block; margin-top: 4px; }
 .event-attendees small { color: var(--muted); }
 .event-cover { position: relative; }
-.event-cover .media-badges { position: absolute; top: 10px; right: 10px; }
+.event-cover .media-badges { position: absolute; top: 10px; inset-inline-end: 10px; }
 .item-notices { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
 .item-notice {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px;

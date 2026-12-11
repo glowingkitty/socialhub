@@ -120,7 +120,7 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
         guard let attachment else { return text }
-        return text.isEmpty ? "File: \(attachment)" : "\(text)\nFile: \(attachment)"
+        return text.isEmpty ? L10n.Misc.fileLine(name: attachment) : L10n.Misc.textWithFile(text: text, name: attachment)
     }
 }
 
@@ -189,7 +189,7 @@ public final class LiveSession {
     public static let pollInterval: Duration = .seconds(3)
     /// Largest chat attachment (web real.ts: 4 MiB).
     public static let attachmentLimit = 4 * 1024 * 1024
-    public static let restoreFailedNotice = "This device’s saved session couldn’t be opened. Please log in again."
+    public static var restoreFailedNotice: String { L10n.Errors.savedSessionUnavailable }
 
     @ObservationIgnored public let client: CoreClient
     @ObservationIgnored let profileStore: LocalProfileStore
@@ -421,7 +421,8 @@ public final class LiveSession {
     public func displayName(_ coreId: String, fallback: String? = nil) -> String {
         if let name = names[coreId], !name.isEmpty { return name }
         if let fallback, !fallback.isEmpty { return fallback }
-        return "Someone \(coreId.prefix(4))"
+        let short = String(coreId.prefix(4))
+        return L10n.Misc.someoneId(id: short)
     }
 
     func personId(_ coreId: String) -> String {
@@ -657,7 +658,7 @@ public final class LiveSession {
         }
     }
     /// Web real.ts `GUEST_EXPIRY_NOTICE`.
-    public static let guestExpiryNotice = "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months."
+    public static var guestExpiryNotice: String { L10n.Onboarding.guestExpiryNotice }
 
     /// "Edit profile" of a guest: a new private name, sent end-to-end to connections.
     public func rename(_ name: String) async throws {
@@ -730,8 +731,8 @@ public final class LiveSession {
                 if !fresh.isEmpty {
                     try? await refreshConnections()
                     for request in fresh {
-                        push(InAppBanner(id: "connected-\(request.id)", kind: .accepted, title: "\(request.name) connected with you",
-                                         body: "You can chat now", avatar: request.avatar, target: .person(request.personId), personId: request.personId))
+                        push(InAppBanner(id: "connected-\(request.id)", kind: .accepted, title: L10n.Misc.connectedWithYou(name: request.name),
+                                         body: L10n.Notifications.bannerAcceptedBody, avatar: request.avatar, target: .person(request.personId), personId: request.personId))
                     }
                 }
             }
@@ -1092,7 +1093,7 @@ public final class LiveSession {
         let ids = Set(active.map(\.0))
         // Removed from a group (or it closed): say so once (web real.ts `refreshChats`).
         for chat in chats where !ids.contains(chat.id) && chat.group != nil && leavingGroups.remove(chat.id) == nil {
-            notice = "You\u{2019}re no longer in \u{201C}\(chat.title)\u{201D}."
+            notice = L10n.Errors.removedFromGroup(title: chat.title)
         }
         chats.removeAll { !ids.contains($0.id) }
         let chatIndices = Dictionary(chats.indices.map { (chats[$0].id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -1406,14 +1407,14 @@ public final class LiveSession {
         guard let found = chat(id), let message = found.messages.last else { return nil }
         let name = person(message.authorId)?.name ?? found.title
         // Groups: "Lena in Supper club" (web real.ts `latest`).
-        let sender = found.group != nil ? "\(name) in \(found.title)" : name
+        let sender = found.group != nil ? L10n.Misc.inGroup(name: name, group: found.title) : name
         let text: String
         if let system = message.system {
             text = GroupChats.systemText(system, authorId: message.authorId, connected: { self.person($0)?.connected == true }) {
-                self.person($0)?.name ?? "Someone"
+                self.person($0)?.name ?? L10n.Chats.someone
             }
         } else {
-            text = GroupChats.preview(message.asMessage(), name: { self.person($0)?.name ?? "Someone" })
+            text = GroupChats.preview(message.asMessage(), name: { self.person($0)?.name ?? L10n.Chats.someone })
         }
         // One-to-one chats show the sender's picture; groups the glyph.
         return (sender, text, message.authorId == "me", found.group == nil ? message.authorId : nil)

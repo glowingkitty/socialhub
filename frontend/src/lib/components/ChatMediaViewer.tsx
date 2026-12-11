@@ -24,6 +24,7 @@ import { isPdf, riskyFile } from "#lib/chat-files";
 import { RiskyFileDialog } from "./ChatFiles";
 import ChatPdfViewer from "./ChatPdfViewer";
 import { MediaExpiryTile } from "./ChatMessageActions";
+import { t, useLanguage } from "#lib/i18n";
 
 import { ChatPhotoProtectionNotice, isStrangerPhoto, useChatPhotoProtection, useStrangerPhotoSetting } from "./ChatPhotoProtection";
 
@@ -36,6 +37,7 @@ interface Props {
 
 export default function ChatMediaViewer({ chat, messageId, index, onClose }: Props) {
   useStore();
+  useLanguage();
   const protectStrangers = useStrangerPhotoSetting();
   const privateMessage = chat.messages.find(({ id }) => id === messageId)?.expiry;
   const all = chatMediaList(chat).filter(({ message }) =>
@@ -67,7 +69,7 @@ export default function ChatMediaViewer({ chat, messageId, index, onClose }: Pro
     return entry ? chatMediaUrl(chat, entry.message, entry.index, "thumb").url : undefined;
   };
   return (
-    <Modal aria-label="Fullscreen chat media" onClose={() => dismiss()} animateOpening={false} className="media-viewer chat-media-viewer" data-component="PostMediaViewer" data-viewer="chat">
+    <Modal aria-label={t("chats.a11yMediaViewer")} onClose={() => dismiss()} animateOpening={false} className="media-viewer chat-media-viewer" data-component="PostMediaViewer" data-viewer="chat">
       <div ref={surface} className="viewer-surface">
         <Item
           key={`${current.message.id}:${current.index}`}
@@ -133,7 +135,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const full = item.kind === "file" && !pdf ? { state: "ready", url: undefined } : chatMediaUrl(chat, message, index, "full");
   const thumb = chatMediaUrl(chat, message, index, "thumb");
   const protection = useChatPhotoProtection(chat.id, message, index, full.url ?? feed.url ?? thumb.url);
-  const sender = message.authorId === "me" ? "You" : personById(message.authorId).name;
+  const sender = message.authorId === "me" ? t("chats.you") : personById(message.authorId).name;
   const expired = full.state === "expired" || (!pdf && thumb.state === "expired");
   // Media sync (docs/specs/media-sync.md): waiting for a tap, or gone from the server.
   const waiting = (pdf ? [full.state] : [thumb.state, full.state]).find((state) => state === "tap" || state === "requested" || state === "unavailable");
@@ -158,8 +160,8 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
       else await shareChatMedia(chat, message, index);
     } catch (error) {
       const reason = (error as Error).message;
-      if ((error as Error).name !== "AbortError") notify(/requested/.test(reason) ? "Requested from your other device. Try again once it’s there."
-        : /unavailable/.test(reason) ? "Not available on this device. Open on your phone." : /^410\b|expired/.test(reason) ? "This has expired." : "That didn’t work. Try again.");
+      if ((error as Error).name !== "AbortError") notify(/requested/.test(reason) ? t("chats.mediaRequested")
+        : /unavailable/.test(reason) ? t("chats.mediaNotHere") : /^410\b|expired/.test(reason) ? t("chats.mediaHasExpired") : t("chats.tryAgainError"));
     } finally {
       setBusy("");
     }
@@ -184,25 +186,25 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const videoReady = !!full.url && readyVideo === full.url;
   return (
     <div className="viewer-item" data-focus-mode={focused || undefined} onKeyDown={onKeyDown}>
-      <div ref={gesture.stage} {...(item.kind === "file" ? {} : gesture.stageHandlers)} className="stage" data-document={item.kind === "file" || undefined} role="group" aria-label="Fullscreen media surface" tabIndex={-1} data-component="PostMediaViewer">
+      <div ref={gesture.stage} {...(item.kind === "file" ? {} : gesture.stageHandlers)} className="stage" data-document={item.kind === "file" || undefined} role="group" aria-label={t("chats.a11yMediaSurface")} tabIndex={-1} data-component="PostMediaViewer">
         <div ref={gesture.reel} className="viewer-reel">
           <div className="viewer-media">
             {expired ? (
-              <p className="cmv-expired" data-component="ChatMediaViewer">This {item.kind === "video" ? "video" : item.kind === "file" ? "file" : "photo"} has expired.</p>
+              <p className="cmv-expired" data-component="ChatMediaViewer">{item.kind === "video" ? t("chats.videoExpired") : item.kind === "file" ? t("chats.fileExpired") : t("chats.photoExpired")}</p>
             ) : waiting === "tap" ? (
-              <button type="button" className="cmv-expired cmv-download" onClick={() => allowMedia(chat, message, index)} data-component="ChatMediaViewer">Tap to download</button>
+              <button type="button" className="cmv-expired cmv-download" onClick={() => allowMedia(chat, message, index)} data-component="ChatMediaViewer">{t("chats.tapToDownload")}</button>
             ) : waiting === "requested" ? (
-              <p className="cmv-expired" role="status" data-component="ChatMediaViewer">Requested · waiting for your other device</p>
+              <p className="cmv-expired" role="status" data-component="ChatMediaViewer">{t("chats.mediaRequestedWaiting")}</p>
             ) : waiting === "unavailable" ? (
-              <p className="cmv-expired" role="status" data-component="ChatMediaViewer">Not available on this device. Open on your phone.</p>
+              <p className="cmv-expired" role="status" data-component="ChatMediaViewer">{t("chats.mediaNotHere")}</p>
             ) : item.kind === "file" && !pdf ? (
-              <section className="cmv-pdf" aria-label={item.filename ?? "Document"}>
-                {thumb.url ? <div className="cmv-pdf-page"><img src={thumb.url} alt={`Preview of ${item.filename ?? "document"}`} /></div>
-                  : <p role="status">{thumb.state === "failed" ? "Preview unavailable. Use Download to open the file." : "Opening preview…"}</p>}
+              <section className="cmv-pdf" aria-label={item.filename ?? t("chats.documentFallback")}>
+                {thumb.url ? <div className="cmv-pdf-page"><img src={thumb.url} alt={t("chats.previewOf", { file: item.filename ?? t("chats.documentWord") })} /></div>
+                  : <p role="status">{thumb.state === "failed" ? t("chats.previewUnavailableDownload") : t("chats.openingPreview")}</p>}
               </section>
             ) : pdf ? (
               full.url ? <ChatPdfViewer key={full.url} url={full.url} name={item.filename ?? "PDF"} />
-                : <p className="cmv-expired" role="status" data-component="ChatMediaViewer">{full.state === "failed" ? "This PDF couldn’t be loaded. Try Download." : "Opening PDF…"}</p>
+                : <p className="cmv-expired" role="status" data-component="ChatMediaViewer">{full.state === "failed" ? t("chats.pdfLoadError") : t("chats.openingPdf")}</p>
             ) : item.kind === "video" ? (
               <>
               {backdrop && !videoReady && <img className="viewer-poster" src={backdrop} alt="" draggable={false} />}
@@ -216,7 +218,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
                 controls={false}
                 disablePictureInPicture={!!message.expiry}
                 onContextMenu={message.expiry ? (event) => event.preventDefault() : undefined}
-                aria-label="Chat video"
+                aria-label={t("chats.a11yChatVideo")}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
                 onTimeUpdate={({ currentTarget }) => setTime({ time: currentTarget.currentTime, duration: currentTarget.duration || item.duration || 0 })}
@@ -230,7 +232,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               <img
                 className={protection.covered ? "chat-photo-blurred" : undefined}
                 src={full.url ?? (protection.covered ? feed.url ?? thumb.url : backdrop)}
-                alt={item.filename ? `Photo ${item.filename}` : "Photo"}
+                alt={item.filename ? t("chats.photoNamed", { file: item.filename }) : t("chats.photo")}
                 style={backdrop && !protection.covered ? { backgroundImage: `url("${backdrop}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
                 draggable={false}
                 onContextMenu={message.expiry ? (event) => event.preventDefault() : undefined}
@@ -245,41 +247,42 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
         </div>
       </div>
       <div className="viewer-chrome" data-hidden={focused || undefined} inert={focused} aria-hidden={focused}>
-        <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={dismiss}>×</button>
-        {item.kind !== "file" && onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
-        {item.kind !== "file" && onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
+        <button className="viewer-close" type="button" aria-label={t("chats.a11yCloseViewer")} onClick={dismiss}>×</button>
+        {item.kind !== "file" && onPrevious && <button className="viewer-previous" type="button" aria-label={t("chats.a11yPreviousMedia")} onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
+        {item.kind !== "file" && onNext && <button className="viewer-next" type="button" aria-label={t("chats.a11yNextMedia")} onClick={() => gesture.navigate(1)}><Chevron /></button>}
         <div className="viewer-bottom">
           {item.kind === "video" && !expired ? (
             <div className="viewer-playback">
-              <button type="button" aria-label={playing ? "Pause video" : "Play video"} onClick={togglePlayback}>
+              <button type="button" aria-label={playing ? t("chats.a11yPauseVideo") : t("chats.a11yPlayVideo")} onClick={togglePlayback}>
                 <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
               </button>
               <span className="viewer-time" aria-hidden="true">{mediaClock(time.time)}</span>
-              <input aria-label="Video progress" type="range" min={0} max={time.duration || 1} step={0.01} value={time.time}
+              <input aria-label={t("chats.a11yVideoProgress")} type="range" min={0} max={time.duration || 1} step={0.01} value={time.time}
                 disabled={!time.duration} onChange={(event) => { if (video.current) video.current.currentTime = event.currentTarget.valueAsNumber; }} />
               <span className="viewer-time" aria-hidden="true">{mediaClock(time.duration)}</span>
-              <button className="sound" type="button" aria-label={muted ? "Unmute video" : "Mute video"}
+              <button className="sound" type="button" aria-label={muted ? t("chats.a11yUnmuteVideo") : t("chats.a11yMuteVideo")}
                 onClick={() => { if (video.current) video.current.muted = !muted; setMuted(!muted); }}>
-                {muted ? "Sound off" : "Sound on"}
+                {muted ? t("chats.soundOff") : t("chats.soundOn")}
               </button>
             </div>
           ) : null}
           <footer className="cmv-footer" data-component="ChatMediaViewer">
             <div className="cmv-meta">
-              <strong>{item.kind === "file" ? item.filename ?? "Document" : sender}</strong>
-              <small>{item.kind === "file" ? `${sender} · ` : ""}{message.time}{count > 1 ? ` · ${position + 1} of ${count}` : ""}</small>
+              <strong>{item.kind === "file" ? item.filename ?? t("chats.documentFallback") : sender}</strong>
+              {/* i18n-ignore: a name and a separator */}
+              <small>{item.kind === "file" ? `${sender} · ` : ""}{message.time}{count > 1 ? ` · ${t("chats.positionOf", { position: position + 1, count })}` : ""}</small>
               {message.text ? <p>{message.text}</p> : null}
               {message.expiry?.policy.kind === "timed" && <MediaExpiryTile message={message} onExpire={dismiss} />}
-              {message.expiry?.policy.kind === "once" && <small>Browsers can’t prevent screenshots or screen recordings.</small>}
+              {message.expiry?.policy.kind === "once" && <small>{t("chats.browserScreenshots")}</small>}
             </div>
             {!expired && !message.expiry && !protection.covered ? (
               <div className="cmv-actions">
                 <button type="button" className="button" onClick={() => requestSave("download")} disabled={!!busy || !!message.upload}>
-                  {busy === "download" ? "Saving…" : "Download"}
+                  {busy === "download" ? t("chats.saving") : t("chats.downloadButton")}
                 </button>
                 {canShareFiles() ? (
                   <button type="button" className="button" onClick={() => requestSave("share")} disabled={!!busy || !!message.upload}>
-                    {busy === "share" ? "Opening…" : "Share"}
+                    {busy === "share" ? t("chats.opening") : t("common.share")}
                   </button>
                 ) : null}
               </div>

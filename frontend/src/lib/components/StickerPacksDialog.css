@@ -135,11 +135,11 @@
   border-radius: 10px;
   background: transparent;
   color: inherit;
-  text-align: left;
+  text-align: start;
   font: inherit;
 }
 .sticker-pack-row.builtin[data-component="StickerPacksDialog"] {
-  padding-left: 10px;
+  padding-inline-start: 10px;
 }
 .sticker-pack-icon[data-component="StickerPacksDialog"] {
   flex: 0 0 40px;
@@ -230,7 +230,7 @@
 }
 .sticker-progress ul[data-component="StickerPacksDialog"] {
   margin: 6px 0 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   color: var(--muted);
 }
 .sticker-edit-grid[data-component="StickerPacksDialog"] {
@@ -259,7 +259,7 @@
 .sticker-remove[data-component="StickerPacksDialog"] {
   position: absolute;
   top: 2px;
-  right: 2px;
+  inset-inline-end: 2px;
   width: 30px;
   height: 30px;
   border-radius: 999px;

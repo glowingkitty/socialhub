@@ -102,7 +102,7 @@ struct PeopleMapView: View {
         .ignoresSafeArea()
         .themedMapSurface()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Map of people")
+        .accessibilityLabel(L10n.Places.mapOfPeople)
         .accessibilityIdentifier("people-map")
     }
 
@@ -110,12 +110,12 @@ struct PeopleMapView: View {
 
     private func label(_ cluster: PeopleMapClusters.Cluster, zoom: Double) -> String {
         if cluster.isCluster {
-            let action = opensPeople(cluster, zoom: zoom) ? "View people" : "Zoom in"
-            return "\(cluster.pins.count) people here. \(action)"
+            let action = opensPeople(cluster, zoom: zoom) ? L10n.Places.viewPeople : L10n.Places.zoomIn
+            return L10n.Places.clusterPeopleAction(count: cluster.pins.count, action: action)
         }
         guard let pin = cluster.pins.first else { return "" }
-        if pin.currentBadge { return "\(pin.name), current city: \(pin.place)" }
-        return pin.metBadge ? "\(pin.name), where you met" : pin.name
+        if pin.currentBadge { return L10n.Places.pinCurrentCity(name: pin.name, city: pin.place) }
+        return pin.metBadge ? L10n.Places.pinWhereMetA11y(name: pin.name) : pin.name
     }
 
     private func opensPeople(_ cluster: PeopleMapClusters.Cluster, zoom: Double) -> Bool {
@@ -166,14 +166,14 @@ struct PeopleMapView: View {
                 Text("+").font(.lexend(20, .bold)).frame(width: 30, height: 30)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Zoom in")
+            .accessibilityLabel(L10n.Places.zoomIn)
             .accessibilityIdentifier("map-zoom-in")
             Rectangle().fill(theme.line).frame(width: 30, height: 1)
             Button { zoom(by: -1, width: width) } label: {
                 Text("−").font(.lexend(20, .bold)).frame(width: 30, height: 30)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Zoom out")
+            .accessibilityLabel(L10n.Places.zoomOut)
             .accessibilityIdentifier("map-zoom-out")
         }
         .foregroundStyle(theme.ink)
@@ -369,7 +369,7 @@ private struct CurrentCityBadge: View {
             .frame(width: 22, height: 22)
             .background(Circle().fill(theme.page))
             .shadow(color: Color.black.opacity(0.33), radius: 2, x: 0, y: 1)
-            .accessibilityLabel("Current city")
+            .accessibilityLabel(L10n.Places.legendCurrent)
     }
 }
 
@@ -385,7 +385,7 @@ private struct ClusterPeopleCard: View {
                 Text("×").font(.lexend(20)).frame(width: 32, height: 32)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Close")
+            .accessibilityLabel(L10n.Common.close)
             ScrollView {
                 VStack(spacing: 6) {
                     ForEach(pins) { pin in
@@ -419,7 +419,7 @@ struct HomeBadge: View {
             .frame(width: 22, height: 22)
             .background(Circle().fill(theme.page))
             .shadow(color: Color.black.opacity(0.33), radius: 2, x: 0, y: 1)
-            .accessibilityLabel("Home address")
+            .accessibilityLabel(L10n.Places.homeAddress)
     }
 }
 
@@ -459,7 +459,7 @@ struct MetBadge: View {
             .frame(width: 22, height: 22)
             .background(Circle().fill(theme.page))
             .shadow(color: Color.black.opacity(0.33), radius: 2, x: 0, y: 1)
-            .accessibilityLabel("Where you met")
+            .accessibilityLabel(L10n.Places.whereMet)
     }
 }
 
@@ -508,14 +508,14 @@ struct MetCard: View {
                     Text("×").font(.lexend(20)).foregroundStyle(theme.muted).frame(width: 32, height: 32)
                 }
                 .buttonStyle(.pressableFlat)
-                .accessibilityLabel("Close")
+                .accessibilityLabel(L10n.Common.close)
                 .accessibilityIdentifier("met-card-close")
             }
             HStack(spacing: 6) {
                 HandshakeShape()
                     .stroke(MetBadge.color, style: StrokeStyle(lineWidth: 2.2 * 16 / 24, lineCap: .round, lineJoin: .round))
                     .frame(width: 16, height: 16)
-                Text(name.isEmpty ? "Where you met" : "You met at \(name)")
+                Text(name.isEmpty ? L10n.Places.whereMet : L10n.Places.metAt(place: name))
                     .font(.lexend(15)).foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -523,7 +523,7 @@ struct MetCard: View {
                 Text(when).font(.lexend(13)).foregroundStyle(theme.muted)
             }
             Button(action: openProfile) {
-                Text("View profile")
+                Text(L10n.Places.viewProfile)
                     .font(.lexend(15, .bold))
                     .foregroundStyle(theme.inverse)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -540,7 +540,7 @@ struct MetCard: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(theme.line))
         .shadow(color: Color.black.opacity(0.25), radius: 10, x: 0, y: 6)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Where you met \(pin.name)")
+        .accessibilityLabel(L10n.Places.whereMetName(name: pin.name))
         .accessibilityIdentifier("met-card")
         .onAppear { focused = true }
     }
@@ -569,7 +569,7 @@ struct PeopleMapLegend: View {
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.page.opacity(0.92)))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Map pins")
+            .accessibilityLabel(L10n.Places.mapPins)
             .accessibilityIdentifier("people-map-legend")
         }
     }
@@ -577,10 +577,10 @@ struct PeopleMapLegend: View {
     @ViewBuilder
     private func toggles(compact: Bool, includeMeeting: Bool = true) -> some View {
         if kinds.home {
-            toggle("Home", on: layers.home, id: "map-layer-home", compact: compact) { layers.home.toggle() } icon: { HomeLegendIcon() }
+            toggle(L10n.Places.legendHome, on: layers.home, id: "map-layer-home", compact: compact) { layers.home.toggle() } icon: { HomeLegendIcon() }
         }
         if kinds.current {
-            toggle("Current city", on: layers.current, id: "map-layer-current", compact: compact) { layers.current.toggle() } icon: { CurrentCityIcon() }
+            toggle(L10n.Places.legendCurrent, on: layers.current, id: "map-layer-current", compact: compact) { layers.current.toggle() } icon: { CurrentCityIcon() }
         }
         if includeMeeting { meetingToggle(compact: compact) }
     }
@@ -588,7 +588,7 @@ struct PeopleMapLegend: View {
     @ViewBuilder
     private func meetingToggle(compact: Bool) -> some View {
         if kinds.met {
-            toggle("Where we met", on: layers.met, id: "map-layer-met", compact: compact) { layers.met.toggle() } icon: { MetLegendIcon() }
+            toggle(L10n.Places.legendMet, on: layers.met, id: "map-layer-met", compact: compact) { layers.met.toggle() } icon: { MetLegendIcon() }
         }
     }
 

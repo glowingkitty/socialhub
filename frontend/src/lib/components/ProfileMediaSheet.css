@@ -1,11 +1,11 @@
 .profile-media-sheet[data-component="ProfileMediaSheet"] {
   display: grid;
   gap: 14px;
-  text-align: left;
+  text-align: start;
 }
 .profile-media-sheet[data-component="ProfileMediaSheet"] h2 {
   font-size: 1.15rem;
-  padding-right: 40px;
+  padding-inline-end: 40px;
 }
 /* Private and public side by side (stacked on narrow phones for backgrounds). */
 .pms-slots[data-component="ProfileMediaSheet"] {

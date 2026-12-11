@@ -77,18 +77,4 @@ export function askPermissionState(): AskPermission | null {
   return value === "granted" || value === "denied" ? value : "default";
 }
 
-export const ASK_TITLES: Record<AskMoment, (chatTitle?: string) => string> = {
-  message: (chatTitle) => `Get notified when ${chatTitle?.trim() || "someone"} replies`,
-  post: () => "Get notified when someone comments",
-  event: () => "Get notified when someone joins",
-};
-
-export const ASK_BODIES: Record<AskMoment, string> = {
-  message: "SocialHub tells you about new messages and calls, even when the app is closed. Previews stay end-to-end encrypted.",
-  post: "Hear about comments and likes on your posts, even when the app is closed.",
-  event: "Hear when people join your event or reply, even when the app is closed.",
-};
-
-export const REMIND_BODY = "Notifications are off for SocialHub.";
-export const BANNER_TEXT = "Notifications are off. You won’t hear about new messages.";
-export const primaryLabel = (primary: AskPrimary) => (primary === "settings" ? "Turn on in Settings" : "Turn on notifications");
+// The cards' wording is in lib/notification-ask-flow.ts (`notifications.ask*` messages).

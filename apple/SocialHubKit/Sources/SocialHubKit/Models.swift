@@ -221,7 +221,11 @@ public struct PostEditVersion: Codable, Hashable, Identifiable, Sendable {
     }
 
     public func displayDate(timeZone: TimeZone = .current) -> String {
-        SharedFormatters.string(createdAt, .format("d MMM yyyy, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+        let locale = L10n.locale
+        if locale.language.languageCode?.identifier == "en" {
+            return SharedFormatters.string(createdAt, .format("d MMM yyyy, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+        }
+        return SharedFormatters.string(createdAt, .template("yMMMdjjmm"), locale: locale, timeZone: timeZone)
     }
 }
 
@@ -867,13 +871,13 @@ public enum AppSection: String, Codable, Hashable, Sendable, CaseIterable, Ident
     public static let tabs: [AppSection] = [.people, .posts, .events, .spaces, .chats]
     public var title: String {
         switch self {
-        case .people: "People"
-        case .posts: "Posts"
-        case .events: "Events"
-        case .spaces: "Communities"
-        case .chats: "Chats"
-        case .addContact: "Add contact"
-        case .profile: "Profile"
+        case .people: L10n.Common.people
+        case .posts: L10n.Common.posts
+        case .events: L10n.Common.events
+        case .spaces: L10n.Common.spaces
+        case .chats: L10n.Common.chats
+        case .addContact: L10n.Shell.sectionAddContact
+        case .profile: L10n.Common.profile
         }
     }
     /// +1 when `to` is to the right of `self` in the bottom bar, -1 when left, 0 otherwise (web `sectionDirection`).

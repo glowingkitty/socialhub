@@ -16,6 +16,7 @@ import { linkFor, profileLinkProblem, profileLinkSheet } from "#lib/profile-link
 import { goto } from "#lib/router";
 import { useStore } from "#lib/store";
 import ProfileLinkPanel, { type ProfileLinkStage } from "./ProfileLinkPanel";
+import { t } from "#lib/i18n";
 import "./GroupJoinSheet.css";
 
 /** Start the link chat for `personId` and open it. */
@@ -36,7 +37,7 @@ export default function ProfileLinkSheet() {
   const [closing, setClosing] = useState(false);
   if (!personId) return null;
   const person = demo.people.find(({ id }) => id === personId);
-  const name = person?.name.split(" ")[0] || "them";
+  const name = person?.name.split(" ")[0] || t("profile.linkSheetNameFallback");
 
   function close() {
     profileLinkSheet.personId = "";

@@ -7,11 +7,21 @@ extension AppModel {
         case section(AppSection)
         case profile(String, ProfileTab)
 
-        var label: String {
+        /// "Search people" (web AppShell `SECTION_SEARCH_KEYS`).
+        var searchLabel: String {
             switch self {
-            case .section(let section): section.rawValue.capitalized
-            case .profile(_, .events): "Events"
-            case .profile: "Posts"
+            case .section(let section):
+                switch section {
+                case .people: L10n.Shell.searchPeople
+                case .posts: L10n.Shell.searchPosts
+                case .events: L10n.Shell.searchEvents
+                case .spaces: L10n.Shell.searchSpaces
+                case .chats: L10n.Shell.searchChats
+                case .addContact: L10n.Shell.searchAddContact
+                case .profile: L10n.Shell.searchProfile
+                }
+            case .profile(_, .events): L10n.Shell.searchEvents
+            case .profile: L10n.Shell.searchPosts
             }
         }
     }
@@ -77,13 +87,13 @@ struct SectionSearch: View {
         NavigationStack {
             HStack {
                 Spacer()
-                Button("Close search", action: close)
+                Button(L10n.A11y.closeSearch, action: close)
                     .buttonStyle(.pressable)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("close-section-search")
             }
             .padding(.horizontal, 18)
-            .searchable(text: $query, isPresented: $presented, prompt: Text("Search \(scope.label.lowercased())"))
+            .searchable(text: $query, isPresented: $presented, prompt: Text(scope.searchLabel))
         }
         .frame(height: 110)
         .accessibilityIdentifier("section-search")

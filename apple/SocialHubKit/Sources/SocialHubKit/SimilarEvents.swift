@@ -20,9 +20,9 @@ public enum SimilarEvents {
     /// A suggestion with a map point lies within this distance of the chosen one.
     public static let radiusKm = 10.0
 
-    public static let heading = "Is it one of these?"
-    public static let hint = "Join an event that already exists instead of creating it twice."
-    public static let dismiss = "None of these, create mine"
+    public static var heading: String { L10n.Events.similarHeading }
+    public static var hint: String { L10n.Events.similarHint }
+    public static var dismiss: String { L10n.Events.similarDismiss }
 
     /// What the composer knows so far: `startsAt` and the point only once the person set them.
     public struct Query: Equatable, Sendable {

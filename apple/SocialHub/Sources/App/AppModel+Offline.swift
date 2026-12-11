@@ -110,7 +110,7 @@ extension AppModel {
         }
         liveMediaRevision += 1
         mirrorLive()
-        Self.offlineLog.info("feed from cache: \(snapshot.posts.count) posts, \(snapshot.events.count) events, \(snapshot.spaces.count) spaces")
+        Self.offlineLog.info("feed from cache: \(snapshot.posts.count) posts, \(snapshot.events.count) events, \(snapshot.spaces.count) spaces") // i18n-ignore: log
     }
 
     /// After the feed, events, spaces or their media changed: sealed again a moment later (only
@@ -148,7 +148,7 @@ extension AppModel {
                 try Self.feedVault.save(snapshot.encoded())
                 self.feedCacheSaved = snapshot
             } catch {
-                Self.offlineLog.error("feed cache not saved: \(String(describing: error), privacy: .public)")
+                Self.offlineLog.error("feed cache not saved: \(String(describing: error), privacy: .public)") // i18n-ignore: log
             }
         }
     }

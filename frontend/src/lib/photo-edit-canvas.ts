@@ -7,6 +7,7 @@
 import { editGeometry, editPixels, type PhotoEdit } from "./photo-edit";
 import { drawingOf, paintInk, withDrawing, type InkStroke } from "./drawing";
 import { PHOTO_FULL_EDGE } from "./post-media-limits";
+import { t } from "./i18n";
 
 export interface OpenPhoto {
   source: CanvasImageSource;
@@ -28,7 +29,7 @@ export async function openPhoto(blob: Blob, fallback?: { width: number; height: 
       await image.decode();
     } catch {
       URL.revokeObjectURL(url);
-      throw new Error("This photo couldn’t be opened for editing.");
+      throw new Error(t("composer.photoUnreadable"));
     }
     return {
       source: image,
@@ -48,7 +49,7 @@ export function downscale(photo: OpenPhoto, maxEdge: number): OpenPhoto {
     height: Math.max(1, Math.round(photo.height * fit)),
   });
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Photo editing isn’t available here.");
+  if (!context) throw new Error(t("composer.photoEditUnavailable"));
   context.imageSmoothingQuality = "high";
   context.drawImage(photo.source, 0, 0, canvas.width, canvas.height);
   return { source: canvas, width: canvas.width, height: canvas.height, dispose: () => {} };
@@ -77,7 +78,7 @@ export function drawEdit(canvas: HTMLCanvasElement, photo: OpenPhoto, edit: Phot
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("Photo editing isn’t available here.");
+  if (!context) throw new Error(t("composer.photoEditUnavailable"));
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.clearRect(0, 0, width, height);
   context.imageSmoothingEnabled = true;
@@ -98,7 +99,7 @@ export async function exportEdit(original: Blob, edit: PhotoEdit, fallback?: { w
   try {
     const canvas = drawEdit(document.createElement("canvas"), photo, edit);
     const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Couldn’t save the edited photo.")), "image/png");
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error(t("composer.photoSaveFailed"))), "image/png");
     });
     const strokes = [...(drawingOf(original)?.strokes ?? []), ...(edit.strokes ?? [])];
     return withDrawing(new File([blob], original instanceof File ? original.name.replace(/\.[^.]+$/, "") + ".png" : "edited.png", { type: "image/png" }), projectInk(strokes, photo, edit, PHOTO_FULL_EDGE));

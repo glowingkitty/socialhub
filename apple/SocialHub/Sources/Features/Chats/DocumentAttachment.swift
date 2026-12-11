@@ -132,26 +132,26 @@ struct ChatDocumentViewer: View {
                     Image(systemName: "xmark").padding(12)
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close fullscreen media")
+                .accessibilityLabel(L10n.Chats.a11yCloseViewer)
             }
             Group {
                 if let rendering {
                     rendering.resizable().scaledToFit()
-                        .accessibilityLabel("\(name), page \(page + 1)")
+                        .accessibilityLabel(L10n.Chats.documentPage(file: name, position: page + 1))
                         .accessibilityIdentifier("chat-document-page")
                 } else if let thumbnail, let image = PlatformImage.image(thumbnail) {
-                    image.resizable().scaledToFit().accessibilityLabel("Preview of \(name)")
+                    image.resizable().scaledToFit().accessibilityLabel(L10n.Chats.previewOf(file: name))
                 } else {
-                    Text(loading ? "Opening preview…" : "Preview unavailable. Use Download to open the file.")
+                    Text(loading ? L10n.Chats.openingPreview : L10n.Chats.previewUnavailableDownload)
                         .multilineTextAlignment(.center)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let pdf, pdf.pageCount > 1 {
                 HStack {
-                    Button("Previous page") { page -= 1 }.disabled(page == 0)
-                    Text("\(page + 1) / \(pdf.pageCount)").accessibilityLabel("Page \(page + 1) of \(pdf.pageCount)")
-                    Button("Next page") { page += 1 }.disabled(page + 1 == pdf.pageCount)
+                    Button(L10n.Chats.previousPage) { page -= 1 }.disabled(page == 0)
+                    Text("\(page + 1) / \(pdf.pageCount)").accessibilityLabel(L10n.Chats.documentPageOf(position: page + 1, total: pdf.pageCount))
+                    Button(L10n.Chats.nextPage) { page += 1 }.disabled(page + 1 == pdf.pageCount)
                 }
                 .buttonStyle(.pressable)
             }
@@ -159,10 +159,10 @@ struct ChatDocumentViewer: View {
                 Text(name).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 if let exportURL {
-                    ShareLink(item: exportURL) { Text("Save or share") }
+                    ShareLink(item: exportURL) { Text(L10n.Chats.mediaSaveShare) }
                         .buttonStyle(.pressable)
                 } else {
-                    Button(saving ? "Preparing…" : "Download") {
+                    Button(saving ? L10n.Chats.preparing : L10n.Chats.downloadButton) {
                         saving = true
                         Task { @MainActor in
                             exportURL = await export()
@@ -174,7 +174,7 @@ struct ChatDocumentViewer: View {
                     .disabled(saving)
                 }
             }
-            if failed { Text("This file couldn’t be downloaded. Try again.") }
+            if failed { Text(L10n.Chats.fileDownloadError(file: name)) }
         }
         .font(.lexend(14))
         .foregroundStyle(.white)

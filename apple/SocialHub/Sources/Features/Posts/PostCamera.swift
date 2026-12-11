@@ -1,6 +1,7 @@
 // Web counterpart: CameraPreview in frontend/src/lib/components/PostComposer.tsx.
 @preconcurrency import AVFoundation
 import SwiftUI
+import SocialHubKit
 
 @MainActor
 private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate {
@@ -25,7 +26,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
 
     func start() async {
         guard await AVCaptureDevice.requestAccess(for: .video) else {
-            error = "The camera couldn’t be opened. You can choose a photo instead."
+            error = L10n.Composer.cameraError
             return
         }
         guard !Task.isCancelled else { return }
@@ -65,7 +66,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
             }
             ready = session.isRunning
         } catch {
-            self.error = "The camera couldn’t be opened. You can choose a photo instead."
+            self.error = L10n.Composer.cameraError
         }
     }
 
@@ -109,7 +110,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
         // capturePhoto raises an exception without an active, enabled video connection.
         guard session.isRunning, let connection = output.connection(with: .video), connection.isActive, connection.isEnabled else {
             ready = false
-            error = "Couldn’t capture a photo. Try again or choose a photo."
+            error = L10n.Composer.captureFailedDevice
             return
         }
         didCapture = completion
@@ -125,7 +126,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
             let callback = didCapture
             didCapture = nil
             if let bytes, error == nil { callback?(bytes) }
-            else { self.error = "Couldn’t capture a photo. Try again or choose a photo." }
+            else { self.error = L10n.Composer.captureFailedDevice }
         }
     }
 }
@@ -149,11 +150,11 @@ struct PostCamera: View {
             }
             HStack(spacing: 6) {
                 if camera.error.isEmpty {
-                    Button("Capture photo") { camera.capture(onPhoto) }
+                    Button(L10n.Composer.capturePhoto) { camera.capture(onPhoto) }
                         .buttonStyle(.pressable)
                         .disabled(!camera.ready)
                 }
-                Button("Close camera", action: onClose).buttonStyle(.pressable)
+                Button(L10n.Composer.closeCamera, action: onClose).buttonStyle(.pressable)
             }
         }
         .task { await camera.start() }

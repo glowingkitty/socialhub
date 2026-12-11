@@ -132,7 +132,7 @@ public struct PostQuota: Equatable, Sendable {
 public typealias QuotaCost = [QuotaName: Int]
 
 public enum QuotaCopy {
-    static let planNames = ["free": "Free", "plus": "Plus", "pro": "Pro", "max": "Max"]
+    static let paidPlanNames = ["plus": "Plus", "pro": "Pro", "max": "Max"]
 
     /// Minutes a post's videos count, rounded up per video (a video counts at least one).
     public static func videoMinutes(_ media: [PreparedPostMedia]) -> Int {
@@ -166,30 +166,33 @@ public enum QuotaCopy {
         return nil
     }
 
-    static func span(_ kind: QuotaPeriod.Kind) -> String { kind == .day ? "today" : "this month" }
-
-    /// "1 December" in UTC (the server's periods are UTC).
-    static func dayMonth(_ date: Date) -> String {
-        return SharedFormatters.string(date, .format("d MMMM"), locale: Locale(identifier: "en_GB"), timeZone: TimeZone(identifier: "UTC") ?? .current)
+    static func span(_ kind: QuotaPeriod.Kind) -> String {
+        kind == .day ? L10n.Composer.quotaToday : L10n.Composer.quotaMonth
     }
 
-    /// When a period starts again, in words: "tomorrow" or "on 1 December".
+    /// The server's quota periods reset in UTC.
+    static func dayMonth(_ date: Date) -> String {
+        let utc = TimeZone(identifier: "UTC") ?? .current
+        if L10n.language == "en" {
+            return SharedFormatters.string(date, .format("d MMMM"), locale: Locale(identifier: "en_GB"), timeZone: utc)
+        }
+        return L10nFormat.date(date, template: "MMMMd", timeZone: utc)
+    }
+
     public static func resetWords(_ period: QuotaPeriod) -> String {
-        period.kind == .day ? "tomorrow" : "on \(dayMonth(period.resetsAt))"
+        period.kind == .day ? L10n.Composer.quotaTomorrow : L10n.Composer.quotaOnDate(date: dayMonth(period.resetsAt))
     }
 
     public static func bytes(_ value: Int) -> String {
         let gib = Double(value) / 1_073_741_824
-        if gib >= 1 {
-            return gib == gib.rounded() ? "\(Int(gib)) GB" : String(format: "%.1f GB", gib)
-        }
-        return "\(max(1, Int((Double(value) / 1_048_576).rounded()))) MB"
+        if gib >= 1 { return "\(L10nFormat.number(gib)) GB" }
+        return "\(L10nFormat.number(max(1, Int((Double(value) / 1_048_576).rounded())))) MB"
     }
 
-    /// "Plus until 28 December 2026, a launch gift." while the launch promo lasts.
     public static func promoNote(_ quota: PostQuota?, timeZone: TimeZone = .current) -> String {
         guard let quota, let until = quota.promoUntil else { return "" }
-        return "\(planNames[quota.plan] ?? quota.plan.capitalized) until \(ComposerCopy.date(until, timeZone: timeZone)), a launch gift."
+        let plan = quota.plan == "free" ? L10n.Composer.quotaFreePlan : paidPlanNames[quota.plan] ?? quota.plan.capitalized
+        return L10n.Composer.quotaPromo(plan: plan, date: ComposerCopy.date(until, timeZone: timeZone))
     }
 
     /// The composer's quota line for this audience and draft, e.g. "9 of 10 public posts left today ·
@@ -205,32 +208,34 @@ public enum QuotaCopy {
         guard let quota, quota.enforced,
               let t = quota.tightest(audience == "public" ? .publicPosts : .privatePosts),
               t.left > 0, t.left <= noteAt, t.resetsAt > now else { return "" }
-        let noun = audience == "public" ? "public post" : "post to Met and Close friends"
-        let plural = audience == "public" ? "public posts" : "posts to Met and Close friends"
-        return "\(t.left) \(t.left == 1 ? noun : plural) left \(span(t.kind)). More \(resetWords(t))."
+        let period = span(t.kind)
+        let reset = resetWords(t)
+        if audience == "public" {
+            return L10n.Composer.quotaPublicLeft(count: t.left, period: period, reset: reset)
+        }
+        return L10n.Composer.quotaPrivateLeft(count: t.left, period: period, reset: reset)
     }
 
     public static func limitMessage(_ name: QuotaName, quota: PostQuota?, hasVideo: Bool = false) -> String {
-        let draft = "Your draft is still here."
-        guard let quota, let t = quota.tightest(name) else { return "You’ve reached a limit of your plan for now. \(draft)" }
-        let when = resetWords(t)
-        let span = span(t.kind)
+        guard let quota, let t = quota.tightest(name) else { return L10n.Composer.quotaLimit }
+        let reset = resetWords(t)
+        let period = span(t.kind)
         switch name {
         case .publicPosts:
-            return "You’ve shared all \(t.limit) public posts for \(span). You can post publicly again \(when), or share this with Met or Close friends now. \(draft)"
+            return L10n.Composer.quotaLimitPublicPosts(limit: t.limit, period: period, reset: reset)
         case .publicMedia:
-            let video = hasVideo ? " (a video counts as \(quota.videoUnits))" : ""
-            return "This post has more public photos than you have left \(span): \(t.left) of \(t.limit)\(video). Remove some, share it with Met or Close friends, or post it publicly \(when). \(draft)"
+            let video = hasVideo ? L10n.Composer.quotaVideoUnits(units: quota.videoUnits) : ""
+            return L10n.Composer.quotaLimitPublicMedia(period: period, left: t.left, limit: t.limit, video: video, reset: reset)
         case .privatePosts:
-            return "You’ve shared all \(t.limit) posts to Met and Close friends for \(span). You can post again \(when). \(draft)"
+            return L10n.Composer.quotaLimitPrivatePosts(limit: t.limit, period: period, reset: reset)
         case .privateMedia:
-            return "This post has more photos and videos than you have left \(span): \(t.left) of \(t.limit). Remove some, or post them \(when). \(draft)"
+            return L10n.Composer.quotaLimitPrivateMedia(period: period, left: t.left, limit: t.limit, reset: reset)
         case .videos:
-            return "You’ve shared all \(t.limit) videos for \(span). You can add a video again \(when), or post photos now. \(draft)"
+            return L10n.Composer.quotaLimitVideos(limit: t.limit, period: period, reset: reset)
         case .videoMinutes:
-            return "This video is longer than the \(t.left) of \(t.limit) video minutes you have left \(span). Choose a shorter video, or post it \(when). \(draft)"
+            return L10n.Composer.quotaLimitVideoMinutes(left: t.left, limit: t.limit, period: period, reset: reset)
         case .uploadBytes:
-            return "You’ve uploaded \(bytes(t.limit)) \(span), the limit of your plan. Uploads open again \(when). \(draft)"
+            return L10n.Composer.quotaLimitUploads(size: bytes(t.limit), period: period, reset: reset)
         }
     }
 

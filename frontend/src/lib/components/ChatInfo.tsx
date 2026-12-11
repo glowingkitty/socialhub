@@ -23,6 +23,7 @@ import "./ChatInfo.css";
 import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
 import { readReceiptNote } from "#lib/chat-receipts";
 import { disappearingLabel } from "#lib/disappearing";
+import { t, useLanguage } from "#lib/i18n";
 
 import { ChatPhotoProtectionNotice, useChatPhotoProtection } from "./ChatPhotoProtection";
 
@@ -52,6 +53,7 @@ interface Props {
 
 export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfile, onOpenMedia, onClear, onBlock, onUnblock, initialTab = "media", live = false, onDisappearing, onReadReceipts }: Props) {
   useStore();
+  useLanguage();
   const [tab, setTab] = useState<ChatInfoTab>(initialTab);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,18 +73,18 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
   }
 
   return (
-    <section className="chat-info" aria-label={`Chat info for ${chat.title}`} data-component="ChatInfo">
+    <section className="chat-info" aria-label={t("chats.a11yChatInfoFor", { name: chat.title })} data-component="ChatInfo">
       <header className="ci-top" data-component="ChatInfo">
-        <button type="button" className="ci-back" onClick={onBack} aria-label={`Back to the chat with ${chat.title}`} data-component="ChatInfo">
+        <button type="button" className="ci-back" onClick={onBack} aria-label={t("chats.a11yBackToChatWith", { name: chat.title })} data-component="ChatInfo">
           <Icon name="back" />
-          <span data-component="ChatInfo">Chat</span>
+          <span data-component="ChatInfo">{t("chats.backChat")}</span>
         </button>
       </header>
       <div className="ci-scroll" data-component="ChatInfo">
-        <button type="button" className="ci-person" onClick={onOpenProfile} aria-label={canBlock ? `Open ${chat.title}’s profile` : `Group info for ${chat.title}`} data-component="ChatInfo">
+        <button type="button" className="ci-person" onClick={onOpenProfile} aria-label={canBlock ? t("chats.a11yOpenProfile", { name: chat.title }) : t("groups.a11yInfoFor", { name: chat.title })} data-component="ChatInfo">
           <img src={chatAvatar(chat)} alt="" data-component="ChatInfo" />
           <strong data-component="ChatInfo">{chat.title}</strong>
-          <small data-component="ChatInfo">{canBlock ? (blocked ? "Blocked" : "View profile") : `${chat.personIds.length + 1} members · Group info`}</small>
+          <small data-component="ChatInfo">{canBlock ? (blocked ? t("chats.blockedState") : t("chats.viewProfile")) : t("groups.headerMembers", { count: chat.personIds.length + 1 })}</small>
         </button>
 
         {live ? (
@@ -100,12 +102,12 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
         <div className="ci-actions" data-component="ChatInfo">
           <button type="button" className="ci-action" disabled={!chat.messages.length} onClick={onClear} data-component="ChatInfo">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7m-7 0 1 12.5h8L17 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            Clear chat
+            {t("chats.clearChat")}
           </button>
           <button type="button" className="ci-action" onClick={onDisappearing} data-testid="chat-disappearing"
-            aria-label={`Disappearing messages: ${disappearingLabel(chat.disappearing)}`} data-component="ChatInfo">
+            aria-label={t("chats.a11yDisappearingValue", { value: disappearingLabel(chat.disappearing) })} data-component="ChatInfo">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3.2 2.2" /><path d="M12 9v4.2l2.6 1.6M10 3.5h4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-            Disappearing messages
+            {t("chats.disappearingTitle")}
             <span className="ci-value" data-component="ChatInfo">{disappearingLabel(chat.disappearing)}</span>
           </button>
           {canBlock ? (
@@ -113,16 +115,16 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
               onClick={() => (blocked ? void (async () => { setBusy(true); try { await onUnblock(); } finally { setBusy(false); } })() : setAsking(true))}
               data-component="ChatInfo">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="m6.5 6.5 11 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-              {blocked ? `Unblock ${first}` : `Block ${first}`}
+              {blocked ? t("chats.unblockName", { name: first }) : t("chats.blockName", { name: first })}
             </button>
           ) : null}
         </div>
 
-        <div className="ci-tabs" role="tablist" aria-label="Shared in this chat" onKeyDown={keys} data-component="ChatInfo">
-          {CHAT_INFO_TABS.map(({ id, label }) => (
+        <div className="ci-tabs" role="tablist" aria-label={t("chats.a11ySharedInChat")} onKeyDown={keys} data-component="ChatInfo">
+          {CHAT_INFO_TABS.map(({ id, labelKey }) => (
             <button key={id} type="button" role="tab" id={`ci-tab-${id}`} aria-controls={`ci-panel-${id}`} aria-selected={tab === id}
               tabIndex={tab === id ? 0 : -1} data-tab={id} onClick={() => setTab(id)} data-component="ChatInfo">
-              {label}{counts[id] ? <span className="ci-count" data-component="ChatInfo"> {counts[id]}</span> : null}
+              {t(labelKey)}{counts[id] ? <span className="ci-count" data-component="ChatInfo"> {counts[id]}</span> : null}
             </button>
           ))}
         </div>
@@ -130,18 +132,18 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
         <div className="ci-panel" role="tabpanel" id={`ci-panel-${tab}`} aria-labelledby={`ci-tab-${tab}`} data-tab={tab} data-component="ChatInfo">
           {counts[tab] === 0 ? (
             <div className="ci-empty" data-component="ChatInfo">
-              <strong data-component="ChatInfo">{CHAT_INFO_EMPTY[tab].title}</strong>
-              <p data-component="ChatInfo">{CHAT_INFO_EMPTY[tab].body}</p>
+              <strong data-component="ChatInfo">{t(CHAT_INFO_EMPTY[tab].titleKey)}</strong>
+              <p data-component="ChatInfo">{t(CHAT_INFO_EMPTY[tab].bodyKey)}</p>
             </div>
           ) : tab === "media" ? (
-            <ul className="ci-grid" aria-label="Photos and videos" data-component="ChatInfo">
+            <ul className="ci-grid" aria-label={t("chats.a11yPhotosAndVideos")} data-component="ChatInfo">
               {items.media.map(({ message, index }) => {
                 return <ChatHistoryMedia key={`${message.id}:${index}`} chat={chat} message={message} index={index}
                   open={() => onOpenMedia(message, index)} />;
               })}
             </ul>
           ) : tab === "files" ? (
-            <ul className="ci-list" aria-label="Files" data-component="ChatInfo">
+            <ul className="ci-list" aria-label={t("chats.infoTabFiles")} data-component="ChatInfo">
               {items.files.map(({ message, index }) => (
                 <li key={`${message.id}:${index}`} data-component="ChatInfo">
                   <FileRow chat={chat} message={message} index={index} item={message.media![index]} onOpen={() => onOpenMedia(message, index)} />
@@ -150,7 +152,7 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
               ))}
             </ul>
           ) : tab === "voice" ? (
-            <ul className="ci-list" aria-label="Voice messages" data-component="ChatInfo">
+            <ul className="ci-list" aria-label={t("chats.infoTabVoice")} data-component="ChatInfo">
               {items.voice.map(({ message, index }) => (
                 <li key={`${message.id}:${index}`} data-component="ChatInfo">
                   <Voice chat={chat} message={message} index={index} item={message.media![index]} />
@@ -159,7 +161,7 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
               ))}
             </ul>
           ) : (
-            <ul className="ci-list ci-links" aria-label="Links" data-component="ChatInfo">
+            <ul className="ci-list ci-links" aria-label={t("chats.infoTabLinks")} data-component="ChatInfo">
               {links.map(({ url, message }) => (
                 <li key={`${message.id}:${url.href}`} data-component="ChatInfo">
                   <a href={url.href} target="_blank" rel="noopener noreferrer nofollow" className="ci-link" data-component="ChatInfo">
@@ -178,9 +180,9 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
       </div>
       {asking ? (
         <ConfirmSheet
-          title={`Block ${first}?`}
-          body={`${first} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people.`}
-          confirm="Block"
+          title={t("chats.blockTitle", { name: first })}
+          body={t("chats.blockBody", { name: first })}
+          confirm={t("chats.block")}
           danger
           onCancel={() => setAsking(false)}
           onConfirm={() => {
@@ -200,7 +202,10 @@ function ChatHistoryMedia({ chat, message, index, open }: {
   const item = message.media![index];
   const thumb = chatMediaUrl(chat, message, index, "thumb");
   const protection = useChatPhotoProtection(chat.id, message, index, thumb.url);
-  const label = `${item.kind === "video" ? "Video" : "Photo"} from ${message.authorId === "me" ? "you" : personById(message.authorId).name}, ${message.time}`;
+  const time = message.time;
+  const label = message.authorId === "me"
+    ? t(item.kind === "video" ? "chats.videoFromYou" : "chats.photoFromYou", { time })
+    : t(item.kind === "video" ? "chats.videoFrom" : "chats.photoFrom", { name: personById(message.authorId).name, time });
   return <li data-component="ChatInfo">
     {protection.status && thumb.url ? <div className="ci-thumb chat-photo-covered" aria-label={label} data-component="ChatInfo">
       <img src={thumb.url} alt="" loading="lazy" data-component="ChatInfo" />
@@ -214,7 +219,7 @@ function ChatHistoryMedia({ chat, message, index, open }: {
 }
 
 function metaLine(message: Message) {
-  return `${message.authorId === "me" ? "You" : personById(message.authorId).name.split(" ")[0]} · ${message.time}`;
+  return `${message.authorId === "me" ? t("chats.you") : personById(message.authorId).name.split(" ")[0]} · ${message.time}`;
 }
 
 
@@ -232,26 +237,26 @@ function ReadReceipts({ chat, name, onChange }: { chat: Conversation; name: stri
   if (setting.scope === "group") {
     return (
       <div className="ci-receipts" role="group" aria-labelledby="ci-receipts-title" data-component="ChatInfo">
-        <strong id="ci-receipts-title" data-component="ChatInfo">Read receipts</strong>
+        <strong id="ci-receipts-title" data-component="ChatInfo">{t("chats.readReceipts")}</strong>
         {setting.canChange ? (
           <label className="ci-toggle" data-component="ChatInfo">
             <input type="checkbox" checked={setting.on} disabled={busy || !onChange} onChange={(e) => void change(e.currentTarget.checked)} data-component="ChatInfo" />
-            <span data-component="ChatInfo">For everyone in this group</span>
+            <span data-component="ChatInfo">{t("chats.receiptsForEveryone")}</span>
           </label>
-        ) : <span data-component="ChatInfo">{setting.on ? "On for everyone" : "Off for everyone"} · admins can change this</span>}
+        ) : <span data-component="ChatInfo">{setting.on ? t("chats.receiptsOnEveryone") : t("chats.receiptsOffEveryone")}</span>}
         <small data-component="ChatInfo">{note}</small>
       </div>
     );
   }
   const value = setting.chosen === null ? "default" : setting.chosen ? "on" : "off";
   const options: { id: string; label: string; on: boolean | null }[] = [
-    { id: "default", label: `Default (${setting.default ? "on" : "off"})`, on: null },
-    { id: "on", label: "On", on: true },
-    { id: "off", label: "Off", on: false },
+    { id: "default", label: setting.default ? t("chats.receiptsDefaultOn") : t("chats.receiptsDefaultOff"), on: null },
+    { id: "on", label: t("common.on"), on: true },
+    { id: "off", label: t("common.off"), on: false },
   ];
   return (
     <div className="ci-receipts" role="radiogroup" aria-labelledby="ci-receipts-title" data-component="ChatInfo">
-      <strong id="ci-receipts-title" data-component="ChatInfo">Read receipts</strong>
+      <strong id="ci-receipts-title" data-component="ChatInfo">{t("chats.readReceipts")}</strong>
       <div className="ci-segments" data-component="ChatInfo">
         {options.map((option) => (
           <button key={option.id} type="button" role="radio" aria-checked={value === option.id} disabled={busy || !onChange}

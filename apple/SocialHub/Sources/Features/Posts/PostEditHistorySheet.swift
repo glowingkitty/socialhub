@@ -11,10 +11,10 @@ struct PostEditHistorySheet: View {
     @State private var failed = false
 
     var body: some View {
-        PostDialogCard(label: "Edit history", identifier: "post-edit-history", close: close) {
-            PostDialogTitle(text: "Edit history")
+        PostDialogCard(label: L10n.Posts.editHistory, identifier: "post-edit-history", close: close) {
+            PostDialogTitle(text: L10n.Posts.editHistory)
             if failed {
-                Text("Couldn’t load edit history.")
+                Text(L10n.Posts.editHistoryFailed)
                     .font(.lexend(14.4))
                     .foregroundStyle(Color.hex(0xc62f2f))
             } else if let versions, !versions.isEmpty {
@@ -38,12 +38,12 @@ struct PostEditHistorySheet: View {
                     }
                 }
             } else {
-                Text(versions == nil ? "Loading versions…" : "No previous versions are available.")
+                Text(versions == nil ? L10n.Posts.editHistoryLoading : L10n.Posts.editHistoryEmpty)
                     .font(.lexend(16))
                     .foregroundStyle(theme.ink)
             }
         } actions: {
-            ChatDialogButton(title: "Done", kind: .primary, identifier: "post-edit-history-done", action: close)
+            ChatDialogButton(title: L10n.Common.done, kind: .primary, identifier: "post-edit-history-done", action: close)
         }
         .task {
             do {

@@ -31,7 +31,7 @@ extension AppModel {
         }
     }
 
-    static func demoRequestMessageId(_ personId: String) -> String { "request-\(personId)" }
+    static func demoRequestMessageId(_ personId: String) -> String { "request-\(personId)" } // i18n-ignore: identifier
 
     /// Accept: the chat opens with their message first (it does not make you "met"). Returns its id.
     func acceptMessageRequest(_ request: MessageRequest) async throws -> String {

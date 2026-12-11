@@ -1,3 +1,4 @@
+// i18n-ignore-file: preview fixture (channel names and Buffer messages are user/provider content)
 /**
  * Preview and component-test stand-in for the core's Buffer operations (`CrosspostBackend`):
  * synthetic channels on example.org, no network. Any key of 8+ characters works except one

@@ -6,6 +6,10 @@
 // sign-in, deleted on sign-out and account deletion. Used by the app (AlertPushes, CallKit) and
 // by SocialHubNotifications/NotificationService.swift.
 //
+// The same access group carries the app's UI language (docs/i18n.md): the extension can't read the
+// app's UserDefaults, so the app stores the language here at start and whenever it changes, and the
+// extension words its fallback texts in it (`L10n.override`).
+//
 // Web counterpart: the non-extractable WebCrypto key in IndexedDB `socialhub-notify` (the service
 // worker opens the previews with it)
 import Foundation
@@ -24,7 +28,7 @@ enum NotificationKeychain {
         return group
     }
 
-    private static func query(group: String?) -> [String: Any] {
+    private static func query(group: String?, service: String = NotificationKeychain.service, account: String = NotificationKeychain.account) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -62,6 +66,31 @@ enum NotificationKeychain {
     static func delete() {
         SecItemDelete(query(group: accessGroup) as CFDictionary)
         if accessGroup != nil { SecItemDelete(query(group: nil) as CFDictionary) }
+    }
+
+    // MARK: UI language (not secret; shared with the Notification Service Extension)
+
+    static let languageService = "dev.socialhub.ui-language"
+
+    /// The app: stores its UI language (`de`, `en`, …) for the extension, when it changed.
+    static func saveLanguage(_ code: String) {
+        guard loadLanguage() != code else { return }
+        var item = query(group: accessGroup, service: languageService, account: "language")
+        SecItemDelete(item as CFDictionary)
+        item[kSecValueData as String] = Data(code.utf8)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        _ = SecItemAdd(item as CFDictionary, nil)
+    }
+
+    /// The extension: the app's UI language, nil before the app stored one (then the system's).
+    static func loadLanguage() -> String? {
+        var request = query(group: accessGroup, service: languageService, account: "language")
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess, let bytes = item as? Data,
+              let code = String(data: bytes, encoding: .utf8), !code.isEmpty, code.count <= 16 else { return nil }
+        return code
     }
 
     /// This device's public key (b64url), making the key pair the first time.

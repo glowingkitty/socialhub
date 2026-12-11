@@ -54,7 +54,7 @@ struct SignOutDeviceSheet: View {
             }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ProfileButton(title: "Cancel", kind: .outline, identifier: "security-sign-out-cancel") { if !working { close() } }
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "security-sign-out-cancel") { if !working { close() } }
                 ProfileButton(title: SecurityCopy.signOut, kind: .danger, identifier: "security-sign-out-confirm") { confirm() }
                     .opacity(working ? 0.6 : 1)
             }
@@ -72,7 +72,7 @@ struct SignOutDeviceSheet: View {
                 if let device { try await model.signOutDevice(device) } else { try await model.signOutOtherDevices() }
                 Haptics.success()
                 close()
-                model.notify("Signed out.")
+                model.notify(SecurityCopy.signedOut)
             } catch {
                 self.error = SecurityCopy.friendly(error)
             }
@@ -101,7 +101,7 @@ struct ChangePasswordSheet: View {
             }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ProfileButton(title: "Cancel", kind: .outline, identifier: "security-password-cancel") { if !working { close() } }
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "security-password-cancel") { if !working { close() } }
                 ProfileButton(title: SecurityCopy.changePassword, kind: .primary, identifier: "security-password-save") { save() }
                     .opacity(working ? 0.6 : 1)
             }
@@ -144,7 +144,7 @@ struct ReauthSheet: View {
                 HStack(spacing: 8) {
                     ForEach(options.methods, id: \.self) { m in
                         Button { method = m; code = ""; error = "" } label: {
-                            Text(m == .passkey ? "Passkey" : m == .authenticator ? "Authenticator app" : "Code by email")
+                            Text(m == .passkey ? L10n.Settings.methodPasskey : m == .authenticator ? L10n.Settings.methodAuthenticator : L10n.Settings.methodEmail)
                                 .font(.lexend(13.6, .medium)).foregroundStyle(method == m ? theme.inverse : theme.ink)
                                 .padding(.vertical, 9).padding(.horizontal, 14)
                                 .background(Capsule().fill(method == m ? theme.accent : theme.surface))
@@ -155,13 +155,14 @@ struct ReauthSheet: View {
                     }
                 }
                 if method == .passkey {
-                    Text("Your device asks for your passkey.").font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    Text(L10n.Settings.passkeyDeviceNote).font(.lexend(13.6)).foregroundStyle(theme.muted)
                 } else {
                     if method == .email {
-                        ProfileButton(title: verification.isEmpty ? "Send a code to \(options.email ?? "your email")" : "Send a new code",
+                        ProfileButton(title: !verification.isEmpty ? L10n.Settings.sendNewCode
+                                        : options.email.map { L10n.Settings.sendCodeTo(email: $0) } ?? L10n.Settings.sendCodeToYourEmail,
                                       kind: .outline, identifier: "reauth-send-code") { sendCode() }
                     }
-                    SecurityField(title: method == .email ? "Code from the email" : "Code from your authenticator app",
+                    SecurityField(title: method == .email ? L10n.Settings.codeFromEmail : L10n.Settings.codeFromAuthenticator,
                                   text: Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) }),
                                   secure: false, numeric: true, identifier: "reauth-code")
                 }
@@ -174,8 +175,8 @@ struct ReauthSheet: View {
             }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ProfileButton(title: "Cancel", kind: .outline, identifier: "reauth-cancel") { if !working { close() } }
-                ProfileButton(title: "Confirm", kind: .primary, identifier: "reauth-confirm") { confirm() }
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "reauth-cancel") { if !working { close() } }
+                ProfileButton(title: L10n.Settings.confirm, kind: .primary, identifier: "reauth-confirm") { confirm() }
                     .opacity(working || (method != .passkey && code.count != 6) ? 0.6 : 1)
             }
             .padding(.top, 4)
@@ -202,7 +203,7 @@ struct ReauthSheet: View {
         guard !working, let options else { return }
         if method != .passkey {
             guard code.count == 6 else { return }
-            if method == .email && verification.isEmpty { error = "Send the code first."; return }
+            if method == .email && verification.isEmpty { error = L10n.Settings.sendCodeFirst; return }
         }
         working = true
         error = ""

@@ -6,6 +6,7 @@ import { captureInviteLink } from "#lib/invite-link";
 import { captureProfileLink } from "#lib/profile-link";
 import { captureGroupInvite } from "#lib/group-invite";
 import App from "./App";
+import { initI18n } from "#lib/i18n";
 import { installPinchNavigation } from "#lib/pinch-navigation";
 import RenderBoundary from "./RenderBoundary";
 import { REAL_BACKEND } from "#lib/backend/mode";
@@ -22,6 +23,8 @@ captureInviteLink();
 captureProfileLink();
 captureGroupInvite();
 if (REAL_BACKEND) captureConnectionScan();
+
+await initI18n();
 
 // Restore fictional browser-local data before the first frame. This is not a
 // production client, authentication bootstrap, or shared-core WASM integration.

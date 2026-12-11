@@ -4,6 +4,9 @@
 // AttributedString renders the inline **bold** and [links](url). A statement of reasons opens the
 // Community Guidelines at its category's section (`section`), scrolled to and highlighted.
 //
+// The documents are English only (docs/i18n.md "Legal texts"): in another UI language a note says
+// so (`legal.englishOnlyNote`), and a reviewed `<name>.<lang>.md` in the bundle is used instead.
+//
 // Web counterparts: frontend/src/lib/legal/LegalDocument.tsx (LegalDialog `section`,
 // GUIDELINE_SECTIONS, slug), LegalDocument.css, StatementOfReasons.css (`[data-highlight]`)
 import SwiftUI
@@ -11,9 +14,21 @@ import SocialHubKit
 
 enum LegalText {
     static func source(_ doc: LegalDoc) -> String {
-        let url = Bundle.main.url(forResource: doc.resourceName, withExtension: "md", subdirectory: "Legal")
-            ?? Bundle.main.url(forResource: doc.resourceName, withExtension: "md")
-        return url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "# \(doc.title)\n\nThis document isn’t available in this build."
+        if let translated = translation(doc) { return translated }
+        return file(doc.resourceName) ?? "# \(doc.title)\n\n\(L10n.Legal.unavailable)"
+    }
+
+    /// A reviewed translation in the UI language (`terms-of-use.de.md`), nil for English or when none exists.
+    static func translation(_ doc: LegalDoc) -> String? {
+        let language = L10n.language
+        guard language != "en" else { return nil }
+        return file("\(doc.resourceName).\(language)") // i18n-ignore: resource name
+    }
+
+    private static func file(_ name: String) -> String? {
+        let url = Bundle.main.url(forResource: name, withExtension: "md", subdirectory: "Legal")
+            ?? Bundle.main.url(forResource: name, withExtension: "md")
+        return url.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
     }
 
     static func inline(_ text: String) -> AttributedString {
@@ -32,6 +47,7 @@ struct LegalDocumentView: View {
 
     var body: some View {
         let blocks = LegalMarkdown.blocks(LegalText.source(doc))
+        let englishOnly = L10n.language != "en" && LegalText.translation(doc) == nil
         GeometryReader { proxy in
             ZStack {
                 Color.black.opacity(0.4)
@@ -48,13 +64,20 @@ struct LegalDocumentView: View {
                                 .background(Circle().fill(theme.surface))
                         }
                         .buttonStyle(.pressable)
-                        .accessibilityLabel("Close \(doc.title)")
+                        .accessibilityLabel(L10n.Legal.a11yCloseDoc(title: doc.title))
                         .accessibilityIdentifier("legal-close")
                     }
                     .padding(.top, 12).padding(.bottom, 8)
                     ScrollViewReader { reader in
                         ScrollView {
                             VStack(alignment: .leading, spacing: 0) {
+                                if englishOnly {
+                                    Text(L10n.Legal.englishOnlyNote)
+                                        .font(.lexend(13.6))
+                                        .foregroundStyle(theme.muted)
+                                        .padding(.top, 6)
+                                        .accessibilityIdentifier("legal-language-note")
+                                }
                                 ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                                     view(block, first: index == 0)
                                 }
@@ -112,7 +135,7 @@ struct LegalDocumentView: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(id == target ? theme.accent.opacity(0.12) : .clear))
                 .id(id)
                 .accessibilityIdentifier("legal-section-\(id)")
-                .accessibilityValue(id == target ? "Highlighted" : "")
+                .accessibilityValue(id == target ? L10n.Legal.a11yHighlighted : "")
         } else {
             content
         }

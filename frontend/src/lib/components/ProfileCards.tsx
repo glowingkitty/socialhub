@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import { meetingDetail } from "#lib/meeting-date";
 import MapPreview from "./MapPreview";
 import { forwardRef, useState, type Ref } from "react";
@@ -47,30 +48,30 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
       <ul className="about-rows" data-component="ProfileCards">
         {cities.length ? (
           <li data-component="ProfileCards">
-            <h3 className="row-label" id="home-cities-title">Home cities</h3>
+            <h3 className="row-label" id="home-cities-title">{t("people.homeCities")}</h3>
             <span className="row-value">{cities.join(" · ")}</span>
           </li>
         ) : null}
         {address ? (
           <li data-component="ProfileCards">
-            <h3 className="row-label" id="home-address-title">Home address</h3>
+            <h3 className="row-label" id="home-address-title">{t("people.homeAddress")}</h3>
             <a className="row-value address-link" href={addressHref} target={addressHref.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
-              title={`Open ${name}'s home address in Maps`}>{address.label}</a>
+              title={t("people.a11yOpenHomeAddress", { name })}>{address.label}</a>
           </li>
         ) : null}
         {contact || place ? (
           <li ref={metHere as Ref<HTMLLIElement>} tabIndex={-1} className="met-here" data-component="ProfileCards">
-            <h3 className="row-label" id="met-here-title">We met here</h3>
+            <h3 className="row-label" id="met-here-title">{t("people.weMetHere")}</h3>
             {place ? (
               <>
                 {place.date && meetingDetail(place.date) ? <time className="row-value" dateTime={place.date}>{meetingDetail(place.date)}</time> : null}
                 <a className="row-value" href={placeHref} target={placeHref.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
-                  aria-label={`Open ${place.name} in Maps`}>{placeLine}</a>
+                  aria-label={t("people.a11yOpenInMaps", { place: place.name })}>{placeLine}</a>
                 <MapPreview latitude={place.latitude} longitude={place.longitude} zoom={MAP_ZOOM} small href={placeHref}
-                  linkLabel={`Open map of ${place.name}`} />
+                  linkLabel={t("people.a11yOpenMapOf", { place: place.name })} />
               </>
             ) : (
-              <span className="row-value empty-note">Not recorded</span>
+              <span className="row-value empty-note">{t("people.notRecorded")}</span>
             )}
           </li>
         ) : null}
@@ -84,25 +85,25 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
         <>
           <div className="contact-actions" data-component="ProfileCards">
             <button type="button" className="edit" onClick={onEdit} data-component="ProfileCards">
-              Edit contact
+              {t("people.editContact")}
             </button>
             {confirmDelete ? (
               <>
                 <button type="button" className="delete" onClick={onDelete} data-component="ProfileCards">
-                  Delete {name}
+                  {t("people.deleteName", { name })}
                 </button>
                 <button type="button" className="text-action" onClick={() => setConfirmDelete(false)} data-component="ProfileCards">
-                  Keep contact
+                  {t("people.keepContact")}
                 </button>
               </>
             ) : (
               <button type="button" className="text-action" onClick={() => setConfirmDelete(true)} data-component="ProfileCards">
-                Delete contact
+                {t("people.deleteContact")}
               </button>
             )}
           </div>
           <p className="demo-note" data-component="ProfileCards">
-            {REAL_BACKEND ? "Saved to your account, end-to-end encrypted." : "Saved only in this browser."}
+            {REAL_BACKEND ? t("people.contactSavedEncrypted") : t("people.contactSavedBrowser")}
           </p>
         </>
       ) : null}

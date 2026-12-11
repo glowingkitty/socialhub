@@ -17,6 +17,7 @@
 import { API_URL } from "./backend/mode";
 import type { DirectoryEntry } from "./public-directory";
 import { observable } from "./store";
+import { t } from "./i18n";
 
 const CODE = /^[A-Za-z0-9_-]{43}$/;
 const FINGERPRINT = /^[0-9a-f]{64}$/;
@@ -136,10 +137,10 @@ export async function inspectProfileLink(link: ProfileLink): Promise<OpenedLink>
 /** What a link that can't be used means for the visitor. */
 export function profileLinkProblem(error: unknown): string {
   const code = error instanceof Error ? error.message : String(error ?? "");
-  if (/profile_link_unavailable|_404/.test(code)) return "This link doesn’t work anymore. Ask them for their current profile link.";
-  if (/own_profile_link/.test(code)) return "This is your own profile link. Share it with people you want to hear from.";
-  if (/verification_failed|identity_changed/.test(code)) return "This link doesn’t match the person it names. Ask them to send it again.";
-  if (/profile_link_busy/.test(code)) return "They’re getting a lot of new messages right now. Try again later.";
-  if (/rate_limited|_429/.test(code)) return "Too many new chats right now. Try again later.";
-  return "Couldn’t open this profile link. Try again.";
+  if (/profile_link_unavailable|_404/.test(code)) return t("profile.linkProblemUnavailable");
+  if (/own_profile_link/.test(code)) return t("profile.linkProblemOwn");
+  if (/verification_failed|identity_changed/.test(code)) return t("profile.linkProblemMismatch");
+  if (/profile_link_busy/.test(code)) return t("profile.linkProblemBusy");
+  if (/rate_limited|_429/.test(code)) return t("profile.linkProblemRateLimited");
+  return t("profile.linkProblemGeneric");
 }

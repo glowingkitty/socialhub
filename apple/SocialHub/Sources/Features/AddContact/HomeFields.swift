@@ -20,8 +20,8 @@ struct HomeAddressField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 6.4) {
-                Text("Home address").font(.lexend(16))
-                Text("optional").font(.lexend(12))
+                Text(L10n.People.homeAddress).font(.lexend(16))
+                Text(L10n.People.optional).font(.lexend(12))
             }
             .foregroundStyle(theme.muted)
             .padding(.horizontal, 15.2).padding(.top, 11.2).padding(.bottom, 3.2)
@@ -33,8 +33,8 @@ struct HomeAddressField: View {
                     }
                     Text(value.label).font(.lexend(15.2)).foregroundStyle(theme.ink).padding(.horizontal, 4.8)
                     HStack(spacing: 12.8) {
-                        TextLink(title: "Change address") { editing = true }
-                        TextLink(title: "Remove address") { onChange(nil) }
+                        TextLink(title: L10n.People.changeAddress) { editing = true }
+                        TextLink(title: L10n.People.removeAddress) { onChange(nil) }
                     }
                 }
                 .padding(8)
@@ -47,7 +47,7 @@ struct HomeAddressField: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Home address", text: $query, prompt: fieldPrompt("City or street and number", theme))
+            TextField(L10n.People.homeAddress, text: $query, prompt: fieldPrompt(L10n.People.addressPlaceholder, theme))
                 .fieldBox(fill: theme.page)
                 .submitLabel(.done)
                 .autocorrectionDisabled()
@@ -67,18 +67,18 @@ struct HomeAddressField: View {
                         .buttonStyle(.pressableFlat)
                     }
                 }
-                .accessibilityLabel("Address suggestions")
+                .accessibilityLabel(L10n.People.addressSuggestions)
             } else if status == .searching {
-                Text("Searching…").font(.lexend(12.8)).foregroundStyle(theme.muted).padding(.horizontal, 4.8)
+                Text(L10n.People.searching).font(.lexend(12.8)).foregroundStyle(theme.muted).padding(.horizontal, 4.8)
             } else if status == .failed {
-                Text("Address search isn't available. Type the address and press Return.")
+                Text(L10n.People.addressSearchUnavailable)
                     .font(.lexend(12.8)).foregroundStyle(theme.muted).padding(.horizontal, 4.8)
             }
             if results.isEmpty, status != .searching, !typed.isEmpty {
-                TextLink(title: "Use typed address") { choose(HomeAddress(label: typed, source: "typed")) }
+                TextLink(title: L10n.People.useTypedAddress) { choose(HomeAddress(label: typed, source: "typed")) }
             }
             if editing {
-                TextLink(title: "Keep current address") { editing = false; query = "" }
+                TextLink(title: L10n.People.keepAddress) { editing = false; query = "" }
             }
         }
         .padding(8)

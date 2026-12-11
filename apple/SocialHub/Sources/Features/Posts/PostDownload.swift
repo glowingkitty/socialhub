@@ -10,15 +10,15 @@ extension AppModel {
     func postDownloadTitle(_ post: Post) -> String? {
         if guest.live?.postMediaItems[post.id]?.contains(where: { $0.document != nil }) == true
             || post.attachments?.contains(where: { $0.document != nil }) == true {
-            return "Download attachments"
+            return L10n.Posts.downloadAttachments
         }
         let kinds = guest.live?.postMediaItems[post.id]?.map(\.isVideo) ?? (post.attachments ?? []).map(\.isVideo)
         guard !kinds.isEmpty else { return nil }
         let videos = kinds.count(where: { $0 })
         let photos = kinds.count - videos
-        if videos > 0 && photos > 0 { return "Download photos and videos" }
-        if videos > 0 { return videos == 1 ? "Download video" : "Download videos" }
-        return photos == 1 ? "Download photo" : "Download photos"
+        if videos > 0 && photos > 0 { return L10n.Composer.downloadBoth }
+        if videos > 0 { return videos == 1 ? L10n.Composer.downloadVideo : L10n.Composer.downloadVideos }
+        return photos == 1 ? L10n.Composer.downloadPhoto : L10n.Composer.downloadPhotos
     }
 
     func downloadPostMedia(_ id: String) {
@@ -30,7 +30,7 @@ extension AppModel {
                 try presentPostDownload(exported)
             } catch {
                 try? FileManager.default.removeItem(at: folder)
-                notify(CoreErrors.message(error, fallback: "Couldn’t download. Try again."))
+                notify(CoreErrors.message(error, fallback: L10n.Posts.downloadError))
             }
         }
     }
@@ -57,7 +57,7 @@ extension AppModel {
             try presentPostDownload(url)
         } catch {
             try? FileManager.default.removeItem(at: folder)
-            notify(CoreErrors.message(error, fallback: "Couldn’t download the document. Try again."))
+            notify(CoreErrors.message(error, fallback: L10n.Posts.downloadDocumentRetry))
         }
     }
 
@@ -74,7 +74,7 @@ extension AppModel {
         try files.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: folder.path)
         #endif
 
-        let stamp = SharedFormatters.string(post.createdAt ?? Date(), .format("yyyy-MM-dd HH-mm"),
+        let stamp = SharedFormatters.string(post.createdAt ?? Date(), .format("yyyy-MM-dd HH-mm"), // i18n-ignore: timestamp in generated filename
                                             locale: Locale(identifier: "en_US_POSIX"))
         var parts: [URL] = []
 
@@ -148,7 +148,7 @@ extension AppModel {
                     try FileManager.default.copyItem(at: url, to: destination)
                 }
             } catch {
-                Task { @MainActor in self.notify("Couldn’t save the download. Try again.") }
+                Task { @MainActor in self.notify(L10n.Composer.downloadSaveFailed) }
             }
         }
         #endif

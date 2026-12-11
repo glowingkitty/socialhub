@@ -88,7 +88,7 @@ extension AppModel {
         let posts = authorPosts.values.flatMap { $0.filter { $0.audience == "public" } } + state.posts
         for post in withoutBlocked(posts) where post.live == true && (post.status == nil || post.status == "published") {
             let author = person(post.authorId)?.name
-            add(SpotlightEntry(kind: .post, id: post.id, title: author.map { "Post by \($0)" } ?? "Post", text: post.text))
+            add(SpotlightEntry(kind: .post, id: post.id, title: author.map { L10n.Settings.spotlightPostBy(name: $0) } ?? L10n.Settings.spotlightPost, text: post.text))
         }
         return snapshot
     }
@@ -148,9 +148,9 @@ struct SpotlightSettingView: View {
                 model.spotlightEnabled.toggle()
             } label: {
                 HStack {
-                    Text("Show SocialHub in Spotlight").font(.lexend(13.3))
+                    Text(L10n.Settings.spotlightTitle).font(.lexend(13.3))
                     Spacer()
-                    Text(model.spotlightEnabled ? "On" : "Off").font(.lexend(12.8))
+                    Text(model.spotlightEnabled ? L10n.Common.on : L10n.Common.off).font(.lexend(12.8))
                         .foregroundStyle(theme.muted)
                 }
                 .foregroundStyle(theme.ink)
@@ -158,11 +158,11 @@ struct SpotlightSettingView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityValue(model.spotlightEnabled ? "On" : "Off")
+            .accessibilityValue(model.spotlightEnabled ? L10n.Common.on : L10n.Common.off)
             .accessibilityIdentifier("spotlight-search-setting")
             Text(model.appLock.settings.enabled
-                 ? "Spotlight search is paused while SocialHub app lock is on."
-                 : "Profiles, events, communities and posts can appear in system search. The index stays on this device. Turning this off removes it.")
+                 ? L10n.Settings.spotlightPaused
+                 : L10n.Settings.spotlightSummary)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }

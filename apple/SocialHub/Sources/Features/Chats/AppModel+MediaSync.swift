@@ -219,7 +219,7 @@ extension AppModel {
             } catch {
                 mediaSync.skipped.insert(item.key)
                 if MediaSyncLogic.isGone(error) { ChatMediaCache.shared.unavailable.insert(item.key) }
-                mediaSyncLog.error("media download failed: \((error as? CoreError)?.code ?? "error", privacy: .public)")
+                mediaSyncLog.error("media download failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
                 return false
             }
         }
@@ -250,7 +250,7 @@ extension AppModel {
             try await live.mediaAck(chat: chat, message: message, index: index)
             mediaStore.markAcked(MediaSyncLogic.itemKey(chat: chat, message: message, index: index))
         } catch {
-            mediaSyncLog.error("media ack failed: \((error as? CoreError)?.code ?? "error", privacy: .public)")
+            mediaSyncLog.error("media ack failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
         }
     }
 
@@ -290,7 +290,7 @@ extension AppModel {
                                                index: request.index, part: part, bytes: data)
                 }
             } catch {
-                mediaSyncLog.error("media refill failed: \((error as? CoreError)?.code ?? "error", privacy: .public)")
+                mediaSyncLog.error("media refill failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
             }
         }
     }
@@ -320,7 +320,7 @@ extension AppModel {
             let status = try await live.mediaTransferStart(have: have)
             mediaSync.transfer = status.active ? status : nil
         } catch {
-            mediaSyncLog.error("transfer start failed: \((error as? CoreError)?.code ?? "error", privacy: .public)")
+            mediaSyncLog.error("transfer start failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
         }
     }
 
@@ -422,7 +422,7 @@ extension AppModel {
 
     /// The chat's name for the storage screen.
     func mediaChatTitle(_ chat: String) -> String {
-        state.conversations.first { $0.id == chat }?.title ?? "Chat"
+        state.conversations.first { $0.id == chat }?.title ?? L10n.Chats.backChat
     }
 
     // MARK: Demo

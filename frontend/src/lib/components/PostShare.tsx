@@ -12,6 +12,7 @@ import type { Post } from "#lib/types";
 import Icon from "./Icon";
 import { StopSharingDialog } from "./PostCard";
 import "./PostShare.css";
+import { t, tRich } from "#lib/i18n";
 
 interface Props {
   post: Post;
@@ -64,46 +65,46 @@ export default function PostShare({ post, own, publicVisitor }: Props) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
-      setCopyStatus("Copied");
+      setCopyStatus("copied");
     } catch {
-      setCopyStatus("Couldn’t copy. Select the link to copy it.");
+      setCopyStatus(t("posts.copyError"));
     }
   }
 
   return (
     <section className="post-share" aria-labelledby={heading} data-component="PostShare" data-encrypted={encrypted || undefined}>
-      <h3 id={heading}>Share post</h3>
-      {canLink && link ? <ShareLink url={link} copyStatus={copyStatus} onCopy={copy} onShareError={() => setCopyStatus("Couldn’t open sharing. You can copy the link.")} /> : null}
+      <h3 id={heading}>{t("posts.sharePost")}</h3>
+      {canLink && link ? <ShareLink url={link} copyStatus={copyStatus} onCopy={copy} onShareError={() => setCopyStatus(t("posts.shareOpenError"))} /> : null}
       {canLink && encrypted && !link ? (
         <div className="post-share-create" role="status">
           {failed ? <>
-            <p>Couldn’t make a link. Check your connection and try again.</p>
-            <button type="button" className="button" onClick={() => void create()}>Try again</button>
-          </> : creating ? <p>Making a link…</p> : (
+            <p>{t("posts.linkError")}</p>
+            <button type="button" className="button" onClick={() => void create()}>{t("common.retry")}</button>
+          </> : creating ? <p>{t("posts.makingLink")}</p> : (
             <button type="button" className="button primary" onClick={() => void create()}>
-              <Icon name="share" width={16} height={16} /> Make a new link
+              <Icon name="share" width={16} height={16} /> {t("posts.makeLink")}
             </button>
           )}
         </div>
       ) : null}
       {warning && link ? (
         <div className="post-share-warning" role="note" data-share-warning>
-          <p><strong>Anyone with the link can read this post</strong>, including whoever it’s forwarded to, until you stop sharing. They don’t need an account.</p>
+          <p>{tRich("posts.linkWarning", { strong: (chunks) => <strong>{chunks}</strong> })}</p>
           <div className="post-share-warning-actions">
-            <button type="button" className="button" onClick={() => { rememberShareLinkWarning(); setWarning(false); }}>Got it</button>
+            <button type="button" className="button" onClick={() => { rememberShareLinkWarning(); setWarning(false); }}>{t("posts.gotIt")}</button>
           </div>
         </div>
       ) : null}
       {own && encrypted && (post.sharedByLink || link) ? (
         <p className="post-share-active" data-share-active>
-          <span>Shared by link: anyone with it can read this post.</span>
-          <button type="button" className="button" onClick={() => setStopping(true)}>Stop sharing</button>
+          <span>{t("posts.sharedByLinkActive")}</span>
+          <button type="button" className="button" onClick={() => setStopping(true)}>{t("posts.stopSharing")}</button>
         </p>
       ) : null}
       {!encrypted && !guest && !publicVisitor && <ShareActions link={shortPostLink(post.id)} />}
       {chats.length ? <ShareRecipients chats={chats} link={shortPostLink(post.id)} />
-        : !own && post.audience === "met" ? <p className="post-share-note">Only people you and the author have both met can receive this post in chat. No eligible recent chats are available.</p>
-        : !canLink ? <p className="post-share-note">Only the author can share a link to this post.</p> : null}
+        : !own && post.audience === "met" ? <p className="post-share-note">{t("posts.shareMetNote")}</p>
+        : !canLink ? <p className="post-share-note">{t("posts.shareAuthorOnly")}</p> : null}
       {stopping ? <StopSharingDialog post={post} onClose={() => setStopping(false)} onStopped={() => { sessionLinks.delete(post.id); setLink(""); }} /> : null}
     </section>
   );
@@ -119,16 +120,16 @@ function ShareLink({ url, copyStatus, onCopy, onShareError }: { url: string; cop
   return (
     <div className="post-share-link-and-qr">
       <div className="post-share-link">
-        <input aria-label="Post link" value={url} readOnly onFocus={(event) => event.currentTarget.select()} />
-        <button type="button" onClick={onCopy}>{copyStatus === "Copied" ? "Copied" : "Copy"}</button>
+        <input aria-label={t("posts.a11yPostLink")} value={url} readOnly onFocus={(event) => event.currentTarget.select()} />
+        <button type="button" onClick={onCopy}>{t(copyStatus === "copied" ? "posts.copied" : "posts.copy")}</button>
         {canShare && <button type="button" onClick={() => {
           void navigator.share(shareData).catch((error: DOMException) => {
             if (error.name !== "AbortError") onShareError();
           });
-        }}>Share via…</button>}
+        }}>{t("posts.shareVia")}</button>}
       </div>
-      <span className={copyStatus === "Copied" ? "sr-only" : "post-share-status"} role="status">{copyStatus}</span>
-      <svg className="post-share-qr" role="img" aria-label="QR code for this post" viewBox={`0 0 ${dimension} ${dimension}`} shapeRendering="crispEdges">
+      <span className={copyStatus === "copied" ? "sr-only" : "post-share-status"} role="status">{copyStatus === "copied" ? t("posts.copied") : copyStatus}</span>
+      <svg className="post-share-qr" role="img" aria-label={t("posts.a11yQr")} viewBox={`0 0 ${dimension} ${dimension}`} shapeRendering="crispEdges">
         <rect width={dimension} height={dimension} fill="#fff" />
         <path d={path} fill="#000" />
       </svg>

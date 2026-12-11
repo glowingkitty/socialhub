@@ -5,6 +5,7 @@
  * status for a comment). The server also emails and pushes; the push carries ids only and the
  * service worker tells a visible page to look here (`socialhub-moderation`). Never who reported.
  */
+import { t } from "#lib/i18n";
 import { backend } from "./backend";
 import { pushBanner } from "./notifications";
 import { goto } from "./router";
@@ -20,8 +21,8 @@ function announce(notice: ModerationNotice) {
   pushBanner({
     id: `moderation-${notice.id}`,
     kind: "moderation",
-    title: notice.kind === "comment_hidden" ? "Your comment was hidden" : "Your post was hidden",
-    body: "It breaks the community guidelines. See why and appeal.",
+    title: t(notice.kind === "comment_hidden" ? "notifications.moderationCommentHidden" : "notifications.moderationPostHidden"),
+    body: t("notifications.moderationBody"),
     onOpen: () => { void backend().posts.noticesSeen?.([notice.id]).catch(() => {}); },
     href: notice.link,
   });

@@ -16,7 +16,7 @@ struct PlaceholderPage: View {
                 }
             }
             Text(title).font(.lexend(22, .bold))
-            Text("This screen is being ported from the web app.")
+            Text(L10n.Events.screenPorting)
                 .font(.lexend(14)).foregroundStyle(theme.muted)
             Spacer()
         }

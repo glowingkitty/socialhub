@@ -24,7 +24,7 @@ private let partlyColor = Color.hex(0xb7791f)
 struct ShieldGlyph: View {
     var good = true
     var body: some View {
-        StrokeGlyph(path: "M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z" + (good ? "M9 12l2 2 4-4" : "M12 8v5M12 16.5v.01"),
+        StrokeGlyph(path: "M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z" + (good ? "M9 12l2 2 4-4" : "M12 8v5M12 16.5v.01"), // i18n-ignore
                     size: 22, lineWidth: 1.8)
     }
 }
@@ -143,9 +143,9 @@ struct SecondFactorChoiceView: View {
         .buttonStyle(.pressableFlat)
         .disabled(protection == nil)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(ProtectionCopy.factorLabel(method)), \(ProtectionCopy.factorOptionNote(method))")
+        .accessibilityLabel("\(ProtectionCopy.factorLabel(method)), \(ProtectionCopy.factorOptionNote(method))") // i18n-ignore: two translated strings, read as label and note
         .accessibilityAddTraits(checked ? [.isButton, .isSelected] : .isButton)
-        .accessibilityValue(checked ? "Selected" : "")
+        .accessibilityValue(checked ? L10n.Privacy.a11ySelected : "")
         .accessibilityIdentifier("second-factor-\(method.rawValue)")
     }
 
@@ -189,7 +189,7 @@ struct TurnOffSecondFactorSheet: View {
             }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ProfileButton(title: "Cancel", kind: .outline, identifier: "second-factor-off-cancel") { if !working { close() } }
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "second-factor-off-cancel") { if !working { close() } }
                 ProfileButton(title: ProtectionCopy.offConfirm, kind: .danger, identifier: "second-factor-off-confirm") { confirm() }
                     .disabled(password.isEmpty || working)
                     .opacity(password.isEmpty || working ? 0.6 : 1)
@@ -259,7 +259,7 @@ struct AuthenticatorSetupSheet: View {
             }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ProfileButton(title: "Cancel", kind: .outline, identifier: "authenticator-cancel") { if !working { close() } }
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "authenticator-cancel") { if !working { close() } }
                 ProfileButton(title: ProtectionCopy.authConfirm, kind: .primary, identifier: "authenticator-confirm") { confirm() }
                     .disabled(!ready)
                     .opacity(ready ? 1 : 0.6)
@@ -336,7 +336,7 @@ struct RecoveryKeySaveView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 12).fill(theme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
-                .accessibilityLabel("Recovery key")
+                .accessibilityLabel(L10n.Onboarding.recoveryKey)
                 .accessibilityValue(key)
                 .accessibilityIdentifier("security-recovery-key")
             Text(ProtectionCopy.savedNote).font(.lexend(13.6)).foregroundStyle(theme.ink)

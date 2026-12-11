@@ -8,6 +8,7 @@ import { socialProfilePlatform } from "#lib/contact-links";
 import { isPublic, publicLinkOf, type OwnProfileApi } from "#lib/own-profile";
 import { ownPublic } from "#lib/public-directory";
 import { useStore } from "#lib/store";
+import { t } from "#lib/i18n";
 import { GlobeIcon } from "./AboutField";
 import PlatformIcon, { type IconPlatform } from "./PlatformIcon";
 import "./PrivateMessengers.css";
@@ -98,7 +99,7 @@ export default function OwnSharedProfile({ api, everyone = false }: { api: OwnPr
         { replacing: form.replacing, on: forEveryone || (!!replaced && isPublic(replaced)) });
       setForm(null);
       setError("");
-      setStatus(forEveryone ? "Saved. Everyone can see it on your public profile." : "Saved. People you’ve met can see it, end-to-end encrypted.");
+      setStatus(forEveryone ? t("profile.messengerSavedPublic") : t("profile.messengerSavedPrivate"));
     } catch (failure) {
       setError(friendlyError(failure, (failure as Error).message));
     }
@@ -111,7 +112,7 @@ export default function OwnSharedProfile({ api, everyone = false }: { api: OwnPr
     try {
       await api.updatePublic!({ links });
       ownPublic.links = links;
-      setStatus(on ? "Saved. Everyone can see it on your public profile." : `${fieldLabel(entry.field)} hidden from everyone.`);
+      setStatus(on ? t("profile.messengerSavedPublic") : t("profile.messengerHidden", { field: fieldLabel(entry.field) }));
       if (on) setForm(null);
       setError("");
     } catch (failure) {
@@ -121,40 +122,40 @@ export default function OwnSharedProfile({ api, everyone = false }: { api: OwnPr
   async function remove(entry: MessengerEntry) {
     try {
       await store((current) => withoutMessenger(current, entry.id));
-      setStatus(`${fieldLabel(entry.field)} removed.`);
+      setStatus(t("profile.messengerRemoved", { field: fieldLabel(entry.field) }));
     } catch (failure) {
       setStatus(friendlyError(failure, (failure as Error).message));
     }
   }
 
   return (
-    <section className="about-messengers own-messengers" aria-label="Shared with people who scan your QR" data-component="PrivateMessengers">
-      <h2 className="messenger-heading" data-component="PrivateMessengers">Ways to reach me</h2>
+    <section className="about-messengers own-messengers" aria-label={t("profile.a11yMessengers")} data-component="PrivateMessengers">
+      <h2 className="messenger-heading" data-component="PrivateMessengers">{t("profile.messengersHeading")}</h2>
       <ul className="messenger-circles" data-component="PrivateMessengers">
         {shown.map((entry) => {
           const everyone = !forEveryone && publicAllowed && isPublic(entry);
-          const name = `${fieldLabel(entry.field)} ${entry.value}${everyone ? ", public" : ""}`;
+          const name = t(everyone ? "profile.linkNamePublic" : "profile.linkName", { field: fieldLabel(entry.field), value: entry.value });
           return (
             <li key={entry.id} data-field={entry.field} data-public={everyone || undefined} data-component="PrivateMessengers">
               {editing ? (
                 <>
-                  <button type="button" className="messenger-circle" aria-label={`Edit ${name}`}
+                  <button type="button" className="messenger-circle" aria-label={t("profile.a11yEditMessenger", { name })}
                     onClick={() => { setError(""); setForm({ field: entry.field, value: entry.profilePlatform || entry.field === "signal" ? entry.href ?? entry.value : entry.value, replacing: entry.id }); }} data-component="PrivateMessengers">
                     <PlatformIcon platform={icon(entry.field)} />
                   </button>
                   <button type="button" className="remove-badge"
-                    aria-label={forEveryone ? `Hide ${fieldLabel(entry.field)} ${entry.value} from everyone` : `Remove ${fieldLabel(entry.field)} ${entry.value}`}
+                    aria-label={t(forEveryone ? "profile.a11yHideMessenger" : "profile.a11yRemoveMessenger", { field: fieldLabel(entry.field), value: entry.value })}
                     onClick={() => void (forEveryone ? setPublic(entry, false) : remove(entry))} data-component="PrivateMessengers">×</button>
                 </>
               ) : entry.href ? (
-                <a className="messenger-circle" href={entry.href} aria-label={`Open ${name}`} title={entry.value}
+                <a className="messenger-circle" href={entry.href} aria-label={t("profile.a11yOpenMessenger", { name })} title={entry.value}
                   {...(external(entry.href) ? { target: "_blank", rel: "noopener noreferrer" } : {})} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry.field)} />
                 </a>
               ) : entry.field === "signal" ? (
                 // A Signal username has no link that opens it: copy it, as on other people's profiles.
-                <button type="button" className="messenger-circle" aria-label={`Copy Signal username ${entry.value}`} title={entry.value}
-                  onClick={() => void navigator.clipboard.writeText(entry.value).then(() => notify("Signal username copied."), () => notify("Couldn’t copy the Signal username."))}
+                <button type="button" className="messenger-circle" aria-label={t("profile.a11yCopySignal", { value: entry.value })} title={entry.value}
+                  onClick={() => void navigator.clipboard.writeText(entry.value).then(() => notify(t("profile.signalCopied")), () => notify(t("profile.signalCopyFailed")))}
                   data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry.field)} />
                 </button>
@@ -163,34 +164,34 @@ export default function OwnSharedProfile({ api, everyone = false }: { api: OwnPr
                   <PlatformIcon platform={icon(entry.field)} />
                 </span>
               )}
-              {everyone && !editing ? <span className="public-badge" aria-hidden="true" title="Everyone can see this" data-component="PrivateMessengers"><GlobeIcon /></span> : null}
+              {everyone && !editing ? <span className="public-badge" aria-hidden="true" title={t("profile.everyoneCanSee")} data-component="PrivateMessengers"><GlobeIcon /></span> : null}
               <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
             </li>
           );
         })}
         <li data-component="PrivateMessengers">
-          <button type="button" className="messenger-circle add-circle" aria-label="Add a way to reach you" aria-expanded={!!form && !form.replacing}
+          <button type="button" className="messenger-circle add-circle" aria-label={t("profile.a11yAddMessenger")} aria-expanded={!!form && !form.replacing}
             disabled={!loaded}
             onClick={() => { setError(""); setStatus(""); setEditing(false); setForm(form && !form.replacing ? null : { field: "signal", value: "", }); }} data-component="PrivateMessengers">
             <span aria-hidden="true">+</span>
           </button>
-          <small data-component="PrivateMessengers">Add</small>
+          <small data-component="PrivateMessengers">{t("common.add")}</small>
         </li>
       </ul>
       {shown.length ? null : (
         <p className="row-hint" data-testid="own-messengers-empty" data-component="PrivateMessengers">
-          {forEveryone ? "Add a link everyone can see on your public profile." : "Add how people you’ve met can reach you."}
+          {forEveryone ? t("profile.messengersEmptyPublic") : t("profile.messengersEmptyMet")}
         </p>
       )}
       {shown.length ? (
         <button type="button" className="edit-toggle" aria-pressed={editing} onClick={() => { setEditing(!editing); setForm(null); }} data-component="PrivateMessengers">
-          {editing ? "Done" : "Edit"}
+          {editing ? t("common.done") : t("common.edit")}
         </button>
       ) : null}
       {form ? (
         <form className="private-form" onSubmit={(event) => void submit(event)} data-component="PrivateMessengers">
           <label data-component="PrivateMessengers">
-            <span>Type</span>
+            <span>{t("profile.messengerType")}</span>
             <select value={form.field} disabled={!!form.replacing} onChange={(event) => { setError(""); setForm({ ...form, field: event.target.value as MessengerField }); }}>
               {MESSENGER_FIELDS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
@@ -202,10 +203,10 @@ export default function OwnSharedProfile({ api, everyone = false }: { api: OwnPr
           </label>
           {!form.replacing && privateOnly.length ? (
             <div className="show-existing" role="group" aria-labelledby="show-existing-label" data-component="PrivateMessengers">
-              <span id="show-existing-label">Or show one you already have</span>
+              <span id="show-existing-label">{t("profile.showExisting")}</span>
               <div className="show-existing-list" data-component="PrivateMessengers">
                 {privateOnly.map((entry) => (
-                  <button key={entry.id} type="button" className="pill" aria-label={`Show ${fieldLabel(entry.field)} ${entry.value} to everyone`}
+                  <button key={entry.id} type="button" className="pill" aria-label={t("profile.a11yShowExisting", { field: fieldLabel(entry.field), value: entry.value })}
                     onClick={() => void setPublic(entry, true)} data-component="PrivateMessengers">
                     <GlobeIcon /> {entry.value}
                   </button>
@@ -215,8 +216,8 @@ export default function OwnSharedProfile({ api, everyone = false }: { api: OwnPr
           ) : null}
           {error ? <p role="alert" className="private-error" data-component="PrivateMessengers">{error}</p> : null}
           <div className="private-form-actions" data-component="PrivateMessengers">
-            <button type="button" className="button" onClick={() => { setForm(null); setError(""); }}>Cancel</button>
-            <button type="submit" className="button primary">Save</button>
+            <button type="button" className="button" onClick={() => { setForm(null); setError(""); }}>{t("common.cancel")}</button>
+            <button type="submit" className="button primary">{t("common.save")}</button>
           </div>
         </form>
       ) : null}

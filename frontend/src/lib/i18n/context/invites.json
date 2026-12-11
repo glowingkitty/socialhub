@@ -1,0 +1,5 @@
+{
+  "message": "Invite text sent by the user to a contact through a messenger; written in the sender's voice",
+  "title": "Heading of the invite sheet when something went wrong",
+  "liveOnly": "Demo app: invite links only work in the real (live) app"
+}

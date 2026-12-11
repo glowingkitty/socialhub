@@ -76,9 +76,9 @@ public enum ChatFilesLogic {
         case empty(name: String)
         public var errorDescription: String? {
             switch self {
-            case .documentTooLarge: return "Documents can be up to 10 MB."
-            case let .tooLarge(name, bytes): return "“\(name)” is \(ChatFilesLogic.format(bytes)). Files can be up to 100 MB."
-            case let .empty(name): return "“\(name)” is empty."
+            case .documentTooLarge: return L10n.Errors.documentTooLarge
+            case let .tooLarge(name, bytes): return L10n.Chats.fileTooLarge(file: name, size: ChatFilesLogic.format(bytes))
+            case let .empty(name): return L10n.Chats.fileEmpty(file: name)
             }
         }
     }
@@ -98,10 +98,11 @@ public enum ChatFilesLogic {
 
     /// "18 B", "740 KB", "4.2 MB", "100 MB" (web `formatBytes`).
     public static func format(_ bytes: Int) -> String {
-        if bytes < 1024 { return "\(bytes) B" }
-        if bytes < 1024 * 1024 { return "\(Int((Double(bytes) / 1024).rounded())) KB" }
+        if bytes < 1024 { return L10n.Chats.bytesB(size: L10nFormat.number(bytes)) }
+        if bytes < 1024 * 1024 { return L10n.Chats.bytesKB(size: L10nFormat.number(Int((Double(bytes) / 1024).rounded()))) }
         let mb = Double(bytes) / (1024 * 1024)
-        return bytes < 10 * 1024 * 1024 ? String(format: "%.1f MB", mb) : "\(Int(mb.rounded())) MB"
+        let size = bytes < 10 * 1024 * 1024 ? mb.formatted(.number.precision(.fractionLength(1)).locale(L10n.locale)) : L10nFormat.number(Int(mb.rounded()))
+        return L10n.Chats.bytesMB(size: size)
     }
 
     public static func cleanName(_ name: String) -> String {
@@ -126,8 +127,8 @@ public enum ChatFilesLogic {
     }
     public static func warning(_ name: String) -> String {
         risk(name) == .archive
-            ? "“\(name)” is an archive. Archives can contain apps or scripts that harm your device. SocialHub can't check encrypted files. Only open it if you trust the sender and expected it."
-            : "“\(name)” can run code on your device (an app, script, installer or web page). SocialHub can't check encrypted files. Only open it if you trust the sender and expected it."
+            ? L10n.Chats.riskyArchive(file: name)
+            : L10n.Chats.riskyApp(file: name)
     }
 
     public enum Icon: String, Equatable { case pdf, doc, sheet, slides, archive, audio, code, file }
@@ -234,8 +235,8 @@ public enum TranscriptionLogic {
         case notReceived, empty
         public var errorDescription: String? {
             switch self {
-            case .notReceived: return "Only voice messages you received can be transcribed."
-            case .empty: return "No speech was found in this voice message."
+            case .notReceived: return L10n.Voice.onlyReceived
+            case .empty: return L10n.Voice.noSpeechDevice
             }
         }
     }
@@ -272,5 +273,5 @@ public struct VoiceTranscript: Codable, Hashable, Sendable {
     public init(text: String, lang: String? = nil, rough: Bool? = nil) { self.text = text; self.lang = lang; self.rough = rough }
     public var isRough: Bool { rough == true }
     /// The small mark under a rough transcript (web `.cf-rough`).
-    public static let roughLabel = "Rough transcript"
+    public static var roughLabel: String { L10n.Chats.roughTranscript }
 }

@@ -120,8 +120,8 @@ struct LinkChatTop: View {
             Text(ProfileLinks.ChatTop.guestSignup)
                 .font(.lexend(13.6)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            ProfileButton(title: "Sign up", kind: .primary, identifier: "link-chat-sign-up") {
-                model.guest.signupTab = "Sign up"
+            ProfileButton(title: L10n.Chats.signUp, kind: .primary, identifier: "link-chat-sign-up") {
+                model.guest.signupTab = L10n.Chats.signUp
                 model.guest.signupOpen = true
             }
             .padding(.top, 2)

@@ -52,7 +52,7 @@ extension View {
     @ViewBuilder
     func audienceGlyphHook(_ kind: AudienceKind?) -> some View {
         if let kind, AudienceGlyphHook.enabled {
-            accessibilityValue("glyph:\(kind.glyph)")
+            accessibilityValue("glyph:\(kind.glyph)") // i18n-ignore: test-only protocol
         } else {
             self
         }

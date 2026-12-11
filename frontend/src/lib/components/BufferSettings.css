@@ -8,7 +8,7 @@
 .buffer-settings .status { font-size: .8rem; color: var(--muted); }
 .buffer-settings .status:empty { display: none; }
 .buffer-settings a { text-decoration: underline; text-underline-offset: 3px; }
-.buffer-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; font-size: .85rem; line-height: 1.45; }
+.buffer-steps { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: 4px; font-size: .85rem; line-height: 1.45; }
 .buffer-notice { padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); }
 .buffer-connect { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
 .buffer-connect label, .buffer-connect input { grid-column: 1 / -1; }

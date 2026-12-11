@@ -15,8 +15,12 @@ import { useSyncExternalStore } from "react";
 import { MAX_VOICE_SECONDS, prepareVoice, startVoice, type PreparedChatFile, type VoiceRecording } from "./chat-files";
 import { openPanel } from "./panels";
 import { notify } from "./demo";
+import { t } from "./i18n";
 
-export const VOICE_LIMIT_NOTE = `Voice messages can be up to ${MAX_VOICE_SECONDS / 60} minutes. Yours is ready to send.`;
+/** Shown when a recording reaches the length limit and stops by itself. */
+export function voiceLimitNote() {
+  return t("voice.limitNote", { minutes: MAX_VOICE_SECONDS / 60 });
+}
 
 export type VoicePhase = "starting" | "recording" | "paused" | "finishing";
 export interface VoiceLive {
@@ -135,7 +139,7 @@ function tick() {
   const elapsed = recording.elapsed();
   if (elapsed >= MAX_VOICE_SECONDS) {
     // The soft limit: what was recorded stays as the preview, ready to send.
-    void stopRecording().then((preview) => { if (preview) notify(VOICE_LIMIT_NOTE); });
+    void stopRecording().then((preview) => { if (preview) notify(voiceLimitNote()); });
     return;
   }
   const paused = recording.paused();
@@ -164,7 +168,7 @@ export async function startRecording(chatId: string, title: string): Promise<boo
     recording = null;
     set({ live: null });
     const text = String((error as Error)?.name ?? "") + String((error as Error)?.message ?? "");
-    notify(/NotAllowed|Permission|denied/i.test(text) ? "Allow the microphone for this site to record a voice message." : (error as Error).message || "Recording didn’t start.");
+    notify(/NotAllowed|Permission|denied/i.test(text) ? t("voice.micNeeded") : (error as Error).message || t("voice.startFailed"));
     return false;
   }
   // The chat was left and the recording cancelled while the microphone was starting.
@@ -216,7 +220,7 @@ export async function stopRecording(): Promise<VoicePreview | null> {
     endLive();
     // Keep what we have as a draft rather than losing it.
     void saveDraft({ chatId: live.chatId, title: live.title, mime: current.mime, elapsed: live.elapsed, chunks, complete: false });
-    notify((error as Error).message || "The recording couldn’t be prepared.");
+    notify((error as Error).message || t("voice.prepareFailed"));
     return null;
   }
 }
@@ -263,7 +267,7 @@ export async function restoreVoiceDraft(chatId: string) {
       setPreview(chatId, { prepared, url: URL.createObjectURL(prepared.file), recovered: !draft.complete });
     } catch {
       void dropDraft(chatId);
-      notify("A voice message that was being recorded here couldn’t be recovered.");
+      notify(t("voice.recoverFailed"));
     }
   } finally {
     restoring.delete(chatId);

@@ -5,6 +5,7 @@ import { demo, notify, saveDemo } from "#lib/demo";
 import type { Post } from "#lib/types";
 import ReportDialog from "./ReportDialog";
 import ReportSheet from "./ReportSheet";
+import { t } from "#lib/i18n";
 
 export default function PostReport({ post, authorName, onClose }:
   { post: Post; authorName: string; onClose: (gone?: boolean) => void }) {
@@ -31,6 +32,6 @@ export default function PostReport({ post, authorName, onClose }:
   return <ReportDialog kind="post" encrypted={post.audience !== "public"} onClose={onClose}
     onSend={async (reason, note) => {
       const result = await posts.report!({ kind: "post", id: post.id, reason, note });
-      notify(result.restricted ? "Thanks. The post is hidden while a person reviews it." : "Thanks for reporting. The post is hidden for you.");
+      notify(t(result.restricted ? "moderation.reportThanksRestricted" : "moderation.reportThanksHidden"));
     }} />;
 }

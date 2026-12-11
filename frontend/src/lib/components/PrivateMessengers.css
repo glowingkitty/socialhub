@@ -62,7 +62,7 @@
 .lock-badge[data-component="PrivateMessengers"] {
   position: absolute;
   top: 32px;
-  left: 42px;
+  inset-inline-start: 42px;
   display: grid;
   place-items: center;
   width: 18px;
@@ -76,7 +76,7 @@
 .remove-badge[data-component="PrivateMessengers"] {
   position: absolute;
   top: -4px;
-  left: 42px;
+  inset-inline-start: 42px;
   width: 22px;
   height: 22px;
   padding: 0;
@@ -104,7 +104,7 @@
   display: grid;
   gap: 10px;
   width: min(100%, 360px);
-  text-align: left;
+  text-align: start;
 }
 .private-form label[data-component="PrivateMessengers"] {
   display: grid;
@@ -140,7 +140,7 @@
 .public-badge[data-component="PrivateMessengers"] {
   position: absolute;
   top: 32px;
-  left: 42px;
+  inset-inline-start: 42px;
   display: grid;
   place-items: center;
   width: 18px;

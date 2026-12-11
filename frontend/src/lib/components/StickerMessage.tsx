@@ -3,6 +3,8 @@ import "./StickerMessage.css";
 import { backend } from "#lib/backend";
 import { stickerSrc } from "#lib/media";
 import { messageStickerSource } from "#lib/sticker-library";
+import { stickerAltText } from "#lib/stickers";
+import { t } from "#lib/i18n";
 import type { MessageSticker } from "#lib/types";
 import type { ReportReason } from "#lib/backend/types";
 import StickerView from "./StickerView";
@@ -43,22 +45,24 @@ export default function StickerMessage({ sticker, messageId, chatId, own }: Prop
       const part = source.hasStill ? "still" : ["webp", "png"].includes(source.format) ? "main" : null;
       if (part) images.push(await base64(await source.url(part)).catch(() => ""));
     }
-    await report!({ kind: "message", id: messageId, reason, note, text: `Sticker: ${sticker.alt}`, chatId, images: images.filter(Boolean) });
+    // The report's text for moderators stays English (i18n-ignore).
+    await report!({ kind: "message", id: messageId, reason, note, text: `Sticker: ${sticker.alt}`, chatId, images: images.filter(Boolean) }); // i18n-ignore
     setReported(true);
   }
 
+  const alt = t("stickers.a11ySticker", { alt: stickerAltText(sticker) });
   return (
     <div className="sticker-message" data-component="StickerMessage">
       {source ? (
-        <StickerView source={source} alt={`Sticker: ${sticker.alt}`} size={144} />
+        <StickerView source={source} alt={alt} size={144} />
       ) : (
-        <img className="sticker-image" src={stickerSrc(sticker)} alt={`Sticker: ${sticker.alt}`} width="144" height="144" decoding="async" data-component="StickerMessage" />
+        <img className="sticker-image" src={stickerSrc(sticker)} alt={alt} width="144" height="144" decoding="async" data-component="StickerMessage" />
       )}
       {!own ? (
         <div className="sticker-message-actions" data-component="StickerMessage">
           {sticker.own?.pack ? (
             <button type="button" className="sticker-add-pack" onClick={() => setDialog("pack")} data-component="StickerMessage">
-              Add this pack
+              {t("stickers.addThisPack")}
             </button>
           ) : null}
           {report ? (
@@ -75,7 +79,7 @@ export default function StickerMessage({ sticker, messageId, chatId, own }: Prop
               }}
               data-component="StickerMessage"
             >
-              <button type="button" className="sticker-more-toggle" aria-label="More for this sticker" aria-expanded={menu} onClick={() => setMenu(!menu)} data-component="StickerMessage">
+              <button type="button" className="sticker-more-toggle" aria-label={t("stickers.a11yMoreForSticker")} aria-expanded={menu} onClick={() => setMenu(!menu)} data-component="StickerMessage">
                 ⋯
               </button>
               {menu ? (
@@ -90,7 +94,7 @@ export default function StickerMessage({ sticker, messageId, chatId, own }: Prop
                     }}
                     data-component="StickerMessage"
                   >
-                    {reported ? "Reported" : "Report sticker"}
+                    {reported ? t("stickers.reported") : t("stickers.reportSticker")}
                   </button>
                 </span>
               ) : null}

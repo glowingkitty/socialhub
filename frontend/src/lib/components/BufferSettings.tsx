@@ -8,6 +8,7 @@
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { useStore } from "#lib/store";
+import { t, tRich } from "#lib/i18n";
 import {
   BUFFER_KEY_URL, bufferError, cleanKey, keyProblem, bufferState, channelName, crosspostApi, serviceName, usable,
   isDirect, type CrosspostProvider, type BufferChannel, type BufferView, type CrosspostBackend, type CrosspostMode,
@@ -26,17 +27,13 @@ export interface BufferSettingsProps {
 /** A small original badge per service (no platform logos). */
 export function ServiceBadge({ service }: { service: string }) {
   const name = serviceName(service);
-  return <span className="service-badge" data-service={service} aria-hidden="true">{name === "X" ? "X" : name.slice(0, 1)}</span>;
+  return <span className="service-badge" data-service={service} aria-hidden="true">{name.slice(0, 1)}</span>;
 }
 
 export function BufferNotice() {
   return (
     <p className="note buffer-notice" data-buffer-notice>
-      When you choose Buffer channels for a <strong>public</strong> post, SocialHub sends the post’s text and its
-      photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the
-      platforms you chose under their own rules. Met and close-friends posts are never sent. Your keys are stored
-      end-to-end encrypted with your settings; SocialHub’s server passes the matching key to Buffer for each request and never
-      stores it.
+      {tRich("crosspost.notice", { strong: (chunks) => <strong>{chunks}</strong> })}
     </p>
   );
 }
@@ -64,14 +61,14 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
     setError(provider === "buffer" ? keyProblem(clean) : "");
   }
 
-  /** "Paste from clipboard": one tap where the browser allows reading it, otherwise the field. */
+  /** t("crosspost.pasteFromClipboard"): one tap where the browser allows reading it, otherwise the field. */
   async function pasteKey() {
     try {
       const text = await navigator.clipboard?.readText?.();
       if (text?.trim()) { fill(text); return; }
-      setStatus("The clipboard is empty. Copy the key in Buffer first.");
+      setStatus(t("crosspost.clipboardEmpty"));
     } catch {
-      setStatus("This browser didn’t let SocialHub read the clipboard. Paste into the field instead (long-press, or Ctrl+V / ⌘V).");
+      setStatus(t("crosspost.clipboardDenied"));
     }
     keyInput.current?.focus();
   }
@@ -83,7 +80,7 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
       if (!active) return;
       setView(next);
       bufferState.view = next;
-    }, (e) => active && setError(bufferError(e, "Couldn’t load your Buffer connection.")));
+    }, (e) => active && setError(bufferError(e, t("crosspost.loadError"))));
     return () => { active = false; };
   }, [api, account]);
 
@@ -110,9 +107,9 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
   if (!api || !account) {
     return (
       <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="unavailable">
-        <h3 id={id + "-title"}>Cross-posting</h3>
-        <p className="note">Cross-post your public posts to Instagram, Mastodon, Bluesky, LinkedIn, X, Threads and Facebook through your own Buffer account.</p>
-        <p className="note" role="status">{api ? "Buffer needs a SocialHub account. Log in or create one first." : "Not available in this demo: public posts and Buffer need a SocialHub account."}</p>
+        <h3 id={id + "-title"}>{t("crosspost.title")}</h3>
+        <p className="note">{t("crosspost.unavailableIntro")}</p>
+        <p className="note" role="status">{t(api ? "crosspost.needsAccount" : "crosspost.notInDemo")}</p>
       </section>
     );
   }
@@ -127,23 +124,23 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
   const connectionForm = (
     <>
         {provider === "buffer" ? <ol className="buffer-steps">
-          <li>In Buffer, open <a href={BUFFER_KEY_URL} target="_blank" rel="noreferrer noopener">Settings → API</a> and create a new key.</li>
-          <li>Give it the permissions for posts, assets (media) and account.</li>
-          <li>Paste the key here. Buffer shows it only once.</li>
+          <li>{tRich("crosspost.step1", { link: (chunks) => <a href={BUFFER_KEY_URL} target="_blank" rel="noreferrer noopener">{chunks}</a> })}</li>
+          <li>{t("crosspost.step2")}</li>
+          <li>{t("crosspost.step3")}</li>
         </ol> : <p className="note">{provider === "discord"
-          ? "Create an incoming webhook for a Discord channel you manage and paste its URL."
-          : "Add your Telegram bot to a channel as an administrator with permission to post messages, then enter its token and channel."}
-          {" "}Public posts you choose are sent directly to that channel. SocialHub stores the credential with your encrypted settings and forwards it only to that service when needed.</p>}
+          ? t("crosspost.discordSetup")
+          : t("crosspost.telegramSetup")}
+          {" "}{t("crosspost.directNotice")}</p>}
         <form className="buffer-connect" onSubmit={(event) => {
           event.preventDefault();
           const clean = cleanKey(key);
           if (!clean || busy) return;
           const problem = provider === "buffer" ? keyProblem(clean) : "";
           if (problem) { setError(problem); return; }
-          void run("connect", () => api.connect(clean, provider, target.trim()), `${providerName} connected.`)
+          void run("connect", () => api.connect(clean, provider, target.trim()), t("crosspost.connectedProvider", { provider: providerName }))
             .then((ok) => { if (ok) startConnection(null); });
         }}>
-          <label htmlFor={id + "-key"}>{provider === "discord" ? "Discord webhook URL" : provider === "telegram" ? "Telegram bot token" : "Buffer API key"}</label>
+          <label htmlFor={id + "-key"}>{provider === "discord" ? t("crosspost.discordUrl") : provider === "telegram" ? t("crosspost.telegramToken") : t("crosspost.keyLabel")}</label>
           <input id={id + "-key"} ref={keyInput} type="password" autoComplete="off" spellCheck={false} value={key} disabled={!!busy}
             aria-invalid={!!error || undefined} aria-describedby={error ? id + "-error" : undefined}
             onChange={(event) => { setKey(event.currentTarget.value); setError(""); setStatus(""); }}
@@ -152,30 +149,30 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
               if (!text) return;
               event.preventDefault();
               fill(text);
-            }} placeholder={provider === "discord" ? "Paste the webhook URL" : "Paste your key"} />
+            }} placeholder={provider === "discord" ? t("crosspost.pasteWebhook") : t("crosspost.keyPlaceholder")} />
           {provider === "telegram" ? <>
-            <label htmlFor={id + "-target"}>Telegram channel</label>
-            <input id={id + "-target"} placeholder="@channel or channel ID" value={target} disabled={!!busy}
+            <label htmlFor={id + "-target"}>{t("crosspost.telegramChannel")}</label>
+            <input id={id + "-target"} placeholder={t("crosspost.telegramChannelHint")} value={target} disabled={!!busy}
               autoComplete="off" spellCheck={false} onChange={(event) => setTarget(event.currentTarget.value)} />
           </> : null}
-          <button type="button" className="button outline buffer-paste" disabled={!!busy} onClick={() => void pasteKey()}>Paste from clipboard</button>
-          <button type="submit" className="button primary" disabled={!cleanKey(key) || (provider === "telegram" && !target.trim()) || !!busy}>{busy === "connect" ? "Checking…" : "Connect"}</button>
+          <button type="button" className="button outline buffer-paste" disabled={!!busy} onClick={() => void pasteKey()}>{t("crosspost.pasteFromClipboard")}</button>
+          <button type="submit" className="button primary" disabled={!cleanKey(key) || (provider === "telegram" && !target.trim()) || !!busy}>{busy === "connect" ? t("crosspost.checking") : t("crosspost.connect")}</button>
         </form>
     </>
   );
   const directActions = (
     <div className="buffer-actions">
-      <button type="button" className="button outline" disabled={!!busy || (view?.accounts?.length ?? 0) >= 5} onClick={() => startConnection("discord")}>Connect Discord channel</button>
-      <button type="button" className="button outline" disabled={!!busy || (view?.accounts?.length ?? 0) >= 5} onClick={() => startConnection("telegram")}>Connect Telegram channel</button>
+      <button type="button" className="button outline" disabled={!!busy || (view?.accounts?.length ?? 0) >= 5} onClick={() => startConnection("discord")}>{t("crosspost.connectDiscord")}</button>
+      <button type="button" className="button outline" disabled={!!busy || (view?.accounts?.length ?? 0) >= 5} onClick={() => startConnection("telegram")}>{t("crosspost.connectTelegram")}</button>
     </div>
   );
   const cancel = (
-    <button type="button" className="button outline" disabled={!!busy} onClick={() => startConnection(null)}>Cancel adding account</button>
+    <button type="button" className="button outline" disabled={!!busy} onClick={() => startConnection(null)}>{t("crosspost.cancelAdding")}</button>
   );
   if (!view?.connected) {
     return (
       <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="disconnected">
-        <h3 id={id + "-title"}>Cross-posting</h3>
+        <h3 id={id + "-title"}>{t("crosspost.title")}</h3>
         {provider === "buffer" ? <BufferNotice /> : null}
         {connectionForm}
         {adding ? cancel : directActions}
@@ -196,7 +193,7 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
   function save(choice: { defaults?: string[]; mode?: CrosspostMode }) {
     const before = view!;
     apply({ ...before, ...choice });
-    void run("save", () => api!.choose(choice), "Saved.").then((ok) => { if (!ok) apply(before); });
+    void run("save", () => api!.choose(choice), t("crosspost.saved")).then((ok) => { if (!ok) apply(before); });
   }
   function toggle(channel: BufferChannel, on: boolean) {
     save({ defaults: on ? [...defaults, channel.id].slice(0, 10) : defaults.filter((d) => d !== channel.id) });
@@ -204,7 +201,7 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
 
   return (
     <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="connected">
-      <h3 id={id + "-title"}>Cross-posting</h3>
+      <h3 id={id + "-title"}>{t("crosspost.title")}</h3>
       <BufferNotice />
       {accounts.map((account) => {
         const direct = account.provider && isDirect(account.provider);
@@ -212,19 +209,19 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
         return (
         <div key={account.id} className="buffer-account">
           <p className="buffer-connected" data-buffer-connected>
-            <span className="buffer-dot" aria-hidden="true" />{direct ? label : "Connected"} <span className="note">· {direct ? account.name || "Channel" : `key ending ${account.key_hint}`}</span>
+            <span className="buffer-dot" aria-hidden="true" />{direct ? label : t("crosspost.connectedLabel")} <span className="note">{direct ? "· " + (account.name || t("crosspost.channel")) : t("crosspost.keyEnding", { hint: account.key_hint })}</span>
           </p>
           <div className="buffer-actions">
-            <button type="button" className="button outline" disabled={!!busy} onClick={() => void run("refresh", () => api.refresh(account.id || undefined), "Channels updated.")}>
-              {busy === "refresh" ? "Refreshing…" : "Refresh channels"}
+            <button type="button" className="button outline" disabled={!!busy} onClick={() => void run("refresh", () => api.refresh(account.id || undefined), t("crosspost.channelsUpdated"))}>
+              {busy === "refresh" ? t("crosspost.refreshing") : t("crosspost.refreshChannels")}
             </button>
             {confirm === account.id ? <>
-              <button type="button" className="button danger" disabled={!!busy} onClick={() => void run("disconnect", () => api.disconnect(account.id || undefined), direct ? `${label} disconnected.` : "Buffer account disconnected.").then(() => setConfirm(null))}>
-                Disconnect {label}</button>
-              <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(null)}>Cancel</button>
-            </> : <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(account.id)}>Disconnect…</button>}
+              <button type="button" className="button danger" disabled={!!busy} onClick={() => void run("disconnect", () => api.disconnect(account.id || undefined), direct ? t("crosspost.disconnectedProvider", { provider: label }) : t("crosspost.disconnected")).then(() => setConfirm(null))}>
+                {t("crosspost.disconnectProvider", { provider: label })}</button>
+              <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(null)}>{t("common.cancel")}</button>
+            </> : <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(account.id)}>{t("crosspost.disconnectEllipsis")}</button>}
           </div>
-          {confirm === account.id ? <p className="note" role="note">Disconnecting removes the key from all your devices. Posts already sent stay on the other platforms.</p> : null}
+          {confirm === account.id ? <p className="note" role="note">{t("crosspost.disconnectNote")}</p> : null}
         </div>
         );
       })}
@@ -233,43 +230,43 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
         {cancel}
       </> : <>
         <button type="button" className="button outline" disabled={!!busy || accounts.length >= 5} onClick={() => startConnection("buffer")}>
-          {accounts.some((account) => !account.provider || account.provider === "buffer") ? "Add another Buffer account" : "Connect Buffer account"}
+          {accounts.some((account) => !account.provider || account.provider === "buffer") ? t("crosspost.addBuffer") : t("crosspost.connectBuffer")}
         </button>
         {directActions}
       </>}
       <fieldset className="buffer-channels" disabled={!!busy}>
-        <legend>Default channels</legend>
-        <p className="note">Chosen for every new public post. The composer remembers your last choice here.</p>
+        <legend>{t("crosspost.defaultChannels")}</legend>
+        <p className="note">{t("crosspost.defaultsHint")}</p>
         {choosable.length ? <ul>
           {choosable.map((channel) => (
             <li key={channel.id}>
               <label className="buffer-channel">
                 <input type="checkbox" checked={defaults.includes(channel.id)} onChange={(event) => toggle(channel, event.currentTarget.checked)} />
                 <ServiceBadge service={channel.service} />
-                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.account_hint ? ` · Buffer key ending ${channel.account_hint}` : ""}{channel.notification_only ? " · reminder in the Buffer app" : ""}{channel.paused ? " · queue paused" : ""}</small></span>
+                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.account_hint ? " · " + t("crosspost.accountKeyEnding", { hint: channel.account_hint }) : ""}{channel.notification_only ? " · " + t("crosspost.detailReminder") : ""}{channel.paused ? " · " + t("crosspost.detailPaused") : ""}</small></span>
               </label>
             </li>
           ))}
-        </ul> : <p className="note" role="status">No channels SocialHub can post to yet. Connect Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook in Buffer, then refresh.</p>}
-        {other.length ? <ul className="buffer-other" aria-label="Channels SocialHub can’t post to">
+        </ul> : <p className="note" role="status">{t("crosspost.noChannels")}</p>}
+        {other.length ? <ul className="buffer-other" aria-label={t("crosspost.a11yUnsupportedChannels")}>
           {other.map((channel) => (
             <li key={channel.id}>
               <span className="buffer-channel" aria-disabled="true">
                 <ServiceBadge service={channel.service} />
-                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.account_hint ? ` · Buffer key ending ${channel.account_hint}` : ""} · {!channel.supported ? "not supported yet" : channel.disconnected ? "disconnected in Buffer" : "locked in Buffer"}</small></span>
+                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.account_hint ? " · " + t("crosspost.accountKeyEnding", { hint: channel.account_hint }) : ""} · {!channel.supported ? t("crosspost.detailUnsupported") : channel.disconnected ? t("crosspost.detailDisconnected") : t("crosspost.detailLocked")}</small></span>
               </span>
             </li>
           ))}
         </ul> : null}
       </fieldset>
       <fieldset className="buffer-mode" disabled={busy === "refresh" || busy === "disconnect"}>
-        <legend>{channels.some((channel) => isDirect(channel.service)) ? "Cross-post delivery" : "Send to Buffer"}</legend>
-        {channels.some((channel) => isDirect(channel.service)) ? <p className="note">Discord and Telegram are available with Post immediately.</p> : null}
-        {([["now", "Post immediately"], ["queue", "Add to Buffer queue"]] as const).map(([value, label]) => (
+        <legend>{channels.some((channel) => isDirect(channel.service)) ? t("crosspost.delivery") : t("crosspost.sendTo")}</legend>
+        {channels.some((channel) => isDirect(channel.service)) ? <p className="note">{t("crosspost.directNowOnlyHint")}</p> : null}
+        {([["now", "crosspost.modeNow"], ["queue", "crosspost.modeQueue"]] as const).map(([value, label]) => (
           <label key={value} className="buffer-radio">
             <input type="radio" name={id + "-mode"} value={value} checked={mode === value}
               onChange={() => save({ mode: value })} />
-            <span>{label}</span>
+            <span>{t(label)}</span>
           </label>
         ))}
       </fieldset>

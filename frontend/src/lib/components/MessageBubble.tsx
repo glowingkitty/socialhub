@@ -12,6 +12,7 @@ import ChatLinkCard from "./ChatLinkCard";
 import MentionCard from "./MentionCard";
 import { mentionParts, mentionsInText } from "#lib/chat-mentions";
 import type { MessageMention } from "#lib/types";
+import { t } from "#lib/i18n";
 interface Props {
   /** The chat (own-pack stickers decrypt from the message; sticker reports name the chat). */
   chatId?: string;
@@ -65,20 +66,20 @@ export default function MessageBubble(props: Props) {
           data-component="MessageBubble"
         >
           {author && props.onAuthor ? (
-            <button type="button" className="message-author-name" aria-label={`Open ${author}’s profile`}
+            <button type="button" className="message-author-name" aria-label={t("chats.a11yOpenProfileOf", { name: author })}
               onClick={(event) => { event.stopPropagation(); props.onAuthor!(); }} data-component="MessageBubble">
               <strong data-component="MessageBubble" data-author-color={color}
                 style={customHue === undefined ? undefined : { "--message-author-hue": customHue } as CSSProperties}>{author}</strong>
             </button>
           ) : author && <strong data-component="MessageBubble" data-author-color={color}
             style={customHue === undefined ? undefined : { "--message-author-hue": customHue } as CSSProperties}>{author}</strong>}
-          {message.forwarded && <small>Forwarded</small>}
-          {message.messageRequest && <small data-testid="message-request-label">Message request</small>}
+          {message.forwarded && <small>{t("chats.forwarded")}</small>}
+          {message.messageRequest && <small data-testid="message-request-label">{t("chats.messageRequest")}</small>}
           {!message.deleted && quote}
           {!message.deleted && media}
           {/* A call transcript's text is its title, which the transcript item already shows. */}
           {message.deleted ? (
-            <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> This message was deleted</p>
+            <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> {t("chats.thisMessageDeleted")}</p>
           ) : media && (!message.text || message.callTranscript) ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} />
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
@@ -86,7 +87,7 @@ export default function MessageBubble(props: Props) {
           ) : (
             <p data-component="MessageBubble">{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
               props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
-                aria-label={`Open ${run.mention.kind} ${run.mention.name}`}
+                aria-label={t(run.mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: run.mention.name })}
                 onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{run.text}</button>
                 : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{run.text}</strong>
             ) : messageTextParts(run.text).map((part, index) => {
@@ -110,7 +111,7 @@ export default function MessageBubble(props: Props) {
                 <circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeDasharray="3.4 2.4" />
                 <path d="M12 9v4.4l2.8 1.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
-            ) : null}{edit ? `Edited ${time}` : message.edited ? "Edited" : time}</time>
+            ) : null}{edit ? t("chats.editedAt", { time }) : message.edited ? t("chats.edited") : time}</time>
         </div>
       </div>
   );

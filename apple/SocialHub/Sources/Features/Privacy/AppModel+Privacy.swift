@@ -15,7 +15,7 @@ extension AppModel {
     func exportData(progress: @escaping @MainActor (Double, String) -> Void) async throws -> URL {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("SocialHubExport-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
-        progress(0.05, "Reading this device")
+        progress(0.05, L10n.Privacy.progressDevice)
         // Contact photos (files, or memory in UI tests) as files for the archive.
         var photos: [(id: String, url: URL)] = []
         for contact in state.contacts {
@@ -29,13 +29,13 @@ extension AppModel {
         var server: JSONValue?
         var serverMedia: [(post: String, index: Int, url: URL)] = []
         if let live = guest.live, live.hasServerIdentity {
-            progress(0.15, "Fetching what our server holds")
+            progress(0.15, L10n.Privacy.progressServer)
             let fetched = try await live.exportServer()
             server = fetched
             let posts = fetched["decrypted"]["posts"].array ?? []
             let items = posts.flatMap { post in (post["media"].array ?? []).map { (post["id"].string ?? "", $0["index"].int ?? 0, $0["mime"].string ?? "") } }
             for (n, item) in items.enumerated() {
-                progress(0.2 + 0.4 * Double(n) / Double(max(items.count, 1)), "Downloading your media (\(n + 1) of \(items.count))")
+                progress(0.2 + 0.4 * Double(n) / Double(max(items.count, 1)), L10n.Privacy.progressMedia(current: n + 1, total: items.count))
                 let data = try await live.exportPostMedia(post: item.0, index: item.1)
                 let ext = item.2.hasPrefix("video/") ? "mp4" : item.2 == "image/png" ? "png" : "jpg"
                 let url = work.appendingPathComponent("server-\(item.0)-\(item.1).\(ext)")
@@ -47,11 +47,11 @@ extension AppModel {
         let input = DataExport.Input(state: state, settings: settings, localUsername: guest.store.username, consent: guest.consent,
                                      defaults: DeviceWipe.defaultsSnapshot(), contactPhotos: photos, postMedia: media,
                                      hasDeviceJournal: journal, server: server, serverMedia: serverMedia, localName: guest.name)
-        progress(0.6, "Packing the archive")
+        progress(0.6, L10n.Privacy.progressArchive)
         let url = try await Task.detached {
             try DataExport.write(input, to: work) { _ in }
         }.value
-        progress(1, "Ready")
+        progress(1, L10n.Privacy.progressReady)
         return url
     }
 
@@ -136,12 +136,12 @@ extension AppModel {
     /// The identity was deleted on another device (410 `account_deleted`).
     func wipeDeletedElsewhere() {
         wipeDevice()
-        notify("This account was deleted. This device has been cleared.")
+        notify(L10n.Privacy.accountDeletedNotice)
     }
 
     /// Signed out from another device (Settings → Security, docs/specs/account-security.md).
     func wipeSignedOutElsewhere() {
         wipeDevice()
-        notify("This device was signed out from another device. It has been cleared.")
+        notify(L10n.Privacy.signedOutRemotelyNotice)
     }
 }

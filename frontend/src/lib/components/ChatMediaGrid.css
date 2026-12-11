@@ -81,7 +81,7 @@
 }
 .cm-play[data-component] {
   position: absolute;
-  left: 50%;
+  inset-inline-start: 50%;
   top: 50%;
   translate: -50% -50%;
   display: grid;
@@ -94,7 +94,7 @@
 }
 .cm-duration[data-component] {
   position: absolute;
-  right: 0.4rem;
+  inset-inline-end: 0.4rem;
   bottom: 0.4rem;
   padding: 0.1rem 0.4rem;
   border-radius: 999px;

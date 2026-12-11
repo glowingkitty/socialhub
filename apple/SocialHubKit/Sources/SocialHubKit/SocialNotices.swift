@@ -12,10 +12,10 @@ public enum BannerKind: String, Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .request: "Connection request"
-        case .accepted: "Connection accepted"
-        case .message: "New message"
-        case .moderation: ModerationCopy.bannerKind
+        case .request: L10n.Notifications.kindRequest
+        case .accepted: L10n.Notifications.kindAccepted
+        case .message: L10n.Notifications.newMessage
+        case .moderation: L10n.Notifications.kindModeration
         }
     }
 }
@@ -48,18 +48,18 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
     }
 
     public static func request(_ request: PendingRequest) -> InAppBanner {
-        InAppBanner(id: "request-\(request.id)", kind: .request, title: "\(request.name) says you’ve met",
-                    body: "Tap to see the request in People", avatar: request.avatar, target: .requests, personId: request.personId)
+        InAppBanner(id: "request-\(request.id)", kind: .request, title: L10n.Notifications.bannerRequestTitle(name: request.name),
+                    body: L10n.Notifications.bannerRequestBody, avatar: request.avatar, target: .requests, personId: request.personId)
     }
 
     public static func accepted(id: String, name: String, personId: String, avatar: String = "") -> InAppBanner {
-        InAppBanner(id: "accepted-\(id)", kind: .accepted, title: "\(name) accepted your request",
-                    body: "You can chat now", avatar: avatar, target: .person(personId), personId: personId)
+        InAppBanner(id: "accepted-\(id)", kind: .accepted, title: L10n.Notifications.bannerAcceptedTitle(name: name),
+                    body: L10n.Notifications.bannerAcceptedBody, avatar: avatar, target: .person(personId), personId: personId)
     }
 
     public static func message(id: String, sender: String, text: String, conversationId: String, avatar: String = "",
                                personId: String? = nil, groupPhoto: Data? = nil) -> InAppBanner {
-        var banner = InAppBanner(id: "message-\(id)", kind: .message, title: sender, body: text.isEmpty ? "Sent a message" : text,
+        var banner = InAppBanner(id: "message-\(id)", kind: .message, title: sender, body: text.isEmpty ? L10n.Notifications.bannerMessageFallback : text,
                                  avatar: avatar, target: .chat(conversationId), personId: personId)
         banner.groupPhoto = groupPhoto
         return banner
@@ -68,13 +68,14 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
     /// Your post or comment was hidden (a confirmed report): no content of the post, never who
     /// reported it (web moderation-notices.ts `announce`).
     public static func moderation(_ notice: ModerationNotice) -> InAppBanner {
-        InAppBanner(id: "moderation-\(notice.id)", kind: .moderation, title: ModerationCopy.bannerTitle(notice),
-                    body: ModerationCopy.bannerBody, target: .moderation(link: notice.link, notice: notice.id))
+        InAppBanner(id: "moderation-\(notice.id)", kind: .moderation, title: notice.isComment ? L10n.Notifications.moderationCommentHidden : L10n.Notifications.moderationPostHidden,
+                    body: L10n.Notifications.moderationBody, target: .moderation(link: notice.link, notice: notice.id))
     }
 
     /// What the banner's button and the VoiceOver announcement say.
     public var spokenLabel: String {
-        "\(kind.label): \(title)" + (body.map { ". \($0)" } ?? "")
+        body.map { L10n.Notifications.bannerSpokenBody(kind: kind.label, title: title, body: $0) }
+            ?? L10n.Notifications.bannerSpoken(kind: kind.label, title: title)
     }
 }
 
@@ -125,6 +126,6 @@ public struct PendingRequest: Identifiable, Equatable, Sendable {
 
     /// VoiceOver suffix of the badged tab.
     public static func badgeAccessibility(_ count: Int) -> String {
-        "\(count) connection \(count == 1 ? "request" : "requests")"
+        L10n.Notifications.a11yRequestsBadge(count: count)
     }
 }

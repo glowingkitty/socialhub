@@ -33,11 +33,11 @@ struct StickerMessageView: View {
         VStack(alignment: own ? .trailing : .leading, spacing: 6) {
             Group {
                 if let source {
-                    StickerView(source: source, alt: "Sticker: \(sticker.alt)", size: 144)
+                    StickerView(source: source, alt: L10n.Stickers.a11ySticker(alt: StickerCatalog.alt(sticker)), size: 144)
                 } else {
                     WebPhoto(path: sticker.src, contentMode: .fit)
                         .frame(width: 144, height: 144)
-                        .accessibilityLabel("Sticker: \(sticker.alt)")
+                        .accessibilityLabel(L10n.Stickers.a11ySticker(alt: StickerCatalog.alt(sticker)))
                 }
             }
             .shadow(color: theme.ink.opacity(0.22), radius: 1.5, x: 0, y: 2)
@@ -67,7 +67,7 @@ struct StickerMessageView: View {
         HStack(spacing: 6) {
             if sticker.own?.pack != nil {
                 Button { addingPack = true } label: {
-                    Text("Add this pack").font(.lexend(12.8, .medium)).foregroundStyle(theme.ink)
+                    Text(L10n.Stickers.addThisPack).font(.lexend(12.8, .medium)).foregroundStyle(theme.ink)
                         .padding(.horizontal, 12).frame(minHeight: 32)
                         .background(Capsule().fill(theme.surface))
                         .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
@@ -76,7 +76,7 @@ struct StickerMessageView: View {
                 .accessibilityIdentifier("sticker-add-pack")
             }
             Menu {
-                Button(reported ? "Reported" : "Report sticker", role: .destructive) { reporting = true }
+                Button(reported ? L10n.Stickers.reported : L10n.Stickers.reportSticker, role: .destructive) { reporting = true }
                     .disabled(reported)
                     .accessibilityIdentifier("sticker-report")
             } label: {
@@ -89,7 +89,7 @@ struct StickerMessageView: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel("More for this sticker")
+            .accessibilityLabel(L10n.Stickers.a11yMoreForSticker)
             .accessibilityIdentifier("sticker-more")
         }
     }

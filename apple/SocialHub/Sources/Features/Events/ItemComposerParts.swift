@@ -41,7 +41,7 @@ struct ItemComposerCard<Content: View>: View {
                                 .background(Circle().fill(theme.surfaceSoft))
                         }
                         .buttonStyle(.pressable)
-                        .accessibilityLabel("Close")
+                        .accessibilityLabel(L10n.Common.close)
                         .accessibilityIdentifier("item-composer-close")
                         .padding(.top, 12).padding(.trailing, 13)
                     }
@@ -322,7 +322,7 @@ struct ItemMediaField: View {
                             RoundedRectangle(cornerRadius: 12).fill(theme.surfaceSoft)
                                 .frame(width: 96, height: 96)
                                 .overlay(ProgressView())
-                                .accessibilityLabel("Preparing…")
+                                .accessibilityLabel(L10n.Chats.preparing)
                         }
                     }
                 }
@@ -369,7 +369,7 @@ struct ItemMediaField: View {
             }
             .buttonStyle(.pressable)
             .padding(4)
-            .accessibilityLabel(entry.isVideo ? "Remove video" : "Remove photo")
+            .accessibilityLabel(entry.isVideo ? L10n.Composer.a11yRemoveVideo : L10n.AddContact.removePhoto)
             .accessibilityIdentifier("item-media-remove")
             if case .new(let media) = entry, !media.isVideo {
                 Button { openEditor(media) } label: {
@@ -380,7 +380,7 @@ struct ItemMediaField: View {
                 .padding(4)
                 .frame(maxWidth: 96, maxHeight: 96, alignment: .bottomLeading)
                 .disabled(busy)
-                .accessibilityLabel("Edit photo")
+                .accessibilityLabel(L10n.Composer.photoEditTitle)
                 .accessibilityIdentifier("item-media-edit")
             }
         }
@@ -393,7 +393,7 @@ struct ItemMediaField: View {
             if let stored = originals[media.id] { origin = stored }
             else { origin = try PhotoEditOrigin(source: model.postDraft.files.data(media, .full), kept: false) }
             editing = Editing(media: media, origin: origin)
-        } catch { self.error = "Couldn’t open the photo editor." }
+        } catch { self.error = L10n.Chats.photoEditorError }
     }
 
     private func apply(_ target: Editing, edit: PhotoEdit?) {
@@ -421,7 +421,7 @@ struct ItemMediaField: View {
                 model.liveItems?.uploads.add(item)
             } catch {
                 files.remove(id)
-                self.error = "Couldn’t apply the photo edits."
+                self.error = L10n.Chats.photoEditsError
             }
         }
     }

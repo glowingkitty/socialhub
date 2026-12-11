@@ -56,7 +56,7 @@ final class ReadAloudPlayer {
     func confirmDownload() {
         confirmation = false
         guard state == .missing else { return }
-        guard let model else { error = "The speech model is unavailable."; queued = nil; return }
+        guard let model else { error = L10n.Voice.speechUnavailable; queued = nil; return }
         error = nil
         state = .downloading(0)
         downloadTask = Task { [weak self] in
@@ -74,7 +74,7 @@ final class ReadAloudPlayer {
                 guard let self else { return }
                 self.state = model.installed == nil ? .missing : .ready
                 self.queued = nil
-                if !Task.isCancelled { self.error = "Couldn’t download the speech model. Try again." }
+                if !Task.isCancelled { self.error = L10n.Voice.speechDownloadFailed }
             }
             self?.downloadTask = nil
         }
@@ -100,7 +100,7 @@ final class ReadAloudPlayer {
             state = .missing
         } catch {
             state = .ready
-            self.error = "Couldn’t remove the speech model. Try again."
+            self.error = L10n.Voice.speechRemoveFailed
         }
     }
 

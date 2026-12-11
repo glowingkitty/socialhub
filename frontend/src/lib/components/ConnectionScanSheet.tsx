@@ -13,6 +13,7 @@ import type { MeetingPlace, SavedContact } from "#lib/types";
 import Modal from "#lib/Modal";
 import PlacePicker from "./PlacePicker";
 import "./ConnectionScanSheet.css";
+import { t } from "#lib/i18n";
 
 type Scan = NonNullable<ReturnType<typeof backend>["connectionCodes"]>;
 type Preview = Awaited<ReturnType<Scan["preview"]>>;
@@ -76,7 +77,7 @@ export default function ConnectionScanSheet() {
         setContact(saved);
         await scan.redeem(scanned.ticket, code.token, scanned.peer);
         if (active.current !== operation) return;
-        demo.profileTabs[id] = "About me";
+        demo.profileTabs[id] = "About me"; // i18n-ignore: tab id
         saveDemo();
         await goto(sectionHref("people", { preservePanel: false, query: { panel: `profile:${id}` } }));
         if (active.current === operation) setConnected(true);
@@ -86,7 +87,7 @@ export default function ConnectionScanSheet() {
           close();
           return;
         }
-        setError(friendlyError(failure, "Couldn’t open this connection. Ask them for a fresh QR code and scan again."));
+        setError(friendlyError(failure, t("addContact.connectionOpenFailed")));
       }
     })();
     return () => {
@@ -106,7 +107,7 @@ export default function ConnectionScanSheet() {
         const wire = toCoreForm(draft, contact).met;
         if (wire) await backend().connectionCodes?.sharePlace(preview.peer.id, wire);
       } catch (failure) {
-        setError(friendlyError(failure, "Couldn’t share the place. Try again or skip."));
+        setError(friendlyError(failure, t("addContact.sharePlaceFailed")));
         return;
       } finally {
         setSaving(false);
@@ -130,17 +131,17 @@ export default function ConnectionScanSheet() {
         if (closing && event.currentTarget === event.target) close();
       }}>
       <div className="local-profile-form">
-        <h2 id="connection-scan-title">{connected ? "Where did you meet?" : preview ? `Connect with ${preview.draft.name}` : "Opening connection"}</h2>
+        <h2 id="connection-scan-title">{connected ? t("addContact.whereDidYouMeet") : preview ? t("addContact.connectWith", { name: preview.draft.name }) : t("addContact.openingConnection")}</h2>
         {connected ? <>
           <PlacePicker value={place} onChange={setPlace} autoLocate previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])} />
           {error ? <p role="alert" className="local-profile-error">{error}</p> : null}
           <div className="local-profile-actions">
-            <button type="button" className="button outline" disabled={saving} onClick={() => void finish(false)}>Skip</button>
-            <button type="button" className="button primary" disabled={!place || saving} onClick={() => void finish(true)}>{saving ? "Sharing…" : "Save and share"}</button>
+            <button type="button" className="button outline" disabled={saving} onClick={() => void finish(false)}>{t("addContact.skip")}</button>
+            <button type="button" className="button primary" disabled={!place || saving} onClick={() => void finish(true)}>{saving ? t("addContact.sharing") : t("addContact.saveAndShare")}</button>
           </div>
         </> : error ? <>
           <p role="alert" className="local-profile-error">{error}</p>
-          <button type="button" className="button outline" onClick={close}>Close</button>
+          <button type="button" className="button outline" onClick={close}>{t("common.close")}</button>
         </> : preview ? (
           // Progressive: who you scanned shows as soon as their QR profile opens (one round
           // trip); saving the contact and connecting run behind it.
@@ -148,10 +149,10 @@ export default function ConnectionScanSheet() {
             {photoUrl ? <img src={photoUrl} alt="" /> : <span className="initial" aria-hidden="true">{preview.draft.name.slice(0, 1).toUpperCase()}</span>}
             <div>
               <strong>{preview.draft.name}</strong>
-              <p role="status" className="local-profile-note">Connecting…</p>
+              <p role="status" className="local-profile-note">{t("addContact.connecting")}</p>
             </div>
           </div>
-        ) : <p role="status" className="local-profile-note">Opening their profile…</p>}
+        ) : <p role="status" className="local-profile-note">{t("addContact.openingProfile")}</p>}
       </div>
     </Modal>
   );

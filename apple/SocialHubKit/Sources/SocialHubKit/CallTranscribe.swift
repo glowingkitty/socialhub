@@ -174,50 +174,49 @@ public struct CallTranscribe: Equatable, Sendable {
 
 /// The call screen's transcription texts (web `TRANSCRIBE_TEXT`, `transcribeStatusText`).
 public enum CallTranscribeText {
-    public static let label = "Transcribe"
-    public static let labelOn = "Transcribing"
-    public static let prompt = "Allow this call to be transcribed on device?"
-    public static let allow = "Allow"
-    public static let decline = "Decline"
-    /// Tapping the greyed-out toggle on the web (web `TRANSCRIBE_TEXT.unavailable`).
-    public static let webOnly = "Transcription runs offline in the SocialHub app. Get the app to transcribe calls."
+    public static var label: String { L10n.Calls.transcribe }
+    public static var labelOn: String { L10n.Calls.transcribing }
+    public static var prompt: String { L10n.Calls.transcribePrompt }
+    public static var allow: String { L10n.Calls.transcribeAllow }
+    public static var decline: String { L10n.Calls.decline }
+    /// Tapping the greyed-out toggle on the web (web `calls.transcribeUnavailable`, without its link).
+    public static var webOnly: String { L10n.segments(L10n.Calls.transcribeUnavailable).map(\.text).joined() }
     /// Tapping the greyed-out toggle in the app while the speech model isn't on this device yet.
-    public static let modelMissing = "Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready."
+    public static var modelMissing: String { L10n.Calls.transcribeModelMissing }
     /// Either way the other person can still start it, and this device can allow it.
-    /// The greyed-out toggle's accessibility label (web `TRANSCRIBE_TEXT.unavailableLabel`).
-    public static let unavailableLabel = "Transcribe, not available here"
-    public static let canStillAllow = "You can still allow it when someone in the call starts it."
+    /// The greyed-out toggle's accessibility label (web `calls.a11yTranscribeUnavailable`).
+    public static var unavailableLabel: String { L10n.Calls.a11yTranscribeUnavailable }
+    public static var canStillAllow: String { L10n.Calls.transcribeCanStillAllow }
 
     /// The toggle's accessibility label.
     public static func toggleLabel(_ t: CallTranscribe, canTranscribe: Bool) -> String {
-        if t.on { return "Stop transcription" }
+        if t.on { return L10n.Calls.a11yStopTranscription }
         switch t.status {
-        case .asking: return "Cancel the transcription request"
-        case .asked: return "Decline transcription"
-        default: return canTranscribe ? "Transcribe this call" : unavailableLabel
+        case .asking: return L10n.Calls.a11yCancelTranscription
+        case .asked: return L10n.Calls.a11yDeclineTranscription
+        default: return canTranscribe ? L10n.Calls.a11yTranscribeCall : unavailableLabel
         }
     }
 
     /// The line under the controls; `name` gives "You" or the person's name.
     public static func status(_ t: CallTranscribe, me: String, name: (String) -> String) -> String? {
-        func who(_ p: String?) -> String { p.map(name) ?? "Someone" }
-        func possessive(_ p: String?) -> String { p == me ? "your" : "\(who(p))’s" }
+        func who(_ p: String?) -> String { p.map(name) ?? L10n.Calls.someone }
         switch t.status {
         case .asking:
             let waiting = t.participants.filter { !t.allowed.contains($0) }.map(who)
-            return "Waiting for \(waiting.joined(separator: ", ")) to allow transcription…"
+            return L10n.Calls.transcribeWaiting(names: waiting.joined(separator: ", "))
         case .asked:
-            return "\(who(t.requester)) wants to transcribe this call on their device. The audio stays there; only the text is shared with this chat, end-to-end encrypted."
+            return L10n.Calls.transcribeAsked(name: who(t.requester))
         case .active:
-            return "Transcribing on \(possessive(t.requester)) device"
+            return t.requester == me ? L10n.Calls.transcribeActiveMine : L10n.Calls.transcribeActiveOther(name: who(t.requester))
         case .paused:
-            return "Transcription paused until everyone allows"
+            return L10n.Calls.transcribePaused
         case .off:
             guard let notice = t.notice else { return nil }
             switch notice.kind {
-            case .declined: return notice.by == me ? "You declined transcription" : "\(who(notice.by)) declined transcription"
-            case .left: return "Transcription stopped"
-            case .stopped: return "\(notice.by == me ? "You" : who(notice.by)) stopped transcription · what was transcribed is kept"
+            case .declined: return notice.by == me ? L10n.Calls.transcribeDeclinedMine : L10n.Calls.transcribeDeclinedOther(name: who(notice.by))
+            case .left: return L10n.Calls.transcribeLeft
+            case .stopped: return notice.by == me ? L10n.Calls.transcribeStoppedMine : L10n.Calls.transcribeStoppedOther(name: who(notice.by))
             }
         }
     }
@@ -253,10 +252,10 @@ public struct CallTranscriptRecord: Codable, Hashable, Sendable {
     }
     /// "Call transcript · 2 sections" (core `call_transcript_line`).
     public static func title(_ sections: Int) -> String {
-        sections == 1 ? "Call transcript · 1 section" : "Call transcript · \(sections) sections"
+        L10n.Calls.transcriptTitle(count: sections)
     }
     public var title: String { Self.title(sections.count) }
-    public var note: String { "\(media == "video" ? "Video call" : "Voice call") · transcribed on device" }
+    public var note: String { media == "video" ? L10n.Calls.transcriptNoteVideo : L10n.Calls.transcriptNoteVoice }
 
     /// A received transcript (the core already checked it), speakers mapped to app person ids.
     public static func received(_ json: JSONValue, personId: (String) -> String) -> CallTranscriptRecord? {

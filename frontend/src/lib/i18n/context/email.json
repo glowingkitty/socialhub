@@ -1,0 +1,13 @@
+{
+  "noticeDecisionBody": "{outcome} is noticeDecisionActioned or noticeDecisionDismissed, optionally followed by noticeDecisionWhy. The German redress wording is pending legal review.",
+  "securityAlertBody": "{alert} is one of the server.security* sentences.",
+  "codeLegacyLoginSubject": "The email code for an older account's first login after the login change.",
+  "noticeReceiptSubject": "Removal request subject and acknowledgement. German wording pending legal review.",
+  "noticeReceiptBody": "Removal request acknowledgement and email use statement. German wording pending legal review.",
+  "noticeDecisionSubject": "Removal request decision subject. German wording pending legal review.",
+  "noticeDecisionActioned": "Removal request actioned status. German wording pending legal review.",
+  "noticeDecisionDismissed": "Removal request dismissed status. German wording pending legal review.",
+  "noticeDecisionWhy": "Removal request reason label. German wording pending legal review.",
+  "hiddenPostBody": "Notice to the author and appeal instructions. German wording pending legal review.",
+  "hiddenCommentBody": "Notice to the author and appeal instructions. German wording pending legal review."
+}

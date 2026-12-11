@@ -17,59 +17,59 @@ import Foundation
 
 /// The wording of chat history settings, setup and banner (same as the web).
 public enum HistoryCopy {
-    public static let title = "Chat history"
-    public static let note = "Your messages are kept on your devices, encrypted. Our server only passes new messages on and doesn’t keep your history."
+    public static var title: String { L10n.History.title }
+    public static var note: String { L10n.History.note }
     /// Native counterpart of the web's browser note (an allowed difference: "this device").
-    public static let deviceKept = "This device keeps your history. It is never removed to free space."
-    public static let fileTitle = "Backup file"
-    public static let recommended = "Recommended"
-    public static let fileNote = "An encrypted file you keep, for example in Files or on a USB stick. It holds your messages, not photos or files."
-    public static let fileNone = "No backup file yet."
-    public static let fileLast = "Last backup file"
-    public static let fileMake = "Save a backup file"
-    public static let fileSavedQuestion = "Did you save the backup file?"
-    public static let fileSavedNote = "Keep it somewhere safe, apart from your backup key."
-    public static let fileSavedYes = "I saved it"
-    public static let notYet = "Not yet"
-    public static let cloudTitle = "Cloud backup"
-    public static let cloudSwitch = "Keep an encrypted backup on our server"
-    public static let cloudNote = "Up to 100 MB of messages, encrypted with your backup key. We can’t read it, and without the key nobody can restore it."
-    public static let cloudLast = "Last cloud backup"
-    public static let cloudNow = "Back up now"
-    public static let cloudOffQuestion = "Turn off cloud backup?"
-    public static let cloudOffNote = "Your cloud backup is deleted. Messages on your devices and backup files you saved stay."
-    public static let cloudOff = "Turn off and delete"
-    public static let keyTitle = "Your backup key"
-    public static let keyNote = "You need this key to restore a backup. Store it apart from the backup, for example in your password manager. It is shown once and never leaves this device."
-    public static let keyConfirm = "Type the last 4 characters of the key"
-    public static let keyDone = "I saved my backup key"
-    public static let restoreTitle = "Restore"
-    public static let restoreFile = "Restore from a file"
-    public static let restoreCloud = "Restore the cloud backup"
-    public static let restoreKey = "Backup key"
-    public static let restoreRun = "Restore"
-    public static let restoring = "Restoring…"
-    public static let restoreNote = "Messages you already have stay as they are. Messages you deleted stay deleted."
-    public static let restoreChoose = "Choose a backup file"
-    public static let devicesTitle = "New devices"
-    public static let devicesNote = "When you sign in on a new device, it can ask this device for your history. Approve only if the code matches the one on the new device."
-    public static let devicesNone = "No new device is asking right now."
-    public static let devicesList = "Devices asking for your history"
-    public static let approve = "Send history"
-    public static let decline = "Decline"
+    public static var deviceKept: String { L10n.History.deviceKept }
+    public static var fileTitle: String { L10n.History.fileTitle }
+    public static var recommended: String { L10n.History.recommended }
+    public static var fileNote: String { L10n.History.fileNote }
+    public static var fileNone: String { L10n.History.fileNone }
+    public static var fileLast: String { L10n.History.fileLast }
+    public static var fileMake: String { L10n.History.fileMake }
+    public static var fileSavedQuestion: String { L10n.History.fileSavedQuestion }
+    public static var fileSavedNote: String { L10n.History.fileSavedNote }
+    public static var fileSavedYes: String { L10n.History.fileSavedYes }
+    public static var notYet: String { L10n.History.notYet }
+    public static var cloudTitle: String { L10n.History.cloudTitle }
+    public static var cloudSwitch: String { L10n.History.cloudSwitch }
+    public static var cloudNote: String { L10n.History.cloudNote }
+    public static var cloudLast: String { L10n.History.cloudLast }
+    public static var cloudNow: String { L10n.History.cloudNow }
+    public static var cloudOffQuestion: String { L10n.History.cloudOffQuestion }
+    public static var cloudOffNote: String { L10n.History.cloudOffNote }
+    public static var cloudOff: String { L10n.History.cloudOff }
+    public static var keyTitle: String { L10n.History.keyTitle }
+    public static var keyNote: String { L10n.History.keyNote }
+    public static var keyConfirm: String { L10n.History.keyConfirm }
+    public static var keyDone: String { L10n.History.keyDone }
+    public static var restoreTitle: String { L10n.History.restoreTitle }
+    public static var restoreFile: String { L10n.History.restoreFile }
+    public static var restoreCloud: String { L10n.History.restoreCloud }
+    public static var restoreKey: String { L10n.History.restoreKey }
+    public static var restoreRun: String { L10n.History.restoreRun }
+    public static var restoring: String { L10n.History.restoring }
+    public static var restoreNote: String { L10n.History.restoreNote }
+    public static var restoreChoose: String { L10n.History.restoreChoose }
+    public static var devicesTitle: String { L10n.History.devicesTitle }
+    public static var devicesNote: String { L10n.History.devicesNote }
+    public static var devicesNone: String { L10n.History.devicesNone }
+    public static var devicesList: String { L10n.History.devicesList }
+    public static var approve: String { L10n.History.approve }
+    public static var decline: String { L10n.History.decline }
     /// Web: "Bring history to this browser" (allowed difference: "this device").
-    public static let bringHere = "Bring history to this device"
-    public static let lossNote = "If every device and backup is gone, earlier messages can’t be recovered. New messages still arrive."
-    public static let guestNote = "Backups and transfers are for accounts."
-    public static let working = "Working…"
-    public static let copied = "Copied."
-    public static let cloudSaved = "Cloud backup saved."
+    public static var bringHere: String { L10n.History.bringHere }
+    public static var lossNote: String { L10n.History.lossNote }
+    public static var guestNote: String { L10n.History.guestNote }
+    public static var working: String { L10n.History.working }
+    public static var copied: String { L10n.History.copied }
+    public static var cloudSaved: String { L10n.History.cloudSaved }
     // Photos and files in the cloud backup (web HISTORY_COPY.media*).
-    public static let mediaSwitch = "Include photos and files"
+    public static var mediaSwitch: String { L10n.History.mediaSwitch }
     /// Web adds "A browser keeps only photo previews, so photos and files are added from the app
     /// on your phone or computer." (allowed difference: the app adds its own files).
-    public static let mediaNote = "Up to 1 GB in all. Photos and files on this device are added, newest first."
-    public static func mediaLine(count: Int, bytes: Int) -> String { "Photos and files: \(count) · \(ChatFilesLogic.format(bytes))" }
+    public static var mediaNote: String { L10n.History.mediaNote }
+    public static func mediaLine(count: Int, bytes: Int) -> String { L10n.History.mediaLine(count: L10nFormat.number(count), size: ChatFilesLogic.format(bytes)) }
     /// The caps as the owner set them (decimal: 100 MB, 1 GB; web `capText`).
     public static func capText(_ bytes: Int) -> String {
         bytes >= 1_000_000_000 ? "\(Self.trimmed(Double(bytes) / 1e9)) GB" : "\(Int((Double(bytes) / 1e6).rounded())) MB"
@@ -78,20 +78,20 @@ public enum HistoryCopy {
         let rounded = (value * 10).rounded() / 10
         return rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
     }
-    public static let declined = "Request declined."
-    public static func sent(to platform: String) -> String { "History sent to the \(HistoryCopy.platformName(platform))." }
-    public static func restored(_ count: Int) -> String { count == 1 ? "Added 1 message." : "Added \(count) messages." }
+    public static var declined: String { L10n.History.declined }
+    public static func sent(to platform: String) -> String { L10n.History.sent(platform: HistoryCopy.platformName(platform)) }
+    public static func restored(_ count: Int) -> String { L10n.History.restored(count: count) }
     public static func approveLabel(_ request: HistoryTransferRequest) -> String {
-        "\(approve) to the \(platformName(request.platform)), code \(request.code)"
+        L10n.History.approveLabel(platform: platformName(request.platform), code: request.code)
     }
     /// "Last backup file: today".
     public static func fileLine(_ status: HistoryBackupStatus?, now: Date = Date()) -> String {
         guard let at = status?.localAt else { return fileNone }
-        return "\(fileLast): \(SecurityCopy.day(at, now: now))"
+        return L10n.History.fileLine(when: SecurityCopy.day(at, now: now))
     }
     /// "Last cloud backup: today · 1.8 MB of 100 MB".
     public static func cloudLine(_ cloud: HistoryBackupStatus.Cloud, limit: Int, now: Date = Date()) -> String {
-        "\(cloudLast): \(SecurityCopy.day(cloud.at, now: now)) · \(ChatFilesLogic.format(cloud.bytes)) of \(capText(limit))"
+        L10n.History.cloudLine(when: SecurityCopy.day(cloud.at, now: now), used: ChatFilesLogic.format(cloud.bytes), total: capText(limit))
     }
     /// The backup file's name ("SocialHub chat backup 2026-12-11.shbackup").
     public static func fileName(_ date: Date = Date()) -> String {
@@ -99,27 +99,27 @@ public enum HistoryCopy {
     }
 
     // "Bring your chat history" (web SETUP_COPY).
-    public static let setupTitle = "Bring your chat history"
-    public static let setupNote = "Your messages are kept on your devices, not on our server. Choose where this device gets them from."
-    public static let setupTransfer = "From another device"
-    public static let setupTransferNote = "Approve it on a phone, computer or browser where you’re signed in."
-    public static let setupFile = "From a backup file"
-    public static let setupCloud = "From the cloud backup"
-    public static let setupSkip = "Continue without history"
-    public static let setupSkipNote = "New messages arrive as usual. You can bring history later in Settings → Backups."
-    public static let waitingTitle = "Approve on your other device"
-    public static let waitingNote = "Open SocialHub on a device where you’re signed in. Go to Settings → Backups and send history to this device if it shows this code:"
-    public static let waitingOffline = "Your other device needs to be online. This request waits for 24 hours."
-    public static let waitingDeclined = "Your other device declined. You can ask again."
-    public static let waitingExpired = "The request expired. You can ask again."
-    public static let askAgain = "Ask again"
-    public static let cancel = "Cancel"
-    public static func moved(_ count: Int) -> String { count == 1 ? "1 message moved to this device." : "\(count) messages moved to this device." }
+    public static var setupTitle: String { L10n.History.setupTitle }
+    public static var setupNote: String { L10n.History.setupNote }
+    public static var setupTransfer: String { L10n.History.setupTransfer }
+    public static var setupTransferNote: String { L10n.History.setupTransferNote }
+    public static var setupFile: String { L10n.History.setupFile }
+    public static var setupCloud: String { L10n.History.setupCloud }
+    public static var setupSkip: String { L10n.History.setupSkip }
+    public static var setupSkipNote: String { L10n.History.setupSkipNote }
+    public static var waitingTitle: String { L10n.History.waitingTitle }
+    public static var waitingNote: String { L10n.History.waitingNote }
+    public static var waitingOffline: String { L10n.History.waitingOffline }
+    public static var waitingDeclined: String { L10n.History.waitingDeclined }
+    public static var waitingExpired: String { L10n.History.waitingExpired }
+    public static var askAgain: String { L10n.History.askAgain }
+    public static var cancel: String { L10n.History.cancel }
+    public static func moved(_ count: Int) -> String { L10n.History.moved(count: count) }
 
     // The chat list banner (web HISTORY_BANNER_TEXT).
-    public static let bannerText = "Bring your chat history to this device from another device or a backup."
-    public static let bannerChoose = "Choose"
-    public static let bannerClose = "Close chat history banner"
+    public static var bannerText: String { L10n.History.bannerText }
+    public static var bannerChoose: String { L10n.History.bannerChoose }
+    public static var bannerClose: String { L10n.History.bannerClose }
 
     /// The device a request comes from (web `platformName`).
     public static func platformName(_ platform: String) -> String {
@@ -127,23 +127,23 @@ public enum HistoryCopy {
         case "iphone": "iPhone"
         case "ipad": "iPad"
         case "mac": "Mac"
-        case "watch": "Apple Watch"
+        case "watch": "Apple Watch" // i18n-ignore: product name
         case "cli", "tui": "Terminal"
-        default: platform.hasPrefix("web") ? "Browser" : "New device"
+        default: platform.hasPrefix("web") ? "Browser" : L10n.History.newDevice
         }
     }
 
     /// A failed history action (web `historyError`).
     public static func error(_ error: Error) -> String {
         let text = (error as? CoreError)?.raw ?? String(describing: error)
-        if text.contains("unlock_failed") || text.contains("invalid_backup_key") { return "That backup key doesn’t open this backup." }
-        if text.contains("invalid_chat_backup") || text.contains("unsupported_chat_backup") { return "That file isn’t a SocialHub backup." }
-        if text.contains("history_quota_exceeded") { return "Your history is larger than the 100 MB cloud limit. Save a backup file instead." }
-        if text.contains("no_cloud_backup") { return "There is no cloud backup yet." }
-        if text.contains("backup_too_large") || text.contains("history_too_large") { return "Your history is too large to back up in one file." }
-        if text.contains("transfer_closed") { return "That request was already answered or expired." }
-        if text.contains("too_many_transfers") { return "Too many open requests. Wait a moment and try again." }
-        return "That didn’t work. Check your connection and try again."
+        if text.contains("unlock_failed") || text.contains("invalid_backup_key") { return L10n.History.badKey }
+        if text.contains("invalid_chat_backup") || text.contains("unsupported_chat_backup") { return L10n.History.badFile }
+        if text.contains("history_quota_exceeded") { return L10n.History.cloudLimit }
+        if text.contains("no_cloud_backup") { return L10n.History.noCloud }
+        if text.contains("backup_too_large") || text.contains("history_too_large") { return L10n.History.tooLarge }
+        if text.contains("transfer_closed") { return L10n.History.transferClosed }
+        if text.contains("too_many_transfers") { return L10n.History.tooMany }
+        return L10n.History.failed
     }
 
     /// The key is confirmed by typing its last 4 characters (case-sensitive, like the web).

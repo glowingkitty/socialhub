@@ -159,7 +159,7 @@ struct PostComposer: View {
             || composer.blocked != nil || composer.publishing || composer.paidQuestion != nil
     }
     private var audienceLabel: String {
-        composer.audience == "close" ? "Close friends" : composer.audience == "public" && composer.offersPublic ? "Everyone" : "Met"
+        composer.audience == "close" ? L10n.Composer.audienceCloseFriends : composer.audience == "public" && composer.offersPublic ? L10n.Composer.audienceEveryone : L10n.Composer.audienceMetShort
     }
     private var location: PostLocation? { composer.location }
     /// The attachment viewer (draft mode) is open.
@@ -210,7 +210,7 @@ struct PostComposer: View {
             toolRow
             if choosingProject {
                 let projects = model.projects(of: "me")
-                if projects.isEmpty { ItemHint(text: "No projects yet.") }
+                if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
                 ForEach(projects) { project in
                     ItemButton(title: project.title, identifier: "post-project-\(project.id)") {
                         composer.projectReference = ChatMention(kind: .project, id: project.id, name: project.title)
@@ -220,11 +220,11 @@ struct PostComposer: View {
             }
             if chooseAttachment {
                 HStack(spacing: 8) {
-                    Button("Photos and videos") {
+                    Button(L10n.Composer.photosAndVideos) {
                         chooseAttachment = false
                         choosePhotos = true
                     }
-                    Button("Documents and SVG") {
+                    Button(L10n.Composer.documentsAndSvg) {
                         chooseAttachment = false
                         chooseFile = true
                     }
@@ -326,10 +326,10 @@ struct PostComposer: View {
                         }
                         composer.attach([.document(try await DocumentAttachment.readPostDocument(at: url), filename: name)])
                     } else {
-                        composer.error = "Choose a document or SVG image."
+                        composer.error = L10n.Composer.chooseDocumentOrSvg
                     }
                 } catch {
-                    composer.error = (error as? LocalizedError)?.errorDescription ?? "This file couldn’t be opened."
+                    composer.error = (error as? LocalizedError)?.errorDescription ?? L10n.Composer.fileOpenFailed
                 }
             }
         }
@@ -345,13 +345,13 @@ struct PostComposer: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         .onChange(of: pageTap) { _, tap in
-            if let tap, !frame.contains(tap.point) { leaveInput("tap \(Int(tap.point.x)),\(Int(tap.point.y)) outside \(Int(frame.minY))-\(Int(frame.maxY))") }
+            if let tap, !frame.contains(tap.point) { leaveInput("tap \(Int(tap.point.x)),\(Int(tap.point.y)) outside \(Int(frame.minY))-\(Int(frame.maxY))") } // i18n-ignore: debug trace
         }
         // Scrolled out of view (web IntersectionObserver): the keyboard and an open picker close. A
         // tall picker opening on a phone briefly reports the composer as scrolled away while it is
         // still on screen; that report is ignored.
         .onScrollVisibilityChange(threshold: 0.01) { visible in
-            if !visible, !Self.onScreen(frame) { leaveInput("scrolled away") }
+            if !visible, !Self.onScreen(frame) { leaveInput("scrolled away") } // i18n-ignore: debug trace
         }
         .onChange(of: textFocused) { _, focused in
             if focused && composer.standing == nil { Task { await composer.loadStanding() } }
@@ -381,7 +381,7 @@ struct PostComposer: View {
         }
         .onAppear { composer.connect(model, shareReference: shareReference) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Create a post")
+        .accessibilityLabel(L10n.Composer.a11yCreatePost)
         .accessibilityValue(pickerTrace)
         .accessibilityIdentifier("post-composer")
         .holdsShellControls(when: textFocused || picker != nil || choosePhotos || chooseFile || systemCamera || composer.viewing != nil)
@@ -572,7 +572,7 @@ struct PostComposer: View {
         .background(RoundedRectangle(cornerRadius: 16).fill(theme.accentSoft))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.accent, lineWidth: 1))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Post not published")
+        .accessibilityLabel(L10n.Composer.a11yNotPublished)
         .accessibilityIdentifier("post-blocked")
     }
 
@@ -598,7 +598,7 @@ struct PostComposer: View {
         VStack(alignment: .leading, spacing: 6) {
             ComposerBar(value: Double(bar.value) / 100, height: 8, fill: theme.accent, track: theme.surfaceSoft, border: theme.line)
                 .accessibilityElement()
-                .accessibilityLabel("Posting progress")
+                .accessibilityLabel(L10n.Composer.a11yPostingProgress)
                 .accessibilityValue(bar.label)
                 .accessibilityIdentifier("post-posting-bar")
             status(bar.label).accessibilityIdentifier("post-posting-status")
@@ -664,8 +664,8 @@ struct PostComposer: View {
                 .strokeBorder(composer.overText ? (theme.isDark ? Color.hex(0xf2b8b5) : Color.hex(0xb3261e)) : flagged ? theme.accent : theme.line, lineWidth: 1))
             // Flagged text (web `textarea[data-flagged]`): accent border with a 2pt soft accent ring.
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(flagged ? theme.accentSoft : .clear, lineWidth: 2).padding(-2))
-            .accessibilityLabel("Your post")
-            .accessibilityValue(flagged ? "Flagged" : "")
+            .accessibilityLabel(L10n.Composer.labelYourPost)
+            .accessibilityValue(flagged ? L10n.Composer.a11yFlagged : "")
             .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.text) ?? ""
                                : flagged ? composer.flaggedText.map { ComposerCopy.textFlagNote(category: $0.category, reason: $0.reason).heading } ?? "" : "")
             .accessibilityIdentifier("post-text-input")
@@ -701,19 +701,19 @@ struct PostComposer: View {
             }
             .buttonStyle(.pressable)
             .disabled(composer.working || composer.suspended)
-            .accessibilityLabel("Add photos or a video or document")
+            .accessibilityLabel(L10n.Composer.a11yAddMedia)
             .accessibilityIdentifier("post-add-media")
             if hasCamera {
                 Button(action: openCamera) { chip(icon: "camera.fill", active: picker == .camera || systemCamera) }
                     .buttonStyle(.pressable)
                     .disabled(composer.working || composer.suspended)
-                    .accessibilityLabel("Take a photo or video")
+                    .accessibilityLabel(L10n.Composer.a11yTakePhoto)
                     .accessibilityIdentifier("post-camera")
             }
             Button { textFocused = false; sketch = true } label: { chip(icon: "pencil", active: false) }
                 .buttonStyle(.pressable)
                 .disabled(composer.working || composer.suspended || composer.media.count >= PostMediaLimits.maxImages || composer.media.contains(where: \.isVideo))
-                .accessibilityLabel("Add a sketch")
+                .accessibilityLabel(L10n.Composer.a11yAddSketch)
                 .accessibilityIdentifier("post-add-sketch")
             Button {
                 choosingProject.toggle()
@@ -721,12 +721,12 @@ struct PostComposer: View {
             } label: { chip(project: true, active: composer.projectReference != nil || choosingProject) }
                 .buttonStyle(.pressable)
                 .disabled(composer.locked)
-                .accessibilityLabel("Reference a project")
+                .accessibilityLabel(L10n.Composer.referenceProject)
                 .accessibilityIdentifier("post-projects")
             Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
                 .buttonStyle(.pressable)
                 .disabled(composer.locked)
-                .accessibilityLabel("Add location")
+                .accessibilityLabel(L10n.Composer.a11yAddLocation)
                 .accessibilityIdentifier("post-location")
             // The one audience icon language (globe, people, star; the heart is for likes only).
             Button { textFocused = false; toggle(.audience) } label: {
@@ -735,7 +735,7 @@ struct PostComposer: View {
             }
             .buttonStyle(.pressable)
             .disabled(composer.locked)
-            .accessibilityLabel("Audience: \(audienceLabel)")
+            .accessibilityLabel(L10n.Composer.a11yAudience(audience: audienceLabel))
             .audienceGlyphHook(AudienceKind(audience: composer.audience))
             .accessibilityIdentifier("post-audience")
             Spacer(minLength: 0)
@@ -760,12 +760,12 @@ struct PostComposer: View {
     }
 
     private var composerAudienceSheet: some View {
-        PostDialogCard(label: "Choose audience", identifier: "composer-audience-sheet", close: { composer.picker = nil }) {
-            PostDialogTitle(text: "Choose audience")
+        PostDialogCard(label: L10n.Composer.chooseAudience, identifier: "composer-audience-sheet", close: { composer.picker = nil }) {
+            PostDialogTitle(text: L10n.Composer.chooseAudience)
             VStack(alignment: .leading, spacing: 4) {
-                pickAudience("met", label: "People I’ve met")
-                pickAudience("close", label: "Close friends")
-                if composer.offersPublic { pickAudience("public", label: "Everyone", disabled: composer.paused) }
+                pickAudience("met", label: L10n.Composer.audiencePeopleMet)
+                pickAudience("close", label: L10n.Composer.audienceCloseFriends)
+                if composer.offersPublic { pickAudience("public", label: L10n.Composer.audienceEveryone, disabled: composer.paused) }
             }
             .padding(.bottom, 12)
             if composer.paused {
@@ -781,7 +781,7 @@ struct PostComposer: View {
                 status(issue.text).padding(.top, 8).accessibilityIdentifier("post-crosspost-text-limit")
             }
         } actions: {
-            ChatDialogButton(title: "Done", kind: .primary, identifier: "crosspost-done") { composer.picker = nil }
+            ChatDialogButton(title: L10n.Common.done, kind: .primary, identifier: "crosspost-done") { composer.picker = nil }
         }
     }
 
@@ -789,8 +789,11 @@ struct PostComposer: View {
         if !composer.crossTargets.isEmpty {
             let destinations = composer.crossChannels.filter { composer.crossTargets.contains($0.id) }
             let names = destinations.map { Crosspost.serviceName($0.service) }.joined(separator: ", ")
-            let viaBuffer = destinations.contains { Crosspost.isDirect($0.service) } ? "" : " via Buffer"
-            Text("Also posting to \(names)\(viaBuffer)\(composer.crossModeValue == .queue ? " (queue)" : "").")
+            let direct = destinations.contains { Crosspost.isDirect($0.service) }
+            let queued = composer.crossModeValue == .queue
+            Text(direct
+                 ? (queued ? L10n.Crosspost.alsoPostingDirectQueue(services: names) : L10n.Crosspost.alsoPostingDirect(services: names))
+                 : (queued ? L10n.Composer.alsoPostingToQueue(services: names) : L10n.Composer.alsoPostingTo(services: names)))
                 .font(.lexend(12.8)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("post-crosspost-summary")
@@ -835,21 +838,20 @@ struct PostComposer: View {
         .padding(.horizontal, -4)
         .scrollBounceBehavior(.basedOnSize)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Attachments")
+        .accessibilityLabel(L10n.Composer.a11yAttachments)
         .accessibilityIdentifier("post-attachment-row")
     }
 
     /// A flagged tile (or the same bytes as a flagged item; web `.composer-media-preview[data-flagged]`):
     /// dimmed, an accent outline, and "Remove this image" across the bottom. Post waits until it goes.
     private func flaggedTile(_ item: PreparedPostMedia, _ flag: FlaggedMedia) -> some View {
-        let noun = item.isVideo ? "video" : "photo"
         return ZStack(alignment: .bottom) {
             DraftMediaThumb(url: model.postDraft.files.url(item, .thumb))
                 .frame(width: 104, height: 104)
                 .grayscale(0.6)
                 .brightness(-0.3)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                .accessibilityLabel(item.isVideo ? "Video preview" : "Photo preview")
+                .accessibilityLabel(item.isVideo ? L10n.Composer.altVideoPreview : L10n.Composer.altPhotoPreview)
                 .accessibilityIdentifier("post-media-preview")
             Button { openAttachment(item) } label: {
                 Color.clear
@@ -857,7 +859,7 @@ struct PostComposer: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Open \(noun) preview")
+            .accessibilityLabel(item.isVideo ? L10n.Composer.a11yOpenVideoPreview : L10n.Composer.a11yOpenPhotoPreview)
             .accessibilityIdentifier("post-media-open")
             Button { composer.removeMedia(item.id) } label: {
                 Text(ComposerCopy.removeFlagged(video: item.isVideo))
@@ -894,14 +896,13 @@ struct PostComposer: View {
 
     private func plainTile(_ item: PreparedPostMedia) -> some View {
         let upload = composer.upload(item.id)
-        let noun = item.isVideo ? "video" : "photo"
         let sending = upload?.sending == true
         let applying = composer.applying.contains(item.id)
         return ZStack(alignment: .topTrailing) {
             DraftMediaThumb(url: model.postDraft.files.url(item, .thumb))
                 .frame(width: 104, height: 104)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                .accessibilityLabel(item.isVideo ? "Video preview" : "Photo preview")
+                .accessibilityLabel(item.isVideo ? L10n.Composer.altVideoPreview : L10n.Composer.altPhotoPreview)
                 .accessibilityIdentifier("post-media-preview")
             // The whole tile opens the attachment in the post viewer (and photos in the editor).
             Button { openAttachment(item) } label: {
@@ -910,7 +911,7 @@ struct PostComposer: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Open \(noun) preview")
+            .accessibilityLabel(item.isVideo ? L10n.Composer.a11yOpenVideoPreview : L10n.Composer.a11yOpenPhotoPreview)
             .accessibilityIdentifier("post-media-open")
             Button { composer.removeMedia(item.id) } label: {
                 Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
@@ -920,13 +921,13 @@ struct PostComposer: View {
             }
             .buttonStyle(.pressable)
             .disabled(composer.locked)
-            .accessibilityLabel("Remove \(noun)")
+            .accessibilityLabel(item.isVideo ? L10n.Composer.a11yRemoveVideo : L10n.Composer.a11yRemovePhoto)
             aiCheck(composer.ai(item.id))
         }
         .frame(width: 104, height: 104)
         .overlay(alignment: .bottom) {
             if applying {
-                Text("Applying edits…")
+                Text(L10n.Composer.applyingEdits)
                     .font(.lexend(11))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -965,7 +966,7 @@ struct PostComposer: View {
                     .background(.black.opacity(0.72), in: Circle())
                     .padding(4)
                     .accessibilityElement()
-                    .accessibilityLabel("\(noun) uploaded")
+                    .accessibilityLabel(item.isVideo ? L10n.Composer.a11yVideoUploaded : L10n.Composer.a11yPhotoUploaded)
                     .accessibilityIdentifier("post-upload-done")
             }
         }
@@ -992,7 +993,6 @@ struct PostComposer: View {
     }
 
     private func preparingTile(_ tile: PostComposerModel.PreparingTile) -> some View {
-        let noun = tile.video ? "video" : "photo"
         return ZStack(alignment: .topTrailing) {
             RoundedRectangle(cornerRadius: 12)
                 .fill(theme.surfaceSoft)
@@ -1005,7 +1005,7 @@ struct PostComposer: View {
             }
             .buttonStyle(.pressable)
             .disabled(composer.locked)
-            .accessibilityLabel("Stop preparing \(noun)")
+            .accessibilityLabel(tile.video ? L10n.Composer.a11yStopPreparingVideo : L10n.Composer.a11yStopPreparingPhoto)
         }
         .frame(width: 216, height: 104)
         .overlay(alignment: .bottom) {
@@ -1027,7 +1027,7 @@ struct PostComposer: View {
     }
 
     private func toggle(_ next: Picker) {
-        composer.closeTrace.append("toggle \(next) from \(picker.map { "\($0)" } ?? "none")")
+        composer.closeTrace.append("toggle \(next) from \(picker.map { "\($0)" } ?? "none")") // i18n-ignore: debug trace
         composer.picker = picker == next ? nil : next
     }
 
@@ -1067,15 +1067,15 @@ struct PostComposer: View {
             }
             .buttonStyle(.pressable)
             .disabled(composer.locked)
-            .accessibilityLabel("Change location \(location.label)")
-            .accessibilityValue(picker == .location ? "Open" : "")
+            .accessibilityLabel(L10n.Composer.a11yChangeLocation(place: location.label))
+            .accessibilityValue(picker == .location ? L10n.Composer.a11yOpen : "")
             .accessibilityIdentifier("post-location-chip")
             Button { composer.removeLocation() } label: {
                 chip(icon: nil, title: "×", active: true)
             }
             .buttonStyle(.pressable)
             .disabled(composer.locked)
-            .accessibilityLabel("Remove location \(location.label)")
+            .accessibilityLabel(L10n.Composer.a11yRemoveLocation(place: location.label))
             .accessibilityIdentifier("post-location-remove")
         }
     }
@@ -1088,7 +1088,7 @@ struct PostComposer: View {
         return VStack(alignment: .leading, spacing: 8) {
             FlowLayout(spacing: 6) {
                 Button { Task { await composer.chooseCity() } } label: {
-                    chip(icon: nil, title: cityName.map { "Just the city · \($0)" } ?? "Just the city",
+                    chip(icon: nil, title: cityName.map { L10n.Composer.justCityNamed(city: $0) } ?? L10n.Composer.justCity,
                          active: location?.precision == "city")
                 }
                 .buttonStyle(.pressable)
@@ -1096,13 +1096,13 @@ struct PostComposer: View {
                 .accessibilityAddTraits(location?.precision == "city" ? .isSelected : [])
                 .accessibilityIdentifier("location-city")
                 Button { if let country { composer.chooseCountry(country) } } label: {
-                    chip(icon: nil, title: country.map { "Country · \($0.label)" } ?? "Country", active: location?.precision == "country")
+                    chip(icon: nil, title: country.map { L10n.Composer.countryNamed(country: $0.label) } ?? L10n.Composer.country, active: location?.precision == "country")
                 }
                 .buttonStyle(.pressable)
                 .disabled(country == nil)
                 .accessibilityAddTraits(location?.precision == "country" ? .isSelected : [])
                 .accessibilityIdentifier("location-country")
-                Button { composer.picker = nil } label: { chip(icon: nil, title: "Done") }
+                Button { composer.picker = nil } label: { chip(icon: nil, title: L10n.Common.done) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("location-done")
             }
@@ -1122,7 +1122,7 @@ struct PostComposer: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Choose location")
+        .accessibilityLabel(L10n.Composer.a11yChooseLocation)
         .accessibilityIdentifier("post-place")
     }
 
@@ -1297,7 +1297,7 @@ struct PostSelect: View {
             .buttonStyle(.pressableFlat)
             .accessibilityLabel(title)
             .accessibilityValue(currentLabel)
-            .accessibilityHint("Shows the choices")
+            .accessibilityHint(L10n.Composer.a11yShowsChoices)
             .accessibilityIdentifier("select-\(id)")
             if isOpen {
                 VStack(spacing: 0) {

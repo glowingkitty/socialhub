@@ -17,16 +17,21 @@ import type { ContactDraft } from "./demo";
 import type { ContactPlatform, LinkedAccount, SavedContact } from "./types";
 
 export type MessengerField = TypedPlatform | "phone" | "email" | "other";
+/**
+ * Labels, placeholders and errors here are canonical English (this module stays free of the i18n
+ * runtime for the unit specs); the UI shows them through `messengerFieldLabel`,
+ * `messengerPlaceholder`, `messengerCaptionText` and `messengerErrorText` (components/PrivateMessengers.tsx).
+ */
 export const MESSENGER_FIELDS: { id: MessengerField; label: string; placeholder: string }[] = [
-  { id: "signal", label: "Signal", placeholder: "Username, phone number or link" },
-  { id: "whatsapp", label: "WhatsApp", placeholder: "International phone number or link" },
-  { id: "telegram", label: "Telegram", placeholder: "Username, phone number or link" },
-  { id: "instagram", label: "Instagram", placeholder: "@username" },
-  { id: "bluesky", label: "Bluesky", placeholder: "@name.bsky.social" },
-  { id: "mastodon", label: "Mastodon", placeholder: "@name@mastodon.social" },
-  { id: "phone", label: "Phone", placeholder: "+49 151 2345678" },
-  { id: "email", label: "Email", placeholder: "name@example.org" },
-  { id: "other", label: "Other link", placeholder: "https://…" },
+  { id: "signal", label: "Signal", placeholder: "Username, phone number or link" }, // i18n-ignore: canonical text
+  { id: "whatsapp", label: "WhatsApp", placeholder: "International phone number or link" }, // i18n-ignore: canonical text
+  { id: "telegram", label: "Telegram", placeholder: "Username, phone number or link" }, // i18n-ignore: canonical text
+  { id: "instagram", label: "Instagram", placeholder: "@username" }, // i18n-ignore: canonical text
+  { id: "bluesky", label: "Bluesky", placeholder: "@name.bsky.social" }, // i18n-ignore: canonical text
+  { id: "mastodon", label: "Mastodon", placeholder: "@name@mastodon.social" }, // i18n-ignore: canonical text
+  { id: "phone", label: "Phone", placeholder: "+49 151 2345678" }, // i18n-ignore: canonical text
+  { id: "email", label: "Email", placeholder: "name@example.org" }, // i18n-ignore: canonical text
+  { id: "other", label: "Other link", placeholder: "https://…" }, // i18n-ignore: canonical text
 ];
 
 /** The account kind that links a private contact record to a SocialHub profile. */
@@ -93,12 +98,12 @@ export function messengerCaption(entry: MessengerEntry): string {
   if (entry.profilePlatform) return platformInfo[entry.profilePlatform].name;
   if (entry.field === "other" && entry.href) {
     try {
-      return new URL(entry.href).hostname.replace(/^www\./, "") || "Link";
+      return new URL(entry.href).hostname.replace(/^www\./, "") || "Link"; // i18n-ignore: canonical text
     } catch {
-      return "Link";
+      return "Link"; // i18n-ignore: canonical text
     }
   }
-  return MESSENGER_FIELDS.find(({ id }) => id === entry.field)?.label ?? "Link";
+  return MESSENGER_FIELDS.find(({ id }) => id === entry.field)?.label ?? "Link"; // i18n-ignore: canonical text
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -109,14 +114,14 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 export function withMessenger(draft: ContactDraft, field: MessengerField, text: string, replacing?: string, now = new Date()): ContactDraft | { error: string } {
   const value = text.trim();
-  if (!value) return { error: "Type a value first." };
+  if (!value) return { error: "Type a value first." }; // i18n-ignore: canonical text
   let next = replacing ? withoutMessenger(draft, replacing) : { ...draft, accounts: [...draft.accounts] };
   if (field === "phone") {
-    if ((value.match(/\d/g) ?? []).length < 5 || !/^[+\d\s().-]+$/.test(value)) return { error: "Type a phone number, e.g. +49 151 2345678." };
+    if ((value.match(/\d/g) ?? []).length < 5 || !/^[+\d\s().-]+$/.test(value)) return { error: "Type a phone number, e.g. +49 151 2345678." }; // i18n-ignore: canonical text
     return { ...next, phone: value };
   }
   if (field === "email") {
-    if (!EMAIL.test(value)) return { error: "Type an email address, e.g. name@example.org." };
+    if (!EMAIL.test(value)) return { error: "Type an email address, e.g. name@example.org." }; // i18n-ignore: canonical text
     return { ...next, email: value };
   }
   // A pasted share text ("My Signal: https://signal.me/#eu/…") counts as its link.
@@ -125,9 +130,9 @@ export function withMessenger(draft: ContactDraft, field: MessengerField, text: 
     : undefined;
   const link = parseContactLink(token ?? value);
   const parsed = field === "other" || (link?.platform === field && link.href) ? link : typedAccount(field, value);
-  if (!parsed || "error" in parsed) return { error: parsed?.error ?? "Type a value first." };
+  if (!parsed || "error" in parsed) return { error: parsed?.error ?? "Type a value first." }; // i18n-ignore: canonical text
   // "Other": any safe link (a pasted messenger link keeps its platform).
-  if (field === "other" && !parsed.href) return { error: "Paste a link that starts with https://." };
+  if (field === "other" && !parsed.href) return { error: "Paste a link that starts with https://." }; // i18n-ignore: canonical text
   const account: LinkedAccount = { ...parsed, id: crypto.randomUUID(), addedAt: now.toISOString(), via: "typed" };
   if (!next.accounts.some((existing) => sameAccount(existing, account))) next = { ...next, accounts: [...next.accounts, account] };
   return next;
@@ -141,7 +146,7 @@ export function withoutMessenger(draft: ContactDraft, id: string): ContactDraft 
 
 /** A new private record for a SocialHub person (only ever stored in your own contact data). */
 export function profileLinkAccount(personId: string, now = new Date()): LinkedAccount {
-  return { id: `profile-${personId}`, platform: "text", kind: PROFILE_LINK, raw: personId, href: null, label: "SocialHub profile", addedAt: now.toISOString(), via: "typed" };
+  return { id: `profile-${personId}`, platform: "text", kind: PROFILE_LINK, raw: personId, href: null, label: "SocialHub profile", addedAt: now.toISOString(), via: "typed" }; // i18n-ignore: canonical text
 }
 
 /** What a fixture person shares with people they met (the demo's stand-in for a private profile). */

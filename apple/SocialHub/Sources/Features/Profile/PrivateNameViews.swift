@@ -116,9 +116,9 @@ struct ProfileNamesFormView: View {
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
                 if let onCancel {
-                    ProfileButton(title: "Cancel", kind: .outline, identifier: "profile-names-cancel", action: onCancel)
+                    ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "profile-names-cancel", action: onCancel)
                 }
-                ProfileButton(title: saving ? PrivateName.saving : "Save", kind: .primary, identifier: "profile-names-save", action: save)
+                ProfileButton(title: saving ? PrivateName.saving : L10n.Common.save, kind: .primary, identifier: "profile-names-save", action: save)
                     .disabled(saving)
                     .opacity(saving ? 0.6 : 1)
             }
@@ -166,7 +166,7 @@ struct LiveProfileNamesForm: View {
                 ProfileNamesFormView(username: guest ? "" : live.username, nameRequired: guest,
                                      savedPrivateName: savedPrivateName, onSave: save, onCancel: onDone)
             } else {
-                Text("Loading your profile…")
+                Text(L10n.Profile.loadingProfile)
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .accessibilityIdentifier("profile-names-loading")

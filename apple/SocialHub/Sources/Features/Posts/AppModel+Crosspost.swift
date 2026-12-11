@@ -71,7 +71,7 @@ extension AppModel {
                 crosspostResults[postId] = result.rows
                 notify(Crosspost.sentMessage(result, mode: mode))
             } catch {
-                notify(Crosspost.errorText(error, fallback: "Couldn’t cross-post. You can retry from your post."))
+                notify(Crosspost.errorText(error, fallback: L10n.Crosspost.sendError))
             }
         }
     }
@@ -83,7 +83,7 @@ extension AppModel {
             crosspostResults[postId] = try await live.retryCrosspost(postId: postId, channels: channels).rows
             return nil
         } catch {
-            return Crosspost.errorText(error, fallback: "Couldn’t retry. Try again.")
+            return Crosspost.errorText(error, fallback: L10n.Crosspost.retryError)
         }
     }
 }

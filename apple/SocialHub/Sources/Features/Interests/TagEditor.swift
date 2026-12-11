@@ -14,7 +14,7 @@ struct TagEditor: View {
         let suggested = draft.suggested(title: title, description: description)
         let tags = draft.added + suggested
         VStack(alignment: .leading, spacing: 8) {
-            ItemLegend(text: "Tags")
+            ItemLegend(text: L10n.Interests.tags)
             if !tags.isEmpty {
                 FlowLayout(spacing: 6) {
                     ForEach(tags, id: \.self) { key in
@@ -24,16 +24,16 @@ struct TagEditor: View {
                                 .background(suggested.contains(key) ? theme.surfaceSoft : theme.surfaceStrong, in: Capsule())
                         }
                         .buttonStyle(.pressable)
-                        .accessibilityLabel("Remove tag \(Interests.label(key))")
+                        .accessibilityLabel(L10n.Interests.removeTag(label: Interests.label(key)))
                         .accessibilityIdentifier("item-tag-\(key)")
                     }
                 }
             }
-            if !suggested.isEmpty { ItemHint(text: "Suggested from what you wrote") }
+            if !suggested.isEmpty { ItemHint(text: L10n.Interests.tagsSuggested) }
             HStack(alignment: .bottom, spacing: 8) {
-                ItemTextField(label: "Add a tag", identifier: "tag-input", text: $input, limit: 40)
+                ItemTextField(label: L10n.Interests.tagPrompt, identifier: "tag-input", text: $input, limit: 40)
                     .onSubmit { add(tags) }
-                ItemButton(title: "Add tag", identifier: "tag-add") { add(tags) }
+                ItemButton(title: L10n.Interests.addTag, identifier: "tag-add") { add(tags) }
                     .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if !error.isEmpty { ItemError(text: error) }
@@ -50,11 +50,11 @@ struct TagEditor: View {
         guard problem.isEmpty else { error = problem; return }
         let key = Interests.curatedFor(trimmed) ?? draft.matcher?.exactAlias(trimmed) ?? Interests.customKey(trimmed)
         guard !tags.contains(where: { Interests.matchKey($0) == Interests.matchKey(key) }) else {
-            error = "That tag is already selected."
+            error = L10n.Interests.duplicateTag
             return
         }
         guard draft.added.count < TagMatcher.limit else {
-            error = "Remove a tag before adding another. You can use up to \(TagMatcher.limit)."
+            error = L10n.Interests.tagLimit(count: String(TagMatcher.limit))
             return
         }
         draft.add(key)

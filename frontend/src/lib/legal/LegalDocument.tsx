@@ -2,8 +2,14 @@
  * Imprint, Terms of Use, Privacy Policy and Community Guidelines pages. The text is the canonical markdown in docs/legal,
  * copied here by scripts/sync-legal.sh. The renderer supports exactly what those drafts use:
  * #/##/### headings, paragraphs, "-" lists, **bold** and [links](url).
+ *
+ * The documents are English only (not machine translated; docs/i18n.md "Legal texts"): in another
+ * UI language the viewer says so (`legal.englishOnlyNote`). A reviewed translation placed next to
+ * the English file as `<name>.<lang>.md` (`terms-of-use.de.md`) is picked automatically.
+ * Apple counterpart: apple/SocialHub/Sources/Features/Guest/LegalDocumentView.swift.
  */
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { DEFAULT_LANGUAGE, t, useLanguage } from "#lib/i18n";
 import Modal from "#lib/Modal";
 import terms from "./terms-of-use.md?raw";
 import privacy from "./privacy-policy.md?raw";
@@ -15,7 +21,37 @@ export type LegalDoc = "imprint" | "terms" | "privacy" | "guidelines";
 /** Menu and footer order. */
 export const LEGAL_DOCS: readonly LegalDoc[] = ["imprint", "terms", "privacy", "guidelines"];
 export const LEGAL_TEXT: Record<LegalDoc, string> = { imprint, terms, privacy, guidelines };
-export const LEGAL_TITLE: Record<LegalDoc, string> = { imprint: "Imprint", terms: "Terms of Use", privacy: "Privacy Policy", guidelines: "Community Guidelines" };
+/** Titles in the UI language (getters: read at render time, never at import). */
+export const LEGAL_TITLE: Readonly<Record<LegalDoc, string>> = {
+  get imprint() { return t("legal.imprint"); },
+  get terms() { return t("legal.terms"); },
+  get privacy() { return t("legal.privacy"); },
+  get guidelines() { return t("legal.guidelines"); },
+};
+/** File names of the bundled English documents. */
+const LEGAL_FILE: Record<LegalDoc, string> = { imprint: "imprint", terms: "terms-of-use", privacy: "privacy-policy", guidelines: "community-guidelines" };
+/** Reviewed translations (`<name>.<lang>.md`), each loaded on first use. None exist yet. */
+const TRANSLATIONS = import.meta.glob<string>("./*.*.md", { query: "?raw", import: "default" });
+const translated: Record<string, string> = {};
+
+/** The document in the UI language when a reviewed translation exists, else English (`lang` says which). */
+function useLegalText(doc: LegalDoc): { text: string; lang: string } {
+  const lang = useLanguage();
+  const path = `./${LEGAL_FILE[doc]}.${lang}.md`;
+  const load = lang !== DEFAULT_LANGUAGE ? TRANSLATIONS[path] : undefined;
+  const [, setLoaded] = useState(0);
+  useEffect(() => {
+    if (!load || translated[path] !== undefined) return;
+    let active = true;
+    load().then((text) => {
+      translated[path] = text;
+      if (active) setLoaded((n) => n + 1);
+    }, () => {});
+    return () => { active = false; };
+  }, [path]);
+  const text = load ? translated[path] : undefined;
+  return text !== undefined ? { text, lang } : { text: LEGAL_TEXT[doc], lang: DEFAULT_LANGUAGE };
+}
 export const legalHref = (doc: LegalDoc) => `/legal/${doc}`;
 export function legalDocFromPath(pathname: string): LegalDoc | null {
   const match = pathname.match(/^\/legal\/(imprint|terms|privacy|guidelines)\/?$/);
@@ -120,18 +156,26 @@ export function renderMarkdown(source: string): ReactNode {
 }
 
 export function LegalArticle({ doc }: { doc: LegalDoc }) {
-  return <article className="legal-document" aria-label={LEGAL_TITLE[doc]} data-legal={doc}>{renderMarkdown(LEGAL_TEXT[doc])}</article>;
+  const ui = useLanguage();
+  const { text, lang } = useLegalText(doc);
+  return (
+    <>
+      {lang !== ui ? <p className="legal-language-note" role="note" data-legal-note>{t("legal.englishOnlyNote")}</p> : null}
+      <article className="legal-document" aria-label={LEGAL_TITLE[doc]} data-legal={doc} lang={lang !== ui ? lang : undefined}>{renderMarkdown(text)}</article>
+    </>
+  );
 }
 
 /** Standalone page at /legal/imprint, /legal/terms, /legal/privacy and /legal/guidelines. */
 export function LegalPage({ doc }: { doc: LegalDoc }) {
+  useLanguage();
   const page = useRef<HTMLElement>(null);
   // `/legal/guidelines#harassment`: the section that category is explained in.
   useEffect(() => { if (location.hash) scrollToSection(page.current, decodeURIComponent(location.hash.slice(1))); }, []);
   return (
     <main className="legal-page" ref={page}>
-      <nav className="legal-nav" aria-label="Legal">
-        <a href="/#people" className="legal-back">‹ Back to SocialHub</a>
+      <nav className="legal-nav" aria-label={t("legal.a11yLegalNav")}>
+        <a href="/#people" className="legal-back">{t("legal.backToApp")}</a>
         {LEGAL_DOCS.filter((other) => other !== doc).map((other) => (
           <a key={other} href={legalHref(other)}>{LEGAL_TITLE[other]}</a>
         ))}
@@ -143,14 +187,15 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
 
 /** The same text over the current screen (from the consent sheet or the settings menu). */
 export function LegalDialog({ doc, onClose, section }: { doc: LegalDoc; onClose: () => void; /** A category or section to open at. */ section?: string }) {
+  useLanguage();
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => { scrollToSection(dialog.current?.closest("dialog") ?? null, section); }, [section]);
   return (
     <Modal className="legal-dialog" aria-label={LEGAL_TITLE[doc]} onClose={onClose}>
       <div ref={dialog} hidden />
       <div className="legal-dialog-bar">
-        <a href={`${legalHref(doc)}${section ? `#${guidelineSection(section)}` : ""}`} target="_blank" rel="noreferrer">Open as page</a>
-        <button type="button" className="legal-close" aria-label={`Close ${LEGAL_TITLE[doc]}`} onClick={onClose}>
+        <a href={`${legalHref(doc)}${section ? `#${guidelineSection(section)}` : ""}`} target="_blank" rel="noreferrer">{t("legal.openAsPage")}</a>
+        <button type="button" className="legal-close" aria-label={t("legal.a11yCloseDoc", { title: LEGAL_TITLE[doc] })} onClick={onClose}>
           <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
         </button>
       </div>
@@ -160,7 +205,9 @@ export function LegalDialog({ doc, onClose, section }: { doc: LegalDoc; onClose:
 }
 
 /** Links to all four documents (settings menu, consent sheet, landing footer). */
-export function LegalLinks({ onOpen, className = "legal-links", label = "Legal" }: { onOpen?: (doc: LegalDoc) => void; className?: string; label?: string }) {
+export function LegalLinks({ onOpen, className = "legal-links", label }: { onOpen?: (doc: LegalDoc) => void; className?: string; label?: string }) {
+  useLanguage();
+  label ??= t("legal.a11yLegalNav");
   return (
     <nav className={className} aria-label={label}>
       {LEGAL_DOCS.map((doc) => (

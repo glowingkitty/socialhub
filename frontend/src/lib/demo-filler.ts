@@ -19,6 +19,7 @@
  * `DemoFiller.swift`). The fixture demo (no live backend) is all sample data already and keeps
  * its fixtures as they are.
  */
+import { t } from "#lib/i18n";
 import { REAL_BACKEND } from "./backend/mode";
 import { events as fixtureEvents, people as fixturePeople, posts as fixturePosts, spaces as fixtureSpaces } from "./fixtures";
 import type { ListGroup } from "./list-groups";
@@ -30,13 +31,13 @@ export const DEMO_FILLER = true;
 /** Filler mixes in after real data: the live build only (the fixture demo is all samples). */
 export const FILLER_MIXED = DEMO_FILLER && REAL_BACKEND;
 
-/** The small note shown where an action on a filler item would be. */
+/** The small note shown where an action on a filler item would be (read at render: UI language). */
 export const FILLER_HINT = {
-  post: "Dummy post: comments and sharing are off. Likes stay on this device.",
-  event: "Dummy event: answers are off.",
-  space: "Dummy space: saving is off.",
-  profile: "Dummy profile: connecting and messages are off.",
-} as const;
+  get post() { return t("shell.fillerPost"); },
+  get event() { return t("shell.fillerEvent"); },
+  get space() { return t("shell.fillerSpace"); },
+  get profile() { return t("shell.fillerProfile"); },
+};
 
 const POPULATION_ID = /^example-person-[1-9]\d*$/;
 

@@ -20,9 +20,9 @@ public enum MediaCacheCap {
     public static let keepRecent: TimeInterval = 10 * 60
 
     public enum Copy {
-        public static let title = "Keep media up to"
-        public static let note = "When it’s full, the oldest photos, videos, voice messages and files are removed from this device first. Your messages always stay."
-        public static func limited(_ bytes: Int) -> String { "Limited to \(MediaSyncLogic.format(bytes)) by the free space on this device." }
+        public static var title: String { L10n.Settings.keepMediaUpTo }
+        public static var note: String { L10n.Settings.mediaCapNote }
+        public static func limited(_ bytes: Int) -> String { L10n.Settings.limitedMedia(size: MediaSyncLogic.format(bytes)) }
         public static func choice(_ gb: Int) -> String { "\(gb) GB" }
     }
 

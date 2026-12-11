@@ -214,6 +214,7 @@ pub async fn send_recovery(s: &AppState, provider: &str, down_since: Time, count
     .await;
 }
 
+/// An operator email: stays English (not in the message catalog, docs/i18n.md).
 async fn alert(s: &AppState, subject: &str, body: &str, meta: Value) {
     let Some(to) = s.settings.moderation.admin_email.clone() else {
         eprintln!("provider alert (no SOCIALHUB_ADMIN_EMAIL): {subject}");

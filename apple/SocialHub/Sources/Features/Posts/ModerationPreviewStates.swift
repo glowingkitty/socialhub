@@ -1,3 +1,4 @@
+// i18n-ignore-file: moderation preview fixtures (demo post content and server stand-in reasons)
 // UI tests only (`-SHUITest -SHModerationPreview <variant>`): the posts the web moderation flows
 // seed (frontend/tests/flows/moderation.spec.ts) and the PostCard preview states
 // (PostCard.preview.ts `editedPaid`, `ownRemoved`, `ownPaidQuestion`), so the report sheet, Edit

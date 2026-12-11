@@ -25,6 +25,17 @@ import PersonIcon from "./PersonIcon";
 import { social } from "#lib/social";
 import { demoRequests } from "#lib/demo-requests";
 import { goto } from "#lib/router";
+import { t, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
+
+/** A message key without placeholders (keys built from data are cast to it). */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
+/** Channel and quick-preset ids (stored in share presets; English) → their UI text. */
+const CHANNEL_LABELS: Record<string, PlainKey> = {
+  "Public profile": "profile.channelPublicProfile", Phone: "profile.channelPhone", Email: "profile.channelEmail",
+};
+const PRESET_LABELS: Record<string, PlainKey> = { "Just saying hello": "profile.presetHello", "Keep in touch": "profile.presetKeepInTouch" };
+const channelLabel = (id: string) => (CHANNEL_LABELS[id] ? t(CHANNEL_LABELS[id]) : id);
 interface Props {
   person?: Person;
   onClose: () => void;
@@ -33,7 +44,9 @@ interface Props {
 }
 export default function ShareProfile(props: Props) {
   useStore();
-  const { person = demo.me, onClose, backLabel = "People" } = props;
+  useLanguage();
+  const { person = demo.me, onClose } = props;
+  const backLabel = props.backLabel ?? t("common.people");
   let qrRef = useLocalValue(""),
     shareUrlRef = useLocalValue(""),
     statusRef = useLocalValue(""),
@@ -41,8 +54,8 @@ export default function ShareProfile(props: Props) {
   let settingsRef = useLocalValue(false),
     inviteRef = useLocalValue<string>("");
   const [inviteBusy, setInviteBusy] = useState(false);
-  let selectedRef = useLocalValue(["Public profile"]),
-    presetRef = useLocalValue("Just saying hello");
+  let selectedRef = useLocalValue(["Public profile"]), // i18n-ignore: channel id
+    presetRef = useLocalValue("Just saying hello"); // i18n-ignore: preset id
   const gestures = useLocalValue({ touchY: 0, swipeX: 0, swipeY: 0 });
   let active =
     demo.sharePresets.find((p) => p.id === demo.activeSharePreset) ||
@@ -65,11 +78,11 @@ export default function ShareProfile(props: Props) {
     demo.activeSharePreset = id;
     selectedRef.current = [
       ...(demo.sharePresets.find((p) => p.id === id)?.channels || [
-        "Public profile",
+        "Public profile", // i18n-ignore: channel id
       ]),
     ];
     saveDemo();
-    statusRef.current = `Sharing as ${demo.sharePresets.find((p) => p.id === id)?.displayName || displayName}`;
+    statusRef.current = t("profile.sharingAs", { name: demo.sharePresets.find((p) => p.id === id)?.displayName || displayName });
   }
   function nextPreset(direction: number) {
     const index = demo.sharePresets.findIndex(
@@ -88,8 +101,8 @@ export default function ShareProfile(props: Props) {
       saveDemo();
     }
   }
-  const channels = [
-    "Public profile",
+  const channels = [ // i18n-ignore: channel ids, shown through channelLabel
+    "Public profile", // i18n-ignore: channel id
     "Phone",
     "Email",
     "Signal",
@@ -140,7 +153,7 @@ export default function ShareProfile(props: Props) {
           onClose();
           return;
         }
-        statusRef.current = `${friendlyError(error, "Couldn’t show your QR code.")} Trying again…`;
+        statusRef.current = t("profile.qrRetrying", { error: friendlyError(error, t("profile.qrFailed")) });
         timer = setTimeout(refresh, 5000);
       }
     };
@@ -176,7 +189,7 @@ export default function ShareProfile(props: Props) {
         if (current) qrRef.current = value;
       })
       .catch(
-        () => (statusRef.current = "QR unavailable. Tap the link to copy it."),
+        () => (statusRef.current = t("profile.qrUnavailable")),
       );
     return () => {
       current = false;
@@ -185,9 +198,9 @@ export default function ShareProfile(props: Props) {
   function applyPreset(value: string) {
     presetRef.current = value;
     selectedRef.current =
-      value === "Keep in touch"
-        ? ["Public profile", "Email"]
-        : ["Public profile"];
+      value === "Keep in touch" // i18n-ignore: preset id
+        ? ["Public profile", "Email"] // i18n-ignore: channel ids
+        : ["Public profile"]; // i18n-ignore: channel id
     remember();
   }
   function toggle(value: string) {
@@ -199,10 +212,10 @@ export default function ShareProfile(props: Props) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(shareUrlRef.current);
-      statusRef.current = "Profile link copied.";
+      statusRef.current = t("profile.linkCopied");
     } catch {
       settingsRef.current = true;
-      statusRef.current = "Select and copy the profile link below.";
+      statusRef.current = t("profile.copyManually");
     }
   }
   function openRequests() {
@@ -219,19 +232,19 @@ export default function ShareProfile(props: Props) {
     setInviteBusy(true);
     try {
       const url = await link();
-      const text = "Message me on SocialHub:";
+      const text = t("profile.shareText");
       if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) {
         try {
-          await navigator.share({ title: "SocialHub", text, url });
+          await navigator.share({ title: "SocialHub", text, url }); // i18n-ignore: app name
           return;
         } catch (error) {
           if ((error as DOMException)?.name === "AbortError") return;
         }
       }
       await navigator.clipboard.writeText(url);
-      statusRef.current = "Profile link copied. Anyone you send it to can message you.";
+      statusRef.current = t("profile.profileLinkCopied");
     } catch (error) {
-      statusRef.current = friendlyError(error, "Couldn’t get your profile link. Try again.");
+      statusRef.current = friendlyError(error, t("profile.profileLinkFailed"));
     } finally {
       setInviteBusy(false);
     }
@@ -240,9 +253,9 @@ export default function ShareProfile(props: Props) {
     setInviteBusy(true);
     try {
       await navigator.clipboard.writeText(await link());
-      statusRef.current = "Profile link copied. Anyone you send it to can message you.";
+      statusRef.current = t("profile.profileLinkCopied");
     } catch (error) {
-      statusRef.current = friendlyError(error, "Couldn’t copy your profile link. Try again.");
+      statusRef.current = friendlyError(error, t("profile.profileLinkCopyFailed"));
     } finally {
       setInviteBusy(false);
     }
@@ -260,7 +273,7 @@ export default function ShareProfile(props: Props) {
           if (!live && person.id === "me" && Math.abs(dx) > 60 && Math.abs(dy) < 45)
             nextPreset(dx < 0 ? 1 : -1);
         }}
-        aria-label={"Share profile"}
+        aria-label={t("profile.shareProfile")}
         data-node-id={"3:513"}
         className={["share-profile", pending ? "has-pending" : "", live ? "share-live" : "", canInvite ? "can-invite" : ""].filter(Boolean).join(" ")}
         style={
@@ -278,35 +291,35 @@ export default function ShareProfile(props: Props) {
         {pending ? (
           <div data-testid={"share-bottom-circle"} className="edge-circle bottom-circle" data-component="ShareProfile">
             <button type="button" className="pending-circle-button" onClick={openRequests} data-component="ShareProfile">
-              {pending === 1 ? "1 person says you’ve met" : `${pending} people say you’ve met`}
+              {t("profile.pendingMet", { count: pending })}
             </button>
           </div>
         ) : null}
-        <button onClick={onClose} aria-label={"Close share profile"} aria-description={`Back to ${backLabel}`} className="back-link" data-component="ShareProfile">
+        <button onClick={onClose} aria-label={t("profile.a11yCloseShare")} aria-description={t("profile.a11yBackTo", { label: backLabel })} className="back-link" data-component="ShareProfile">
           <Icon name={"profileBack"}></Icon>
           <span data-component="ShareProfile">{backLabel}</span>
         </button>
         <div className="share-column" data-component="ShareProfile">
           <div className="qr-block" data-component="ShareProfile">
             <p className="nfc" data-component="ShareProfile">
-              {live ? "Scan this code to connect" : "Tap via NFC or scan QR code"}
+              {live ? t("profile.scanToConnect") : t("profile.tapNfcOrScan")}
             </p>
             <div className="qr-card" data-component="ShareProfile">
               {qrRef.current ? (
-                live ? <button type="button" className="qr-copy" aria-label="Copy connection link" onClick={() => void copy()}>
-                  <img src={qrRef.current} alt="Your SocialHub connection QR code" className="qr" />
-                </button> : <img src={qrRef.current} alt="QR code opening the displayed sample SocialHub profile" className="qr" data-component="ShareProfile" />
+                live ? <button type="button" className="qr-copy" aria-label={t("profile.a11yCopyConnectionLink")} onClick={() => void copy()}>
+                  <img src={qrRef.current} alt={t("profile.qrAltLive")} className="qr" />
+                </button> : <img src={qrRef.current} alt={t("profile.qrAltDemo")} className="qr" data-component="ShareProfile" />
               ) : (
-                <span className="qr-loading" data-component="ShareProfile">Preparing QR code…</span>
+                <span className="qr-loading" data-component="ShareProfile">{t("profile.preparingQr")}</span>
               )}
             </div>
             {canInvite ? (
               <div className="invite-row" data-component="ShareProfile">
                 <button type="button" className="invite-pill" onClick={() => void shareInvite()} disabled={inviteBusy} data-component="ShareProfile">
                   <svg viewBox="0 0 24 24" aria-hidden="true" data-component="ShareProfile"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  Share profile link
+                  {t("profile.shareProfileLink")}
                 </button>
-                <button type="button" className="invite-reset" aria-label="Copy profile link" title="Copy profile link" onClick={() => void copyInvite()} disabled={inviteBusy} data-component="ShareProfile">
+                <button type="button" className="invite-reset" aria-label={t("profile.copyProfileLink")} title={t("profile.copyProfileLink")} onClick={() => void copyInvite()} disabled={inviteBusy} data-component="ShareProfile">
                   <svg viewBox="0 0 24 24" aria-hidden="true" data-component="ShareProfile"><path d="M9 9h10v10H9zM5 15V5h10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </button>
               </div>
@@ -323,16 +336,16 @@ export default function ShareProfile(props: Props) {
           </div>
           <h1 data-component="ShareProfile">{displayName}</h1>
           <span aria-live={"polite"} className="sr-only" data-component="ShareProfile">
-            {!live && person.id === "me" ? active.name : ""} sharing profile
+            {!live && person.id === "me" && active.name ? t("profile.sharingProfileNamed", { name: active.name }) : t("profile.sharingProfile")}
           </span>
           {live ? null : (
-            <div aria-label={"Contact methods"} className="contact-methods" data-component="ShareProfile">
+            <div aria-label={t("profile.a11yContactMethods")} className="contact-methods" data-component="ShareProfile">
               {contactMethods
                 .filter((m) => person.id !== "me" || active.channels.includes(m.name))
                 .map((method, index) => (
                   <Fragment key={index}>
                     <button
-                      aria-label={`Show ${method.name}`}
+                      aria-label={t("profile.a11yShowMethod", { name: channelLabel(method.name) })}
                       aria-expanded={channelRef.current === method.name}
                       onClick={() => (channelRef.current = channelRef.current === method.name ? "" : method.name)}
                       data-component="ShareProfile"
@@ -350,7 +363,7 @@ export default function ShareProfile(props: Props) {
           ) : null}
           {live ? null : (
             <button
-              title={"Swipe left or right to switch saved profiles"}
+              title={t("profile.swipePresetsHint")}
               onKeyDown={(e) => {
                 if (person.id === "me" && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
                   e.preventDefault();
@@ -361,7 +374,7 @@ export default function ShareProfile(props: Props) {
               className="select-sharing"
               data-component="ShareProfile"
             >
-              Select what to share
+              {t("profile.selectWhatToShare")}
             </button>
           )}
           <p role={"status"} className="feedback" data-component="ShareProfile">
@@ -372,26 +385,26 @@ export default function ShareProfile(props: Props) {
       {settingsRef.current ? (
         <>
           <Modal
-            aria-label={"Select what to share"}
+            aria-label={t("profile.selectWhatToShare")}
             onClose={() => (settingsRef.current = false)}
             className={["modal share-settings"].filter(Boolean).join(" ")}
             data-component="ShareProfile"
           >
             <button
-              aria-label={"Close sharing preferences"}
+              aria-label={t("profile.a11yCloseSharePrefs")}
               onClick={() => (settingsRef.current = false)}
               className={["close"].filter(Boolean).join(" ")}
               data-component="ShareProfile"
             >
               ×
             </button>
-            <h2 data-component="ShareProfile">Select what to share</h2>
+            <h2 data-component="ShareProfile">{t("profile.selectWhatToShare")}</h2>
             {person.id === "me" ? (
               <>
                 <label data-component="ShareProfile">
-                  Profile preset
+                  {t("profile.profilePreset")}
                   <select
-                    aria-label={"Profile preset"}
+                    aria-label={t("profile.profilePreset")}
                     value={active.id}
                     onChange={(e) => switchPreset(e.currentTarget.value)}
                     data-component="ShareProfile"
@@ -406,9 +419,9 @@ export default function ShareProfile(props: Props) {
                   </select>
                 </label>
                 <label data-component="ShareProfile">
-                  Share this name
+                  {t("profile.shareThisName")}
                   <input
-                    aria-label={"Shared display name"}
+                    aria-label={t("profile.a11ySharedDisplayName")}
                     onChange={saveDemo}
                     maxLength={40}
                     value={active.displayName}
@@ -424,7 +437,7 @@ export default function ShareProfile(props: Props) {
               className={["presets"].filter(Boolean).join(" ")}
               data-component="ShareProfile"
             >
-              {["Just saying hello", "Keep in touch"].map((value, index) => (
+              {["Just saying hello", "Keep in touch"].map((value, index) => ( // i18n-ignore: preset ids
                 <Fragment key={index}>
                   <button
                     aria-pressed={presetRef.current === value}
@@ -437,7 +450,7 @@ export default function ShareProfile(props: Props) {
                       .join(" ")}
                     data-component="ShareProfile"
                   >
-                    {value}
+                    {PRESET_LABELS[value] ? t(PRESET_LABELS[value]) : value}
                   </button>
                 </Fragment>
               ))}
@@ -452,19 +465,19 @@ export default function ShareProfile(props: Props) {
                     <input
                       type={"checkbox"}
                       checked={selectedRef.current.includes(value)}
-                      disabled={value === "Public profile"}
+                      disabled={value === "Public profile"} // i18n-ignore: channel id
                       onChange={() => toggle(value)}
                       data-component="ShareProfile"
                     />
-                    {value}
+                    {channelLabel(value)}
                   </label>
                 </Fragment>
               ))}
             </div>
             <label data-component="ShareProfile">
-              Profile link
+              {t("profile.profileLinkLabel")}
               <input
-                aria-label={"Demo share URL"}
+                aria-label={t("profile.a11yDemoShareUrl")}
                 readOnly={true}
                 value={shareUrlRef.current}
                 onClick={(e) => e.currentTarget.select()}
@@ -476,14 +489,13 @@ export default function ShareProfile(props: Props) {
               className={["button primary"].filter(Boolean).join(" ")}
               data-component="ShareProfile"
             >
-              Copy profile link
+              {t("profile.copyProfileLink")}
             </button>
             <p
               className={["muted"].filter(Boolean).join(" ")}
               data-component="ShareProfile"
             >
-              Sharing preferences are a local demo. Scanning opens the profile;
-              a connection still needs acceptance.
+              {t("profile.shareDemoNote")}
             </p>
             {statusRef.current ? (
               <>
@@ -497,7 +509,7 @@ export default function ShareProfile(props: Props) {
               className={["button"].filter(Boolean).join(" ")}
               data-component="ShareProfile"
             >
-              Done
+              {t("common.done")}
             </button>
           </Modal>
         </>

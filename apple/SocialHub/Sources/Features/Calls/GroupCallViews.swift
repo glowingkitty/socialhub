@@ -88,10 +88,10 @@ struct GroupCallScreenView: View {
                         .accessibilityIdentifier("group-call-video-full")
                 }
                 HStack(spacing: 40) {
-                    RoundCallButton(label: audioOnly ? "Not now" : "Decline", systemImage: "phone.down.fill", fill: declineRed, ink: .white,
-                                    accessibility: audioOnly ? "Not now" : GroupCallText.declineLabel(call.title)) { Task { await calls.decline() } }
+                    RoundCallButton(label: audioOnly ? L10n.Calls.groupNotNow : L10n.Calls.decline, systemImage: "phone.down.fill", fill: declineRed, ink: .white,
+                                    accessibility: audioOnly ? L10n.Calls.groupNotNow : GroupCallText.declineLabel(call.title)) { Task { await calls.decline() } }
                         .accessibilityIdentifier("call-decline")
-                    RoundCallButton(label: audioOnly ? "Join with audio" : "Join", systemImage: video && !audioOnly ? "video.fill" : "phone.fill",
+                    RoundCallButton(label: audioOnly ? L10n.Calls.groupJoinAudio : L10n.Calls.groupJoin, systemImage: video && !audioOnly ? "video.fill" : "phone.fill",
                                     fill: acceptGreen, ink: .white,
                                     accessibility: GroupCallText.joinLabel(call.title, video: video, audioOnly: audioOnly)) { accept(video: true) }
                         .accessibilityIdentifier("call-accept")
@@ -100,7 +100,7 @@ struct GroupCallScreenView: View {
                 .padding(.top, 16)
                 if video && !audioOnly {
                     Button { accept(video: false) } label: {
-                        Text("Join with camera off").font(.lexend(14)).foregroundStyle(theme.ink)
+                        Text(L10n.Calls.groupJoinCameraOff).font(.lexend(14)).foregroundStyle(theme.ink)
                             .padding(.horizontal, 14).padding(.vertical, 8)
                             .background(Capsule().fill(theme.surfaceSoft))
                     }
@@ -142,7 +142,7 @@ struct GroupCallScreenView: View {
                                 .overlay(Circle().strokeBorder(theme.line))
                         }
                         .buttonStyle(.pressable)
-                        .accessibilityLabel("Minimise call")
+                        .accessibilityLabel(L10n.Calls.a11yMinimize)
                         .accessibilityIdentifier("call-minimize")
                     } else { Color.clear.frame(width: 44, height: 44) }
                     Spacer()
@@ -164,7 +164,7 @@ struct GroupCallScreenView: View {
                         .menuStyle(.button)
                         .buttonStyle(.pressable)
                         .foregroundStyle(theme.ink)
-                        .accessibilityLabel("Call options")
+                        .accessibilityLabel(L10n.Calls.a11yOptions)
                         .accessibilityIdentifier("call-options")
                     } else { Color.clear.frame(width: 44, height: 44) }
                 }
@@ -219,13 +219,13 @@ struct GroupCallScreenView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("People in the call")
+        .accessibilityLabel(L10n.Calls.groupParticipants)
         .accessibilityIdentifier("group-call-grid")
     }
 
     private func tile(_ p: CallParticipant) -> some View {
         let _ = calls.mediaRevision
-        let state: String? = p.state == .connecting ? "Connecting…" : p.state == .reconnecting ? "Reconnecting…" : nil
+        let state: String? = p.state == .connecting ? L10n.Calls.statusConnecting : p.state == .reconnecting ? L10n.Calls.groupReconnecting : nil
         let showsVideo = p.camera
         return ZStack {
             RoundedRectangle(cornerRadius: 20, style: .continuous).fill(theme.surface)
@@ -253,7 +253,7 @@ struct GroupCallScreenView: View {
                 Spacer()
                 HStack(spacing: 4) {
                     if p.muted { Image(systemName: "mic.slash.fill").font(.system(size: 11)) }
-                    Text(p.isSelf ? "You" : p.name).font(.lexend(13)).lineLimit(1)
+                    Text(p.isSelf ? L10n.Calls.groupSelf : p.name).font(.lexend(13)).lineLimit(1)
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 9).padding(.vertical, 3)
@@ -277,7 +277,7 @@ struct GroupCallScreenView: View {
             HStack(spacing: 12) { ForEach(Array(code.emoji.enumerated()), id: \.offset) { Text($0.element).font(.system(size: 34)) } }
                 .accessibilityHidden(true)
             Text(GroupCallText.compare).font(.lexend(13)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
-            Button("Done") { verifying = false }.font(.lexend(14, .semibold)).buttonStyle(.pressable)
+            Button(L10n.Common.done) { verifying = false }.font(.lexend(14, .semibold)).buttonStyle(.pressable)
                 .accessibilityIdentifier("call-verify-done")
         }
         .padding(14)
@@ -291,25 +291,25 @@ struct GroupCallScreenView: View {
     @ViewBuilder private func controls(ended: Bool, cameraAvailable: Bool) -> some View {
         HStack(spacing: 28) {
             if ended {
-                RoundCallButton(label: "Close", systemImage: "xmark", fill: theme.surface, ink: theme.ink, accessibility: "Close") { calls.dismiss() }
+                RoundCallButton(label: L10n.Common.close, systemImage: "xmark", fill: theme.surface, ink: theme.ink, accessibility: L10n.Common.close) { calls.dismiss() }
             } else {
-                RoundCallButton(label: call.muted ? "Unmute" : "Mute", systemImage: call.muted ? "mic.slash.fill" : "mic",
+                RoundCallButton(label: call.muted ? L10n.Calls.unmute : L10n.Calls.mute, systemImage: call.muted ? "mic.slash.fill" : "mic",
                                 fill: call.muted ? theme.ink : theme.surface, ink: call.muted ? theme.page : theme.ink,
-                                accessibility: call.muted ? "Unmute" : "Mute") { calls.toggleMute() }
+                                accessibility: call.muted ? L10n.Calls.unmute : L10n.Calls.mute) { calls.toggleMute() }
                     .accessibilityAddTraits(call.muted ? [.isToggle, .isSelected] : [.isToggle])
                     .accessibilityIdentifier("call-mute")
-                RoundCallButton(label: "Camera", systemImage: call.camera ? "video" : "video.slash",
+                RoundCallButton(label: L10n.Calls.camera, systemImage: call.camera ? "video" : "video.slash",
                                 fill: call.camera ? theme.surface : theme.ink, ink: call.camera ? theme.ink : theme.page,
-                                accessibility: call.camera ? "Turn camera off" : cameraAvailable ? "Turn camera on" : "Camera unavailable: video is full") {
+                                accessibility: call.camera ? L10n.Calls.a11yCameraOff : cameraAvailable ? L10n.Calls.a11yCameraOn : L10n.Calls.groupCameraUnavailable) {
                     if call.camera || cameraAvailable { Task { await calls.setCamera(!call.camera) } } else { seatNote = true }
                 }
                 .accessibilityIdentifier("call-camera")
                 if call.camera && call.canSwitch {
-                    RoundCallButton(label: "Flip", systemImage: "arrow.triangle.2.circlepath.camera", fill: theme.surface, ink: theme.ink,
-                                    accessibility: "Switch camera") { Task { await calls.switchCamera() } }
+                    RoundCallButton(label: L10n.Calls.flip, systemImage: "arrow.triangle.2.circlepath.camera", fill: theme.surface, ink: theme.ink,
+                                    accessibility: L10n.Calls.a11ySwitchCamera) { Task { await calls.switchCamera() } }
                         .accessibilityIdentifier("call-flip")
                 }
-                RoundCallButton(label: "Leave", systemImage: "phone.down.fill", fill: declineRed, ink: .white, accessibility: "Leave call") {
+                RoundCallButton(label: L10n.Calls.groupLeave, systemImage: "phone.down.fill", fill: declineRed, ink: .white, accessibility: L10n.Calls.groupLeaveA11y) {
                     Task { await calls.hangUp() }
                 }
                 .accessibilityIdentifier("call-end")
@@ -353,7 +353,7 @@ struct JoinCallButton: View {
             HStack(spacing: 6) {
                 Circle().fill(.white).frame(width: 8, height: 8).opacity(dim ? 0.35 : 1)
                 Image(systemName: call.media == .video ? "video.fill" : "phone.fill").font(.system(size: 14, weight: .semibold))
-                Text("Join").font(.lexend(14, .semibold))
+                Text(L10n.Calls.groupJoin).font(.lexend(14, .semibold))
             }
             .foregroundStyle(.white)
             .padding(.leading, 10).padding(.trailing, 14)

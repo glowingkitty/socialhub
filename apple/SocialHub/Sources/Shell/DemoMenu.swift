@@ -16,10 +16,18 @@ struct DemoMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
-    @State private var group: SettingsGroup?
-    /// Account and profile → Moderation status is open (its own state: leaving the group and
-    /// coming back starts at the group page, web `SettingsSubpage`).
-    @State private var moderation = false
+    /// The open page. It lives in the model so it survives the rebuild after a language change
+    /// (LanguageRoot), like the web menu, which re-renders in place; closing the menu clears it.
+    private var group: SettingsGroup? {
+        get { model.settingsGroup }
+        nonmutating set { model.settingsGroup = newValue }
+    }
+    /// Account and profile → Moderation status is open (leaving the group and coming back
+    /// starts at the group page, web `SettingsSubpage`).
+    private var moderation: Bool {
+        get { model.settingsModeration }
+        nonmutating set { model.settingsModeration = newValue }
+    }
     @AccessibilityFocusState private var backFocused: Bool
     /// The page's own height: the menu hugs it and scrolls only when it doesn't fit.
     @State private var contentHeight: CGFloat?
@@ -50,7 +58,7 @@ struct DemoMenu: View {
             .padding(.trailing, 15)
             .padding(.bottom, 15)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Settings")
+            .accessibilityLabel(L10n.Settings.title)
             .accessibilityIdentifier("demo-menu")
             #if os(macOS)
             .onExitCommand { if group != nil { show(nil) } else { close() } }
@@ -96,7 +104,7 @@ struct DemoMenu: View {
                     Button { show(nil) } label: {
                         HStack(spacing: 4) {
                             Text("‹").font(.lexend(18))
-                            Text("Settings").font(.lexend(13.6, .semibold))
+                            Text(L10n.Settings.title).font(.lexend(13.6, .semibold))
                         }
                         .foregroundStyle(theme.ink)
                         .padding(.leading, 10).padding(.trailing, 14)
@@ -104,7 +112,7 @@ struct DemoMenu: View {
                         .background(Capsule().fill(theme.surfaceSoft))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Back to Settings")
+                    .accessibilityLabel(L10n.Settings.backToSettings)
                     .accessibilityIdentifier("settings-back")
                     .accessibilityFocused($backFocused)
                     Spacer()
@@ -112,17 +120,17 @@ struct DemoMenu: View {
                 }
                 HStack(spacing: 10) {
                     StrokeGlyph(path: group.iconPath, size: 22, lineWidth: 1.7).foregroundStyle(theme.accent)
-                    Text(group.label).font(.lexend(16.8, .bold))
+                    Text(group.title).font(.lexend(16.8, .bold))
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 14) { page(group, bound) }
                     .accessibilityElement(children: .contain)
-                    .accessibilityLabel(group.label)
+                    .accessibilityLabel(group.title)
                     .accessibilityIdentifier("settings-page-\(group.rawValue)")
             } else {
                 HStack(alignment: .center) {
-                    Text("Settings").font(.lexend(16.8, .bold)).accessibilityAddTraits(.isHeader)
+                    Text(L10n.Settings.title).font(.lexend(16.8, .bold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     closeButton
                 }
@@ -143,7 +151,7 @@ struct DemoMenu: View {
                 .background(Circle().fill(theme.surfaceSoft))
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("Close settings")
+        .accessibilityLabel(L10n.Settings.closeSettings)
     }
 
     private func groupRow(_ item: SettingsGroup, last: Bool) -> some View {
@@ -158,7 +166,7 @@ struct DemoMenu: View {
             HStack(spacing: 12) {
                 StrokeGlyph(path: item.iconPath, size: 22, lineWidth: 1.7)
                     .foregroundStyle(danger ? Color.hex(0xB3261E) : theme.accent)
-                Text(item.label).font(.lexend(14.4))
+                Text(item.title).font(.lexend(14.4))
                 Spacer()
                 if !item.actsAtOnce { Text("›").font(.lexend(19)).foregroundStyle(theme.muted) }
             }
@@ -168,7 +176,7 @@ struct DemoMenu: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(item.label)
+        .accessibilityLabel(item.title)
         .accessibilityIdentifier(item == .delete ? "menu-delete-account" : "settings-group-\(item.rawValue)")
     }
 
@@ -185,37 +193,35 @@ struct DemoMenu: View {
         case .account where moderation:
             VStack(alignment: .leading, spacing: 14) {
                 Button { animate(reduced, Motion.page(reduced:)) { moderation = false } } label: {
-                    Text(ModerationCopy.back).font(.lexend(13.3)).foregroundStyle(theme.ink)
+                    Text(L10n.Settings.backToAccount).font(.lexend(13.3)).foregroundStyle(theme.ink)
                         .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressableFlat)
                 .accessibilityIdentifier("moderation-back")
-                Text(ModerationCopy.menuItem).font(.lexend(16, .bold)).accessibilityAddTraits(.isHeader)
+                Text(L10n.Settings.moderationStatus).font(.lexend(16, .bold)).accessibilityAddTraits(.isHeader)
                 ModerationStatusView(onNavigate: close)
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(ModerationCopy.menuItem)
+            .accessibilityLabel(L10n.Settings.moderationStatus)
             .accessibilityIdentifier("settings-subpage-moderation")
         case .account:
             VStack(spacing: 0) {
                 if model.guest.isLive && !signedIn {
-                    MenuRow(title: "Log in", trailing: "") {
-                        close(); model.guest.signupTab = "Log in"; model.guest.signupOpen = true
+                    MenuRow(title: L10n.Settings.logIn, trailing: "") {
+                        close(); model.guest.signupTab = "Log in"; model.guest.signupOpen = true // i18n-ignore: tab id
                     }
                     .accessibilityIdentifier("menu-log-in")
                 }
-                MenuRow(title: "Edit profile", trailing: "") {
+                MenuRow(title: L10n.Settings.editProfile, trailing: "") {
                     close()
                     model.guest.require(.profile) { animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() } }
                 }
                 .accessibilityIdentifier("menu-edit-profile")
                 // The username lives here; the profile is edited in place (owner request, 5 Dec 2026).
                 if signedIn, !model.guest.username.isEmpty {
-                    (Text("Username ").foregroundStyle(theme.muted)
-                        + Text(OwnAbout.settingsUsername(model.guest.username)).fontWeight(.semibold).foregroundStyle(theme.ink)
-                        + Text(OwnAbout.settingsUsernameNote).font(.lexend(12)).foregroundStyle(theme.muted))
+                    usernameNote(OwnAbout.settingsUsername(model.guest.username))
                         .font(.lexend(14))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -223,16 +229,16 @@ struct DemoMenu: View {
                         .accessibilityIdentifier("settings-username")
                 }
                 if signedIn {
-                    MenuRow(title: "Link a device", trailing: "") { close(); model.deviceApprovalCode = "" }
+                    MenuRow(title: L10n.Settings.linkDevice, trailing: "") { close(); model.deviceApprovalCode = "" }
                         .accessibilityIdentifier("menu-link-device")
                     // An unprotected account is asked to protect itself first ("Before you sign out").
-                    MenuRow(title: "Log out", trailing: "", accent: true) { close(); model.requestSignOut() }
+                    MenuRow(title: L10n.Settings.logOut, trailing: "", accent: true) { close(); model.requestSignOut() }
                         .accessibilityIdentifier("menu-sign-out")
                 }
                 // Strikes are private: only here, never on posts, the profile or the composer.
                 // Accounts and the fixture demo (which keeps its strikes on this device); not guests.
                 if signedIn || !model.guest.isLive {
-                    MenuRow(title: ModerationCopy.menuItem, trailing: "") {
+                    MenuRow(title: L10n.Settings.moderationStatus, trailing: "") {
                         animate(reduced, Motion.page(reduced:)) { moderation = true }
                     }
                     .accessibilityIdentifier("menu-moderation-status")
@@ -241,10 +247,10 @@ struct DemoMenu: View {
         case .privacy:
             VStack(alignment: .leading, spacing: 0) {
                 if signedIn {
-                    MenuRow(title: "Add a passkey", trailing: "") { close(); model.addPasskey() }
+                    MenuRow(title: L10n.Settings.addPasskey, trailing: "") { close(); model.addPasskey() }
                         .accessibilityIdentifier("menu-add-passkey")
                 }
-                Text("Your contacts, close friends and private profile are end-to-end encrypted.")
+                Text(L10n.Settings.encryptedNote)
                     .font(.lexend(10.4)).foregroundStyle(theme.muted)
                     .padding(.top, 10)
                 // Nude image blurring follows the system setting (SensitiveContentAnalysis); no
@@ -282,9 +288,10 @@ struct DemoMenu: View {
             // Cross-posting public posts through the account's Buffer (docs/specs/crossposting.md).
             BufferSettingsView()
         case .appearance:
-            ChoiceRow(title: "Appearance", options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
+            LanguageSettingView()
+            ChoiceRow(title: L10n.Settings.appearance, options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
                       selection: bound.settings.appearance, identifier: "appearance")
-            ChoiceRow(title: "Color palette", options: PaletteInfo.all.map { ($0.id, $0.name) },
+            ChoiceRow(title: L10n.Settings.colorPalette, options: PaletteInfo.all.map { ($0.id, $0.name) },
                       selection: bound.settings.palette, identifier: "palette")
             HStack(spacing: 10) {
                 ForEach(PaletteInfo.all) { palette in
@@ -296,27 +303,27 @@ struct DemoMenu: View {
                             .overlay(Circle().strokeBorder(theme.ink, lineWidth: model.settings.palette == palette.id ? 1 : 0))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Use \(palette.name) palette")
+                    .accessibilityLabel(L10n.Settings.usePalette(name: palette.name))
                     .accessibilityHint(palette.description)
                 }
             }
-            ChoiceRow(title: "People card style",
-                      options: [(DemoSettings.CardStyle.background, "Background with portrait"),
-                                (DemoSettings.CardStyle.portrait, "Full portrait · reveal background")],
+            ChoiceRow(title: L10n.Settings.peopleCardStyle,
+                      options: [(DemoSettings.CardStyle.background, L10n.Settings.cardBackgroundPortrait),
+                                (DemoSettings.CardStyle.portrait, L10n.Settings.cardFullPortrait)],
                       selection: bound.settings.profileCards, identifier: "card-style")
         case .data:
             VStack(spacing: 0) {
-                MenuRow(title: "Export my data", trailing: "") {
+                MenuRow(title: L10n.Settings.exportMyData, trailing: "") {
                     close(); model.guest.privacySheet = .export(auto: false)
                 }
                 .accessibilityIdentifier("menu-export-data")
-                MenuRow(title: "Add a contact", trailing: "+") { goToAddContact() }
+                MenuRow(title: L10n.Settings.addContact, trailing: "+") { goToAddContact() }
                     .accessibilityIdentifier("menu-add-contact")
                 if !model.guest.isLive {
-                    MenuRow(title: "Import contacts", trailing: "") {
+                    MenuRow(title: L10n.Settings.importContacts, trailing: "") {
                         goToAddContact { AddContactLaunch.shared.importSignal = true }
                     }
-                    MenuRow(title: "Contact data recovery", trailing: "") {
+                    MenuRow(title: L10n.Settings.contactRecovery, trailing: "") {
                         goToAddContact { AddContactLaunch.shared.recoverContacts = true }
                     }
                 }
@@ -342,22 +349,22 @@ struct DemoMenu: View {
                 .padding(.bottom, 8)
             RemovalRequestFormView()
         case .about:
-            Text("SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.")
+            Text(L10n.Settings.aboutText)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
-            ChoiceRow(title: "Sample population", options: model.fixtures.populationOptions.map { ($0, "\($0) people") },
+            ChoiceRow(title: L10n.Settings.samplePopulation, options: model.fixtures.populationOptions.map { ($0, L10n.Settings.populationCount(count: $0)) },
                       selection: bound.settings.nearbyPeople, identifier: "population")
             VStack(spacing: 0) {
-                MenuRow(title: "Search this section", trailing: "⌕") {
+                MenuRow(title: L10n.Shell.searchThisSection, trailing: "⌕") {
                     close(); model.overlay = .filter
                 }
                 if !model.guest.isLive {
-                    MenuRow(title: "Reset demo data", trailing: "", accent: true) {
+                    MenuRow(title: L10n.Settings.resetDemo, trailing: "", accent: true) {
                         close(); model.resetDemo()
                     }
                 }
             }
             if !model.guest.isLive {
-                Text("Demo posts and media stay on this device.")
+                Text(L10n.Settings.resetNote)
                     .font(.lexend(10.4)).foregroundStyle(theme.muted)
             }
             // Voz attribution (Desert Ant Labs licence §10) and the NVIDIA Parakeet CC BY 4.0 credit.
@@ -368,12 +375,45 @@ struct DemoMenu: View {
     }
 }
 
+extension DemoMenu {
+    /// "Username @name · everyone can find you by it; it can’t be changed." (web `data-settings-username`).
+    fileprivate func usernameNote(_ handle: String) -> Text {
+        L10n.segments(L10n.Settings.usernameNote(handle: handle)).reduce(Text(verbatim: "")) { text, segment in
+            switch segment.tag {
+            case "b"?: text + Text(verbatim: segment.text).fontWeight(.semibold).foregroundStyle(theme.ink)
+            case "small"?: text + Text(verbatim: segment.text).font(.lexend(12)).foregroundStyle(theme.muted)
+            default: text + Text(verbatim: segment.text).foregroundStyle(theme.muted)
+            }
+        }
+    }
+}
+
+extension SettingsGroup {
+    /// The group's name in the UI language (web AppShell `groups` labels).
+    var title: String {
+        switch self {
+        case .account: L10n.Settings.groupAccount
+        case .privacy: L10n.Settings.groupPrivacy
+        case .security: L10n.Settings.groupSecurity
+        case .notifications: L10n.Settings.groupNotifications
+        case .connected: L10n.Settings.groupConnected
+        case .appearance: L10n.Settings.groupAppearance
+        case .data: L10n.Settings.groupData
+        case .storage: L10n.Settings.groupStorage
+        case .legal: L10n.Settings.groupLegal
+        case .removal: L10n.Settings.groupRemoval
+        case .about: L10n.Settings.groupAbout
+        case .delete: L10n.Settings.groupDelete
+        }
+    }
+}
+
 extension DemoSettings.Appearance {
     var label: String {
         switch self {
-        case .light: "Light"
-        case .dark: "Dark"
-        case .system: "System"
+        case .light: L10n.Settings.appearanceLight
+        case .dark: L10n.Settings.appearanceDark
+        case .system: L10n.Settings.appearanceSystem
         }
     }
 }

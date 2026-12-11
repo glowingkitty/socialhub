@@ -37,7 +37,7 @@ struct DisappearingPickerView: View {
                         .accessibilityIdentifier("disappearing-admins-only")
                 }
                 options
-                ProfileButton(title: "Done", kind: .outline, identifier: "disappearing-done", fillsRow: true, action: close)
+                ProfileButton(title: L10n.Common.done, kind: .outline, identifier: "disappearing-done", fillsRow: true, action: close)
             }
             .padding(.horizontal, 20).padding(.top, 22.4).padding(.bottom, 20)
             .frame(maxWidth: 416)
@@ -85,7 +85,7 @@ struct DisappearingPickerView: View {
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Disappear after")
+        .accessibilityLabel(L10n.Chats.a11yDisappearAfter)
         .accessibilityIdentifier("disappearing-options")
     }
 

@@ -38,28 +38,28 @@ struct ProfileShareSheet: View {
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .background(theme.surface, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
-                .accessibilityLabel("Profile link")
+                .accessibilityLabel(L10n.Profile.profileLinkLabel)
                 .accessibilityValue(link)
                 .accessibilityIdentifier("profile-share-link")
                 Button {
-                    status = Pasteboard.copy(link) ? "Copied" : "Couldn’t copy. Select the link and copy it."
-                } label: { pill(status == "Copied" ? "Copied" : "Copy") }
+                    status = Pasteboard.copy(link) ? L10n.Common.copied : L10n.Profile.copyFailedSelect
+                } label: { pill(status == L10n.Common.copied ? L10n.Common.copied : L10n.Common.copy) }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("profile-share-copy")
                 if let url = URL(string: link) {
                     // The system share sheet (Messages, Mail, AirDrop, Copy …).
-                    ShareLink(item: url, subject: Text("\(person.name) on SocialHub")) { pill("Share via…") }
+                    ShareLink(item: url, subject: Text(L10n.Profile.shareTitleOn(name: person.name))) { pill(L10n.Profile.shareVia) }
                         .buttonStyle(.pressable)
                         .accessibilityIdentifier("profile-share-system")
                 }
             }
-            if !status.isEmpty && status != "Copied" {
+            if !status.isEmpty && status != L10n.Common.copied {
                 Text(status).font(.lexend(12.8)).foregroundStyle(theme.muted)
                     .accessibilityIdentifier("profile-share-status")
             }
             Group {
                 if let qr {
-                    Image(qr, scale: 1, label: Text("QR code for \(first)’s public profile"))
+                    Image(qr, scale: 1, label: Text(L10n.Profile.a11yQrFor(name: first)))
                         .interpolation(.none)
                         .resizable()
                         .frame(width: 176, height: 176)
@@ -73,7 +73,7 @@ struct ProfileShareSheet: View {
             .frame(maxWidth: .infinity)
             HStack {
                 Spacer(minLength: 0)
-                ProfileButton(title: "Done", kind: .outline, identifier: "profile-share-done", action: close)
+                ProfileButton(title: L10n.Common.done, kind: .outline, identifier: "profile-share-done", action: close)
             }
         }
         .accessibilityIdentifier("profile-share")

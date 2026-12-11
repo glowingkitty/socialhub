@@ -11,6 +11,8 @@
  * stopped run as a section and puts the sections into the chat when the call ends.
  */
 import { demo, saveDemo } from "#lib/demo";
+import { t } from "#lib/i18n";
+import { formatTime } from "#lib/i18n/format";
 import { callLabel, calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import type { CallRecord, CallTranscriptLine, CallTranscriptSection } from "#lib/types";
 import { endTone, startTone, stopTone } from "./ringtone";
@@ -74,7 +76,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       id: `call-${call.id}-${outcome}`,
       authorId: call.direction === "outgoing" ? "me" : call.personId,
       text: callLabel({ media: call.media, outcome, seconds }),
-      time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      time: formatTime(now, { hour: "2-digit", minute: "2-digit" }),
       sentAt: now.toISOString(),
       call: { media: call.media, outcome, seconds, outgoing: call.direction === "outgoing" },
     });
@@ -124,8 +126,8 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     chat.messages.push({
       id: `transcript-${call.id}`,
       authorId: call.personId,
-      text: sections.length === 1 ? "Call transcript · 1 section" : `Call transcript · ${sections.length} sections`,
-      time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      text: t("calls.transcriptTitle", { count: sections.length }),
+      time: formatTime(now, { hour: "2-digit", minute: "2-digit" }),
       sentAt: now.toISOString(),
       callTranscript: { media: call.media, sections },
     });

@@ -239,6 +239,9 @@ pub struct Client<T: Transport> {
     /// What this installation is, sent as `X-SocialHub-Platform` (`web`, `iphone`, `ipad`,
     /// `mac`, `watch`, `cli`, `tui`; empty: not sent). docs/specs/account-security.md.
     pub device_platform: String,
+    /// The app's UI language (`de`; empty: not sent), sent as `Accept-Language` so emails and
+    /// answers before sign-in use it, and stored on the account (`set_language`). docs/i18n.md.
+    pub language: String,
     /// A device link approved by a signed-in device (`pair id`, `poll token`): sent with the
     /// sign-in that finishes the link, so the server counts it as a strong sign-in.
     pub(crate) pair_proof: Option<(String, String)>,
@@ -295,6 +298,7 @@ impl<T: Transport> Client<T> {
             audiences_checked: false,
             device_healed: false,
             device_platform: String::new(),
+            language: String::new(),
             pair_proof: None,
             password_proof: None,
             pending_login: None,

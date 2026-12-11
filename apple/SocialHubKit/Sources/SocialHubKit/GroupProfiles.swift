@@ -13,22 +13,21 @@ public enum GroupProfiles {
     /// The demo's guest who asks to join by link first (web `DEMO_GUEST_ID`).
     public static let demoGuestId = "guest-anna"
     /// What she says once she's in (web `addJoiner`).
-    public static let demoGuestHello = "Hi all, thanks for having me!"
+    public static let demoGuestHello = "Hi all, thanks for having me!" // i18n-ignore: sample message content
 
     /// The tag under a guest's name (web ProfileHeader `tag`).
     public static let guestTag = "Guest"
 
     /// The guest card's line (web ProfilePage `.guest-card`).
     public static func guestCard(_ name: String) -> String {
-        "\(name) joined without an account. Guests can send text and stickers, not photos or files, and have no public profile."
+        L10n.Profile.guestCardBody(name: name)
     }
 
     /// The bubble's name button (web MessageBubble `aria-label`).
-    public static func openProfileLabel(_ author: String) -> String { "Open \(author)\u{2019}s profile" }
+    public static func openProfileLabel(_ author: String) -> String { L10n.Chats.a11yOpenProfile(name: author) }
 
     /// After a profile report (web ProfilePage `notify`).
-    public static let reported = "Thanks for reporting. A person will look at it."
-
+    public static var reported: String { L10n.Chats.reportThanks }
     /// Whether this person is in one of your group chats (web ProfilePage `sharesGroup`).
     public static func sharesGroup(_ personId: String, in conversations: [Conversation]) -> Bool {
         conversations.contains { $0.group != nil && $0.personIds.contains(personId) }

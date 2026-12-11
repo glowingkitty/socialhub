@@ -11,7 +11,7 @@
 .settings-groups[data-component="SettingsMenu"] { list-style: none; margin: 0; padding: 0; display: grid; }
 .settings-row[data-component="SettingsMenu"] {
   width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 10px 2px;
-  background: transparent; border-bottom: 1px solid var(--line); font-size: 0.9rem; text-align: left; color: var(--ink);
+  background: transparent; border-bottom: 1px solid var(--line); font-size: 0.9rem; text-align: start; color: var(--ink);
 }
 .settings-groups li:last-child .settings-row[data-component="SettingsMenu"] { border-bottom: 0; }
 .settings-row[data-danger][data-component="SettingsMenu"] { color: #b3261e; }
@@ -21,10 +21,10 @@
 .settings-icon { flex: none; color: var(--accent); }
 .settings-row[data-danger] .settings-icon { color: currentColor; }
 .settings-back[data-component="SettingsMenu"] {
-  justify-self: start; min-height: 40px; padding: 6px 14px 6px 10px; border-radius: 999px;
+  justify-self: start; min-height: 40px; padding-block: 6px 6px; padding-inline: 10px 14px; border-radius: 999px;
   background: var(--surface-soft, var(--line)); font-size: 0.85rem; font-weight: 600; color: var(--ink);
 }
-.settings-back span { font-size: 1.15rem; margin-right: 4px; }
+.settings-back span { font-size: 1.15rem; margin-inline-end: 4px; }
 .settings-page[data-component="SettingsMenu"] { display: grid; gap: 14px; }
 .settings-page .menu-legal.sc-appshell { display: grid; gap: 0; }
 .settings-page .menu-legal.sc-appshell a {

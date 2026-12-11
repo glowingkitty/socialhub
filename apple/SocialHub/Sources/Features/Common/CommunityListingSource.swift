@@ -12,13 +12,15 @@ struct CommunityListingSource: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Community listing")
+            Text(L10n.Places.communityListing)
                 .font(.lexend(13.6)).foregroundStyle(theme.muted)
             if let website, let url = URL(string: website) {
-                linkButton("Website ↗", url: url, label: "Website", identifier: "community-listing-website")
+                linkButton("\(L10n.Places.website) ↗", url: url, label: L10n.Places.website, identifier: // i18n-ignore: arrow only
+                            "community-listing-website")
             }
             if let url = URL(string: source.url) {
-                linkButton("\(source.name) ↗", url: url, label: "Source \(source.name)", identifier: "community-listing-source")
+                linkButton("\(source.name) ↗", url: url, label: L10n.Places.sourceName(name: source.name), identifier: // i18n-ignore: source name
+                            "community-listing-source")
             }
             let credit = ListingAttribution.text(source)
             if !credit.isEmpty {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import "./StickerView.css";
 import { reducedMotion } from "#lib/motion";
+import { t } from "#lib/i18n";
 import { playsVp9Alpha, readTgs, type StickerFormat } from "#lib/sticker-convert";
 import type { StickerPart } from "#lib/sticker-library";
 
@@ -145,7 +146,7 @@ export default function StickerView({ source, alt, size, animate = true }: Props
   return (
     <span ref={setBox} className="sticker-view" style={style} data-format={source.format} data-motion={moving ? "on" : "off"} data-failed={failed || undefined} {...label} data-component="StickerView">
       {failed || what.kind === "none" ? (
-        <span className="sticker-missing" data-component="StickerView">{failed ? "Sticker unavailable" : ""}</span>
+        <span className="sticker-missing" data-component="StickerView">{failed ? t("stickers.unavailable") : ""}</span>
       ) : !url ? null : what.kind === "img" ? (
         <img src={url} alt="" width={size} height={size} decoding="async" draggable={false} data-component="StickerView" />
       ) : what.kind === "video" ? (

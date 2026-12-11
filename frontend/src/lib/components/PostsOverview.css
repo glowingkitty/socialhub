@@ -84,7 +84,7 @@
 .older-own-posts {
   display: block;
   width: fit-content;
-  margin: 8px 0 0 auto;
+  margin-block: 8px 0; margin-inline: auto 0;
   padding: 4px 6px;
   color: var(--muted);
   font-size: 0.8rem;

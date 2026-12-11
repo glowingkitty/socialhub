@@ -29,7 +29,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   cursor: text;
@@ -65,7 +65,7 @@
   gap: 8px;
 }
 .about-field-count[data-component="AboutField"] {
-  margin-right: auto;
+  margin-inline-end: auto;
   color: var(--muted);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;

@@ -77,10 +77,10 @@
   object-fit: cover;
 }
 .visitors.sc-spacespage a:where(.sc-spacespage) + a:where(.sc-spacespage) {
-  margin-left: -0.5rem;
+  margin-inline-start: -0.5rem;
 }
 .visitors.sc-spacespage span:where(.sc-spacespage) {
-  margin-left: 0.45rem;
+  margin-inline-start: 0.45rem;
 }
 .save.sc-spacespage {
   min-width: 10rem;
@@ -172,7 +172,7 @@
     grid-template-columns: minmax(20rem, 27.7vw) minmax(0, 1fr);
     gap: 0.9375rem;
     margin-top: -5rem;
-    padding-right: 0.8125rem;
+    padding-inline-end: 0.8125rem;
     min-height: 100dvh;
   }
   .detail-rail.sc-spacespage {
@@ -190,7 +190,7 @@
   .rail-cards.sc-spacespage {
     display: grid;
     gap: 1rem;
-    padding: 1.25rem 1.5rem 1.25rem 2.0625rem;
+    padding-block: 1.25rem 1.25rem; padding-inline: 2.0625rem 1.5rem;
   }
   .has-selection.sc-spacespage .detail:where(.sc-spacespage) {
     position: relative;
@@ -209,8 +209,8 @@
     content: "";
     position: absolute;
     top: 0;
-    left: 0;
-    right: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
     height: 14.3125rem;
     background: var(--surface-strong);
     z-index: -1;
@@ -218,7 +218,7 @@
   .has-selection.sc-spacespage .back:where(.sc-spacespage) {
     position: absolute;
     top: 1.125rem;
-    left: 1.3125rem;
+    inset-inline-start: 1.3125rem;
     margin: 0;
     padding: 0;
     min-height: 1.5rem;
@@ -234,7 +234,7 @@
     width: 75%;
     margin: 0 auto;
     padding-top: 16.6875rem;
-    text-align: left;
+    text-align: start;
     align-items: start;
   }
   .has-selection.sc-spacespage .hero:where(.sc-spacespage) {
@@ -373,7 +373,7 @@
   }
   .detail.sc-spacespage .back:where(.sc-spacespage) {
     position: absolute;
-    left: 0.1875rem;
+    inset-inline-start: 0.1875rem;
     top: 0.1875rem;
     margin: 0;
     padding: 0;
@@ -532,9 +532,9 @@
     padding-top: 3.5rem;
   }
   .panel-only.has-selection.sc-spacespage .overview:where(.sc-spacespage) > :not(.hero) {
-    margin-left: 0;
-    margin-right: 0;
-    text-align: left;
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+    text-align: start;
     justify-content: flex-start;
   }
   .panel-only.has-selection.sc-spacespage .overview:where(.sc-spacespage) h1:where(.sc-spacespage) {

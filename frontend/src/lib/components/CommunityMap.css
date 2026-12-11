@@ -25,7 +25,7 @@
   width: 130%;
   height: 3.8rem;
   top: 52%;
-  left: -15%;
+  inset-inline-start: -15%;
   transform: rotate(-17deg);
   background: #bdd5da;
   border-block: 0.3rem solid #d4e2e0;
@@ -40,14 +40,14 @@
 .park-one[data-component="CommunityMap"] {
   width: 24%;
   height: 32%;
-  left: 4%;
+  inset-inline-start: 4%;
   top: 9%;
   transform: rotate(16deg);
 }
 .park-two[data-component="CommunityMap"] {
   width: 15%;
   height: 40%;
-  right: 1%;
+  inset-inline-end: 1%;
   bottom: -10%;
 }
 .district[data-component="CommunityMap"] {
@@ -59,11 +59,11 @@
 }
 .north[data-component="CommunityMap"] {
   top: 17%;
-  left: 46%;
+  inset-inline-start: 46%;
 }
 .south[data-component="CommunityMap"] {
   bottom: 14%;
-  left: 12%;
+  inset-inline-start: 12%;
 }
 .marker[data-component="CommunityMap"] {
   position: absolute;
@@ -120,7 +120,7 @@
 .caption[data-component="CommunityMap"] {
   position: absolute;
   bottom: 0.4rem;
-  right: 0.5rem;
+  inset-inline-end: 0.5rem;
   padding: 0.2rem 0.35rem;
   background: #ffffffcf;
   border-radius: 0.2rem;

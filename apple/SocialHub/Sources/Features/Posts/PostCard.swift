@@ -242,7 +242,7 @@ struct PostCard: View {
                 let text = reference?.text ?? gatherings.text
                 if !text.isEmpty { Text(SearchHighlight.text(text, query: query, theme: theme)) }
                 if let url = reference?.url {
-                    Button("Open original") { model.openPostURL(url) }
+                    Button(L10n.Posts.openOriginal) { model.openPostURL(url) }
                         .buttonStyle(.pressableFlat)
                         .foregroundStyle(theme.accent)
                 }
@@ -281,7 +281,7 @@ struct PostCard: View {
                         MentionCard(mention: mention) { _ in model.openPostURL(url) }
                             .padding(.horizontal, 12).padding(.bottom, 6)
                     } else {
-                        ItemButton(title: "Open \(target.kind == "space" ? "community" : target.kind)", identifier: "post-reference-\(target.id)") {
+                        ItemButton(title: target.kind == "space" ? L10n.Posts.openCommunityReference : target.kind == "event" ? L10n.Posts.openEventReference : L10n.Posts.openProjectReference, identifier: "post-reference-\(target.id)") {
                             model.openPostURL(url)
                         }
                     }
@@ -369,7 +369,7 @@ struct PostCard: View {
             .layoutPriority(1)
             .disabled(authorTarget(item).isEmpty)
             .accessibilityLabel(headerLabel(item, time: time))
-            .accessibilityHint(authorTarget(item).isEmpty ? "" : "Opens the author's profile on its Posts tab")
+            .accessibilityHint(authorTarget(item).isEmpty ? "" : L10n.Posts.a11yOpensAuthorProfile)
             .accessibilityIdentifier("post-author-\(item.id)")
             if ownIcons {
                 PostOwnIconButtons(post: item, openShare: { if panel != .share { toggle(.share) } })
@@ -415,7 +415,7 @@ struct PostCard: View {
     /// The author, time and place; who can see it is only on the author's own icons (web, 29 Nov 2026).
     private func headerLabel(_ item: Post, time: String) -> String {
         var parts = [authorName, time]
-        if let location = item.location { parts.append("Shared from \(PostLocations.text(location))") }
+        if let location = item.location { parts.append(L10n.Posts.a11ySharedFrom(place: PostLocations.text(location))) }
         return parts.joined(separator: ", ")
     }
 
@@ -446,7 +446,7 @@ struct PostCard: View {
                 // "· edited", the edit time as its tooltip (web `.post-edited` title).
                 Text(" \(EditedMark.text)")
                     .help(EditedMark.title(edited))
-                    .accessibilityLabel("edited")
+                    .accessibilityLabel(L10n.Posts.a11yEdited)
                     .accessibilityValue(EditedMark.title(edited))
                     .accessibilityIdentifier("post-edited-\(item.id)")
             }
@@ -473,7 +473,7 @@ struct PostCard: View {
         }
         .contentShape(Rectangle())
         .highPriorityGesture(TapGesture().onEnded { openLocation(location, of: item) }, including: shared ? .subviews : .all)
-        .help(shared ? "Shared from: \(text)" : "Show \(text) on the map")
+        .help(shared ? L10n.Posts.sharedFrom(place: text) : L10n.Posts.showOnMap(place: text))
     }
 
     private func openLocation(_ location: PostLocation, of item: Post) {
@@ -531,7 +531,9 @@ struct PostCard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.pressableFlat)
-                .accessibilityLabel("Open \(attachment.isVideo ? "video" : "photo") \(index + 1) of \(attachments.count)")
+                .accessibilityLabel(attachment.isVideo
+                    ? L10n.Chats.tileOpenVideo(position: L10nFormat.number(index + 1), total: L10nFormat.number(attachments.count))
+                    : L10n.Chats.tileOpenPhoto(position: L10nFormat.number(index + 1), total: L10nFormat.number(attachments.count)))
                 .accessibilityIdentifier("post-media-\(item.id)-\(index)")
             }
         }
@@ -558,7 +560,7 @@ struct PostCard: View {
                             .checkingSensitive(from: item.authorId)
                     } else {
                         WebPhoto(path: item.image ?? item.video, contentMode: .fit,
-                                 placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape)
+                                 placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape) // i18n-ignore: id
                     }
                 }
                 .background(theme.surfaceStrong)
@@ -578,8 +580,8 @@ struct PostCard: View {
         }
         .buttonStyle(.pressableFlat)
         .onPinchOpen { if !shared { presentMedia(true) } }
-        .accessibilityLabel((isVideo ? "Open video fullscreen" : "Open photo fullscreen") + (ai ? ", AI generated" : ""))
-        .accessibilityValue(item.imageAlt ?? (isVideo ? "Video shared with the post" : "Photo shared with the post"))
+        .accessibilityLabel(isVideo ? (ai ? L10n.Posts.a11yOpenVideoFullscreenAi : L10n.Posts.a11yOpenVideoFullscreen) : (ai ? L10n.Posts.a11yOpenPhotoFullscreenAi : L10n.Posts.a11yOpenPhotoFullscreen))
+        .accessibilityValue(item.imageAlt ?? (isVideo ? L10n.Posts.altVideo : L10n.Posts.altPhoto))
         .focusEffectDisabled(fullscreen)
         .accessibilityIdentifier("post-media-\(item.id)")
     }
@@ -601,7 +603,7 @@ struct PostCard: View {
             .frame(maxWidth: .infinity)
             .background(theme.surfaceStrong)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Loading media")
+            .accessibilityLabel(L10n.Posts.a11yLoadingMedia)
             .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier("post-media-pending-\(post.id)")
     }
@@ -630,7 +632,7 @@ struct PostCard: View {
 
     // MARK: Footer
 
-    private var panelID: String { "post-panel-\(post.id)" }
+    private var panelID: String { "post-panel-\(post.id)" } // i18n-ignore: id
 
     private func footer(_ item: Post) -> some View {
         HStack(spacing: 4) {
@@ -653,7 +655,7 @@ struct PostCard: View {
             }
             .buttonStyle(.pressableFlat)
             .accessibilityLabel(commentLabel(item))
-            .accessibilityValue(panel == .comments ? "Expanded" : "Collapsed")
+            .accessibilityValue(panel == .comments ? L10n.Posts.a11yExpanded : L10n.Posts.a11yCollapsed)
             .accessibilityIdentifier("comments-\(item.id)")
             // Demo filler: no share links (web PostCard `shareable`).
             if model.showsShareAction(item) && !model.isFiller(post: item) { shareButton(item) }
@@ -670,7 +672,7 @@ struct PostCard: View {
         Button { toggle(.share) } label: {
             HStack(spacing: 4) {
                 IconView(.share, size: 18)
-                Text("Share").font(.lexend(13))
+                Text(L10n.Posts.share).font(.lexend(13))
             }
             .foregroundStyle(theme.muted)
             .padding(.horizontal, 5)
@@ -679,18 +681,18 @@ struct PostCard: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel("Share")
-        .accessibilityValue(panel == .share ? "Expanded" : "Collapsed")
+        .accessibilityLabel(L10n.Posts.share)
+        .accessibilityValue(panel == .share ? L10n.Posts.a11yExpanded : L10n.Posts.a11yCollapsed)
         .accessibilityIdentifier("share-\(item.id)")
     }
 
     private func commentLabel(_ item: Post) -> String {
-        guard !item.comments.isEmpty else { return "Comment" }
+        guard !item.comments.isEmpty else { return L10n.Posts.comment }
         var seen: Set<String> = []
         let names = item.comments.map(\.author).filter { seen.insert($0).inserted }
         var labels = Array(names.prefix(2))
-        if names.count > 2 { labels.append("\(names.count - 2) more") }
-        return "\(item.comments.count) · " + ListFormatter.localizedString(byJoining: labels)
+        if names.count > 2 { labels.append(L10n.Posts.moreNames(count: names.count - 2)) }
+        return L10n.Posts.commentSummary(count: String(item.comments.count), names: L10nFormat.list(labels))
     }
 
     private func toggle(_ next: Panel) {
@@ -807,8 +809,8 @@ struct PostLikeButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(liked ? "Unlike post" : "Like post")
-        .accessibilityValue("\(likes) likes")
+        .accessibilityLabel(liked ? L10n.Posts.a11yUnlike : L10n.Posts.a11yLike)
+        .accessibilityValue(L10n.Posts.a11yLikes(count: likes))
         .accessibilityAddTraits(liked ? .isSelected : [])
     }
 
@@ -982,7 +984,7 @@ struct PostComments: View {
     var body: some View {
         let comments = self.comments
         VStack(alignment: .leading, spacing: 16) {
-            Text(comments.map { "Comments · \($0.count)" } ?? "Comments")
+            Text(comments.map { L10n.Posts.commentsHeadingCount(count: String($0.count)) } ?? L10n.Posts.commentsHeading)
                 .font(.lexend(14.4, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
@@ -993,7 +995,7 @@ struct PostComments: View {
                     .foregroundStyle(theme.muted)
                     .accessibilityIdentifier("comments-closed-\(post.id)")
             } else if comments == nil {
-                Text(loadFailed ? "Comments couldn’t load." : "Loading comments…")
+                Text(loadFailed ? L10n.Posts.commentsLoadError : L10n.Posts.commentsLoading)
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .accessibilityIdentifier("comments-status-\(post.id)")
@@ -1001,14 +1003,14 @@ struct PostComments: View {
             ForEach(comments ?? []) { comment in row(comment) }
             ForEach(local) { entry in localRow(entry) }
             if comments?.isEmpty == true && local.isEmpty && closed == nil {
-                Text(isGuest ? "No comments yet." : "Start the conversation.")
+                Text(isGuest ? L10n.Posts.commentsEmptyGuest : L10n.Posts.commentsEmpty)
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .padding(.vertical, 2.04) // web p: 21.08pt line (1.55)
             }
             if isGuest {
                 Button { model.guest.signupOpen = true } label: {
-                    Text("Sign up to comment")
+                    Text(L10n.Posts.commentSignup)
                         .font(.lexend(14))
                         .underline()
                         .foregroundStyle(theme.muted)
@@ -1021,7 +1023,7 @@ struct PostComments: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if closed == nil {
                 HStack(spacing: 8) {
-                    TextField("", text: $reply, prompt: Text("Add a comment…").foregroundStyle(theme.muted))
+                    TextField("", text: $reply, prompt: Text(L10n.Posts.addCommentPlaceholder).foregroundStyle(theme.muted))
                         .font(.lexend(16))
                         .foregroundStyle(theme.ink)
                         .focused($focused)
@@ -1031,13 +1033,13 @@ struct PostComments: View {
                         .frame(height: 46)
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                        .accessibilityLabel("Add a comment")
+                        .accessibilityLabel(L10n.Posts.addComment)
                         .accessibilityIdentifier("comment-input-\(post.id)")
                         .onChange(of: reply) { _, value in
                             if value.count > 1000 { reply = String(value.prefix(1000)) }
                         }
                     Button(action: send) {
-                        Text("Post")
+                        Text(L10n.Posts.commentPost)
                             .font(.lexend(14.4, .medium))
                             .foregroundStyle(canPost ? theme.inverse : theme.disabledInk)
                             .padding(.horizontal, 14)
@@ -1046,7 +1048,7 @@ struct PostComments: View {
                     }
                     .buttonStyle(.pressable)
                     .disabled(!canPost)
-                    .accessibilityLabel("Post comment")
+                    .accessibilityLabel(L10n.Posts.a11yPostComment)
                     .accessibilityIdentifier("comment-send-\(post.id)")
                 }
             }
@@ -1055,7 +1057,7 @@ struct PostComments: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.surface)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Comments")
+        .accessibilityLabel(L10n.Posts.a11yComments)
 
         .task(id: post.id) { await load() }
     }
@@ -1219,7 +1221,7 @@ struct CommentOptionsButton: View {
         .padding(.trailing, -10)
         .anchorPreference(key: PostMenuAnchorKey.self, value: .bounds) { open ? $0 : nil }
         .accessibilityLabel(CommentCopy.options(comment.author))
-        .accessibilityValue(open ? "Expanded" : "Collapsed")
+        .accessibilityValue(open ? L10n.Posts.a11yExpanded : L10n.Posts.a11yCollapsed)
         .accessibilityIdentifier("comment-options-\(comment.id)")
     }
 }

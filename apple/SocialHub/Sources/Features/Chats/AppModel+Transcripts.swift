@@ -71,7 +71,7 @@ extension AppModel {
             buffer.floatChannelData?[0].update(repeating: 0, count: 51_200)
             try? file.write(from: buffer)
         }
-        var item = ChatMedia(kind: .audio, width: 1, height: 1, duration: 3.2, filename: "Voice message.m4a", mime: "audio/mp4",
+        var item = ChatMedia(kind: .audio, width: 1, height: 1, duration: 3.2, filename: "Voice message.m4a", mime: "audio/mp4", // i18n-ignore: UI-test fixture file name
                              stored: ["full": name])
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-SHTestVoiceSummary") {

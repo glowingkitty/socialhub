@@ -1,0 +1,13 @@
+{
+  "repost": "Repost",
+  "quote": "Quote",
+  "closeRepost": "Close repost",
+  "closeQuote": "Close quote",
+  "sendFailed": "Couldn’t send to {names}. Try again.",
+  "sentTo": "Sent to {names}.",
+  "recent": "Recent contacts and groups",
+  "groupLabel": "{title}, group",
+  "sending": "Sending…",
+  "eventTitle": "Share event",
+  "spaceTitle": "Share space"
+}

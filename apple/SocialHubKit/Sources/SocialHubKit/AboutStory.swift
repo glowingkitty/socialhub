@@ -119,46 +119,52 @@ public enum AboutStory {
 
     /// The curated prompts (web `story-prompts.json`, same order; never rename an id).
     public static let prompts: [StoryPrompt] = [
-        ("happiest_when", "I’m happiest when…"),
-        ("ask_me_about", "Ask me about…"),
-        ("project_i_care_about", "A project I care about…"),
-        ("find_me_at", "You’ll find me at…"),
-        ("learning_lately", "Lately I’ve been learning…"),
-        ("ideal_sunday", "My ideal Sunday…"),
-        ("lets_meet_for", "Let’s meet for…"),
-        ("i_could_teach_you", "I could teach you…"),
-        ("teach_me", "I’d love someone to teach me…"),
-        ("favourite_spot", "My favourite spot in town…"),
-        ("good_conversation", "A good conversation for me is…"),
-        ("friends_would_say", "My friends would say I’m…"),
-        ("looking_for_people", "I’m looking for people who…"),
-        ("small_joy", "A small thing that makes my day…"),
-        ("last_great_event", "The last great event I went to…"),
-        ("always_up_for", "I’m always up for…"),
-        ("want_to_try", "Something I’ve never tried but want to…"),
-        ("cook_for_you", "What I’d cook for you…"),
-        ("keep_recommending", "A book, film or album I keep recommending…"),
-        ("where_i_grew_up", "Where I grew up…"),
-        ("unexpected_skill", "A skill people don’t expect from me…"),
-        ("cause_i_give_time", "A cause I give my time to…"),
-        ("best_time_of_day", "My best time of day…"),
-        ("trip_id_love", "A trip I’d love to take…"),
-        ("ask_me_for_help", "You can ask me for help with…"),
-        ("first_meetup", "For a first meet-up I suggest…"),
-        ("get_along_if", "I know we’ll get along if…"),
-        ("proud_of", "Something I’m proud of…"),
-        ("changed_my_mind", "I recently changed my mind about…"),
-        ("my_neighbourhood", "In my neighbourhood I love…"),
-        ("current_obsession", "My current obsession…"),
-        ("in_a_group", "In a group I’m usually the one who…"),
-        ("starting_soon", "Something I’m starting soon…"),
-        ("perfect_evening", "My perfect evening…"),
-        ("say_hi_and", "If you see me around, say hi and…"),
-        ("made_with_hands", "Something I made with my own hands…"),
+        ("happiest_when", "I’m happiest when…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("ask_me_about", "Ask me about…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("project_i_care_about", "A project I care about…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("find_me_at", "You’ll find me at…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("learning_lately", "Lately I’ve been learning…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("ideal_sunday", "My ideal Sunday…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("lets_meet_for", "Let’s meet for…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("i_could_teach_you", "I could teach you…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("teach_me", "I’d love someone to teach me…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("favourite_spot", "My favourite spot in town…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("good_conversation", "A good conversation for me is…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("friends_would_say", "My friends would say I’m…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("looking_for_people", "I’m looking for people who…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("small_joy", "A small thing that makes my day…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("last_great_event", "The last great event I went to…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("always_up_for", "I’m always up for…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("want_to_try", "Something I’ve never tried but want to…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("cook_for_you", "What I’d cook for you…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("keep_recommending", "A book, film or album I keep recommending…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("where_i_grew_up", "Where I grew up…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("unexpected_skill", "A skill people don’t expect from me…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("cause_i_give_time", "A cause I give my time to…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("best_time_of_day", "My best time of day…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("trip_id_love", "A trip I’d love to take…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("ask_me_for_help", "You can ask me for help with…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("first_meetup", "For a first meet-up I suggest…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("get_along_if", "I know we’ll get along if…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("proud_of", "Something I’m proud of…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("changed_my_mind", "I recently changed my mind about…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("my_neighbourhood", "In my neighbourhood I love…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("current_obsession", "My current obsession…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("in_a_group", "In a group I’m usually the one who…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("starting_soon", "Something I’m starting soon…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("perfect_evening", "My perfect evening…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("say_hi_and", "If you see me around, say hi and…"), // i18n-ignore: English source (story.prompt<Id>)
+        ("made_with_hands", "Something I made with my own hands…"), // i18n-ignore: English source (story.prompt<Id>)
     ].map { StoryPrompt(id: $0.0, text: $0.1) }
 
+    /// The message key of a prompt (`story.prompt<Id>`, web `promptMessageKey`).
+    public static func promptMessageKey(_ id: String) -> String {
+        "story.prompt" + id.split(separator: "_").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
+    }
+
+    /// A prompt in the UI language; the English above is the source and the fallback.
     public static func promptText(_ id: String) -> String? {
-        prompts.first { $0.id == id }?.text
+        prompts.first { $0.id == id }.map { L10n.string(promptMessageKey($0.id), $0.text) }
     }
 
     /// A new item id: 12 characters of `[a-z0-9]`.
@@ -169,39 +175,42 @@ public enum AboutStory {
 
     // MARK: Wording (web OwnStory.tsx)
 
-    public static let heading = "My story"
-    public static let hint = "A few cards about you: answer a prompt, link a project or show some of your photos. Drag to put them in order."
-    public static let addPrompt = "+ Prompt"
-    public static let addProject = "+ Project"
-    public static let addPhotos = "+ Photos"
-    public static let pickPrompt = "Pick a starting phrase"
-    public static let whoCanSee = "Who can see this"
-    public static let projectLabel = "A project I’m part of"
-    public static func full() -> String { "Your story has \(maxItems) items, the most it can hold." }
+    public static var heading: String { L10n.Story.storyHeading }
+    public static var hint: String { L10n.Story.storyHint }
+    public static var addPrompt: String { L10n.Story.addPrompt }
+    public static var addProject: String { L10n.Story.addProject }
+    public static var addPhotos: String { L10n.Story.addPhotos }
+    public static var pickPrompt: String { L10n.Story.pickPrompt }
+    public static var whoCanSee: String { L10n.Story.whoCanSee }
+    public static var projectLabel: String { L10n.Story.projectLabel }
+    public static func full() -> String { L10n.Story.storyFull(count: maxItems) }
     public static func visibilityHint(_ visibility: StoryVisibility, prompt: Bool) -> String {
         switch visibility {
-        case .met: "End-to-end encrypted. Only people you’ve met can see it."
-        case .everyone: prompt ? "On your public profile. Checked against the community guidelines before it’s saved."
-                               : "On your public profile. Only public projects and posts can be shown to everyone."
+        case .met: L10n.Story.visibilityMet
+        case .everyone: prompt ? L10n.Story.visibilityPublicPrompt : L10n.Story.visibilityPublicOther
         }
     }
     public static func formHeading(_ kind: String, editing: Bool) -> String {
-        if editing { return "Edit" }
-        return kind == "prompt" ? "Add a prompt" : kind == "project" ? "Link a project" : "Add photos"
+        if editing { return L10n.Common.edit }
+        return kind == "prompt" ? L10n.Story.formAddPrompt : kind == "project" ? L10n.Story.formLinkProject : L10n.Story.formAddPhotos
     }
-    public static let noProjects = "You aren’t part of any project yet. Create one in the Projects tab."
-    public static let noPhotos = "Post a photo first, then pick it here."
-    public static let projectGone = "This project isn’t available any more."
-    public static let photosGone = "These photos aren’t available any more."
-    public static func photosPicked(_ count: Int) -> String { "Pick up to \(photosMax) of your photo posts (\(count)/\(photosMax))" }
+    public static var noProjects: String { L10n.Story.noProjects }
+    public static var noPhotos: String { L10n.Story.noPhotos }
+    public static var projectGone: String { L10n.Story.projectGone }
+    public static var photosGone: String { L10n.Story.photosGone }
+    public static func photosPicked(_ count: Int) -> String { L10n.Story.photosPick(max: photosMax, count: count) }
 
     /// The accessibility title of an item (web OwnStory `itemTitle`): "Move up <title>", …
     public static func title(_ item: StoryItem, projectTitle: String?) -> String {
         switch item.content {
         case let .prompt(prompt, _): promptText(prompt) ?? ""
-        case .project: "Project \(projectTitle ?? "")".trimmingCharacters(in: .whitespaces)
-        case let .photos(posts): "\(posts.count) \(posts.count == 1 ? "photo" : "photos")"
+        case .project: projectItemTitle(projectTitle?.trimmingCharacters(in: .whitespaces) ?? "")
+        case let .photos(posts): L10n.Story.itemPhotos(count: posts.count)
         }
+    }
+
+    static func projectItemTitle(_ title: String) -> String {
+        title.isEmpty ? L10n.Story.itemProjectUntitled : L10n.Story.itemProject(title: title)
     }
 
     // MARK: Order

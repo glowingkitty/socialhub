@@ -15,6 +15,7 @@ import type { Conversation } from "#lib/types";
 import { chatAvatar, isGroup, messagePreview } from "#lib/group-chats";
 import { chatMetAt } from "#lib/chat-met";
 import { useListVoiceTranscript } from "#lib/voice-transcripts";
+import { t } from "#lib/i18n";
 interface Props {
   conversation: Conversation;
   selected?: boolean;
@@ -41,7 +42,16 @@ export default function ChatListItem(props: Props) {
       <button
         data-pinch-open
         onClick={onOpen}
-        aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${met ? `, met at ${met}` : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}${inCall ? ", call in progress" : ""}`}
+        aria-label={[
+          t("chats.a11yOpenConversation", { name: conversation.title }),
+          isGroup(conversation) ? t("chats.a11yRowGroup") : "",
+          met ? t("chats.a11yRowMet", { place: met }) : "",
+          conversation.unread ? t("chats.a11yRowUnread", { count: conversation.unread }) : "",
+          unanswered ? t("chats.a11yRowWaiting") : "",
+          pinned ? t("chats.a11yRowPinned") : "",
+          muted ? t("chats.a11yRowMuted") : "",
+          inCall ? t("chats.a11yRowCall") : "",
+        ].join("")}
         aria-current={selected ? "true" : undefined}
         aria-describedby={latest ? `chat-excerpt-${conversation.id}` : undefined}
         className={[
@@ -70,7 +80,7 @@ export default function ChatListItem(props: Props) {
           >
             <span className="name" data-component="ChatListItem">
               <strong data-component="ChatListItem">{conversation.title}</strong>
-              {met ? <span className="met" title={`Met at ${met}`} data-component="ChatListItem">· {met}</span> : null}
+              {met ? <span className="met" title={t("chats.metAtTitle", { place: met })} data-component="ChatListItem">· {met}</span> : null}
             </span>
             {pinned ? (
               <svg className="row-flag pinned" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor" data-component="ChatListItem">
@@ -93,7 +103,7 @@ export default function ChatListItem(props: Props) {
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6.6 3.5h2.6l1.4 4.1-2 1.5a11.5 11.5 0 0 0 6.3 6.3l1.5-2 4.1 1.4v2.6a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" /></svg>
               </span>
             ) : null}
-            <time data-component="ChatListItem">{latest?.time ?? (conversation.previewPending ? "" : "New")}</time>
+            <time data-component="ChatListItem">{latest?.time ?? (conversation.previewPending ? "" : t("chats.newBadge"))}</time>
           </span>
           <span
             id={`chat-excerpt-${conversation.id}`}
@@ -101,8 +111,8 @@ export default function ChatListItem(props: Props) {
             data-component="ChatListItem"
           >
             {latest ? messagePreview(latest, fallbackTranscript)
-              : conversation.previewPending ? <span className="excerpt-pending" role="img" aria-label="Loading the last message" data-component="ChatListItem" />
-              : isGroup(conversation) ? "New group. Say hello!" : "Start a conversation. Say hello!"}
+              : conversation.previewPending ? <span className="excerpt-pending" role="img" aria-label={t("chats.a11yLoadingLast")} data-component="ChatListItem" />
+              : isGroup(conversation) ? t("chats.newGroupHello") : t("chats.startHello")}
           </span>
         </span>
         {conversation.unread ? (

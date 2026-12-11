@@ -65,10 +65,10 @@
 }
 /* Reveal order from the edge: slot 0 is uncovered first. */
 .swipe-actions.start .swipe-action[data-component="ChatSwipeRow"] {
-  left: calc(var(--slot) * var(--width));
+  inset-inline-start: calc(var(--slot) * var(--width));
 }
 .swipe-actions.end .swipe-action[data-component="ChatSwipeRow"] {
-  right: calc(var(--slot) * var(--width));
+  inset-inline-end: calc(var(--slot) * var(--width));
 }
 .swipe-action.unread { background: var(--unread); }
 .swipe-action.pin { background: var(--pin); }
@@ -91,7 +91,7 @@
 .row-more[data-component="ChatSwipeRow"] {
   position: absolute;
   top: 50%;
-  right: 8px;
+  inset-inline-end: 8px;
   translate: 0 -50%;
   width: 40px;
   height: 40px;

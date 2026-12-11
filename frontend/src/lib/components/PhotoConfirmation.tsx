@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "#lib/i18n";
 import type { PhotoConfirmation as Confirmation } from "#lib/backend/types";
 import "./PhotoConfirmation.css";
 
@@ -32,24 +33,24 @@ export default function PhotoConfirmation({ confirmation, own, onAnswer, onUpdat
     }
   }
 
-  return <section className="photo-confirmation" aria-label="Profile photo confirmation">
+  return <section className="photo-confirmation" aria-label={t("profile.photoConfirmationLabel")}>
     {hasQuestion ? <>
-      <p>Does this photo look like them?</p>
+      <p>{t("profile.photoConfirmationQuestion")}</p>
       <div className="photo-confirmation-actions">
-        <button type="button" className="button outline" disabled={sending} onClick={() => void answer(true)}>Yes</button>
-        <button type="button" className="button outline" disabled={sending} onClick={() => void answer(false)}>No</button>
+        <button type="button" className="button outline" disabled={sending} onClick={() => void answer(true)}>{t("common.yes")}</button>
+        <button type="button" className="button outline" disabled={sending} onClick={() => void answer(false)}>{t("common.no")}</button>
       </div>
-      {failed ? <p role="status">We couldn’t save your answer. Try again.</p> : null}
+      {failed ? <p role="status">{t("profile.photoConfirmationFailed")}</p> : null}
     </> : null}
     {needsUpdate ? <>
-      <p>Photo not confirmed</p>
+      <p>{t("profile.photoNotConfirmed")}</p>
       {own ? <>
-        <p>Choose a recent photo that clearly looks like you.</p>
-        {onUpdate ? <button type="button" className="button outline" onClick={onUpdate}>Update photo</button> : null}
+        <p>{t("profile.photoChooseRecent")}</p>
+        {onUpdate ? <button type="button" className="button outline" onClick={onUpdate}>{t("profile.updatePhoto")}</button> : null}
       </> : null}
     </> : null}
     {own ? <p className="photo-confirmation-local">
-      {localCheck === "attested" ? "On-device check attested" : "On-device check unverified"}
+      {localCheck === "attested" ? t("profile.photoCheckAttested") : t("profile.photoCheckUnverified")}
     </p> : null}
   </section>;
 }

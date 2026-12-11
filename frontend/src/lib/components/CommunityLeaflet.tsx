@@ -10,6 +10,7 @@ import { PLACE_PIN_TIP, placePinSvg } from "#lib/map-pin-svg";
 import "#lib/map-pin.css";
 import { reducedMotion } from "#lib/motion";
 import { watchMapTheme } from "#lib/map-theme";
+import { t } from "#lib/i18n";
 import { applyMapMode, attachMapMode, type MapGestures } from "#lib/map-mode";
 import type { EventItem, GeoPoint, SpaceItem } from "#lib/types";
 
@@ -245,7 +246,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
     <div className={["community-leaflet", gestures, fullscreen ? "fullscreen" : ""].filter(Boolean).join(" ")} data-gestures={gestures}>
       <div ref={node} className="community-leaflet-map" />
       <p className="map-mode-hint community-leaflet-hint" data-shown={hint || undefined} aria-hidden="true">
-        Use two fingers to move the map
+        {t("places.twoFingers")}
       </p>
     </div>
   );

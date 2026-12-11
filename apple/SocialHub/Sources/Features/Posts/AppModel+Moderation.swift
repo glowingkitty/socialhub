@@ -278,9 +278,9 @@ extension AppModel {
                     timestamp = pinned ? Date() : nil
                 }
                 updatePost(id) { $0.profilePinnedAt = timestamp }
-                notify(timestamp == nil ? "Unpinned from your profile." : "Pinned to your profile.")
+                notify(timestamp == nil ? L10n.Posts.unpinnedProfile : L10n.Posts.pinnedProfile)
             } catch {
-                notify("Couldn’t update your profile pin. Try again.")
+                notify(L10n.Posts.pinRetry)
             }
         }
     }
@@ -300,7 +300,7 @@ extension AppModel {
         return "published"
     }
 
-    /// The post menu's "Mark as paid partnership" / "Remove paid partnership label".
+    /// The post menu's L10n.Posts.paidMark / L10n.Posts.paidRemove.
     func togglePaidPartnership(_ id: String) {
         let next = postById(id)?.paidPartnership != true
         Task { @MainActor in

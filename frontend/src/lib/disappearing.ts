@@ -7,36 +7,45 @@
  * chat fixture. Apple: `DisappearingTimer` in SocialHubKit (same options and wording).
  */
 import type { Conversation, GroupEvent, Message } from "./types";
+import { t } from "./i18n";
+import type { PlainKey } from "./chat-actions";
+import { formatTime } from "./i18n/format";
 
-export const DISAPPEARING_OPTIONS: readonly { seconds: number; label: string; short: string }[] = [
-  { seconds: 0, label: "Off", short: "Off" },
-  { seconds: 30, label: "30 seconds", short: "30 s" },
-  { seconds: 300, label: "5 minutes", short: "5 min" },
-  { seconds: 3600, label: "1 hour", short: "1 h" },
-  { seconds: 28800, label: "8 hours", short: "8 h" },
-  { seconds: 86400, label: "1 day", short: "1 day" },
-  { seconds: 604800, label: "1 week", short: "1 week" },
-  { seconds: 2419200, label: "4 weeks", short: "4 weeks" },
+/** Labels are message keys, translated when shown. */
+export const DISAPPEARING_OPTIONS: readonly { seconds: number; labelKey: PlainKey; shortKey: PlainKey }[] = [
+  { seconds: 0, labelKey: "common.off", shortKey: "common.off" },
+  { seconds: 30, labelKey: "chats.disappear30s", shortKey: "chats.disappear30sShort" },
+  { seconds: 300, labelKey: "chats.disappear5m", shortKey: "chats.disappear5mShort" },
+  { seconds: 3600, labelKey: "chats.disappear1h", shortKey: "chats.disappear1hShort" },
+  { seconds: 28800, labelKey: "chats.disappear8h", shortKey: "chats.disappear8hShort" },
+  { seconds: 86400, labelKey: "chats.disappear1d", shortKey: "chats.disappear1dShort" },
+  { seconds: 604800, labelKey: "chats.disappear1w", shortKey: "chats.disappear1wShort" },
+  { seconds: 2419200, labelKey: "chats.disappear4w", shortKey: "chats.disappear4wShort" },
 ];
 
 export const isDisappearingOption = (seconds: number) => DISAPPEARING_OPTIONS.some((option) => option.seconds === seconds);
 
 /** "Off", "30 seconds", "1 hour" … */
 export function disappearingLabel(seconds = 0): string {
-  return DISAPPEARING_OPTIONS.find((option) => option.seconds === seconds)?.label ?? `${seconds} seconds`;
+  const option = DISAPPEARING_OPTIONS.find((entry) => entry.seconds === seconds);
+  return option ? t(option.labelKey) : t("chats.disappearSeconds", { count: seconds });
 }
 
 /** The line at the top of the chat history. */
 export function disappearingTopLine(seconds = 0): string {
-  return seconds ? `Messages disappear ${disappearingLabel(seconds)} after they’re sent.` : "Disappearing messages are off.";
+  return seconds ? t("chats.disappearTopOn", { duration: disappearingLabel(seconds) }) : t("chats.disappearTopOff");
 }
 
-export const DISAPPEARING_NOTE = "New messages in this chat disappear for everyone this long after they’re sent. Messages sent before a change keep their timer.";
-export const DISAPPEARING_ADMINS_ONLY = "Only admins can change this.";
+export const disappearingNote = () => t("chats.disappearNote");
+export const disappearingAdminsOnly = () => t("chats.disappearAdminsOnly");
 
-/** The system line of a change: "Marco set disappearing messages to 1 hour". */
-export function disappearingSystemText(who: string, seconds = 0): string {
-  return seconds ? `${who} set disappearing messages to ${disappearingLabel(seconds)}` : `${who} turned off disappearing messages`;
+/** The system line of a change: "Marco set disappearing messages to 1 hour" (`name` null: you). */
+export function disappearingSystemText(name: string | null, seconds = 0): string {
+  if (seconds) {
+    const duration = disappearingLabel(seconds);
+    return name === null ? t("chats.sysTimerSetYou", { duration }) : t("chats.sysTimerSet", { name, duration });
+  }
+  return name === null ? t("chats.sysTimerOffYou") : t("chats.sysTimerOff", { name });
 }
 
 /** Who may change it: both people in a one-to-one chat; admins in a group. */
@@ -51,11 +60,10 @@ const timed = (message: Message) => !message.system;
 /** "Disappears in 59 min" (the timer glyph's label). */
 export function disappearsIn(expiresAt: string, now = Date.now()): string {
   const left = Math.max(0, new Date(expiresAt).getTime() - now) / 1000;
-  if (left < 60) return `Disappears in ${Math.max(1, Math.ceil(left))} s`;
-  if (left < 3600) return `Disappears in ${Math.ceil(left / 60)} min`;
-  if (left < 86400) return `Disappears in ${Math.ceil(left / 3600)} h`;
-  const days = Math.ceil(left / 86400);
-  return `Disappears in ${days} ${days === 1 ? "day" : "days"}`;
+  if (left < 60) return t("chats.disappearsInSeconds", { count: Math.max(1, Math.ceil(left)) });
+  if (left < 3600) return t("chats.disappearsInMinutes", { count: Math.ceil(left / 60) });
+  if (left < 86400) return t("chats.disappearsInHours", { count: Math.ceil(left / 3600) });
+  return t("chats.disappearsInDays", { count: Math.ceil(left / 86400) });
 }
 
 /**
@@ -68,7 +76,7 @@ export function setDemoDisappearing(chat: Conversation, seconds: number, now = n
   const event: GroupEvent = { type: "timer", seconds };
   chat.messages = [...chat.messages, {
     id: crypto.randomUUID(), authorId: "me", text: "", system: event, sequence: now.getTime(),
-    sentAt: now.toISOString(), time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    sentAt: now.toISOString(), time: formatTime(now, { hour: "2-digit", minute: "2-digit" }),
   }];
 }
 

@@ -47,10 +47,10 @@ struct ProfileScreenshotImportView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top) {
-                    Text(result != nil ? "Import complete" : reading != nil ? "Review profile" : "Import a profile screenshot")
+                    Text(result != nil ? L10n.AddContact.importComplete : reading != nil ? L10n.AddContact.screenshotReview : L10n.AddContact.screenshotImport)
                         .font(.lexend(28, .bold)).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    action(result != nil ? "Done" : onboarding ? "Skip for now" : "Close", perform: onClose)
+                    action(result != nil ? L10n.Common.done : onboarding ? L10n.Interests.skipForNow : L10n.Common.close, perform: onClose)
                         .disabled(saving)
                 }
                 if let result {
@@ -58,10 +58,10 @@ struct ProfileScreenshotImportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 16))
                 } else {
-                    Text("Choose a screenshot of a profile page. Text and photos are processed on this device.")
+                    Text(L10n.AddContact.screenshotIntro)
                         .foregroundStyle(theme.muted)
                     HStack {
-                        Text("Profile app").font(.lexend(14))
+                        Text(L10n.AddContact.screenshotApp).font(.lexend(14))
                         ForEach(ScreenshotProfilePlatform.allCases) { option in
                             action(option.rawValue, primary: platform == option) {
                                 platform = option
@@ -70,16 +70,16 @@ struct ProfileScreenshotImportView: View {
                             .accessibilityAddTraits(platform == option ? .isSelected : [])
                         }
                     }
-                    action(reading == nil ? "Choose screenshot" : "Choose another screenshot", primary: true) { choosing = true }
+                    action(reading == nil ? L10n.AddContact.screenshotChoose : L10n.AddContact.screenshotChooseAnother, primary: true) { choosing = true }
                         .disabled(saving || working != nil)
                     if working != nil {
-                        ProgressView().accessibilityLabel("Reading text on this device")
-                        Text("Reading text on this device…")
+                        ProgressView().accessibilityLabel(L10n.AddContact.screenshotReadingA11y)
+                        Text(L10n.AddContact.screenshotReading)
                     }
                     if let reading { review(reading) }
                 }
                 if !error.isEmpty { Text(error).font(.lexend(14, .bold)) }
-                action("Change source", perform: onBack).disabled(saving)
+                action(L10n.AddContact.changeSource, perform: onBack).disabled(saving)
             }
             .font(.lexend(16))
             .foregroundStyle(theme.ink)
@@ -96,32 +96,32 @@ struct ProfileScreenshotImportView: View {
 
     private func review(_ reading: ScreenshotReading) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            field("Name", value: $name)
-            field("Username", value: $handle)
+            field(L10n.Profile.nameLabel, value: $name)
+            field(L10n.AddContact.screenshotUsername, value: $handle)
             if !reading.lines.isEmpty {
-                action("Recognized text") { showText.toggle() }
+                action(L10n.AddContact.screenshotRecognizedText) { showText.toggle() }
                     .accessibilityAddTraits(showText ? .isSelected : [])
                 if showText {
                     Text(reading.lines.joined(separator: "\n")).foregroundStyle(theme.muted)
                 }
             } else {
-                Text("Text could not be read. You can enter it above.").foregroundStyle(theme.muted)
+                Text(L10n.AddContact.screenshotUnreadableDevice).foregroundStyle(theme.muted)
             }
             if !matches.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Suggested matches").font(.lexend(15, .bold))
-                    if exact.isEmpty { match("Add as a new contact", id: nil) }
+                    Text(L10n.AddContact.screenshotMatches).font(.lexend(15, .bold))
+                    if exact.isEmpty { match(L10n.AddContact.screenshotNewContact, id: nil) }
                     ForEach(matches) { contact in match(contact.name, id: contact.id) }
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
             }
-            action("Profile photo") { showCrop.toggle() }
+            action(L10n.AddContact.screenshotPhoto) { showCrop.toggle() }
                 .accessibilityAddTraits(showCrop ? .isSelected : [])
             if showCrop {
                 if owner?.photoId != nil {
-                    Text("The existing photo will be kept.").foregroundStyle(theme.muted)
+                    Text(L10n.AddContact.screenshotKeepExisting).foregroundStyle(theme.muted)
                 } else {
                     cropEditor(reading)
                 }
@@ -130,7 +130,7 @@ struct ProfileScreenshotImportView: View {
                 Text(ContactBook.initials(name.isEmpty ? handle : name)).font(.lexend(13, .semibold))
                     .frame(width: 42, height: 42).background(theme.accent.opacity(0.18), in: Circle())
                     .accessibilityHidden(true)
-                action(owner == nil ? "Add contact" : "Update contact", primary: true) {
+                action(owner == nil ? L10n.Shell.sectionAddContact : L10n.AddContact.screenshotUpdateContact, primary: true) {
                     guard let account else { return }
                     save(account, reading: reading)
                 }
@@ -171,7 +171,7 @@ struct ProfileScreenshotImportView: View {
         let displayWidth = min(300, 360 * width / height)
         let scale = displayWidth / width
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Click or tap to center the crop on the profile photo.").font(.lexend(14))
+            Text(L10n.AddContact.screenshotCropHint).font(.lexend(14))
             if let image = PlatformImage.image(reading.preview) {
                 image.resizable().scaledToFit().frame(width: displayWidth)
                     .overlay(alignment: .topLeading) {
@@ -185,22 +185,22 @@ struct ProfileScreenshotImportView: View {
                     .gesture(SpatialTapGesture().onEnded {
                         adjust(.init(x: $0.location.x / scale, y: $0.location.y / scale, size: side), in: reading)
                     })
-                    .accessibilityLabel("Selected screenshot")
+                    .accessibilityLabel(L10n.AddContact.screenshotSelected)
             }
             if let crop {
-                cropSlider("Horizontal position", value: crop.x, range: 0...width) {
+                cropSlider(L10n.AddContact.screenshotHorizontal, value: crop.x, range: 0...width) {
                     adjust(.init(x: $0, y: crop.y, size: side), in: reading)
                 }
-                cropSlider("Vertical position", value: crop.y, range: 0...height) {
+                cropSlider(L10n.AddContact.screenshotVertical, value: crop.y, range: 0...height) {
                     adjust(.init(x: crop.x, y: $0, size: side), in: reading)
                 }
-                cropSlider("Crop size", value: side, range: min(24, min(width, height))...min(width, height)) {
+                cropSlider(L10n.AddContact.screenshotCropSize, value: side, range: min(24, min(width, height))...min(width, height)) {
                     adjust(.init(x: crop.x, y: crop.y, size: $0), in: reading)
                 }
-                action(keepPhoto ? "✓ Keep the cropped photo" : "Keep the cropped photo") { keepPhoto.toggle() }
+                action(keepPhoto ? "✓ \(L10n.AddContact.screenshotKeepCrop)" : L10n.AddContact.screenshotKeepCrop) { keepPhoto.toggle() }
                     .accessibilityAddTraits(keepPhoto ? .isSelected : [])
             } else {
-                action("Select photo crop") {
+                action(L10n.AddContact.screenshotSelectCrop) {
                     adjust(.init(x: width / 2, y: height / 4, size: side), in: reading)
                 }
             }
@@ -251,7 +251,7 @@ struct ProfileScreenshotImportView: View {
                 keepPhoto = read.crop != nil
             } catch is CancellationError {
             } catch {
-                self.error = (error as? ContactImportError)?.text ?? "Could not read the selected screenshot."
+                self.error = (error as? ContactImportError)?.text ?? L10n.AddContact.screenshotReadFailedDevice
             }
         }
     }
@@ -278,9 +278,9 @@ struct ProfileScreenshotImportView: View {
                 _ = try await model.saveImportedContact(draft, existing: owner, photo: photo)
                 self.reading = nil
                 crop = nil
-                result = owner == nil ? "Contact added." : "Contact updated."
+                result = owner == nil ? L10n.AddContact.screenshotAdded : L10n.AddContact.screenshotUpdated
             } catch {
-                self.error = "Could not save this contact. Try again."
+                self.error = L10n.AddContact.screenshotSaveFailed
             }
         }
     }

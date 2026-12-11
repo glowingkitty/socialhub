@@ -13,19 +13,19 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
 
     public var label: String {
         switch self {
-        case .account: "Account and profile"
-        case .privacy: "Privacy and security"
-        case .security: "Security"
-        case .notifications: "Notifications and reminders"
-        case .connected: "Connected accounts"
-        case .appearance: "Appearance"
-        case .data: "Data: export and import"
-        case .storage: "Storage & data"
-        case .backups: "Backups"
-        case .legal: "Legal"
+        case .account: L10n.Settings.groupAccount
+        case .privacy: L10n.Settings.groupPrivacy
+        case .security: L10n.Settings.groupSecurity
+        case .notifications: L10n.Settings.groupNotifications
+        case .connected: L10n.Settings.groupConnected
+        case .appearance: L10n.Settings.groupAppearance
+        case .data: L10n.Settings.groupData
+        case .storage: L10n.Settings.groupStorage
+        case .backups: L10n.Settings.backups
+        case .legal: L10n.Settings.groupLegal
         case .removal: RemovalRequestCopy.settingsLabel
-        case .about: "About"
-        case .delete: "Delete account"
+        case .about: L10n.Settings.groupAbout
+        case .delete: L10n.Privacy.deleteAccount
         }
     }
 
@@ -59,8 +59,8 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         case "menu-log-in", "menu-edit-profile", "menu-sign-out": .account
         case "menu-verify", "menu-add-passkey", "sensitive-content-note": .privacy
         case "removal-request-send": .removal
-        case "menu-export-data", "menu-add-contact", "Add a contact", "Import contacts", "Contact data recovery": .data
-        case "Reset demo data", "Search this section": .about
+        case "menu-export-data", "menu-add-contact", "Add a contact", "Import contacts", "Contact data recovery": .data // i18n-ignore: ids and titles to look up
+        case "Reset demo data", "Search this section": .about // i18n-ignore: ids and titles to look up
         case "menu-delete-account": nil
         default:
             if item.hasPrefix("menu-legal-") { .legal }

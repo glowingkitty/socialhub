@@ -39,13 +39,13 @@ public struct PlaceCandidate: Equatable, Sendable {
 
 public enum PostPlaces {
     /// The label older posts stored for an exact spot before spots were named.
-    public static let genericSpot = "Exact spot"
+    public static let genericSpot = "Exact spot" // i18n-ignore: stored location sentinel
     /// A named place this close to the spot is taken as where the post was written.
     public static let venueRadius: Double = 60
     /// The last fallback when neither a lookup nor a known city names the spot.
-    public static let pinnedSpot = "Pinned spot"
+    public static var pinnedSpot: String { L10n.Composer.pinnedSpot }
     /// The composer's status while the spot is named (web PostComposer).
-    public static let naming = "Naming the place…"
+    public static var naming: String { L10n.Composer.namingPlace }
     /// Known cities within this distance name a spot offline.
     public static let nearbyCityRadius: Double = 40_000
 
@@ -106,7 +106,7 @@ public enum PostPlaces {
 
     /// What a post's location says: a named place, never the generic "Exact spot" (web `placeText`).
     public static func placeText(_ location: PostLocation, cities: [String: GeoPoint] = knownCities) -> String {
-        if location.precision == "country" { return "\(location.label) (country)" }
+        if location.precision == "country" { return L10n.Composer.countryPlace(country: location.label) }
         if location.precision == "exact" && location.label == genericSpot {
             let point = GeoPoint(latitude: location.latitude, longitude: location.longitude)
             return nearestKnownCity(point, in: cities).map { "Near \($0)" } ?? pinnedSpot
@@ -116,7 +116,7 @@ public enum PostPlaces {
 
     /// "Show xHain Hack & Makespace on the map" (web PostCard `.post-location-button`).
     public static func showOnMapLabel(_ location: PostLocation) -> String {
-        "Show \(placeText(location)) on the map"
+        L10n.Posts.showOnMap(place: placeText(location))
     }
 
     /// Web `\b\w` upper-casing: the first letter of every word.

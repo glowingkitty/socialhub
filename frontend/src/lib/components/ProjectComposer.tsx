@@ -10,6 +10,9 @@ import { MAX_POST_IMAGES } from "#lib/demo-post-media";
 import TagEditor, { useTags } from "./TagEditor";
 import ItemMediaField from "./ItemMediaField";
 import "./ItemComposer.css";
+import { t, useLanguage } from "#lib/i18n";
+
+const URL_PLACEHOLDER = "https://"; // i18n-ignore: URL scheme
 
 interface Props {
   project?: Project;
@@ -23,6 +26,7 @@ interface Props {
  * posts), optional links and who sees it (everyone, people you've met, close friends).
  */
 export default function ProjectComposer({ project, onClose, onSaved, preview }: Props) {
+  useLanguage();
   const id = useId();
   const [step, setStep] = useState(0);
   const body = project?.body;
@@ -47,7 +51,7 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
     setError("");
     const [day, time] = start.split("T");
     const startsAt = start ? toRfc3339(day, time) : "";
-    if (start && !startsAt) return setError("Enter a valid date and time.");
+    if (start && !startsAt) return setError(t("events.projectDateInvalid"));
     if (!editing && step === 0) { setStep(1); return; }
     const kept = links.filter((l) => l.url.trim());
     if (kept.some((l) => !validHttps(l.url))) return setError(itemError("invalid_link"));
@@ -64,10 +68,10 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
     try {
       const result = await backend().projects!.save({ body: draft, audience, media, id: project?.id }, setProgress);
       if (result.status === "blocked") {
-        setError(`This project wasn’t published: ${result.reason ?? "it breaks the community guidelines."}`);
+        setError(result.reason ? t("events.projectBlockedReason", { reason: result.reason }) : t("events.projectBlocked"));
         return;
       }
-      notify(result.status === "held" ? "Your project is waiting for a person to review it." : editing ? "Project updated." : "Project created.");
+      notify(result.status === "held" ? t("events.projectHeld") : editing ? t("events.projectUpdated") : t("events.projectCreated"));
       onSaved?.(result.id);
       onClose();
     } catch (failure) {
@@ -79,60 +83,60 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
   }
 
   return (
-    <Modal className={editing ? "item-composer" : "item-composer item-compose-sheet"} aria-label={editing ? "Edit project" : "Create project"} onClose={onClose} data-component="ProjectComposer">
-      <form onSubmit={submit} aria-label={editing ? "Edit project" : "Create project"} noValidate>
+    <Modal className={editing ? "item-composer" : "item-composer item-compose-sheet"} aria-label={editing ? t("events.editProject") : t("events.createProject")} onClose={onClose} data-component="ProjectComposer">
+      <form onSubmit={submit} aria-label={editing ? t("events.editProject") : t("events.createProject")} noValidate>
         <header className="item-composer-header">
-          <h2>{editing ? "Edit project" : "Share what you’re making"}</h2>
-          <button type="button" className="item-composer-close" aria-label="Close" onClick={onClose}>×</button>
+          <h2>{editing ? t("events.editProject") : t("events.projectComposerHeading")}</h2>
+          <button type="button" className="item-composer-close" aria-label={t("common.close")} onClick={onClose}>×</button>
         </header>
-        {!editing && <progress className="item-compose-progress" aria-label="Creation progress" max={3} value={step + 1} />}
+        {!editing && <progress className="item-compose-progress" aria-label={t("events.creationProgress")} max={3} value={step + 1} />}
         <div className="item-compose-step" hidden={!editing && step !== 0}>
-          <label>Project name
+          <label>{t("events.projectName")}
             <input required maxLength={200} value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
           </label>
-          <label>Description
+          <label>{t("events.fieldDescription")}
             <textarea maxLength={4000} rows={4} value={text} onChange={(e) => setText(e.currentTarget.value)} />
           </label>
-          <label>Date and time (optional)<input type="datetime-local" value={start} onChange={(event) => setStart(event.currentTarget.value)} /></label>
-          <label>Place (optional)<input maxLength={300} value={place} onChange={(event) => setPlace(event.currentTarget.value)} /></label>
+          <label>{t("events.projectDateOptional")}<input type="datetime-local" value={start} onChange={(event) => setStart(event.currentTarget.value)} /></label>
+          <label>{t("events.projectPlaceOptional")}<input maxLength={300} value={place} onChange={(event) => setPlace(event.currentTarget.value)} /></label>
         </div>
         <div className="item-compose-step" hidden={!editing && step !== 1}>
-          <ItemMediaField max={Math.min(10, MAX_POST_IMAGES)} value={media} onChange={setMedia} itemId={project?.id} label="Add photos or videos" disabled={saving} preview={!!preview} onBusy={setBusy} />
+          <ItemMediaField max={Math.min(10, MAX_POST_IMAGES)} value={media} onChange={setMedia} itemId={project?.id} label={t("events.addPhotosVideos")} disabled={saving} preview={!!preview} onBusy={setBusy} />
           <fieldset className="item-links">
-            <legend>Links (optional)</legend>
+            <legend>{t("events.linksOptional")}</legend>
             {links.map((link, index) => (
               <div key={index} className="item-link-row">
-                <label>Link {index + 1}<input type="url" inputMode="url" placeholder="https://" value={link.url}
+                <label>{t("events.linkNumber", { number: index + 1 })}<input type="url" inputMode="url" placeholder={URL_PLACEHOLDER} value={link.url}
                   onChange={(e) => setLinks(links.map((l, i) => (i === index ? { ...l, url: e.currentTarget.value } : l)))} /></label>
-                <label>Label<input maxLength={80} value={link.label}
+                <label>{t("events.linkLabel")}<input maxLength={80} value={link.label}
                   onChange={(e) => setLinks(links.map((l, i) => (i === index ? { ...l, label: e.currentTarget.value } : l)))} /></label>
-                <button type="button" className="button" aria-label={`Remove link ${index + 1}`} onClick={() => setLinks(links.filter((_, i) => i !== index))}>×</button>
+                <button type="button" className="button" aria-label={t("events.removeLink", { number: index + 1 })} onClick={() => setLinks(links.filter((_, i) => i !== index))}>×</button>
               </div>
             ))}
-            {links.length < 5 ? <button type="button" className="button outline" onClick={() => setLinks([...links, { url: "", label: "" }])}>Add a link</button> : null}
+            {links.length < 5 ? <button type="button" className="button outline" onClick={() => setLinks([...links, { url: "", label: "" }])}>{t("events.addLink")}</button> : null}
           </fieldset>
           <TagEditor {...tags} />
         </div>
         <div className="item-compose-step" hidden={!editing && step !== 2}>
           <fieldset className="item-audience">
-            <legend>Who can see it</legend>
+            <legend>{t("events.whoCanSee")}</legend>
             {PROJECT_AUDIENCES.map(([value, label, hint]) => (
               <label key={value} className="item-audience-option">
                 <input type="radio" name={`${id}-audience`} value={value} checked={audience === value} disabled={editing && audience !== value}
                   onChange={() => setAudience(value)} />
-                <span><strong>{isAudienceKind(value) ? <AudienceIcon kind={value} size={16} /> : null} {label}</strong><small>{hint}</small></span>
+                <span><strong>{isAudienceKind(value) ? <AudienceIcon kind={value} size={16} /> : null} {t(label)}</strong><small>{t(hint)}</small></span>
               </label>
             ))}
           </fieldset>
         </div>
-        {progress ? <p className="item-status" role="status">{progress.stage === "checking" ? "Checking against the community guidelines…" : progress.stage === "uploading" ? "Uploading…" : "Saving your project…"}</p> : null}
+        {progress ? <p className="item-status" role="status">{progress.stage === "checking" ? t("events.progressChecking") : progress.stage === "uploading" ? t("events.progressUploading") : t("events.progressSavingProject")}</p> : null}
         {error ? <p className="item-field-error" role="alert">{error}</p> : null}
         <footer className="item-composer-actions">
           <button type="button" className="button" onClick={!editing && step > 0 ? () => { setError(""); setStep(step - 1); } : onClose} disabled={saving}>
-            {!editing && step > 0 ? "Back" : "Cancel"}
+            {!editing && step > 0 ? t("common.back") : t("common.cancel")}
           </button>
           <button type="submit" className="button primary" disabled={saving || busy || !title.trim()}>
-            {!editing && step < 2 ? "Continue" : saving ? "Saving…" : editing ? "Save changes" : "Create project"}
+            {!editing && step < 2 ? t("common.continue") : saving ? t("events.saving") : editing ? t("events.saveChanges") : t("events.createProject")}
           </button>
         </footer>
       </form>

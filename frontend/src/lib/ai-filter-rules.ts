@@ -1,6 +1,7 @@
 /** The "Hide AI-generated media" rules, without any app state (lib/ai-filter.ts). */
 import { postHasAi } from "./post-ai";
 import type { Post } from "./types";
+import { t } from "./i18n";
 
 /** Posts with AI-labelled media (only labels the server attached; nothing is guessed). */
 export const hasAiMedia = (post: Post) => postHasAi(post);
@@ -13,5 +14,5 @@ export function withoutAiMedia<T extends Post>(posts: T[], hide: boolean): { kep
 }
 
 export function hiddenAiText(count: number) {
-  return `${count} ${count === 1 ? "post" : "posts"} with AI media hidden`;
+  return t("posts.aiHiddenCount", { count });
 }

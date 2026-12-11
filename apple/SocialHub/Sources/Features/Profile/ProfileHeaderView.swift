@@ -221,7 +221,7 @@ struct ProfileHeaderView<Actions: View>: View {
                     Button(action: onEditName) { nameText.padding(.horizontal, 4) }
                         .buttonStyle(.pressableFlat)
                         .accessibilityLabel(name)
-                        .accessibilityHint("Edit your name")
+                        .accessibilityHint(L10n.Profile.editYourName)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("profile-name")
                 } else {
@@ -258,7 +258,7 @@ struct ProfileHeaderView<Actions: View>: View {
                     .accessibilityIdentifier("profile-handle")
             }
             if !lives.isEmpty {
-                Text("Lives in \(lives)")
+                Text(L10n.Profile.livesIn(place: lives))
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .multilineTextAlignment(.center)
@@ -345,7 +345,7 @@ struct ProfileHeaderView<Actions: View>: View {
                     // A pinch-out opens it like a tap, zoomed (web `data-pinch-open`; iPhone/iPad
                     // pinch, Mac trackpad magnify).
                     .onPinchOpen(onEditBackground)
-                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.background.editLabel : "View profile background")
+                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.background.editLabel : L10n.Profile.viewProfileBackground)
                     .accessibilityIdentifier("profile-change-background")
                 }
                 if onEditBackground != nil && badges {
@@ -410,7 +410,7 @@ struct ProfileHeaderView<Actions: View>: View {
         }
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel((portraitLabel ?? name) + (dummy ? ", dummy profile" : ""))
+        .accessibilityLabel((portraitLabel ?? name) + (dummy ? L10n.Profile.a11yDummySuffix : ""))
         .overlay(alignment: .bottomTrailing) {
             // Own profile: the picture opens the Profile pictures sheet (web `.portrait-edit`).
             if let onEditPicture {
@@ -421,7 +421,7 @@ struct ProfileHeaderView<Actions: View>: View {
                     .buttonStyle(.pressable)
                     // A pinch-out opens it exactly like a tap (web `data-pinch-open`).
                     .onPinchOpen { onEditPicture(proxy.frame(in: .global)) }
-                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.picture.editLabel : "View profile picture")
+                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.picture.editLabel : L10n.Profile.viewProfilePicture)
                     .accessibilityIdentifier("profile-change-pictures")
                 }
             }
@@ -489,7 +489,7 @@ struct ProfileSideAction: View {
 struct ProfilePrimaryAction: View {
     @Environment(\.theme) private var theme
     @Environment(\.profileActionsCompact) private var compact
-    var title = "Message"
+    var title = L10n.Profile.message
     var identifier = "profile-message"
     var accessibility: String?
     let action: () -> Void
@@ -583,9 +583,9 @@ struct ProfileRelationTrigger: View {
         .buttonStyle(.pressable)
         .fixedSize()
         .anchorPreference(key: ProfileRelationAnchorKey.self, value: .bounds) { $0 }
-        .accessibilityLabel("Connection: \(relation.name)")
+        .accessibilityLabel(L10n.Profile.a11yConnectionState(status: relation.name))
         .audienceGlyphHook(AudienceKind(relation: relation))
-        .accessibilityHint(open ? "Closes the connection menu" : "Opens the connection menu")
+        .accessibilityHint(open ? L10n.Profile.closesConnectionMenu : L10n.Profile.opensConnectionMenu)
         .accessibilityIdentifier("profile-relation")
     }
 }
@@ -611,7 +611,7 @@ struct ProfileRelationMenu: View {
             }
             if canRemove {
                 Rectangle().fill(theme.line).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 6)
-                item("Remove connection", checked: false, identifier: "relation-remove", danger: true, action: remove)
+                item(L10n.Profile.removeConnection, checked: false, identifier: "relation-remove", danger: true, action: remove)
             }
         }
         .padding(6)
@@ -621,7 +621,7 @@ struct ProfileRelationMenu: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.ink.opacity(0.22), radius: 18, x: 0, y: 12)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Connection")
+        .accessibilityLabel(L10n.Profile.connectionMenu)
         .accessibilityIdentifier("relation-menu")
     }
 
@@ -788,7 +788,7 @@ struct ProfileConfirmDialog: View {
             Text(message).font(.lexend(14.4)).foregroundStyle(theme.muted)
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ProfileButton(title: "Cancel", kind: .outline, identifier: "confirm-cancel", action: onCancel)
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "confirm-cancel", action: onCancel)
                 ProfileButton(title: confirm, kind: danger ? .danger : .primary, identifier: "confirm-ok", action: onConfirm)
             }
         }

@@ -34,7 +34,7 @@ final class VozLiveTranscriber: @unchecked Sendable {
 
     enum LiveError: LocalizedError {
         case noModel
-        var errorDescription: String? { "The transcription model isn’t on this device yet." }
+        var errorDescription: String? { L10n.Voice.modelNotOnDevice }
     }
 
     let updates: AsyncStream<Update>

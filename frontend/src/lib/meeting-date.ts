@@ -1,3 +1,6 @@
+import { t } from "./i18n";
+import { formatDate, formatDateTime, locale } from "./i18n/format";
+
 const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 
 export type MeetingPrecision = "unset" | "year" | "month" | "exact";
@@ -14,7 +17,7 @@ function partialDate(value?: string): string | undefined {
   if (precision === "year") return value;
   if (precision === "month") {
     const date = meetingDate(value + "-01");
-    if (date) return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
+    if (date) return formatDate(date, { month: "long", year: "numeric" });
   }
   return undefined;
 }
@@ -31,17 +34,17 @@ function calendarDay(date: Date) {
 
 export function meetingSummary(place: { name: string; date?: string }, now = new Date()): string {
   const partial = partialDate(place.date);
-  if (partial) return `You met at ${place.name} · ${partial}`;
+  if (partial) return t("places.metAtWhen", { place: place.name, when: partial });
   const date = meetingDate(place.date);
-  if (!date) return `You met at ${place.name}`;
+  if (!date) return t("places.metAt", { place: place.name });
   const days = calendarDay(now) - calendarDay(date);
-  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const relative = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
   const when = days >= 0 && days < 7
     ? relative.format(-days, "day")
     : days >= 7 && days < 28
       ? relative.format(-Math.floor(days / 7), "week")
-      : new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
-  return `You met at ${place.name} · ${when}`;
+      : formatDate(date, { month: "long", year: "numeric" });
+  return t("places.metAtWhen", { place: place.name, when });
 }
 
 export function meetingDetail(value?: string): string {
@@ -49,10 +52,7 @@ export function meetingDetail(value?: string): string {
   if (partial) return partial;
   const date = meetingDate(value);
   if (!date || !value) return "";
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "long",
-    ...(dateOnly.test(value) ? {} : { timeStyle: "short" }),
-  }).format(date);
+  return dateOnly.test(value) ? formatDate(date, { dateStyle: "long" }) : formatDateTime(date, { dateStyle: "long", timeStyle: "short" });
 }
 
 export function localMeetingInput(value?: string): string {

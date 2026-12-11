@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { encryptionLabel, encryptionPhrase, encryptionSentence, UPGRADE_HINT } from '../../src/lib/encryption-label';
+import { encryptionLabel, encryptionPhrase, encryptionSentence, upgradeHint } from '../../src/lib/encryption-label';
 
 // Owner wording (6 Dec 2026): describe the state; never "Post-quantum end-to-end encryption",
 // never "quantum-proof". Apple: SocialHubKit EncryptionLabelTests (same strings).
@@ -16,7 +16,7 @@ test('a classical chat (or an unknown state) keeps end-to-end encrypted and neve
     expect(encryptionSentence('chat', state)).toBe('This chat is end-to-end encrypted.');
     expect(encryptionSentence('call', state)).toBe('This call is end-to-end encrypted.');
   }
-  for (const text of [encryptionLabel(true), encryptionSentence('chat', true), UPGRADE_HINT]) {
+  for (const text of [encryptionLabel(true), encryptionSentence('chat', true), upgradeHint()]) {
     expect(text).not.toMatch(/quantum-(proof|safe|resistant)|encryption$/i);
   }
 });

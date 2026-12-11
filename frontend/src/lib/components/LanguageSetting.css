@@ -1,0 +1,36 @@
+.language-setting {
+  display: grid;
+  gap: var(--space-8, 8px);
+}
+
+.language-setting-label,
+.language-setting-hint {
+  font-size: .75rem;
+}
+
+.language-setting-hint {
+  color: var(--muted);
+}
+
+.language-setting-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.language-setting-options button {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.language-setting-options button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--inverse);
+  font-weight: 600;
+}

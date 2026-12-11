@@ -14,7 +14,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 6px 6px 8px;
+  padding-block: 6px 6px; padding-inline: 8px 6px;
   border-radius: 20px;
   background: var(--surface);
   color: var(--ink);
@@ -38,7 +38,7 @@
   border: 0;
   background: none;
   color: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   border-radius: 14px;
   box-shadow: none;

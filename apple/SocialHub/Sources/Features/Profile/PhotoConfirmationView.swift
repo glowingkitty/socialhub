@@ -15,24 +15,24 @@ struct PhotoConfirmationView: View {
     var body: some View {
         VStack(spacing: 6) {
             if !own, let prompt = confirmation.prompt, let onAnswer, !answered {
-                Text("Does this photo look like them?")
+                Text(L10n.Profile.photoConfirmationQuestion)
                 HStack(spacing: 8) {
-                    choice("Yes", check: prompt, yes: true, onAnswer: onAnswer)
-                    choice("No", check: prompt, yes: false, onAnswer: onAnswer)
+                    choice(L10n.Common.yes, check: prompt, yes: true, onAnswer: onAnswer)
+                    choice(L10n.Common.no, check: prompt, yes: false, onAnswer: onAnswer)
                 }
-                if failed { Text("We couldn’t save your answer. Try again.") }
+                if failed { Text(L10n.Profile.photoConfirmationFailed) }
             }
             if confirmation.state == .notConfirmed {
-                Text("Photo not confirmed")
+                Text(L10n.Profile.photoNotConfirmed)
                 if own {
-                    Text("Choose a recent photo that clearly looks like you.")
+                    Text(L10n.Profile.photoChooseRecent)
                     if let onUpdate {
-                        ProfileButton(title: "Update photo", kind: .outline, identifier: "profile-photo-update", action: onUpdate)
+                        ProfileButton(title: L10n.Profile.updatePhoto, kind: .outline, identifier: "profile-photo-update", action: onUpdate)
                     }
                 }
             }
             if own {
-                Text(confirmation.attested ? "On-device check attested" : "On-device check unverified")
+                Text(confirmation.attested ? L10n.Profile.photoCheckAttested : L10n.Profile.photoCheckUnverified)
                     .font(.lexend(11))
                     .foregroundStyle(theme.muted)
             }

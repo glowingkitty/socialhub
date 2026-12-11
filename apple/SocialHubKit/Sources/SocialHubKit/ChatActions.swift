@@ -89,10 +89,10 @@ public enum MuteChoice: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .oneHour: "1 hour"
-        case .eightHours: "8 hours"
-        case .oneWeek: "1 week"
-        case .always: "Always"
+        case .oneHour: L10n.Chats.mute1h
+        case .eightHours: L10n.Chats.mute8h
+        case .oneWeek: L10n.Chats.mute1w
+        case .always: L10n.Chats.muteAlways
         }
     }
 }
@@ -102,10 +102,10 @@ public enum RemindChoice: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .oneHour: "In 1 hour"
-        case .evening: "This evening"
-        case .morning: "Tomorrow morning"
-        case .week: "Next week"
+        case .oneHour: L10n.Chats.remindIn1h
+        case .evening: L10n.Chats.remindEvening
+        case .morning: L10n.Chats.remindMorning
+        case .week: L10n.Chats.remindNextWeek
         }
     }
 }
@@ -185,20 +185,16 @@ public enum ChatActions {
         }
     }
 
-    /// "Today 18:00", "Tomorrow 09:00", or "Mon 30 Nov 09:00" (24-hour, English like the web).
+    /// "Today 18:00", "Tomorrow 09:00", or "Mon, 30 Nov 09:00" (24-hour, in the UI language like the web).
     public static func reminderLabel(_ iso: String, now: Date, calendar: Calendar = .current) -> String {
         guard let at = date(iso) else { return "" }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
                                            to: calendar.startOfDay(for: at)).day ?? 0
-        let parts = calendar.dateComponents([.hour, .minute, .weekday, .day, .month], from: at)
+        let parts = calendar.dateComponents([.hour, .minute], from: at)
         let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-        if days == 0 { return "Today \(time)" }
-        if days == 1 { return "Tomorrow \(time)" }
-        let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        let weekday = weekdays[((parts.weekday ?? 1) - 1 + 7) % 7]
-        let month = months[((parts.month ?? 1) - 1 + 12) % 12]
-        return "\(weekday) \(parts.day ?? 1) \(month) \(time)"
+        if days == 0 { return L10n.Chats.reminderToday(time: time) }
+        if days == 1 { return L10n.Chats.reminderTomorrow(time: time) }
+        return L10n.Chats.reminderOnDate(date: L10nFormat.date(at, template: "EEEdMMM", timeZone: calendar.timeZone), time: time)
     }
 
     // MARK: Labels
@@ -206,22 +202,21 @@ public enum ChatActions {
     /// The short label under a swipe button.
     public static func label(_ action: ChatAction, _ chat: Conversation, now: Date) -> String {
         switch action {
-        case .unread: isUnread(chat) ? "Read" : "Unread"
-        case .pin: chat.pinned == true ? "Unpin" : "Pin"
-        case .remind: "Remind"
-        case .archive: chat.archived == true ? "Unarchive" : "Archive"
-        case .delete: "Delete"
-        case .mute: isMuted(chat, now: now) ? "Unmute" : "Mute"
+        case .unread: isUnread(chat) ? L10n.Chats.actionRead : L10n.Chats.actionUnread
+        case .pin: chat.pinned == true ? L10n.Chats.actionUnpin : L10n.Chats.actionPin
+        case .remind: L10n.Chats.actionRemind
+        case .archive: chat.archived == true ? L10n.Chats.actionUnarchive : L10n.Chats.actionArchive
+        case .delete: L10n.Common.delete
+        case .mute: isMuted(chat, now: now) ? L10n.Chats.actionUnmute : L10n.Chats.actionMute
         }
     }
 
     /// Accessible name of a swipe button ("Mark as unread", "Set a reminder", …).
     public static func accessibleName(_ action: ChatAction, _ chat: Conversation, now: Date) -> String {
-        switch label(action, chat, now: now) {
-        case "Read": "Mark as read"
-        case "Unread": "Mark as unread"
-        case "Remind": "Set a reminder"
-        case let other: other
+        switch action {
+        case .unread: isUnread(chat) ? L10n.Chats.markRead : L10n.Chats.markUnread
+        case .remind: L10n.Chats.setReminder
+        default: label(action, chat, now: now)
         }
     }
 
@@ -231,8 +226,8 @@ public enum ChatActions {
         let short = label(action, chat, now: now)
         switch action {
         case .unread: return accessibleName(action, chat, now: now)
-        case .remind: return "\(short)…"
-        case .mute: return short == "Mute" ? "Mute…" : short
+        case .remind: return short + "…"
+        case .mute: return isMuted(chat, now: now) ? short : short + "…"
         default: return short
         }
     }

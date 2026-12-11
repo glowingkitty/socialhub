@@ -23,6 +23,8 @@ struct BufferSettingsView: View {
     @State private var target = ""
     private var provider: CrosspostProvider { adding ?? .buffer }
 
+    private static let bufferKeyURL = URL(string: "https://publish.buffer.com/settings/api")!
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(Crosspost.settingsTitle)
@@ -48,7 +50,7 @@ struct BufferSettingsView: View {
         .task(id: model.bufferSession != nil) {
             guard let live = model.bufferSession else { return }
             do { model.buffer = try await live.bufferConnection() } catch {
-                self.error = Crosspost.errorText(error, fallback: "Couldn’t load your Buffer connection.")
+                self.error = Crosspost.errorText(error, fallback: L10n.Crosspost.loadError)
             }
         }
     }
@@ -64,8 +66,7 @@ struct BufferSettingsView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(index + 1).").font(.lexend(13.6, .semibold))
                             if index == 0 {
-                                (Text("In Buffer, open ") + Text("[Settings → API](https://publish.buffer.com/settings/api)").underline()
-                                 + Text(" and create a new key."))
+                                RichText(L10n.Crosspost.step1, links: ["link": Self.bufferKeyURL])
                             } else {
                                 Text(step)
                             }
@@ -78,12 +79,12 @@ struct BufferSettingsView: View {
                 }
             } else {
                 note((provider == .discord
-                      ? "Create an incoming webhook for a Discord channel you manage and paste its URL."
-                      : "Add your Telegram bot to a channel as an administrator with permission to post messages, then enter its token and channel.")
-                     + " Public posts you choose are sent directly to that channel. SocialHub stores the credential with your encrypted settings and forwards it only to that service when needed.")
+                      ? L10n.Crosspost.discordSetup
+                      : L10n.Crosspost.telegramSetup)
+                     + " " + L10n.Crosspost.directNotice)
             }
             Text(credentialLabel).font(.lexend(13.6)).foregroundStyle(theme.muted)
-            SecureField(provider == .discord ? "Paste the webhook URL" : "Paste your key", text: $key)
+            SecureField(provider == .discord ? L10n.Crosspost.pasteWebhook : L10n.Crosspost.keyPlaceholder, text: $key)
                 .font(.lexend(16))
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
@@ -100,8 +101,8 @@ struct BufferSettingsView: View {
                 .accessibilityLabel(credentialLabel)
                 .accessibilityIdentifier("buffer-key")
             if provider == .telegram {
-                Text("Telegram channel").font(.lexend(13.6)).foregroundStyle(theme.muted)
-                TextField("@channel or channel ID", text: $target)
+                Text(L10n.Crosspost.telegramChannel).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                TextField(L10n.Crosspost.telegramChannelHint, text: $target)
                     .font(.lexend(16)).textFieldStyle(.plain)
                     .autocorrectionDisabled()
                     #if os(iOS)
@@ -111,11 +112,11 @@ struct BufferSettingsView: View {
                     .padding(.vertical, 11).padding(.horizontal, 12)
                     .background(RoundedRectangle(cornerRadius: 12).fill(theme.surface))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
-                    .accessibilityLabel("Telegram channel")
+                    .accessibilityLabel(L10n.Crosspost.telegramChannel)
                     .accessibilityIdentifier("crosspost-telegram-channel")
             }
             HStack(spacing: 8) {
-                // The system paste button (web "Paste from clipboard"): one tap, no paste prompt.
+                // The system paste button (web L10n.Crosspost.pasteFromClipboard): one tap, no paste prompt.
                 PasteButton(payloadType: String.self) { strings in
                     guard let text = strings.first else { return }
                     Task { @MainActor in fill(text) }
@@ -127,7 +128,7 @@ struct BufferSettingsView: View {
                 .accessibilityIdentifier("buffer-paste")
                 Spacer(minLength: 0)
                 Button { submit(Crosspost.cleanKey(key)) } label: {
-                    Text(working ? "Checking…" : "Connect")
+                    Text(working ? L10n.Crosspost.checking : L10n.Crosspost.connect)
                         .font(.lexend(14.4, .semibold))
                         .foregroundStyle(theme.accent)
                         .padding(.horizontal, 18)
@@ -164,9 +165,9 @@ struct BufferSettingsView: View {
 
     private var credentialLabel: String {
         switch provider {
-        case .buffer: "Buffer API key"
-        case .discord: "Discord webhook URL"
-        case .telegram: "Telegram bot token"
+        case .buffer: L10n.Crosspost.keyLabel
+        case .discord: L10n.Crosspost.discordUrl
+        case .telegram: L10n.Crosspost.telegramToken
         }
     }
 
@@ -178,7 +179,7 @@ struct BufferSettingsView: View {
     }
 
     private var cancelAdd: some View {
-        Button { startConnection(nil) } label: { CrosspostPill(title: "Cancel adding account") }
+        Button { startConnection(nil) } label: { CrosspostPill(title: L10n.Crosspost.cancelAdding) }
             .buttonStyle(.pressable)
             .disabled(!busy.isEmpty)
     }
@@ -192,7 +193,7 @@ struct BufferSettingsView: View {
     }
 
     private func directButton(_ provider: CrosspostProvider) -> some View {
-        Button { startConnection(provider) } label: { CrosspostPill(title: "Connect \(provider.name) channel") }
+        Button { startConnection(provider) } label: { CrosspostPill(title: provider == .discord ? L10n.Crosspost.connectDiscord : L10n.Crosspost.connectTelegram) }
             .buttonStyle(.pressable)
             .accessibilityIdentifier("crosspost-connect-\(provider.rawValue)")
     }
@@ -204,7 +205,7 @@ struct BufferSettingsView: View {
         guard nextProvider != .telegram || !destination.isEmpty else { return }
         let problem = nextProvider == .buffer ? Crosspost.keyProblem(trimmed) : ""
         guard problem.isEmpty else { error = problem; return }
-        if Self.formPreview, model.bufferSession == nil { status = "Key format OK."; return }
+        if Self.formPreview, model.bufferSession == nil { status = "Key format OK."; return } // i18n-ignore: form preview only
         guard let live = model.bufferSession else { return }
         run("connect", done: "\(nextProvider.name) connected.") {
             try await live.connectBuffer(key: trimmed, provider: nextProvider, target: destination)
@@ -227,7 +228,7 @@ struct BufferSettingsView: View {
                 cancelAdd
             } else {
                 let title = buffer.accounts.contains { $0.provider == .buffer }
-                    ? "Add another Buffer account" : "Connect Buffer account"
+                    ? L10n.Crosspost.addBuffer : L10n.Crosspost.connectBuffer
                 Button { startConnection(.buffer) } label: {
                     CrosspostPill(title: title).frame(maxWidth: .infinity)
                 }
@@ -236,7 +237,7 @@ struct BufferSettingsView: View {
                 .accessibilityIdentifier("buffer-add-account")
                 directActions(count: buffer.accounts.count)
             }
-            Text("Default channels").font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
+            Text(L10n.Crosspost.defaultChannels).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
             note(Crosspost.defaultsHint)
             if buffer.choosable.isEmpty {
@@ -267,14 +268,14 @@ struct BufferSettingsView: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Channels SocialHub can’t post to")
+                .accessibilityLabel(L10n.Crosspost.a11yUnsupportedChannels)
                 .accessibilityIdentifier("buffer-other")
             }
             let hasDirect = buffer.channels.contains { Crosspost.isDirect($0.service) }
-            Text(hasDirect ? "Cross-post delivery" : "Send to Buffer").font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
+            Text(hasDirect ? L10n.Crosspost.delivery : L10n.Crosspost.sendTo).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
                 .padding(.top, 4)
                 .accessibilityAddTraits(.isHeader)
-            if hasDirect { note("Discord and Telegram are available with Post immediately.") }
+            if hasDirect { note(L10n.Crosspost.directNowOnlyHint) }
             ForEach(CrosspostMode.allCases, id: \.self) { value in
                 Button { save(mode: value) } label: {
                     HStack(spacing: 10) {
@@ -301,8 +302,8 @@ struct BufferSettingsView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Circle().fill(theme.success).frame(width: 8, height: 8)
-                Text(account.provider == .buffer ? "Connected" : account.provider.name).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
-                Text("· " + (account.provider == .buffer ? "key ending \(account.keyHint)" : account.name ?? "Channel")).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                Text(account.provider == .buffer ? L10n.Crosspost.connectedLabel : account.provider.name).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
+                Text(account.provider == .buffer ? L10n.Crosspost.keyEnding(hint: account.keyHint) : "· " + (account.name ?? L10n.Crosspost.channel)).font(.lexend(12.8)).foregroundStyle(theme.muted)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("buffer-connected")
@@ -310,11 +311,11 @@ struct BufferSettingsView: View {
                 if confirm != account.id {
                     Button {
                         guard let live = model.bufferSession else { return }
-                        run("refresh", done: "Channels updated.") { try await live.refreshBuffer(accountId: accountId) }
-                    } label: { CrosspostPill(title: busy == "refresh" ? "Refreshing…" : "Refresh channels") }
+                        run("refresh", done: L10n.Crosspost.channelsUpdated) { try await live.refreshBuffer(accountId: accountId) }
+                    } label: { CrosspostPill(title: busy == "refresh" ? L10n.Crosspost.refreshing : L10n.Crosspost.refreshChannels) }
                         .buttonStyle(.pressable)
                         .accessibilityIdentifier("buffer-refresh")
-                    Button { confirm = account.id } label: { CrosspostPill(title: "Disconnect…") }
+                    Button { confirm = account.id } label: { CrosspostPill(title: L10n.Crosspost.disconnectEllipsis) }
                         .buttonStyle(.pressable)
                         .accessibilityIdentifier("buffer-disconnect")
                 } else {
@@ -324,13 +325,13 @@ struct BufferSettingsView: View {
                             try await live.disconnectBuffer(accountId: accountId)
                         } after: { _ in confirm = nil }
                     } label: {
-                        Text("Disconnect \(account.provider.name)").font(.lexend(13.6, .semibold)).foregroundStyle(.white)
+                        Text(L10n.Crosspost.disconnectProvider(provider: account.provider.name)).font(.lexend(13.6, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 14).frame(minHeight: 40)
                             .background(Capsule().fill(Color.hex(0xB3261E)))
                     }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("buffer-disconnect-confirm")
-                    Button { confirm = nil } label: { CrosspostPill(title: "Cancel") }
+                    Button { confirm = nil } label: { CrosspostPill(title: L10n.Common.cancel) }
                         .buttonStyle(.pressable)
                 }
             }
@@ -351,7 +352,7 @@ struct BufferSettingsView: View {
         if let defaults { next.defaults = defaults }
         if let mode { next.mode = mode }
         model.buffer = next
-        run("save", done: "Saved.") { try await live.chooseBuffer(defaults: defaults, mode: mode) } after: { ok in
+        run("save", done: L10n.Crosspost.saved) { try await live.chooseBuffer(defaults: defaults, mode: mode) } after: { ok in
             if !ok { model.buffer = before }
         }
     }

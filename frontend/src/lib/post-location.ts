@@ -32,7 +32,8 @@ export function postLocation(choice: LocationChoice, me: Pick<Person, "currentCi
   if (choice === "country" && options.country) return { precision: "country", label: options.country.label, ...options.country.point };
   if (choice === "exact" && exact)
     // The place name comes from this device's lookup when the spot was chosen (post-place.ts).
-    return { precision: "exact", label: exactName || "Exact spot", latitude: Number(exact.latitude.toFixed(5)), longitude: Number(exact.longitude.toFixed(5)) };
+    return { precision: "exact", label: exactName || "Exact spot", // i18n-ignore: stored sentinel (GENERIC_SPOT); shown through placeText
+      latitude: Number(exact.latitude.toFixed(5)), longitude: Number(exact.longitude.toFixed(5)) };
   return undefined;
 }
 

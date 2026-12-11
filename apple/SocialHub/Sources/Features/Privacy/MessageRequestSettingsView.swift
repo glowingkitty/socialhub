@@ -53,7 +53,7 @@ struct MessageRequestSettingsView: View {
                         .accessibilityIdentifier("declined-message-requests")
                     }
                 } else {
-                    note("Loading…")
+                    note(L10n.Common.loading)
                 }
                 if !status.isEmpty {
                     Text(status)
@@ -70,7 +70,7 @@ struct MessageRequestSettingsView: View {
                 do {
                     settings = try await model.discoverySettings()
                 } catch {
-                    status = CoreErrors.message(error, fallback: "Couldn’t load these settings.")
+                    status = CoreErrors.message(error, fallback: L10n.Requests.settingsLoadFailed)
                 }
             }
             .task(id: model.messageRequestCards.count + (model.state.dismissedMessageRequests?.count ?? 0)) { await load() }
@@ -97,7 +97,7 @@ struct MessageRequestSettingsView: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button { Task { await undo(request) } } label: {
-                Text("Undo")
+                Text(L10n.Requests.undo)
                     .font(.lexend(13.6, .medium))
                     .foregroundStyle(theme.ink)
                     .padding(.vertical, 6).padding(.horizontal, 14)
@@ -115,7 +115,7 @@ struct MessageRequestSettingsView: View {
         do {
             rows = try await model.declinedMessageRequests()
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t load declined requests.")
+            status = CoreErrors.message(error, fallback: L10n.Requests.declinedLoadFailed)
         }
     }
 
@@ -126,10 +126,10 @@ struct MessageRequestSettingsView: View {
         if let messageRequests { settings?.messageRequests = messageRequests }
         do {
             settings = try await model.setDiscoverySettings(listed: listed, messageRequests: messageRequests)
-            status = "Saved."
+            status = L10n.Requests.saved
         } catch {
             settings = before
-            status = CoreErrors.message(error, fallback: "Couldn’t save the setting.")
+            status = CoreErrors.message(error, fallback: L10n.Requests.settingSaveFailed)
         }
     }
 
@@ -141,7 +141,7 @@ struct MessageRequestSettingsView: View {
             status = MessageRequestCopy.restored(request.name)
             AccessibilityNotification.Announcement(status).post()
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t undo that. Try again.")
+            status = CoreErrors.message(error, fallback: L10n.Requests.undoFailed)
         }
     }
 }

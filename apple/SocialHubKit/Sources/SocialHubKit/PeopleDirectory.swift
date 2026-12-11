@@ -19,11 +19,11 @@ public enum CircleFilter: String, Sendable, CaseIterable {
     /// Labels of the "Connections" tabs, in web order.
     public var label: String {
         switch self {
-        case .all: "Nearby"
-        case .close: "Close friends"
-        case .met: "Connected people"
-        case .following: "Following"
-        case .discover: "Discover"
+        case .all: L10n.People.filterNearby
+        case .close: L10n.People.filterClose
+        case .met: L10n.People.filterMet
+        case .following: L10n.People.filterFollowing
+        case .discover: L10n.People.filterDiscover
         }
     }
 }
@@ -163,7 +163,7 @@ public enum PeopleDirectory {
         if !name.isEmpty { return name }
         if let first = contact.accounts?.first(where: { $0.handle != nil || $0.phone != nil }), !first.label.isEmpty { return first.label }
         let phone = contact.phone.trimmingCharacters(in: .whitespaces)
-        return phone.isEmpty ? "Unnamed contact" : phone
+        return phone.isEmpty ? L10n.People.unnamedContact : phone
     }
 
     /// "Ana Lopez" → "AL", "@mesa" → "ME" (placeholder avatar of a contact without photo).
@@ -188,7 +188,7 @@ public enum PeopleDirectory {
         let met = contact.meetingPlace?.city.map(firstPart)
         let known = city ?? ((met?.isEmpty ?? true) ? nil : met)
         let handle = contact.accounts?.first(where: { $0.handle != nil })?.handle ?? ""
-        let tagline = contact.meetingPlace.map { "Met at \($0.name)" } ?? ""
+        let tagline = contact.meetingPlace.map { L10n.People.metAt(place: $0.name) } ?? ""
         return Person(id: "\(contactPrefix)\(contact.id)", name: name, handle: handle,
                       location: city ?? contact.meetingPlace?.city ?? "", tagline: tagline, about: "",
                       avatar: ContactBook.photoPath(contact.photoId), cover: ContactBook.photoPath(contact.backgroundId),
@@ -383,7 +383,7 @@ public enum PeopleDirectory {
 
         let groups: [ListGroup<PeopleEntry>]
         if searching {
-            let title = search.isEmpty ? "People to discover" : "People matching \u{201C}\(search)\u{201D}"
+            let title = search.isEmpty ? L10n.People.toDiscover : L10n.People.matching(query: search)
             groups = entries.isEmpty ? [] : [ListGroup(key: "discover", heading: ListHeading(title: title), items: entries)]
         } else if query.sort == .name {
             groups = DemoFiller.trailing(entries, isFiller: { fillerOf($0.person) }) { list, _ in
@@ -414,7 +414,7 @@ public enum PeopleDirectory {
                 let connections = (close + met).filter { seen.insert($0.person.id).inserted }
                 let others = ranked.filter { CircleOrder.relation($0.items.first?.person) == .other }
                 guard !connections.isEmpty else { return others }
-                return [ListGroup(key: "connections", heading: ListHeading(title: "Close friends & people you met"),
+                return [ListGroup(key: "connections", heading: ListHeading(title: L10n.People.groupConnections),
                                   items: connections)] + others
             }
         }

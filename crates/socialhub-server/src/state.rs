@@ -407,6 +407,10 @@ pub struct Account {
     pub synthetic: bool,
     /// Post-quantum identity (`bundle.pq`, migration 0041): set once, then immutable.
     pub pq_identity: Option<Value>,
+    /// The language emails and pushes use (migration 0065; `None`: English). docs/i18n.md.
+    #[sqlx(default)]
+    #[serde(skip_serializing)]
+    pub language: Option<String>,
 }
 impl Account {
     pub fn anonymous(&self) -> bool {

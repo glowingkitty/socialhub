@@ -4,6 +4,7 @@
  * Dismissed once per browser (`media-sync.ts` `dismissKeepNote`).
  * Apple has no counterpart: the native apps keep media on the device.
  */
+import { t } from "#lib/i18n";
 import "./MediaKeepNote.css";
 
 export interface MediaKeepNoteProps {
@@ -12,11 +13,11 @@ export interface MediaKeepNoteProps {
 
 export default function MediaKeepNote({ onDismiss }: MediaKeepNoteProps) {
   return (
-    <div className="media-keep-note" role="note" aria-label="Keeping photos and videos" data-component="MediaKeepNote">
+    <div className="media-keep-note" role="note" aria-label={t("settings.keepNoteLabel")} data-component="MediaKeepNote">
       <p data-component="MediaKeepNote">
-        Photos and videos are kept on the server for 30 days. Install the app on your phone to keep them for good.
+        {t("settings.keepNoteText")}
       </p>
-      <button type="button" onClick={onDismiss} data-component="MediaKeepNote">OK</button>
+      <button type="button" onClick={onDismiss} data-component="MediaKeepNote">{t("common.ok")}</button>
     </div>
   );
 }

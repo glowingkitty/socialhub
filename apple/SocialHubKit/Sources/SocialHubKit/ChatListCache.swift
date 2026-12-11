@@ -164,7 +164,7 @@ extension LiveSession {
         guard !chatsSynced, chats.isEmpty else { return nil }
         if let expectedAccount, expectedAccount != snapshot.account { return nil }
         for person in snapshot.people where !people.contains(where: { $0.id == person.id }) {
-            let path = person.picture.map { profileImageStore.add($0, name: "cached-\(person.coreId)") }
+            let path = person.picture.map { profileImageStore.add($0, name: "cached-\(person.coreId)") } // i18n-ignore: file name
             people.append(LivePerson(id: person.id, coreId: person.coreId, username: person.username, cardName: person.cardName,
                                      name: person.name, connected: person.connected, closeFriend: person.closeFriend,
                                      picture: path, pictureAi: person.pictureAi && path != nil))

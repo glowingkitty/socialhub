@@ -7,6 +7,8 @@
 import { useState } from "react";
 import Modal from "#lib/Modal";
 import { formatBytes } from "#lib/chat-files";
+import { t, tRich } from "#lib/i18n";
+import { formatDate, locale } from "#lib/i18n/format";
 import "./StorageSettings.css";
 
 export interface StorageChat { id: string; title: string; bytes: number; files: number }
@@ -21,30 +23,36 @@ export interface StorageSettingsProps {
   onDeleteChat: (chat: StorageChat) => void;
 }
 
-const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
-const day = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const files = (n: number) => t("settings.storageFiles", { count: n });
+const DAY_FORMAT: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+// English keeps the day-first "6 Dec 2026" it has always shown.
+const day = (at: number) => (locale().startsWith("en") ? new Date(at).toLocaleDateString("en-GB", DAY_FORMAT) : formatDate(at, DAY_FORMAT)); // i18n-ignore: date format
 
 export default function StorageSettings({ usage, unavailable, onDeleteFile, onDeleteChat }: StorageSettingsProps) {
   const [confirm, setConfirm] = useState<StorageChat | null>(null);
   return (
     <section className="storage-settings storage" aria-labelledby="storage-title" data-component="StorageSettings">
-      <h3 id="storage-title" data-component="StorageSettings">Storage in this browser</h3>
+      <h3 id="storage-title" data-component="StorageSettings">{t("settings.storageWebTitle")}</h3>
       <p className="note" data-component="StorageSettings">
-        Photo previews are kept here, encrypted, so chats open at once. Full-size photos, videos, voice messages and files aren’t kept: they load when you open them.
+        {t("settings.storageWebNote")}
       </p>
       {unavailable ? (
-        <p className="note" role="status" data-component="StorageSettings">This browser doesn’t allow keeping media. Photos load from the server each time.</p>
+        <p className="note" role="status" data-component="StorageSettings">{t("settings.storageUnavailable")}</p>
       ) : !usage ? (
-        <p className="note" role="status" data-component="StorageSettings">Counting…</p>
+        <p className="note" role="status" data-component="StorageSettings">{t("settings.counting")}</p>
       ) : !usage.chats.length ? (
-        <p className="storage-total" data-component="StorageSettings">Nothing kept in this browser yet.</p>
+        <p className="storage-total" data-component="StorageSettings">{t("settings.storageEmptyWeb")}</p>
       ) : (
         <>
           <p className="storage-total" data-component="StorageSettings">
-            <strong data-component="StorageSettings">{formatBytes(usage.total)}</strong> used by {files(usage.chats.reduce((sum, chat) => sum + chat.files, 0))}
+            {tRich("settings.storageUsedBy", {
+              count: usage.chats.reduce((sum, chat) => sum + chat.files, 0),
+              size: formatBytes(usage.total),
+              b: (c) => <strong data-component="StorageSettings">{c}</strong>,
+            })}
           </p>
-          <h4 data-component="StorageSettings">By chat</h4>
-          <ul className="storage-chats" aria-label="Storage by chat" data-component="StorageSettings">
+          <h4 data-component="StorageSettings">{t("settings.byChat")}</h4>
+          <ul className="storage-chats" aria-label={t("settings.storageByChat")} data-component="StorageSettings">
             {usage.chats.map((chat) => (
               <li key={chat.id} data-chat={chat.id} data-component="StorageSettings">
                 <span className="storage-name" data-component="StorageSettings">
@@ -52,12 +60,12 @@ export default function StorageSettings({ usage, unavailable, onDeleteFile, onDe
                   <small data-component="StorageSettings">{files(chat.files)} · {formatBytes(chat.bytes)}</small>
                 </span>
                 <button type="button" className="storage-delete" onClick={() => setConfirm(chat)}
-                  aria-label={`Delete media in this chat: ${chat.title}`} data-component="StorageSettings">Delete media in this chat</button>
+                  aria-label={t("settings.deleteChatMediaNamed", { chat: chat.title })} data-component="StorageSettings">{t("settings.deleteChatMedia")}</button>
               </li>
             ))}
           </ul>
-          <h4 data-component="StorageSettings">Largest files</h4>
-          <ul className="storage-files" aria-label="Largest files" data-component="StorageSettings">
+          <h4 data-component="StorageSettings">{t("settings.largestFiles")}</h4>
+          <ul className="storage-files" aria-label={t("settings.largestFiles")} data-component="StorageSettings">
             {usage.largest.map((file) => (
               <li key={file.id} data-component="StorageSettings">
                 {file.thumb ? <img src={file.thumb} alt="" width={44} height={44} data-component="StorageSettings" />
@@ -67,24 +75,24 @@ export default function StorageSettings({ usage, unavailable, onDeleteFile, onDe
                   <small data-component="StorageSettings">{formatBytes(file.bytes)} · {day(file.at)}</small>
                 </span>
                 <button type="button" className="storage-delete" onClick={() => onDeleteFile(file)}
-                  aria-label={`Delete ${file.label} from ${file.chatTitle}, ${formatBytes(file.bytes)}`} data-component="StorageSettings">Delete</button>
+                  aria-label={t("settings.deleteFileNamed", { file: file.label, chat: file.chatTitle, size: formatBytes(file.bytes) })} data-component="StorageSettings">{t("common.delete")}</button>
               </li>
             ))}
           </ul>
         </>
       )}
       <p className="note" data-component="StorageSettings">
-        Deleting only frees space in this browser. It never affects other people or your other devices.
+        {t("settings.deleteNoteWeb")}
       </p>
       {confirm ? (
         <Modal className="storage-confirm" aria-labelledby="storage-confirm-title" role="alertdialog" onClose={() => setConfirm(null)} data-component="StorageSettings">
-          <h2 id="storage-confirm-title" data-component="StorageSettings">Delete media in this chat?</h2>
+          <h2 id="storage-confirm-title" data-component="StorageSettings">{t("settings.deleteChatTitle")}</h2>
           <p data-component="StorageSettings">
-            {files(confirm.files)} ({formatBytes(confirm.bytes)}) from {confirm.title} leave this browser. Messages stay, and other people and your other devices keep their copies.
+            {t("settings.deleteChatBodyWeb", { files: files(confirm.files), size: formatBytes(confirm.bytes), chat: confirm.title })}
           </p>
           <div className="storage-confirm-actions" data-component="StorageSettings">
-            <button type="button" onClick={() => setConfirm(null)} autoFocus data-component="StorageSettings">Cancel</button>
-            <button type="button" className="danger" onClick={() => { onDeleteChat(confirm); setConfirm(null); }} data-component="StorageSettings">Delete</button>
+            <button type="button" onClick={() => setConfirm(null)} autoFocus data-component="StorageSettings">{t("common.cancel")}</button>
+            <button type="button" className="danger" onClick={() => { onDeleteChat(confirm); setConfirm(null); }} data-component="StorageSettings">{t("common.delete")}</button>
           </div>
         </Modal>
       ) : null}

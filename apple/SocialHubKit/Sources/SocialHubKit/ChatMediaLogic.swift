@@ -36,15 +36,20 @@ public enum ChatMediaLogic {
             return voicePreview(duration: voice.duration, transcript: sent.isEmpty ? transcript : sent)
         }
         let files = media.filter { $0.kind == .file }
-        if files.count == media.count { return files.count == 1 ? "📎 \(files[0].filename ?? "File")" : "\(files.count) files" }
+        if files.count == media.count {
+            return files.count == 1
+                ? "📎 \(files[0].filename ?? L10n.Chats.fileFallback)"
+                : L10n.Chats.fileCount(count: files.count)
+        }
         let visual = media.filter { $0.kind == .image || $0.kind == .video }
         let photos = visual.filter { $0.kind == .image }.count
         let videos = visual.count - photos
-        func part(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? one : "\(n) \(many)" }
-        if videos == 0 { return part(photos, "Photo", "photos") }
-        if photos == 0 { return part(videos, "Video", "videos") }
-        let text = "\(part(photos, "Photo", "photos")) and \(part(videos, "a video", "videos"))"
-        return text.hasPrefix("Photo and") ? "A photo and" + text.dropFirst("Photo and".count) : text
+        if videos == 0 { return L10n.Chats.photoCount(count: photos) }
+        if photos == 0 { return L10n.Chats.videoCount(count: videos) }
+        if photos == 1 && videos == 1 { return L10n.Chats.photoAndVideo }
+        if videos == 1 { return L10n.Chats.photosAndVideo(count: photos) }
+        if photos == 1 { return L10n.Chats.photoAndVideos(count: videos) }
+        return L10n.Chats.photosAndVideos(photos: L10nFormat.number(photos), videos: L10nFormat.number(videos))
     }
 
     /// A voice message's preview line (chat list, notifications; docs/specs/voice-transcription.md
@@ -53,7 +58,7 @@ public enum ChatMediaLogic {
     /// "Voice message · 0:07" until one exists.
     public static func voicePreview(duration: Double?, transcript: String?) -> String {
         let text = (transcript ?? "").split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
-        return text.isEmpty ? "Voice message · \(clock(duration))" : "🎤 \(clock(duration)) · \(text)"
+        return text.isEmpty ? L10n.Voice.preview(time: clock(duration)) : "🎤 \(clock(duration)) · \(text)"
     }
 
     /// "0:42".
@@ -64,8 +69,13 @@ public enum ChatMediaLogic {
 
     /// VoiceOver label of a tile, like the web button: "Open photo 1 of 3", "Open video (0:42) 3 of 3".
     public static func label(_ item: ChatMedia, index: Int, count: Int) -> String {
-        let what = item.kind == .video ? "video" + (item.duration.map { " (\(clock($0)))" } ?? "") : "photo"
-        return "Open \(what) \(index + 1) of \(count)"
+        let position = L10nFormat.number(index + 1)
+        let total = L10nFormat.number(count)
+        guard item.kind == .video else { return L10n.Chats.tileOpenPhoto(position: position, total: total) }
+        if let duration = item.duration {
+            return L10n.Chats.tileOpenVideoDuration(duration: clock(duration), position: position, total: total)
+        }
+        return L10n.Chats.tileOpenVideo(position: position, total: total)
     }
 
     /// A sensible file name: the sender's name for it, else "SocialHub photo 2026-11-29 14-05.jpg".
@@ -75,9 +85,9 @@ public enum ChatMediaLogic {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: message.sentAt ?? Date())
-        let stamp = String(format: "%04d-%02d-%02d %02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
+        let stamp = String(format: "%04d-%02d-%02d %02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0) // i18n-ignore: stable generated download filename
         let kind = item?.kind == .video ? "video" : "photo"
-        return "SocialHub \(kind) \(stamp).\(fileExtension(mime: mime ?? item?.mime, kind: item?.kind ?? .image))"
+        return "SocialHub \(kind) \(stamp).\(fileExtension(mime: mime ?? item?.mime, kind: item?.kind ?? .image))" // i18n-ignore: stable generated download filename
     }
     public static func fileExtension(mime: String?, kind: ChatMedia.Kind) -> String {
         let type = mime ?? ""

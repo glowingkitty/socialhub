@@ -83,7 +83,7 @@ struct PostsMap: View {
         .themedMapSurface()
         .ignoresSafeArea(edges: embedded ? [] : .all)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Map of posts")
+        .accessibilityLabel(L10n.Posts.mapOfPosts)
         .accessibilityIdentifier("posts-map")
     }
 
@@ -92,7 +92,7 @@ struct PostsMap: View {
     }
 
     private func annotationTitle(_ cluster: PinCluster) -> String {
-        cluster.count == 1 ? (cluster.members.first?.name ?? "") : "\(cluster.count) posts here"
+        cluster.count == 1 ? (cluster.members.first?.name ?? "") : L10n.Posts.postsHere(count: cluster.count)
     }
 
     // MARK: Camera
@@ -186,9 +186,9 @@ struct PostsMap: View {
                         }
                 }
                 .buttonStyle(.pressableFlat)
-                .accessibilityLabel(pin.id == latestID ? "Your latest post: " + pin.name : pin.name)
+                .accessibilityLabel(pin.id == latestID ? L10n.Posts.a11yLatestPin(name: pin.name) : pin.name)
                 .accessibilityValue(time ?? "")
-                .accessibilityHint("Opens the post")
+                .accessibilityHint(L10n.Posts.a11yOpensPost)
                 .accessibilityAddTraits(pin.id == focus?.postID ? .isSelected : [])
                 .accessibilityIdentifier("map-pin-\(pin.id)")
                 .overlay(alignment: .top) {
@@ -206,8 +206,8 @@ struct PostsMap: View {
                 PostClusterView(avatars: pins.map(\.avatar), people: pins.map(author(of:)), count: cluster.count)
             }
                 .buttonStyle(.pressableFlat)
-                .accessibilityLabel("\(cluster.count) posts here")
-                .accessibilityHint(cluster.inseparable ? "Opens these posts" : "Zooms in")
+                .accessibilityLabel(L10n.Posts.postsHere(count: cluster.count))
+                .accessibilityHint(cluster.inseparable ? L10n.Posts.a11yOpensPosts : L10n.Posts.a11yZoomsIn)
                 .accessibilityIdentifier("map-cluster")
         }
     }

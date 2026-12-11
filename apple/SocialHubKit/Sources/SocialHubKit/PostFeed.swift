@@ -16,11 +16,11 @@ public enum PostFilter: String, CaseIterable, Sendable {
     case all, close, met, following, discover
     public var label: String {
         switch self {
-        case .all: "Nearby"
-        case .close: "Close friends"
-        case .met: "We’ve met"
-        case .following: "Following"
-        case .discover: "Discover"
+        case .all: L10n.Posts.filterNearby
+        case .close: L10n.Posts.filterClose
+        case .met: L10n.Posts.filterMet
+        case .following: L10n.Posts.filterFollowing
+        case .discover: L10n.Posts.filterDiscover
         }
     }
 }
@@ -30,10 +30,10 @@ public enum PostAudienceFilter: String, CaseIterable, Sendable {
     case all, `public`, met, close
     public var label: String {
         switch self {
-        case .all: "All visible posts"
-        case .public: "Public posts"
-        case .met: "Posts shared with people met"
-        case .close: "Posts shared with close friends"
+        case .all: L10n.Posts.visibilityAll
+        case .public: L10n.Posts.visibilityPublic
+        case .met: L10n.Posts.visibilityMet
+        case .close: L10n.Posts.visibilityClose
         }
     }
 }

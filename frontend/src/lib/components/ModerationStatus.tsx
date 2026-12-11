@@ -10,11 +10,11 @@ import type { ModerationNotice, ModerationStanding } from "#lib/backend/types";
 import { goto } from "#lib/router";
 import { MODERATION_RULES, nextStepText, strikeSource } from "#lib/moderation-copy";
 import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
+import { t } from "#lib/i18n";
+import { longDate } from "#lib/moderation-copy";
 import "./ModerationStatus.css";
 
-const formatDate = (iso: string | null | undefined) => iso
-  ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
-  : "";
+const formatDate = (iso: string | null | undefined) => longDate(iso);
 const future = (iso: string | null | undefined) => !!iso && new Date(iso).getTime() > Date.now();
 
 interface Props {
@@ -40,8 +40,8 @@ export default function ModerationStatus({ standing: fixed, onNavigate }: Props)
   }
   useEffect(() => { void load(); }, []);
 
-  if (failed) return <p className="moderation-status-empty" role="alert">Couldn’t load your moderation status. Try again later.</p>;
-  if (standing === undefined) return <p className="moderation-status-empty" role="status">Loading…</p>;
+  if (failed) return <p className="moderation-status-empty" role="alert">{t("moderation.statusLoadError")}</p>;
+  if (standing === undefined) return <p className="moderation-status-empty" role="status">{t("common.loading")}</p>;
 
   const strikes = standing?.strikes ?? [];
   const suspended = !!standing && (standing.suspended || future(standing.suspended_until));
@@ -57,18 +57,18 @@ export default function ModerationStatus({ standing: fixed, onNavigate }: Props)
   return (
     <div className="moderation-status" data-component="ModerationStatus">
       <section aria-labelledby="moderation-strikes-title">
-        <h3 id="moderation-strikes-title">Strikes</h3>
-        {!strikes.length ? <p className="moderation-status-empty" data-no-strikes>No active strikes.</p> : <>
-          <p>{strikes.length === 1 ? "1 active strike" : `${strikes.length} active strikes`}</p>
-          <ul className="moderation-strikes" aria-label="Active strikes">
+        <h3 id="moderation-strikes-title">{t("moderation.strikes")}</h3>
+        {!strikes.length ? <p className="moderation-status-empty" data-no-strikes>{t("moderation.noStrikes")}</p> : <>
+          <p>{t("moderation.activeStrikes", { count: strikes.length })}</p>
+          <ul className="moderation-strikes" aria-label={t("moderation.a11yActiveStrikes")}>
             {strikes.map((strike, index) => <li key={strike.id ?? index} data-strike={strike.id ?? index}>
               <p className="moderation-strike-head">
                 <strong>{categoryLabel(strike.category)}</strong>
-                <span>Given {formatDate(strike.created_at)} · Counts until {formatDate(strike.expires_at)}</span>
+                <span>{t("moderation.strikeDates", { given: formatDate(strike.created_at), until: formatDate(strike.expires_at) })}</span>
               </p>
               {strikeSource(strike.source, strike.attempts_counted) ? <p className="moderation-strike-source">{strikeSource(strike.source, strike.attempts_counted)}</p> : null}
               {strike.statement
-                ? <StatementOfReasons statement={strike.statement} noun="account" appeal={strike.appeal} appealDecidedAt={strike.appeal_decided_at} title="Why"
+                ? <StatementOfReasons statement={strike.statement} noun="account" appeal={strike.appeal} appealDecidedAt={strike.appeal_decided_at} title={t("moderation.why")}
                   onAppeal={strike.post_id && backend().posts.appeal ? async () => { await backend().posts.appeal!(strike.post_id!); void load(); } : undefined} />
                 : <p>{strike.reason}</p>}
             </li>)}
@@ -77,30 +77,30 @@ export default function ModerationStatus({ standing: fixed, onNavigate }: Props)
         {next ? <p className="moderation-next" data-next-step>{next}</p> : null}
       </section>
       {suspended || paused ? <section aria-labelledby="moderation-restrictions-title" data-restriction>
-        <h3 id="moderation-restrictions-title">Restrictions</h3>
+        <h3 id="moderation-restrictions-title">{t("moderation.restrictions")}</h3>
         {suspended
           ? <p>{standing?.review_pending
-            ? `Posting and commenting are paused until a person has reviewed your account${future(standing?.suspended_until) ? `, not before ${formatDate(standing?.suspended_until)}` : ""}. Your account is not deleted.`
-            : `Posting and commenting are paused until ${formatDate(standing?.suspended_until)}.`} You can still read posts and chat.</p>
-          : <p>Public posting is paused until {formatDate(standing?.public_posts_until)}. Met and Close friends posts work as usual.</p>}
+            ? future(standing?.suspended_until) ? t("moderation.suspendedReviewNotBefore", { date: formatDate(standing?.suspended_until) }) : t("moderation.suspendedReview")
+            : t("moderation.suspendedUntil", { date: formatDate(standing?.suspended_until) })}</p>
+          : <p>{t("moderation.publicPausedUntil", { date: formatDate(standing?.public_posts_until) })}</p>}
         {standing?.restrictions?.map((statement, index) => <StatementOfReasons key={index} statement={statement} noun="account" />)}
       </section> : null}
       {notices.length ? <section aria-labelledby="moderation-notices-title">
-        <h3 id="moderation-notices-title">Hidden posts</h3>
-        <ul className="moderation-notices" aria-label="Hidden posts and comments">
+        <h3 id="moderation-notices-title">{t("moderation.hiddenPosts")}</h3>
+        <ul className="moderation-notices" aria-label={t("moderation.a11yHiddenPostsComments")}>
           {notices.map((notice) => <li key={notice.id} data-notice={notice.id}>
-            <p><strong>{notice.kind === "comment_hidden" ? "A comment of yours was hidden" : "A post of yours was hidden"}</strong> · {formatDate(notice.created_at)}</p>
-            <p>It was reported and breaks the community guidelines: {categoryLabel(notice.category)}.</p>
-            {notice.kind === "post_hidden" ? <button type="button" className="button" onClick={() => open(notice)}>See the post and appeal</button> : null}
+            <p><strong>{t(notice.kind === "comment_hidden" ? "moderation.noticeCommentHidden" : "moderation.noticePostHidden")}</strong> · {formatDate(notice.created_at)}</p>
+            <p>{t("moderation.noticeReported", { category: categoryLabel(notice.category) })}</p>
+            {notice.kind === "post_hidden" ? <button type="button" className="button" onClick={() => open(notice)}>{t("moderation.seePostAppeal")}</button> : null}
           </li>)}
         </ul>
       </section> : null}
       <section aria-labelledby="moderation-rules-title">
-        <h3 id="moderation-rules-title">How strikes work</h3>
+        <h3 id="moderation-rules-title">{t("moderation.howStrikesWork")}</h3>
         <ul className="moderation-rules">
-          {MODERATION_RULES.map((rule) => <li key={rule}>{rule}</li>)}
+          {MODERATION_RULES.map((rule) => <li key={rule}>{t(rule)}</li>)}
         </ul>
-        <p className="moderation-private">Only you see your strikes. They are not shown on your profile or your posts.</p>
+        <p className="moderation-private">{t("moderation.strikesPrivate")}</p>
       </section>
     </div>
   );

@@ -63,7 +63,7 @@ struct AboutFieldView: View {
         }
         .buttonStyle(.pressableFlat)
         .padding(.horizontal, -10)
-        .accessibilityLabel(value.isEmpty ? "\(placeholder). \(label)" : "\(label): \(value). Edit")
+        .accessibilityLabel(value.isEmpty ? L10n.Story.a11yFieldEmpty(placeholder: placeholder, label: label) : L10n.Story.a11yFieldValue(label: label, value: value))
         .accessibilityIdentifier("\(identifier)-value")
     }
 
@@ -99,17 +99,17 @@ struct AboutFieldView: View {
                 .accessibilityIdentifier("\(identifier)-input")
             if city && !options.isEmpty { suggestions }
             HStack(spacing: 8) {
-                Text("\(draft.count)/\(maxLength)")
+                Text(verbatim: "\(draft.count)/\(maxLength)") // i18n-ignore: character count
                     .font(.lexend(12).monospacedDigit())
                     .foregroundStyle(theme.muted)
-                    .accessibilityLabel("\(draft.count) of \(maxLength) characters")
+                    .accessibilityLabel(L10n.Story.a11yCharCount(count: draft.count, max: maxLength))
                     .accessibilityIdentifier("\(identifier)-count")
                 Spacer(minLength: 0)
                 Button {
                     cancelling = true
                     cancel()
                 } label: {
-                    Text("Cancel").font(.lexend(14)).foregroundStyle(theme.ink)
+                    Text(L10n.Common.cancel).font(.lexend(14)).foregroundStyle(theme.ink)
                         .padding(.horizontal, 12).frame(minHeight: 32)
                         .background(Capsule().fill(theme.surface))
                         .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
@@ -119,7 +119,7 @@ struct AboutFieldView: View {
                 Button { save() } label: {
                     HStack(spacing: 4) {
                         ProfileGlyph(kind: .check, size: 14)
-                        Text(status == .saving ? "Saving…" : "Save").font(.lexend(14, .semibold))
+                        Text(status == .saving ? L10n.Story.saving : L10n.Common.save).font(.lexend(14, .semibold))
                     }
                     .foregroundStyle(theme.inverse)
                     .padding(.horizontal, 12).frame(minHeight: 32)
@@ -127,7 +127,7 @@ struct AboutFieldView: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(status == .saving)
-                .accessibilityLabel("Save \(label)")
+                .accessibilityLabel(L10n.Story.a11ySaveField(label: label))
                 .accessibilityIdentifier("\(identifier)-save")
             }
         }
@@ -155,7 +155,7 @@ struct AboutFieldView: View {
         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.page))
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("City suggestions")
+        .accessibilityLabel(L10n.Story.a11yCitySuggestions)
         .accessibilityIdentifier("\(identifier)-options")
     }
 
@@ -213,7 +213,7 @@ struct AboutFieldView: View {
                 editing = false
                 options = []
                 status = .saved
-                AccessibilityNotification.Announcement("\(label): saved").post()
+                AccessibilityNotification.Announcement(L10n.Story.a11yFieldSaved(label: label)).post()
             } catch {
                 status = .idle
                 self.error = OwnAbout.errorText(error)

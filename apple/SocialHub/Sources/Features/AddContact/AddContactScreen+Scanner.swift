@@ -53,7 +53,7 @@ extension AddContactScreen {
                     .padding(.top, cameraHeight + 18)
                     .offset(y: lift).opacity(fade)
                     .zIndex(6)
-                Text("Or")
+                Text(L10n.AddContact.or)
                     .font(.lexend(14, .bold))
                     .foregroundStyle(theme.muted)
                     .frame(width: width)
@@ -74,7 +74,7 @@ extension AddContactScreen {
         .task(id: cameraTaskKey) { await startCamera() }
     }
 
-    private var cameraTaskKey: String { "\(mode == .scan && !transitioning)-\(cameraAttempt)" }
+    private var cameraTaskKey: String { "\(mode == .scan && !transitioning)-\(cameraAttempt)" } // i18n-ignore
 
     private func startCamera() async {
         guard mode == .scan, !transitioning else { return }
@@ -93,7 +93,7 @@ extension AddContactScreen {
 
     private func header(width: CGFloat) -> some View {
         let live = cameraStatus == .live
-        return Text("Tap via NFC or scan QR code")
+        return Text(L10n.AddContact.scanTitleNfc)
             .font(.lexend(14, .bold))
             .foregroundStyle(live ? Color.white : theme.muted)
             .shadow(color: live ? Color.black.opacity(0.6) : .clear, radius: 1.5, x: 0, y: 1)
@@ -122,9 +122,9 @@ extension AddContactScreen {
         return VStack(spacing: 18) {
             Group {
                 if scanPlatform != nil {
-                    Text("Scan the \(platformName) QR code\nor enter the \(platformName) username")
+                    Text(L10n.AddContact.scanPlatformInstruction(platform: platformName))
                 } else {
-                    Text(GuestPreviewLabel.enabled ? "Scan the QR code from SocialHub\nor another social app." : "Scan the QR code from SocialHub\nor from another social app or")
+                    Text(GuestPreviewLabel.enabled ? L10n.AddContact.scanInstruction : L10n.AddContact.scanInstructionOr)
                 }
             }
             .font(.lexend(14, .bold))
@@ -143,7 +143,7 @@ extension AddContactScreen {
             }
             if scanPlatform == nil && draft == nil && query.isEmpty {
                 Button { importingSignal = true } label: {
-                    Text("Import instead").font(.lexend(12.5)).underline()
+                    Text(L10n.AddContact.importInstead).font(.lexend(12.5)).underline()
                         .foregroundStyle(theme.ink)
                 }
                 .buttonStyle(.pressableFlat)
@@ -155,12 +155,12 @@ extension AddContactScreen {
     }
 
     private var searchPlaceholder: String {
-        guard let scanPlatform else { return "Search SocialHub username" }
-        return "\(platformName) username" + (scanPlatform == .whatsapp ? " or number" : "")
+        guard let scanPlatform else { return L10n.AddContact.searchUsername }
+        return scanPlatform == .whatsapp ? L10n.AddContact.platformUsernameOrNumber(platform: platformName) : L10n.AddContact.platformUsername(platform: platformName)
     }
 
     private var searchField: some View {
-        TextField(scanPlatform == nil ? "Search SocialHub username" : "Enter the \(platformName) username",
+        TextField(scanPlatform == nil ? L10n.AddContact.searchUsername : L10n.AddContact.enterPlatformUsername(platform: platformName),
                   text: Binding(get: { query }, set: { if $0 != query { query = $0; entryError = "" } }),
                   prompt: fieldPrompt(searchPlaceholder, theme))
             .fieldBox()
@@ -191,7 +191,7 @@ extension AddContactScreen {
         switch input {
         case .link(let parsed): accept(parsed, via: "paste")
         case .socialHubLink(let person): select(person)
-        case .handle, .phone: entryError = "Choose the app this username or number belongs to."
+        case .handle, .phone: entryError = L10n.AddContact.chooseAppError
         default: break
         }
     }
@@ -202,11 +202,11 @@ extension AddContactScreen {
             if let scanPlatform, !query.trimmingCharacters(in: .whitespaces).isEmpty {
                 let shown = platformLink?.platform ?? scanPlatform.platform
                 let trimmed = query.trimmingCharacters(in: .whitespaces)
-                let value = platformLink?.label ?? (trimmed.hasPrefix("@") || scanPlatform == .whatsapp ? trimmed : "@" + trimmed)
-                detectedButton(icon: shown, text: "Add \(shown.displayName) \(value)", action: submitEntry)
+                let value = platformLink.map { ContactLinks.displayText($0.label) } ?? (trimmed.hasPrefix("@") || scanPlatform == .whatsapp ? trimmed : "@" + trimmed)
+                detectedButton(icon: shown, text: L10n.AddContact.addAccount(platform: shown.displayName, account: value), action: submitEntry)
             }
             if case .link(let parsed)? = input {
-                detectedButton(icon: parsed.platform, text: "Add \(parsed.platform.displayName) \(parsed.label)") {
+                detectedButton(icon: parsed.platform, text: L10n.AddContact.addAccount(platform: parsed.platform.displayName, account: ContactLinks.displayText(parsed.label))) {
                     accept(parsed, via: "paste")
                 }
             }
@@ -214,7 +214,7 @@ extension AddContactScreen {
                 Button { select(person) } label: {
                     HStack(spacing: 9.6) {
                         PersonPhoto(person: person, size: 32)
-                        Text("Open \(person.name) on SocialHub").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+                        Text(L10n.AddContact.openOnSocialHub(name: person.name)).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .detectedBox(theme)
@@ -233,7 +233,7 @@ extension AddContactScreen {
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Which app is this username or number for?")
+                .accessibilityLabel(L10n.AddContact.a11yWhichApp)
             }
             if !entryError.isEmpty {
                 Text(entryError)
@@ -249,7 +249,7 @@ extension AddContactScreen {
             if let matches = input?.matches, !matches.isEmpty {
                 peopleResults(matches)
             } else if let input, input.kind == "text", query.trimmingCharacters(in: .whitespaces).count >= 2 {
-                Text("No SocialHub people match. Enter a contact below.")
+                Text(L10n.AddContact.noResults)
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.muted)
                     .multilineTextAlignment(.center)
@@ -282,7 +282,7 @@ extension AddContactScreen {
                             PersonPhoto(person: person, size: 38.4)
                             VStack(alignment: .leading, spacing: 3.2) {
                                 Text(person.name).font(.lexend(12, .bold)).foregroundStyle(theme.ink)
-                                Text("@\(person.handle) · \(person.location)").font(.lexend(9.6)).foregroundStyle(theme.ink)
+                                Text(verbatim: "@\(person.handle) · \(person.location)").font(.lexend(9.6)) // i18n-ignore: user content.foregroundStyle(theme.ink)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             Text("↗").font(.lexend(14)).foregroundStyle(theme.ink).accessibilityHidden(true)
@@ -301,7 +301,7 @@ extension AddContactScreen {
         .background(RoundedRectangle(cornerRadius: 12.8, style: .continuous).fill(theme.page))
         .overlay(RoundedRectangle(cornerRadius: 12.8, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-        .accessibilityLabel("People search results")
+        .accessibilityLabel(L10n.AddContact.a11ySearchResults)
     }
 
     // MARK: Sheet
@@ -312,10 +312,10 @@ extension AddContactScreen {
         let backToForm = transitioning ? sheetBackToForm : draft != nil
         return VStack(spacing: 2.4) {
             if backToForm {
-                Text("Back to editing contact")
+                Text(L10n.AddContact.backToEditing)
             } else {
-                Text("Swipe up")
-                Text("to enter a contact")
+                Text(L10n.AddContact.swipeUp)
+                Text(L10n.AddContact.toEnterContact)
             }
         }
         .font(.lexend(16, .bold))
@@ -337,8 +337,8 @@ extension AddContactScreen {
         .onTapGesture { if !transitioning { openFromSheet() } }
         .gesture(revealDrag(height: panelHeight))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(backToForm ? "Back to editing contact" : "Add a contact manually")
-        .accessibilityHint(backToForm ? "" : "Swipe up or tap to enter a contact")
+        .accessibilityLabel(backToForm ? L10n.AddContact.backToEditing : L10n.AddContact.a11yAddManually)
+        .accessibilityHint(backToForm ? "" : L10n.AddContact.a11yManualHint)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if !transitioning { openFromSheet() } }
         .accessibilityIdentifier("manual-entry")
@@ -386,7 +386,7 @@ struct CameraArea: View {
                 QRCameraView(onCode: { text in _ = onCode(text, "camera") },
                              onProblem: onProblem)
                     .transition(.opacity)
-                    .accessibilityLabel("Live camera QR preview")
+                    .accessibilityLabel(L10n.AddContact.a11yCameraPreview)
                     .accessibilityIdentifier("camera-preview")
             }
             #endif
@@ -458,7 +458,7 @@ struct CameraArea: View {
                 .accessibilityIdentifier("camera-note")
             if case .problem(let problem) = status, problem.retryable {
                 Button(action: onRetry) {
-                    Text("Try camera again")
+                    Text(L10n.AddContact.cameraRetry)
                         .font(.lexend(12))
                         .foregroundStyle(theme.inverse)
                         .padding(.horizontal, 14.4).padding(.vertical, 8.8)
@@ -472,7 +472,7 @@ struct CameraArea: View {
 
     private var note: String {
         switch status {
-        case .starting: "Opening camera…"
+        case .starting: L10n.AddContact.cameraOpening
         case .live: ""
         case .problem(let problem): problem.message
         }
@@ -498,7 +498,7 @@ struct CameraArea: View {
                     pill(symbol: "wave.3.right", title: "NFC")
                 }
                 .buttonStyle(.pressableFlat)
-                .accessibilityLabel("Read a contact via NFC")
+                .accessibilityLabel(L10n.AddContact.a11yReadNfc)
                 .accessibilityIdentifier("nfc-read")
             }
         }
@@ -519,7 +519,7 @@ struct CameraArea: View {
         message = ""
         NFCContactReader.shared.read(onText: { text in
             if !onCode(text, "nfc") && message.isEmpty {
-                message = "That tag has no contact SocialHub can read."
+                message = L10n.AddContact.nfcNoContact
             }
         }, onError: { text in
             message = text

@@ -50,8 +50,8 @@ struct BottomNav: View {
                     }
                 }
                 .buttonStyle(.pressableFlat)
-                .shellControlFocus("tab-\(item.rawValue)")
-                .accessibilityLabel(count > 0 ? "\(item.title), \(PendingRequest.badgeAccessibility(count))" : item.title)
+                .shellControlFocus("tab-\(item.rawValue)") // i18n-ignore: id
+                .accessibilityLabel(count > 0 ? "\(item.title), \(PendingRequest.badgeAccessibility(count))" : item.title) // i18n-ignore: two translated parts, comma-separated
                 .accessibilityValue(PendingRequest.badge(count) ?? "")
                 .accessibilityAddTraits(current ? [.isSelected, .isButton] : .isButton)
                 .accessibilityIdentifier("tab-\(item.rawValue)")
@@ -64,7 +64,7 @@ struct BottomNav: View {
         .overlay(Capsule().strokeBorder(theme.navBorder, lineWidth: 1))
         .shadow(color: theme.navShadow, radius: DesignTokens.navShadow.blur / 2, x: DesignTokens.navShadow.x, y: DesignTokens.navShadow.y)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Main navigation")
+        .accessibilityLabel(L10n.A11y.mainNavigation)
     }
 
     private func icon(for section: AppSection) -> ShIcon {

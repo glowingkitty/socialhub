@@ -1,7 +1,7 @@
 .options-fab.sc-appshell {
   position: fixed;
   bottom: var(--filter-control-bottom);
-  left: var(--filter-control-left);
+  inset-inline-start: var(--filter-control-left);
   display: grid;
   place-items: center;
   border-radius: 50%;

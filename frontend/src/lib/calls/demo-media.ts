@@ -1,3 +1,4 @@
+// i18n-ignore-file: the demo's drawn screen-share content stands for what the other person shares
 /**
  * Generated video for the demo's calls (docs/reports/media-inventory.md: drawn by this code, no
  * files): a person's "camera" (their initials on a slowly moving gradient), your own preview, and

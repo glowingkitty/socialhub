@@ -33,7 +33,7 @@ struct SpaceDetailScreen: View {
     private func content(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
             if space.listingSource == nil || !space.image.isEmpty {
-                GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)")
+                GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)") // i18n-ignore: no words (ids, values or translated parts)
             }
             if GuestPreviewLabel.enabled, model.fixtures.spaces.contains(where: { $0.id == space.id }) {
                 GuestPreviewLabel()
@@ -60,7 +60,7 @@ struct SpaceDetailScreen: View {
                 DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
             }
             if websiteInfo && space.listingSource == nil {
-                Text("No website is provided for this sample community.")
+                Text(L10n.Spaces.noWebsiteSample)
                     .font(.lexend(12))
                     .foregroundStyle(theme.muted)
                     .padding(.bottom, 16)
@@ -74,16 +74,16 @@ struct SpaceDetailScreen: View {
     private func actions(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
         HStack(spacing: 11) {
             if space.listingSource == nil {
-                roundAction("website", on: false, identifier: "space-website") {
+                roundAction(L10n.Spaces.website, on: false, identifier: "space-website") {
                     animate(reduced, Motion.small(reduced:)) { websiteInfo.toggle() }
                 }
-                .accessibilityValue(websiteInfo ? "Expanded" : "Collapsed")
+                .accessibilityValue(websiteInfo ? L10n.Spaces.a11yExpanded : L10n.Spaces.a11yCollapsed)
             }
-            roundAction("navigate", on: false, identifier: "space-navigate") {
+            roundAction(L10n.Spaces.navigate, on: false, identifier: "space-navigate") {
                 animate(reduced, Motion.page(reduced:)) { reader.scrollTo("space-location", anchor: .center) }
             }
-            .accessibilityHint("Shows the map")
-            roundAction(space.saved ? "Saved" : "Save", on: space.saved, identifier: "space-save") {
+            .accessibilityHint(L10n.Spaces.a11yShowsMap)
+            roundAction(space.saved ? L10n.Spaces.saved : L10n.Spaces.save, on: space.saved, identifier: "space-save") {
                 model.toggleSaved(space.id)
             }
             .disabled(model.isFiller(space: space) || (space.listingSource != nil && model.guest.active))
@@ -127,7 +127,7 @@ struct SpaceDetailScreen: View {
                 }
             }
             GatheringInfoBox {
-                GatheringInfoLine(text: "Come say hello", paragraph: false)
+                GatheringInfoLine(text: L10n.Spaces.comeSayHello, paragraph: false)
                 Text(SearchHighlight.text(space.category, query: query, theme: theme))
                     .font(.lexend(16, .bold))
                     .foregroundStyle(theme.ink)
@@ -137,7 +137,7 @@ struct SpaceDetailScreen: View {
                         other.id != space.id && other.communityPlaces.contains { $0.id == place.id }
                     }
                     if !others.isEmpty {
-                        GatheringInfoLine(text: "Also meets here", paragraph: false)
+                        GatheringInfoLine(text: L10n.Spaces.alsoMeetsHere, paragraph: false)
                         ForEach(others) { community in
                             ItemButton(title: community.title, identifier: "community-at-place-\(community.id)") {
                                 model.push(.space(community.id))
@@ -155,8 +155,8 @@ struct SpaceDetailScreen: View {
             CommunityMap(kind: .space, places: model.mapPlaces([space]), selectedId: space.id, mode: .still)
                 .frame(height: CommunityMap.miniHeight)
                 .id("space-location")
-            FamiliarPeople(title: "Familiar faces", personIds: space.visitors,
-                           empty: "No familiar visits recorded yet.")
+            FamiliarPeople(title: L10n.Spaces.familiarFaces, personIds: space.visitors,
+                           empty: L10n.Spaces.noFamiliarVisits)
         }
     }
 }

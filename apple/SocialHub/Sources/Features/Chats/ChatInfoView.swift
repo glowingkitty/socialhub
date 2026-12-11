@@ -79,7 +79,7 @@ struct ChatInfoView: View {
             return .handled
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Chat info for \(chat.title)")
+        .accessibilityLabel(L10n.Chats.a11yChatInfoFor(name: chat.title))
         .accessibilityIdentifier("chat-info")
     }
 
@@ -90,14 +90,14 @@ struct ChatInfoView: View {
             Button(action: back) {
                 HStack(spacing: 6.4) {
                     IconView(.back, width: 13.5, height: 24)
-                    Text("Chat").font(.lexend(12.8))
+                    Text(L10n.Chats.backChat).font(.lexend(12.8))
                 }
                 .foregroundStyle(theme.accent)
                 .padding(.vertical, 7.2)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Back to the chat with \(chat.title)")
+            .accessibilityLabel(L10n.Chats.a11yBackToChatWith(name: chat.title))
             .accessibilityIdentifier("chat-info-back")
             Spacer(minLength: 0)
         }
@@ -123,7 +123,7 @@ struct ChatInfoView: View {
                     .font(.lexend(20, .bold))
                     .foregroundStyle(theme.ink)
                     .multilineTextAlignment(.center)
-                Text(isGroup ? "\(chat.personIds.count + 1) members · Group info" : blocked ? "Blocked" : "View profile")
+                Text(isGroup ? L10n.Groups.headerMembers(count: chat.personIds.count + 1) : blocked ? L10n.Chats.blockedState : L10n.Chats.viewProfile)
                     .font(.lexend(12))
                     .foregroundStyle(theme.muted)
             }
@@ -131,7 +131,7 @@ struct ChatInfoView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(isGroup ? "Group info for \(chat.title)" : "Open \(chat.title)’s profile")
+        .accessibilityLabel(isGroup ? L10n.Groups.a11yInfoFor(name: chat.title) : L10n.Chats.a11yOpenProfile(name: chat.title))
         .accessibilityIdentifier("chat-info-person")
     }
 
@@ -163,7 +163,7 @@ struct ChatInfoView: View {
                 .opacity(chat.messages.isEmpty ? 0.5 : 1)
             disappearingRow
             if !isGroup {
-                actionRow(blocked ? "Unblock \(first)" : "Block \(first)", icon: "nosign",
+                actionRow(blocked ? L10n.Chats.unblockName(name: first) : "Block \(first)", icon: "nosign",
                           color: blocked ? theme.ink : danger, identifier: "chat-info-block") {
                     if blocked { unblock() } else { asking = true }
                 }
@@ -248,7 +248,7 @@ struct ChatInfoView: View {
         .scrollBounceBehavior(.basedOnSize)
         .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Shared in this chat")
+        .accessibilityLabel(L10n.Chats.a11ySharedInChat)
         .accessibilityIdentifier("chat-info-tabs")
     }
 
@@ -269,13 +269,13 @@ struct ChatInfoView: View {
             switch shown {
             case .media: mediaGrid(items.media)
             case .files:
-                list(items.files, label: "Files") { entry in
+                list(items.files, label: L10n.Chats.infoTabFiles) { entry in
                     if let item = entry.item {
                         FileRowView(chat: chat, message: entry.message, index: entry.index, item: item)
                     }
                 }
             case .voice:
-                list(items.voice, label: "Voice messages") { entry in
+                list(items.voice, label: L10n.Chats.infoTabVoice) { entry in
                     if let item = entry.item {
                         VoiceMessageView(chat: chat, message: entry.message, index: entry.index, item: item)
                     }
@@ -300,18 +300,18 @@ struct ChatInfoView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Photos and videos")
+        .accessibilityLabel(L10n.Chats.a11yPhotosAndVideos)
         .accessibilityIdentifier("chat-info-grid")
     }
 
     private func mediaLabel(_ entry: ChatInfoEntry) -> String {
         let kind = entry.item?.kind == .video ? "Video" : "Photo"
-        let from = entry.message.authorId == "me" ? "you" : model.person(entry.message.authorId)?.name ?? "Someone"
+        let from = entry.message.authorId == "me" ? L10n.Groups.youObject : model.person(entry.message.authorId)?.name ?? L10n.Chats.someone
         return "\(kind) from \(from), \(entry.message.time)"
     }
 
     private func meta(_ message: Message) -> some View {
-        Text(ChatInfoLogic.meta(message) { model.person($0)?.name ?? "Someone" })
+        Text(ChatInfoLogic.meta(message) { model.person($0)?.name ?? L10n.Chats.someone })
             .font(.lexend(11.2))
             .foregroundStyle(theme.muted)
             .padding(.horizontal, 4)
@@ -368,7 +368,7 @@ struct ChatInfoView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Links")
+        .accessibilityLabel(L10n.Chats.infoTabLinks)
         .accessibilityIdentifier("chat-info-links")
     }
 
@@ -424,7 +424,7 @@ struct ChatBlockedNote: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("chat-blocked-text")
             Button(action: unblock) {
-                Text("Unblock")
+                Text(L10n.Chats.unblock)
                     .font(.lexend(13.6, .medium))
                     .foregroundStyle(theme.ink)
                     .padding(.vertical, 6).padding(.horizontal, 14)
@@ -471,15 +471,15 @@ struct ChatReadReceiptsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Read receipts").font(.lexend(14.4, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+            Text(L10n.Chats.readReceipts).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             switch chat.receipts?.setting {
             case .group(let on, let canChange):
                 if canChange {
-                    SettingsCheckbox(title: "For everyone in this group", on: on, disabled: busy, identifier: "chat-read-receipts-group") { next in
+                    SettingsCheckbox(title: L10n.Chats.receiptsForEveryone, on: on, disabled: busy, identifier: "chat-read-receipts-group") { next in
                         change(scope: "group", on: next)
                     }
                 } else {
-                    Text(on ? "On for everyone · admins can change this" : "Off for everyone · admins can change this")
+                    Text(on ? L10n.Chats.receiptsOnEveryone : L10n.Chats.receiptsOffEveryone)
                         .font(.lexend(12.8)).foregroundStyle(theme.muted)
                 }
             case .chat(_, let chosen, let defaultOn, _):

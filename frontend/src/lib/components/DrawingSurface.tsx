@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { correctShape, INK_COLORS, INK_WIDTH, segmentDistance, type InkPoint, type InkStroke } from "#lib/drawing";
 import { EditorIconSvg, type EditorIcon } from "./PhotoEditorIcons";
+import { t } from "#lib/i18n";
 import "./DrawingSurface.css";
 
 type View = { x: number; y: number; scale: number };
@@ -38,16 +39,16 @@ export function DrawingTools({ tools }: { tools: Tools }) {
   function control(label: string, icon: EditorIcon, onClick: () => void, pressed?: boolean, disabled?: boolean) {
     return <button type="button" aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}><EditorIconSvg name={icon} size={20} /></button>;
   }
-  return <div className="drawing-tools" role="group" aria-label="Drawing tools">
+  return <div className="drawing-tools" role="group" aria-label={t("drawing.tools")}>
     <div>
-      {control("Pen", "draw", () => tools.setEraser(false), !tools.eraser)}
-      {control("Eraser", "eraser", () => tools.setEraser(true), tools.eraser)}
-      {control("Undo drawing", "reset", tools.undo, undefined, !tools.canUndo)}
-      {control("Redo drawing", "rotate", tools.redo, undefined, !tools.canRedo)}
-      {control("Shape correction", "shapes", () => tools.setCorrection(!tools.correction), tools.correction)}
+      {control(t("drawing.pen"), "draw", () => tools.setEraser(false), !tools.eraser)}
+      {control(t("drawing.eraser"), "eraser", () => tools.setEraser(true), tools.eraser)}
+      {control(t("drawing.undo"), "reset", tools.undo, undefined, !tools.canUndo)}
+      {control(t("drawing.redo"), "rotate", tools.redo, undefined, !tools.canRedo)}
+      {control(t("drawing.shapeCorrection"), "shapes", () => tools.setCorrection(!tools.correction), tools.correction)}
     </div>
     <div>
-      {INK_COLORS.map(([name, value]) => <button key={value} type="button" aria-label={name} title={name}
+      {INK_COLORS.map(([name, value]) => <button key={value} type="button" aria-label={t(name)} title={t(name)}
         aria-pressed={tools.color === value} onClick={() => { tools.setColor(value); tools.setEraser(false); }}>
         <span style={{ backgroundColor: value }} />
       </button>)}
@@ -159,7 +160,7 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
     setErased(new Set());
   }
   const visible = [...strokes.filter((_, i) => !erased.has(i)), ...(draft.length ? [{ color: tools.color, width: INK_WIDTH, points: draft }] : [])];
-  return <div ref={stage} className="drawing-surface" role="group" aria-label="Drawing canvas" tabIndex={0} data-zoom={view.scale.toFixed(2)}
+  return <div ref={stage} className="drawing-surface" role="group" aria-label={t("drawing.canvas")} tabIndex={0} data-zoom={view.scale.toFixed(2)}
     onPointerDown={down} onPointerMove={move} onPointerUp={(event) => end(event, true)}
     onPointerCancel={(event) => end(event, false)} onLostPointerCapture={(event) => end(event, false)}
     onWheel={zoomable ? (event) => {

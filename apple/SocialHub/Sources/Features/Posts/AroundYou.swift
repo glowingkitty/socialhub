@@ -21,12 +21,12 @@ struct AroundYouSection: View {
     var body: some View {
         if !picks.isEmpty {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Around you")
+                Text(L10n.Places.aroundYou)
                     .font(.lexend(22, .bold))
                     .foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 if !picks.people.isEmpty {
-                    row("people", title: "People nearby", link: "See people", section: .people) {
+                    row("people", title: L10n.AddContact.peopleNearby, link: L10n.Places.seePeople, section: .people) {
                         ForEach(picks.people) { person in
                             ProfileCardButton(person: person, portraitReveal: false) { model.openPostAuthor(person.id) }
                                 .frame(width: personWidth)
@@ -34,12 +34,12 @@ struct AroundYouSection: View {
                     }
                 }
                 if !picks.events.isEmpty {
-                    row("events", title: "Events nearby", link: "See events", section: .events) {
+                    row("events", title: L10n.Events.nearby, link: L10n.Places.seeEvents, section: .events) {
                         ForEach(picks.events) { event in gathering(model.gatheringCard(event), route: .event(event.id)) }
                     }
                 }
                 if !picks.spaces.isEmpty {
-                    row("spaces", title: "Communities nearby", link: "See communities", section: .spaces) {
+                    row("spaces", title: L10n.Shell.spacesNearby, link: L10n.Places.seeSpaces, section: .spaces) {
                         ForEach(picks.spaces) { space in gathering(model.gatheringCard(space), route: .space(space.id)) }
                     }
                 }
@@ -51,7 +51,7 @@ struct AroundYouSection: View {
             .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
             .padding(.vertical, metrics.wide ? 34 : 26)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Around you")
+            .accessibilityLabel(L10n.Places.aroundYou)
             .accessibilityIdentifier("around-you")
         }
     }
@@ -113,7 +113,7 @@ struct AroundYouSection: View {
         .buttonStyle(.pressable)
         .frame(width: gatheringWidth)
         .onPinchOpen { animate(reduced, Motion.page(reduced:)) { model.push(route) } }
-        .accessibilityLabel("View \(card.title)")
+        .accessibilityLabel(L10n.Events.viewTitle(title: card.title))
         .accessibilityHint("\(card.line1), \(card.line2). \(card.label)")
         .accessibilityIdentifier("around-\(card.kind.rawValue)-\(card.id)")
     }
@@ -128,7 +128,7 @@ struct ShowMorePostsButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(loading ? "Loading posts…" : "Show more posts")
+            Text(loading ? L10n.Posts.loadingPosts : L10n.Posts.showMorePosts)
                 .font(.lexend(14.4, .medium))
                 .foregroundStyle(theme.ink)
                 .padding(.horizontal, 20)

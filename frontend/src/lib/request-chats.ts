@@ -15,6 +15,7 @@ import { avatarSrc } from "./media";
 import { openPanel, panels } from "./panels";
 import { onMessageOutgoing, social, type MessageRequest } from "./social";
 import type { Conversation, Person } from "./types";
+import { t } from "./i18n";
 
 export const REQUEST_CHAT_PREFIX = "request:";
 export const MESSAGE_REQUEST_CHARS = 500;
@@ -25,18 +26,18 @@ const chatIdFor = (personId: string) => REQUEST_CHAT_PREFIX + personId;
 
 /** What the server and core refuse, in words. */
 export function messageRequestError(message: string) {
-  if (/message_requests_off/.test(message)) return "They don’t take message requests right now.";
-  if (/rate_limited|429/.test(message)) return "You sent many message requests today. Try again tomorrow.";
-  if (/message_request_waiting/.test(message)) return "They already sent you a request. Look in People.";
-  if (/already_connected/.test(message)) return "You’re already connected. Open your chat instead.";
-  if (/signup_required/.test(message)) return "Sign up to send message requests.";
-  if (/too_long|invalid_text/.test(message)) return `Keep it under ${MESSAGE_REQUEST_CHARS} characters.`;
-  return "Couldn’t send it. Try again.";
+  if (/message_requests_off/.test(message)) return t("chats.requestsOff");
+  if (/rate_limited|429/.test(message)) return t("chats.requestsRateLimited");
+  if (/message_request_waiting/.test(message)) return t("chats.requestsWaiting");
+  if (/already_connected/.test(message)) return t("chats.requestsConnected");
+  if (/signup_required/.test(message)) return t("chats.requestsSignup");
+  if (/too_long|invalid_text/.test(message)) return t("chats.requestsTooLong", { max: MESSAGE_REQUEST_CHARS });
+  return t("chats.requestsSendError");
 }
 
 function requestMessage(request: MessageRequest) {
   return {
-    id: `request-message:${request.id}`, authorId: "me", text: request.text ?? "", time: "Sent",
+    id: `request-message:${request.id}`, authorId: "me", text: request.text ?? "", time: t("chats.statusSent"),
     messageRequest: true,
   };
 }

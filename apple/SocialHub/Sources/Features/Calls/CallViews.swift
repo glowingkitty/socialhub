@@ -101,8 +101,8 @@ private struct DemoScreenView: View {
             Color(red: 0.96, green: 0.95, blue: 0.93)
             VStack(alignment: .leading, spacing: 10) {
                 Text(title).font(.system(size: 28, weight: .bold))
-                ForEach(["Plan for Saturday: meet at the bakery at 10,", "walk along the river to the market,",
-                         "lunch at the long table near the fountain,", "and the photo walk in the old town afterwards."], id: \.self) {
+                ForEach(["Plan for Saturday: meet at the bakery at 10,", "walk along the river to the market,", // i18n-ignore: demo shared-screen content
+                         "lunch at the long table near the fountain,", "and the photo walk in the old town afterwards."], id: \.self) { // i18n-ignore: demo content
                     Text($0).font(.system(size: 14))
                 }
                 HStack(alignment: .bottom, spacing: 18) {
@@ -111,7 +111,7 @@ private struct DemoScreenView: View {
                     }
                 }
                 .padding(.top, 12)
-                Text("Small print stays readable: pinch or use the + button.").font(.system(size: 10)).foregroundStyle(.secondary)
+                Text(verbatim: "Small print stays readable: pinch or use the + button.").font(.system(size: 10)).foregroundStyle(.secondary) // i18n-ignore: demo shared-screen content
             }
             .foregroundStyle(Color(white: 0.17))
             .padding(28)
@@ -150,7 +150,7 @@ private struct ZoomableScreenView<Content: View>: View {
                 })
                 .onTapGesture(count: 2) { set(scale > 1 ? 1 : 2.5) }
                 .accessibilityElement()
-                .accessibilityLabel("\(title)’s shared screen, \(Int(scale * 100)) percent")
+                .accessibilityLabel(L10n.Calls.a11ySharedScreenShort(name: title, percent: Int(scale * 100)))
                 .accessibilityAdjustableAction { direction in
                     switch direction {
                     case .increment: set(scale * 1.5)
@@ -160,9 +160,9 @@ private struct ZoomableScreenView<Content: View>: View {
                 }
                 .accessibilityIdentifier("call-shared-screen")
             VStack(spacing: 6) {
-                zoomButton("plus.magnifyingglass", "Zoom in", disabled: scale >= 5) { set(scale * 1.5) }
-                zoomButton("minus.magnifyingglass", "Zoom out", disabled: scale <= 1) { set(scale / 1.5) }
-                zoomButton("arrow.down.right.and.arrow.up.left", "Fit the screen", disabled: scale == 1) { set(1) }
+                zoomButton("plus.magnifyingglass", L10n.Calls.a11yZoomIn, disabled: scale >= 5) { set(scale * 1.5) }
+                zoomButton("minus.magnifyingglass", L10n.Calls.a11yZoomOut, disabled: scale <= 1) { set(scale / 1.5) }
+                zoomButton("arrow.down.right.and.arrow.up.left", L10n.Calls.a11yZoomFit, disabled: scale == 1) { set(1) }
             }
             .padding(.trailing, 12)
             .padding(.bottom, 150)
@@ -224,6 +224,11 @@ struct CallScreenView: View {
 
     // MARK: incoming
 
+    /// "End-to-end encrypted video call" (web `calls.incomingKind…`).
+    private func incomingKind(video: Bool, postQuantum: Bool) -> String {
+        if video { return postQuantum ? L10n.Calls.incomingKindVideoPq : L10n.Calls.incomingKindVideo }
+        return postQuantum ? L10n.Calls.incomingKindVoicePq : L10n.Calls.incomingKindVoice
+    }
     private var incoming: some View {
         let video = call.media == .video
         return ZStack(alignment: .bottom) {
@@ -231,23 +236,23 @@ struct CallScreenView: View {
             VStack(spacing: 8) {
                 avatar(96)
                 Text(call.title).font(.lexend(28, .bold)).foregroundStyle(theme.ink).multilineTextAlignment(.center)
-                Label { Text("\(EncryptionLabel.label(postQuantum: call.postQuantum)) \(video ? "video" : "voice") call") } icon: { Image(systemName: "lock") }
+                Label { Text(incomingKind(video: video, postQuantum: call.postQuantum == true)) } icon: { Image(systemName: "lock") }
                     .font(.lexend(14)).foregroundStyle(theme.muted)
                     .accessibilityIdentifier("call-incoming-kind")
                     .accessibilityValue(EncryptionLabel.state(postQuantum: call.postQuantum))
                 HStack(spacing: 40) {
-                    RoundCallButton(label: "Decline", systemImage: "phone.down.fill", fill: declineRed, ink: .white,
-                                    accessibility: "Decline call from \(call.title)") { Task { await calls.decline() } }
+                    RoundCallButton(label: L10n.Calls.decline, systemImage: "phone.down.fill", fill: declineRed, ink: .white,
+                                    accessibility: L10n.Calls.a11yDeclineFrom(name: call.title)) { Task { await calls.decline() } }
                         .accessibilityIdentifier("call-decline")
-                    RoundCallButton(label: "Accept", systemImage: video ? "video.fill" : "phone.fill", fill: acceptGreen, ink: .white,
-                                    accessibility: "Accept \(video ? "video " : "")call from \(call.title)") { accept(video: true) }
+                    RoundCallButton(label: L10n.Calls.accept, systemImage: video ? "video.fill" : "phone.fill", fill: acceptGreen, ink: .white,
+                                    accessibility: video ? L10n.Calls.a11yAcceptVideoFrom(name: call.title) : L10n.Calls.a11yAcceptFrom(name: call.title)) { accept(video: true) }
                         .accessibilityIdentifier("call-accept")
                         .accessibilityFocused($focusPrimary)
                 }
                 .padding(.top, 16)
                 if video {
                     Button { accept(video: false) } label: {
-                        Text("Answer without video").font(.lexend(14)).foregroundStyle(theme.ink)
+                        Text(L10n.Calls.answerWithoutVideo).font(.lexend(14)).foregroundStyle(theme.ink)
                             .padding(.horizontal, 14).padding(.vertical, 8)
                             .background(Capsule().fill(theme.surfaceSoft))
                     }
@@ -275,7 +280,7 @@ struct CallScreenView: View {
         let _ = calls.mediaRevision
         if call.remoteScreen {
             ZoomableScreenView(title: call.title) {
-                if call.demo { DemoScreenView(title: "\(call.title)’s weekend plan") } else { CallTrackView(track: media?.remoteScreenTrack, fill: false) }
+                if call.demo { DemoScreenView(title: "\(call.title)’s weekend plan") /* i18n-ignore: demo shared-screen content */ } else { CallTrackView(track: media?.remoteScreenTrack, fill: false) }
             }
         } else if call.remoteCamera {
             if call.demo { DemoVideoView(name: call.title, seed: 1) } else { CallTrackView(track: media?.remoteCameraTrack) }
@@ -318,7 +323,7 @@ struct CallScreenView: View {
                         }
                         .buttonStyle(.pressable)
                         .foregroundStyle(theme.ink)
-                        .accessibilityLabel("Minimise call")
+                        .accessibilityLabel(L10n.Calls.a11yMinimize)
                         .accessibilityIdentifier("call-minimize")
                     } else { Color.clear.frame(width: 44, height: 44) }
                     Spacer()
@@ -340,7 +345,7 @@ struct CallScreenView: View {
                         .menuStyle(.button)
                         .buttonStyle(.pressable)
                         .foregroundStyle(theme.ink)
-                        .accessibilityLabel("Call options")
+                        .accessibilityLabel(L10n.Calls.a11yOptions)
                         .accessibilityIdentifier("call-options")
                     } else { Color.clear.frame(width: 44, height: 44) }
                 }
@@ -348,7 +353,7 @@ struct CallScreenView: View {
                     HStack(spacing: 8) {
                         Circle().fill(.white).frame(width: 8, height: 8)
                         Text(CallText.sharing).font(.lexend(14, .semibold))
-                        Button("Stop sharing") { Task { await calls.setScreen(false) } }
+                        Button(L10n.Calls.stopSharing) { Task { await calls.setScreen(false) } }
                             .font(.lexend(13))
                             .padding(.horizontal, 10).padding(.vertical, 4)
                             .background(Capsule().fill(.white)).foregroundStyle(declineRed)
@@ -365,7 +370,7 @@ struct CallScreenView: View {
                     if !video { avatar(screen.shortLandscape ? 84 : 128) }
                     Text(call.title).font(.lexend(video ? 20 : screen.shortLandscape ? 22 : 28, .bold)).foregroundStyle(ink).multilineTextAlignment(.center)
                         .padding(.top, video ? 0 : 8)
-                    Text(call.remoteMuted && call.phase == .active ? "\(status) · muted" : status)
+                    Text(call.remoteMuted && call.phase == .active ? L10n.Calls.statusMuted(status: status) : status)
                         .font(.lexend(18)).monospacedDigit().foregroundStyle(muted)
                         .accessibilityIdentifier("call-status")
                         .accessibilityAddTraits(.updatesFrequently)
@@ -390,7 +395,7 @@ struct CallScreenView: View {
                             .accessibilityHidden(true)
                         Text(CallText.compare(call.title)).font(.lexend(14)).foregroundStyle(video ? .white : theme.muted)
                             .multilineTextAlignment(.center)
-                        Button("Done") { verifying = false }
+                        Button(L10n.Common.done) { verifying = false }
                             .font(.lexend(14)).foregroundStyle(theme.ink)
                             .padding(.horizontal, 14).padding(.vertical, 6)
                             .background(Capsule().fill(theme.surfaceSoft))
@@ -418,7 +423,7 @@ struct CallScreenView: View {
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, screen.shortLandscape ? 12 : 28)
             if call.camera, !ended {
                 Group {
-                    if call.demo { DemoVideoView(name: "You", seed: call.facing == .front ? 2 : 0) }
+                    if call.demo { DemoVideoView(name: L10n.Calls.you, seed: call.facing == .front ? 2 : 0) }
                     else { CallTrackView(track: media?.localCameraTrack, mirrored: call.facing == .front) }
                 }
                 .frame(width: screen.shortLandscape ? 160 : 112, height: screen.shortLandscape ? 110 : 150)
@@ -427,13 +432,13 @@ struct CallScreenView: View {
                 .shadow(color: .black.opacity(0.35), radius: 9, y: 6)
                 .padding(.top, screen.shortLandscape ? 64 : 132).padding(.trailing, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .accessibilityLabel("Your camera")
+                .accessibilityLabel(L10n.Calls.a11yYourCamera)
                 .accessibilityIdentifier("call-preview")
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-        .accessibilityLabel("Call with \(call.title)")
+        .accessibilityLabel(L10n.Calls.a11yCallWith(name: call.title))
         .accessibilityIdentifier("call-screen")
         .onAppear { focusPrimary = true }
     }
@@ -443,30 +448,30 @@ struct CallScreenView: View {
         let labelInk: Color? = video ? .white : nil
         HStack(spacing: video ? 14 : 28) {
             if ended {
-                RoundCallButton(label: "Close", systemImage: "xmark", fill: theme.surface, ink: theme.ink, accessibility: "Close", size: size) { calls.dismiss() }
+                RoundCallButton(label: L10n.Common.close, systemImage: "xmark", fill: theme.surface, ink: theme.ink, accessibility: L10n.Common.close, size: size) { calls.dismiss() }
             } else {
-                RoundCallButton(label: call.muted ? "Unmute" : "Mute", systemImage: call.muted ? "mic.slash.fill" : "mic",
+                RoundCallButton(label: call.muted ? L10n.Calls.unmute : L10n.Calls.mute, systemImage: call.muted ? "mic.slash.fill" : "mic",
                                 fill: call.muted ? theme.ink : theme.surface, ink: call.muted ? theme.page : theme.ink,
-                                accessibility: call.muted ? "Unmute" : "Mute", size: size, labelInk: labelInk) { calls.toggleMute() }
+                                accessibility: call.muted ? L10n.Calls.unmute : L10n.Calls.mute, size: size, labelInk: labelInk) { calls.toggleMute() }
                     .accessibilityAddTraits(call.muted ? [.isToggle, .isSelected] : [.isToggle])
                     .accessibilityIdentifier("call-mute")
                 if call.videoAllowed {
-                    RoundCallButton(label: "Camera", systemImage: call.camera ? "video" : "video.slash",
+                    RoundCallButton(label: L10n.Calls.camera, systemImage: call.camera ? "video" : "video.slash",
                                     fill: call.camera ? theme.surface : theme.ink, ink: call.camera ? theme.ink : theme.page,
-                                    accessibility: call.camera ? "Turn camera off" : "Turn camera on", size: size, labelInk: labelInk) {
+                                    accessibility: call.camera ? L10n.Calls.a11yCameraOff : L10n.Calls.a11yCameraOn, size: size, labelInk: labelInk) {
                         Task { await calls.setCamera(!call.camera) }
                     }
                     .accessibilityIdentifier("call-camera")
                 }
                 if call.camera && call.canSwitch {
-                    RoundCallButton(label: "Flip", systemImage: "arrow.triangle.2.circlepath.camera", fill: theme.surface, ink: theme.ink,
-                                    accessibility: "Switch camera", size: size, labelInk: labelInk) { Task { await calls.switchCamera() } }
+                    RoundCallButton(label: L10n.Calls.flip, systemImage: "arrow.triangle.2.circlepath.camera", fill: theme.surface, ink: theme.ink,
+                                    accessibility: L10n.Calls.a11ySwitchCamera, size: size, labelInk: labelInk) { Task { await calls.switchCamera() } }
                         .accessibilityIdentifier("call-flip")
                 }
                 if call.videoAllowed && call.phase == .active && calls.supportsScreenShare {
-                    RoundCallButton(label: "Share", systemImage: "rectangle.on.rectangle", fill: call.screen ? theme.ink : theme.surface,
+                    RoundCallButton(label: L10n.Calls.shareScreen, systemImage: "rectangle.on.rectangle", fill: call.screen ? theme.ink : theme.surface,
                                     ink: call.screen ? theme.page : theme.ink,
-                                    accessibility: call.screen ? "Stop sharing your screen" : "Share your screen", size: size, labelInk: labelInk) {
+                                    accessibility: call.screen ? L10n.Calls.a11yStopScreen : L10n.Calls.a11yShareScreen, size: size, labelInk: labelInk) {
                         Task { await calls.setScreen(!call.screen) }
                     }
                     .accessibilityIdentifier("call-share")
@@ -474,8 +479,8 @@ struct CallScreenView: View {
                 if call.phase == .active, call.transcribe != nil {
                     CallTranscribeToggle(call: call, calls: calls, size: size, labelInk: labelInk)
                 }
-                RoundCallButton(label: "End", systemImage: "phone.down.fill", fill: declineRed, ink: .white,
-                                accessibility: "End call", size: size, labelInk: labelInk) { Task { await calls.hangUp() } }
+                RoundCallButton(label: L10n.Calls.endShort, systemImage: "phone.down.fill", fill: declineRed, ink: .white,
+                                accessibility: L10n.Calls.endCall, size: size, labelInk: labelInk) { Task { await calls.hangUp() } }
                     .accessibilityIdentifier("call-end")
                     .accessibilityFocused($focusPrimary)
             }
@@ -563,16 +568,16 @@ struct ChatCallButton: View {
                 } onPressingChanged: { pressing in held = pressing && !busy }
                 #if os(macOS)
                 .contextMenu {
-                    Button("Video call") { model.startCall(conversation.id, media: .video) }.disabled(busy)
+                    Button(L10n.Calls.videoCall) { model.startCall(conversation.id, media: .video) }.disabled(busy)
                 }
                 #endif
                 .opacity(busy ? 0.45 : 1)
                 .accessibilityElement()
                 .accessibilityAddTraits(.isButton)
-                .accessibilityLabel("Call \(conversation.title)")
-                .accessibilityHint("Tap for a voice call. Press and hold for a video call.")
+                .accessibilityLabel(L10n.Calls.a11yCallPerson(name: conversation.title))
+                .accessibilityHint(L10n.Calls.a11yCallButtonHintTouch)
                 .accessibilityAction { if !busy { model.startCall(conversation.id, media: .audio) } }
-                .accessibilityAction(named: "Video call") { if !busy { model.startCall(conversation.id, media: .video) } }
+                .accessibilityAction(named: L10n.Calls.videoCall) { if !busy { model.startCall(conversation.id, media: .video) } }
                 .accessibilityIdentifier("chat-call")
         }
     }
@@ -620,8 +625,8 @@ struct LockedChatCallButton: View {
             }
         }
         .zIndex(5)
-        .accessibilityLabel("Call \(name)")
-        .accessibilityValue("Not available")
+        .accessibilityLabel(L10n.Calls.a11yCallPerson(name: name))
+        .accessibilityValue(L10n.Calls.a11yNotAvailable)
         .accessibilityHint(reason)
         .accessibilityIdentifier("chat-call")
         .onHover { inside in
@@ -655,20 +660,20 @@ struct CallHeaderControl: View {
                     .frame(height: 36)
                 }
                 .buttonStyle(.pressableFlat)
-                .accessibilityLabel("Return to the call, \(status)\(calls.transcribing ? ", being transcribed" : "")")
+                .accessibilityLabel(calls.transcribing ? L10n.Calls.a11yReturnTranscribed(status: status) : L10n.Calls.a11yReturn(status: status))
                 .accessibilityIdentifier("call-header-time")
                 Button { Task { await calls.hangUp() } } label: {
                     Image(systemName: "phone.down.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 36, height: 36).background(Circle().fill(declineRed))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("End call")
+                .accessibilityLabel(L10n.Calls.endCall)
                 .accessibilityIdentifier("call-header-end")
             }
             .padding(3)
             .background(Capsule().fill(pillDark))
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Call with \(call.title)")
+            .accessibilityLabel(L10n.Calls.a11yCallWith(name: call.title))
             .accessibilityIdentifier("call-header-control")
         }
     }
@@ -689,7 +694,7 @@ struct CallPillView: View {
                         Text(status).font(.lexend(12.8, .semibold)).monospacedDigit()
                         Text("· \(call.title)").font(.lexend(12.8)).lineLimit(1)
                         if call.screen {
-                            Text("Sharing").font(.lexend(11, .semibold)).padding(.horizontal, 6).padding(.vertical, 1)
+                            Text(L10n.Calls.pillSharing).font(.lexend(11, .semibold)).padding(.horizontal, 6).padding(.vertical, 1)
                                 .background(RoundedRectangle(cornerRadius: 6).fill(declineRed))
                         }
                         // The call is being transcribed: the reminder stays while minimised.
@@ -706,7 +711,7 @@ struct CallPillView: View {
                     .shadow(color: .black.opacity(0.22), radius: 7, y: 4)
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Call with \(call.title), \(status)\(calls.transcribing ? ", being transcribed" : ""). Open the chat")
+                .accessibilityLabel(calls.transcribing ? L10n.Calls.a11yPillTranscribed(name: call.title, status: status) : L10n.Calls.a11yPill(name: call.title, status: status))
 
                 .accessibilityIdentifier("call-pill")
             }
@@ -769,7 +774,7 @@ struct CallLineView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(text).font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
                 Text(record.map { r in r.group == true && !r.outgoing && by != nil ? "\(by!) · \(message.time)" : CallText.detail(r, time: message.time) }
-                     ?? "\(outgoing ? "Outgoing" : "Incoming") · \(message.time)")
+                     ?? CallText.detail(outgoing: outgoing, time: message.time))
                     .font(.lexend(11.5)).foregroundStyle(theme.muted)
             }
         }

@@ -3,6 +3,7 @@ import Modal from "#lib/Modal";
 import { exportSketch, type InkStroke } from "#lib/drawing";
 import DrawingSurface, { DrawingTools, useDrawing } from "./DrawingSurface";
 import { EditorIconSvg } from "./PhotoEditorIcons";
+import { t } from "#lib/i18n";
 import "./PhotoEditor.css";
 
 export default function SketchEditor({ onCancel, onDone }: { onCancel: () => void; onDone: (file: File) => void }) {
@@ -10,11 +11,11 @@ export default function SketchEditor({ onCancel, onDone }: { onCancel: () => voi
   const tools = useDrawing(strokes, setStrokes);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  return <Modal aria-label="Sketch" className="photo-editor sketch-editor" data-component="PhotoEditor" onClose={() => { if (!busy) onCancel(); }}>
+  return <Modal aria-label={t("drawing.sketch")} className="photo-editor sketch-editor" data-component="PhotoEditor" onClose={() => { if (!busy) onCancel(); }}>
     <header className="photo-editor-bar">
-      <button type="button" className="photo-editor-icon" aria-label="Cancel" disabled={busy} onClick={onCancel}><EditorIconSvg name="cancel" /></button>
-      <h2>Sketch</h2>
-      <button type="button" className="photo-editor-icon photo-editor-done" aria-label="Add sketch" disabled={!strokes.length || busy}
+      <button type="button" className="photo-editor-icon" aria-label={t("common.cancel")} disabled={busy} onClick={onCancel}><EditorIconSvg name="cancel" /></button>
+      <h2>{t("drawing.sketch")}</h2>
+      <button type="button" className="photo-editor-icon photo-editor-done" aria-label={t("drawing.addSketch")} disabled={!strokes.length || busy}
         onClick={() => {
           setBusy(true);
           void exportSketch(strokes).then(onDone, (failure: Error) => { setError(failure.message); setBusy(false); });

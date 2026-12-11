@@ -4,6 +4,9 @@ import type { Person } from "./types";
 import { observable } from "./store";
 import { goto } from "./router";
 import { ownPostTarget } from "./own-post-route";
+import { t, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i18n";
+/** A message key without placeholders. */
+type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
 export type Panel =
   | { kind: "share" }
   | { kind: "profile" | "event" | "space" | "chat" | "contact" | "post" | "project"; id: string };
@@ -40,11 +43,11 @@ const encodePanel = (panel: Panel) => panel.kind === "share" ? "share" : `${pane
  * to its parent (`from`) or the section. The Apple app mirrors this in `AppModel.back()`.
  */
 type HistoryState = { appDepth?: number; backLabel?: string };
-const SECTION_LABELS: Record<string, string> = {
-  people: "People", posts: "Posts", events: "Events", spaces: "Communities", chats: "Chats", add_contact: "Add contact", profile: "Profile",
+const SECTION_LABELS: Record<string, MessageKey> = {
+  people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats", add_contact: "shell.sectionAddContact", profile: "common.profile",
 };
-const KIND_LABELS: Record<Panel["kind"], string> = {
-  share: "Share", profile: "Profile", event: "Event", space: "Community", chat: "Chat", contact: "Contact", post: "Post", project: "Projects",
+const KIND_LABELS: Record<Panel["kind"], MessageKey> = {
+  share: "common.share", profile: "common.profile", event: "shell.kindEvent", space: "shell.kindSpace", chat: "shell.kindChat", contact: "shell.kindContact", post: "shell.kindPost", project: "shell.kindProjects",
 };
 let nameOf: (panel: Panel) => string | undefined = () => undefined;
 /** The shell names people (and anything else it knows) for back labels. */
@@ -52,9 +55,9 @@ export function setPanelNamer(namer: (panel: Panel) => string | undefined) { nam
 /** What a URL shows, as a back-button label ("Posts", "Profile", "Lena"). */
 export function screenLabel(url: URL): string {
   const panel = panelFromUrl(url);
-  if (panel) return nameOf(panel) ?? KIND_LABELS[panel.kind];
+  if (panel) return nameOf(panel) ?? t(KIND_LABELS[panel.kind]);
   const section = url.hash.slice(1) || "people";
-  return SECTION_LABELS[section] ?? section[0].toUpperCase() + section.slice(1);
+  return SECTION_LABELS[section] ? t(SECTION_LABELS[section]) : section[0].toUpperCase() + section.slice(1);
 }
 const historyState = (): HistoryState => (typeof history === "undefined" ? {} : (history.state as HistoryState | null) ?? {});
 /** The label of the screen Back returns to, when the open panel was opened inside the app. */

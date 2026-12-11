@@ -17,7 +17,7 @@
 }
 .dummy-label-overlay {
   position: absolute;
-  inset: .5rem auto auto .5rem;
+  inset-block: .5rem auto; inset-inline: .5rem auto;
   z-index: 2;
   color: white;
   background: rgb(20 20 20 / 52%);

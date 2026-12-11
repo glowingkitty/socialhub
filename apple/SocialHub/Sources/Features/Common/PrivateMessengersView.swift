@@ -48,25 +48,27 @@ struct PrivateMessengersView: View {
     private var name: String {
         let full = contact.map(ContactBook.displayName) ?? person?.name ?? ""
         let first = ProfileInfo.firstName(full)
-        return first.isEmpty ? "them" : first
+        return first
     }
+
+    private var heading: String { name.isEmpty ? L10n.AddContact.waysToReachThem : L10n.AddContact.waysToReach(name: name) }
 
     var body: some View {
         VStack(spacing: 10) {
-            Text("Ways to reach \(name)")
+            Text(heading)
                 .font(.lexend(18, .semibold)).foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("contact-methods-heading")
             MessengerCirclesView(
                 entries: PrivateMessengers.merged(shared: shared, own: PrivateMessengers.entries(record)),
                 locks: true,
-                addLabel: "Add a way to reach \(name)",
+                addLabel: name.isEmpty ? L10n.AddContact.a11yAddWayThem : L10n.AddContact.a11yAddWay(name: name),
                 onSave: save,
                 onRemove: remove
             )
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Ways to reach \(name)")
+        .accessibilityLabel(heading)
         .accessibilityIdentifier("private-messengers")
     }
 
@@ -89,15 +91,20 @@ struct PrivateMessengersView: View {
             return message
         case .draft(let next):
             store(next)
-            let what = [.phone, .email, .other].contains(current.field) ? current.field.label.lowercased() : current.field.label
-            model.notify("Saved. Only you can see this \(what).")
+            let saved: String = switch current.field {
+            case .phone: L10n.AddContact.savedPrivatePhone
+            case .email: L10n.AddContact.savedPrivateEmail
+            case .other: L10n.AddContact.savedPrivateOther
+            default: L10n.AddContact.savedPrivateAccount(platform: current.field.label)
+            }
+            model.notify(saved)
             return nil
         }
     }
 
     private func remove(_ entry: PrivateMessengers.Entry) async {
         store(PrivateMessengers.without(baseDraft(), entry.id))
-        model.notify("\(entry.field.label) removed.")
+        model.notify(L10n.AddContact.fieldRemoved(field: entry.field.label))
     }
 }
 
@@ -136,7 +143,7 @@ struct OwnSharedMessengersView: View {
                 .font(.lexend(18, .semibold)).foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
             MessengerCirclesView(entries: entries, locks: false,
-                                 addLabel: "Add a way to reach you",
+                                 addLabel: L10n.AddContact.a11yAddWayYou,
                                  onSave: { await save($0) },
                                  onRemove: { await remove($0) },
                                  opensLinks: true,
@@ -162,7 +169,7 @@ struct OwnSharedMessengersView: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Shared with people who scan your QR")
+        .accessibilityLabel(L10n.AddContact.a11ySharedQr)
         .accessibilityIdentifier("own-shared-messengers")
         .task {
             shared = (try? await store.shared()) ?? [:]
@@ -216,10 +223,10 @@ struct OwnSharedMessengersView: View {
         do {
             if tab == .everyone {
                 model.ownPublicProfile = try await store.updatePublic(.links(OwnAbout.linksHiding(entry, current: publicLinks)))
-                status = "\(entry.field.label) hidden from everyone."
+                status = L10n.AddContact.fieldHiddenEveryone(field: entry.field.label)
             } else {
                 try await persist({ PrivateMessengers.without($0, entry.id) })
-                status = "\(entry.field.label) removed."
+                status = L10n.AddContact.fieldRemoved(field: entry.field.label)
             }
         } catch {
             status = OwnAbout.errorText(error)
@@ -366,18 +373,19 @@ struct MessengerCirclesView: View {
     }
 
     private func openLabel(_ entry: PrivateMessengers.Entry) -> String {
-        if let platform = entry.profilePlatform { return "Open \(platform.displayName) \(entry.value)" }
+        if let platform = entry.profilePlatform { return L10n.AddContact.a11yOpenOn(platform: platform.displayName, value: entry.value) }
         return switch entry.field {
-        case .phone: "Call \(entry.value)"
-        case .email: "Email \(entry.value)"
-        case .other: "Open \(entry.value)"
-        default: "Open \(entry.field.label) \(entry.value)"
+        case .phone: L10n.AddContact.a11yCall(value: entry.value)
+        case .email: L10n.AddContact.a11yEmail(value: entry.value)
+        case .other: L10n.AddContact.a11yOpen(value: entry.value)
+        default: L10n.AddContact.a11yOpenOn(platform: entry.field.label, value: entry.value)
         }
     }
 
     private func cell(_ entry: PrivateMessengers.Entry) -> some View {
         let locked = locks && mine(entry)
-        let privacy = locked ? ", only visible to you" : ""
+        // VoiceOver: "<label>, only visible to you" for your own private entries.
+        let privacy: (String) -> String = { label in locked ? L10n.AddContact.a11yOnlyYou(label: label) : label }
         return VStack(spacing: 4) {
             ZStack(alignment: .topLeading) {
                 Group {
@@ -389,27 +397,27 @@ struct MessengerCirclesView: View {
                             icon(entry)
                         }
                         .buttonStyle(.pressableFlat)
-                        .accessibilityLabel("Edit \(entry.field.label) \(entry.value)")
+                        .accessibilityLabel(L10n.AddContact.a11yEditField(field: entry.field.label, value: entry.value))
                         .accessibilityIdentifier("private-edit-\(entry.field.rawValue)")
                     } else if opensLinks ?? locks, let href = entry.href, let url = URL(string: href) {
                         Button { openURL(url) } label: { icon(entry) }
                             .buttonStyle(.pressableFlat)
-                            .accessibilityLabel(openLabel(entry) + privacy)
-                            .accessibilityValue(locked ? "private" : "shared")
+                            .accessibilityLabel(privacy(openLabel(entry)))
+                            .accessibilityValue(locked ? L10n.AddContact.a11yPrivate : L10n.AddContact.a11yShared)
                             .accessibilityIdentifier("messenger-\(entry.field.rawValue)")
                     } else if (opensLinks ?? locks) && entry.field == .signal {
                         Button {
-                            model.notify(Pasteboard.copy(entry.value) ? "Signal username copied." : "Couldn’t copy the Signal username.")
+                            model.notify(Pasteboard.copy(entry.value) ? L10n.AddContact.signalUsernameCopied : L10n.AddContact.signalUsernameCopyFailed)
                         } label: { icon(entry) }
                         .buttonStyle(.pressableFlat)
-                        .accessibilityLabel("Copy Signal username \(entry.value)" + privacy)
-                        .accessibilityValue(locked ? "private" : "shared")
+                        .accessibilityLabel(privacy(L10n.AddContact.a11yCopySignal(value: entry.value)))
+                        .accessibilityValue(locked ? L10n.AddContact.a11yPrivate : L10n.AddContact.a11yShared)
                         .accessibilityIdentifier("messenger-signal")
                     } else {
                         icon(entry)
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("\(entry.field.label) \(entry.value)" + privacy)
-                            .accessibilityValue(locked ? "private" : "shared")
+                            .accessibilityLabel(privacy(L10n.AddContact.a11yFieldValue(field: entry.field.label, value: entry.value)))
+                            .accessibilityValue(locked ? L10n.AddContact.a11yPrivate : L10n.AddContact.a11yShared)
                             .accessibilityAddTraits(.isImage)
                             .accessibilityIdentifier("messenger-\(entry.field.rawValue)")
                     }
@@ -427,7 +435,7 @@ struct MessengerCirclesView: View {
                     .buttonStyle(.pressableFlat)
                     .disabled(busy)
                     .offset(x: 42, y: -4)
-                    .accessibilityLabel(removeLabel?(entry) ?? "Remove \(entry.field.label) \(entry.value)")
+                    .accessibilityLabel(removeLabel?(entry) ?? L10n.AddContact.a11yRemoveField(field: entry.field.label, value: entry.value))
                     .accessibilityIdentifier("private-remove-\(entry.field.rawValue)")
                 }
                 if !editMode && publicIds.contains(entry.id) {
@@ -479,9 +487,9 @@ struct MessengerCirclesView: View {
             .disabled(!addEnabled)
             .opacity(addEnabled ? 1 : 0.5)
             .accessibilityLabel(addLabel)
-            .accessibilityValue(editing != nil && editing?.replacing == nil ? "Expanded" : "Collapsed")
+            .accessibilityValue(editing != nil && editing?.replacing == nil ? L10n.AddContact.a11yExpanded : L10n.AddContact.a11yCollapsed)
             .accessibilityIdentifier("private-add")
-            Text("Add").font(.lexend(11)).foregroundStyle(theme.muted).accessibilityHidden(true)
+            Text(L10n.Common.add).font(.lexend(11)).foregroundStyle(theme.muted).accessibilityHidden(true)
         }
         .frame(width: 64)
     }
@@ -490,7 +498,7 @@ struct MessengerCirclesView: View {
 
     private func form(_ current: MessengerEditing) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Type").font(.lexend(13)).foregroundStyle(theme.muted)
+            Text(L10n.AddContact.fieldType).font(.lexend(13)).foregroundStyle(theme.muted)
             ChipFlow(spacing: 6, lineSpacing: 6) {
                 ForEach(PrivateMessengers.Field.allCases) { field in
                     FilterChip(title: field.label, selected: current.field == field, identifier: "private-type-\(field.rawValue)") {
@@ -531,7 +539,7 @@ struct MessengerCirclesView: View {
                         } label: {
                             HStack(spacing: 5) {
                                 GlobeGlyph().stroke(lineWidth: 1.2).frame(width: 12, height: 12)
-                                Text("\(entry.field.label) \(entry.value)").lineLimit(1)
+                                Text(L10n.AddContact.a11yFieldValue(field: entry.field.label, value: entry.value)).lineLimit(1)
                             }
                             .font(.lexend(13))
                             .foregroundStyle(theme.ink)
@@ -559,14 +567,14 @@ struct MessengerCirclesView: View {
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 Button { editing = nil; error = "" } label: {
-                    Text("Cancel").font(.lexend(13.6)).foregroundStyle(theme.ink)
+                    Text(L10n.Common.cancel).font(.lexend(13.6)).foregroundStyle(theme.ink)
                         .padding(.horizontal, 16).frame(minHeight: 44)
                         .background(Capsule().fill(theme.surfaceSoft))
                 }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("private-cancel")
                 Button(action: save) {
-                    Text("Save").font(.lexend(13.6, .semibold)).foregroundStyle(theme.inverse)
+                    Text(L10n.Common.save).font(.lexend(13.6, .semibold)).foregroundStyle(theme.inverse)
                         .padding(.horizontal, 18).frame(minHeight: 44)
                         .background(Capsule().fill(theme.accent))
                 }

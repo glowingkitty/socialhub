@@ -46,14 +46,14 @@ public struct ChatReceipts: Codable, Hashable, Sendable {
 public enum ChatReceiptsLogic {
     /// The line under the newest own message: "Sent", "Delivered", "Read by 2 of 4", "Read".
     public static func label(_ chat: Conversation, _ message: Message) -> String {
-        guard let seq = message.details?.sequence, let receipts = chat.receipts, !receipts.others.isEmpty else { return "Sent" }
+        guard let seq = message.details?.sequence, let receipts = chat.receipts, !receipts.others.isEmpty else { return L10n.Chats.statusSent }
         let others = receipts.others
         let read = receipts.readReceipts ? others.filter { ($0.read ?? -1) >= seq }.count : 0
         let delivered = others.filter { ($0.delivered ?? -1) >= seq || ($0.read ?? -1) >= seq }.count
-        if read == others.count { return "Read" }
-        if chat.group != nil, read > 0 { return "Read by \(read) of \(others.count)" }
-        if delivered == others.count { return "Delivered" }
-        return "Sent"
+        if read == others.count { return L10n.Chats.statusRead }
+        if chat.group != nil, read > 0 { return L10n.Chats.statusReadBy(read: read, total: others.count) }
+        if delivered == others.count { return L10n.Chats.statusDelivered }
+        return L10n.Chats.statusSent
     }
 
     /// The sentence in a chat's info (web `readReceiptNote`).
@@ -61,13 +61,12 @@ public enum ChatReceiptsLogic {
         guard let setting = chat.receipts?.setting else { return "" }
         switch setting {
         case .group(let on, _):
-            return on ? "Everyone in this group sees who read a message."
-                : "Nobody in this group sees who read a message. Delivered still shows."
+            return on ? L10n.Chats.receiptsGroupOn : L10n.Chats.receiptsGroupOff
         case .chat(let mine, _, _, let peer):
-            if !mine { return "Off: neither of you sees when the other read a message. Delivered still shows." }
-            if peer == false { return "\(name) has read receipts off, so neither of you sees them. Delivered still shows." }
-            if peer != true { return "They show once \(name) turns them on too." }
-            return "On for both of you: each of you sees when the other read a message."
+            if !mine { return L10n.Chats.receiptsMineOff }
+            if peer == false { return L10n.Chats.receiptsPeerOff(name: name) }
+            if peer != true { return L10n.Chats.receiptsPeerPending(name: name) }
+            return L10n.Chats.receiptsBothOn
         }
     }
 }
@@ -82,7 +81,7 @@ extension LiveSession {
             _ = try? await call("chat_mark_read", ["id": .string(id), "through": .number(Double(through))])
         }
         guard let wire = try? await call("chat_receipts", ["id": .string(id)]),
-              let receipts = ChatReceipts(wire: wire, personId: { "\(LiveMirror.personPrefix)\($0)" }),
+              let receipts = ChatReceipts(wire: wire, personId: { "\(LiveMirror.personPrefix)\($0)" }), // i18n-ignore: id
               let at = chats.firstIndex(where: { $0.id == id }), chats[at].receipts != receipts else { return }
         chats[at].receipts = receipts
         onChange?()

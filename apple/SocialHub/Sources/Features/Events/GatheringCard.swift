@@ -34,9 +34,9 @@ extension AppModel {
         let familiar = event.rsvp.map { $0.connectionsGoing.map(\.id) } ?? event.attendees
         let shown = event.rsvp.map { $0.connectionsGoing.map { person($0.id)?.name ?? $0.name } } ?? names(event.attendees)
         return GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image, line1: event.date, line2: event.time,
-                                  status: event.going ? "Going" : nil,
+                                  status: event.going ? L10n.Events.statusGoing : nil,
                                   faces: familiar.prefix(3).compactMap { person($0) },
-                                  label: event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going) : "Community listing",
+                                  label: event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going) : L10n.Places.communityListing,
                                   searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }, event.listingSource?.name].compactMap { $0 },
                                   cover: event.cover != nil ? itemAttachments(event.id).first : nil,
                                   ai: event.ai == true,
@@ -46,9 +46,9 @@ extension AppModel {
 
     func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
         GatheringCardModel(id: space.id, kind: .space, title: space.title, image: space.image, line1: space.distance, line2: space.rating,
-                           status: space.saved ? "Saved" : nil,
+                           status: space.saved ? L10n.Spaces.saved : nil,
                            faces: space.visitors.prefix(3).compactMap { person($0) },
-                           label: space.listingSource == nil ? Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false) : "Community listing",
+                           label: space.listingSource == nil ? Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false) : L10n.Places.communityListing,
                            searchDetails: [space.city, space.address, space.description, space.host, space.hostId.flatMap { person($0)?.name }, space.listingSource?.name].compactMap { $0 },
                            mapImage: CatalogMapImages.url(api: publicAPI, space: space), live: space.live == true)
     }
@@ -65,7 +65,7 @@ struct GatheringCard: View {
     @State private var hovered = false
 
     private var height: CGFloat { large ? 194 : 130 }
-    private var pictureKey: String { "\(card.kind.rawValue)/\(card.id)" }
+    private var pictureKey: String { "\(card.kind.rawValue)/\(card.id)" } // i18n-ignore: no words (ids, values or translated parts)
     private var faceSize: CGFloat { large ? 30 : 20 }
 
     var body: some View {
@@ -116,7 +116,7 @@ struct GatheringCard: View {
     @ViewBuilder
     private var fallbackPicture: some View {
         if let url = card.mapImage {
-            CatalogMapImage(url: url, label: card.approximateLocation ? "Map of the surrounding area" : "Map of the location",
+            CatalogMapImage(url: url, label: card.approximateLocation ? L10n.Places.mapOfArea : L10n.Places.mapOfLocation,
                             background: theme.surfaceSoft) {
                 DemoPicture(key: pictureKey)
             }
@@ -153,7 +153,7 @@ struct GatheringCard: View {
                 Text(SearchHighlight.text(detail, query: query, theme: theme))
                     .font(.lexend(12)).lineLimit(1)
             }
-            Text("\(card.line1)\n\(card.line2)")
+            Text(verbatim: "\(card.line1)\n\(card.line2)") // i18n-ignore: card fields
                 .font(.lexend(16))
                 .lineLimit(2)
                 .foregroundStyle(theme.ink)

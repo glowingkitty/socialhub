@@ -24,7 +24,7 @@ struct ItemSheetLayer: View {
         case .report(let kind, let id, let encrypted):
             ReportPostDialog(kind: .post, noun: kind, encrypted: encrypted, close: close) { reason, note in
                 try await model.reportItem(id, reason: reason, note: note)
-                model.notify("Thanks. The \(kind) is hidden for you and a person will look at it.")
+                model.notify(kind == "project" ? L10n.Events.reportProjectThanks : L10n.Events.reportThanks)
                 close()
                 animate(reduced, Motion.page(reduced:)) { model.pop() }
             }
@@ -54,6 +54,9 @@ struct ProjectComposer: View {
     @State private var error = ""
     @State private var loaded = false
     @State private var tagDraft = TagDraft()
+    @State private var hasDate = false
+    @State private var start = Date()
+    @State private var place = ""
 
     struct EditableLink: Identifiable, Equatable {
         let id = UUID()
@@ -64,31 +67,31 @@ struct ProjectComposer: View {
     private var editing: Bool { project != nil }
 
     var body: some View {
-        ItemComposerCard(label: editing ? "Edit project" : "Create project", identifier: "project-composer", close: close, bottomSheet: !editing) {
-            ItemHeading(text: editing ? "Edit project" : ItemCopy.projectHeading)
+        ItemComposerCard(label: editing ? L10n.Events.editProject : L10n.Events.createProject, identifier: "project-composer", close: close, bottomSheet: !editing) {
+            ItemHeading(text: editing ? L10n.Events.editProject : ItemCopy.projectHeading)
             if !editing {
                 ProgressView(value: Double(step + 1), total: 3)
-                    .tint(theme.accent).accessibilityLabel("Creation progress")
+                    .tint(theme.accent).accessibilityLabel(L10n.Events.creationProgress)
             }
             if editing || step == 0 {
-                ItemTextField(label: "Project name", identifier: "project-title", text: $title)
-                ItemTextField(label: "Description", identifier: "project-description", text: $text, limit: 4000, multiline: true)
-                ItemCheck(label: "Date and time (optional)", checked: hasDate, identifier: "project-has-date") { hasDate.toggle() }
+                ItemTextField(label: L10n.Events.projectName, identifier: "project-title", text: $title)
+                ItemTextField(label: L10n.Events.fieldDescription, identifier: "project-description", text: $text, limit: 4000, multiline: true)
+                ItemCheck(label: L10n.Events.projectDateOptional, checked: hasDate, identifier: "project-has-date") { hasDate.toggle() }
                 if hasDate {
-                    ItemField(label: "Date and time", identifier: "project-date") {
-                        DatePicker("Date and time", selection: $start).labelsHidden().datePickerStyle(.compact)
+                    ItemField(label: L10n.Events.projectDate, identifier: "project-date") {
+                        DatePicker(L10n.Events.projectDate, selection: $start).labelsHidden().datePickerStyle(.compact)
                     }
             }
-            ItemTextField(label: "Place (optional)", identifier: "project-location", text: $place, limit: 300)
+            ItemTextField(label: L10n.Events.projectPlaceOptional, identifier: "project-location", text: $place, limit: 300)
             }
             if editing || step == 1 {
-                ItemMediaField(label: "Add photos or videos", max: min(10, PostMediaLimits.maxImages), entries: $media, busy: $busy)
+                ItemMediaField(label: L10n.Events.addPhotosVideos, max: min(10, PostMediaLimits.maxImages), entries: $media, busy: $busy)
                 linksField
                 TagEditor(draft: $tagDraft, title: title, description: text)
             }
             if editing || step == 2 {
                 VStack(alignment: .leading, spacing: 6) {
-                    ItemLegend(text: "Who can see it")
+                    ItemLegend(text: L10n.Events.whoCanSee)
                     ForEach(ItemCopy.projectAudiences, id: \.audience) { option in
                         ItemRadio(label: option.label, hint: option.hint, audience: AudienceKind(item: option.audience),
                               selected: audience == option.audience,
@@ -104,10 +107,10 @@ struct ProjectComposer: View {
             if !error.isEmpty { ItemError(text: error) }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ItemButton(title: !editing && step > 0 ? "Back" : "Cancel", kind: .plain, identifier: "project-cancel") {
+                ItemButton(title: !editing && step > 0 ? L10n.Common.back : L10n.Common.cancel, kind: .plain, identifier: "project-cancel") {
                     if !editing && step > 0 { error = ""; step -= 1 } else { close() }
                 }.disabled(saving)
-                ItemButton(title: !editing && step < 2 ? "Continue" : saving ? "Saving…" : editing ? "Save changes" : "Create project", kind: .primary, identifier: "project-save") {
+                ItemButton(title: !editing && step < 2 ? L10n.Common.continue : saving ? L10n.Events.saving : editing ? L10n.Events.saveChanges : L10n.Events.createProject, kind: .primary, identifier: "project-save") {
                     submit()
                 }
                     .disabled(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -119,27 +122,27 @@ struct ProjectComposer: View {
 
     private var linksField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ItemLegend(text: "Links (optional)")
+            ItemLegend(text: L10n.Events.linksOptional)
             ForEach(Array(links.enumerated()), id: \.element.id) { entry in
                 let index = entry.offset
                 HStack(alignment: .bottom, spacing: 8) {
-                    ItemTextField(label: "Link \(index + 1)", identifier: "project-link-\(index + 1)",
+                    ItemTextField(label: L10n.Events.linkNumber(number: index + 1), identifier: "project-link-\(index + 1)",
                                   text: Binding(get: { links[safe: index]?.url ?? "" }, set: { if links.indices.contains(index) { links[index].url = $0 } }),
                                   limit: 2000, url: true)
-                    ItemTextField(label: "Label", identifier: "project-link-label-\(index + 1)",
+                    ItemTextField(label: L10n.Events.linkLabel, identifier: "project-link-label-\(index + 1)",
                                   text: Binding(get: { links[safe: index]?.label ?? "" }, set: { if links.indices.contains(index) { links[index].label = $0 } }),
                                   limit: 80)
                     Button { links.remove(at: index) } label: {
-                        Text("×").font(.lexend(18)).foregroundStyle(theme.ink).frame(width: 44, height: 44)
+                        Text(verbatim: "×").font(.lexend(18)).foregroundStyle(theme.ink).frame(width: 44, height: 44)
                             .background(Circle().fill(theme.surfaceSoft))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Remove link \(index + 1)")
+                    .accessibilityLabel(L10n.Events.removeLink(number: index + 1))
                     .accessibilityIdentifier("project-link-remove-\(index + 1)")
                 }
             }
             if links.count < 5 {
-                ItemButton(title: "Add a link", identifier: "project-add-link") { links.append(EditableLink(url: "", label: "")) }
+                ItemButton(title: L10n.Events.addLink, identifier: "project-add-link") { links.append(EditableLink(url: "", label: "")) }
             }
         }
     }

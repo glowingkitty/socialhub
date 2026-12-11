@@ -66,12 +66,12 @@ struct InterestChipsView: View {
                     ForEach(items, id: \.key) { item in chip(item) }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Interests")
+                .accessibilityLabel(L10n.Interests.title)
                 .accessibilityIdentifier("interest-chips")
                 if sharedCount > 0 {
                     HStack(spacing: 7) {
                         Circle().fill(theme.accent).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text(sharedCount == 1 ? "1 interest in common" : "\(sharedCount) interests in common")
+                        Text(L10n.Interests.inCommon(count: sharedCount))
                             .font(.lexend(12.8))
                             .foregroundStyle(theme.muted)
                     }
@@ -96,8 +96,8 @@ struct InterestChipsView: View {
         .background(Capsule().fill(both ? theme.accentSoft : theme.surfaceSoft))
         .overlay(Capsule().strokeBorder(both ? theme.accent.opacity(0.45) : theme.line, lineWidth: 1))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label + (both ? ", you both like this" : "") + (locked ? ", private: only people you’ve met see it" : ""))
-        .accessibilityValue(both ? "shared" : locked ? "private" : "")
+        .accessibilityLabel(both ? L10n.Interests.a11yChipShared(label: label) : locked ? L10n.Interests.a11yChipPrivate(label: label) : label)
+        .accessibilityValue(both ? L10n.Interests.a11yValueShared : locked ? L10n.Interests.a11yValuePrivate : "")
         .accessibilityIdentifier("interest-chip-\(item.key)")
     }
 }
@@ -113,7 +113,7 @@ struct InterestFilterGroup: View {
 
     var body: some View {
         if !options.isEmpty {
-            FilterOptionGroup(legend: "Interests", note: "Match any selected interest.") {
+            FilterOptionGroup(legend: L10n.Interests.title, note: L10n.Interests.filterHint) {
                 ForEach(options, id: \.self) { key in
                     InterestFilterTag(key: key, selected: selected.contains { Interests.matchKey($0) == Interests.matchKey(key) },
                                       shared: Interests.isShared(key, mine)) {
@@ -148,7 +148,7 @@ private struct InterestFilterTag: View {
             .overlay(Capsule().strokeBorder(selected ? theme.accent : theme.line, lineWidth: 1))
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(Interests.label(key) + (shared ? ", also yours" : ""))
+        .accessibilityLabel(shared ? L10n.Interests.a11yAlsoYours(label: Interests.label(key)) : Interests.label(key))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("interest-\(key)")
     }
@@ -191,25 +191,25 @@ struct InterestPickerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(gathering ? "\(value.count) of \(limit) interests"
-                 : "\(curatedCount) of \(Interests.maxInterests) interests · \(customCount) of \(Interests.maxCustomTags) own tags")
+            Text(gathering ? L10n.Interests.countGathering(count: value.count, limit: limit)
+                 : L10n.Interests.countProfile(count: curatedCount, limit: Interests.maxInterests, custom: customCount, customLimit: Interests.maxCustomTags))
                 .font(.lexend(12.8)).foregroundStyle(theme.muted)
                 .accessibilityIdentifier("interest-count")
             if value.isEmpty {
-                Text(gathering ? "No interests yet." : "No interests yet. Pick a few so people can find what you have in common.")
+                Text(gathering ? L10n.Interests.emptyGathering : L10n.Interests.emptyProfile)
                     .font(.lexend(12.8)).foregroundStyle(theme.muted)
             } else {
                 FlowLayout(spacing: 8) {
                     ForEach(value, id: \.key) { item in selectedChip(item) }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel(gathering ? "Chosen interests" : "Your interests")
+                .accessibilityLabel(gathering ? L10n.Interests.a11yChosen : L10n.Interests.a11yYours)
                 .accessibilityIdentifier("interest-selected")
             }
             if !gathering {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) { InterestGlyph(kind: .globe); Text("Public: on your public profile, for everyone.") }
-                    HStack(spacing: 6) { InterestGlyph(kind: .lock); Text("Private: end-to-end encrypted, only for people you’ve met.") }
+                    HStack(spacing: 6) { InterestGlyph(kind: .globe); Text(L10n.Interests.legendPublic) }
+                    HStack(spacing: 6) { InterestGlyph(kind: .lock); Text(L10n.Interests.legendPrivate) }
                 }
                 .font(.lexend(12.8)).foregroundStyle(theme.muted)
                 .accessibilityElement(children: .combine)
@@ -241,7 +241,7 @@ struct InterestPickerView: View {
         return HStack(spacing: 4) {
             HStack(spacing: 0) {
                 Text(label)
-                if Interests.isCustom(item.key) { Text(" · your tag").font(.lexend(11.2)).foregroundStyle(theme.muted) }
+                if Interests.isCustom(item.key) { Text(verbatim: " " + L10n.Interests.yourTagMarker).font(.lexend(11.2)).foregroundStyle(theme.muted) }
             }
             .font(.lexend(12.8))
             .padding(.leading, 8)
@@ -251,7 +251,7 @@ struct InterestPickerView: View {
                 } label: {
                     HStack(spacing: 4) {
                         InterestGlyph(kind: isPublic ? .globe : .lock)
-                        Text(busy == item.key ? "Checking…" : isPublic ? "Public" : "Private")
+                        Text(busy == item.key ? L10n.Interests.checking : isPublic ? L10n.Interests.public : L10n.Interests.private)
                     }
                     .font(.lexend(11.5))
                     .foregroundStyle(isPublic ? theme.ink : theme.muted)
@@ -262,13 +262,13 @@ struct InterestPickerView: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(!busy.isEmpty || (!isPublic && !allowPublic))
-                .accessibilityLabel("\(label): \(isPublic ? "public" : "private"). Make it \(isPublic ? "private" : "public")")
-                .accessibilityHint(!allowPublic ? "Public interests need an account" : "")
+                .accessibilityLabel(isPublic ? L10n.Interests.a11yMakePrivate(label: label) : L10n.Interests.a11yMakePublic(label: label))
+                .accessibilityHint(!allowPublic ? L10n.Interests.publicNeedsAccount : "")
                 .accessibilityIdentifier("interest-visibility-\(item.key)")
             }
             Button {
                 value.removeAll { $0.key == item.key }
-                message = ("\(label) removed.", false)
+                message = (L10n.Interests.removed(label: label), false)
             } label: {
                 Text("×").font(.lexend(16)).foregroundStyle(theme.ink)
                     .frame(width: 30, height: 30)
@@ -277,22 +277,22 @@ struct InterestPickerView: View {
             }
             .buttonStyle(.pressable)
             .disabled(!busy.isEmpty)
-            .accessibilityLabel("Remove \(label)")
+            .accessibilityLabel(L10n.Interests.a11yRemove(label: label))
             .accessibilityIdentifier("interest-remove-\(item.key)")
         }
         .foregroundStyle(theme.accent)
         .padding(4)
         .background(Capsule().fill(theme.accentSoft))
         .accessibilityElement(children: .contain)
-        .accessibilityValue(gathering ? "" : item.visibility.rawValue)
+        .accessibilityValue(gathering ? "" : item.visibility == .public ? L10n.Interests.a11yValuePublic : L10n.Interests.a11yValuePrivate)
         .accessibilityIdentifier("interest-selected-\(item.key)")
     }
 
     private var search: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Search interests").font(.lexend(14.4)).foregroundStyle(theme.ink).accessibilityHidden(true)
+            Text(L10n.Interests.searchLabel).font(.lexend(14.4)).foregroundStyle(theme.ink).accessibilityHidden(true)
             TextField("", text: Binding(get: { query }, set: { query = String($0.prefix(60)); message = nil }),
-                      prompt: Text(gathering ? "Search, e.g. cycling" : "Search, e.g. bouldering").foregroundStyle(theme.muted))
+                      prompt: Text(gathering ? L10n.Interests.searchPlaceholderGathering : L10n.Interests.searchPlaceholder).foregroundStyle(theme.muted))
                 .textFieldStyle(.plain)
                 .font(.lexend(14.4))
                 .foregroundStyle(theme.ink)
@@ -305,7 +305,7 @@ struct InterestPickerView: View {
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                .accessibilityLabel("Search interests")
+                .accessibilityLabel(L10n.Interests.searchLabel)
                 .accessibilityIdentifier("interest-search")
         }
     }
@@ -332,7 +332,7 @@ struct InterestPickerView: View {
             }
             .scrollIndicators(.hidden)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Interest categories")
+            .accessibilityLabel(L10n.Interests.a11yCategories)
             FlowLayout(spacing: 8) {
                 ForEach(Interests.categoryInterests(category), id: \.self) { key in option(key, via: nil) }
             }
@@ -347,14 +347,14 @@ struct InterestPickerView: View {
                 ForEach(results, id: \.id) { match in option(match.id, via: match.via) }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Interests matching “\(trimmed)”")
+            .accessibilityLabel(L10n.Interests.a11yMatching(query: trimmed))
             if results.isEmpty && !canAddCustom {
-                Text("No interest matches “\(trimmed)”.").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                Text(L10n.Interests.noMatch(query: trimmed)).font(.lexend(12.8)).foregroundStyle(theme.muted)
             }
             if canAddCustom {
                 let full = customCount >= Interests.maxCustomTags
                 Button { Task { await addCustom() } } label: {
-                    Text(busy == trimmed ? "Checking…" : "Add “\(trimmed)” as your own tag")
+                    Text(busy == trimmed ? L10n.Interests.checking : L10n.Interests.addOwnTag(tag: trimmed))
                         .font(.lexend(14.4, .medium))
                         .foregroundStyle(theme.ink)
                         .padding(.vertical, 11).padding(.horizontal, 19)
@@ -365,10 +365,10 @@ struct InterestPickerView: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(full || !busy.isEmpty)
-                .accessibilityLabel("Add “\(trimmed)” as your own tag")
+                .accessibilityLabel(L10n.Interests.addOwnTag(tag: trimmed))
                 .accessibilityIdentifier("interest-add-custom")
-                Text(full ? "You already have \(Interests.maxCustomTags) own tags. Remove one to add another."
-                     : "Your own tags are checked against the community guidelines before they’re added, and start private.")
+                Text(full ? L10n.Interests.ownTagsFull(count: Interests.maxCustomTags)
+                     : L10n.Interests.ownTagsHint)
                     .font(.lexend(12.8)).foregroundStyle(theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("interest-hint")
@@ -382,7 +382,7 @@ struct InterestPickerView: View {
         return Button { toggle(key) } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(label).font(.lexend(12.8))
-                if let via { Text("matches “\(via)”").font(.lexend(10.9)).foregroundStyle(theme.muted) }
+                if let via { Text(L10n.Interests.matchesSynonym(text: via)).font(.lexend(10.9)).foregroundStyle(theme.muted) }
             }
             .foregroundStyle(on ? theme.accent : theme.ink)
             .multilineTextAlignment(.leading)
@@ -392,7 +392,7 @@ struct InterestPickerView: View {
             .shadow(color: theme.buttonShadow, radius: 1, x: 0, y: 2)
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel(via.map { "\(label) matches “\($0)”" } ?? label)
+        .accessibilityLabel(via.map { L10n.Interests.a11yMatchesSynonym(label: label, text: $0) } ?? label)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("interest-option-\(key)")
     }
@@ -411,7 +411,7 @@ struct InterestPickerView: View {
             return
         }
         if gathering && value.count >= limit {
-            message = ("You can add up to \(limit) interests.", true)
+            message = (L10n.Interests.limitGathering(count: limit), true)
             return
         }
         let next = Interests.add(value, key: key, visibility: defaultVisibility)
@@ -419,7 +419,7 @@ struct InterestPickerView: View {
             message = (problem, true)
         } else {
             value = next.list
-            message = ("\(Interests.label(key)) added.", false)
+            message = (L10n.Interests.added(label: Interests.label(key)), false)
         }
     }
 
@@ -428,13 +428,13 @@ struct InterestPickerView: View {
         let problem = Interests.tagProblem(tag)
         guard problem.isEmpty else { message = (problem, true); return }
         guard customCount < Interests.maxCustomTags else {
-            message = ("You can add up to \(Interests.maxCustomTags) of your own tags.", true)
+            message = (L10n.Interests.tooManyCustomTags(count: Interests.maxCustomTags), true)
             return
         }
         guard let checkTag else { return }
         // Your own tags start private: only people you've met see them until you make one public.
         busy = tag
-        message = ("Checking your tag…", false)
+        message = (L10n.Interests.checkingTag, false)
         defer { busy = "" }
         do {
             switch try await checkTag(tag, .private) {
@@ -446,10 +446,10 @@ struct InterestPickerView: View {
                 if let problem = next.problem { message = (problem, true); return }
                 value = next.list
                 query = ""
-                message = ("\(Interests.label(key)) added\(curated != nil ? "" : " as your own tag").", false)
+                message = (curated != nil ? L10n.Interests.added(label: Interests.label(key)) : L10n.Interests.addedOwnTag(label: Interests.label(key)), false)
             }
         } catch {
-            message = (Interests.errorText(error, fallback: "Your tag couldn’t be checked. Try again."), true)
+            message = (Interests.errorText(error, fallback: L10n.Interests.checkFailed), true)
         }
     }
 
@@ -465,12 +465,12 @@ struct InterestPickerView: View {
                     return
                 }
             } catch {
-                message = (Interests.errorText(error, fallback: "Your tag couldn’t be checked. Try again."), true)
+                message = (Interests.errorText(error, fallback: L10n.Interests.checkFailed), true)
                 return
             }
         }
         value = value.map { $0.key == item.key ? OwnInterest(key: $0.key, visibility: visibility) : $0 }
-        message = ("\(Interests.label(item.key)) is now \(visibility == .public ? "public" : "private: only people you’ve met see it").", false)
+        message = (visibility == .public ? L10n.Interests.nowPublic(label: Interests.label(item.key)) : L10n.Interests.nowPrivate(label: Interests.label(item.key)), false)
     }
 }
 
@@ -480,7 +480,7 @@ struct InterestPickerView: View {
 struct InterestsEditorView<Extra: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    var saveLabel = "Save interests"
+    var saveLabel: String? = nil
     var showsHeading = true
     var onSaved: () -> Void = {}
     @ViewBuilder var extra: () -> Extra
@@ -494,7 +494,7 @@ struct InterestsEditorView<Extra: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if showsHeading {
-                Text("Interests").font(.lexend(16, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+                Text(L10n.Interests.title).font(.lexend(16, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             }
             InterestPickerView(value: Binding(get: { draft }, set: { draft = $0; note = ""; error = false }),
                                allowPublic: model.interestsPublicAllowed,
@@ -508,7 +508,7 @@ struct InterestsEditorView<Extra: View>: View {
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
                 extra()
-                ProfileButton(title: saveLabel, kind: .primary, identifier: "interests-save") { Task { await save() } }
+                ProfileButton(title: saveLabel ?? L10n.Interests.save, kind: .primary, identifier: "interests-save") { Task { await save() } }
                     .disabled(saving)
             }
         }
@@ -523,12 +523,12 @@ struct InterestsEditorView<Extra: View>: View {
 
     private func save() async {
         saving = true
-        note = "Saving…"
+        note = L10n.Interests.saving
         error = false
         defer { saving = false }
         do {
             try await model.saveInterests(draft)
-            note = "Interests saved."
+            note = L10n.Interests.saved
             onSaved()
         } catch {
             note = Interests.errorText(error, fallback: CoreErrors.fallback)
@@ -538,7 +538,7 @@ struct InterestsEditorView<Extra: View>: View {
 }
 
 extension InterestsEditorView where Extra == EmptyView {
-    init(saveLabel: String = "Save interests", showsHeading: Bool = true, onSaved: @escaping () -> Void = {}) {
+    init(saveLabel: String? = nil, showsHeading: Bool = true, onSaved: @escaping () -> Void = {}) {
         self.init(saveLabel: saveLabel, showsHeading: showsHeading, onSaved: onSaved, extra: { EmptyView() })
     }
 }
@@ -552,24 +552,24 @@ struct ProfileInterestsStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(step.map { "Step \($0.index) of \($0.total) · optional" } ?? "Optional")
+            Text(step.map { L10n.Interests.stepProgress(index: $0.index, total: $0.total) } ?? L10n.Interests.optional)
                 .font(.lexend(12.5, .medium))
                 .kerning(0.25)
                 .foregroundStyle(theme.muted)
                 .accessibilityIdentifier("profile-interests-progress")
-            Text("What are you into?")
+            Text(L10n.Interests.stepTitle)
                 .font(.lexend(21.6, .semibold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("profile-interests-title")
-            Text("Pick a few interests so people can see what you have in common. Choose for each one whether everyone or only people you’ve met see it.")
+            Text(L10n.Interests.stepLead)
                 .font(.lexend(14.7))
                 .foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            InterestsEditorView(saveLabel: "Save and continue", showsHeading: false, onSaved: onDone) {
-                ProfileButton(title: "Skip for now", kind: .outline, identifier: "profile-interests-skip", action: onDone)
+            InterestsEditorView(saveLabel: L10n.Interests.saveAndContinue, showsHeading: false, onSaved: onDone) {
+                ProfileButton(title: L10n.Interests.skipForNow, kind: .outline, identifier: "profile-interests-skip", action: onDone)
             }
-            Text("You can change them any time in Edit profile.")
+            Text(L10n.Interests.changeLater)
                 .font(.lexend(12.8))
                 .foregroundStyle(theme.muted)
         }
@@ -585,7 +585,7 @@ struct SignupInterestsSheet: View {
     let close: () -> Void
 
     var body: some View {
-        CompactSheet(label: "What are you into?", maxWidth: 520, onClose: close) {
+        CompactSheet(label: L10n.Interests.stepTitle, maxWidth: 520, onClose: close) {
             ProfileInterestsStepView(step: step, onDone: close)
         }
         .accessibilityIdentifier("profile-interests-sheet")

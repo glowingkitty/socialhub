@@ -10,7 +10,7 @@
   border: 1px solid transparent;
   border-radius: 1.4375rem;
   box-shadow: var(--shadow);
-  text-align: left;
+  text-align: start;
 }
 .chat-item[data-component="ChatListItem"]:hover {
   background: var(--accent-soft);
@@ -29,10 +29,10 @@
   color: var(--waiting);
   flex-shrink: 0;
   align-self: center;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .row-flag.waiting[data-component="ChatListItem"] + time {
-  margin-left: -0.15rem;
+  margin-inline-start: -0.15rem;
 }
 .portrait[data-component="ChatListItem"] {
   width: 4.1875rem;
@@ -71,11 +71,11 @@ time[data-component="ChatListItem"] {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  padding-right: 0.4rem;
+  padding-inline-end: 0.4rem;
 }
 .unread[data-component="ChatListItem"] {
   position: absolute;
-  right: 0.65rem;
+  inset-inline-end: 0.65rem;
   bottom: 0.65rem;
   background: var(--accent);
   color: var(--inverse);
@@ -210,7 +210,7 @@ time[data-component="ChatListItem"] {
   }
   .unread[data-component="ChatListItem"] {
     font-size: 0.55rem;
-    right: 0.3rem;
+    inset-inline-end: 0.3rem;
     bottom: 0.3rem;
   }
 }

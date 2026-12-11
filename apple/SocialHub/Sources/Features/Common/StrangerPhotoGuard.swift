@@ -11,7 +11,7 @@ struct StrangerPhotoSetting: View {
         VStack(alignment: .leading, spacing: 5) {
             Button { enabled.toggle() } label: {
                 HStack {
-                    Text("Block nudes from strangers").font(.lexend(13.3))
+                    Text(L10n.Chats.blockStrangerNudity).font(.lexend(13.3))
                     Spacer()
                     Image(systemName: enabled ? "checkmark.square.fill" : "square")
                         .foregroundStyle(theme.accent)
@@ -20,9 +20,9 @@ struct StrangerPhotoSetting: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityValue(enabled ? "On" : "Off")
+            .accessibilityValue(enabled ? L10n.Common.on : L10n.Common.off)
             .accessibilityIdentifier("block-stranger-nudes")
-            Text("Photos from people you haven’t connected with are checked on this device. Tap to reveal a blurred photo.")
+            Text(L10n.Chats.strangerPhotoNote)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -94,8 +94,8 @@ private struct StrangerPhotoGuard: ViewModifier {
 
     private func notice(_ status: StrangerPhotoResult) -> some View {
         VStack(spacing: 5) {
-            Text(status == .checking ? "Checking photo…" :
-                 status == .sensitive ? "Photo may contain nudity" : "Photo couldn’t be checked")
+            Text(status == .checking ? L10n.Chats.photoProtectionChecking :
+                 status == .sensitive ? L10n.Chats.photoProtectionSensitive : L10n.Chats.photoProtectionUnavailable)
                 .font(.lexend(12, .semibold)).foregroundStyle(.white)
                 .multilineTextAlignment(.center)
             if status != .checking {
@@ -103,7 +103,7 @@ private struct StrangerPhotoGuard: ViewModifier {
                     SensitiveContent.shared.reveal(key)
                     revealedKey = key
                 } label: {
-                    Text("Tap to reveal").font(.lexend(12, .semibold)).foregroundStyle(.black)
+                    Text(L10n.Chats.photoProtectionReveal).font(.lexend(12, .semibold)).foregroundStyle(.black)
                         .padding(.horizontal, 12).frame(minHeight: 34)
                         .background(Capsule().fill(.white))
                 }

@@ -145,8 +145,8 @@ func ST3preprocessText(_ text: String, lang: String) -> String {
     // Replace known expressions
     let exprReplacements: [String: String] = [
         "@": " at ",
-        "e.g.,": "for example, ",
-        "i.e.,": "that is, ",
+        "e.g.,": "for example, ", // i18n-ignore: source-language speech normalization
+        "i.e.,": "that is, ", // i18n-ignore: source-language speech normalization
     ]
 
     for (old, new) in exprReplacements {
@@ -286,9 +286,9 @@ func ST3getLatentMask(_ wavLengths: [Int64], _ cfgs: ST3Config) -> [[[Float]]] {
 
 private let ST3MAX_CHUNK_LENGTH = 300
 private let ST3ABBREVIATIONS = [
-    "Dr.", "Mr.", "Mrs.", "Ms.", "Prof.", "Sr.", "Jr.",
-    "St.", "Ave.", "Rd.", "Blvd.", "Dept.", "Inc.", "Ltd.",
-    "Co.", "Corp.", "etc.", "vs.", "i.e.", "e.g.", "Ph.D."
+    "Dr.", "Mr.", "Mrs.", "Ms.", "Prof.", "Sr.", "Jr.", // i18n-ignore: source-language speech normalization
+    "St.", "Ave.", "Rd.", "Blvd.", "Dept.", "Inc.", "Ltd.", // i18n-ignore: source-language speech normalization
+    "Co.", "Corp.", "etc.", "vs.", "i.e.", "e.g.", "Ph.D." // i18n-ignore: source-language speech normalization
 ]
 
 // Split only oversized sentences; ordinary sentence/abbreviation handling stays unchanged.

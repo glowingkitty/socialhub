@@ -12,6 +12,7 @@ import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
 import { openCropSource, prepareProfilePictureCrop, type CropSource, type ProfilePicture } from "./demo-post-media";
 import { CENTER, cleanCrop, cropAroundFace, type CropPoint } from "./profile-crop";
+import { t, type MessageKey, type MessageParams } from "./i18n";
 
 export type { ProfileImageKind } from "./backend/types";
 
@@ -31,21 +32,32 @@ export type ProfileImageRejection =
   | "no_face" | "ai_generated" | "explicit" | "guidelines" | "invalid" | "not_allowed"
   | "unavailable" | "paused" | "suspended" | "account_required" | "failed";
 
-export const REJECTION_TEXT: Record<ProfileImageRejection, string> = {
-  no_face: "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.",
+/** A message key without placeholders. */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
+/** A record whose values are the messages of `keys`, translated when read (never at import). */
+export function translatedRecord<K extends string>(keys: Record<K, PlainKey>): Record<K, string> {
+  const record = {} as Record<K, string>;
+  for (const key of Object.keys(keys) as K[]) Object.defineProperty(record, key, { get: () => t(keys[key]), enumerable: true });
+  return record;
+}
+
+export const REJECTION_KEYS: Record<ProfileImageRejection, PlainKey> = {
+  no_face: "profile.rejectNoFace",
   // The private picture must be a real photo (the server refuses AI-generated ones): no "Try again",
   // the same picture would fail again; only "Choose another" and "Cancel".
-  ai_generated: "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.",
-  explicit: "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.",
-  guidelines: "This picture breaks the community guidelines.",
-  invalid: "This picture couldn’t be prepared. Try another one.",
-  not_allowed: "This picture can’t be used.",
-  unavailable: "Pictures can’t be checked right now. Try again in a few minutes.",
-  paused: "Photo checks are paused on our side, so this picture wasn’t saved. We’ve been alerted and are fixing it; you don’t need to keep trying.",
-  suspended: "Your account is suspended and will be reviewed.",
-  account_required: "Create an account to add profile photos.",
-  failed: "This picture couldn’t be saved. Try again.",
+  ai_generated: "profile.rejectAiGenerated",
+  explicit: "profile.rejectExplicit",
+  guidelines: "profile.rejectGuidelines",
+  invalid: "profile.rejectInvalid",
+  not_allowed: "profile.rejectNotAllowed",
+  unavailable: "profile.rejectUnavailable",
+  paused: "profile.rejectPaused",
+  suspended: "profile.rejectSuspended",
+  account_required: "profile.rejectAccountRequired",
+  failed: "profile.rejectFailed",
 };
+export const REJECTION_TEXT = translatedRecord(REJECTION_KEYS);
 
 /** Core error ("422: image_no_face", …) → the reason shown under the picker. */
 export function profileImageRejection(error: unknown): ProfileImageRejection {

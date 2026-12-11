@@ -61,13 +61,13 @@ summary.sc-artboards small:where(.sc-artboards) {
   font-size: 0.6rem;
   color: var(--muted);
   font-weight: 400;
-  margin: 5px 0 3px 14px;
+  margin-block: 5px 3px; margin-inline: 14px 0;
 }
 nav.sc-artboards button:where(.sc-artboards) {
   display: block;
   width: 100%;
   background: transparent;
-  text-align: left;
+  text-align: start;
   padding: 10px 9px;
   border-radius: 9px;
   font-size: 0.75rem;
@@ -150,7 +150,7 @@ fieldset.sc-artboards button.active:where(.sc-artboards) {
 }
 .open-link.sc-artboards {
   font-size: 0.75rem;
-  margin-left: auto;
+  margin-inline-start: auto;
   min-height: 38px;
   padding: 10px 14px;
   background: var(--surface-soft);
@@ -208,6 +208,6 @@ fieldset.sc-artboards button.active:where(.sc-artboards) {
     font-size: 1.6rem;
   }
   .open-link.sc-artboards {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 }

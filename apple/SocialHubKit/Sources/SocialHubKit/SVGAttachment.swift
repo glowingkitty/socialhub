@@ -8,7 +8,7 @@ import FoundationXML
 public enum SVGAttachment {
     public enum Failure: LocalizedError {
         case unreadable
-        public var errorDescription: String? { "This SVG couldn’t be opened." }
+        public var errorDescription: String? { L10n.Composer.svgError }
     }
 
     public static let maxBytes = 2 * 1024 * 1024
@@ -27,7 +27,8 @@ public enum SVGAttachment {
 
     private final class Drawing: NSObject, XMLParserDelegate {
         static let namespace = "http://www.w3.org/2000/svg"
-        static let tags = Set("svg g defs symbol rect circle ellipse line polyline polygon path text tspan linearGradient radialGradient stop clipPath mask pattern".split(separator: " ").map(String.init))
+        // i18n-ignore: SVG element names
+    static let tags = Set("svg g defs symbol rect circle ellipse line polyline polygon path text tspan linearGradient radialGradient stop clipPath mask pattern".split(separator: " ").map(String.init))
         static let attributes = Set(("""
             id x y x1 y1 x2 y2 width height viewBox preserveAspectRatio cx cy r rx ry fx fy fr d points transform
             fill fill-rule fill-opacity stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit stroke-opacity
@@ -57,13 +58,13 @@ public enum SVGAttachment {
             }
             if name == "text" || name == "tspan" { writingText += 1 }
             output += "<\(name)"
-            if depth == 1 { output += " xmlns=\"\(Self.namespace)\"" }
+            if depth == 1 { output += " xmlns=\"\(Self.namespace)\"" } // i18n-ignore: XML
             var drawingAttributes = attributes
             if depth == 1 { Self.fitCanvas(&drawingAttributes) }
             for (key, value) in drawingAttributes where Self.attributes.contains(key) {
                 if value.contains("("), !["transform", "gradientTransform", "patternTransform"].contains(key),
                    value.range(of: #"^url\(#[\w.-]+\)$"#, options: .regularExpression) == nil { continue }
-                output += " \(key)=\"\(Self.escaped(value))\""
+                output += " \(key)=\"\(Self.escaped(value))\"" // i18n-ignore: XML
             }
             output += ">"
         }
@@ -86,7 +87,7 @@ public enum SVGAttachment {
             let rawHeight = Double(attributes["height"] ?? "") ?? (validBox ? box[3] : 150)
             let width = rawWidth.isFinite && rawWidth > 0 ? rawWidth : 300
             let height = rawHeight.isFinite && rawHeight > 0 ? rawHeight : 150
-            if !validBox { attributes["viewBox"] = "0 0 \(width) \(height)" }
+            if !validBox { attributes["viewBox"] = "0 0 \(width) \(height)" } // i18n-ignore: XML
             let scale = min(3, 2560 / max(width, height))
             attributes["width"] = String(max(1, Int((width * scale).rounded())))
             attributes["height"] = String(max(1, Int((height * scale).rounded())))

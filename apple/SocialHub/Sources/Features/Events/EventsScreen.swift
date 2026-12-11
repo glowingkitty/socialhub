@@ -70,7 +70,7 @@ struct EventsScreen: View {
                           emptyText: GatheringEmpty.text(.event, search: model.searches[.events] ?? "",
                                                          filter: goingOnly ? .going : interestedOnly ? .interested : .all,
                                                          interests: model.sectionInterests[.events] ?? []),
-                          filterLabels: (all: "All events", mine: "Going"),
+                          filterLabels: (all: L10n.Events.allEvents, mine: L10n.Events.filterGoing),
                           onlyMine: model.onlyMineBinding(for: .events), sort: $sort,
                           interestOptions: list.interestOptions,
                           interests: model.interestsBinding(for: .events), interested: $interestedOnly,
@@ -107,23 +107,23 @@ struct ItemNoticesView: View {
         VStack(spacing: 8) {
             ForEach(model.itemNotices.prefix(3)) { notice in
                 let event = model.event(notice.postId)
-                let title = event?.title ?? notice.title ?? "An event"
+                let title = event?.title ?? notice.title ?? L10n.Events.noticeSomeEvent
                 let text = ItemCopy.notice(notice.kind, title: title)
                 HStack(spacing: 10) {
                     Text(text).font(.lexend(14.4)).foregroundStyle(theme.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let event, notice.kind != .cancelled {
-                        ItemButton(title: "View", identifier: "notice-view-\(notice.id)") {
+                        ItemButton(title: L10n.Events.noticeView, identifier: "notice-view-\(notice.id)") {
                             model.dismissNotices([notice.id])
                             model.openEvent(event.id)
                         }
                     }
                     Button { model.dismissNotices([notice.id]) } label: {
-                        Text("×").font(.lexend(18)).foregroundStyle(theme.ink).frame(width: 36, height: 36)
+                        Text(verbatim: "×").font(.lexend(18)).foregroundStyle(theme.ink).frame(width: 36, height: 36)
                             .background(Circle().fill(theme.surfaceSoft))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Dismiss: \(text)")
+                    .accessibilityLabel(L10n.Events.noticeDismiss(notice: text))
                     .accessibilityIdentifier("notice-dismiss-\(notice.id)")
                 }
                 .padding(12)
@@ -132,7 +132,7 @@ struct ItemNoticesView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Event updates")
+        .accessibilityLabel(L10n.Events.noticesLabel)
         .accessibilityIdentifier("item-notices")
     }
 }

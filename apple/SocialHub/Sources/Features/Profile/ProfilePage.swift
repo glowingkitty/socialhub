@@ -177,7 +177,7 @@ struct ProfilePage: View {
                         }
                     if guestPerson(person) {
                         VStack(spacing: 12) {
-                            Text("About me").font(.lexend(17, .semibold)).accessibilityAddTraits(.isHeader)
+                            Text(L10n.Profile.tabAbout).font(.lexend(17, .semibold)).accessibilityAddTraits(.isHeader)
                             guestCard(person)
                             safetyRow(person)
                         }
@@ -298,7 +298,7 @@ struct ProfilePage: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if own && !GuestPreviewLabel.enabled && (tab == .events || tab == .projects) {
-                FloatingAddButton(label: tab == .events ? "Create event" : "Create project",
+                FloatingAddButton(label: tab == .events ? L10n.Profile.a11yCreateEvent : L10n.Profile.a11yCreateProject,
                                   identifier: tab == .events ? "profile-new-event" : "profile-new-project") {
                     model.guest.require(.profile) {
                         model.itemSheet = tab == .events ? .event(nil) : .project(nil)
@@ -310,7 +310,7 @@ struct ProfilePage: View {
         .overlay(alignment: .topTrailing) {
             if own && model.topRoute?.isOwnProfile == true {
                 Button { model.guest.require(.share) { model.push(.shareProfile) } } label: {
-                    Label("Share", systemImage: "square.and.arrow.up")
+                    Label(L10n.Common.share, systemImage: "square.and.arrow.up")
                         .font(.lexend(13, .medium))
                         .foregroundStyle(theme.accent)
                         .padding(.horizontal, 16)
@@ -319,7 +319,7 @@ struct ProfilePage: View {
                         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Share your profile")
+                .accessibilityLabel(L10n.Profile.a11yShareProfile)
                 .accessibilityIdentifier("share-profile")
                 .padding(12)
             }
@@ -391,7 +391,7 @@ struct ProfilePage: View {
                              searchText: model.searchBinding(.profile(personId, .posts)), bottomInset: bottomInset, showsRelationship: false,
                              onClose: { filterOpen = false })
         } else if tab == .events {
-            GatheringFilterPanel(section: .events, labels: (all: "All events", mine: "Going"),
+            GatheringFilterPanel(section: .events, labels: (all: L10n.Profile.filterAllEvents, mine: L10n.Profile.filterGoing),
                                  onlyMine: preferences.eventsGoing, sort: preferences.eventsSort,
                                  searchText: preferences.eventsSearch, bottomInset: bottomInset,
                                  onClose: { filterOpen = false })
@@ -453,7 +453,7 @@ struct ProfilePage: View {
                     HStack(spacing: 8) {
                         Text(ProfileLinks.newHere).font(.lexend(13.6)).foregroundStyle(theme.muted)
                         ProfileButton(title: ProfileLinks.getSocialHub, kind: .outline, identifier: "profile-get-socialhub") {
-                            model.guest.signupTab = "Sign up"
+                            model.guest.signupTab = "Sign up" // i18n-ignore: tab id
                             model.guest.signupOpen = true
                         }
                     }
@@ -524,7 +524,7 @@ struct ProfilePage: View {
                 // Follow only for people you haven't met: met people's and close friends' posts are already yours to see.
                 // Not for guests: they have no posts (web `onFollow={guestPerson ? undefined : follow}`).
                 if !CircleOrder.isMet(person) && !guestPerson(person) {
-                    ProfileSideAction(label: person.following ? "Following" : "Follow",
+                    ProfileSideAction(label: person.following ? L10n.Profile.following : L10n.Profile.follow,
                                       glyph: person.following ? .following : .follow,
                                       pressed: person.following, identifier: "profile-follow") {
                         Haptics.tap()
@@ -534,8 +534,8 @@ struct ProfilePage: View {
                 // Share their PUBLIC profile (owner, 5 Dec 2026): only for signed-up users who
                 // have one (SocialHubKit PublicProfileShare; web ProfileHeader `onShare`).
                 if canShare(person) {
-                    ProfileSideAction(label: "Share", glyph: .share, identifier: "profile-share-open",
-                                      accessibility: "Share") {
+                    ProfileSideAction(label: L10n.Common.share, glyph: .share, identifier: "profile-share-open",
+                                      accessibility: L10n.Common.share) {
                         Haptics.tap()
                         sheet = .share
                     }
@@ -563,8 +563,8 @@ struct ProfilePage: View {
         // without an identity on this device, the name sheet first (web ProfilePage `viaLink`).
         let viaLink = !person.connected && !CircleOrder.isMet(person) && model.linkFor(person.id) != nil
         let sent = request && !viaLink ? model.sentMessageRequest(to: person.id) : nil
-        ProfilePrimaryAction(title: sent?.isPending == true ? "Request sent" : "Message",
-                             accessibility: sent?.isPending == true ? nil : "Message \(ProfileInfo.firstName(person.name))") {
+        ProfilePrimaryAction(title: sent?.isPending == true ? L10n.Profile.requestSent : L10n.Profile.message,
+                             accessibility: sent?.isPending == true ? nil : L10n.Profile.a11yMessage(name: ProfileInfo.firstName(person.name))) {
             Haptics.tap()
             if viaLink {
                 model.messageViaProfileLink(person.id, reduced: reduced)
@@ -601,14 +601,14 @@ struct ProfilePage: View {
                 menuOpen.toggle()
             }
         } else if model.profileRequestPending(person.id) {
-            ProfileSideAction(label: "Request sent", glyph: .pending, identifier: "profile-request-sent",
-                              accessibility: "Request sent. Tap to withdraw your request to \(first)") {
+            ProfileSideAction(label: L10n.Profile.requestSent, glyph: .pending, identifier: "profile-request-sent",
+                              accessibility: L10n.Profile.a11yRequestSent(name: first)) {
                 model.profileWithdrawMeetingRequest(person.id)
             }
         } else if !model.guest.active && person.publicDirectory != true && person.guest != true
                     && !person.id.hasPrefix(PublicPreviewAPI.personPrefix) {
             // No "We've met" on a stranger's public profile (web ProfileHeader `hideMeet`).
-            ProfileSideAction(label: "We’ve met", glyph: .met, identifier: "profile-we-met") {
+            ProfileSideAction(label: L10n.Profile.weMet, glyph: .met, identifier: "profile-we-met") {
                 model.guest.require(.connect) { sheet = .meet }
             }
         }
@@ -622,14 +622,14 @@ struct ProfilePage: View {
         } label: {
             HStack(spacing: 10) {
                 IconView(.back, width: 13.5, height: 24)
-                Text("People").font(.lexend(14, .bold))
+                Text(L10n.Common.people).font(.lexend(14, .bold))
             }
             .foregroundStyle(theme.accent)
             .frame(minHeight: 24)
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel("Back to people")
+        .accessibilityLabel(L10n.Profile.a11yBackTo(label: L10n.language == "de" ? L10n.Common.people : L10n.Common.people.lowercased(with: L10n.locale)))
         .accessibilityIdentifier("profile-back")
     }
 
@@ -638,7 +638,7 @@ struct ProfilePage: View {
             Breadcrumb(title: model.breadcrumbTitle) {
                 animate(reduced, Motion.page(reduced:)) { model.pop() }
             }
-            Text("This profile isn’t available.").font(.lexend(20, .bold))
+            Text(L10n.Profile.unavailable).font(.lexend(20, .bold))
         }
         .padding(.horizontal, 12)
         .padding(.top, topOffset + 10)
@@ -697,18 +697,18 @@ struct ProfilePage: View {
     private func dialogs(_ person: Person) -> some View {
         let first = ProfileInfo.firstName(person.name)
         if sheet == .meet {
-            ProfileConfirmDialog(title: "Tell \(first) you’ve met?", message: "They’ll be asked to confirm.",
+            ProfileConfirmDialog(title: L10n.Profile.tellMetTitle(name: first), message: L10n.Profile.tellMetBody,
                                  confirm: "Send", onConfirm: {
                                      sheet = nil
                                      model.profileSendMeetingRequest(person.id)
                                  }, onCancel: { sheet = nil })
         } else if sheet == .remove {
-            ProfileConfirmDialog(title: "Remove your connection with \(first)?",
-                                 message: "You’ll no longer be connected as people who’ve met. You can send a new request later.",
-                                 confirm: "Remove connection", danger: true, onConfirm: {
+            ProfileConfirmDialog(title: L10n.Profile.removeConnectionTitle(name: first),
+                                 message: L10n.Profile.removeConnectionBody,
+                                 confirm: L10n.Profile.removeConnection, danger: true, onConfirm: {
                                      sheet = nil
                                      model.profileRemoveConnection(person.id)
-                                     AccessibilityNotification.Announcement("You’re no longer connected with \(first).").post()
+                                     AccessibilityNotification.Announcement(L10n.Profile.disconnected(name: first)).post()
                                  }, onCancel: { sheet = nil })
         } else if sheet == .share {
             ProfileShareSheet(person: person, close: { sheet = nil })
@@ -756,7 +756,7 @@ struct ProfilePage: View {
                 Haptics.tap()
                 reporting = true
             } label: {
-                Text("Report")
+                Text(L10n.Profile.report)
                     .font(.lexend(13.6, .medium))
                     .foregroundStyle(theme.muted)
                     .frame(minHeight: 44).contentShape(Rectangle())
@@ -826,7 +826,7 @@ struct ProfileTabBar: View {
             HStack(spacing: 32) {
                 ForEach(tabs) { item in
                     Button { select(item) } label: {
-                        Text(item.rawValue)
+                        Text(item.label)
                             .font(.lexend(16, .bold))
                             .foregroundStyle(item == selected ? theme.accent : theme.ink)
                             .lineLimit(1)
@@ -844,7 +844,7 @@ struct ProfileTabBar: View {
         }
         .scrollIndicators(.hidden)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Profile sections")
+        .accessibilityLabel(L10n.Profile.a11yTabs)
         .accessibilityIdentifier("profile-tabs")
     }
 }

@@ -1,5 +1,6 @@
 // The peer confirmation badge appears on private profiles.
 import "./VerifiedBadge.css";
+import { t } from "#lib/i18n";
 
 function VerifiedMark() {
   return (
@@ -11,7 +12,7 @@ function VerifiedMark() {
 }
 
 export default function VerifiedBadge() {
-  const label = "Verified profile";
+  const label = t("verification.badge");
   return (
     <span className="verified-badge" role="img" aria-label={label} title={label} data-component="VerifiedBadge">
       <VerifiedMark />

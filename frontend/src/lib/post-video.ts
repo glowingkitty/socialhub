@@ -12,6 +12,7 @@
  * before encrypting (docs/specs/posting.md "Media metadata").
  */
 import { MAX_POST_VIDEO_SECONDS } from "./post-media-limits";
+import { t } from "./i18n";
 
 export const VIDEO_LONG_EDGE = 1920;
 export const VIDEO_SHORT_EDGE = 1080;
@@ -22,8 +23,9 @@ export const VIDEO_KEYFRAME_SECONDS = 2;
 /** Without an H.264 encoder, a video's own streams are remuxed only up to this size. */
 export const ORIGINAL_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 
-export const VIDEO_UNSUPPORTED = "This video can’t be prepared in this browser. Post it from the app or choose a shorter clip.";
-export const VIDEO_TOO_LONG = `Videos can be up to ${Math.round(MAX_POST_VIDEO_SECONDS / 60)} minutes long.`;
+/** The error messages, in the current language (compared by text: call them, don't keep them). */
+export const videoUnsupported = () => t("composer.videoUnsupported");
+export const videoTooLong = () => t("composer.videoTooLong", { minutes: Math.round(MAX_POST_VIDEO_SECONDS / 60) });
 
 export class VideoCanceled extends Error {
   constructor() { super("canceled"); this.name = "AbortError"; }
@@ -54,9 +56,9 @@ let allowWebm = false;
  * leave this device). Everywhere else a video that can't be converted or remuxed is refused.
  */
 function unconverted(file: Blob & { name?: string }, duration?: number): { file: Blob; transcoded: boolean } {
-  if (duration !== undefined && duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
+  if (duration !== undefined && duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(videoTooLong());
   if (allowWebm && isWebm(file) && file.size <= ORIGINAL_VIDEO_MAX_BYTES) return { file, transcoded: false };
-  throw new Error(VIDEO_UNSUPPORTED);
+  throw new Error(videoUnsupported());
 }
 
 export interface VideoProgressOptions {
@@ -75,7 +77,7 @@ export async function processPostVideo(file: Blob & { name?: string }, options: 
   try {
     return await convert(file, options);
   } catch (error) {
-    if (error instanceof VideoCanceled || (error instanceof Error && (error.message === VIDEO_TOO_LONG || error.message === VIDEO_UNSUPPORTED))) throw error;
+    if (error instanceof VideoCanceled || (error instanceof Error && (error.message === videoTooLong() || error.message === videoUnsupported()))) throw error;
     return unconverted(file);
   }
 }
@@ -91,7 +93,7 @@ async function convert(file: Blob & { name?: string }, { onProgress, signal }: V
   const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS });
   try {
     const duration = await input.computeDuration().catch(() => NaN);
-    if (Number.isFinite(duration) && duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
+    if (Number.isFinite(duration) && duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(videoTooLong());
     const video = await input.getPrimaryVideoTrack().catch(() => null);
     if (!video) return unconverted(file, duration);
     const [codec, width, height, stats] = await Promise.all([

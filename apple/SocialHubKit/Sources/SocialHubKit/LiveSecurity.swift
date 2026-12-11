@@ -23,7 +23,7 @@ public struct SecurityDevice: Equatable, Sendable, Identifiable {
     public init(_ json: JSONValue) {
         id = json["id"].string ?? ""
         platform = json["platform"].string ?? ""
-        label = json["label"].text ?? "Unknown device"
+        label = json["label"].text ?? L10n.Settings.unknownDevice
         createdAt = json["created_at"].string.flatMap(SharedFormatters.parseISO)
         lastSeenAt = json["last_seen_at"].string.flatMap(SharedFormatters.parseISO)
         current = json["current"].bool == true
@@ -78,50 +78,53 @@ public struct RecoveryStatus: Equatable, Sendable {
 
 /// The wording of Settings → Security (same as the web).
 public enum SecurityCopy {
-    public static let devicesTitle = "Devices"
-    public static let devicesNote = "Devices signed in to your account. Sign out any you don’t recognise."
-    public static let thisDevice = "This device"
-    public static let signOut = "Sign out"
-    public static let signOutOthers = "Sign out of all other devices"
-    public static let signOutOthersQuestion = "Sign out of all other devices?"
-    public static func signOutQuestion(_ label: String) -> String { "Sign out \(label)?" }
-    public static let signOutExplain = "It loses access at once, and its data is cleared the next time it connects. To use it again, sign in with an email code, a passkey or a device link."
-    public static let signOutSmallPrint = "Signing out can’t take back data a device already downloaded."
-    public static let passwordTitle = "Password and passkeys"
-    public static let changePassword = "Change password"
-    public static let newPassword = "New password"
-    public static let repeatPassword = "Repeat new password"
-    public static let passwordChanged = "Password changed."
-    public static let passwordTooShort = "Choose a password with at least 12 characters."
-    public static let passwordsDiffer = "The passwords don’t match."
-    public static let addPasskey = "Add a passkey"
-    public static let recoveryTitle = "Recovery key"
-    public static let recoveryHave = "You have a recovery key."
-    public static let recoveryNone = "No recovery key yet. It lets you back in if you forget your password."
-    public static let recoveryCreate = "Create a recovery key"
-    public static let recoveryReplace = "Replace recovery key"
-    public static let recoveryRemove = "Remove recovery key"
-    public static let recoveryNewTitle = "Your new recovery key"
-    public static let recoveryNewNote = "Store it offline. It is shown once. Anyone with it and your email address can unlock your account."
-    public static let alertsTitle = "Security alerts"
-    public static let alertsNote = "We email you and send a notification when a new device signs in, when your password, passkeys or recovery key change, and when your recovery key is used. These alerts can’t be turned off."
-    public static let appLockTitle = "App lock"
-    public static let appLockSwitch = "Lock SocialHub"
-    public static let appLockAfter = "Lock after"
-    public static let appLockAppleNote = "Unlock with Face ID, Touch ID or your device passcode."
-    public static let guestNote = "Devices, password and recovery key are for accounts."
-    public static let reauthTitle = "Confirm it’s you"
-    public static let reauthNote = "For your security, confirm it’s you before you change this."
-    public static let lockedTitle = "SocialHub is locked"
-    public static let unlock = "Unlock"
-    public static let logOut = "Log out"
+    public static var devicesTitle: String { L10n.Settings.securityDevicesTitle }
+    public static var devicesNote: String { L10n.Settings.securityDevicesNote }
+    public static var thisDevice: String { L10n.Settings.securityThisDevice }
+    public static var signOut: String { L10n.Settings.securitySignOut }
+    public static var signOutOthers: String { L10n.Settings.securitySignOutOthers }
+    public static var signOutOthersQuestion: String { L10n.Settings.securitySignOutOthersQuestion }
+    public static func signOutQuestion(_ label: String) -> String { L10n.Settings.securitySignOutQuestion(device: label) }
+    public static var signedOut: String { L10n.Settings.securitySignedOut }
+    public static var recoveryRemoved: String { L10n.Settings.securityRecoveryRemoved }
+    public static var passkeyAdded: String { L10n.Settings.securityPasskeyAdded }
+    public static var signOutExplain: String { L10n.Settings.securitySignOutExplain }
+    public static var signOutSmallPrint: String { L10n.Settings.securitySignOutSmallPrint }
+    public static var passwordTitle: String { L10n.Settings.securityPasswordTitle }
+    public static var changePassword: String { L10n.Settings.securityChangePassword }
+    public static var newPassword: String { L10n.Settings.securityNewPassword }
+    public static var repeatPassword: String { L10n.Settings.securityRepeatPassword }
+    public static var passwordChanged: String { L10n.Settings.securityPasswordChanged }
+    public static var passwordTooShort: String { L10n.Settings.securityPasswordTooShort }
+    public static var passwordsDiffer: String { L10n.Settings.securityPasswordsDiffer }
+    public static var addPasskey: String { L10n.Settings.addPasskey }
+    public static var recoveryTitle: String { L10n.Settings.securityRecoveryTitle }
+    public static var recoveryHave: String { L10n.Settings.securityRecoveryHave }
+    public static var recoveryNone: String { L10n.Settings.securityRecoveryNone }
+    public static var recoveryCreate: String { L10n.Settings.securityRecoveryCreate }
+    public static var recoveryReplace: String { L10n.Settings.securityRecoveryReplace }
+    public static var recoveryRemove: String { L10n.Settings.securityRecoveryRemove }
+    public static var recoveryNewTitle: String { L10n.Settings.securityRecoveryNewTitle }
+    public static var recoveryNewNote: String { L10n.Settings.securityRecoveryNewNote }
+    public static var alertsTitle: String { L10n.Settings.securityAlertsTitle }
+    public static var alertsNote: String { L10n.Settings.securityAlertsNote }
+    public static var appLockTitle: String { L10n.Settings.appLockTitle }
+    public static var appLockSwitch: String { L10n.Settings.appLockSwitch }
+    public static var appLockAfter: String { L10n.Settings.appLockAfter }
+    public static var appLockAppleNote: String { L10n.Settings.appLockAppleNote }
+    public static var guestNote: String { L10n.Settings.securityGuestNote }
+    public static var reauthTitle: String { L10n.Settings.reauthTitle }
+    public static var reauthNote: String { L10n.Settings.reauthNote }
+    public static var lockedTitle: String { L10n.Settings.lockedTitle }
+    public static var unlock: String { L10n.Settings.unlock }
+    public static var logOut: String { L10n.Settings.logOut }
 
     /// "Signed in 6 Dec · Active today".
     public static func deviceLine(_ device: SecurityDevice, now: Date = Date(), calendar: Calendar = .current,
                                   timeZone: TimeZone = .current) -> String {
         var parts: [String] = []
-        if let created = device.createdAt { parts.append("Signed in \(day(created, now: now, calendar: calendar, timeZone: timeZone))") }
-        if let seen = device.lastSeenAt { parts.append("Active \(day(seen, now: now, calendar: calendar, timeZone: timeZone))") }
+        if let created = device.createdAt { parts.append(L10n.Settings.deviceSignedIn(day: day(created, now: now, calendar: calendar, timeZone: timeZone))) }
+        if let seen = device.lastSeenAt { parts.append(L10n.Settings.deviceActive(day: day(seen, now: now, calendar: calendar, timeZone: timeZone))) }
         return parts.joined(separator: " · ")
     }
 
@@ -129,23 +132,25 @@ public enum SecurityCopy {
     public static func day(_ date: Date, now: Date, calendar: Calendar = .current, timeZone: TimeZone = .current) -> String {
         var cal = calendar
         cal.timeZone = timeZone
-        if cal.isDate(date, inSameDayAs: now) { return "today" }
-        if let yesterday = cal.date(byAdding: .day, value: -1, to: now), cal.isDate(date, inSameDayAs: yesterday) { return "yesterday" }
-        let pattern = cal.component(.year, from: date) == cal.component(.year, from: now) ? "d MMM" : "d MMM yyyy"
-        return SharedFormatters.string(date, .format(pattern), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+        if cal.isDate(date, inSameDayAs: now) { return L10n.Settings.dayToday }
+        if let yesterday = cal.date(byAdding: .day, value: -1, to: now), cal.isDate(date, inSameDayAs: yesterday) { return L10n.Settings.dayYesterday }
+        let thisYear = cal.component(.year, from: date) == cal.component(.year, from: now)
+        // English keeps the day-first "6 Dec" (web `securityDay`); other languages use their own order.
+        guard L10n.language == "en" else { return L10nFormat.date(date, template: thisYear ? "dMMM" : "dMMMyyyy", timeZone: timeZone) }
+        return SharedFormatters.string(date, .format(thisYear ? "d MMM" : "d MMM yyyy"), locale: Locale(identifier: "en_GB"), timeZone: timeZone) // i18n-ignore: date format
     }
 
     /// The message for a failed security action.
     public static func friendly(_ error: Error) -> String {
         let text = String(describing: error)
-        if text.contains("invalid_verification") { return "That code is wrong or expired. Request a new one." }
-        if text.contains("invalid_authenticator_code") { return "That authenticator code is wrong. Try the next one." }
-        if text.contains("passkey_cancelled") { return "Passkey check cancelled." }
-        if text.contains("too_many_attempts") { return "Too many attempts. Please wait and try again." }
-        if text.contains("reauthentication_required") { return "Confirm it’s you first." }
+        if text.contains("invalid_verification") { return L10n.Settings.errorInvalidCode }
+        if text.contains("invalid_authenticator_code") { return L10n.Settings.errorAuthenticatorCode }
+        if text.contains("passkey_cancelled") { return L10n.Settings.errorPasskeyCancelled }
+        if text.contains("too_many_attempts") { return L10n.Settings.errorTooManyAttempts }
+        if text.contains("reauthentication_required") { return L10n.Settings.errorConfirmFirst }
         if text.contains("password_too_short") { return passwordTooShort }
-        if text.contains("current_device") { return "Use Log out for this device." }
-        return "Something went wrong. Please try again."
+        if text.contains("current_device") { return L10n.Settings.errorCurrentDevice }
+        return L10n.Common.errorGeneric
     }
 
     /// Whether a failed change needs "Confirm it’s you" first (then it is retried).

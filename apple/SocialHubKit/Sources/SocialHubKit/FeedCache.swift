@@ -11,21 +11,29 @@
 // account change.
 import Foundation
 
-/// The offline banner's wording (one place, ready for translation).
+/// The offline banner's wording (`shell.offline*` keys, same as the web).
 public enum OfflineNotice {
-    public static let feed = "You\u{2019}re offline \u{00B7} this may be out of date"
-    public static let chatSaved = "You\u{2019}re offline \u{00B7} showing saved messages"
+    public static var feed: String { L10n.Shell.offlineFeed }
+    public static var chatSaved: String { L10n.Shell.offlineChatSaved }
 
     /// "You're offline · showing messages as of 02:31" (another day: "as of 7 Dec, 02:31").
     public static func chat(asOf date: Date?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
         guard let date else { return chatSaved }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = calendar.isDate(date, inSameDayAs: now) ? "HH:mm" : "d MMM, HH:mm"
-        return "You\u{2019}re offline \u{00B7} showing messages as of \(formatter.string(from: date))"
+        let sameDay = calendar.isDate(date, inSameDayAs: now)
+        let time: String
+        if L10n.language == "en" {
+            // English keeps "02:31" / "7 Dec, 02:31" (web offline-copy.ts).
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_GB")
+            formatter.timeZone = timeZone
+            formatter.dateFormat = sameDay ? "HH:mm" : "d MMM, HH:mm" // i18n-ignore: date pattern
+            time = formatter.string(from: date)
+        } else {
+            time = L10nFormat.date(date, template: sameDay ? "HHmm" : "dMMMHHmm", timeZone: timeZone)
+        }
+        return L10n.Shell.offlineChatAsOf(time: time)
     }
 }
 
@@ -135,7 +143,7 @@ extension LiveSession {
                 var path: String?
                 if let bytes = person.picture, bytes.count <= FeedSnapshot.avatarLimit,
                    peerImages[person.coreId] == nil, existing.map({ people[$0].picture == nil }) ?? true {
-                    path = profileImageStore.add(bytes, name: "feed-\(person.coreId)")
+                    path = profileImageStore.add(bytes, name: "feed-\(person.coreId)") // i18n-ignore: file name
                     let revision = snapshot.avatarKeys?[person.coreId]
                     let parts = revision?.split(separator: ":", maxSplits: 1) ?? []
                     let kind = parts.count == 2 ? ProfileImageKind(rawValue: String(parts[0])) : nil

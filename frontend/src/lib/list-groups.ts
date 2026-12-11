@@ -9,33 +9,37 @@
  */
 import { KNOWN_CITIES, knownCity } from "./places";
 import type { GeoPoint } from "./types";
+import { t, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i18n";
+/** A message key without placeholders. */
+type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
 
 export type ListSection = "people" | "posts" | "events" | "spaces";
 export type ListSort = "nearby" | "newest" | "upcoming" | "name";
 
-/** Sort options per section; the first is the default. */
-export const SORTS: Record<ListSection, { id: ListSort; label: string }[]> = {
+/** Sort options per section; the first is the default. Labels are message keys (`t(labelKey)`). */
+export const SORTS: Record<ListSection, { id: ListSort; labelKey: MessageKey }[]> = {
   people: [
-    { id: "nearby", label: "Nearby first" },
-    { id: "name", label: "Name (A–Z)" },
+    { id: "nearby", labelKey: "shell.sortNearby" },
+    { id: "name", labelKey: "shell.sortName" },
   ],
   posts: [
-    { id: "nearby", label: "Nearby first" },
-    { id: "newest", label: "Newest" },
+    { id: "nearby", labelKey: "shell.sortNearby" },
+    { id: "newest", labelKey: "shell.sortNewest" },
   ],
   events: [
-    { id: "nearby", label: "Nearby first" },
-    { id: "upcoming", label: "Upcoming" },
-    { id: "name", label: "Name (A–Z)" },
+    { id: "nearby", labelKey: "shell.sortNearby" },
+    { id: "upcoming", labelKey: "shell.sortUpcoming" },
+    { id: "name", labelKey: "shell.sortName" },
   ],
   spaces: [
-    { id: "nearby", label: "Nearby first" },
-    { id: "name", label: "Name (A–Z)" },
+    { id: "nearby", labelKey: "shell.sortNearby" },
+    { id: "name", labelKey: "shell.sortName" },
   ],
 };
 export const DEFAULT_SORT: ListSort = "nearby";
+/** The section's sort options with their labels in the UI language. */
 export function sortsFor(section: ListSection) {
-  return SORTS[section];
+  return SORTS[section].map((option) => ({ ...option, label: t(option.labelKey) }));
 }
 export function validSort(section: ListSection, sort: string | undefined): ListSort {
   return SORTS[section].some((option) => option.id === sort) ? (sort as ListSort) : DEFAULT_SORT;
@@ -55,7 +59,13 @@ export interface ListGroup<T> {
   items: T[];
 }
 
-const NOUN: Record<ListSection, string> = { people: "People", posts: "Posts", events: "Events", spaces: "Communities" };
+/** Kicker above a city heading: [the current city, another city]. */
+const PLACE_KICKER: Record<ListSection, [MessageKey, MessageKey]> = {
+  people: ["shell.peopleNearby", "shell.peopleAround"],
+  posts: ["shell.postsNearby", "shell.postsAround"],
+  events: ["shell.eventsNearby", "shell.eventsAround"],
+  spaces: ["shell.spacesNearby", "shell.spacesAround"],
+};
 
 export function distanceKm(a: GeoPoint, b: GeoPoint) {
   const radians = Math.PI / 180;
@@ -97,9 +107,9 @@ export interface Placed {
  */
 export type Tier = "you" | "close" | "met";
 const TIERS: Tier[] = ["you", "close", "met"];
-const TIER_KICKER: Record<"people" | "posts", Record<Tier, [string, string]>> = {
-  people: { you: ["You", "You"], close: ["Close friends nearby", "Close friends around"], met: ["People you've met nearby", "People you've met around"] },
-  posts: { you: ["Your posts", "Your posts"], close: ["Posts from close friends nearby", "Posts from close friends around"], met: ["Posts from people you've met nearby", "Posts from people you've met around"] },
+const TIER_KICKER: Record<"people" | "posts", Record<Tier, [MessageKey, MessageKey]>> = {
+  people: { you: ["shell.tierYou", "shell.tierYou"], close: ["shell.closeFriendsNearby", "shell.closeFriendsAround"], met: ["shell.metNearby", "shell.metAround"] },
+  posts: { you: ["shell.yourPosts", "shell.yourPosts"], close: ["shell.postsCloseNearby", "shell.postsCloseAround"], met: ["shell.postsMetNearby", "shell.postsMetAround"] },
 };
 
 export function groupByPlace<T>(
@@ -107,7 +117,7 @@ export function groupByPlace<T>(
   items: T[],
   placeOf: (item: T) => Placed | null,
   here: string,
-  unplaced: (item: T) => string = () => "Around the world",
+  unplaced: (item: T) => string = () => t("shell.aroundTheWorld"),
   tierOf?: (item: T) => Tier,
 ): ListGroup<T>[] {
   const origin = knownCity(here);
@@ -144,7 +154,7 @@ export function groupByPlace<T>(
   );
   if (!tierOf || (section !== "people" && section !== "posts")) {
     for (const group of sorted)
-      group.heading = { kicker: `${NOUN[section]} ${group.distanceKm === 0 ? "nearby" : "around"}`, title: group.city! };
+      group.heading = { kicker: t(PLACE_KICKER[section][group.distanceKm === 0 ? 0 : 1]), title: group.city! };
     return [...sorted, ...rest.values()];
   }
   // Each city splits by relationship (empty tiers are left out).
@@ -157,7 +167,7 @@ export function groupByPlace<T>(
       split.push({
         ...group,
         key: `${group.key}:${tier}`,
-        heading: { kicker: group.distanceKm === 0 ? nearby : around, title: group.city! },
+        heading: { kicker: t(group.distanceKm === 0 ? nearby : around), title: group.city! },
         items,
       });
     }
@@ -172,10 +182,10 @@ const weekday = (date: Date) => (date.getDay() + 6) % 7;
 /** Posts, newest first: Today, This week (the last seven days), Earlier. */
 export function groupByNewest<T>(items: T[], dateOf: (item: T) => Date | null, now: Date): ListGroup<T>[] {
   const today = startOfDay(now).getTime();
-  const buckets: [string, (time: number) => boolean][] = [
-    ["Today", (time) => time >= today],
-    ["This week", (time) => time >= today - 6 * DAY],
-    ["Earlier", () => true],
+  const buckets: Bucket[] = [
+    ["Today", "shell.today", (time) => time >= today], // i18n-ignore: group id
+    ["This week", "shell.thisWeek", (time) => time >= today - 6 * DAY], // i18n-ignore: group id
+    ["Earlier", "shell.earlier", () => true], // i18n-ignore: group id
   ];
   const dated = items
     .map((item, index) => ({ item, index, time: dateOf(item)?.getTime() ?? -Infinity }))
@@ -192,12 +202,12 @@ export function groupByUpcoming<T>(items: T[], dateOf: (item: T) => Date | null,
   const day = weekday(now);
   const saturday = today + (5 - Math.min(day, 5)) * DAY;
   const nextMonday = today + (7 - day) * DAY;
-  const buckets: [string, (time: number) => boolean][] = [
-    ["Today", (time) => time < today + DAY],
-    ["This week", (time) => time < saturday],
-    ["This weekend", (time) => time < nextMonday],
-    ["Next week", (time) => time < nextMonday + 7 * DAY],
-    ["Later", () => true],
+  const buckets: Bucket[] = [
+    ["Today", "shell.today", (time) => time < today + DAY], // i18n-ignore: group id
+    ["This week", "shell.thisWeek", (time) => time < saturday], // i18n-ignore: group id
+    ["This weekend", "shell.thisWeekend", (time) => time < nextMonday], // i18n-ignore: group id
+    ["Next week", "shell.nextWeek", (time) => time < nextMonday + 7 * DAY], // i18n-ignore: group id
+    ["Later", "shell.later", () => true], // i18n-ignore: group id
   ];
   const dated = items
     .map((item, index) => ({ item, index, time: dateOf(item)?.getTime() ?? Infinity }))
@@ -205,12 +215,14 @@ export function groupByUpcoming<T>(items: T[], dateOf: (item: T) => Date | null,
   return bucketed(dated, buckets);
 }
 
-function bucketed<T>(dated: { item: T; time: number }[], buckets: [string, (time: number) => boolean][]) {
+/** [stable id (group keys), heading, test] */
+type Bucket = [string, MessageKey, (time: number) => boolean];
+function bucketed<T>(dated: { item: T; time: number }[], buckets: Bucket[]) {
   const groups: ListGroup<T>[] = [];
   for (const { item, time } of dated) {
-    const label = buckets.find(([, inside]) => inside(time))![0];
+    const [label, titleKey] = buckets.find(([, , inside]) => inside(time))!;
     let group = groups.find((entry) => entry.key === `time:${label}`);
-    if (!group) groups.push((group = { key: `time:${label}`, heading: { title: label }, items: [] }));
+    if (!group) groups.push((group = { key: `time:${label}`, heading: { title: t(titleKey) }, items: [] }));
     group.items.push(item);
   }
   // Keep the bucket order even when an earlier bucket fills later.

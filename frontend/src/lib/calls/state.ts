@@ -4,6 +4,8 @@
  * encryption; keys and sealed signalling in the shared Rust core) for accounts, `demo.ts`
  * (simulated, nothing leaves the browser) for the demo.
  */
+import { t } from "#lib/i18n";
+import { formatClock } from "#lib/i18n/format";
 import { observable } from "#lib/store";
 import { callAllowed } from "#lib/voice-session";
 import type { Transcribe } from "./transcribe";
@@ -160,64 +162,61 @@ export function callEngine() {
 
 /** "0:42", "12:03", "1:02:05". */
 export function formatDuration(seconds: number) {
-  const s = Math.max(0, Math.floor(seconds));
-  const mm = Math.floor(s / 60) % 60;
-  const ss = String(s % 60).padStart(2, "0");
-  return s >= 3600 ? `${Math.floor(s / 3600)}:${String(mm).padStart(2, "0")}:${ss}` : `${Math.floor(s / 60)}:${ss}`;
+  return formatClock(seconds);
 }
 
 /** The status line under the name. */
 export function callStatus(call: CallView, now: number): string {
   if (call.phase === "ended") return endText(call.ended);
   if (call.group) return groupStatus(call, now);
-  if (call.phase === "calling") return "Calling…";
-  if (call.phase === "ringing") return "Ringing…";
-  if (call.phase === "incoming") return call.media === "video" ? "Incoming video call" : "Incoming voice call";
-  if (call.phase === "connecting") return "Connecting…";
+  if (call.phase === "calling") return t("calls.statusCalling");
+  if (call.phase === "ringing") return t("calls.statusRinging");
+  if (call.phase === "incoming") return call.media === "video" ? t("calls.statusIncomingVideo") : t("calls.statusIncomingVoice");
+  if (call.phase === "connecting") return t("calls.statusConnecting");
   return formatDuration(call.startedAt ? (now - call.startedAt) / 1000 : 0);
 }
 /** "3 people", "Just you" for a group call's header. */
 export function peopleCount(count: number) {
-  return count <= 1 ? "Just you" : `${count} people`;
+  return count <= 1 ? t("calls.groupJustYou") : t("calls.groupPeople", { count });
 }
 function groupStatus(call: CallView, now: number): string {
   const g = call.group!;
   if (call.phase === "incoming") {
-    if (g.videoFull && call.media === "video") return "Video is full · join with audio";
-    return call.media === "video" ? "Incoming group video call" : "Incoming group voice call";
+    if (g.videoFull && call.media === "video") return t("calls.groupVideoFull");
+    return call.media === "video" ? t("calls.groupIncomingVideo") : t("calls.groupIncomingVoice");
   }
-  if (call.phase === "calling" || call.phase === "ringing") return "Ringing the group…";
-  if (call.phase === "connecting") return "Joining…";
+  if (call.phase === "calling" || call.phase === "ringing") return t("calls.groupRinging");
+  if (call.phase === "connecting") return t("calls.groupJoining");
   const others = g.participants.filter((p) => !p.self).length;
-  if (!others) return call.startedAt ? `Waiting for others · ${formatDuration((now - call.startedAt) / 1000)}` : "Waiting for others…";
+  if (!others) return call.startedAt ? t("calls.groupWaitingTime", { time: formatDuration((now - call.startedAt) / 1000) }) : t("calls.groupWaiting");
   return `${peopleCount(g.participants.length)} · ${formatDuration(call.startedAt ? (now - call.startedAt) / 1000 : 0)}`;
 }
 /** The incoming group sheet's line: "Lena is calling the group". */
 export function groupCaller(call: CallView) {
-  return call.group ? `${call.group.starterName} is calling the group` : "";
+  return call.group ? t("calls.groupCaller", { name: call.group.starterName }) : "";
 }
 export function endText(end: CallEnd | null): string {
   switch (end) {
-    case "declined": return "Declined";
-    case "missed": return "No answer";
-    case "cancelled": return "Call cancelled";
-    case "busy": return "Busy";
-    case "failed": return "Call failed. Check your connection and try again.";
-    case "answered_elsewhere": return "Answered on another device";
-    case "unsupported": return "This browser can’t make end-to-end encrypted calls.";
-    case "not_allowed": return "Calls are for people you’ve met in person.";
-    case "guest_limit": return "This guest reached the daily call limit. Try again tomorrow or create a free account.";
-    case "microphone": return "SocialHub needs your microphone for calls.";
-    case "call_full": return `This call is full. Up to ${GROUP_SEATS.total} people can be in a group call.`;
-    case "call_gone": return "This call has ended.";
-    case "nobody_joined": return "Nobody joined";
-    default: return "Call ended";
+    case "declined": return t("calls.endDeclined");
+    case "missed": return t("calls.endNoAnswer");
+    case "cancelled": return t("calls.endCancelled");
+    case "busy": return t("calls.endBusy");
+    case "failed": return t("calls.endFailed");
+    case "answered_elsewhere": return t("calls.endAnsweredElsewhere");
+    case "unsupported": return t("calls.endUnsupported");
+    case "not_allowed": return t("calls.needMet");
+    case "guest_limit": return t("calls.endGuestLimit");
+    case "microphone": return t("calls.endMicrophone");
+    case "call_full": return t("calls.endGroupFull", { count: GROUP_SEATS.total });
+    case "call_gone": return t("calls.endGroupGone");
+    case "nobody_joined": return t("calls.endNobodyJoined");
+    default: return t("calls.endEnded");
   }
 }
 
 /** Screen-reader text for the security code: "dog, moon, key, train". */
 export function codeLabel(code: CallCode) {
-  return `Security code: ${code.names.join(", ")}`;
+  return t("calls.a11ySecurityCode", { words: code.names.join(", ") });
 }
 
 export async function startCall(chatId: string, media: CallMedia = "audio") {
@@ -331,10 +330,10 @@ export function saveRelaySetting(value: boolean) {
 /** A call's length in the history: "48 s", "4 min 12 s", "4 min", "1 h 2 min" (core `call_duration`). */
 export function callDuration(seconds: number) {
   const s = Math.max(0, Math.round(seconds));
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
+  if (s < 60) return t("calls.durationSeconds", { seconds: s });
+  if (s < 3600) return s % 60 ? t("calls.durationMinutesSeconds", { minutes: Math.floor(s / 60), seconds: s % 60 }) : t("calls.durationMinutes", { minutes: s / 60 });
   const m = Math.floor((s % 3600) / 60);
-  return m ? `${Math.floor(s / 3600)} h ${m} min` : `${Math.floor(s / 3600)} h`;
+  return m ? t("calls.durationHoursMinutes", { hours: Math.floor(s / 3600), minutes: m }) : t("calls.durationHours", { hours: Math.floor(s / 3600) });
 }
 /**
  * The history line of a call, from its record (core `call_line`, same wording). Every line says
@@ -342,17 +341,39 @@ export function callDuration(seconds: number) {
  * "Video call cancelled". With `outgoing`, a finished call also names its direction.
  */
 export function callLabel(call: { media: "audio" | "video"; outcome: string; seconds: number; outgoing?: boolean; group?: boolean }) {
-  const kind = `${call.group ? "group " : ""}${call.media === "video" ? "video call" : "voice call"}`;
-  const title = kind[0].toUpperCase() + kind.slice(1);
+  const video = call.media === "video";
+  if (call.group) return groupCallLabel(call, video);
   switch (call.outcome) {
-    case "started": return `${title} started`;
-    case "completed": return call.outgoing === undefined
-      ? `${title} · ${callDuration(call.seconds)}`
-      : `${title} · ${call.outgoing ? "Outgoing" : "Incoming"} · ${callDuration(call.seconds)}`;
-    case "declined": return `Declined ${kind}`;
-    case "cancelled": return `${title} cancelled`;
-    case "busy": return `${title} · busy`;
-    case "failed": return `${title} failed`;
-    default: return `Missed ${kind}`;
+    case "started": return video ? t("calls.lineVideoStarted") : t("calls.lineVoiceStarted");
+    case "completed": {
+      const duration = callDuration(call.seconds);
+      if (call.outgoing === undefined) return video ? t("calls.lineVideoCompleted", { duration }) : t("calls.lineVoiceCompleted", { duration });
+      if (call.outgoing) return video ? t("calls.lineVideoOutgoing", { duration }) : t("calls.lineVoiceOutgoing", { duration });
+      return video ? t("calls.lineVideoIncoming", { duration }) : t("calls.lineVoiceIncoming", { duration });
+    }
+    case "declined": return video ? t("calls.lineVideoDeclined") : t("calls.lineVoiceDeclined");
+    case "cancelled": return video ? t("calls.lineVideoCancelled") : t("calls.lineVoiceCancelled");
+    case "busy": return video ? t("calls.lineVideoBusy") : t("calls.lineVoiceBusy");
+    case "failed": return video ? t("calls.lineVideoFailed") : t("calls.lineVoiceFailed");
+    default: return video ? t("calls.lineVideoMissed") : t("calls.lineVoiceMissed");
+  }
+}
+
+function groupCallLabel(call: { outcome: string; seconds: number; outgoing?: boolean }, video: boolean) {
+  const title = video ? t("calls.groupVideoTitle") : t("calls.groupVoiceTitle");
+  const kind = video ? t("calls.groupVideoKind") : t("calls.groupVoiceKind");
+  switch (call.outcome) {
+    case "started": return t("calls.groupLineStarted", { title });
+    case "completed": {
+      const duration = callDuration(call.seconds);
+      if (call.outgoing === undefined) return t("calls.groupLineCompleted", { title, duration });
+      const direction = call.outgoing ? t("calls.outgoing") : t("calls.incoming");
+      return t("calls.groupLineDirectional", { title, direction, duration });
+    }
+    case "declined": return t("calls.groupLineDeclined", { kind });
+    case "cancelled": return t("calls.groupLineCancelled", { title });
+    case "busy": return t("calls.groupLineBusy", { title });
+    case "failed": return t("calls.groupLineFailed", { title });
+    default: return t("calls.groupLineMissed", { kind });
   }
 }

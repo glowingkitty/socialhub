@@ -46,8 +46,8 @@ extension LiveSession: ProfileBackgroundBackend {
                                                                "crop": crop.wire],
                                     bytes: picture.header)
         let ai = result["ai"].bool == true
-        setOwnBackground(kind, ProfileBackground(card: profileImageStore.add(picture.card, name: "me-background-\(kind.rawValue)-card"),
-                                                 header: profileImageStore.add(picture.header, name: "me-background-\(kind.rawValue)-header"),
+        setOwnBackground(kind, ProfileBackground(card: profileImageStore.add(picture.card, name: "me-background-\(kind.rawValue)-card"), // i18n-ignore: image cache key
+                                                 header: profileImageStore.add(picture.header, name: "me-background-\(kind.rawValue)-header"), // i18n-ignore: image cache key
                                                  crop: crop, ai: ai))
         // Its key is learnt at the next check (one more download then).
         ownMediaSync.backgroundKeys[kind] = nil
@@ -107,8 +107,8 @@ extension LiveSession: ProfileBackgroundBackend {
         // Signed out (or another account) meanwhile: drop what arrived.
         guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account else { return }
         func stored(_ kind: BackgroundKind, _ loaded: (card: Data, header: Data, crop: BackgroundCrop, ai: Bool)) -> ProfileBackground {
-            ProfileBackground(card: profileImageStore.add(loaded.card, name: "me-background-\(kind.rawValue)-card"),
-                              header: profileImageStore.add(loaded.header, name: "me-background-\(kind.rawValue)-header"),
+            ProfileBackground(card: profileImageStore.add(loaded.card, name: "me-background-\(kind.rawValue)-card"), // i18n-ignore: image cache key
+                              header: profileImageStore.add(loaded.header, name: "me-background-\(kind.rawValue)-header"), // i18n-ignore: image cache key
                               crop: loaded.crop, ai: loaded.ai)
         }
         var pending = status.pending
@@ -194,7 +194,7 @@ extension LiveSession: ProfileBackgroundBackend {
             var card: String?
             if let kind = status.shownKind,
                let bytes = try? await client.profileBackground(person: coreId, kind: kind.rawValue, size: "card") {
-                card = profileImageStore.add(bytes, name: "peer-\(coreId)-background-\(kind.rawValue)-card")
+                card = profileImageStore.add(bytes, name: "peer-\(coreId)-background-\(kind.rawValue)-card") // i18n-ignore: image cache key
             }
             guard generation == imageGeneration else {
                 profileImageStore.remove(card)
@@ -233,7 +233,7 @@ extension LiveSession: ProfileBackgroundBackend {
         }
         guard generation == imageGeneration, peerBackgrounds[coreId]?.key == entry.key,
               var background = peerBackgrounds[coreId]?.background else { return }
-        let header = profileImageStore.add(bytes, name: "peer-\(coreId)-background-\(kind.rawValue)-header")
+        let header = profileImageStore.add(bytes, name: "peer-\(coreId)-background-\(kind.rawValue)-header") // i18n-ignore: image cache key
         if background.header != background.card { profileImageStore.remove(background.header) }
         background.header = header
         peerBackgrounds[coreId]?.background = background
@@ -255,7 +255,7 @@ extension LiveSession: ProfileBackgroundBackend {
         guard let bytes = try? await client.profileBackground(person: coreId, kind: "public", size: "header"),
               generation == imageGeneration, !Task.isCancelled else { return nil }
         if let cached = publicProfileBackgrounds[coreId], cached.key == status.shownKey { return cached.background }
-        let path = profileImageStore.add(bytes, name: "public-\(coreId)-background-header")
+        let path = profileImageStore.add(bytes, name: "public-\(coreId)-background-header") // i18n-ignore: image cache key
         let background = ProfileBackground(card: path, header: path, crop: status.shownCrop, ai: status.shownAi)
         forget(publicProfileBackgrounds[coreId])
         publicProfileBackgrounds[coreId] = PeerBackground(key: status.shownKey, kind: .public, background: background, header: true)

@@ -1,0 +1,6 @@
+{
+  "label": "Sprache",
+  "system": "Systemstandard",
+  "systemWithCurrent": "Systemstandard ({language})",
+  "hint": "Ändert die Menüs und Schaltflächen der App. Beiträge und Chats bleiben so, wie sie geschrieben wurden."
+}

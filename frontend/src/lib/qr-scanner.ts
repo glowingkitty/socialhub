@@ -65,15 +65,6 @@ export function cameraProblem(error: unknown): CameraProblem {
   return "failed";
 }
 
-export const cameraMessages: Record<CameraProblem, string> = {
-  unsupported: "This browser can't open the camera. Search a username or paste a link below.",
-  insecure: "The camera needs a secure (https) page. Search a username or paste a link below.",
-  denied: "Camera access was denied. Allow it in your browser settings, or search a username or paste a link below.",
-  missing: "No camera was found. Search a username or paste a link below.",
-  busy: "The camera is in use by another app. Close it and try again, or paste a link below.",
-  failed: "The camera couldn't start. Search a username or paste a link below.",
-};
-
 export async function openRearCamera(): Promise<MediaStream> {
   if (!window.isSecureContext) throw Object.assign(new Error("insecure"), { name: "InsecureContext" });
   if (!navigator.mediaDevices?.getUserMedia)

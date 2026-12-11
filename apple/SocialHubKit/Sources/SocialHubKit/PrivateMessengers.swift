@@ -29,18 +29,18 @@ public enum PrivateMessengers {
             case .instagram: "Instagram"
             case .bluesky: "Bluesky"
             case .mastodon: "Mastodon"
-            case .phone: "Phone"
-            case .email: "Email"
-            case .other: "Other link"
+            case .phone: L10n.AddContact.fieldPhone
+            case .email: L10n.AddContact.fieldEmail
+            case .other: L10n.AddContact.fieldOther
             }
         }
 
         public var placeholder: String {
             switch self {
-            case .signal: "Username, phone number or link"
-            case .whatsapp: "International phone number or link"
-            case .telegram: "Username, phone number or link"
-            case .instagram: "@username"
+            case .signal: L10n.AddContact.placeholderUsernamePhoneLink
+            case .whatsapp: L10n.AddContact.placeholderInternationalPhone
+            case .telegram: L10n.AddContact.placeholderUsernamePhoneLink
+            case .instagram: L10n.AddContact.placeholderUsername
             case .bluesky: "@name.bsky.social"
             case .mastodon: "@name@mastodon.social"
             case .phone: "+49 151 2345678"
@@ -158,19 +158,19 @@ public enum PrivateMessengers {
     public static func with(_ draft: ContactDraft, _ field: Field, _ text: String, replacing: String? = nil,
                             now: Date = Date(), makeId: () -> String = { UUID().uuidString.lowercased() }) -> Outcome {
         let value = ContactLinks.trimmed(text)
-        if value.isEmpty { return .error("Type a value first.") }
+        if value.isEmpty { return .error(L10n.AddContact.errorValueFirst) }
         var next = replacing.map { without(draft, $0) } ?? draft
         switch field {
         case .phone:
             let digits = value.filter { $0.isASCII && $0.isNumber }.count
             guard digits >= 5, ContactLinks.matches(#"^[+\d\s().-]+$"#, value) else {
-                return .error("Type a phone number, e.g. +49 151 2345678.")
+                return .error(L10n.AddContact.errorPhone)
             }
             next.phone = value
             return .draft(next)
         case .email:
             guard ContactLinks.matches(#"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, value) else {
-                return .error("Type an email address, e.g. name@example.org.")
+                return .error(L10n.AddContact.errorEmail)
             }
             next.email = value
             return .draft(next)
@@ -188,8 +188,8 @@ public enum PrivateMessengers {
         let parsed: ParsedContactLink
         if field == .other {
             // Any safe link (a pasted messenger link keeps its platform).
-            guard let link else { return .error("Type a value first.") }
-            guard link.href != nil else { return .error("Paste a link that starts with https://.") }
+            guard let link else { return .error(L10n.AddContact.errorValueFirst) }
+            guard link.href != nil else { return .error(L10n.AddContact.errorHttps) }
             parsed = link
         } else if let link, link.platform.rawValue == field.rawValue, link.href != nil {
             parsed = link
@@ -226,21 +226,21 @@ public enum PrivateMessengers {
     /// contact data).
     public static func profileLinkAccount(_ personId: String, now: Date = Date()) -> LinkedAccount {
         LinkedAccount(id: "profile-\(personId)", platform: .text, kind: profileLink, raw: personId, href: nil,
-                      label: "SocialHub profile", addedAt: ContactBook.isoNow(now), via: "typed")
+                      label: "SocialHub profile", addedAt: ContactBook.isoNow(now), via: "typed") // i18n-ignore
     }
 
     /// What the person shared next to what you added: their entries first (left out when you
     /// saved the same value yourself), then yours (web PrivateMessengers `entries`).
     public static func merged(shared: [Entry], own: [Entry]) -> [Entry] {
-        let known = Set(own.map { "\($0.field.rawValue):\($0.value)" })
-        return shared.filter { !known.contains("\($0.field.rawValue):\($0.value)") } + own
+        let known = Set(own.map { "\($0.field.rawValue):\($0.value)" }) // i18n-ignore
+        return shared.filter { !known.contains("\($0.field.rawValue):\($0.value)") } + own // i18n-ignore
     }
 
     /// What a fixture person shares with people they met (the demo's stand-in for a private
     /// profile): their listed contacts, else `<handle>.01` on Signal and `<handle>@example.test`.
     public static func fixtureSharedEntries(_ person: Person) -> [Entry] {
         let handle = person.handle.hasPrefix("@") ? String(person.handle.dropFirst()) : person.handle
-        let contacts = person.contacts ?? ProfileContacts(signal: "\(handle).01", email: "\(handle)@example.test")
+        let contacts = person.contacts ?? ProfileContacts(signal: "\(handle).01", email: "\(handle)@example.test") // i18n-ignore
         var list: [Entry] = []
         if let signal = contacts.signal, !signal.isEmpty {
             list.append(Entry(id: "shared-signal", field: .signal, value: signal, href: nil, shared: true))

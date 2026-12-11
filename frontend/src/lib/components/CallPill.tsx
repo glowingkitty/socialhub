@@ -8,6 +8,7 @@
  * Apple: `CallPillView`, `CallHeaderControl` in `CallViews.swift`.
  */
 import { useEffect, useState } from "react";
+import { t } from "#lib/i18n";
 import { useStore } from "#lib/store";
 import { useVoice } from "#lib/voice-session";
 import { openPanel } from "#lib/panels";
@@ -51,14 +52,14 @@ export default function CallPill() {
       type="button"
       className="call-pill"
       onClick={() => openPanel({ kind: "chat", id: call.chatId })}
-      aria-label={`Call with ${call.title}, ${status}${transcribing ? ", being transcribed" : ""}. Open the chat`}
+      aria-label={transcribing ? t("calls.a11yPillTranscribed", { name: call.title, status }) : t("calls.a11yPill", { name: call.title, status })}
       data-component="CallPill"
     >
       <span className="call-pill-dot" aria-hidden="true" />
       <span className="call-pill-time" role="timer">{status}</span>
       <span className="call-pill-name" aria-hidden="true">· {call.title}</span>
-      {call.screen ? <span className="call-pill-sharing" aria-hidden="true">Sharing</span> : null}
-      {transcribing ? <span className="call-pill-sharing call-pill-transcribing" aria-hidden="true">Transcribing</span> : null}
+      {call.screen ? <span className="call-pill-sharing" aria-hidden="true">{t("calls.pillSharing")}</span> : null}
+      {transcribing ? <span className="call-pill-sharing call-pill-transcribing" aria-hidden="true">{t("calls.transcribing")}</span> : null}
     </button>
   );
 }
@@ -69,14 +70,14 @@ export function CallHeaderControl({ call }: { call: CallView }) {
   const status = callStatus(call, now);
   const transcribing = transcribeOn(call.transcribe);
   return (
-    <div className="call-header-control" role="group" aria-label={`Call with ${call.title}`} data-component="CallPill">
+    <div className="call-header-control" role="group" aria-label={t("calls.a11yCallWith", { name: call.title })} data-component="CallPill">
       <button type="button" className="call-header-time" onClick={restoreCall}
-        aria-label={`Return to the call, ${status}${transcribing ? ", being transcribed" : ""}`} data-component="CallPill">
+        aria-label={transcribing ? t("calls.a11yReturnTranscribed", { status }) : t("calls.a11yReturn", { status })} data-component="CallPill">
         <span className={["call-pill-dot", transcribing ? "call-transcribe-dot" : ""].filter(Boolean).join(" ")} aria-hidden="true" />
 
         <span role="timer">{status}</span>
       </button>
-      <button type="button" className="call-header-end" onClick={() => void hangUp()} aria-label="End call" data-component="CallPill">
+      <button type="button" className="call-header-end" onClick={() => void hangUp()} aria-label={t("calls.endCall")} data-component="CallPill">
         <CallIcon name="hangup" size={20} />
       </button>
     </div>

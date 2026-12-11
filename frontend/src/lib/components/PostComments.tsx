@@ -14,6 +14,8 @@ import Modal from "#lib/Modal";
 import ReportSheet from "./ReportSheet";
 import StatementOfReasons from "./StatementOfReasons";
 import { blockPerson, isBlocked } from "#lib/blocks";
+import { t } from "#lib/i18n";
+import { dayFirstDate } from "#lib/moderation-copy";
 
 interface Props {
   post: Post;
@@ -42,7 +44,7 @@ export function CommentText({ text, links }: { text: string; links: boolean }) {
     if (start > last) out.push(text.slice(last, start));
     out.push(links
       ? <a key={start} href={/^https?:\/\//i.test(url) ? url : `https://${url}`} target="_blank" rel="noopener noreferrer nofollow ugc" data-comment-link>{url}</a>
-      : <span key={start} className="comment-link-plain" data-comment-link-plain title="Links from people who haven’t met the author aren’t clickable">{url}</span>);
+      : <span key={start} className="comment-link-plain" data-comment-link-plain title={t("posts.commentPlainLinkHint")}>{url}</span>);
     last = start + url.length;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -128,8 +130,8 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
       })
       .catch((error: Error) => {
         setLocal((list) => list.filter((entry) => entry.id !== pending.id));
-        notify(/rate_limited|429/.test(error.message) ? "You’re commenting a lot right now. Try again in a few minutes."
-          : /account_suspended/.test(error.message) ? "Your account is suspended, so you can’t comment right now." : error.message);
+        notify(/rate_limited|429/.test(error.message) ? t("posts.commentRateLimited")
+          : /account_suspended/.test(error.message) ? t("posts.commentSuspended") : error.message);
       })
       .finally(() => setSending(false));
   }
@@ -141,13 +143,13 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
   const links = (entry: Comment) => entry.metAuthor !== false;
   const canMenu = !guestAccount && !dummy;
   const actionsFor = (entry: Comment) => [
-    ...(!own(entry) && posts.reportPost ? [{ id: "report", label: "Report comment", danger: true, run: () => setDialog({ kind: "report", comment: entry }) }] : []),
-    ...((ownPost || own(entry)) && posts.deleteComment ? [{ id: "delete", label: "Delete comment", danger: true, run: () => setDialog({ kind: "delete", comment: entry }) }] : []),
+    ...(!own(entry) && posts.reportPost ? [{ id: "report", label: t("posts.reportComment"), danger: true, run: () => setDialog({ kind: "report", comment: entry }) }] : []),
+    ...((ownPost || own(entry)) && posts.deleteComment ? [{ id: "delete", label: t("posts.deleteComment"), danger: true, run: () => setDialog({ kind: "delete", comment: entry }) }] : []),
   ];
 
   return (
-    <section aria-label="Comments" className="comments" data-component="PostComments">
-      <h3 data-component="PostComments">Comments{comments ? ` · ${comments.length}` : ""}</h3>
+    <section aria-label={t("posts.a11yComments")} className="comments" data-component="PostComments">
+      <h3 data-component="PostComments">{comments ? t("posts.commentsHeadingCount", { count: comments.length }) : t("posts.commentsHeading")}</h3>
       {comments?.map((reply) => {
         const actions = canMenu ? actionsFor(reply) : [];
         return (
@@ -155,10 +157,10 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
             <p data-component="PostComments">
               <strong data-component="PostComments">{reply.author}</strong>
               <span data-component="PostComments"><CommentText text={reply.text} links={links(reply)} />{reply.editedAt
-                ? <small className="comment-edited" title={`Edited ${new Date(reply.editedAt).toLocaleString("en-GB")}`}> · edited</small> : null}</span>
+                ? <small className="comment-edited" title={t("posts.commentEditedAt", { date: dayFirstDate(reply.editedAt, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) })}> {t("posts.editedMark")}</small> : null}</span>
             </p>
             {actions.length ? (
-              <button type="button" className="comment-options" aria-label={`Comment options: ${reply.author}`} aria-haspopup="menu"
+              <button type="button" className="comment-options" aria-label={t("posts.a11yCommentOptions", { name: reply.author })} aria-haspopup="menu"
                 aria-expanded={menu?.comment.id === reply.id} data-component="PostComments"
                 onClick={(event) => {
                   const box = event.currentTarget.getBoundingClientRect();
@@ -176,43 +178,43 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
             <strong data-component="PostComments">{entry.author}</strong>
             <span data-component="PostComments">{entry.text}</span>
             <small className="comment-state" role="status">
-              {entry.status === "pending" ? "Checking…" : entry.status === "held" ? "Waiting for review. Only you can see it until then." : null}
+              {entry.status === "pending" ? t("posts.commentChecking") : entry.status === "held" ? t("posts.commentHeld") : null}
             </small>
           </p>
           {entry.status === "blocked" ? (
             <div className="comment-blocked">
               {entry.statement ? <StatementOfReasons statement={entry.statement} noun="comment"
                 onAppeal={posts.appeal && !entry.id.startsWith("pending-") ? async () => { await posts.appeal!(entry.id); } : undefined} />
-                : <p>Your comment wasn’t published.</p>}
-              <button type="button" className="text-button" onClick={() => setLocal((list) => list.filter((item) => item.id !== entry.id))}>Dismiss</button>
+                : <p>{t("posts.commentNotPublished")}</p>}
+              <button type="button" className="text-button" onClick={() => setLocal((list) => list.filter((item) => item.id !== entry.id))}>{t("posts.dismiss")}</button>
             </div>
           ) : null}
         </div>
       ))}
       {closed ? <p role="status" className="muted comments-closed" data-component="PostComments">{closed}</p> : null}
       {!comments && !closed && <p role="status" className="muted" data-component="PostComments">
-        {publicError ? "Comments couldn’t load." : "Loading comments…"}
+        {t(publicError ? "posts.commentsLoadError" : "posts.commentsLoading")}
       </p>}
       {comments?.length === 0 && !local.length && !closed && <p className="muted" data-component="PostComments">
-        {guestAccount ? "No comments yet." : "Start the conversation."}
+        {t(guestAccount ? "posts.commentsEmptyGuest" : "posts.commentsEmpty")}
       </p>}
       {guestAccount ? (
         <button type="button" className="text-button comment-signup" onClick={() => guestAccount("signup")}>
-          Sign up to comment
+          {t("posts.commentSignup")}
         </button>
       ) : dummy ? (
         <DummyHint>{FILLER_HINT.post}</DummyHint>
       ) : closed ? null : (
         <form onSubmit={comment} data-component="PostComments">
-          <label htmlFor={inputId} className="sr-only" data-component="PostComments">Add a comment</label>
-          <input id={inputId} placeholder="Add a comment…" maxLength={1000} value={replyRef.current}
+          <label htmlFor={inputId} className="sr-only" data-component="PostComments">{t("posts.addComment")}</label>
+          <input id={inputId} placeholder={t("posts.addCommentPlaceholder")} maxLength={1000} value={replyRef.current}
             onInput={(event) => { replyRef.current = event.currentTarget.value; }} data-component="PostComments" />
           <button disabled={sending || !replyRef.current.trim()} className="button primary" data-component="PostComments">
-            Post
+            {t("posts.commentPost")}
           </button>
         </form>
       )}
-      {menu ? <ActionsMenu label="Comment options" anchor={menu} opener={menu.opener} onClose={() => setMenu(null)} actions={actionsFor(menu.comment)} /> : null}
+      {menu ? <ActionsMenu label={t("posts.a11yCommentOptionsMenu")} anchor={menu} opener={menu.opener} onClose={() => setMenu(null)} actions={actionsFor(menu.comment)} /> : null}
       {dialog?.kind === "report" ? (
         <ReportSheet noun="comment" encrypted={post.audience !== "public"} authorName={dialog.comment.author}
           report={(category) => posts.reportPost!({ id: dialog.comment.id, parent: post.id, text: dialog.comment.text }, category, false)}
@@ -231,24 +233,24 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
           }} />
       ) : null}
       {dialog?.kind === "delete" ? (
-        <Modal className="report-dialog" aria-label="Delete comment" onClose={() => setDialog(null)} data-component="ReportDialog">
-          <h2>Delete this comment?</h2>
-          <p className="report-disclosure">{own(dialog.comment) ? "It’s removed for everyone." : `${dialog.comment.author}’s comment is removed from your post for everyone.`}</p>
+        <Modal className="report-dialog" aria-label={t("posts.deleteComment")} onClose={() => setDialog(null)} data-component="ReportDialog">
+          <h2>{t("posts.deleteCommentTitle")}</h2>
+          <p className="report-disclosure">{own(dialog.comment) ? t("posts.deleteCommentOwn") : t("posts.deleteCommentOther", { name: dialog.comment.author })}</p>
           <div className="report-actions">
-            <button type="button" className="button" onClick={() => setDialog(null)} disabled={deleting}>Keep comment</button>
+            <button type="button" className="button" onClick={() => setDialog(null)} disabled={deleting}>{t("posts.keepComment")}</button>
             <button type="button" className="button primary" disabled={deleting} onClick={async () => {
               setDeleting(true);
               try {
                 await posts.deleteComment!(post, dialog.comment);
                 post.comments = post.comments.filter((entry) => entry.id !== dialog.comment.id);
                 setDialog(null);
-                notify("Comment deleted.");
+                notify(t("posts.commentDeleted"));
               } catch {
-                notify("Couldn’t delete the comment. Try again.");
+                notify(t("posts.commentDeleteError"));
               } finally {
                 setDeleting(false);
               }
-            }}>{deleting ? "Deleting…" : "Delete comment"}</button>
+            }}>{t(deleting ? "posts.deleting" : "posts.deleteComment")}</button>
           </div>
         </Modal>
       ) : null}
@@ -259,12 +261,12 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
 /** Why comments are closed on your own post that isn't public yet (web and Apple share the copy). */
 export function closedCopy(status: string): string {
   switch (status) {
-    case "pending_moderation": return "Comments open once the automatic check has published your post.";
-    case "held": return "Comments open once a person has reviewed your post.";
-    case "awaiting_paid_answer": return "Comments open once your post is published.";
-    case "restricted": return "Comments are closed while a person reviews a report about this post.";
-    case "removed": return "Comments are closed because a reviewer removed this post.";
-    case "blocked": return "Comments are closed because this post wasn’t published.";
-    default: return "Comments open once your post is published.";
+    case "pending_moderation": return t("posts.closedChecking");
+    case "held": return t("posts.closedHeld");
+    case "awaiting_paid_answer": return t("posts.closedUnpublished");
+    case "restricted": return t("posts.closedRestricted");
+    case "removed": return t("posts.closedRemoved");
+    case "blocked": return t("posts.closedBlocked");
+    default: return t("posts.closedUnpublished");
   }
 }

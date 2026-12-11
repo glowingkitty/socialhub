@@ -112,7 +112,15 @@ final class AppModel: DemoStateHolder {
     private(set) var sectionDirection: Int = 1
     /// Per-section stacks of detail pages.
     var routes: [AppSection: [Route]] = [:]
-    var overlay: ShellOverlay = .none
+    var overlay: ShellOverlay = .none {
+        didSet { if overlay != .menu { settingsGroup = nil; settingsModeration = false } }
+    }
+    /// The Settings page that is open (Shell/DemoMenu.swift). Kept here, not in the view, so the
+    /// menu stays on its page when a language change rebuilds the views (LanguageRoot); closing
+    /// the menu clears it.
+    var settingsGroup: SettingsGroup?
+    /// Settings → Account and profile → Moderation status is open.
+    var settingsModeration = false
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
     var postsGrid = false
@@ -409,7 +417,7 @@ final class AppModel: DemoStateHolder {
                 resetDirectory()
                 AppModel.clearDirectoryCache()
                 mirrorLive()
-                notify("You’re logged out. This device has been cleared.")
+                notify(L10n.Settings.loggedOutCleared)
             } catch {
                 notify(CoreErrors.message(error))
             }
@@ -626,20 +634,20 @@ final class AppModel: DemoStateHolder {
     var breadcrumbTitle: String {
         if let parent = currentRoutes.dropLast().last {
             switch parent {
-            case .person("me"), .ownPost: return "Profile"
-            case .person(let id): return person(id)?.name ?? "Profile"
-            case .project: return "Projects"
-            case .event: return "Event"
-            case .space: return "Space"
-            case .post: return "Post"
-            case .chat: return "Chat"
-            case .contact: return "Contact"
-            case .shareProfile: return "Share"
+            case .person("me"), .ownPost: return L10n.Common.profile
+            case .person(let id): return person(id)?.name ?? L10n.Common.profile
+            case .project: return L10n.Shell.kindProjects
+            case .event: return L10n.Shell.kindEvent
+            case .space: return L10n.Shell.kindSpace
+            case .post: return L10n.Shell.kindPost
+            case .chat: return L10n.Shell.kindChat
+            case .contact: return L10n.Shell.kindContact
+            case .shareProfile: return L10n.Common.share
             }
         }
         if section == .profile {
             switch topRoute {
-            case .event?, .post?: return "Profile"
+            case .event?, .post?: return L10n.Common.profile
             default: break
             }
         }
@@ -761,7 +769,7 @@ final class AppModel: DemoStateHolder {
     }
 
     var grouper: ListGrouper { ListGrouper(knownCities: fixtures.knownCities) }
-    var here: String { state.me.currentCity ?? "Berlin" }
+    var here: String { state.me.currentCity ?? "Berlin" } // i18n-ignore: demo city (content)
 
     // MARK: Feedback
 
@@ -799,7 +807,7 @@ final class AppModel: DemoStateHolder {
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard let self, !Task.isCancelled else { return }
-            do { try self.repository.save(self.state) } catch { self.notify("Could not save these demo changes.") }
+            do { try self.repository.save(self.state) } catch { self.notify(L10n.Settings.saveFailed) }
         }
     }
 
@@ -808,7 +816,7 @@ final class AppModel: DemoStateHolder {
             try repository.reset()
             try postMedia.reset()
         } catch {
-            notify("Couldn’t reset demo data on this device.")
+            notify(L10n.Settings.resetFailed)
             return
         }
         state = repository.loadState()
@@ -822,6 +830,6 @@ final class AppModel: DemoStateHolder {
         peopleFilter = .all
         sectionInterests = [:]
         onlyMine = []
-        notify("Demo data has been reset.")
+        notify(L10n.Settings.resetDone)
     }
 }

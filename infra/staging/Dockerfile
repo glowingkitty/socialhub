@@ -27,6 +27,8 @@ COPY crates/ crates/
 COPY frontend/src/lib/interests/catalog.json frontend/src/lib/interests/catalog.json
 # The server and core embed the About me story prompts (crates/*/src/about_story.rs).
 COPY frontend/src/lib/story-prompts.json frontend/src/lib/story-prompts.json
+# The server embeds its email and push texts per language (crates/socialhub-server/build.rs).
+COPY frontend/src/lib/i18n/messages/ frontend/src/lib/i18n/messages/
 COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/build-face.sh scripts/build-whistle.sh scripts/pack-face-model.sh scripts/
 RUN set -eu; triple="$(cat /target-triple)"; \
     if [ "$TARGETARCH" != "$BUILDARCH" ]; then \

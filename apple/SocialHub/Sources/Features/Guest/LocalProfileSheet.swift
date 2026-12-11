@@ -60,7 +60,7 @@ struct LocalUsernameField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Username").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+            Text(L10n.Profile.usernameLabel).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
             TextField("", text: Binding(get: { text }, set: { text = LocalUsername.normalize($0) }))
                 .font(.lexend(16))
                 .foregroundStyle(theme.ink)
@@ -75,7 +75,7 @@ struct LocalUsernameField: View {
                 .padding(.vertical, 11).padding(.horizontal, 12)
                 .background(RoundedRectangle(cornerRadius: 12).fill(theme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(invalid ? theme.accent : theme.line, lineWidth: 1))
-                .accessibilityLabel("Username")
+                .accessibilityLabel(L10n.Profile.usernameLabel)
                 .accessibilityValue(text)
                 .accessibilityIdentifier(identifier)
         }
@@ -126,14 +126,14 @@ struct LocalProfileSheet: View {
     private var problem: String { PrivateName.problem(name, required: true) }
 
     var body: some View {
-        CompactSheet(label: prompt.renewal ? "Updated terms" : "Your profile", connection: prompt.reason == .connect, onClose: model.guest.dismissPrompt) {
-            Text(prompt.renewal ? "Updated terms" : "Your profile")
+        CompactSheet(label: prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle, connection: prompt.reason == .connect, onClose: model.guest.dismissPrompt) {
+            Text(prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle)
                 .font(.lexend(20, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("local-profile-title")
-            Text((prompt.renewal ? "Our Terms of Use or Privacy Policy changed. Please review and accept them to continue."
-                  : prompt.reason.note) + (prompt.reason == .connect ? "" : " It stays on this device until you create an account."))
+            Text((prompt.renewal ? L10n.Profile.localRenewalNote
+                  : prompt.reason.note) + (prompt.reason == .connect ? "" : " " + L10n.Profile.localStaysOnDevice))
                 .font(.lexend(13.6))
                 .foregroundStyle(theme.muted)
                 .lineSpacing(3)
@@ -146,13 +146,13 @@ struct LocalProfileSheet: View {
                 .accessibilityIdentifier("local-profile-name-help")
             consentRow
             if touched && !agreed {
-                Text("Accept the Terms of Use and the Privacy Policy to continue.")
+                Text(L10n.Profile.localConsentError)
                     .font(.lexend(13.6, .semibold))
                     .foregroundStyle(theme.accent)
                     .accessibilityIdentifier("local-profile-consent-error")
             }
             // Web LocalProfileForm `.local-profile-more`.
-            Text("See also the **[Community Guidelines](socialhub-legal://guidelines)** and the **[Imprint](socialhub-legal://imprint)**.")
+            moreLegal
                 .font(.lexend(13.6))
                 .foregroundStyle(theme.muted)
                 .tint(theme.accent)
@@ -164,8 +164,8 @@ struct LocalProfileSheet: View {
                 .accessibilityIdentifier("local-profile-more-legal")
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ProfileButton(title: "Not now", kind: .outline, identifier: "local-profile-cancel", action: model.guest.dismissPrompt)
-                ProfileButton(title: "Continue", kind: .primary, identifier: "local-profile-continue", action: submit)
+                ProfileButton(title: L10n.Profile.notNow, kind: .outline, identifier: "local-profile-cancel", action: model.guest.dismissPrompt)
+                ProfileButton(title: L10n.Common.continue, kind: .primary, identifier: "local-profile-continue", action: submit)
                     .opacity(!problem.isEmpty || !agreed ? 0.6 : 1)
             }
             .padding(.top, 4)
@@ -190,7 +190,7 @@ struct LocalProfileSheet: View {
             }
             .buttonStyle(.pressableFlat)
             .accessibilityLabel(ConsentCopy.label)
-            .accessibilityValue(agreed ? "On" : "Off")
+            .accessibilityValue(agreed ? L10n.Common.on : L10n.Common.off)
             .accessibilityAddTraits(agreed ? .isSelected : [])
             .accessibilityIdentifier("local-profile-consent")
             LegalLinksText()
@@ -199,6 +199,9 @@ struct LocalProfileSheet: View {
                 .lineSpacing(3)
         }
     }
+
+    /// Web LocalProfileForm `.local-profile-more`: both names link to the legal page.
+    private var moreLegal: Text { LegalLinksText.bold(L10n.Profile.localMoreLegal) }
 
     private func submit() {
         touched = true
@@ -215,13 +218,32 @@ struct LegalLinksText: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Text("I’m 16 or older and accept the **[Terms of Use](socialhub-legal://terms)** and the **[Privacy Policy](socialhub-legal://privacy)**")
+        text
             .tint(theme.accent)
             .environment(\.openURL, OpenURLAction { url in
                 guard url.scheme == LegalLink.scheme, let doc = LegalDoc(rawValue: url.host ?? "") else { return .systemAction }
                 model.guest.legalDoc = doc
                 return .handled
             })
+    }
+}
+
+extension LegalLinksText {
+    /// `ConsentCopy.rich` with both tagged names as bold links.
+    private var text: Text { LegalLinksText.bold(ConsentCopy.rich) }
+
+    /// A message whose tags name legal pages (`<terms>`, `<guidelines>`…) as bold links.
+    static func bold(_ message: String) -> Text {
+        var attributed = AttributedString()
+        for segment in L10n.segments(message) {
+            var part = AttributedString(segment.text)
+            if let tag = segment.tag, let doc = LegalDoc(rawValue: tag) {
+                part.link = LegalLink.url(doc)
+                part.inlinePresentationIntent = .stronglyEmphasized
+            }
+            attributed += part
+        }
+        return Text(attributed)
     }
 }
 

@@ -4,6 +4,7 @@
  * Only the city is stored, with its centre rounded to about a kilometre, never an address.
  * Native: PublicProfileFormView.swift.
  */
+import { t } from "#lib/i18n";
 import { useEffect, useState } from "react";
 import { backend } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
@@ -55,22 +56,22 @@ export default function PublicProfileForm() {
         city: label || null,
         city_point: point ? [point.latitude, point.longitude] : null,
       });
-      setStatus("Saved.");
+      setStatus(t("profile.saved"));
     } catch (error) {
-      setStatus(friendlyError(error, "Couldn’t save your public profile."));
+      setStatus(friendlyError(error, t("people.publicProfileSaveFailed")));
     } finally {
       setSaving(false);
     }
   }
   return (
     <form className="public-profile-form" data-component="PublicProfileForm" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <h3>Public profile</h3>
+      <h3>{t("people.publicProfile")}</h3>
       <label>
-        Public display name
+        {t("people.publicName")}
         <input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} data-testid="public-name" />
       </label>
       <label>
-        Public city
+        {t("people.publicCity")}
         <input value={city} maxLength={80} autoComplete="off" list="public-city-options" data-testid="public-city"
           aria-describedby="public-city-help" onChange={(event) => {
             const value = event.target.value;
@@ -81,8 +82,8 @@ export default function PublicProfileForm() {
           {suggestions.map((option) => <option key={option.label} value={option.label} />)}
         </datalist>
       </label>
-      <p id="public-city-help" className="muted">Shown on your public profile and used to sort People by distance. Only the city, never your address.</p>
-      <button type="submit" className="button" disabled={saving}>{saving ? "Saving…" : "Save public profile"}</button>
+      <p id="public-city-help" className="muted">{t("people.publicCityHelp")}</p>
+      <button type="submit" className="button" disabled={saving}>{saving ? t("profile.saving") : t("people.savePublicProfile")}</button>
       <p className="muted" role="status">{status}</p>
     </form>
   );

@@ -902,6 +902,9 @@ STATES.push(
     measure: [".settings-back", ".settings-title", ".menu-legal a"] },
   { id: "settings-appearance", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("appearance")],
     measure: [".settings-back", ".settings-title", ".settings-page select"] },
+  { id: "settings-language-german", hash: "people", devices: composerDevices, explicit: true, fresh: true,
+    steps: [openSettings, settingsGroup("appearance"), { click: '[data-language-value="de"]', waitFor: 'html[lang="de"]' }],
+    measure: [".settings-back", ".settings-title", "[data-language-setting]"] },
   // Removal requests (DSA Art. 16; docs/specs/removal-requests.md): Apple RemovalRequestUITests.
   { id: "settings-removal", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("removal")],
     measure: [".settings-back", ".settings-title", ".removal-reason", ".removal-field textarea"] },

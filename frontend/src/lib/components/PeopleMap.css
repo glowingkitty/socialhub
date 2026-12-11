@@ -14,7 +14,7 @@
 .people-map-cluster img:nth-of-type(1){left:4px;top:6px}
 .people-map-cluster img:nth-of-type(2){left:16px;top:3px}
 .people-map-cluster img:nth-of-type(3){left:12px;top:15px}
-.people-map-count{position:absolute;left:-6px;bottom:-6px;z-index:2;min-width:26px;height:26px;padding:0 6px;border-radius:13px;display:grid;place-items:center;background:var(--accent);color:var(--inverse);font-size:.8rem;font-weight:700;line-height:1}
+.people-map-count{position:absolute;inset-inline-start:-6px;bottom:-6px;z-index:2;min-width:26px;height:26px;padding:0 6px;border-radius:13px;display:grid;place-items:center;background:var(--accent);color:var(--inverse);font-size:.8rem;font-weight:700;line-height:1}
 .people-map .leaflet-marker-icon:focus-visible{outline:none}
 .people-map .leaflet-marker-icon:focus-visible>span{outline:3px solid var(--accent);outline-offset:2px}
 .people-map .leaflet-control-attribution{font-size:.65rem;background:color-mix(in srgb,var(--page) 88%,transparent);color:var(--muted)}
@@ -23,12 +23,12 @@
 .people-map .leaflet-control-zoom{border:0;box-shadow:var(--shadow);border-radius:12px;overflow:hidden}
 /* +/- on the left, centred in the usable area (map-controls.ts sets --zoom-center). */
 .people-map .leaflet-top.leaflet-left{top:var(--zoom-center,50%);transform:translateY(-50%)}
-.people-map .leaflet-top.leaflet-left .leaflet-control-zoom{margin-top:0;margin-left:max(10px,env(safe-area-inset-left))}
+.people-map .leaflet-top.leaflet-left .leaflet-control-zoom{margin-top:0;margin-inline-start:max(10px,env(safe-area-inset-left))}
 
 /* Pin: the round photo plus a status badge (bottom right) outside its clip. */
 .people-map-avatar{position:relative;display:block;width:100%;height:100%}
 .people-map-avatar>.people-map-pin{width:100%;height:100%}
-.people-map-badge{position:absolute;right:-4px;bottom:-4px;z-index:3;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--page);color:var(--accent);box-shadow:0 1px 4px #0005}
+.people-map-badge{position:absolute;inset-inline-end:-4px;bottom:-4px;z-index:3;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--page);color:var(--accent);box-shadow:0 1px 4px #0005}
 .people-map-badge svg{width:14px;height:14px;fill:currentColor}
 .people-map-cluster .people-map-badge{right:-6px;bottom:-6px}
 
@@ -36,7 +36,7 @@
 
 .post-map-time {
   position: absolute;
-  left: calc(100% + 3px);
+  inset-inline-start: calc(100% + 3px);
   top: 50%;
   translate: 0 -50%;
   padding: 3px 6px;
@@ -81,7 +81,7 @@
 .people-map .people-map-met-popup .leaflet-popup-content{margin:12px 14px;font:inherit;line-height:1.35}
 .people-map .people-map-met-popup a.leaflet-popup-close-button{width:32px;height:32px;font-size:20px;line-height:30px;color:var(--muted)}
 .people-map-met-card p{margin:0}
-.people-map-met-card .who{font-weight:700;padding-right:24px}
+.people-map-met-card .who{font-weight:700;padding-inline-end:24px}
 .people-map-met-card .where{display:flex;gap:6px;align-items:center;margin-top:4px}
 .people-map-met-icon{display:inline-grid;color:var(--met-pin,#b2541a)}
 .people-map-met-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -91,8 +91,8 @@
 
 /* Legend and pin filters. */
 /* Under the app header (it spans the full width and takes the clicks above it), left on phones, centred on wide screens. */
-.people-map-legend{position:absolute;z-index:500;left:max(12px,env(safe-area-inset-left));top:calc(84px + env(safe-area-inset-top));display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px);padding:4px;border-radius:16px;background:color-mix(in srgb,var(--page) 92%,transparent);box-shadow:var(--shadow)}
-.people-map-legend button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px 0 8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}
+.people-map-legend{position:absolute;z-index:500;inset-inline-start:max(12px,env(safe-area-inset-left));top:calc(84px + env(safe-area-inset-top));display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px);padding:4px;border-radius:16px;background:color-mix(in srgb,var(--page) 92%,transparent);box-shadow:var(--shadow)}
+.people-map-legend button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding-block: 0 0; padding-inline: 8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}
 .people-map-legend button[aria-pressed="false"]{background:transparent;color:var(--muted);border-style:dashed}
 .people-map-legend button[aria-pressed="false"] .people-map-legend-icon{opacity:.5}
 .people-map-legend button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -101,7 +101,7 @@
 .people-map-legend-icon.met{color:var(--met-pin,#b2541a)}
 .people-map-legend-icon svg{width:15px;height:15px;fill:currentColor}
 .people-map-legend-icon svg.stroke{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-@media (min-width:760px){.people-map-legend{top:calc(88px + env(safe-area-inset-top));left:50%;translate:-50% 0}}
+@media (min-width:760px){.people-map-legend{top:calc(88px + env(safe-area-inset-top));inset-inline-start:50%;translate:-50% 0}}
 .people-map[data-gestures="cooperative"] .people-map-legend{display:none}
 
 .people-map-cluster-list{display:grid;gap:6px}

@@ -5,6 +5,7 @@ import { demo } from "#lib/demo";
 import { useStore } from "#lib/store";
 import { NOTICE_TEXT } from "#lib/gatherings";
 import "./EventDetailParts.css";
+import { t } from "#lib/i18n";
 
 interface Props {
   onOpen: (eventId: string) => void;
@@ -38,17 +39,17 @@ export default function ItemNotices({ onOpen, preview }: Props) {
     if (!preview) void backend().events?.seen(ids).catch(() => {});
   };
   return (
-    <ul className="item-notices" aria-label="Event updates" data-component="ItemNotices">
+    <ul className="item-notices" aria-label={t("posts.itemNoticesLabel")} data-component="ItemNotices">
       {notices.slice(0, 3).map((notice) => {
         const event = demo.events.find((e) => e.id === notice.postId);
-        const title = event?.title ?? notice.title ?? "An event";
+        const title = event?.title ?? notice.title ?? t("posts.itemNoticeEvent");
         return (
           <li key={notice.id} className="item-notice" data-kind={notice.kind} role="status">
             <p>{NOTICE_TEXT[notice.kind](title)}</p>
             {event && notice.kind !== "cancelled" ? (
-              <button className="button outline" onClick={() => { dismiss([notice.id]); onOpen(event.id); }}>View</button>
+              <button className="button outline" onClick={() => { dismiss([notice.id]); onOpen(event.id); }}>{t("posts.itemNoticeView")}</button>
             ) : null}
-            <button className="button" aria-label={`Dismiss: ${NOTICE_TEXT[notice.kind](title)}`} onClick={() => dismiss([notice.id])}>×</button>
+            <button className="button" aria-label={t("posts.a11yDismissNotice", { text: NOTICE_TEXT[notice.kind](title) })} onClick={() => dismiss([notice.id])}>×</button>
           </li>
         );
       })}

@@ -44,7 +44,7 @@ public enum ContactInputClassifier {
         if needle.hasPrefix("@") { needle.removeFirst() }
         needle = needle.lowercased()
         if needle.count < 2 { return [] }
-        return Array(people.filter { $0.id != "me" && "\($0.name) \($0.handle)".lowercased().contains(needle) }.prefix(limit))
+        return Array(people.filter { $0.id != "me" && "\($0.name) \($0.handle)".lowercased().contains(needle) }.prefix(limit)) // i18n-ignore: identifier
     }
 
     /// A person from a SocialHub profile link (the demo's `?person=<id>` share links).

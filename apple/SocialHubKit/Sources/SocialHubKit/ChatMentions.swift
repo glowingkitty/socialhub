@@ -8,6 +8,14 @@ import Foundation
 
 public struct ChatMention: Codable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable { case space, event, project }
+
+    public var accessibilityOpenLabel: String {
+        switch kind {
+        case .space: L10n.Chats.a11yOpenSpace(name: name)
+        case .event: L10n.Chats.a11yOpenEvent(name: name)
+        case .project: L10n.Chats.a11yOpenProject(name: name)
+        }
+    }
     public var kind: Kind
     public var id: String
     public var name: String
@@ -45,7 +53,7 @@ public struct ChatMentionCandidate: Hashable, Identifiable, Sendable {
     public var mine: Bool
     /// Events that have ended.
     public var past: Bool
-    /// "Saved", "Been there", "Going", "Interested" or "Ended".
+    /// "Saved", L10n.Chats.mentionBeenThere, "Going", "Interested" or "Ended".
     public var badge: String?
     /// Under the name: date and venue (events) or category and area (spaces).
     public var detail: String
@@ -118,20 +126,20 @@ public enum ChatMentions {
     public static func dateLabel(_ startsAt: String?, fallback: String = "", timeZone: TimeZone = .current) -> String {
         guard let startsAt, let at = date(startsAt) else { return fallback }
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.dateFormat = "EEE d MMM"
+        formatter.locale = L10n.locale.language.languageCode?.identifier == "en" ? Locale(identifier: "en_GB") : L10n.locale
+        formatter.setLocalizedDateFormatFromTemplate("EEE d MMM") // i18n-ignore: ICU date skeleton
         formatter.timeZone = startsAt.count == 10 ? TimeZone(identifier: "UTC") : timeZone
         let day = formatter.string(from: at)
         if startsAt.count == 10 { return day }
-        formatter.dateFormat = "HH:mm"
+        formatter.setLocalizedDateFormatFromTemplate("HHmm")
         return "\(day), \(formatter.string(from: at))"
     }
 
     /// What a mention card shows under the name: the date and venue (events) or the area (spaces).
     public static func detail(_ mention: ChatMention) -> String {
-        if mention.kind == .space { return mention.area ?? "Community" }
+        if mention.kind == .space { return mention.area ?? L10n.Places.gatheringSpace }
         let parts = [dateLabel(mention.startsAt), mention.area ?? ""].filter { !$0.isEmpty }
-        return parts.isEmpty ? (mention.kind == .project ? "Project" : "Event") : parts.joined(separator: " · ")
+        return parts.isEmpty ? (mention.kind == .project ? L10n.Shell.kindProject : L10n.Shell.kindEvent) : parts.joined(separator: " · ")
     }
 
     static func spaceArea(_ space: SpaceItem) -> String? {
@@ -146,7 +154,7 @@ public enum ChatMentions {
         let time = event.time.range(of: #"^\d{1,2}:\d{2}"#, options: .regularExpression).map { String(event.time[$0]) } ?? "00:00"
         let parser = DateFormatter()
         parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.dateFormat = "EEE, MMM d yyyy HH:mm"
+        parser.dateFormat = "EEE, MMM d yyyy HH:mm" // i18n-ignore: parses the original fixture format
         guard let at = parser.date(from: "\(event.date) \(year) \(time)") else { return nil }
         return isoFormatter().string(from: at)
     }
@@ -209,7 +217,7 @@ public enum ChatMentions {
             let mention = mention(space)
             let detail = [space.category, mention.area ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
             rankedSpaces.append(Ranked(
-                candidate: .init(mention: mention, mine: mine, past: false, badge: space.saved ? "Saved" : been ? "Been there" : nil, detail: detail),
+                candidate: .init(mention: mention, mine: mine, past: false, badge: space.saved ? L10n.Spaces.saved : been ? L10n.Chats.mentionBeenThere : nil, detail: detail),
                 tier: mine ? 0 : 1, match: match, distance: distance(space.latitude, space.longitude), when: 0, name: space.title))
         }
         var rankedEvents: [Ranked] = []

@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import { useEffect, useSyncExternalStore } from "react";
 import { demo } from "#lib/demo";
 import type { Message } from "#lib/types";
@@ -43,9 +44,9 @@ export function ChatPhotoProtectionSetting() {
         try { localStorage.setItem(setting, enabled ? "on" : "off"); } catch { /* Session setting still applies. */ }
         changed();
       }} />
-      <span>Block nudes from strangers</span>
+      <span>{t("chats.blockStrangerNudity")}</span>
     </label>
-    <p className="note">Photos from people you haven’t connected with are checked on this device. Tap to reveal a blurred photo.</p>
+    <p className="note">{t("chats.strangerPhotoNote")}</p>
   </div>;
 }
 
@@ -81,12 +82,12 @@ export function ChatPhotoProtectionNotice({ status, reveal }: {
   reveal: () => void;
 }) {
   return <div className="chat-photo-protection">
-    {status === "checking" ? <span role="status">Checking photo…</span> : <>
-      <span>{status === "sensitive" ? "Photo may contain nudity" : "Photo couldn’t be checked"}</span>
+    {status === "checking" ? <span role="status">{t("chats.photoProtectionChecking")}</span> : <>
+      <span>{status === "sensitive" ? t("chats.photoProtectionSensitive") : t("chats.photoProtectionUnavailable")}</span>
       <button type="button" className="button outline" onClick={(event) => {
         event.stopPropagation();
         reveal();
-      }}>Tap to reveal</button>
+      }}>{t("chats.photoProtectionReveal")}</button>
     </>}
   </div>;
 }

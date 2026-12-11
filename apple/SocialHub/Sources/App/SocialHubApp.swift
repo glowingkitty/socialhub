@@ -57,6 +57,7 @@ struct SocialHubApp: App {
             return arguments[index + 1]
         }
         let testing = arguments.contains("-SHUITest")
+        if testing, !arguments.contains("-SHKeepLanguage") { L10n.setPreference(nil) }
         // UI tests: the one-time share-link warning shows again unless a test says it was seen.
         if testing {
             if arguments.contains("-SHShareLinkWarned") { ShareLinkWarning().remember() } else { ShareLinkWarning().reset() }
@@ -135,11 +136,11 @@ struct SocialHubApp: App {
            let index = model.state.posts.firstIndex(where: { $0.id == latest.id }) {
             model.state.posts[index].audience = "public"
             model.state.posts[index].status = PostStatus.blocked.rawValue
-            model.state.posts[index].moderationReason = "It looks like a threat of violence."
+            model.state.posts[index].moderationReason = "It looks like a threat of violence." // i18n-ignore: UI test fixture
         }
         // UI tests: the web preview posts with AI labels (PostsPreviewStates.swift).
         if testing, arguments.contains("-SHPublicPostsPreview") {
-            let json = #"""
+            let json = /* i18n-ignore: UI test fixture JSON */ #"""
             {"posts":[{"id":"guest-1","username":"harbourlight","text":"Evening light over the stalls.","created_at":"2026-11-29T18:59:00Z",
             "location":{"precision":"city","label":"Berlin","lat_e6":52520000,"lon_e6":13405000},
             "media":[{"index":0,"mime":"image/png","size":68,"preview":false}],
@@ -165,8 +166,10 @@ struct SocialHubApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(model)
+            LanguageRoot {
+                RootView()
+            }
+            .environment(model)
         }
         #if os(macOS)
         .defaultSize(width: 1180, height: 820)
@@ -229,7 +232,7 @@ struct RootView: View {
             #endif
             .overlay {
                 if let code = model.deviceApprovalCode {
-                    AccountDialogOverlay(label: "Link a device", close: { model.deviceApprovalCode = nil }) {
+                    AccountDialogOverlay(label: L10n.Settings.linkDevice, close: { model.deviceApprovalCode = nil }) {
                         DeviceApprovalView(code: code) { model.deviceApprovalCode = nil }
                     }
                     .transition(.opacity)
@@ -265,6 +268,8 @@ struct RootView: View {
             // Request pushes: the device token, sent again whenever an account signs in.
             .task { AlertPushes.shared.start(model) }
             .task(id: model.guest.live?.isSignedIn == true) { await AlertPushes.shared.sync() }
+            // The UI language for emails and pushes (LanguageSync.swift), again after sign-in.
+            .task(id: "\(model.guest.live != nil)\(model.guest.live?.isSignedIn == true)") { await LanguageSync.shared.sync(model) }
             // Hidden-post notices (a confirmed report): an in-app banner once per notice, a local
             // notification when one is found while the app goes to the background (web
             // moderation-notices.ts and the service worker's push; AppModel+Moderation.swift).

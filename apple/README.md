@@ -205,6 +205,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Localization: `LocalizationTests` checks supported-language selection and fallback.
+  `LocalizationUITests` checks manual German selection, the matching
+  `settings-language-german` web reference state, and persistence after relaunch.
 - Post edit cutoffs and history. Kit `ModerationTests` checks the three rejection messages and
   dates and fields in the history response. `ModerationUITests` drives all three rejection states
   and opens two versions as a reader, with names matching the web reference screenshots.
@@ -3539,6 +3542,11 @@ UI cases are listed under "Written but unrun".
 
 ## Pending web changes
 
+- Localization. The `settings-language-german` web references and SwiftUI Appearance source use
+  wrap-capable choice buttons. Confirm the named German state in the iPhone and iPad simulators
+  and review its macOS layout. The Watch and notification extension still need native display
+  verification. System-owned permission prompts and pickers follow the OS language, an allowed
+  platform difference.
 - Post edit rules and history. Phone and laptop web captures show the three rejection messages and
   the reader’s list of prior versions. The SwiftUI source uses the same menu order, text, dated
   rows and Done action. History spacing, typography, and focus still need a native simulator

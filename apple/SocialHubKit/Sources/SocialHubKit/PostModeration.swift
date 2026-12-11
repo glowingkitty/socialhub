@@ -210,158 +210,157 @@ public struct PostingBar: Equatable, Sendable {
 }
 
 public enum ComposerCopy {
-    public static let placeholder = "What’s on your mind?"
-    public static let restored = "Your post wasn’t finished. It’s still here."
-    public static let discardDraft = "Discard draft"
-    public static let held = "Your post is waiting for review. Only you can see it until then."
-    public static let editAndRetry = "Edit and try again"
-    public static let discardPost = "Discard post"
-    public static let guidelines = "Community Guidelines"
-    public static let shared = "Post shared."
-    public static let posting = "Posting…"
-    public static let post = "Post"
-    /// Upload-time AI check of a public draft's tile (docs/specs/posting.md "AI labels").
-    public static let aiChecking = "Checking whether it is AI generated"
-    public static let aiHint = "This looks AI-generated. It will be labelled as AI on your post."
-    public static let guestDraft = "Create an account to share posts. Your draft stays here."
-    /// Second line of the paused note (strikes stay private: only where the details are).
-    public static let pausedSecond = "Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status."
-    /// Second line of the suspended notice.
-    public static let restrictionDetail = "You can still read posts and chat. Details are in Settings → Account and profile → Moderation status."
-    public static let waiting = "Waiting…"
-    public static let uploading = "Uploading…"
-    public static let uploadPaused = "Upload paused"
-    public static let selection = "Choose up to eight photos or one video per post."
-    public static let tooManyPhotos = "Choose up to eight photos per post."
+    public static var placeholder: String { L10n.Composer.placeholder }
+    public static var restored: String { L10n.Composer.restored }
+    public static var discardDraft: String { L10n.Composer.discardDraft }
+    public static var held: String { L10n.Composer.held }
+    public static var editAndRetry: String { L10n.Composer.editTryAgain }
+    public static var discardPost: String { L10n.Composer.discardPost }
+    public static var guidelines: String { L10n.Composer.communityGuidelines }
+    public static var shared: String { L10n.Composer.shared }
+    public static var posting: String { L10n.Composer.posting }
+    public static var post: String { L10n.Composer.post }
+    public static var aiChecking: String { L10n.Composer.a11yCheckingAi }
+    public static var aiHint: String { L10n.Composer.aiLooksGenerated }
+    public static var guestDraft: String { L10n.Composer.errorGuest }
+    public static var pausedSecond: String { L10n.Composer.publicPausedPrivateOk }
+    public static var restrictionDetail: String { L10n.Composer.restrictionDetails }
+    public static var waiting: String { L10n.Composer.tileWaiting }
+    public static var uploading: String { L10n.Composer.tileUploading }
+    public static var uploadPaused: String { L10n.Composer.uploadPaused }
+    public static var selection: String { L10n.Composer.tooManyMixed }
+    public static var tooManyPhotos: String { L10n.Composer.tooManyPhotos }
 
-    /// Community Guidelines categories as the composer names them.
-    public static let violationLabels: [String: String] = [
-        "threat": "threat of violence",
-        "hate": "hate or racism",
-        "harassment": "harassment or bullying",
-        "violence": "graphic violence",
-        "sexual": "sexual content",
-        "child_safety": "endangering a child",
-        "self_harm": "encouraging self-harm",
-        "disinformation": "false conspiracy claims",
-        "toxic": "insulting or abusive content",
-        "spam": "spam or advertising",
-    ]
-    public static let unknownViolation = "content that isn’t allowed"
+    /// Community Guidelines categories (lowercase, they complete a sentence); web moderation-copy.ts.
+    public static var violationLabels: [String: String] {
+        [
+            "threat": L10n.Moderation.categoryThreat,
+            "hate": L10n.Moderation.categoryHate,
+            "harassment": L10n.Moderation.categoryHarassment,
+            "violence": L10n.Moderation.categoryViolence,
+            "sexual": L10n.Moderation.categorySexual,
+            "child_safety": L10n.Moderation.categoryChildSafety,
+            "self_harm": L10n.Moderation.categorySelfHarm,
+            "disinformation": L10n.Moderation.categoryDisinformation,
+            "toxic": L10n.Moderation.categoryToxic,
+            "spam": L10n.Moderation.categorySpam,
+        ]
+    }
+    public static var unknownViolation: String { L10n.Moderation.categoryOther }
 
     public static func violationLabel(_ category: String?) -> String {
         category.flatMap { violationLabels[$0] } ?? unknownViolation
     }
 
     public static func blockedHeading(_ moderation: PostModeration) -> String {
-        "This post violates the community guidelines: \(violationLabel(moderation.category))"
+        L10n.Composer.violates(category: violationLabel(moderation.category))
     }
 
-    /// "4 December 2026" (web `toLocaleDateString("en-GB", {day, month: long, year})`).
-    public static func date(_ date: Date?, timeZone: TimeZone = .current) -> String {
+    /// "11 December 2026" in the UI language (English keeps the day-month order; web `longDate`).
+    public static func date(_ date: Date?, timeZone: TimeZone = .current, withYear: Bool = true) -> String {
         guard let date else { return "" }
-        return SharedFormatters.string(date, .format("d MMMM yyyy"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
+        let formatter = DateFormatter()
+        formatter.locale = L10n.language == "en" ? Locale(identifier: "en_GB") : L10n.locale
+        formatter.timeZone = timeZone
+        formatter.setLocalizedDateFormatFromTemplate(withYear ? "dMMMMyyyy" : "dMMMM")
+        return formatter.string(from: date)
     }
 
-    /// The composer's sentence while suspended ("" otherwise). Strikes stay private (owner decision,
-    /// 30 Nov 2026): only when posting works again.
     public static func restriction(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
         guard let standing, standing.suspended(now: now) else { return "" }
         if standing.reviewPending {
-            let notBefore = (standing.suspendedUntil.map { $0 > now } ?? false) ? ", not before \(date(standing.suspendedUntil, timeZone: timeZone))" : ""
-            return "Posting is paused for your account. You can post again once a person has reviewed it\(notBefore)."
+            return (standing.suspendedUntil.map { $0 > now } ?? false)
+                ? L10n.Composer.restrictionReviewNotBefore(date: date(standing.suspendedUntil, timeZone: timeZone))
+                : L10n.Composer.restrictionReview
         }
-        return "Posting is paused for your account. You can post again on \(date(standing.suspendedUntil, timeZone: timeZone))."
+        return L10n.Composer.restrictionUntil(date: date(standing.suspendedUntil, timeZone: timeZone))
     }
 
-    /// First line of the note under the audience choice while public posting is paused.
     public static func pausedFirst(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
-        "Public posting is paused for your account. You can post publicly again on \(date(standing?.publicPostsUntil, timeZone: timeZone))."
+        L10n.Composer.publicPaused(date: date(standing?.publicPostsUntil, timeZone: timeZone))
     }
 
-    /// Pressing Post on an "Everyone" post while paused.
+    public static func pausedDetails(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
+        L10n.Composer.publicPausedDetails(date: date(standing?.publicPostsUntil, timeZone: timeZone))
+    }
+
     public static func pausedError(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
-        "You can post publicly again on \(date(standing?.publicPostsUntil, timeZone: timeZone)). Choose Met or Close friends meanwhile."
+        L10n.Composer.errorPublicPausedUntil(date: date(standing?.publicPostsUntil, timeZone: timeZone))
     }
 
-    /// The line under the blocked heading: what to change before posting again (web `blockedHint`).
     public static func blockedHint(media: Bool, text: Bool) -> String {
-        if media && text { return "It wasn’t published. Change the highlighted text and remove the marked image, then post again." }
-        if media { return "It wasn’t published. Remove the marked image and post again." }
-        if text { return "It wasn’t published. Change the highlighted text and post again." }
-        return "It wasn’t published. You can edit it and try again."
+        if media && text { return L10n.Composer.blockedHintBoth }
+        if media { return L10n.Composer.blockedHintMedia }
+        if text { return L10n.Composer.blockedHintText }
+        return L10n.Composer.blockedHint
     }
 
-    /// The note under flagged text: the bold sentence and the rest (web `data-flag-note="text"`).
     public static func textFlagNote(category: String?, reason: String) -> (heading: String, detail: String) {
-        ("This text breaks the community guidelines: \(violationLabel(category)).", joined(reason, "Change it to post."))
+        (L10n.Composer.textFlagged(category: violationLabel(category)), joined(reason, L10n.Composer.textFlaggedFix))
     }
 
-    /// The note under the marked images (web `data-flag-note="media"`).
     public static func mediaFlagNote(count: Int, category: String?, reason: String) -> (heading: String, detail: String) {
-        ("\(count == 1 ? "The marked image breaks" : "The marked images break") the community guidelines: \(violationLabel(category)).",
-         joined(reason, "Remove \(count == 1 ? "it" : "them") to post."))
+        (L10n.Composer.mediaFlagged(count: count, category: violationLabel(category)),
+         joined(reason, L10n.Composer.mediaFlaggedFix(count: count)))
     }
 
-    /// The button on a flagged tile.
-    public static func removeFlagged(video: Bool) -> String { video ? "Remove this video" : "Remove this image" }
+    public static func removeFlagged(video: Bool) -> String { video ? L10n.Composer.removeFlaggedVideo : L10n.Composer.removeFlaggedImage }
 
     private static func joined(_ first: String, _ second: String) -> String {
-        first.isEmpty ? second : "\(first) \(second)"
+        first.isEmpty ? second : "\(first) \(second)" // i18n-ignore: joins two messages
     }
 
-    /// The sentence for a failed live post (web `failure`); "" when the restriction note says it.
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
-        if raw.contains("public_posting_paused") {
-            return "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here."
-        }
+        if raw.contains("public_posting_paused") { return L10n.Composer.errorPublicPaused }
         if raw.contains("account_suspended") { return "" }
-        if raw.contains("post_rate_limited") || raw.contains("429") {
-            return "You’re posting a lot right now. Try again in a few minutes. Your draft is still here."
-        }
-        if raw.contains("upload") || raw.contains("media") {
-            return "Couldn’t upload your media. Check your connection and press Post to try again."
-        }
-        return "Couldn’t share this post. Your draft is still here."
+        if raw.contains("post_rate_limited") || raw.contains("429") { return L10n.Composer.errorRateLimited }
+        if raw.contains("upload") || raw.contains("media") { return L10n.Composer.errorUpload }
+        return L10n.Composer.errorShare
     }
 
-    /// The error makes the composer reload the account's standing.
     public static func reloadsStanding(_ error: Error) -> Bool {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
         return raw.contains("account_suspended") || raw.contains("public_posting_paused")
     }
 
-    public static func preparing(video: Bool) -> String { video ? "Preparing video…" : "Preparing photo…" }
+    public static func preparing(video: Bool) -> String { video ? L10n.Composer.preparingVideo : L10n.Composer.preparingPhoto }
 
-    /// "Preparing video… 42%" on a tile.
     public static func tileLabel(_ label: String, share: Double) -> String {
-        "\(label) \(percent(share))%"
+        let value = String(percent(share))
+        return L10n.Composer.tileProgress(label: label, percent: value)
     }
 
     public static func percent(_ share: Double) -> Int { Int((max(0, min(1, share)) * 100).rounded()) }
 
-    /// The single bar shown while posting (web `postingBar`). `media` lists the attachments'
-    /// kinds (true = video), `preparing` the tiles still being prepared.
     public static func postingBar(_ stage: PostingStage, preparing: [PreparingShare], media: [Bool]) -> PostingBar {
-        let noun = media.contains(true) ? "video" : media.count > 1 ? "photos" : "photo"
+        let video = media.contains(true)
         switch stage {
         case .preparing:
             let share = preparing.isEmpty ? 1 : preparing.reduce(0) { $0 + $1.progress } / Double(preparing.count)
-            let kind = preparing.contains(where: \.video) ? "video" : "media"
-            return PostingBar(value: Int((share * 10).rounded()), label: "Preparing \(kind)… \(Int((share * 100).rounded()))%")
+            let percent = String(Int((share * 100).rounded()))
+            let label = preparing.contains(where: \.video) ? L10n.Composer.barPreparingVideo(percent: percent) : L10n.Composer.barPreparingMedia(percent: percent)
+            return PostingBar(value: Int((share * 10).rounded()), label: label)
         case .uploading(let done, let total, let file, let files):
             let share = total > 0 ? Double(done) / Double(total) : 0
-            let which = files > 1 ? "\(noun == "photos" ? "photo" : noun) \(file) of \(files)" : noun
-            return PostingBar(value: 10 + Int((share * 75).rounded()), label: "Uploading \(which)… \(Int((share * 100).rounded()))%")
-        case .checking: return PostingBar(value: 90, label: "Publishing…")
-        case .sending: return PostingBar(value: 90, label: "Sharing your post…")
-        case .done: return PostingBar(value: 100, label: "Posted.")
+            let percent = String(Int((share * 100).rounded()))
+            let label: String
+            if files > 1 {
+                label = video
+                    ? L10n.Composer.barUploadingVideoOf(file: String(file), files: String(files), percent: percent)
+                    : L10n.Composer.barUploadingPhotoOf(file: String(file), files: String(files), percent: percent)
+            } else {
+                label = video ? L10n.Composer.barUploadingVideo(percent: percent)
+                    : media.count > 1 ? L10n.Composer.barUploadingPhotos(percent: percent) : L10n.Composer.barUploadingPhoto(percent: percent)
+            }
+            return PostingBar(value: 10 + Int((share * 75).rounded()), label: label)
+        case .checking: return PostingBar(value: 90, label: L10n.Composer.barPublishing)
+        case .sending: return PostingBar(value: 90, label: L10n.Composer.barSharing)
+        case .done: return PostingBar(value: 100, label: L10n.Composer.barPosted)
         }
     }
 
-    /// The system notification when a post finished while the app was in the background.
-    public static let backgroundShared = "Your post is shared."
-    public static let backgroundFailed = "Your post couldn’t be shared."
-    public static let backgroundTaskTitle = "Sharing your post"
+    public static var backgroundShared: String { L10n.Composer.backgroundShared }
+    public static var backgroundFailed: String { L10n.Composer.backgroundFailed }
+    public static var backgroundTaskTitle: String { L10n.Composer.backgroundTaskTitle }
 }

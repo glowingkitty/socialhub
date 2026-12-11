@@ -54,6 +54,7 @@ async fn send_digest(s: &AppState) -> Result<()> {
         .iter()
         .map(|(post, _)| post.as_str())
         .collect::<Vec<_>>();
+    // Operator email: stays English (not in the message catalog, docs/i18n.md).
     let subject = format!(
         "{}: beta media releases awaiting CSAM hash checks",
         s.settings.product_name

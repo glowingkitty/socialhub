@@ -1,0 +1,15 @@
+{
+  "packHello": "Name of a built-in sticker pack",
+  "packGarden": "Name of a built-in sticker pack",
+  "packMakers": "Name of a built-in sticker pack",
+  "altHelloHi": "Description of a built-in sticker (screen readers)",
+  "altOwn": "{pack} is the name of a person's sticker pack",
+  "packFallback": "Title of a sticker pack screen when the pack has no name",
+  "builtin": "Heading: sticker packs that come with the app",
+  "progressImported": "Importing a sticker pack finished; counts are stickers.",
+  "progressImporting": "While importing: the sticker being worked on",
+  "failedLine": "A file that couldn't be added, and why",
+  "name": "Label of the pack's name field",
+  "fromFiles": "Button: add sticker images from the Files app",
+  "a11yOn": "Accessibility value of the share-link checkbox"
+}

@@ -42,7 +42,7 @@ struct VoiceSummaryView: View {
             switch availability {
             case .ready:
                 if !bullets.isEmpty {
-                    Text("AI summary").font(.lexend(12.8, .bold)).foregroundStyle(theme.ink)
+                    Text(L10n.Voice.summaryTitle).font(.lexend(12.8, .bold)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(bullets, id: \.self) { bullet in
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -52,16 +52,16 @@ struct VoiceSummaryView: View {
                         .font(.lexend(12.8)).foregroundStyle(theme.ink)
                     }
                 } else if failed {
-                    Button("Couldn’t summarize · Try again") { retry += 1 }
+                    Button(L10n.Voice.summaryRetry) { retry += 1 }
                         .font(.lexend(12.8, .semibold)).foregroundStyle(theme.accent)
                         .buttonStyle(.pressableFlat)
                 } else {
-                    status("Summarizing on this device…")
+                    status(L10n.Voice.summaryWorking)
                 }
             case .disabled:
-                status("Apple Intelligence is off")
+                status(L10n.Voice.intelligenceOff)
             case .preparing:
-                status("Apple Intelligence is getting ready")
+                status(L10n.Voice.intelligencePreparing)
             case .unavailable:
                 EmptyView()
             }
@@ -73,9 +73,9 @@ struct VoiceSummaryView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-SHTestVoiceSummary") {
                 bullets = [
-                    "Repair workshop on Saturday at ten in the ground-floor room.",
-                    "Omar has the extension cord. A sewing kit is still needed.",
-                    "Battery toys and simple sewing repairs only this session."
+                    "Repair workshop on Saturday at ten in the ground-floor room.", // i18n-ignore: sample generated summary
+                    "Omar has the extension cord. A sewing kit is still needed.", // i18n-ignore: sample generated summary
+                    "Battery toys and simple sewing repairs only this session." // i18n-ignore: sample generated summary
                 ]
                 return
             }
@@ -101,7 +101,7 @@ struct VoiceSummaryView: View {
 private enum VoiceFoundationSummary {
     @Generable
     struct Topics {
-        @Guide(description: "Short factual bullets in the language of the voice message.", .maximumCount(4))
+        @Guide(description: "Short factual bullets in the language of the voice message.", .maximumCount(4)) // i18n-ignore: model prompt schema
         var bullets: [String]
     }
 

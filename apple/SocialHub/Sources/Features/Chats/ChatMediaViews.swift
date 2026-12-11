@@ -65,18 +65,18 @@ struct ChatMediaGridView: View {
                 Button {
                     Task { await model.uploadChatMedia(message.id) }
                 } label: {
-                    Text("Not sent · Retry").font(.lexend(12, .bold)).foregroundStyle(Color.hex(0xa52a2a))
+                    Text(L10n.Chats.notSentRetry).font(.lexend(12, .bold)).foregroundStyle(Color.hex(0xa52a2a))
                         .padding(.horizontal, 12.8).frame(minHeight: 30).background(Capsule().fill(.white))
                 }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("chat-media-retry")
             } else {
-                Text(upload.phase == .preparing ? "Preparing…" : upload.phase == .sending ? "Sending…"
-                     : "Uploading \(upload.total > 0 ? 100 * upload.done / upload.total : 0)%")
+                Text(upload.phase == .preparing ? L10n.Chats.preparing : upload.phase == .sending ? L10n.Chats.sending
+                     : L10n.Chats.uploading(percent: L10nFormat.number(upload.total > 0 ? 100 * upload.done / upload.total : 0)))
                     .font(.lexend(12)).foregroundStyle(.white)
                 if upload.phase == .uploading {
                     ProgressView(value: Double(upload.done), total: Double(max(upload.total, 1))).tint(.white)
-                        .accessibilityLabel("Upload progress")
+                        .accessibilityLabel(L10n.Chats.a11yUploadProgress)
                 }
             }
         }
@@ -133,15 +133,15 @@ struct ChatMediaTile: View {
     var body: some View {
         Group {
             if state == "expired" {
-                Text("Expired").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                Text(L10n.Groups.expired).font(.lexend(12.8)).foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity)
                     .background(theme.surfaceStrong)
-                    .accessibilityLabel("\(label), expired")
+                    .accessibilityLabel(L10n.Chats.tileExpired(label: label))
             } else if state == "unavailable" || state == "requested" {
                 ChatMediaUnavailable(blur: item?.blur, requested: state == "requested", compact: tileSize.width < 150) {
                     model.requestMedia(chat.id, message.id, index)
                 }
-                .accessibilityIdentifier(identifier.map { "\($0)-unavailable" } ?? "chat-media-unavailable-\(index)")
+                .accessibilityIdentifier(identifier.map { "\($0)-unavailable" } ?? "chat-media-unavailable-\(index)") // i18n-ignore: automation identifier
             } else if state == "tap" {
                 Button { model.allowMediaDownload(chat.id, message.id, index) } label: { tapContent }
                     .buttonStyle(.pressableFlat)
@@ -153,8 +153,8 @@ struct ChatMediaTile: View {
                     // Like post media: a pinch opens the viewer with the zoom carrying on.
                     .onPinchOpen(open)
                     .accessibilityLabel(accessibility ?? label)
-                    .accessibilityValue(inlinePlaying ? "Playing muted" : "")
-                    .accessibilityIdentifier(identifier ?? "chat-media-tile-\(index)")
+                    .accessibilityValue(inlinePlaying ? L10n.Chats.playingMuted : "")
+                    .accessibilityIdentifier(identifier ?? "chat-media-tile-\(index)") // i18n-ignore: automation identifier
                     // Sensitive Content Warning (system setting): received photos from people who
                     // aren't close friends are checked on this device and blurred with "Show anyway".
                     .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
@@ -243,7 +243,7 @@ struct ChatMediaTile: View {
                     .transition(.opacity)
             }
             if state == "failed" {
-                Text("Couldn’t load · Tap to retry").font(.lexend(11)).foregroundStyle(.white)
+                Text(L10n.Chats.mediaRetryDevice).font(.lexend(11)).foregroundStyle(.white)
                     .padding(6).background(Capsule().fill(.black.opacity(0.5)))
             }
             if item?.kind == .video, compactVideo {
@@ -475,7 +475,7 @@ struct ChatMediaViewer: View {
         .onKeyPress(.rightArrow) { move(1); return .handled }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-media-viewer")
-        .accessibilityAction(named: Text("Close fullscreen media")) { close() }
+        .accessibilityAction(named: Text(L10n.Chats.a11yCloseViewer)) { close() }
     }
 
     /// The item in view and its neighbours above and below, so the next one is loaded before it
@@ -595,7 +595,7 @@ struct ChatMediaViewer: View {
                     Text("×").font(.lexend(22)).foregroundStyle(.black).frame(width: 44, height: 44).background(Circle().fill(.white))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close fullscreen media")
+                .accessibilityLabel(L10n.Chats.a11yCloseViewer)
                 .accessibilityIdentifier("chat-media-close")
                 Spacer()
             }
@@ -606,13 +606,13 @@ struct ChatMediaViewer: View {
             }
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2.4) {
-                    Text(entry.message.authorId == "me" ? "You" : model.person(entry.message.authorId)?.name ?? "Someone")
+                    Text(entry.message.authorId == "me" ? L10n.Chats.you : model.person(entry.message.authorId)?.name ?? L10n.Chats.someone)
                         .font(.lexend(15.2, .bold))
                     Text("\(entry.message.time)\(all.count > 1 ? " · \(position + 1) of \(all.count)" : "")").font(.lexend(12)).opacity(0.75)
                         .accessibilityIdentifier("chat-media-position")
                     if !entry.message.text.isEmpty { Text(entry.message.text).font(.lexend(14.4)).lineLimit(3) }
                     if entry.message.details?.expiry?.policy.kind == .once {
-                        Text("People can still take screenshots or screen recordings.").font(.lexend(12)).opacity(0.75)
+                        Text(L10n.Chats.deviceScreenshots).font(.lexend(12)).opacity(0.75)
                     }
                 }
                 .foregroundStyle(.white)
@@ -621,13 +621,13 @@ struct ChatMediaViewer: View {
                     if let exportURL {
                         // The system share sheet: Save Image / Save Video (Photos), Save to Files, AirDrop …
                         ShareLink(item: exportURL) {
-                            Text("Save or share").font(.lexend(14.4, .medium)).foregroundStyle(.black)
+                            Text(L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(.black)
                                 .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
                         }
                         .accessibilityIdentifier("chat-media-share")
                     } else {
                         Button { prepareExport(chat, entry) } label: {
-                            Text(busy ? "Preparing…" : "Save or share").font(.lexend(14.4, .medium)).foregroundStyle(.black)
+                            Text(busy ? L10n.Chats.preparing : L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(.black)
                                 .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
                         }
                         .buttonStyle(.pressable)
@@ -668,22 +668,22 @@ struct ChatMediaViewer: View {
                         .background(.white.opacity(0.18), in: Circle())
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(playing ? "Pause video" : "Play video")
+                .accessibilityLabel(playing ? L10n.Chats.a11yPauseVideo : L10n.Chats.a11yPlayVideo)
                 .accessibilityIdentifier("chat-media-play")
                 Text(ChatMediaLogic.clock(elapsed.rounded(.down)))
                 Slider(value: Binding(get: { elapsed }, set: { seconds in
                     player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
                 }), in: 0...max(duration, 0.01))
                 .tint(.white).disabled(duration == 0)
-                .accessibilityLabel("Video progress")
+                .accessibilityLabel(L10n.Chats.a11yVideoProgress)
                 Text(ChatMediaLogic.clock(duration))
                 Button { muted.toggle() } label: {
-                    Text(muted ? "Sound off" : "Sound on").font(.lexend(11, .semibold))
+                    Text(muted ? L10n.Chats.soundOff : L10n.Chats.soundOn).font(.lexend(11, .semibold))
                         .foregroundStyle(theme.accent).padding(.horizontal, 11)
                         .frame(minHeight: 42).background(theme.surface, in: Capsule())
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(muted ? "Unmute video" : "Mute video")
+                .accessibilityLabel(muted ? L10n.Chats.a11yUnmuteVideo : L10n.Chats.a11yMuteVideo)
                 .accessibilityIdentifier("chat-media-mute")
             }
             .foregroundStyle(.white)
@@ -701,7 +701,7 @@ struct ChatMediaViewer: View {
                 .background(.black.opacity(0.55), in: Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(step < 0 ? "Previous media" : "Next media")
+        .accessibilityLabel(step < 0 ? L10n.Chats.a11yPreviousMedia : L10n.Chats.a11yNextMedia)
     }
 
     /// Decrypt (if needed) and name the full file, then the share sheet button appears.
@@ -715,14 +715,14 @@ struct ChatMediaViewer: View {
                    !SensitiveContent.shared.revealed.contains(key) {
                     let bytes = try await model.chatMediaData(chat, entry.message, index: entry.index, part: .full)
                     guard (try? await PrivatePhotoChecks.shared.isSensitive(bytes)) == false else {
-                        model.notify("Reveal the photo before sharing it.")
+                        model.notify(L10n.Chats.photoRevealBeforeSharing)
                         return
                     }
                 }
                 exportURL = try await model.chatMediaExport(chat, entry.message, index: entry.index)
             } catch {
                 model.notify(entry.message.details?.expiry == nil && MediaSyncLogic.isGone(error) ? MediaSyncLogic.Copy.notAvailable
-                             : ChatMediaLogic.isExpired(error) ? "This has expired." : "That didn’t work. Try again.")
+                             : ChatMediaLogic.isExpired(error) ? L10n.Chats.mediaHasExpired : L10n.Chats.tryAgainError)
             }
         }
     }
@@ -768,7 +768,7 @@ private struct ChatMediaPage: View {
         ZStack {
             if expired {
                 // View-once and timed media only.
-                Text("Media expired").font(.lexend(14.4)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
+                Text(L10n.Chats.mediaExpired).font(.lexend(14.4)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
             } else if syncState == "unavailable" || syncState == "requested" {
                 ChatMediaUnavailable(blur: nil, requested: syncState == "requested", dark: true) {
                     model.requestMedia(chat.id, message.id, index)
@@ -848,7 +848,7 @@ private struct ChatMediaPage: View {
                         }
                         .onTapGesture(perform: toggleChrome)
                 }
-                .accessibilityLabel(item?.filename.map { "Photo \($0)" } ?? "Photo")
+                .accessibilityLabel(item?.filename.map { L10n.Chats.photoNamed(file: $0) } ?? L10n.Chats.photo)
                 .accessibilityValue(scale > 1 ? "Zoomed \(String(format: "%.1f", Double(scale)))×" : "")
             } else {
                 ProgressView().tint(.white)

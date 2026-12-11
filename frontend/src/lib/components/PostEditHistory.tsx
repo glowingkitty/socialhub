@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { t } from "#lib/i18n";
+import { formatDateTime } from "#lib/i18n/format";
 import Modal from "#lib/Modal";
 import type { Post, PostEditVersion } from "#lib/types";
 import "./ReportDialog.css";
@@ -11,7 +13,7 @@ interface Props {
 }
 
 type History = { status: "loading" | "error" } | { status: "loaded"; versions: PostEditVersion[] };
-const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
 
 export default function PostEditHistory({ post, getHistory, onClose }: Props) {
   const [history, setHistory] = useState<History>({ status: "loading" });
@@ -26,22 +28,22 @@ export default function PostEditHistory({ post, getHistory, onClose }: Props) {
   }, [getHistory, post]);
 
   return (
-    <Modal className="report-dialog post-edit-history" aria-label="Edit history" onClose={onClose} data-component="ReportDialog">
-      <h2>Edit history</h2>
-      {history.status === "loading" && <p role="status">Loading versions…</p>}
-      {history.status === "error" && <p className="report-error" role="alert">Couldn’t load edit history.</p>}
+    <Modal className="report-dialog post-edit-history" aria-label={t("posts.editHistory")} onClose={onClose} data-component="ReportDialog">
+      <h2>{t("posts.editHistory")}</h2>
+      {history.status === "loading" && <p role="status">{t("posts.editHistoryLoading")}</p>}
+      {history.status === "error" && <p className="report-error" role="alert">{t("posts.editHistoryFailed")}</p>}
       {history.status === "loaded" && (history.versions.length ? (
         <ol>
           {history.versions.map((version) => (
             <li key={version.revision}>
-              <time dateTime={version.createdAt}>{dateFormat.format(new Date(version.createdAt))}</time>
+              <time dateTime={version.createdAt}>{formatDateTime(version.createdAt)}</time>
               {version.text && <p>{version.text}</p>}
               {version.place && <p className="post-edit-history-place">{version.place}</p>}
             </li>
           ))}
         </ol>
-      ) : <p>No previous versions are available.</p>)}
-      <div className="report-actions"><button type="button" className="button primary" onClick={onClose}>Done</button></div>
+      ) : <p>{t("posts.editHistoryEmpty")}</p>)}
+      <div className="report-actions"><button type="button" className="button primary" onClick={onClose}>{t("common.done")}</button></div>
     </Modal>
   );
 }

@@ -6,7 +6,8 @@ import {
   MESSENGER_FIELDS, messengerCaption, messengerEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger,
   type MessengerEntry, type MessengerField,
 } from "#lib/private-messengers";
-import PlatformIcon, { type IconPlatform } from "./PlatformIcon";
+import PlatformIcon, { linkText, type IconPlatform } from "./PlatformIcon";
+import { t, type PlainMessageKey } from "#lib/i18n";
 import type { Person, SavedContact } from "#lib/types";
 import "./PrivateMessengers.css";
 
@@ -21,15 +22,52 @@ interface Props {
 
 const icon = ({ field, profilePlatform }: MessengerEntry): IconPlatform =>
   profilePlatform ?? (field === "other" ? "link" : field);
-const fieldLabel = (field: MessengerField) => MESSENGER_FIELDS.find(({ id }) => id === field)!.label;
+const FIELD_LABELS: Partial<Record<MessengerField, PlainMessageKey>> = {
+  phone: "addContact.fieldPhone",
+  email: "addContact.fieldEmail",
+  other: "addContact.fieldOther",
+};
+const PLACEHOLDERS: Partial<Record<MessengerField, PlainMessageKey>> = {
+  signal: "addContact.placeholderUsernamePhoneLink",
+  telegram: "addContact.placeholderUsernamePhoneLink",
+  whatsapp: "addContact.placeholderInternationalPhone",
+  instagram: "addContact.placeholderUsername",
+};
+const ERRORS: Record<string, PlainMessageKey> = {
+  "Type a value first.": "addContact.errorValueFirst", // i18n-ignore
+  "Type a phone number, e.g. +49 151 2345678.": "addContact.errorPhone", // i18n-ignore
+  "Type an email address, e.g. name@example.org.": "addContact.errorEmail", // i18n-ignore
+  "Paste a link that starts with https://.": "addContact.errorHttps", // i18n-ignore
+};
+/** A messenger field's name in the UI language (brand names stay). Also for OwnSharedProfile. */
+export function messengerFieldLabel(field: MessengerField): string {
+  const key = FIELD_LABELS[field];
+  return key ? t(key) : MESSENGER_FIELDS.find(({ id }) => id === field)!.label;
+}
+export function messengerPlaceholder(field: MessengerField): string {
+  const key = PLACEHOLDERS[field];
+  return key ? t(key) : MESSENGER_FIELDS.find(({ id }) => id === field)!.placeholder;
+}
+/** The caption under an entry: the profile's platform, a link's host, or the field name. */
+export function messengerCaptionText(entry: MessengerEntry): string {
+  const caption = messengerCaption(entry);
+  if (entry.profilePlatform || (entry.field === "other" && entry.href && caption !== "Link")) return caption; // i18n-ignore
+  return caption === "Link" ? t("addContact.platformLink") : messengerFieldLabel(entry.field); // i18n-ignore
+}
+/** `withMessenger` errors (and the link parser's typing errors) in the UI language. */
+export function messengerErrorText(error: string): string {
+  const key = ERRORS[error];
+  return key ? t(key) : linkText(error);
+}
+const fieldLabel = messengerFieldLabel;
 const openLabel = (entry: MessengerEntry) =>
-  entry.field === "phone" ? `Call ${entry.value}` : entry.field === "email" ? `Email ${entry.value}`
-  : entry.field === "other" && !entry.profilePlatform ? `Open ${entry.value}` : `Open ${messengerCaption(entry)} ${entry.value}`;
+  entry.field === "phone" ? t("addContact.a11yCall", { value: entry.value }) : entry.field === "email" ? t("addContact.a11yEmail", { value: entry.value })
+  : entry.field === "other" && !entry.profilePlatform ? t("addContact.a11yOpen", { value: entry.value }) : t("addContact.a11yOpenOn", { platform: messengerCaptionText(entry), value: entry.value });
 
 export default function PrivateMessengers({ person, contact, shared = [] }: Props) {
   useStore();
   const record = contact ?? (person ? privateRecordFor(person.id, demo.contacts) : undefined);
-  const name = (contact?.name || person?.name || "").split(" ")[0] || "them";
+  const name = (contact?.name || person?.name || "").split(" ")[0];
   const own = messengerEntries(record);
   const known = new Set(own.map((entry) => `${entry.field}:${entry.value}`));
   const entries = [...shared.filter((entry) => !known.has(`${entry.field}:${entry.value}`)), ...own];
@@ -63,39 +101,40 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
     if (!form || busy) return;
     const next = withMessenger(baseDraft(), form.field, form.value, form.replacing);
     if ("error" in next) {
-      setError(next.error);
+      setError(messengerErrorText(next.error));
       return;
     }
     if (await store(next)) {
       setForm(null);
       setError("");
-      notify(`Saved. Only you can see this ${["phone", "email", "other"].includes(form.field) ? fieldLabel(form.field).toLocaleLowerCase("en") : fieldLabel(form.field)}.`);
+      notify(form.field === "phone" ? t("addContact.savedPrivatePhone") : form.field === "email" ? t("addContact.savedPrivateEmail")
+        : form.field === "other" ? t("addContact.savedPrivateOther") : t("addContact.savedPrivateAccount", { platform: fieldLabel(form.field) }));
     }
   }
   async function remove(entry: MessengerEntry) {
     if (busy) return;
-    if (await store(withoutMessenger(baseDraft(), entry.id))) notify(`${fieldLabel(entry.field)} removed.`);
+    if (await store(withoutMessenger(baseDraft(), entry.id))) notify(t("addContact.fieldRemoved", { field: fieldLabel(entry.field) }));
   }
 
   async function copySignalUsername(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      notify("Signal username copied.");
+      notify(t("addContact.signalUsernameCopied"));
     } catch {
-      notify("Couldn’t copy the Signal username.");
+      notify(t("addContact.signalUsernameCopyFailed"));
     }
   }
 
   return (
-    <section className="about-messengers" aria-label={`Ways to reach ${name}`} data-component="PrivateMessengers">
-      <h2 className="messenger-heading" data-component="PrivateMessengers">Ways to reach {name}</h2>
+    <section className="about-messengers" aria-label={name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")} data-component="PrivateMessengers">
+      <h2 className="messenger-heading" data-component="PrivateMessengers">{name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")}</h2>
       <ul className="messenger-circles" data-component="PrivateMessengers">
         {entries.map((entry) => {
           const mine = !entry.shared;
           return (
             <li key={entry.id} data-field={entry.field} data-private={mine || undefined} data-component="PrivateMessengers">
               {editing && mine ? (
-                <button type="button" className="messenger-circle" aria-label={`Edit ${fieldLabel(entry.field)} ${entry.value}`}
+                <button type="button" className="messenger-circle" aria-label={t("addContact.a11yEditField", { field: fieldLabel(entry.field), value: entry.value })}
                   onClick={() => { setError(""); setForm({ field: entry.field, value: entry.profilePlatform || entry.field === "signal" ? entry.href ?? entry.value : entry.value, replacing: entry.id }); }} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry)} />
                 </button>
@@ -105,56 +144,56 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
                   <PlatformIcon platform={icon(entry)} />
                 </a>
               ) : entry.field === "signal" ? (
-                <button type="button" className="messenger-circle" aria-label={`Copy Signal username ${entry.value}`}
+                <button type="button" className="messenger-circle" aria-label={t("addContact.a11yCopySignal", { value: entry.value })}
                   title={entry.value} onClick={() => void copySignalUsername(entry.value)} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry)} />
                 </button>
               ) : (
-                <span className="messenger-circle" role="img" aria-label={`${fieldLabel(entry.field)} ${entry.value}`} title={entry.note ?? entry.value} data-component="PrivateMessengers">
+                <span className="messenger-circle" role="img" aria-label={t("addContact.a11yFieldValue", { field: fieldLabel(entry.field), value: entry.value })} title={linkText(entry.note) ?? entry.value} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry)} />
                 </span>
               )}
               {editing && mine ? (
-                <button type="button" className="remove-badge" aria-label={`Remove ${fieldLabel(entry.field)} ${entry.value}`}
+                <button type="button" className="remove-badge" aria-label={t("addContact.a11yRemoveField", { field: fieldLabel(entry.field), value: entry.value })}
                   disabled={busy} onClick={() => void remove(entry)} data-component="PrivateMessengers">×</button>
               ) : null}
-              <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
+              <small data-component="PrivateMessengers">{messengerCaptionText(entry)}</small>
             </li>
           );
         })}
         <li data-component="PrivateMessengers">
-          <button type="button" className="messenger-circle add-circle" aria-label={`Add a way to reach ${name}`} aria-expanded={!!form && !form.replacing}
+          <button type="button" className="messenger-circle add-circle" aria-label={name ? t("addContact.a11yAddWay", { name }) : t("addContact.a11yAddWayThem")} aria-expanded={!!form && !form.replacing}
             onClick={() => { setError(""); setEditing(false); setForm(form && !form.replacing ? null : { field: "signal", value: "" }); }} data-component="PrivateMessengers">
             <span aria-hidden="true">+</span>
           </button>
-          <small data-component="PrivateMessengers">Add</small>
+          <small data-component="PrivateMessengers">{t("common.add")}</small>
         </li>
       </ul>
       {editable.length ? (
         <button type="button" className="edit-toggle" aria-pressed={editing} onClick={() => { setEditing(!editing); setForm(null); }} data-component="PrivateMessengers">
-          {editing ? "Done" : "Edit"}
+          {editing ? t("common.done") : t("common.edit")}
         </button>
       ) : null}
       {form ? (
         <form className="private-form" onSubmit={(event) => void submit(event)} data-component="PrivateMessengers">
           <label data-component="PrivateMessengers">
-            <span>Type</span>
+            <span>{t("addContact.fieldType")}</span>
             <select value={form.field} disabled={!!form.replacing}
               onChange={(event) => { setError(""); setForm({ ...form, field: event.target.value as MessengerField }); }}>
-              {MESSENGER_FIELDS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              {MESSENGER_FIELDS.map(({ id }) => <option key={id} value={id}>{fieldLabel(id)}</option>)}
             </select>
           </label>
           <label data-component="PrivateMessengers">
             <span>{fieldLabel(form.field)}</span>
             <input value={form.value} autoFocus autoComplete="off" inputMode={form.field === "phone" || form.field === "whatsapp" ? "tel" : form.field === "email" ? "email" : "text"}
-              placeholder={MESSENGER_FIELDS.find(({ id }) => id === form.field)!.placeholder}
+              placeholder={messengerPlaceholder(form.field)}
               aria-invalid={!!error || undefined} aria-describedby={error ? "private-messenger-error" : undefined}
               onChange={(event) => { setError(""); setForm({ ...form, value: event.target.value }); }} />
           </label>
           {error ? <p id="private-messenger-error" role="alert" className="private-error" data-component="PrivateMessengers">{error}</p> : null}
           <div className="private-form-actions" data-component="PrivateMessengers">
-            <button type="button" className="button" onClick={() => { setForm(null); setError(""); }}>Cancel</button>
-            <button type="submit" className="button primary" disabled={busy}>Save</button>
+            <button type="button" className="button" onClick={() => { setForm(null); setError(""); }}>{t("common.cancel")}</button>
+            <button type="submit" className="button primary" disabled={busy}>{t("common.save")}</button>
           </div>
         </form>
       ) : null}

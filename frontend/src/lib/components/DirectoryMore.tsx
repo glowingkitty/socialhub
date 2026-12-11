@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef } from "react";
 import "./DirectoryMore.css";
+import { t } from "#lib/i18n";
 
 interface Props { loading: boolean; failed: boolean; empty: boolean; onMore: () => void }
 
@@ -23,13 +24,13 @@ export default function DirectoryMore({ loading, failed, empty, onMore }: Props)
   if (failed)
     return (
       <div className="directory-more" role="status" data-component="DirectoryMore">
-        <p>{empty ? "Public profiles couldn’t load." : "More public profiles couldn’t load."}</p>
-        <button type="button" className="button" onClick={onMore}>Try again</button>
+        <p>{empty ? t("people.directoryFailed") : t("people.directoryMoreFailed")}</p>
+        <button type="button" className="button" onClick={onMore}>{t("common.retry")}</button>
       </div>
     );
   return (
     <div ref={sentinel} className="directory-more" aria-busy={loading} data-testid="directory-more" data-component="DirectoryMore">
-      <span className="sr-only" role="status">{loading ? "Loading more people…" : ""}</span>
+      <span className="sr-only" role="status">{loading ? t("people.directoryLoading") : ""}</span>
       <div className="directory-more-cards" aria-hidden="true">
         {[0, 1, 2].map((index) => <span key={index} className="directory-placeholder" />)}
       </div>

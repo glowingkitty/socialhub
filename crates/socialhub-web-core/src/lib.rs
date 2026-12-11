@@ -84,6 +84,8 @@ pub struct Session<T: Transport + Clone> {
     /// What this installation is for the device list (`web`, `iphone`, `ipad`, `mac`,
     /// `watch`): set on every client this session makes (docs/specs/account-security.md).
     device_platform: String,
+    /// The app's UI language (`language` op): sent by every client this session makes.
+    language: String,
 }
 
 /// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
@@ -174,6 +176,7 @@ impl<T: Transport + Clone> Session<T> {
             shared_links: BTreeMap::new(),
             refill_parts: BTreeMap::new(),
             device_platform: "web".into(),
+            language: String::new(),
         })
     }
     /// The platform guests register with (see `platform`).
@@ -190,6 +193,7 @@ impl<T: Transport + Clone> Session<T> {
         let mut client = Client::restore(record, None, Some(master), self.transport.clone())?;
         client.wall_clock = self.clock;
         client.device_platform = self.device_platform.clone();
+        client.language = self.language.clone();
         client.journal = Some(Box::new(self.journal.clone()));
         self.client = client;
         self.signed_in = true;
@@ -233,6 +237,7 @@ impl<T: Transport + Clone> Session<T> {
         let mut client = Client::new(&self.api_url, self.transport.clone())?;
         client.wall_clock = self.clock;
         client.device_platform = self.device_platform.clone();
+        client.language = self.language.clone();
         self.client = client;
         self.signed_in = false;
         self.pairing = None;
@@ -646,6 +651,14 @@ impl<T: Transport + Clone> Session<T> {
                 self.device_platform = platform.to_owned();
                 self.client.device_platform = platform.to_owned();
                 json!({})
+            }
+            // The UI language (docs/i18n.md): sent with every request, and stored on the account
+            // when signed in so emails and pushes use it. Sent on start and on every change.
+            "language" => {
+                let language = arg(args, "language")?.to_owned();
+                let result = self.client.set_language(&language)?;
+                self.language = language;
+                result
             }
             "security_devices" => self.authed(|c| c.security_devices())?,
             "security_device_sign_out" => {

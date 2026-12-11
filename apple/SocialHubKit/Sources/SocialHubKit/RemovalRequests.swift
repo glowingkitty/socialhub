@@ -11,11 +11,11 @@ import Foundation
 
 /// The priority report reasons' labels (web `report-reasons.ts`).
 public enum PriorityReasons {
-    public static let intimateImage = "Intimate image shared without consent"
-    public static let sextortion = "Threatening to share intimate images (sextortion)"
-    public static let fakeImage = "Fake or AI image of me"
-    public static let impersonation = "Impersonation"
-    public static let childSafety = "Child safety"
+    public static var intimateImage: String { L10n.Requests.removalReasonIntimate }
+    public static var sextortion: String { L10n.Requests.removalReasonSextortion }
+    public static var fakeImage: String { L10n.Requests.removalReasonFake }
+    public static var impersonation: String { L10n.Requests.removalReasonImpersonation }
+    public static var childSafety: String { L10n.Requests.removalReasonChild }
     /// The server's `reports::PRIORITY`.
     public static let all: Set<String> = ["intimate_image", "sextortion", "fake_image", "impersonation", "child_safety"]
 }
@@ -36,7 +36,7 @@ public enum RemovalReason: String, CaseIterable, Sendable {
         case .fakeImage: PriorityReasons.fakeImage
         case .impersonation: PriorityReasons.impersonation
         case .childSafety: PriorityReasons.childSafety
-        case .illegalContent: "Other illegal content"
+        case .illegalContent: L10n.Requests.removalReasonOther
         }
     }
 }
@@ -80,38 +80,38 @@ public struct RemovalReceipt: Equatable, Sendable {
 
 /// The form's words (web `RemovalRequestForm.tsx`).
 public enum RemovalRequestCopy {
-    public static let settingsLabel = "Request removal of content"
+    public static var settingsLabel: String { L10n.Requests.removalSettingsLabel }
     public static let path = "/removal-request"
-    public static let intro = "Ask us to remove something on SocialHub: an intimate image of you, a threat to share one, a fake or AI image of you, an account pretending to be you or someone else, something that endangers a child, or other illegal content. You don’t need an account."
-    public static let danger = "If someone is in immediate danger, call the police first."
-    public static let aboutLabel = "What is it about?"
-    public static let aboutHint = "A link to the post, profile or message, or where you saw it."
-    public static let reasonLegend = "Why should it be removed?"
-    public static let whyLabel = "Explain why"
-    public static let whyHint = "What it shows and why it is illegal or harms you. Don’t attach the image."
-    public static let emailLabel = "Your email"
-    public static let emailHint = "We use it only to confirm we received your request and to answer you."
-    public static let goodFaith = "I believe in good faith that the information in this request is accurate and complete."
-    public static let retention = "We keep your request for six months after our decision, then delete it."
-    public static let send = "Send request"
-    public static let sending = "Sending…"
-    public static let receivedTitle = "We received your request"
-    public static let receivedBody = "A person will review it and answer you by email."
-    public static let emailed = "We also sent this confirmation to your email address."
-    public static let another = "Send another request"
+    public static var intro: String { L10n.Requests.removalIntro }
+    public static var danger: String { L10n.Requests.removalDanger }
+    public static var aboutLabel: String { L10n.Requests.removalAbout }
+    public static var aboutHint: String { L10n.Requests.removalAboutHint }
+    public static var reasonLegend: String { L10n.Requests.removalReasonLegend }
+    public static var whyLabel: String { L10n.Requests.removalWhy }
+    public static var whyHint: String { L10n.Requests.removalWhyHint }
+    public static var emailLabel: String { L10n.Requests.removalEmail }
+    public static var emailHint: String { L10n.Requests.removalEmailHint }
+    public static var goodFaith: String { L10n.Requests.removalGoodFaith }
+    public static var retention: String { L10n.Requests.removalRetention }
+    public static var send: String { L10n.Requests.removalSend }
+    public static var sending: String { L10n.Requests.removalSending }
+    public static var receivedTitle: String { L10n.Requests.removalReceivedTitle }
+    public static var receivedBody: String { L10n.Requests.removalReceivedBody }
+    public static var emailed: String { L10n.Requests.removalEmailed }
+    public static var another: String { L10n.Requests.removalAnother }
     public static let aboutLimit = 2000
     public static let whyLimit = 4000
-    public static func reference(_ id: String) -> String { "Reference: \(id)" }
+    public static func reference(_ id: String) -> String { L10n.Requests.removalReference(id: id) }
     /// Settings: where the same form is public (web shows the page's own host).
     public static func publicNote(origin: String = ShareLinks.demoOrigin) -> String {
         let host = URL(string: origin)?.host ?? origin
-        return "Anyone can also use this form without an account at \(host)\(path)."
+        return L10n.Requests.removalPublicNote(address: host + path)
     }
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
-        if raw.contains("429") || raw.contains("rate") { return "You sent many requests recently. Try again later." }
-        if raw.contains("invalid_email") { return "Enter a valid email address." }
-        return "Couldn’t send the request. Try again."
+        if raw.contains("429") || raw.contains("rate") { return L10n.Requests.removalRateLimited }
+        if raw.contains("invalid_email") { return L10n.Requests.removalInvalidEmail }
+        return L10n.Requests.removalFailed
     }
 }
 
@@ -126,9 +126,9 @@ public enum SensitiveContentPolicy {
         systemEnabled && !own && !closeFriend
     }
     /// Settings → Privacy and security.
-    public static let settingsNote = "To blur nude images you receive, turn on Sensitive Content Warning in iPhone Settings > Privacy & Security."
+    public static var settingsNote: String { L10n.Requests.sensitiveNote }
     /// The same on a Mac (platform wording: System Settings).
-    public static let settingsNoteMac = "To blur nude images you receive, turn on Sensitive Content Warning in System Settings > Privacy & Security."
+    public static var settingsNoteMac: String { L10n.Requests.sensitiveNoteMac }
     /// The note for this platform.
     public static var note: String {
         #if os(macOS)
@@ -137,8 +137,8 @@ public enum SensitiveContentPolicy {
         settingsNote
         #endif
     }
-    public static let blurred = "This image may contain nudity."
-    public static let showAnyway = "Show anyway"
+    public static var blurred: String { L10n.Requests.sensitiveBlurred }
+    public static var showAnyway: String { L10n.Requests.sensitiveShowAnyway }
 }
 
 extension LiveSession {

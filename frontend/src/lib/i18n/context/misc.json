@@ -1,0 +1,6 @@
+{
+  "fileLine": "Chat bubble text for an attached file",
+  "someoneId": "Fallback name; id is a short code like 3fa2",
+  "inGroup": "Notification sender: person in a group chat",
+  "justNow": "Time of a post that was just published"
+}

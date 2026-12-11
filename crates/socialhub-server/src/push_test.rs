@@ -26,8 +26,8 @@ pub fn router() -> Router<AppState> {
 /// At most 5 tests a minute and 30 a day per account.
 const TEST_WINDOW: Window = Window::new(Some(5), None, Some(30));
 
-/// The text of the test push (the same on Apple and web).
-pub const TEXT: &str = "Test notification: pushes reach this device.";
+/// The test push's message key (the same text on Apple and web), in the account's language.
+pub const TEXT: &str = "server.pushTest";
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -54,7 +54,8 @@ async fn test(
     .await?;
     let mine = d.apns_token.map(|t| t.to_ascii_lowercase());
     let mut devices = vec![];
-    let outcomes = apns::alert_pushes(&s, &a.id, TEXT, "test", &Value::Null)
+    let text = crate::i18n::t(crate::i18n::of(&a), TEXT, &[]);
+    let outcomes = apns::alert_pushes(&s, &a.id, &text, "test", &Value::Null)
         .await
         .unwrap_or_else(|e| {
             eprintln!("push: test apns failed: {e:#}");
@@ -144,7 +145,8 @@ async fn test(
 /// `server push-test <account>`: the same test push to the account's Apple devices, for an
 /// operator check (no browsers: those need nothing from the APNs setup). Logs like every send.
 pub async fn operator(s: &AppState, account: &str) -> Result<Value> {
-    let outcomes = apns::alert_pushes(s, account, TEXT, "test", &Value::Null)
+    let text = crate::i18n::t(crate::i18n::account_language(s, account).await, TEXT, &[]);
+    let outcomes = apns::alert_pushes(s, account, &text, "test", &Value::Null)
         .await
         .map_err(|e| crate::error::ApiError::new(500, format!("{e:#}")))?;
     let devices: Vec<Value> = outcomes

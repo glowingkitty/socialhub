@@ -62,8 +62,8 @@ struct ChatMediaComposer: View {
     private var item: Draft? { items.indices.contains(index) ? items[index] : nil }
     private var retention: String {
         switch expiry?.kind {
-        case .once: "View once"
-        case .timed: "Keep for \(Self.times.first { $0.0 == expiry?.seconds }?.1 ?? "") after opening"
+        case .once: L10n.Chats.viewOnce
+        case .timed: L10n.Chats.keepAfterOpening(duration: Self.times.first { $0.0 == expiry?.seconds }?.1 ?? "")
         case nil: MediaSyncLogic.Copy.keptDefault
         }
     }
@@ -75,7 +75,7 @@ struct ChatMediaComposer: View {
                 SketchEditorView(onCancel: { sketch = false }) { image, vectors in
                     sketch = false
                     index = items.count
-                    let next = Draft(source: .drawnPhoto(image, vectors, filename: "Sketch.png"))
+                    let next = Draft(source: .drawnPhoto(image, vectors, filename: "Sketch.png")) // i18n-ignore: generated attachment filename
                     items.append(next)
                     load(next.id)
                 }
@@ -97,26 +97,26 @@ struct ChatMediaComposer: View {
                             items[position].edit = change
                             items[position].drawing = vectors
                             apply(decoded, at: position)
-                        } catch { failure = "Couldn’t apply the photo edits." }
+                        } catch { failure = L10n.Chats.photoEditsError }
                     }
                 }
             } else {
                 VStack(spacing: 8) {
                     HStack {
-                        icon("xmark", "Close media composer", close)
-                        Text("Send to \(chatName)").font(.lexend(17, .bold)).lineLimit(1)
+                        icon("xmark", L10n.Chats.a11yCloseMediaComposer, close)
+                        Text(L10n.Chats.sendAttachmentsTo(name: chatName)).font(.lexend(17, .bold)).lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     stage
                     controls
                     strip
                     HStack {
-                        TextField("Add a caption", text: $caption, axis: .vertical)
+                        TextField(L10n.Chats.captionPlaceholder, text: $caption, axis: .vertical)
                             .font(.lexend(16)).padding(8).background(Color.white.opacity(0.1))
                             .clipShape(RoundedRectangle(cornerRadius: 9))
-                            .accessibilityLabel("Caption")
+                            .accessibilityLabel(L10n.Chats.a11yCaption)
                             .accessibilityIdentifier("chat-media-caption")
-                        button(busy ? "Preparing…" : "Send") {
+                        button(busy ? L10n.Chats.preparing : L10n.Common.send) {
                             Task { @MainActor in await submit() }
                         }.disabled(busy || !loading.isEmpty || items.contains { $0.error != nil })
                     }
@@ -154,17 +154,17 @@ struct ChatMediaComposer: View {
                     if let ready = item.ready, item.source.isVideo {
                         VideoPlayer(player: AVPlayer(url: model.chatMediaDrafts.url(ready.prepared, .full)))
                             .id(item.id)
-                            .accessibilityLabel("Video preview")
+                            .accessibilityLabel(L10n.Chats.a11yVideoPreview)
                     } else if let size = item.dimensions, let preview = item.preview {
                         let image = Image(decorative: preview, scale: 1)
                         let scale = min(proxy.size.width / size.width, proxy.size.height / size.height)
                         let width = max(1, size.width * scale), height = max(1, size.height * scale)
-                        image.resizable().accessibilityLabel("Photo preview")
+                        image.resizable().accessibilityLabel(L10n.Chats.photoPreview)
                             .frame(width: width, height: height)
                     } else if let error = item.error {
                         Text(error).font(.lexend(14))
                     } else {
-                        ProgressView().tint(.white).accessibilityLabel("Preparing media")
+                        ProgressView().tint(.white).accessibilityLabel(L10n.Chats.a11yPreparingMedia)
                     }
                 }
             }
@@ -180,26 +180,26 @@ struct ChatMediaComposer: View {
     @ViewBuilder private var controls: some View {
         HStack(spacing: 8) {
             if item?.photo != nil {
-                icon("crop", "Crop and rotate") { editing = .crop; timer = false }
+                icon("crop", L10n.Chats.a11yCropRotate) { editing = .crop; timer = false }
                 icon("pencil", "Draw") { editing = .draw; timer = false }
             }
-            if items.count < limit { icon("pencil", "Add a sketch") { sketch = true } }
-            if canExpire { icon("timer", "Media timer") { timer.toggle() } }
+            if items.count < limit { icon("pencil", L10n.Chats.a11yAddSketch) { sketch = true } }
+            if canExpire { icon("timer", L10n.Chats.a11yMediaTimer) { timer.toggle() } }
             Text(retention).font(.lexend(13)).accessibilityIdentifier("chat-media-retention")
             Spacer(minLength: 0)
         }
         if timer {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))], alignment: .leading, spacing: 6) {
                 button(MediaSyncLogic.Copy.keptDefault) { expiry = nil; timer = false }
-                button("View once") { expiry = .once; timer = false }
+                button(L10n.Chats.viewOnce) { expiry = .once; timer = false }
                 ForEach(Self.times.indices, id: \.self) { position in
                     let (seconds, label) = Self.times[position]
-                    button("Keep for \(label) after opening") { expiry = .timed(seconds); timer = false }
+                    button(L10n.Chats.keepAfterOpening(duration: label)) { expiry = .timed(seconds); timer = false }
                 }
             }
         }
         if expiry?.kind == .once {
-            Text("People can still take screenshots or screen recordings.").font(.lexend(12))
+            Text(L10n.Chats.deviceScreenshots).font(.lexend(12))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -217,7 +217,7 @@ struct ChatMediaComposer: View {
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(position == index ? 1 : 0.2)))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Preview attachment \(position + 1)")
+                    .accessibilityLabel(L10n.Chats.a11yPreviewAttachment(number: L10nFormat.number(position + 1)))
                     .overlay(alignment: .topTrailing) {
                         Button {
                             if let ready = entry.ready { model.discardChatItem(ready) }
@@ -226,10 +226,10 @@ struct ChatMediaComposer: View {
                         } label: {
                             Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
                                 .frame(width: 20, height: 20).background(Circle().fill(.black.opacity(0.75)))
-                        }.buttonStyle(.pressable).disabled(busy).accessibilityLabel("Remove attachment \(position + 1)")
+                        }.buttonStyle(.pressable).disabled(busy).accessibilityLabel(L10n.Chats.a11yRemoveAttachmentNumber(number: L10nFormat.number(position + 1)))
                     }
                 }
-                icon("plus", "Add more media") { addMore = true }.disabled(items.count >= limit)
+                icon("plus", L10n.Chats.a11yAddMoreMedia) { addMore = true }.disabled(items.count >= limit)
             }
         }
         .scrollIndicators(.hidden)
@@ -290,7 +290,7 @@ struct ChatMediaComposer: View {
                     }
                 }
             } catch {
-                let message = (error as? PostMediaError).flatMap(\.errorDescription) ?? "This media couldn’t be prepared."
+                let message = (error as? PostMediaError).flatMap(\.errorDescription) ?? L10n.Chats.mediaPrepareFailedDevice
                 if let position = items.firstIndex(where: { $0.id == id }) { items[position].error = message }
             }
         }
@@ -319,7 +319,7 @@ struct ChatMediaComposer: View {
             send(caption.trimmingCharacters(in: .whitespacesAndNewlines), sources, prepared, canExpire ? expiry : nil)
         } catch {
             for item in new { model.discardChatItem(item) }
-            failure = "These photos or videos couldn’t be prepared."
+            failure = L10n.Chats.mediaPrepareError
         }
         busy = false
     }

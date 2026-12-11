@@ -24,6 +24,7 @@ import { clearOwnPostTarget, type ownPostTarget } from "#lib/own-post-route";
 import { backend } from "#lib/backend";
 import type { ModerationStanding } from "#lib/backend/types";
 import { nextStepText } from "#lib/moderation-copy";
+import { t } from "#lib/i18n";
 
 interface Props {
   posts: Post[];
@@ -93,11 +94,11 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
             if (target) clearOwnPostTarget();
           }} /></div>
           <button type="button" className="add-fab sc-appshell profile-post-compose-fab"
-            aria-label="Create post" onClick={() => { view.map = false; focusPostComposer(composer.current); }}>+</button>
+            aria-label={t("posts.a11yCreatePost")} onClick={() => { view.map = false; focusPostComposer(composer.current); }}>+</button>
         </>
       ) : null}
       {posts.length > 0 && <>
-      <div className="profile-view-controls" role="group" aria-label="Profile post views">
+      <div className="profile-view-controls" role="group" aria-label={t("posts.a11yProfileViews")}>
         <ViewControls
           filterId={id}
           search={query}
@@ -118,12 +119,12 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         onReset={() => { view.audience = "all"; setHideAiMedia(false); }}
       >
         <label>
-          Post visibility
+          {t("posts.visibilityLabel")}
           <select value={audience} onChange={(event) => { view.audience = event.target.value as PostAudienceFilter; }}>
-            <option value="all">All visible posts</option>
-            <option value="public">Public posts</option>
-            <option value="met">Posts shared with people met</option>
-            <option value="close">Posts shared with close friends</option>
+            <option value="all">{t("posts.visibilityAll")}</option>
+            <option value="public">{t("posts.visibilityPublic")}</option>
+            <option value="met">{t("posts.visibilityMet")}</option>
+            <option value="close">{t("posts.visibilityClose")}</option>
           </select>
         </label>
         <AiMediaToggle />
@@ -133,12 +134,12 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         query={query}
         profile
         scope={`profile:${personId}`}
-        top={<>{hiddenPost ? <section className="hidden-post-pin" aria-label="Your hidden post" data-hidden-post={hiddenPost.id}>
+        top={<>{hiddenPost ? <section className="hidden-post-pin" aria-label={t("posts.a11yHiddenPost")} data-hidden-post={hiddenPost.id}>
           {nextStepText(standing) ? <p className="hidden-post-next" data-next-step>{nextStepText(standing)}</p> : null}
           <PostCard post={hiddenPost} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />
         </section> : visit ? <SharedVisitPost where="profile" /> : null}
-          {pinnedPosts.length > 0 && <section className="profile-pinned-posts" aria-label="Pinned posts">
-            <h2>Pinned posts</h2>
+          {pinnedPosts.length > 0 && <section className="profile-pinned-posts" aria-label={t("posts.pinnedPosts")}>
+            <h2>{t("posts.pinnedPosts")}</h2>
             {pinnedPosts.map((post) => <div data-post-id={post.id} key={post.id}>
               <PostCard post={post} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />
             </div>)}
@@ -154,11 +155,11 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         // The name and avatar always open the author's profile (owner, 30 Nov 2026), here too.
         onAuthor={(id) => void openAuthorPosts(id)}
         onPins={(ids) => setCluster(ids)}
-        empty={!posts.length ? <p className="empty">No posts to show yet.</p>
+        empty={!posts.length ? <p className="empty">{t("posts.noPostsYet")}</p>
           : pinnedPosts.length ? <></> : undefined}
       />
       {cluster.length ? (
-        <PostSheet label={cluster.length === 1 ? "Post" : "Posts at this location"} closeLabel={cluster.length === 1 ? "Close post" : "Close posts"}
+        <PostSheet label={t(cluster.length === 1 ? "posts.sheetPost" : "posts.sheetPostsHere")} closeLabel={t(cluster.length === 1 ? "posts.closePost" : "posts.closePosts")}
           onClose={() => setCluster([])}>
           {filtered.filter((post) => cluster.includes(post.id)).map((post) => (
             <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={(id) => { setCluster([]); void openAuthorPosts(id); }} />

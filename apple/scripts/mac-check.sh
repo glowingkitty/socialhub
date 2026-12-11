@@ -9,7 +9,8 @@
 #   apple/scripts/mac-check.sh --skip-rust     # reuse the Rust XCFrameworks already in apple/build/
 #   apple/scripts/mac-check.sh --only-testing SocialHubUITests/ChatsUITests   # repeatable; iOS ids
 #                                               # (SocialHubUITests/…) filter the iPhone + iPad run,
-#                                               # SocialHubMacUITests/… the macOS run; no walkthrough
+#                                               # SocialHubMacUITests/… the macOS run; no web
+#                                               # reference and no walkthrough
 #
 # Needs: Xcode 26 (/Applications/Xcode.app or DEVELOPER_DIR), xcodegen (installed pinned if missing), rustup + cargo, Node 24 + corepack (pnpm
 # from frontend/), an iPhone 17 and an iPad (Air 11-inch preferred) simulator runtime.
@@ -46,6 +47,9 @@ while [[ $# -gt 0 ]]; do
     *) die "unknown option $1" ;;
   esac
 done
+# A filtered run (--only-testing) checks a few UI tests: it skips the full web reference (step 3,
+# which alone can outlast the 90-minute cap of a per-chat simulator check) and the walkthrough.
+filtered=$(( ${#ios_only[@]} + ${#mac_only[@]} ))
 mac_check_xcode || die "Xcode is not ready (see above)"
 mac_ensure_xcodegen || die "xcodegen $SOCIALHUB_XCODEGEN_VERSION is not available"
 { command -v cargo && command -v rustup; } >/dev/null || die "install rustup (https://rustup.rs)"
@@ -76,7 +80,9 @@ step "2. fixtures match the web"
 pn install --frozen-lockfile >/dev/null
 (cd frontend && node scripts/export-apple-fixtures.mjs --check)
 
-if (( ! quick )); then
+if (( filtered && ! quick )); then
+  step "3. web reference"; echo "skipped: --only-testing run"
+elif (( ! quick )); then
   step "3. web reference"
   pn exec playwright install chromium >/dev/null
   # A dev server left over from an earlier run would answer on the port with old code.
@@ -134,7 +140,6 @@ if (( ! quick )); then
       | tee "$out/$name.log" | grep -E "Test Case .*(passed|failed)|error:|TEST (EXECUTE )?(SUCCEEDED|FAILED)" | tail -150
     grep -Eq "TEST (EXECUTE )?SUCCEEDED" "$out/$name.log"
   }
-  filtered=$(( ${#ios_only[@]} + ${#mac_only[@]} ))
   step "5. UI tests (iPhone + iPad)"
   if (( filtered && ! ${#ios_only[@]} )); then echo "skipped: only macOS tests selected"
   elif (( filtered )); then

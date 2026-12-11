@@ -1,5 +1,6 @@
 import type { MentionCandidate } from "#lib/chat-mentions";
 import MentionIcon from "./MentionIcon";
+import { t } from "#lib/i18n";
 import "./MentionPicker.css";
 
 interface Props {
@@ -20,16 +21,16 @@ interface Props {
  */
 export default function MentionPicker({ id, query, spaces, events, projects = [], active, onPick, onHover }: Props) {
   const sections = [
-    { title: "Communities", kind: "space" as const, items: spaces, offset: 0 },
-    { title: "Events", kind: "event" as const, items: events, offset: spaces.length },
-    { title: "Projects", kind: "project" as const, items: projects, offset: spaces.length + events.length },
+    { title: t("common.spaces"), kind: "space" as const, items: spaces, offset: 0 },
+    { title: t("common.events"), kind: "event" as const, items: events, offset: spaces.length },
+    { title: t("events.projects"), kind: "project" as const, items: projects, offset: spaces.length + events.length },
   ];
   const empty = sections.every((section) => !section.items.length);
   return (
-    <div className="mention-picker" id={id} role="listbox" aria-label="Mention a community, event or project" data-component="MentionPicker">
+    <div className="mention-picker" id={id} role="listbox" aria-label={t("chats.a11yMentionPicker")} data-component="MentionPicker">
       {empty ? (
         <p className="mention-empty" role="status" data-component="MentionPicker">
-          {query.trim() ? `No communities, events or projects match “${query.trim()}”` : "No communities, events or projects yet"}
+          {query.trim() ? t("chats.mentionNoMatch", { query: query.trim() }) : t("chats.mentionNone")}
         </p>
       ) : sections.map((section) => section.items.length ? (
         <div className="mention-section" role="group" aria-label={section.title} key={section.kind} data-component="MentionPicker">

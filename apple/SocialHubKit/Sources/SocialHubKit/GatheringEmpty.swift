@@ -11,13 +11,13 @@ public enum GatheringEmpty {
     public static func text(_ kind: GatheringKind, search: String, filter: Filter, interests: [String],
                             nothingText: String? = nil) -> String {
         switch filter {
-        case .going: return "You haven’t joined any matching events yet."
-        case .saved: return "You haven’t saved any matching spaces yet."
+        case .going: return L10n.Events.emptyGoing
+        case .saved: return L10n.Spaces.emptySaved
         default: break
         }
         let narrowed = !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !interests.isEmpty || filter == .interested
-        if narrowed { return kind == .event ? "No events match your search." : "No spaces match your search." }
-        return nothingText ?? (kind == .event ? "There are no events yet." : "There are no spaces yet.")
+        if narrowed { return kind == .event ? L10n.Events.emptyNoMatch : L10n.Spaces.emptyNoMatch }
+        return nothingText ?? (kind == .event ? L10n.Events.emptyNone : L10n.Spaces.emptyNone)
     }
 }
 
@@ -36,12 +36,12 @@ public enum ListingAttribution {
         else if let licence = source.licence { all = [ListingContribution(name: source.name, url: source.url, licence: licence)] }
         else { all = [] }
         var parts: [String] = []
-        for entry in all where entry.licence != "operator-published facts" {
+        for entry in all where entry.licence != "operator-published facts" { // i18n-ignore: data value
             let licence = licenceNames[entry.licence] ?? entry.licence
             let text = entry.name.range(of: "openstreetmap", options: .caseInsensitive) != nil
-                ? "© OpenStreetMap contributors (\(licence))" : "\(entry.name) (\(licence))"
+                ? "© OpenStreetMap contributors (\(licence))" : "\(entry.name) (\(licence))" // i18n-ignore: licence attribution stays as required
             if !parts.contains(text) { parts.append(text) }
         }
-        return parts.isEmpty ? "" : "Data: " + parts.joined(separator: ", ")
+        return parts.isEmpty ? "" : L10n.Places.listingData(sources: parts.joined(separator: ", "))
     }
 }

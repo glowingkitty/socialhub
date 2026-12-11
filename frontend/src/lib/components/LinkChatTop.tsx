@@ -13,6 +13,7 @@
 import { useState } from "react";
 import Modal from "#lib/Modal";
 import { friendlyError } from "#lib/backend/errors";
+import { t, tRich, useLanguage } from "#lib/i18n";
 import "./LinkChatTop.css";
 
 interface OwnerProps {
@@ -25,6 +26,7 @@ interface OwnerProps {
 }
 
 function OwnerTop({ name, asked, onMet }: OwnerProps) {
+  useLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [metOpen, setMetOpen] = useState(false);
@@ -37,7 +39,7 @@ function OwnerTop({ name, asked, onMet }: OwnerProps) {
       await onMet();
       setMetOpen(false);
     } catch (failure) {
-      setError(friendlyError(failure, "Couldn’t send it. Try again."));
+      setError(friendlyError(failure, t("chats.requestsSendError")));
     } finally {
       setBusy(false);
     }
@@ -45,26 +47,23 @@ function OwnerTop({ name, asked, onMet }: OwnerProps) {
   return (
     <div className="lct" data-component="LinkChatTop">
       <p className="lct-text" data-component="LinkChatTop">
-        <strong>{name}</strong> wrote via your profile link. You haven’t met in person.
+        {tRich("chats.linkWrote", { name, b: (chunks) => <strong>{chunks}</strong> })}
       </p>
       <div className="lct-actions" data-component="LinkChatTop">
         <button type="button" className="button outline" disabled={asked} onClick={() => setMetOpen(true)} data-component="LinkChatTop">
-          {asked ? `Waiting for ${first} to confirm` : "We’ve met in person"}
+          {asked ? t("chats.waitingConfirm", { name: first }) : t("chats.weveMet")}
         </button>
       </div>
       {error && !metOpen ? <p className="lct-error" role="alert" data-component="LinkChatTop">{error}</p> : null}
       {metOpen ? (
         <Modal className="modal lct-met" aria-labelledby="lct-met-title" onClose={() => setMetOpen(false)} data-component="LinkChatTop">
-          <h2 id="lct-met-title">Met {first} in person?</h2>
-          <p>
-            Only if you really have. {first} gets a request to confirm. Once they do, you’re connected and
-            see each other’s private profiles.
-          </p>
+          <h2 id="lct-met-title">{t("chats.metTitle", { name: first })}</h2>
+          <p>{t("chats.metBody", { name: first })}</p>
           {error ? <p className="lct-error" role="alert">{error}</p> : null}
           <button type="button" className="button primary" disabled={busy} onClick={() => void send()}>
-            {busy ? "Sending…" : "Yes, we’ve met"}
+            {busy ? t("chats.sending") : t("chats.yesMet")}
           </button>
-          <button type="button" className="button outline" onClick={() => setMetOpen(false)}>Not now</button>
+          <button type="button" className="button outline" onClick={() => setMetOpen(false)}>{t("chats.notNow")}</button>
         </Modal>
       ) : null}
     </div>
@@ -76,17 +75,14 @@ interface GuestProps {
 }
 
 function GuestCard({ onSignup }: GuestProps) {
+  useLanguage();
   return (
     <aside className="lct lct-guest" aria-labelledby="lct-guest-title" data-component="LinkChatTop">
-      <h2 id="lct-guest-title" className="lct-title" data-component="LinkChatTop">This is SocialHub</h2>
-      <p className="lct-text" data-component="LinkChatTop">
-        A private social network for the people you’ve met in person. Your chats are end-to-end encrypted.
-      </p>
-      <p className="lct-text" data-component="LinkChatTop">
-        Sign up to keep your chats on all your devices, post, and use everything else. This chat comes with you.
-      </p>
+      <h2 id="lct-guest-title" className="lct-title" data-component="LinkChatTop">{t("chats.guestTitle")}</h2>
+      <p className="lct-text" data-component="LinkChatTop">{t("chats.guestBody1")}</p>
+      <p className="lct-text" data-component="LinkChatTop">{t("chats.guestBody2")}</p>
       <div className="lct-actions" data-component="LinkChatTop">
-        <button type="button" className="button primary" onClick={onSignup} data-component="LinkChatTop">Sign up</button>
+        <button type="button" className="button primary" onClick={onSignup} data-component="LinkChatTop">{t("chats.signUp")}</button>
       </div>
     </aside>
   );

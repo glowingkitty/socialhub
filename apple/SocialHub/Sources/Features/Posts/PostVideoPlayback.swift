@@ -59,7 +59,7 @@ final class PostVideoPlayback {
         }
         guard !preparingSubtitles, let asset = player.currentItem?.asset else { return }
         guard let speech = SpeechModelStore.shared.speech else {
-            subtitleStatus = "Download the transcription model in Settings → Storage."
+            subtitleStatus = L10n.Posts.downloadSpeechModel
             return
         }
 
@@ -72,7 +72,7 @@ final class PostVideoPlayback {
             defer { try? FileManager.default.removeItem(at: file) }
             do {
                 guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
-                    if self?.loadID == id { self?.subtitleStatus = "No speech found." }
+                    if self?.loadID == id { self?.subtitleStatus = L10n.Posts.noSpeech }
                     return
                 }
                 try await exporter.export(to: file, as: .m4a)
@@ -81,9 +81,9 @@ final class PostVideoPlayback {
                 guard self?.loadID == id, !Task.isCancelled else { return }
                 self?.subtitleWords = result.words
                 self?.subtitlesShown = !result.words.isEmpty
-                if result.words.isEmpty { self?.subtitleStatus = "No speech found." }
+                if result.words.isEmpty { self?.subtitleStatus = L10n.Posts.noSpeech }
             } catch {
-                if self?.loadID == id, !Task.isCancelled { self?.subtitleStatus = "Couldn't transcribe audio." }
+                if self?.loadID == id, !Task.isCancelled { self?.subtitleStatus = L10n.Posts.transcriptionFailed }
             }
         }
     }

@@ -19,9 +19,11 @@ public enum LegalVersions {
 /// The consent checkbox (web `LocalProfileForm`, `GroupJoinPanel`, `ProfileLinkPanel`). Ticking
 /// it confirms the minimum age of 16 (owner decision 7 Dec 2026); no birth date is asked or kept.
 public enum ConsentCopy {
-    public static let label = "I’m 16 or older and accept the Terms of Use and the Privacy Policy"
+    public static var label: String { L10n.plain(L10n.Profile.consentLabel) }
+    /// The same sentence with `<terms>` and `<privacy>` tags around the link text.
+    public static var rich: String { L10n.Profile.consentLabel }
     /// Apple Watch: no checkbox; continuing is the acceptance.
-    public static let watch = "By continuing you confirm you’re 16 or older and accept the Terms of Use and the Privacy Policy."
+    public static var watch: String { L10n.Profile.consentWatch }
 }
 
 public struct LocalConsent: Codable, Equatable, Sendable {
@@ -40,11 +42,11 @@ public enum ProfileReason: String, Sendable, CaseIterable {
 
     public var note: String {
         switch self {
-        case .profile: "Tell people you meet who you are."
-        case .share: "Add your name before you share your QR code."
-        case .connect: "Add your name before you connect with someone."
-        case .chat: "Add your name before you start chatting."
-        case .contact: "Add your name before you save contacts."
+        case .profile: L10n.Profile.localReasonProfile
+        case .share: L10n.Profile.localReasonShare
+        case .connect: L10n.Profile.localReasonConnect
+        case .chat: L10n.Profile.localReasonChat
+        case .contact: L10n.Profile.localReasonContact
         }
     }
 }
@@ -52,10 +54,10 @@ public enum ProfileReason: String, Sendable, CaseIterable {
 public enum LocalUsername {
     /// The account username rules (checked at signup).
     public static func problem(_ value: String) -> String {
-        if value.count < 3 { return "Use at least 3 characters." }
-        if value.count > 40 { return "Use at most 40 characters." }
-        guard let first = value.unicodeScalars.first, ("a"..."z").contains(first) else { return "Start with a letter." }
-        if !value.unicodeScalars.allSatisfy(allowed) { return "Use lowercase letters, numbers and _ only." }
+        if value.count < 3 { return L10n.Profile.usernameTooShort }
+        if value.count > 40 { return L10n.Profile.usernameTooLong }
+        guard let first = value.unicodeScalars.first, ("a"..."z").contains(first) else { return L10n.Profile.usernameStartLetter }
+        if !value.unicodeScalars.allSatisfy(allowed) { return L10n.Profile.usernameCharacters }
         return ""
     }
 

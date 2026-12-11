@@ -8,6 +8,7 @@
  * browser-local events. Server: crates/socialhub-server/src/gatherings.rs `similar_ids`.
  * Apple: SocialHubKit SimilarEvents.
  */
+import type { PlainKey } from "./gatherings";
 import type { EventItem } from "./types";
 
 /** Suggestions start at this many typed characters. */
@@ -21,9 +22,10 @@ export const SIMILAR_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** A suggestion with a map point lies within this distance of the chosen one. */
 export const SIMILAR_RADIUS_M = 10_000;
 
-export const SIMILAR_HEADING = "Is it one of these?";
-export const SIMILAR_HINT = "Join an event that already exists instead of creating it twice.";
-export const SIMILAR_DISMISS = "None of these, create mine";
+/** Wording (keys; `t()` them when rendering). */
+export const SIMILAR_HEADING: PlainKey = "events.similarHeading";
+export const SIMILAR_HINT: PlainKey = "events.similarHint";
+export const SIMILAR_DISMISS: PlainKey = "events.similarDismiss";
 
 /** What the composer knows so far. `startsAt` and `point` only once the person set them. */
 export interface SimilarQuery {

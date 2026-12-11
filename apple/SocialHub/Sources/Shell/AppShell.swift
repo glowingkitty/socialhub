@@ -261,7 +261,7 @@ struct AppShell: View {
                         .zIndex(3)
                 }
                 if model.showsOwnPostComposer && !fullScreen {
-                    FloatingAddButton(label: "Write a post", identifier: "profile-post-add") {
+                    FloatingAddButton(label: L10n.Shell.writePost, identifier: "profile-post-add") {
                         model.requestAdd(in: .profile)
                     }
                     .padding(.trailing, wide ? 24 : 12)
@@ -464,7 +464,7 @@ struct AppShell: View {
             .overlayPreferenceValue(PostMenuAnchorKey.self) { anchor in PostMenuLayer(anchor: anchor) }
             .background(alignment: .topLeading) {
                 if let scope = model.searchScope, model.overlay == .none, !model.sectionModalOpen, model.chromeHolds.isEmpty {
-                    Button("Search") {
+                    Button(L10n.Common.search) {
                         revealControls()
                         activeSearch = scope
                     }
@@ -527,7 +527,7 @@ struct AppShell: View {
             .onChange(of: model.topRoute) { _, _ in model.postMenu = nil; model.commentMenu = nil }
             .onChange(of: model.section) { _, _ in model.postMenu = nil; model.commentMenu = nil }
             .onChange(of: model.guest.signupOpen) { _, open in
-                if !open { model.guest.signupTab = "Sign up" }
+                if !open { model.guest.signupTab = "Sign up" } // i18n-ignore: tab id
             }
             // Private settings synced from the account's other devices (hide posts with AI media).
             .task(id: model.guest.live?.isSignedIn) { await model.syncAiFilter() }

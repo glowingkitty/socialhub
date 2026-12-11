@@ -1,8 +1,11 @@
+import { t } from "#lib/i18n";
+
 export interface InkPoint { x: number; y: number }
 export interface InkStroke { color: string; width: number; points: InkPoint[] }
+/** Ink colours: message key of the name (translated at render) and value. */
 export const INK_COLORS = [
-  ["Black", "#151515"], ["White", "#ffffff"], ["Red", "#e32f49"],
-  ["Yellow", "#e7a917"], ["Green", "#198a57"], ["Blue", "#2675e6"],
+  ["drawing.colorBlack", "#151515"], ["drawing.colorWhite", "#ffffff"], ["drawing.colorRed", "#e32f49"],
+  ["drawing.colorYellow", "#e7a917"], ["drawing.colorGreen", "#198a57"], ["drawing.colorBlue", "#2675e6"],
 ] as const;
 export const INK_WIDTH = 0.012;
 
@@ -113,11 +116,11 @@ export function withDrawing<T extends Blob>(image: T, strokes: InkStroke[]): T {
 export async function exportSketch(strokes: InkStroke[]): Promise<File> {
   const canvas = Object.assign(document.createElement("canvas"), { width: 1440, height: 1080 });
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Drawing isn’t available here.");
+  if (!context) throw new Error(t("drawing.unavailable"));
   context.fillStyle = "#fff";
   context.fillRect(0, 0, canvas.width, canvas.height);
   paintInk(context, strokes, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("Couldn’t save the sketch.");
+  if (!blob) throw new Error(t("drawing.saveFailed"));
   return withDrawing(new File([blob], "Sketch.png", { type: blob.type }), strokes);
 }

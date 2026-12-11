@@ -1,3 +1,4 @@
+// i18n-ignore-file: demo fixture content (people, posts, places) stands for what people write
 import { postCreatedAt } from "./post-time";
 import type { Person, Post, EventItem, SpaceItem, Conversation, SharePreset, Project, HomeAddress } from './types';
 import { demoPhoto, demoVideo } from './media';

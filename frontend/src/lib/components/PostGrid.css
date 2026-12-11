@@ -15,7 +15,7 @@
 }
 .post-grid-play {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 8px;
   top: 8px;
   display: grid;
   place-items: center;
@@ -36,7 +36,7 @@
 }
 .post-attachment-badge {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 8px;
   bottom: 8px;
   padding: 3px 7px;
   border-radius: 99px;
@@ -47,7 +47,7 @@
 
 .post-grid-latest {
   position: absolute;
-  left: 6px;
+  inset-inline-start: 6px;
   top: 6px;
   max-width: calc(100% - 12px);
   padding: 3px 7px;

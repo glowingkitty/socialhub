@@ -82,7 +82,7 @@ final class ChatReminders {
         var chats = model.state.conversations
         if ReplyReminders.stamp(&chats, now: now) { model.state.conversations = chats }
         let manual = ChatActions.dueReminders(model.state.conversations, now: now)
-            .filter { !fired.contains("\($0.id)@\($0.reminder ?? "")") }
+            .filter { !fired.contains("\($0.id)@\($0.reminder ?? "")") } // i18n-ignore
         let replies = ReplyReminders.due(model.state.conversations, now: now, delayMinutes: model.replyDelay)
         if !manual.isEmpty || !replies.isEmpty {
             firing = true
@@ -100,7 +100,7 @@ final class ChatReminders {
 
     private func fireManual(_ chat: Conversation, quiet: Bool) {
         guard let model else { return }
-        fired.insert("\(chat.id)@\(chat.reminder ?? "")")
+        fired.insert("\(chat.id)@\(chat.reminder ?? "")") // i18n-ignore
         model.state.setChatReminder(chat.id, at: nil)
         // Done on every device; reply reminders stay paused until you reply.
         if let live = model.guest.live, live.isSignedIn {
@@ -122,7 +122,7 @@ final class ChatReminders {
     }
 
     private func openAction(_ id: String) -> ToastAction {
-        ToastAction(title: "Open") { [weak model] in
+        ToastAction(title: L10n.Notifications.open) { [weak model] in
             guard let model else { return }
             if model.section != .chats { model.select(.chats) }
             model.openChat(id)

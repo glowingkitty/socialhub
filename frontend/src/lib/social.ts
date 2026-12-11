@@ -8,6 +8,7 @@ import { observable } from "./store";
 import { pushBanner } from "./notifications";
 import { sectionHref } from "./navigation";
 import { panels } from "./panels";
+import { t } from "./i18n";
 
 export interface PendingRequest {
   id: string;
@@ -78,7 +79,7 @@ let source: SocialSource | null = null;
 
 /** Display name for a request or person: the E2E username, else a short neutral label. */
 export function displayName(id: string, fallback?: string | null) {
-  return social.names[id] || fallback || `Someone ${id.slice(0, 4)}`;
+  return social.names[id] || fallback || t("requests.someone", { id: id.slice(0, 4) });
 }
 
 function currentChat() {
@@ -98,15 +99,15 @@ export async function pollSocial() {
       for (const request of incoming) {
         if (!known.has(request.id))
           pushBanner({
-            id: `request-${request.id}`, kind: "request", title: `${request.name} says you’ve met`, body: "Tap to see the request in People",
+            id: `request-${request.id}`, kind: "request", title: t("requests.bannerSaysMet", { name: request.name }), body: t("requests.bannerSaysMetBody"),
             avatar: request.avatar, href: sectionHref("people", { preservePanel: false, query: { requests: "1" } }),
           });
       }
       const seen = new Set(social.direct.map(({ id }) => id));
       for (const connection of direct) {
         if (!seen.has(connection.id)) pushBanner({
-          id: `connected-${connection.id}`, kind: "accepted", title: `${connection.name} connected with you`,
-          body: "You can chat now", avatar: connection.avatar,
+          id: `connected-${connection.id}`, kind: "accepted", title: t("requests.bannerConnected", { name: connection.name }),
+          body: t("requests.bannerCanChat"), avatar: connection.avatar,
           href: sectionHref("people", { preservePanel: false, query: { panel: `profile:${connection.personId}` } }),
         });
       }
@@ -114,8 +115,8 @@ export async function pollSocial() {
       for (const request of social.outgoing) {
         if (!stillOutgoing.has(request.id) && source.connected(request.personId))
           pushBanner({
-            id: `accepted-${request.id}`, kind: "accepted", title: `${displayName(request.personId.replace(/^acct:/, ""), request.name)} accepted your request`,
-            body: "You can chat now", avatar: request.avatar,
+            id: `accepted-${request.id}`, kind: "accepted", title: t("requests.bannerAccepted", { name: displayName(request.personId.replace(/^acct:/, ""), request.name) }),
+            body: t("requests.bannerCanChat"), avatar: request.avatar,
             href: sectionHref("people", { preservePanel: false, query: { panel: `profile:${request.personId}` } }),
           });
       }

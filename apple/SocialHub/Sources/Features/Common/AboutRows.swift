@@ -80,7 +80,7 @@ enum MapsLink {
         var parts = [place.name]
         if let address = place.address, !address.isEmpty { parts.append(address) }
         if let city = place.city, !city.isEmpty {
-            if let country = place.country, !country.isEmpty { parts.append("\(city), \(country)") } else { parts.append(city) }
+            if let country = place.country, !country.isEmpty { parts.append("\(city), \(country)") } else { parts.append(city) } // i18n-ignore: place data joined with a comma
         }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }

@@ -12,6 +12,12 @@ import { firstGraphemes, wellFormed } from "./unicode";
  * the shared Rust core and should replace this module through WASM later.
  */
 import type { ContactPlatform, LinkedAccount } from "./types";
+/*
+ * The fixed labels, notes and typing errors below are canonical English (labels and notes are
+ * saved with the account and match the Apple kit). The UI shows them in its language through
+ * `linkText` (components/PlatformIcon.tsx). This module stays free of the i18n runtime so the
+ * unit specs can load it in Node.
+ */
 
 export interface ParsedContactLink {
   platform: ContactPlatform;
@@ -49,8 +55,9 @@ export const platformInfo: Record<
   tiktok: { name: "TikTok", monogram: "TT" },
   bluesky: { name: "Bluesky", monogram: "BS" },
   mastodon: { name: "Mastodon", monogram: "M" },
-  link: { name: "Link", monogram: "↗" },
-  text: { name: "Text", monogram: "Aa" },
+  // "Link" and "Text" are shown through `platformName` (components/PlatformIcon.tsx).
+  link: { name: "Link", monogram: "↗" }, // i18n-ignore
+  text: { name: "Text", monogram: "Aa" }, // i18n-ignore
 };
 
 const SAFE_SCHEMES = new Set(["http:", "https:", "tel:", "mailto:", "sms:"]);
@@ -185,7 +192,7 @@ function socialProfile(raw: string, url: URL): ParsedContactLink | null {
   }
   if (host === "bsky.app" && first === "profile" && second && !extra) {
     if (/^did:plc:[a-z2-7]{24}$/.test(second))
-      return profile("bluesky-profile", `https://bsky.app/profile/${second}`, second, "Bluesky profile");
+      return profile("bluesky-profile", `https://bsky.app/profile/${second}`, second, "Bluesky profile"); // i18n-ignore: canonical text, shown through linkText()
     if (second.length <= 199 && BLUESKY_HANDLE.test(second)) {
       const handle = second.toLowerCase();
       return profile("bluesky-profile", `https://bsky.app/profile/${handle}`, handle);
@@ -214,8 +221,8 @@ function instagram(raw: string, url: URL): ParsedContactLink | null {
     const username = url.searchParams.get("username") ?? "";
     if (url.hostname === "user" && INSTAGRAM_USERNAME.test(username))
       return profile(raw, username);
-    return result(raw, "instagram", "app-link", null, "Instagram app link", {
-      note: "This app-only link can't be opened from the browser.",
+    return result(raw, "instagram", "app-link", null, "Instagram app link", { // i18n-ignore: canonical text, shown through linkText()
+      note: "This app-only link can't be opened from the browser.", // i18n-ignore: canonical text, shown through linkText()
     });
   }
   if (host === "ig.me") {
@@ -223,7 +230,7 @@ function instagram(raw: string, url: URL): ParsedContactLink | null {
     const username = first === "m" ? second : first;
     if (username && first !== "j" && INSTAGRAM_USERNAME.test(username))
       return profile(raw, username);
-    return result(raw, "instagram", first === "j" ? "invite" : "link", url.href, "Instagram link", {
+    return result(raw, "instagram", first === "j" ? "invite" : "link", url.href, "Instagram link", { // i18n-ignore: canonical text, shown through linkText()
       note: first === "j" ? "Group chat invite, not a person." : undefined,
     });
   }
@@ -235,7 +242,7 @@ function instagram(raw: string, url: URL): ParsedContactLink | null {
   else if (INSTAGRAM_RESERVED.has(username?.toLowerCase() ?? "")) username = "";
   if (username && INSTAGRAM_USERNAME.test(username)) return profile(raw, username);
   const kind = parts[0] === "share" ? "share" : parts[0] ? "post" : "link";
-  return result(raw, "instagram", kind, url.href, kind === "share" ? "Instagram share link" : "Instagram link", {
+  return result(raw, "instagram", kind, url.href, kind === "share" ? "Instagram share link" : "Instagram link", { // i18n-ignore: canonical text, shown through linkText()
     note:
       kind === "share"
         ? "Opaque share link: it doesn't reveal the username."
@@ -259,25 +266,25 @@ function whatsapp(raw: string, url: URL): ParsedContactLink | null {
     const phone = digitsToPhone(url.searchParams.get("phone") ?? "");
     return phone
       ? phoneResult(phone)
-      : result(raw, "whatsapp", "app-link", null, "WhatsApp app link", {
-          note: "This app-only link can't be opened from the browser.",
+      : result(raw, "whatsapp", "app-link", null, "WhatsApp app link", { // i18n-ignore: canonical text, shown through linkText()
+          note: "This app-only link can't be opened from the browser.", // i18n-ignore: canonical text, shown through linkText()
         });
   }
   if (!/^https?:$/.test(url.protocol)) return null;
   if (host === "chat.whatsapp.com")
-    return result(raw, "whatsapp", "group", url.href, "Group invite", {
-      note: "Group invite, not a person.",
+    return result(raw, "whatsapp", "group", url.href, "Group invite", { // i18n-ignore: canonical text, shown through linkText()
+      note: "Group invite, not a person.", // i18n-ignore: canonical text, shown through linkText()
     });
   if (!WHATSAPP_HOSTS.has(host)) return null;
   const parts = segments(url);
   if (host.endsWith("wa.me")) {
     if (parts[0] === "qr" && parts[1])
-      return result(raw, "whatsapp", "qr", url.href, "Opaque QR code", {
-        note: "Contains no phone number. It stops working if they reset their WhatsApp QR code.",
+      return result(raw, "whatsapp", "qr", url.href, "Opaque QR code", { // i18n-ignore: canonical text, shown through linkText()
+        note: "Contains no phone number. It stops working if they reset their WhatsApp QR code.", // i18n-ignore: canonical text, shown through linkText()
       });
     if (parts[0] === "message" && parts[1])
-      return result(raw, "whatsapp", "business", url.href, "Business message link", {
-        note: "Opaque business link: no phone number.",
+      return result(raw, "whatsapp", "business", url.href, "Business message link", { // i18n-ignore: canonical text, shown through linkText()
+        note: "Opaque business link: no phone number.", // i18n-ignore: canonical text, shown through linkText()
       });
     if (parts[0] === "c" && parts[1]) {
       const phone = digitsToPhone(parts[1]);
@@ -291,10 +298,10 @@ function whatsapp(raw: string, url: URL): ParsedContactLink | null {
     if (phone) return phoneResult(phone);
   }
   if (parts[0] === "channel")
-    return result(raw, "whatsapp", "channel", url.href, "Channel", {
-      note: "Links to a channel, not a person.",
+    return result(raw, "whatsapp", "channel", url.href, "Channel", { // i18n-ignore: canonical text, shown through linkText()
+      note: "Links to a channel, not a person.", // i18n-ignore: canonical text, shown through linkText()
     });
-  return result(raw, "whatsapp", "link", url.href, "WhatsApp link");
+  return result(raw, "whatsapp", "link", url.href, "WhatsApp link"); // i18n-ignore: canonical text, shown through linkText()
 }
 
 /** Same acceptance rule as the Rust core's import-signal. */
@@ -332,14 +339,14 @@ export function signalHttps(raw: string): string {
 function signal(raw: string, url: URL): ParsedContactLink | null {
   const host = url.hostname.toLowerCase();
   if (host === "signal.group" && url.protocol === "https:")
-    return result(raw, "signal", "group", url.href, "Group link", {
-      note: "Group link, not a person.",
+    return result(raw, "signal", "group", url.href, "Group link", { // i18n-ignore: canonical text, shown through linkText()
+      note: "Group link, not a person.", // i18n-ignore: canonical text, shown through linkText()
     });
   if (host !== "signal.me") return null;
   const link = signalHttps(raw);
   if (!isCoreSignalLink(link))
     return result(raw, "link", "url", SAFE_SCHEMES.has(url.protocol) ? url.href : null, url.hostname, {
-      note: "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.",
+      note: "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.", // i18n-ignore: canonical text, shown through linkText()
     });
   const fragment = url.hash.slice(1);
   const href = link;
@@ -349,11 +356,11 @@ function signal(raw: string, url: URL): ParsedContactLink | null {
       return result(raw, "signal", "phone", href, number, { phone: number });
   }
   if (fragment.startsWith("eu/"))
-    return result(raw, "signal", "username-link", href, "Username link", {
-      note: "Encrypted username link: it doesn't reveal the username or phone number. It stops working if they reset it.",
+    return result(raw, "signal", "username-link", href, "Username link", { // i18n-ignore: canonical text, shown through linkText()
+      note: "Encrypted username link: it doesn't reveal the username or phone number. It stops working if they reset it.", // i18n-ignore: canonical text, shown through linkText()
     });
-  return result(raw, "signal", "link", href, "Signal link", {
-    note: "Opaque Signal link.",
+  return result(raw, "signal", "link", href, "Signal link", { // i18n-ignore: canonical text, shown through linkText()
+    note: "Opaque Signal link.", // i18n-ignore: canonical text, shown through linkText()
   });
 }
 
@@ -364,12 +371,12 @@ function telegram(raw: string, url: URL): ParsedContactLink | null {
   const phone = (value: string) =>
     result(raw, "telegram", "phone", `https://t.me/${value}`, value, { phone: value });
   const invite = () =>
-    result(raw, "telegram", "invite", url.protocol === "tg:" ? null : url.href, "Invite link", {
-      note: "Group or channel invite, not a person.",
+    result(raw, "telegram", "invite", url.protocol === "tg:" ? null : url.href, "Invite link", { // i18n-ignore: canonical text, shown through linkText()
+      note: "Group or channel invite, not a person.", // i18n-ignore: canonical text, shown through linkText()
     });
   const token = () =>
-    result(raw, "telegram", "contact-token", url.protocol === "tg:" ? null : url.href, "Temporary profile link", {
-      note: "Temporary link: Telegram lets it expire, and it doesn't reveal the username.",
+    result(raw, "telegram", "contact-token", url.protocol === "tg:" ? null : url.href, "Temporary profile link", { // i18n-ignore: canonical text, shown through linkText()
+      note: "Temporary link: Telegram lets it expire, and it doesn't reveal the username.", // i18n-ignore: canonical text, shown through linkText()
     });
   if (url.protocol === "tg:") {
     const domain = url.searchParams.get("domain") ?? "";
@@ -378,8 +385,8 @@ function telegram(raw: string, url: URL): ParsedContactLink | null {
     if (host === "resolve" && number) return phone(number);
     if (host === "contact") return token();
     if (host === "join") return invite();
-    return result(raw, "telegram", "app-link", null, "Telegram app link", {
-      note: "This app-only link can't be opened from the browser.",
+    return result(raw, "telegram", "app-link", null, "Telegram app link", { // i18n-ignore: canonical text, shown through linkText()
+      note: "This app-only link can't be opened from the browser.", // i18n-ignore: canonical text, shown through linkText()
     });
   }
   if (!/^https?:$/.test(url.protocol)) return null;
@@ -398,9 +405,9 @@ function telegram(raw: string, url: URL): ParsedContactLink | null {
     return username(second, "channel");
   if (!TELEGRAM_RESERVED.has(first.toLowerCase()) && TELEGRAM_USERNAME.test(first))
     return second && /^\d+$/.test(second)
-      ? { ...username(first, "post"), note: "Links to a message; saved as its sender's or channel's username." }
+      ? { ...username(first, "post"), note: "Links to a message; saved as its sender's or channel's username." } // i18n-ignore: canonical text, shown through linkText()
       : username(first);
-  return result(raw, "telegram", "link", url.href, "Telegram link");
+  return result(raw, "telegram", "link", url.href, "Telegram link"); // i18n-ignore: canonical text, shown through linkText()
 }
 
 /** Detect the platform of scanned or pasted text. Returns null for empty input. */
@@ -410,7 +417,7 @@ export function parseContactLink(raw: string): ParsedContactLink | null {
   if (!value) return null;
   if (value.length > MAX_LENGTH)
     return result(raw, "text", "text", null, `${firstGraphemes(value, 60).join("")}…`, {
-      note: "Very long text; saved as plain text.",
+      note: "Very long text; saved as plain text.", // i18n-ignore: canonical text, shown through linkText()
     });
   // Signal's app scheme (`sgnl://signal.me/…`) is read as its https link.
   const url = toUrl(/^sgnl:\/\/signal\.me[/#]/i.test(value) ? signalHttps(value) : value);
@@ -426,7 +433,7 @@ export function parseContactLink(raw: string): ParsedContactLink | null {
       return result(raw, "link", url.protocol.replace(":", ""), url.href, label);
     }
     return result(raw, "text", "text", null, firstGraphemes(value, 80).join(""), {
-      note: `Unsupported ${url.protocol.replace(":", "")}: link; saved as text, not as a link.`,
+      note: `Unsupported ${url.protocol.replace(":", "")}: link; saved as text, not as a link.`, // i18n-ignore: canonical text, shown through linkText()
     });
   }
   return result(raw, "text", "text", null, value.length > 80 ? `${firstGraphemes(value, 80).join("")}…` : value);
@@ -443,40 +450,40 @@ export function typedAccount(
   const name = value.replace(/^@/, "");
   const compactPhone = value.replace(/[\s().-]/g, "").replace(/^00/, "+");
   const phone = compactPhone.startsWith("+") ? digitsToPhone(compactPhone) : undefined;
-  if (!value) return { error: "Type a username or phone number." };
+  if (!value) return { error: "Type a username or phone number." }; // i18n-ignore: canonical text, shown through linkText()
   if (platform === "bluesky") {
     const url = BLUESKY_HANDLE.test(name) ? toUrl(`https://bsky.app/profile/${name}`) : toUrl(value);
     const parsed = url && socialProfile(typed, url);
-    return parsed?.platform === "bluesky" ? parsed : { error: "Enter a Bluesky handle or profile link, e.g. @name.bsky.social." };
+    return parsed?.platform === "bluesky" ? parsed : { error: "Enter a Bluesky handle or profile link, e.g. @name.bsky.social." }; // i18n-ignore: canonical text, shown through linkText()
   }
   if (platform === "mastodon") {
     const url = toUrl(value);
     const parts = name.split("@");
     const parsed = url ? socialProfile(typed, url) : parts.length === 2 ? mastodonProfile(typed, parts[0], parts[1]) : null;
-    return parsed?.platform === "mastodon" ? parsed : { error: "Enter a Mastodon address or profile link, e.g. @name@mastodon.social." };
+    return parsed?.platform === "mastodon" ? parsed : { error: "Enter a Mastodon address or profile link, e.g. @name@mastodon.social." }; // i18n-ignore: canonical text, shown through linkText()
   }
   if (platform === "instagram") {
     if (!INSTAGRAM_USERNAME.test(name))
-      return { error: "Instagram usernames use letters, numbers, dots and underscores (max 30)." };
+      return { error: "Instagram usernames use letters, numbers, dots and underscores (max 30)." }; // i18n-ignore: canonical text, shown through linkText()
     return result(typed, "instagram", "profile", `https://www.instagram.com/${name}/`, `@${name}`, { handle: name });
   }
   if (platform === "telegram") {
     if (phone) return result(typed, "telegram", "phone", `https://t.me/${phone}`, phone, { phone });
     if (!TELEGRAM_USERNAME.test(name))
-      return { error: "Telegram usernames start with a letter and have 4–32 letters, numbers or underscores." };
+      return { error: "Telegram usernames start with a letter and have 4–32 letters, numbers or underscores." }; // i18n-ignore: canonical text, shown through linkText()
     return result(typed, "telegram", "profile", `https://t.me/${name}`, `@${name}`, { handle: name });
   }
   if (platform === "whatsapp") {
-    if (!phone) return { error: "Type the WhatsApp number with its country code, e.g. +49 151 2345678." };
+    if (!phone) return { error: "Type the WhatsApp number with its country code, e.g. +49 151 2345678." }; // i18n-ignore: canonical text, shown through linkText()
     return result(typed, "whatsapp", "phone", `https://wa.me/${phone.slice(1)}`, phone, { phone });
   }
   if (phone)
     return result(typed, "signal", "phone", `https://signal.me/#p/${phone}`, phone, { phone });
   if (!/^[A-Za-z_][A-Za-z0-9_]{2,31}\.\d{2,9}$/.test(name))
-    return { error: "Signal usernames look like name.42, or type a phone number with its country code." };
+    return { error: "Signal usernames look like name.42, or type a phone number with its country code." }; // i18n-ignore: canonical text, shown through linkText()
   return result(typed, "signal", "username", null, name, {
     handle: name,
-    note: "Signal has no public link for a typed username; search it in Signal.",
+    note: "Signal has no public link for a typed username; search it in Signal.", // i18n-ignore: canonical text, shown through linkText()
   });
 }
 

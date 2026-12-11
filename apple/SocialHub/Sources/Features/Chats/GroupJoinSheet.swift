@@ -38,11 +38,11 @@ struct GroupJoinPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if stage == .error {
-                title(preview?.name ?? "Invite link")
+                title(preview?.name ?? L10n.Groups.inviteLink)
                 Text(error).font(.lexend(15.2)).foregroundStyle(theme.ink).lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("group-join-problem")
-                HStack { Spacer(); ProfileButton(title: "Close", kind: .primary, identifier: "group-join-close", action: onClose) }
+                HStack { Spacer(); ProfileButton(title: L10n.Common.close, kind: .primary, identifier: "group-join-close", action: onClose) }
             } else if let preview {
                 VStack(spacing: 6) {
                     GroupJoinAvatar(preview: preview, size: 84)
@@ -75,7 +75,7 @@ struct GroupJoinPanel: View {
                 }
                 .padding(.top, 4)
             } else {
-                Text("Opening the invite…").font(.lexend(13.6)).foregroundStyle(theme.muted)
+                Text(L10n.Groups.openingInvite).font(.lexend(13.6)).foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity).padding(.vertical, 12)
                     .accessibilityIdentifier("group-join-loading")
             }
@@ -204,7 +204,7 @@ struct GroupJoinSheet: View {
     var body: some View {
         ZStack {
             GroupJoinBackdrop(preview: preview)
-            CompactSheet(label: preview?.name ?? "Invite link", onClose: dismiss) {
+            CompactSheet(label: preview?.name ?? L10n.Groups.inviteLink, onClose: dismiss) {
                 GroupJoinPanel(preview: preview, stage: stage, waiting: waiting, error: error, needsProfile: model.groupJoinNeedsProfile,
                                initialName: model.guest.name, onJoin: join, onClose: dismiss)
             }
@@ -280,7 +280,7 @@ struct GroupJoinPreviewState: View {
     var body: some View {
         ZStack {
             GroupJoinBackdrop(preview: variant == "expired" ? nil : preview)
-            CompactSheet(label: variant == "expired" ? "Invite link" : preview.name, onClose: { model.groupJoinPreview = nil }) {
+            CompactSheet(label: variant == "expired" ? L10n.Groups.inviteLink : preview.name, onClose: { model.groupJoinPreview = nil }) {
                 GroupJoinPanel(preview: variant == "expired" ? nil : preview,
                                stage: variant.hasPrefix("waiting") ? .waiting : variant == "expired" ? .error : .ready,
                                waiting: variant == "waitingRoom" ? .room : .approval,

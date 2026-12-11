@@ -8,7 +8,7 @@
   border-radius: var(--radius);
   background: var(--surface-soft);
   color: var(--ink);
-  text-align: left;
+  text-align: start;
 }
 .pip-avatar[data-component="ProfileImagePicker"] {
   position: relative;
@@ -40,7 +40,7 @@
 }
 .pip-ai[data-component="MediaBadges"] {
   position: absolute;
-  right: -2px;
+  inset-inline-end: -2px;
   bottom: -2px;
 }
 .pip-spinner[data-component="ProfileImagePicker"] {
@@ -90,7 +90,7 @@
 .pip-link[data-component="ProfileImagePicker"] {
   display: inline;
   padding: 0;
-  text-align: left;
+  text-align: start;
   background: transparent;
   color: inherit;
   font-size: inherit;

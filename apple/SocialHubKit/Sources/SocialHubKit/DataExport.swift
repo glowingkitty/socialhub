@@ -3,6 +3,7 @@
 // holds the original files, `index.html` a readable overview, `README.txt` what is inside.
 //
 // Web counterpart: frontend/src/lib/privacy/export.ts
+// i18n-ignore-file: the archive's README.txt and index.html are an English data document like export.json (same as the web export.ts).
 import Foundation
 
 public enum DataExport {

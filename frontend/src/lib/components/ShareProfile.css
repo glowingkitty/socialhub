@@ -59,7 +59,7 @@
 .back-link[data-component="ShareProfile"] {
   position: absolute;
   z-index: 1;
-  left: 20px;
+  inset-inline-start: 20px;
   top: 22px;
   display: flex;
   align-items: center;
@@ -267,7 +267,7 @@ h1[data-component="ShareProfile"] {
   }
   .back-link[data-component="ShareProfile"] {
     top: 21px;
-    left: 24px;
+    inset-inline-start: 24px;
   }
   .share-profile[data-component="ShareProfile"] {
     --top: clamp(40px, 5.7cqh, 51px);
@@ -291,7 +291,7 @@ h1[data-component="ShareProfile"] {
     display: none;
   }
   .back-link[data-component="ShareProfile"] {
-    left: 3px;
+    inset-inline-start: 3px;
     top: 3px;
     height: 20px;
     gap: 4px;
