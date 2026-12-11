@@ -515,6 +515,7 @@ struct RequestComposer: View {
 // MARK: - Header
 
 struct ChatHeader: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.scrollChrome) private var chrome
