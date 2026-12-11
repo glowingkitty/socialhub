@@ -2513,7 +2513,18 @@ async fn post_edit(
     if old.author_id != a.id || old.kind != "post" || old.status == "deleted" {
         return Err(ApiError::unavailable());
     }
-    let scheduled = old.status == "scheduled" && old.scheduled_at.is_some_and(|at| at > s.now());
+    let now = s.now();
+    let scheduled = if let Some(at) = d.schedule_at {
+        if at <= now || at > now + chrono::Duration::days(30) {
+            return Err(ApiError::invalid("invalid_schedule_date"));
+        }
+        if old.status != "scheduled" || old.scheduled_at.is_none_or(|due| due <= now) {
+            return Err(ApiError::new(409, "scheduled_post_changed"));
+        }
+        true
+    } else {
+        false
+    };
     if !published(&old) && !scheduled {
         // Pending, held, restricted or removed posts are not edited (appeal a removal instead).
         return Err(ApiError::new(409, "post_not_editable"));
@@ -2626,7 +2637,7 @@ async fn post_edit(
             "notice_signature": old.notice_signature, "payload": old.payload,
             "wrapped_key": wrapped_of(&old), "labels": labels_of(&old),
             "moderation": old.moderation, "status": old.status, "revision": old.revision,
-            "media_refs": old_refs,
+            "media_refs": old_refs, "scheduled_at": old.scheduled_at,
         })
     });
     let labels = if checked || !stale.is_empty() {
@@ -2634,7 +2645,7 @@ async fn post_edit(
     } else {
         old.labels.clone()
     };
-    sqlx::query("UPDATE posts SET header=$2,signature=$3,notice_signature=$4,payload=$5,wrapped_key=$6,status=$7,revision=$8,updated_at=now(),previous=$9,labels=$10,moderation=CASE WHEN $11 THEN NULL ELSE moderation END,edited_at=CASE WHEN $11 THEN edited_at ELSE now() END WHERE id=$1")
+    sqlx::query("UPDATE posts SET header=$2,signature=$3,notice_signature=$4,payload=$5,wrapped_key=$6,status=$7,revision=$8,updated_at=now(),previous=$9,labels=$10,moderation=CASE WHEN $11 THEN NULL ELSE moderation END,edited_at=CASE WHEN $11 THEN edited_at ELSE now() END,scheduled_at=COALESCE($12,scheduled_at) WHERE id=$1")
         .bind(&id)
         .bind(hd)
         .bind(&d.signature)
@@ -2646,12 +2657,15 @@ async fn post_edit(
         .bind(&previous)
         .bind(&labels)
         .bind(checked)
+        .bind(d.schedule_at)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.updated',$1)")
-        .bind(&id)
-        .execute(&mut *tx)
-        .await?;
+    if !scheduled {
+        sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.updated',$1)")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     let revision = old.revision + 1;
     if checked {

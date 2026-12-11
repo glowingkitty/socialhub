@@ -298,6 +298,15 @@ impl<T: Transport> Client<T> {
     /// `{id, status, applied, revision, moderation?}`; `applied: false` means the previous
     /// version stays (blocked, with a strike, or held for review).
     pub fn edit_post(&mut self, post_id: &str, changes: &Value) -> Result<Value> {
+        self.edit_post_revision(post_id, changes, None)
+    }
+
+    fn edit_post_revision(
+        &mut self,
+        post_id: &str,
+        changes: &Value,
+        schedule_at: Option<&str>,
+    ) -> Result<Value> {
         let o = changes.as_object().context("invalid_edit")?;
         ensure!(
             !o.is_empty()
@@ -383,6 +392,9 @@ impl<T: Transport> Client<T> {
             .collect();
         if !refs.is_empty() {
             request["media_refs"] = json!(refs);
+        }
+        if let Some(at) = schedule_at {
+            request["schedule_at"] = json!(at);
         }
         let mut r = self.call(
             "PUT",
@@ -695,6 +707,13 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         let original = self.get(&format!("/posts/{id}"))?;
         let old_date = crate::text(&original["scheduled_at"])?;
+        ensure!(original["status"] == "scheduled", "scheduled_post_changed");
+        let date = chrono::DateTime::parse_from_rfc3339(at)?.with_timezone(&chrono::Utc);
+        let now = chrono::Utc::now();
+        ensure!(
+            date > now && date <= now + chrono::Duration::days(30),
+            "invalid_schedule_date"
+        );
         let targets = if original["header"]["visibility"] == "public" {
             self.reset_scheduled_crossposts(id)?
         } else {
@@ -702,10 +721,9 @@ impl<T: Transport> Client<T> {
         };
         let update = (|| {
             if let Some(text) = content {
-                let edit = self.edit_post(id, &json!({"text":text}))?;
+                let edit = self.edit_post_revision(id, &json!({"text":text}), Some(at))?;
                 ensure!(edit["applied"] == true, "scheduled_post_not_approved");
-            }
-            if old_date != at {
+            } else if old_date != at {
                 self.reschedule_post(id, at)?;
             }
             Ok(json!({"id":id,"status":"scheduled"}))

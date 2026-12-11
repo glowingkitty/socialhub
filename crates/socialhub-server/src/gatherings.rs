@@ -1027,7 +1027,7 @@ pub(crate) async fn after_check(state: &AppState, id: &str, next: &str) -> Resul
 /// rejected revision went to the admin-only record.
 pub(crate) async fn restore_previous(tx: &mut PgConnection, id: &str, prev: &Value) -> Result<()> {
     // The audience comes back too (a blocked change of a post to public: social.rs `post_audience`).
-    let p: Post = sqlx::query_as("UPDATE posts SET header=$2::json,signature=$3,notice_signature=$4,payload=$5::json,wrapped_key=$6::json,labels=$7,moderation=$8,status=$9,revision=$10,previous=NULL,visibility=coalesce($2::json->>'visibility',visibility),epoch_id=$2::json->>'epoch_id' WHERE id=$1 RETURNING *")
+    let p: Post = sqlx::query_as("UPDATE posts SET header=$2::json,signature=$3,notice_signature=$4,payload=$5::json,wrapped_key=$6::json,labels=$7,moderation=$8,status=$9,revision=$10,previous=NULL,visibility=coalesce($2::json->>'visibility',visibility),epoch_id=$2::json->>'epoch_id',scheduled_at=COALESCE($11::text::timestamptz,scheduled_at) WHERE id=$1 RETURNING *")
         .bind(id)
         .bind(&prev["header"])
         .bind(prev["signature"].as_str().unwrap_or(""))
@@ -1038,6 +1038,7 @@ pub(crate) async fn restore_previous(tx: &mut PgConnection, id: &str, prev: &Val
         .bind(if prev["moderation"].is_null() { None } else { Some(&prev["moderation"]) })
         .bind(prev["status"].as_str().unwrap_or("published"))
         .bind(prev["revision"].as_i64().unwrap_or(0) as i32)
+        .bind(prev["scheduled_at"].as_str())
         .fetch_one(&mut *tx)
         .await?;
     sqlx::query("DELETE FROM post_media WHERE post_id=$1")

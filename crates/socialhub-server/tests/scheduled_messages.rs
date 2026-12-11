@@ -168,8 +168,20 @@ fn private_post_is_hidden_until_delivery_and_later_connections_cannot_get_its_ke
             .unwrap()["grants"],
         json!([])
     );
+    let moved =
+        (Utc::now() + Duration::hours(2)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    alice
+        .update_scheduled_post(id, &moved, Some("Edited met-only schedule"))
+        .unwrap();
+    let edited = alice.get(&route).unwrap();
+    let new_date = edited["scheduled_at"].as_str().unwrap();
+    assert_eq!(
+        chrono::DateTime::parse_from_rfc3339(new_date).unwrap(),
+        chrono::DateTime::parse_from_rfc3339(&moved).unwrap()
+    );
+    assert_eq!(edited["header"]["epoch_id"], epoch);
     let ciphertext = s.json(&format!("SELECT payload FROM posts WHERE id='{id}'"));
-    assert!(!ciphertext.to_string().contains("Met-only schedule"));
+    assert!(!ciphertext.to_string().contains("Edited met-only schedule"));
     s.sql(&format!(
         "UPDATE posts SET scheduled_at=now()-interval '2 seconds' WHERE id='{id}'"
     ));
@@ -177,8 +189,11 @@ fn private_post_is_hidden_until_delivery_and_later_connections_cannot_get_its_ke
     let delivered = bob.get(&route).unwrap();
     assert_eq!(
         bob.read_post(&delivered).unwrap()["body"]["text"],
-        "Met-only schedule"
+        "Edited met-only schedule"
     );
+    assert!(alice
+        .update_scheduled_post(id, &moved, Some("Too late"))
+        .is_err());
     fail(carol.get(&route), "404");
 }
 
