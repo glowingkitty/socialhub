@@ -44,3 +44,11 @@ PUBLIC picture and background. Spec: docs/specs/profile-images.md "Own devices".
    origin/main first), then `scripts/testflight-batch.sh request --commit <sha>` and the Discord
    done push with the proof in `frontend/test-results/discord-proof/private-media-loading/`.
 3. Not verified on a device: iPad in the simulator after the TestFlight build.
+
+## Resolved (11 Dec 2026)
+
+The two-device spec failed only in its own check: on the wide layout the own profile stays open
+beside the list, so the "Your profile" header button isn't there; the spec now reads the profile
+header's portrait. `E2B web-core passed b28ceea33983 13m19s`. Merged to main (f6774567) and queued
+for the batched TestFlight build. Pre-existing, unrelated: `profile_backgrounds`
+`known_csam_as_a_background_is_blocked_and_reported` also fails on main (89b0d85a).
