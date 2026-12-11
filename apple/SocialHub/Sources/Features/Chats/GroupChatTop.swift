@@ -76,9 +76,14 @@ struct GroupChatTop: View {
     }
 
     private func card(_ request: GroupJoinRequest) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            (Text(request.name).bold() + Text(" " + GroupInvites.requestLine)
-                + Text(request.guest ? GroupInvites.requestGuest : "").foregroundColor(theme.muted))
+        // Insert the name after parsing the translated tags so the name stays literal.
+        let namePlaceholder = "\u{FFFC}"
+        let title = L10n.segments(GroupInvites.requestLine(namePlaceholder)).reduce(Text(verbatim: "")) { title, segment in
+            let text = Text(verbatim: segment.text.replacingOccurrences(of: namePlaceholder, with: request.name))
+            return title + (segment.tag == "b" ? text.bold() : text)
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            (title + Text(request.guest ? GroupInvites.requestGuest : "").foregroundColor(theme.muted))
                 .font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if full {

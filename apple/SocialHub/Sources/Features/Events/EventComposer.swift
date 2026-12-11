@@ -307,7 +307,7 @@ struct EventComposer: View {
             ForEach(Array(questions.enumerated()), id: \.element.id) { entry in
                 let index = entry.offset
                 VStack(alignment: .leading, spacing: 4) {
-                    ItemTextField(label: L10n.Events.questionNumber(number: index + 1), identifier: "event-question-\(index)",
+                    ItemTextField(label: L10n.Events.questionNumber(number: L10nFormat.number(index + 1)), identifier: "event-question-\(index)",
                                   text: Binding(get: { questions[safe: index]?.text ?? "" },
                                                 set: { if questions.indices.contains(index) { questions[index].text = $0 } }),
                                   limit: ItemCopy.maxQuestion)
