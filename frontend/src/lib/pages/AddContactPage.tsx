@@ -11,7 +11,7 @@ import "./AddContactPage.css";
 import Icon from "#lib/components/Icon";
 import ContactForm from "#lib/components/ContactForm";
 import ProfileCard from "#lib/components/ProfileCard";
-import PlatformIcon from "#lib/components/PlatformIcon";
+import PlatformIcon, { linkText, platformName } from "#lib/components/PlatformIcon";
 import { sectionHref } from "#lib/navigation";
 import { goto, usePage } from "#lib/router";
 import { circleContext } from "#lib/circles";
@@ -241,7 +241,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   function accept(parsed: ParsedContactLink, via: AccountSource) {
     const current = draftRef.current;
     if (current?.accounts.some((account) => sameAccount(account, parsed))) {
-      setMessage(t("addContact.alreadyLinked", { platform: platformInfo[parsed.platform].name }));
+      setMessage(t("addContact.alreadyLinked", { platform: platformName(parsed.platform) }));
       return false;
     }
     const next = current ?? emptyDraft();
@@ -394,7 +394,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   function chooseTyped(platform: TypedPlatform) {
     const parsed = typedAccount(platform, query);
-    if ("error" in parsed) setEntryError(parsed.error);
+    if ("error" in parsed) setEntryError(linkText(parsed.error));
     else accept(parsed, "typed");
   }
 
@@ -620,7 +620,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
           contact.accounts?.some((saved) => draft.accounts.some((account) => sameAccount(saved, account))),
       )
     : undefined;
-  const platformName = scanPlatform ? platformInfo[scanPlatform].name : "";
+  const scanPlatformName = scanPlatform ? platformInfo[scanPlatform].name : "";
   const backToForm = !!draft;
   const peopleHref = sectionHref("people", { preservePanel: false, query: { edit: null } });
   /**
@@ -720,18 +720,18 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
             <div className="sc-addcontactpage scan-lower">
             <p className="sc-addcontactpage scan-instruction">
               <Lines text={scanPlatform
-                ? t("addContact.scanPlatformInstruction", { platform: platformName })
+                ? t("addContact.scanPlatformInstruction", { platform: scanPlatformName })
                 : canSearch ? t("addContact.scanInstructionSearch") : t("addContact.scanInstruction")} />
             </p>
             {message && connections ? <p role="status">{message}</p> : null}
             {scanPlatform || canSearch ? <form className="sc-addcontactpage search-area" onSubmit={submitEntry} noValidate>
               <label className="sc-addcontactpage">
                 <span className="sc-addcontactpage sr-only">
-                  {scanPlatform ? t("addContact.enterPlatformUsername", { platform: platformName }) : t("addContact.searchUsername")}
+                  {scanPlatform ? t("addContact.enterPlatformUsername", { platform: scanPlatformName }) : t("addContact.searchUsername")}
                 </span>
                 <input
                   ref={searchRef}
-                  placeholder={scanPlatform ? t(scanPlatform === "whatsapp" ? "addContact.platformUsernameOrNumber" : "addContact.platformUsername", { platform: platformName }) : t("addContact.searchUsername")}
+                  placeholder={scanPlatform ? t(scanPlatform === "whatsapp" ? "addContact.platformUsernameOrNumber" : "addContact.platformUsername", { platform: scanPlatformName }) : t("addContact.searchUsername")}
                   value={query}
                   autoComplete="off"
                   autoCapitalize="none"
@@ -753,8 +753,8 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                     <PlatformIcon platform={platformLink?.platform ?? scanPlatform} size={32} />
                     <span>
                       {t("addContact.addAccount", {
-                        platform: platformInfo[platformLink?.platform ?? scanPlatform].name,
-                        account: platformLink ? platformLink.label : query.trim().startsWith("@") || scanPlatform === "whatsapp" ? query.trim() : `@${query.trim()}`, // i18n-ignore
+                        platform: platformName(platformLink?.platform ?? scanPlatform),
+                        account: platformLink ? linkText(platformLink.label) : query.trim().startsWith("@") || scanPlatform === "whatsapp" ? query.trim() : `@${query.trim()}`, // i18n-ignore
                       })}
                     </span>
                   </button>
@@ -763,7 +763,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                   <button type="submit" className="sc-addcontactpage detected">
                     <PlatformIcon platform={input.parsed.platform} size={32} />
                     <span>
-                      {t("addContact.addAccount", { platform: platformInfo[input.parsed.platform].name, account: input.parsed.label })}
+                      {t("addContact.addAccount", { platform: platformName(input.parsed.platform), account: linkText(input.parsed.label) })}
                     </span>
                   </button>
                 ) : null}

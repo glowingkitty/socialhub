@@ -6,7 +6,8 @@ import { REAL_BACKEND } from "#lib/backend";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useStore } from "#lib/store";
 import "./ContactForm.css";
-import PlatformIcon from "./PlatformIcon";
+import PlatformIcon, { linkText, platformName } from "./PlatformIcon";
+import { t } from "#lib/i18n";
 import PlacePicker from "./PlacePicker";
 import { gatheringPlaces } from "#lib/gathering-geo";
 import HomeAddressInput from "./HomeAddressInput";
@@ -139,7 +140,7 @@ export default function ContactForm(props: Props) {
     event.preventDefault();
     if (saving || !!photoFile) return;
     if (!draft.name.trim() && !draft.accounts.length && !draft.phone.trim()) {
-      setError("Please enter a name for your contact.");
+      setError(t("addContact.nameRequired"));
       return;
     }
     setError("");
@@ -147,7 +148,7 @@ export default function ContactForm(props: Props) {
     try {
       await onSave();
     } catch {
-      setError("This browser couldn't save the contact. Try again.");
+      setError(t("addContact.browserSaveFailed"));
     } finally {
       setSaving(false);
     }
@@ -161,31 +162,31 @@ export default function ContactForm(props: Props) {
     <section aria-labelledby="contact-form-title" className="contact-form" data-component="ContactForm">
       <div aria-hidden="true" className="top-circle" data-component="ContactForm"></div>
       <h1 id="contact-form-title" className="sr-only" data-component="ContactForm">
-        {editing ? "Edit contact" : "Enter a contact"}
+        {editing ? t("addContact.editTitle") : t("addContact.enterTitle")}
       </h1>
       <form onSubmit={submit} noValidate data-component="ContactForm">
         <div className="photo-picker" data-component="ContactForm">
           {/* The only photo entry point: phones offer the camera or the library from this one picker. */}
           <label className="photo-circle" data-component="ContactForm">
-            <ImageFileInput label="Take or choose a photo of you two" disabled={!!photoFile || saving} onChoose={setPhotoFile} />
+            <ImageFileInput label={t("addContact.photoInput")} disabled={!!photoFile || saving} onChoose={setPhotoFile} />
             {shownPhoto ? (
-              <img src={shownPhoto} alt="Contact photo" className="selected-photo" data-component="ContactForm" />
+              <img src={shownPhoto} alt={t("addContact.photoAlt")} className="selected-photo" data-component="ContactForm" />
             ) : (
               <>
                 <span className="camera" data-component="ContactForm">
                   <UploadIcon />
                 </span>
                 <span className="photo-text" data-component="ContactForm">
-                  Capture a photo
+                  {t("addContact.photoCaptureLine1")}
                   <br />
-                  of you two
+                  {t("addContact.photoCaptureLine2")}
                 </span>
               </>
             )}
             {shownPhoto ? <span className="photo-upload-badge" aria-hidden="true"><UploadIcon /></span> : null}
           </label>
           {shownPhoto ? (
-            <button type="button" className="photo-remove" aria-label="Remove photo" disabled={!!photoFile || saving} data-component="ContactForm" onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
+            <button type="button" className="photo-remove" aria-label={t("addContact.removePhoto")} disabled={!!photoFile || saving} data-component="ContactForm" onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
               ×
             </button>
           ) : null}
@@ -197,7 +198,7 @@ export default function ContactForm(props: Props) {
                 {notice}
               </div>
             ) : null}
-            <div className="platforms" role="group" aria-label="Linked accounts" data-component="ContactForm">
+            <div className="platforms" role="group" aria-label={t("addContact.linkedAccounts")} data-component="ContactForm">
               {formPlatforms.map((platform) => {
                 const linked = draft.accounts.filter((account) => account.platform === platform);
                 const name = platformInfo[platform].name;
@@ -206,7 +207,7 @@ export default function ContactForm(props: Props) {
                     key={platform}
                     type="button"
                     className="platform linked"
-                    aria-label={`${name} linked: ${linked.map((account) => account.label).join(", ")}`}
+                    aria-label={t("addContact.a11yLinked", { platform: name, accounts: linked.map((account) => linkText(account.label)).join(", ") })}
                     aria-expanded={openPlatform === platform}
                     onClick={() => setOpenPlatform(openPlatform === platform ? null : platform)}
                     data-component="ContactForm"
@@ -214,7 +215,7 @@ export default function ContactForm(props: Props) {
                     <PlatformIcon platform={platform} />
                   </button>
                 ) : (
-                  <button key={platform} type="button" className="platform unlinked" aria-label={`Add ${name}`} onClick={() => onAddPlatform(platform)} data-component="ContactForm">
+                  <button key={platform} type="button" className="platform unlinked" aria-label={t("addContact.a11yAddPlatform", { platform: name })} onClick={() => onAddPlatform(platform)} data-component="ContactForm">
                     <PlatformIcon platform={platform} />
                     <span className="plus-badge" aria-hidden="true">
                       +
@@ -227,7 +228,7 @@ export default function ContactForm(props: Props) {
                   key={account.id}
                   type="button"
                   className="platform linked"
-                  aria-label={`${platformInfo[account.platform].name} linked: ${account.label}`}
+                  aria-label={t("addContact.a11yLinked", { platform: platformName(account.platform), accounts: linkText(account.label) })}
                   aria-expanded={openPlatform === account.id}
                   onClick={() => setOpenPlatform(openPlatform === account.id ? null : account.id)}
                   data-component="ContactForm"
@@ -237,14 +238,14 @@ export default function ContactForm(props: Props) {
               ))}
             </div>
             {openPlatform ? (
-              <ul className="platform-details" aria-label="Linked account details" data-component="ContactForm">
+              <ul className="platform-details" aria-label={t("addContact.linkedAccountDetails")} data-component="ContactForm">
                 {draft.accounts
                   .filter((account) => account.platform === openPlatform || account.id === openPlatform)
                   .map((account) => (
                     <li key={account.id}>
                       <span>
-                        <strong>{platformInfo[account.platform].name}</strong> {account.label}
-                        {account.note ? <small>{account.note}</small> : null}
+                        <strong>{platformName(account.platform)}</strong> {linkText(account.label)}
+                        {account.note ? <small>{linkText(account.note)}</small> : null}
                       </span>
                       <button
                         type="button"
@@ -253,20 +254,20 @@ export default function ContactForm(props: Props) {
                           setOpenPlatform(null);
                         }}
                       >
-                        Remove
+                        {t("common.remove")}
                       </button>
                     </li>
                   ))}
               </ul>
             ) : null}
             <label data-component="ContactForm">
-              <span className="sr-only">Name</span>
+              <span className="sr-only">{t("addContact.name")}</span>
               <input
                 ref={nameRef}
                 autoComplete="off"
                 autoCapitalize="words"
                 enterKeyHint="next"
-                placeholder={draft.accounts.find((account) => account.handle)?.label ? `Name (${draft.accounts.find((account) => account.handle)!.label})` : "Name"}
+                placeholder={draft.accounts.find((account) => account.handle)?.label ? t("addContact.nameWithHandle", { handle: linkText(draft.accounts.find((account) => account.handle)!.label) }) : t("addContact.name")}
                 aria-invalid={!!error && !draft.name.trim()}
                 value={draft.name}
                 onChange={(event) => {
@@ -295,11 +296,11 @@ export default function ContactForm(props: Props) {
               near={draft.homeCities[0] ? (draft.homeCityPoints?.[draft.homeCities[0]] ?? knownCity(draft.homeCities[0])) : undefined}
             />
             <label className="phone-field" data-component="ContactForm">
-              <span className="sr-only">Phone number</span>
+              <span className="sr-only">{t("addContact.phone")}</span>
               <input
                 type="tel"
                 autoComplete="off"
-                placeholder="Phone number"
+                placeholder={t("addContact.phone")}
                 value={draft.phone}
                 onChange={(event) => {
                   const phone = event.currentTarget.value;
@@ -311,15 +312,15 @@ export default function ContactForm(props: Props) {
             {REAL_BACKEND ? (
               <>
                 <label className="phone-field" data-component="ContactForm">
-                  <span className="sr-only">Email</span>
-                  <input type="email" placeholder="Email" value={draft.email ?? ""} onChange={(e) => {
+                  <span className="sr-only">{t("addContact.email")}</span>
+                  <input type="email" placeholder={t("addContact.email")} value={draft.email ?? ""} onChange={(e) => {
                     const email = e.currentTarget.value;
                     onChange((current) => ({ ...current, email }));
                   }} />
                 </label>
                 <label className="phone-field" data-component="ContactForm">
-                  <span className="sr-only">Notes</span>
-                  <input placeholder="Notes" value={draft.notes ?? ""} onChange={(e) => {
+                  <span className="sr-only">{t("addContact.notes")}</span>
+                  <input placeholder={t("addContact.notes")} value={draft.notes ?? ""} onChange={(e) => {
                     const notes = e.currentTarget.value;
                     onChange((current) => ({ ...current, notes }));
                   }} />
@@ -327,10 +328,10 @@ export default function ContactForm(props: Props) {
               </>
             ) : null}
             {props.onScanSocialHub && !draft.accounts.some(({ kind }) => kind === "socialhub-peer") ? (
-              <button type="button" className="button outline" onClick={props.onScanSocialHub}>Scan SocialHub QR</button>
+              <button type="button" className="button outline" onClick={props.onScanSocialHub}>{t("addContact.scanSocialHubQr")}</button>
             ) : null}
             <p className="form-note" data-component="ContactForm">
-              {REAL_BACKEND && !guest ? "Saved to your account with end-to-end encryption." : "Saved only in this browser."} Place and address search send what you type to OpenStreetMap services.
+              {REAL_BACKEND && !guest ? t("addContact.formNoteAccount") : t("addContact.formNoteBrowser")}
             </p>
           </div>
         </div>
@@ -340,8 +341,8 @@ export default function ContactForm(props: Props) {
           </p>
         ) : null}
         <div className="save-area" data-component="ContactForm">
-          <button type="submit" aria-label={props.submitLabel ?? "Save contact"} disabled={!!photoFile || saving} className="save" data-component="ContactForm">
-            {saving ? "Saving…" : props.submitLabel ?? "Save"}
+          <button type="submit" aria-label={props.submitLabel ?? t("addContact.saveContact")} disabled={!!photoFile || saving} className="save" data-component="ContactForm">
+            {saving ? t("addContact.saving") : props.submitLabel ?? t("common.save")}
           </button>
         </div>
       </form>
