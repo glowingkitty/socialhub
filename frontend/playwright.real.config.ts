@@ -39,6 +39,14 @@ export default defineConfig({
     // Every flow in Chromium (passkeys need its virtual authenticator).
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: camera, permissions: ['geolocation', 'camera', 'microphone'], viewport: { width: 1440, height: 900 }, ...(proof ? { video: { mode: 'on', size: { width: 1440, height: 900 } } } : {}) } },
     { name: 'phone', grep: /@phone/, use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', launchOptions: camera, permissions: ['geolocation', 'camera', 'microphone'], viewport: { width: 390, height: 844 }, ...(proof ? { video: { mode: 'on', size: { width: 390, height: 844 } } } : {}) } },
+    {
+      name: "pwa",
+      testMatch: "**/pwa.spec.ts",
+      use: {
+        ...devices["Pixel 7"], channel: "chromium", viewport: { width: 390, height: 844 },
+        ...(proof ? { launchOptions: { slowMo: 180 }, video: { mode: "on", size: { width: 390, height: 844 } } } : {}),
+      },
+    },
     // The core in a worker with sync XHR, IndexedDB and Web Locks: smoke in the other engines.
     { name: 'firefox', grep: /@engines/, use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
     { name: 'webkit', grep: /@engines/, use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },

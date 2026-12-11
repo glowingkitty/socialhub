@@ -1,8 +1,8 @@
 /*
  * SocialHub reminder service worker (docs/specs/chat-reminders.md).
  *
- * Its only job is to show chat reminders while SocialHub is closed. It is not a progressive web
- * app: no fetch handler, no caching, no manifest, no install prompt.
+ * This worker handles notification delivery and clicks. Navigation stays on the network.
+ * Keep fetch handling and Cache Storage out of this worker.
  *
  * The server's push carries only random ids: {"v":1,"reply":[chat ids],"remind":[reminder ids]}.
  * The wording is built here from data this browser keeps (an encrypted snapshot the page writes

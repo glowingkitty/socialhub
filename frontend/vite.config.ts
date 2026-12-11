@@ -1,4 +1,5 @@
 import react from "@vitejs/plugin-react";
+import pwaBuild from "./pwa-build";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 
 /**
@@ -71,7 +72,7 @@ export default defineConfig(({ mode }) => {
   const whistle = existsSync(`${whistleDir}socialhub_whistle.js`);
   const whistleStub = fileURLToPath(new URL("./src/lib/whistle/whistle-stub.ts", import.meta.url));
   return {
-  plugins: [optionalMediabunny(), idleShutdown(), react()],
+  plugins: [optionalMediabunny(), idleShutdown(), react(), ...(real ? [pwaBuild()] : [])],
   resolve: {
     alias: [
       { find: "#lib", replacement: fileURLToPath(new URL("./src/lib", import.meta.url)) },

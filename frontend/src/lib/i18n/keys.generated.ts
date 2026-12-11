@@ -4339,6 +4339,11 @@ export interface MessageParams {
   "profile.viewProfilePicture": undefined;
   "profile.weMet": undefined;
   "profile.zoom": undefined;
+  "pwa.install": undefined;
+  "pwa.installBody": undefined;
+  "pwa.installTitle": undefined;
+  "pwa.update": undefined;
+  "pwa.updateBody": undefined;
   "requests.a11yUnblock": { "name": string | number };
   "requests.a11yUndoDecline": { "name": string | number };
   "requests.a11yUndoReject": { "name": string | number };

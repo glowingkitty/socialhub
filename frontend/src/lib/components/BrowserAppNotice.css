@@ -1,0 +1,42 @@
+.browser-app-notice {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem 1rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.browser-app-notice p {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+.browser-app-notice-actions {
+  display: flex;
+  gap: .5rem;
+}
+
+.browser-app-notice-actions button {
+  min-height: 2.75rem;
+}
+
+.browser-app-notice-position {
+  position: fixed;
+  z-index: 45;
+  top: calc(env(safe-area-inset-top) + 5.25rem);
+  inset-inline: .75rem;
+  max-width: 32rem;
+  margin-inline: auto;
+  pointer-events: none;
+}
+
+.browser-app-notice-position > * {
+  pointer-events: auto;
+}

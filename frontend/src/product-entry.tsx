@@ -6,6 +6,7 @@ import { captureInviteLink } from "#lib/invite-link";
 import { captureProfileLink } from "#lib/profile-link";
 import { captureGroupInvite } from "#lib/group-invite";
 import App from "./App";
+import BrowserApp from "#lib/components/BrowserApp";
 import { initI18n } from "#lib/i18n";
 import { installPinchNavigation } from "#lib/pinch-navigation";
 import RenderBoundary from "./RenderBoundary";
@@ -35,4 +36,9 @@ installPinchNavigation();
 // Hidden test build only (VITE_BACKEND_MODE=real): start the WASM core worker. The constant is
 // false in the public demo, where `socialhub-real-entry` is an empty stub (vite.config.ts).
 if (REAL_BACKEND) void startRealBackend();
-createRoot(document.getElementById("root")!).render(<RenderBoundary><App /></RenderBoundary>);
+createRoot(document.getElementById("root")!).render(
+  <RenderBoundary>
+    <App />
+    {REAL_BACKEND && !location.pathname.startsWith("/dev/") && <BrowserApp />}
+  </RenderBoundary>,
+);

@@ -16,6 +16,10 @@ start_web_stack() {
   export SOCIALHUB_API_URL="$SOCIALHUB_ORIGIN/api" SOCIALHUB_CLI="$root/target/debug/socialhub"
   export SOCIALHUB_STATIC_ROOT="$root/frontend/build-real" SOCIALHUB_API_UPSTREAM=127.0.0.1:8017
   export SOCIALHUB_WEB_BIND=127.0.0.1 SOCIALHUB_EXTERNAL_WEB=1
+  if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then
+    ln -s build-real "$root/frontend/build-live"
+    export SOCIALHUB_STATIC_ROOT="$root/frontend/build-live"
+  fi
   export SOCIALHUB_MAILBOX="$root/.local/development-mailbox"
   export SOCIALHUB_E2B_CALL_BUDGET=1
   # Telegram sticker import against a local Bot API mock (synthetic fixtures only).

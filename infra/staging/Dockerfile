@@ -67,7 +67,7 @@ FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS web-build
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN corepack pnpm install --frozen-lockfile
-COPY frontend/index.html frontend/vite.config.ts ./
+COPY frontend/index.html frontend/vite.config.ts frontend/pwa-build.ts ./
 COPY frontend/static/ static/
 COPY frontend/src/ src/
 COPY catalog/congress-40c3.json /src/catalog/

@@ -216,6 +216,7 @@ the AI-authored stickers**, so they carry the same third-party content.
 | Path(s) | Count | Kind | Where used | Origin + evidence | Class | Action |
 | --- | ---: | --- | --- | --- | --- | --- |
 | `apple/SocialHub/Resources/Assets.xcassets/AppIcon.appiconset/*.png` | 11 | "S" in a cream circle on terracotta, 16–1024 px | Apple app icon (`Contents.json`) | "fix(apple): add placeholder app icon" (`487abea`, Claude session), sizes added in `2225998`; no generator script tracked | generated-by-project-code | keep; replace with Marco's icon before release, or track the generator |
+| `frontend/static/pwa/icon-{192,512}.png` | 2 | Cream S mark on terracotta | Browser installation icons | Existing project-generated Apple app icon, resized to 192 px and copied at 512 px | generated-by-project-code | keep |
 | `apple/SocialHub/Resources/Fonts/LexendDeca-{Regular,Medium,SemiBold,Bold}.ttf` | 4 | TrueType | `apple/project.yml:53` `UIAppFonts` | Lexend Deca, The Lexend Project Authors (Google Fonts); `84008b9` | third-party/licensed, **SIL OFL 1.1**; `apple/SocialHub/Resources/Fonts/OFL.txt` is tracked alongside | keep |
 | Web fonts (not tracked): `@fontsource/lexend-deca@5.3.0` (400/500/600/700, `src/main.tsx:2-5`) | – | woff2 from npm | all web text | npm package | third-party/licensed, SIL OFL 1.1 | keep (licence ships in the package) |
 | `@fontsource/inter@5.3.0` (dependency in `frontend/package.json`) | – | npm | **not imported** anywhere in `frontend/src` | npm package | third-party/licensed, SIL OFL 1.1 | keep or drop the unused dependency |

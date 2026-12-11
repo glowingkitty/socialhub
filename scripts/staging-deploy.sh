@@ -166,6 +166,21 @@ if has web; then
     printf '.vercel\n' > "$dest/.gitignore"
     tmp="$(docker create "socialhub-staging-web:$short")"
     docker cp "$tmp:/srv/." "$dest/.vercel/output/static"; docker rm "$tmp" >/dev/null
+    # Keep one previous release's hashed assets for open tabs that lazy-load views.
+    # Redeploy a prior revision for a rollback so its clients get the same protection.
+    if docker image inspect "socialhub-staging-web:before-$short" >/dev/null 2>&1; then
+      previous_assets="$(mktemp -d "$dest/previous-assets.XXXXXXXX")"
+      tmp="$(docker create "socialhub-staging-web:before-$short")"
+      docker cp "$tmp:/srv/assets/." "$previous_assets"
+      docker rm "$tmp" >/dev/null
+      for file in "$previous_assets"/*; do
+        if [[ -f "$file" && "${file##*/}" =~ -[A-Za-z0-9_-]{8}\.[^.]+$ ]]; then
+          mkdir -p "$dest/.vercel/output/static/assets"
+          cp -an -- "$file" "$dest/.vercel/output/static/assets/"
+        fi
+      done
+      rm -rf -- "$previous_assets"
+    fi
     if [[ -n "$expect" ]] && ! grep -rqF -- "$expect" "$dest/.vercel/output/static"; then
       echo "staging-deploy: the web bundle lacks the expected text" >&2; finish "failed(expect)"; exit 1
     fi
@@ -175,7 +190,7 @@ if has web; then
       [[ "$url" =~ ^https://socialhub-staging-[[:alnum:]-]+\.vercel\.app$ ]] || { echo "unexpected Vercel URL: $url" >&2; exit 1; }
       vercel promote "$url" --yes --scope "$vercel_scope"
     ) || { finish "failed(vercel)"; exit 1; }
-    asset="$(grep -o 'assets/index-[[:alnum:]_-]*\.js' "$dest/.vercel/output/static/index.html" | head -1)"
+    asset="$(grep -Eo 'assets/index-[[:alnum:]_-]*\.js' "$dest/.vercel/output/static/index.html" | head -1)"
     for _ in $(seq 1 36); do
       if curl -fs --max-time 10 "$SOCIALHUB_ORIGIN/" | grep -q "$asset"; then
         echo "staging-deploy: $SOCIALHUB_ORIGIN serves $asset (web $short)"; break
@@ -184,6 +199,10 @@ if has web; then
     done
     curl -fs --max-time 10 "$SOCIALHUB_ORIGIN/" | grep -q "$asset" \
       || { echo "staging-deploy: the public alias does not serve $asset" >&2; finish "failed(alias)"; exit 1; }
+    if [[ -f "$dest/.vercel/output/static/pwa/version.json" ]]; then
+      node "$root/frontend/scripts/check-pwa-release.mjs" "$SOCIALHUB_ORIGIN" "$dest/.vercel/output/static" \
+        || { finish "failed(pwa-headers)"; exit 1; }
+    fi
   fi
 fi
 

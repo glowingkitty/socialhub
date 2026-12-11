@@ -4,7 +4,7 @@
  * first section's before the first render). Anything else loads on first use or when idle.
  * A new namespace needs an entry here only if it should load early.
  */
-export const CORE_NAMESPACES: readonly string[] = ["common", "language", "shell", "settings", "onboarding", "errors", "notifications", "history", "a11y"];
+export const CORE_NAMESPACES: readonly string[] = ["common", "language", "shell", "settings", "onboarding", "errors", "notifications", "pwa", "history", "a11y"];
 
 export const SECTION_NAMESPACES: Readonly<Record<string, readonly string[]>> = {
   people: ["people", "requests", "profile", "pictures"],

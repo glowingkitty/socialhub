@@ -6,10 +6,8 @@
  * - Permission is asked only in context: when you set your first reminder, turn reply
  *   reminders on, tap "Allow notifications" in settings, or answer the in-context card after
  *   a first message, post or event (docs/specs/notification-permission.md). Never on page load.
- * - No progressive web app: no manifest or install prompt. Desktop Chrome, Edge, Firefox and
- *   Safari deliver push to an ordinary website with a service worker. iOS/iPadOS Safari only
- *   does so for home-screen web apps, so there reminders show while SocialHub is open
- *   (the Apple app covers iPhone and iPad).
+ * - The live app supports home-screen installation. Browsers can also deliver push to ordinary
+ *   websites where supported. iOS and iPadOS require a home-screen web app.
  * - Only signed-up accounts subscribe (the server needs to know where to send the wake-up).
  *   Guests and the demo get reminders while the page is open.
  * - The snapshot holds chat names and which reminder id belongs to which chat, encrypted with a
@@ -20,8 +18,8 @@
  */
 import { language, subscribeLanguage, t, type MessageKey } from "#lib/i18n";
 import { observable } from "./store";
+import { registerNotificationWorker } from "./notification-worker";
 
-const SW_URL = "/reminder-sw.js";
 const DB = "socialhub-reminders";
 const STORE = "kv";
 const AAD = new TextEncoder().encode("socialhub-reminder-snapshot-v1");
@@ -76,14 +74,6 @@ export async function askPermission(): Promise<boolean> {
   return Notification.permission === "granted";
 }
 
-async function registration() {
-  if (pushSupport() !== "push") return null;
-  try {
-    return await navigator.serviceWorker.register(SW_URL, { scope: "/" });
-  } catch {
-    return null;
-  }
-}
 
 const b64url = (buffer: ArrayBuffer | null) => {
   if (!buffer) return "";
@@ -103,7 +93,7 @@ export async function ensurePush(api: PushApi | null) {
     pushState.subscribed = false;
     return false;
   }
-  const reg = await registration();
+  const reg = pushSupport() === "push" ? await registerNotificationWorker() : null;
   if (!reg || !api) {
     pushState.subscribed = false;
     return false;

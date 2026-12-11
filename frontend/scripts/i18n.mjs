@@ -35,9 +35,9 @@ const OUT_SWIFT = join(root, "apple/SocialHubKit/Sources/SocialHubKit/L10n/Strin
 const OUT_MANIFEST = join(i18nDir, "manifest.generated.ts");
 const SOURCE = "en";
 /** Namespaces the Rust server renders: plain `{arg}` placeholders only (no plurals, no tags). */
-const SERVER_NAMESPACES = new Set(["server", "email"]);
+const SERVER_NAMESPACES = new Set(["server", "email", "pwa"]);
 /** Namespaces only the server uses: not in the Apple String Catalog. */
-const NOT_APPLE = new Set(["server", "email"]);
+const NOT_APPLE = new Set(["server", "email", "pwa"]);
 const RTL = new Set(["ar", "fa", "he", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"]);
 const PLURAL_CATEGORIES = new Set(["zero", "one", "two", "few", "many", "other", "=0"]);
 
