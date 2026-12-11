@@ -838,14 +838,19 @@ struct MessageComposer: View {
         if picker { scheduleHintSeen = true }
         scheduleHint = false
         focused = false
-        let create: (@MainActor (Date) async throws -> Void)? = canSchedule ? { date in
-            try await onSchedule?(body, date, preview, mentions)
-            if draft.trimmingCharacters(in: .whitespacesAndNewlines) == body {
-                draft = ""
-                chosenMentions = []
-                clearLinkPreview()
+        let create: (@MainActor (Date) async throws -> Void)?
+        if canSchedule, let onSchedule {
+            create = { @MainActor (date: Date) async throws -> Void in
+                try await onSchedule(body, date, preview, mentions)
+                if draft.trimmingCharacters(in: .whitespacesAndNewlines) == body {
+                    draft = ""
+                    chosenMentions = []
+                    clearLinkPreview()
+                }
             }
-        } : nil
+        } else {
+            create = nil
+        }
         model.schedulePanel = SchedulePresentation(chat: id, startsWithPicker: picker, create: create)
     }
 

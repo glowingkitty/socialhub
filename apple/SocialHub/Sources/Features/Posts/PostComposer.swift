@@ -1187,11 +1187,16 @@ struct PostComposer: View {
 
     private func openSchedule(picker: Bool) {
         textFocused = false
-        let create: (@MainActor (Date) async throws -> Void)? = canPost && !model.guest.active ? { date in
-            guard await composer.publish(scheduleAt: date, onPublished: onPublished) else {
-                throw CoreError("scheduled_post_not_approved")
+        let create: (@MainActor (Date) async throws -> Void)?
+        if canPost && !model.guest.active {
+            create = { @MainActor (date: Date) async throws -> Void in
+                guard await composer.publish(scheduleAt: date, onPublished: onPublished) else {
+                    throw CoreError("scheduled_post_not_approved")
+                }
             }
-        } : nil
+        } else {
+            create = nil
+        }
         model.schedulePanel = SchedulePresentation(startsWithPicker: picker, create: create)
     }
 
