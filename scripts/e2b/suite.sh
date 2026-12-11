@@ -233,7 +233,7 @@ run_suite() {
       # has a stub when its WASM is missing.
       rust_toolchain; wasm_bindgen
       step "Signal-import WASM"; scripts/build-signal-import.sh
-      if [[ " $* " == *"proof-steps/whistle.mjs"* || " $* " == *"proof-steps/post-audio.mjs"* ]]; then
+      if [[ " $* " == *"proof-steps/whistle.mjs"* || " $* " == *"proof-steps/post-audio"* ]]; then
         # The real transcriber for its proof: WASM, pinned model, and a synthetic speech clip
         # from whistle-rust's test data (fetched for this run, never committed).
         step "Whistle WASM, model and speech clip"
