@@ -26,20 +26,21 @@ requests per registry size from 16 concurrent workers against the Rust API and D
 An authenticated, rate-limited issuer prefetched the one-use permits. The measurement starts
 after issuance and includes permit verification, the shared counter, response copying and
 sandbox loopback HTTP. Each request body is 78 bytes and requests three buckets, with one real
-prefix and two random decoys.
+prefix and two random decoys. All bucket responses within one snapshot have the same size.
 
-| Synthetic opted-in entries | Buckets | Smallest bucket | Requests/s | p95 | Mean response body |
+| Synthetic opted-in entries | Buckets | Smallest bucket before padding | Requests/s | p95 | Response body |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10,000 | 4 | 2,442 | 643.3 | 55.3 ms | 569,497 B |
-| 100,000 | 32 | 3,006 | 688.3 | 36.5 ms | 712,043 B |
+| 10,000 | 4 | 2,442 | 353.1 | 61.3 ms | 583,686 B |
+| 100,000 | 32 | 3,006 | 354.3 | 64.8 ms | 758,790 B |
 
 These are single sandbox runs using one synthetic handle per entry and in-memory snapshots.
 The responses cover about 75% and 9.4% of the respective registries per read. The run did not
-exercise relay egress, WAN latency, a live registry or concurrent updates. The smaller p95 at
-100,000 reflects this test run and does not establish a latency advantage at larger sizes.
+exercise relay egress, WAN latency, a live registry or concurrent updates. A full real registry
+needs at least 8,000 entries before four buckets of at least 2,000 real entries can exist.
 
 The integration tests used real HTTP for blinded issuance and bucket redemption, opened the
-matching account box locally, rejected credential headers, and rejected permit replay.
-The credentialed and credential-free paths used separate client instances.
+matching account box locally, rejected credential headers and query strings, and rejected
+permit replay and future-epoch stockpiling. The credentialed and credential-free paths used
+separate client instances. The same E2B job checked the Rust core on the WASM target.
 
-E2B shell passed a2058a5e6ce5 3m16s.
+E2B shell passed 79317fe91613 4m28s.
