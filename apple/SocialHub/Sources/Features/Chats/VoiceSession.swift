@@ -98,7 +98,7 @@ final class VoiceSession {
             } catch {
                 self.source = nil
                 self.live = nil
-                notify((error as? LocalizedError)?.errorDescription ?? "Recording didn’t start.")
+                notify((error as? LocalizedError)?.errorDescription ?? L10n.Voice.startFailed)
                 return
             }
             // Cancelled while the microphone was starting.
@@ -155,7 +155,7 @@ final class VoiceSession {
                 try await source.resume()
             } catch {
                 if var again = live, self.source === source { again.phase = .paused; live = again }
-                notify((error as? LocalizedError)?.errorDescription ?? "Recording didn’t continue.")
+                notify((error as? LocalizedError)?.errorDescription ?? L10n.Voice.continueFailed)
             }
         }
     }
@@ -192,7 +192,7 @@ final class VoiceSession {
         } catch {
             // The CAF file stays as the draft.
             endLive()
-            notify("The recording couldn’t be prepared.")
+            notify(L10n.Voice.prepareFailed)
             return nil
         }
     }

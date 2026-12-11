@@ -128,7 +128,7 @@ final class SpeechModelStore {
             return
         }
         // Other UI tests never download 337 MB.
-        if arguments.contains("-SHUITest") { state = .unavailable("Not downloaded in UI tests."); return }
+        if arguments.contains("-SHUITest") { state = .unavailable("Not downloaded in UI tests."); return // i18n-ignore: UI tests only }
         refresh()
     }
 
@@ -144,7 +144,7 @@ final class SpeechModelStore {
         downloadVoz()
     }
 
-    static let removedNote = "The transcription model was removed in Settings."
+    static var removedNote: String { L10n.Voice.modelRemovedNote }
 
     private func becameReady() {
         state = .ready
@@ -244,7 +244,7 @@ final class SpeechModelStore {
 
     /// A failed download is tried again a minute later, and at the next launch.
     private func failed() {
-        state = .unavailable("The transcription model couldn’t be downloaded yet. It is tried again automatically.")
+        state = .unavailable(L10n.Voice.modelDownloadFailed)
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(60))
             guard let self, case .unavailable = self.state, !VozAssetLocations.removedByUser else { return }
@@ -471,7 +471,7 @@ final class TranscriptStore {
                     try await live.saveTranscript(request.chatId, message: request.message.id, index: request.index, text: text, language: language)
                 } else {
                     var stored = (UserDefaults.standard.dictionary(forKey: self.demoKey) as? [String: String]) ?? [:]
-                    stored["\(request.chatId)/\(key)"] = text
+                    stored["\(request.chatId)/\(key)"] = text // i18n-ignore: storage key
                     UserDefaults.standard.set(stored, forKey: self.demoKey)
                 }
             }
@@ -556,9 +556,9 @@ struct SpeechModelSettingsView: View {
     private var note: String {
         switch store.state {
         case .ready:
-            return "Voice messages are transcribed on this device (model \(store.sizeText)). Your voice messages and their transcripts never leave it unencrypted."
+            return L10n.Voice.modelReadyNote(size: store.sizeText)
         case .downloading(let share):
-            return "The transcription model (\(store.sizeText)) is downloading: \(Int(share * 100))%."
+            return L10n.Voice.modelDownloading(size: store.sizeText, percent: Int(share * 100))
         case .unavailable(let reason):
             return reason
         }
@@ -566,13 +566,13 @@ struct SpeechModelSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Voice message transcripts").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+            Text(L10n.Voice.modelSettingsTitle).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
             Text(note).font(.lexend(10.4)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("speech-model-note")
             if store.state == .ready || store.isRemoved {
                 Button { if store.isRemoved { store.downloadAgain() } else { store.remove() } } label: {
-                    Text(store.isRemoved ? "Download again" : "Remove the transcription model")
+                    Text(store.isRemoved ? L10n.Voice.modelDownloadAgain : L10n.Voice.modelRemove)
                         .font(.lexend(12, .semibold)).foregroundStyle(theme.accent)
                         .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 36)
                         .background(Capsule().fill(theme.accentSoft))
@@ -594,12 +594,12 @@ struct TranscriptionCreditsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Acknowledgements").font(.lexend(12, .semibold)).foregroundStyle(theme.ink)
+            Text(L10n.Voice.acknowledgements).font(.lexend(12, .semibold)).foregroundStyle(theme.ink)
             Link(destination: URL(string: "https://desertant.com")!) {
-                Text("Voz by Desert Ant Labs").font(.lexend(10.4, .semibold)).foregroundStyle(theme.accent)
+                Text(verbatim: "Voz by Desert Ant Labs") // i18n-ignore: product name and attribution.font(.lexend(10.4, .semibold)).foregroundStyle(theme.accent)
             }
             .accessibilityIdentifier("credits-voz")
-            Text("On-device transcription. Voz is based on NVIDIA Parakeet TDT 0.6B v3 (© NVIDIA, licensed under CC BY 4.0, creativecommons.org/licenses/by/4.0). WhisperKit by Argmax (MIT) for other languages.")
+            Text(verbatim: "On-device transcription. Voz is based on NVIDIA Parakeet TDT 0.6B v3 (© NVIDIA, licensed under CC BY 4.0, creativecommons.org/licenses/by/4.0). WhisperKit by Argmax (MIT) for other languages.") // i18n-ignore: licence attribution stays English (docs/i18n.md "Legal texts")
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }

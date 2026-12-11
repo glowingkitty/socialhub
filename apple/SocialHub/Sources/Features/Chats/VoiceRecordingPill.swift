@@ -35,10 +35,10 @@ struct VoiceRecordingPill: View {
                 .accessibilityLabel(VoiceSessionLogic.pillLabel(title: live.title, elapsed: live.elapsed, paused: paused))
                 .accessibilityIdentifier("voice-pill-open")
                 if live.phase == .recording || paused {
-                    pillButton(paused ? "record.circle" : "pause.fill", label: paused ? "Resume recording" : "Pause recording", id: "voice-pill-pause") {
+                    pillButton(paused ? "record.circle" : "pause.fill", label: paused ? L10n.Voice.resumeRecording : L10n.Voice.pauseRecording, id: "voice-pill-pause") {
                         paused ? voice.resume() : voice.pause()
                     }
-                    pillButton("stop.fill", label: "Stop recording", id: "voice-pill-stop", fill: Self.red) {
+                    pillButton("stop.fill", label: L10n.Voice.stopRecording, id: "voice-pill-stop", fill: Self.red) {
                         let title = live.title
                         Task {
                             await voice.stop()
@@ -46,7 +46,7 @@ struct VoiceRecordingPill: View {
                         }
                     }
                 }
-                pillButton("xmark", label: "Cancel recording", id: "voice-pill-cancel") { voice.cancel() }
+                pillButton("xmark", label: L10n.Voice.cancelRecording, id: "voice-pill-cancel") { voice.cancel() }
             }
             .foregroundStyle(.white)
             .padding(.leading, 4).padding(.trailing, 3)
@@ -55,7 +55,7 @@ struct VoiceRecordingPill: View {
             .background(Capsule().fill(Color(red: 0.114, green: 0.114, blue: 0.122)))
             .shadow(color: .black.opacity(0.22), radius: 7, x: 0, y: 4)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Recording a voice message for \(live.title)")
+            .accessibilityLabel(L10n.Voice.a11yRecordingFor(name: live.title))
             .accessibilityIdentifier("voice-pill")
             .padding(.top, 6).padding(.bottom, 4)
             .transition(reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
@@ -83,10 +83,10 @@ struct VoiceBlockAlert: ViewModifier {
                                                                          set: { if !$0 { voice.blocked = nil } })) {
             if let live = voice.live, voice.shown.contains(live.chatId) {
                 // Already in that chat: its controls are right there.
-                Button("OK", role: .cancel) { voice.blocked = nil }
+                Button(L10n.Common.ok, role: .cancel) { voice.blocked = nil }
             } else {
-                Button("Not now", role: .cancel) { voice.blocked = nil }
-                Button("Go to recording") {
+                Button(L10n.Voice.notNow, role: .cancel) { voice.blocked = nil }
+                Button(L10n.Voice.goToRecording) {
                     voice.blocked = nil
                     if let live = voice.live { model.openChat(live.chatId) }
                 }

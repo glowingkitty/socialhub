@@ -15,6 +15,8 @@
  * `frontend/tests/unit/call-transcribe.vectors.json`).
  */
 
+import { t } from "#lib/i18n";
+
 export type TranscribeStatus = "off" | "asking" | "asked" | "active" | "paused";
 
 export interface Transcribe {
@@ -126,20 +128,6 @@ export function newSectionId() {
   return `s${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
 }
 
-export const TRANSCRIBE_TEXT = {
-  label: "Transcribe",
-  prompt: "Allow this call to be transcribed on device?",
-  allow: "Allow",
-  decline: "Decline",
-  /** Tapping the greyed-out toggle on the web: "Get the app" is a link to `APP_URL`. */
-  unavailableBefore: "Transcription runs offline in the SocialHub app.",
-  getApp: "Get the app",
-  /** The greyed-out toggle's accessible name (it is not disabled: a tap explains). */
-  unavailableLabel: "Transcribe, not available here",
-  unavailableAfter: "to transcribe calls.",
-  canStillAllow: "You can still allow it when someone in the call starts it.",
-};
-
 /**
  * Where "Get the app" leads. Set `VITE_SOCIALHUB_APP_URL` to the public TestFlight invite (later the
  * App Store page); until then it opens Apple's TestFlight app, which beta testers install first.
@@ -148,25 +136,24 @@ export const APP_URL: string =
   (import.meta.env?.VITE_SOCIALHUB_APP_URL as string | undefined) || "https://apps.apple.com/app/testflight/id899247664";
 
 /** The line under the controls. `name(p)` gives "You" or the person's name. */
-export function transcribeStatusText(t: Transcribe | undefined, me: string, name: (participant: string) => string): string | null {
-  if (!t) return null;
-  const who = (p: string | null) => (p ? name(p) : "Someone");
-  const possessive = (p: string | null) => (p === me ? "your" : `${who(p)}’s`);
-  switch (t.status) {
+export function transcribeStatusText(state: Transcribe | undefined, me: string, name: (participant: string) => string): string | null {
+  if (!state) return null;
+  const who = (p: string | null) => (p ? name(p) : t("calls.someone"));
+  switch (state.status) {
     case "asking": {
-      const waiting = t.participants.filter((p) => !t.allowed.includes(p)).map(who);
-      return `Waiting for ${waiting.join(", ")} to allow transcription…`;
+      const waiting = state.participants.filter((p) => !state.allowed.includes(p)).map(who);
+      return t("calls.transcribeWaiting", { names: waiting.join(", ") });
     }
     case "asked":
-      return `${who(t.requester)} wants to transcribe this call on their device. The audio stays there; only the text is shared with this chat, end-to-end encrypted.`;
+      return t("calls.transcribeAsked", { name: who(state.requester) });
     case "active":
-      return `Transcribing on ${possessive(t.requester)} device`;
+      return state.requester === me ? t("calls.transcribeActiveMine") : t("calls.transcribeActiveOther", { name: who(state.requester) });
     case "paused":
-      return "Transcription paused until everyone allows";
+      return t("calls.transcribePaused");
     default:
-      if (!t.notice) return null;
-      if (t.notice.kind === "declined") return t.notice.by === me ? "You declined transcription" : `${who(t.notice.by)} declined transcription`;
-      if (t.notice.kind === "left") return "Transcription stopped";
-      return `${t.notice.by === me ? "You" : who(t.notice.by)} stopped transcription · what was transcribed is kept`;
+      if (!state.notice) return null;
+      if (state.notice.kind === "declined") return state.notice.by === me ? t("calls.transcribeDeclinedMine") : t("calls.transcribeDeclinedOther", { name: who(state.notice.by) });
+      if (state.notice.kind === "left") return t("calls.transcribeLeft");
+      return state.notice.by === me ? t("calls.transcribeStoppedMine") : t("calls.transcribeStoppedOther", { name: who(state.notice.by) });
   }
 }

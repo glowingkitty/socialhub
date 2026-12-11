@@ -3,6 +3,7 @@
  * (docs/specs/calls.md). Calls with people you haven't met in person are always relayed.
  * Mirrors `CallRelaySettingView` in the Apple app.
  */
+import { t } from "#lib/i18n";
 import { useStore } from "#lib/store";
 import { calls, saveRelaySetting } from "#lib/calls/state";
 import "./ReminderSettings.css";
@@ -10,7 +11,7 @@ import "./ReminderSettings.css";
 export default function CallRelaySetting({ onChange }: { onChange?: (value: boolean) => void }) {
   useStore();
   return (
-    <div className="reminder-settings call-relay-setting" role="group" aria-label="Calls" data-component="CallRelaySetting">
+    <div className="reminder-settings call-relay-setting" role="group" aria-label={t("calls.relayGroup")} data-component="CallRelaySetting">
       <label className="call-relay-toggle" data-component="CallRelaySetting">
         <input
           type="checkbox"
@@ -23,12 +24,10 @@ export default function CallRelaySetting({ onChange }: { onChange?: (value: bool
             onChange?.(value);
           }}
         />
-        <span>Always relay calls to hide my IP address</span>
+        <span>{t("calls.relayToggle")}</span>
       </label>
       <p className="note" data-component="CallRelaySetting">
-        Calls with people you haven’t met in person always go through SocialHub’s relay, so neither of you
-        learns the other’s IP address. Turn this on to relay every call. Relayed calls stay end-to-end
-        encrypted; the relay only passes on scrambled audio.
+        {t("calls.relayNote")}
       </p>
     </div>
   );

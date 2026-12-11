@@ -73,7 +73,7 @@ final class StickerLibraryModel {
 
     /// A part's bytes, decrypted once per launch.
     func data(_ id: String, part: StickerPart) async throws -> Data {
-        let key = "\(id)\u{0}\(part.rawValue)"
+        let key = "\(id)\u{0}\(part.rawValue)" // i18n-ignore: cache key
         if let hit = cache[key] { return hit }
         let bytes = try await store.bytes(id, part: part)
         cache[key] = bytes
@@ -97,7 +97,7 @@ final class StickerLibraryModel {
         }
         return StickerSource(id: "msg:\(chatId):\(messageId)", format: own.format, hasStill: own.still, hasAnim: own.anim) { [weak self] part in
             guard let self else { throw StickerError("sticker_part_missing") }
-            let key = "msg\u{0}\(chatId)\u{0}\(messageId)\u{0}\(part.rawValue)"
+            let key = "msg\u{0}\(chatId)\u{0}\(messageId)\u{0}\(part.rawValue)" // i18n-ignore: cache key
             if let hit = self.cache[key] { return hit }
             guard let live = self.live else { throw StickerError("sticker_part_missing") }
             let bytes = try await live.chatSticker(chatId, message: messageId, part: part)

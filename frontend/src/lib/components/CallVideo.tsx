@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import CallIcon from "./CallIcons";
+import { t } from "#lib/i18n";
 
 export function CallVideo({ stream, mirrored, muted = true, className, label, contain }: {
   stream: MediaStream | null;
@@ -106,7 +107,7 @@ export function ZoomableScreen({ stream, title }: { stream: MediaStream | null; 
         className="call-zoom"
         role="img"
         tabIndex={0}
-        aria-label={`${title}’s shared screen, ${Math.round(zoom.scale * 100)} percent. Pinch or use the plus and minus buttons to zoom.`}
+        aria-label={t("calls.a11ySharedScreen", { name: title, percent: Math.round(zoom.scale * 100) })}
         onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -119,10 +120,10 @@ export function ZoomableScreen({ stream, title }: { stream: MediaStream | null; 
           <CallVideo stream={stream} contain label="" />
         </div>
       </div>
-      <div className="call-zoom-buttons" role="group" aria-label="Zoom">
-        <button type="button" onClick={() => zoomAt(zoom.scale * 1.5)} aria-label="Zoom in" disabled={zoom.scale >= MAX}><CallIcon name="plus" size={18} /></button>
-        <button type="button" onClick={() => zoomAt(zoom.scale / 1.5)} aria-label="Zoom out" disabled={zoom.scale <= MIN}><CallIcon name="minus" size={18} /></button>
-        <button type="button" onClick={() => zoomAt(1)} aria-label="Fit the screen" disabled={zoom.scale === 1}><CallIcon name="fit" size={18} /></button>
+      <div className="call-zoom-buttons" role="group" aria-label={t("calls.a11yZoom")}>
+        <button type="button" onClick={() => zoomAt(zoom.scale * 1.5)} aria-label={t("calls.a11yZoomIn")} disabled={zoom.scale >= MAX}><CallIcon name="plus" size={18} /></button>
+        <button type="button" onClick={() => zoomAt(zoom.scale / 1.5)} aria-label={t("calls.a11yZoomOut")} disabled={zoom.scale <= MIN}><CallIcon name="minus" size={18} /></button>
+        <button type="button" onClick={() => zoomAt(1)} aria-label={t("calls.a11yZoomFit")} disabled={zoom.scale === 1}><CallIcon name="fit" size={18} /></button>
       </div>
     </div>
   );

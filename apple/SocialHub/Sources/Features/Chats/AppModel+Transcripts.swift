@@ -62,7 +62,7 @@ extension AppModel {
         let name = "voice-fixture-received.m4a"
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? Data(repeating: 1, count: 4000).write(to: folder.appendingPathComponent(name))
-        var item = ChatMedia(kind: .audio, width: 1, height: 1, duration: 3.2, filename: "Voice message.m4a", mime: "audio/mp4",
+        var item = ChatMedia(kind: .audio, width: 1, height: 1, duration: 3.2, filename: "Voice message.m4a", mime: "audio/mp4", // i18n-ignore: UI-test fixture file name
                              stored: ["full": name])
         item.waveform = (0..<64).map { ($0 * 53) % 256 }
         item.size = 4000

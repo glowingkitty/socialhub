@@ -6,7 +6,8 @@
  * account, like sending files. Recently used stickers are remembered per device.
  */
 import { useSyncExternalStore } from "react";
-import { STICKER_PACKS } from "./stickers";
+import { STICKER_PACKS, type PlainKey } from "./stickers";
+import { t } from "./i18n";
 import { REAL_BACKEND } from "./backend/mode";
 import {
   STICKER_PX,
@@ -169,7 +170,7 @@ export function recentStickers(packs: OwnPack[], recent: string[]): PickedSticke
   return out;
 }
 export function stickerAlt(sticker: OwnSticker, pack: OwnPack) {
-  return sticker.emoji ? `${sticker.emoji} from ${pack.title}` : `Sticker from ${pack.title}`;
+  return sticker.emoji ? t("stickers.altOwnEmoji", { emoji: sticker.emoji, pack: pack.title }) : t("stickers.altOwn", { pack: pack.title });
 }
 
 // ---- artwork URLs ------------------------------------------------------------------------
@@ -240,34 +241,34 @@ export function messageStickerSource(chatId: string, messageId: string, own: Own
 
 // ---- editing -------------------------------------------------------------------------------
 
-const ERRORS: Record<string, string> = {
-  account_required: "Create an account to make or import sticker packs.",
-  invalid_sticker_link: "That isn’t a Telegram sticker link. Paste a link like t.me/addstickers/name, or just the name.",
-  not_a_sticker_link: "This Telegram link isn’t a sticker pack. Private chat, group or channel links can’t be imported.",
-  sticker_pack_not_found: "No public sticker pack has this name. Check the link and try again.",
-  telegram_rate_limited: "Too many imports in a short time. Try again in a few minutes.",
-  telegram_busy: "Telegram is busy right now. Try again in a minute.",
-  telegram_import_unavailable: "Importing from Telegram isn’t set up on this server yet.",
-  telegram_unreachable: "Telegram can’t be reached right now. Try again later.",
-  telegram_error: "Telegram sent something unexpected. Try again later.",
-  not_a_sticker_file: "This file isn’t a sticker.",
-  invalid_ticket: "The import took too long. Start it again.",
-  pack_full: "This pack is full.",
-  sticker_pack_limit: "You have the most sticker packs you can keep. Delete one to add another.",
-  sticker_limit: "You have the most stickers you can keep. Delete some to add more.",
-  sticker_storage_limit: "Your sticker storage is full. Delete some packs to add more.",
-  sticker_too_large: "This sticker is too large.",
-  unsupported_image: "This image type can’t be used for a sticker.",
-  unsupported_sticker_type: "This file type can’t be used for a sticker.",
-  invalid_pack_title: "Give the pack a name.",
-  video_unsupported: "This browser can’t convert video stickers.",
-  demo_unavailable: "Telegram import works in the live app.",
+const ERRORS: Record<string, PlainKey> = {
+  account_required: "stickers.errorAccountRequired",
+  invalid_sticker_link: "stickers.errorInvalidStickerLink",
+  not_a_sticker_link: "stickers.errorNotAStickerLink",
+  sticker_pack_not_found: "stickers.errorStickerPackNotFound",
+  telegram_rate_limited: "stickers.errorTelegramRateLimited",
+  telegram_busy: "stickers.errorTelegramBusy",
+  telegram_import_unavailable: "stickers.errorTelegramImportUnavailable",
+  telegram_unreachable: "stickers.errorTelegramUnreachable",
+  telegram_error: "stickers.errorTelegramError",
+  not_a_sticker_file: "stickers.errorNotAStickerFile",
+  invalid_ticket: "stickers.errorInvalidTicket",
+  pack_full: "stickers.errorPackFull",
+  sticker_pack_limit: "stickers.errorStickerPackLimit",
+  sticker_limit: "stickers.errorStickerLimit",
+  sticker_storage_limit: "stickers.errorStickerStorageLimit",
+  sticker_too_large: "stickers.errorStickerTooLarge",
+  unsupported_image: "stickers.errorUnsupportedImage",
+  unsupported_sticker_type: "stickers.errorUnsupportedStickerType",
+  invalid_pack_title: "stickers.errorInvalidPackTitle",
+  video_unsupported: "stickers.errorVideoUnsupported",
+  demo_unavailable: "stickers.errorDemoUnavailable",
 };
 /** Readable text for a library or import error. */
 export function stickerErrorText(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   const code = raw.replace(/^\d{3}:\s*/, "").trim();
-  return ERRORS[code] ?? (/429/.test(raw) ? ERRORS.telegram_rate_limited : "Something went wrong. Try again.");
+  return t(ERRORS[code] ?? (/429/.test(raw) ? ERRORS.telegram_rate_limited : "stickers.errorGeneric"));
 }
 
 async function edit<T>(f: (s: StickerStore) => Promise<T>): Promise<T> {
@@ -300,7 +301,7 @@ export async function addImages(packId: string, files: File[], onProgress: (p: P
       if (pack && pack.stickers.length + progress.done - progress.failed.length >= limits.perPack) throw new StickerError("pack_full");
       await s.addSticker(packId, await prepareOwnSticker(file), "");
     } catch (error) {
-      progress.failed.push({ label: file.name || "Image", reason: stickerErrorText(error) });
+      progress.failed.push({ label: file.name || t("stickers.failedImage"), reason: stickerErrorText(error) });
     }
     progress.done++;
     onProgress({ ...progress, failed: [...progress.failed] });
@@ -332,7 +333,7 @@ export async function importTelegramPack(set: TelegramSet, onProgress: (p: Progr
     try {
       await s.addSticker(pack.id, await telegramSticker(s, item), item.emoji);
     } catch (error) {
-      progress.failed.push({ label: `${item.emoji || "Sticker"} ${index + 1}`, reason: stickerErrorText(error) });
+      progress.failed.push({ label: item.emoji ? `${item.emoji} ${index + 1}` : t("stickers.failedSticker", { number: index + 1 }), reason: stickerErrorText(error) }); // i18n-ignore: the emoji and a number
     }
     progress.done++;
     onProgress({ ...progress, failed: [...progress.failed] });

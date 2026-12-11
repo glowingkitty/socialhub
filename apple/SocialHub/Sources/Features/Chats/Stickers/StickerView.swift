@@ -86,13 +86,13 @@ struct StickerView: View {
             .accessibilityLabel(alt)
             .accessibilityHidden(alt.isEmpty)
             .accessibilityAddTraits(alt.isEmpty ? [] : .isImage)
-            .accessibilityValue(failed ? "Sticker unavailable" : "")
+            .accessibilityValue(failed ? L10n.Stickers.unavailable : "")
     }
 
     @ViewBuilder
     private var content: some View {
         if failed {
-            Text("Sticker unavailable")
+            Text(L10n.Stickers.unavailable)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                 .frame(width: size, height: size)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surfaceSoft))

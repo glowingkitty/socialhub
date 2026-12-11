@@ -98,8 +98,8 @@ final class TestCallTranscriber: CallTranscriber {
     private var started = Date()
     func start(media: CallMedia?) async -> Bool { started = Date(); return true }
     func stop() async -> [CallHeardSegment] {
-        [CallHeardSegment(speaker: .remote, text: "Are we still on for Saturday?", start: 0.2, end: 1.6),
-         CallHeardSegment(speaker: .local, text: "Yes, at the workshop at ten.", start: 2.4, end: 3.8)]
+        [CallHeardSegment(speaker: .remote, text: "Are we still on for Saturday?", start: 0.2, end: 1.6), // i18n-ignore: UI-test speech
+         CallHeardSegment(speaker: .local, text: "Yes, at the workshop at ten.", start: 2.4, end: 3.8)] // i18n-ignore: UI-test speech
     }
     func setMuted(_ muted: Bool) {}
     /// `-SHTranscriberNotReady`: as if the speech model were still downloading.

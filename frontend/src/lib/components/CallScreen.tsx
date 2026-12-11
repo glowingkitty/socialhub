@@ -10,8 +10,9 @@ import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
 import { CallVideo, ZoomableScreen } from "./CallVideo";
 import { callStatus, codeLabel, type CallView } from "#lib/calls/state";
+import { t, tRich } from "#lib/i18n";
 import { encryptionLabel, encryptionSentence } from "#lib/encryption-label";
-import { APP_URL, TRANSCRIBE_TEXT, toggleAction, transcribeOn, transcribeStatusText } from "#lib/calls/transcribe";
+import { APP_URL, toggleAction, transcribeOn, transcribeStatusText } from "#lib/calls/transcribe";
 import "./CallScreen.css";
 import "./CallTranscribe.css";
 
@@ -104,14 +105,16 @@ export default function CallScreen(props: CallScreenProps) {
         <section className="call-incoming" role="alertdialog" aria-modal="true" aria-labelledby="call-incoming-title" aria-describedby="call-incoming-kind" data-component="CallScreen">
           <img className="call-avatar call-pulse" src={avatar} alt="" />
           <h2 id="call-incoming-title">{call.title}</h2>
-          <p id="call-incoming-kind" className="call-kind" data-encryption={call.postQuantum ? "post-quantum" : "classical"}><CallIcon name="lock" size={16} /> {encryptionLabel(call.postQuantum)} {video ? "video" : "voice"} call</p>
+          <p id="call-incoming-kind" className="call-kind" data-encryption={call.postQuantum ? "post-quantum" : "classical"}><CallIcon name="lock" size={16} /> {video
+            ? call.postQuantum ? t("calls.incomingKindVideoPq") : t("calls.incomingKindVideo")
+            : call.postQuantum ? t("calls.incomingKindVoicePq") : t("calls.incomingKindVoice")}</p>
           <div className="call-incoming-actions">
-            <RoundButton label={`Decline call from ${call.title}`} icon="hangup" tone="decline" text="Decline" onClick={props.onDecline} />
-            <RoundButton buttonRef={accept} label={`Accept ${video ? "video " : ""}call from ${call.title}`} icon={video ? "video" : "phone"} tone="accept" text="Accept" onClick={() => props.onAccept(true)} />
+            <RoundButton label={t("calls.a11yDeclineFrom", { name: call.title })} icon="hangup" tone="decline" text={t("calls.decline")} onClick={props.onDecline} />
+            <RoundButton buttonRef={accept} label={video ? t("calls.a11yAcceptVideoFrom", { name: call.title }) : t("calls.a11yAcceptFrom", { name: call.title })} icon={video ? "video" : "phone"} tone="accept" text={t("calls.accept")} onClick={() => props.onAccept(true)} />
           </div>
           {video ? (
             <button type="button" className="call-text-button" onClick={() => props.onAccept(false)} data-component="CallScreen">
-              Answer without video
+              {t("calls.answerWithoutVideo")}
             </button>
           ) : null}
         </section>
@@ -124,45 +127,45 @@ export default function CallScreen(props: CallScreenProps) {
   const remoteCamera = call.remoteCamera && call.streams.camera && !ended;
   const videoLayout = !!(remoteScreen || remoteCamera || (call.camera && call.streams.local));
   const active = call.phase === "active";
-  const t = active ? call.transcribe : undefined;
-  const transcribeText = t ? transcribeStatusText(t, call.me ?? "", (p) => (p === call.me ? "You" : call.title)) : null;
-  const transcribeAction = t ? toggleAction(t, !!call.canTranscribe) : null;
-  const transcribeLive = transcribeOn(t);
+  const tx = active ? call.transcribe : undefined;
+  const transcribeText = tx ? transcribeStatusText(tx, call.me ?? "", (p) => (p === call.me ? t("calls.you") : call.title)) : null;
+  const transcribeAction = tx ? toggleAction(tx, !!call.canTranscribe) : null;
+  const transcribeLive = transcribeOn(tx);
   // The note belongs to the greyed-out toggle: it closes once the toggle does something here.
   if (explain && transcribeAction) setExplain(false);
   return (
     <section className={["call-screen", ended ? "ended" : "", videoLayout ? "video" : ""].filter(Boolean).join(" ")} role="dialog" aria-modal="true"
-      aria-label={`Call with ${call.title}`} data-component="CallScreen">
+      aria-label={t("calls.a11yCallWith", { name: call.title })} data-component="CallScreen">
       {videoLayout ? (
         <div className="call-stage" aria-hidden={remoteScreen ? undefined : true}>
           {remoteScreen ? (
             <ZoomableScreen stream={call.streams.screen} title={call.title} />
           ) : remoteCamera ? (
-            <CallVideo stream={call.streams.camera} className="call-remote" label={`${call.title}’s camera`} />
+            <CallVideo stream={call.streams.camera} className="call-remote" label={t("calls.a11yRemoteCamera", { name: call.title })} />
           ) : (
             <img className="call-stage-avatar" src={avatar} alt="" />
           )}
-          {remoteScreen && remoteCamera ? <CallVideo stream={call.streams.camera} className="call-remote-tile" label={`${call.title}’s camera`} /> : null}
+          {remoteScreen && remoteCamera ? <CallVideo stream={call.streams.camera} className="call-remote-tile" label={t("calls.a11yRemoteCamera", { name: call.title })} /> : null}
         </div>
       ) : null}
       <header className="call-top">
         {!ended ? (
-          <button type="button" className="call-minimize" onClick={props.onMinimize} aria-label="Minimise call" data-component="CallScreen">
+          <button type="button" className="call-minimize" onClick={props.onMinimize} aria-label={t("calls.a11yMinimize")} data-component="CallScreen">
             <CallIcon name="minimize" size={26} />
           </button>
         ) : <span />}
         <p className="call-kind" data-encryption={call.postQuantum ? "post-quantum" : "classical"} aria-label={encryptionSentence("call", call.postQuantum)}><CallIcon name="lock" size={16} /> {encryptionLabel(call.postQuantum)}</p>
         {!ended && call.code ? (
           <div className="call-menu-wrap">
-            <button ref={more} type="button" className="call-minimize call-more" aria-label="Call options" aria-haspopup="menu" aria-expanded={menu}
+            <button ref={more} type="button" className="call-minimize call-more" aria-label={t("calls.a11yOptions")} aria-haspopup="menu" aria-expanded={menu}
               onClick={() => setMenu((open) => !open)} data-component="CallScreen">
               <CallIcon name="more" size={24} />
             </button>
             {menu ? (
-              <div className="call-menu" role="menu" aria-label="Call options" data-component="CallScreen">
+              <div className="call-menu" role="menu" aria-label={t("calls.a11yOptions")} data-component="CallScreen">
                 <button ref={menuItem} type="button" role="menuitem" data-component="CallScreen"
                   onClick={() => { setMenu(false); setVerify(true); }}>
-                  <CallIcon name="lock" size={18} /> Verify encryption
+                  <CallIcon name="lock" size={18} /> {t("calls.verifyEncryption")}
                 </button>
               </div>
             ) : null}
@@ -172,8 +175,8 @@ export default function CallScreen(props: CallScreenProps) {
       {call.screen && !ended ? (
         <div className="call-sharing" role="status" data-component="CallScreen">
           <span className="call-sharing-dot" aria-hidden="true" />
-          You are sharing your screen
-          <button type="button" onClick={props.onToggleScreen} data-component="CallScreen">Stop sharing</button>
+          {t("calls.sharingScreen")}
+          <button type="button" onClick={props.onToggleScreen} data-component="CallScreen">{t("calls.stopSharing")}</button>
         </div>
       ) : null}
       <div className={["call-person", videoLayout ? "compact" : ""].filter(Boolean).join(" ")}>
@@ -182,38 +185,38 @@ export default function CallScreen(props: CallScreenProps) {
         ) : null}
         <h2>{call.title}</h2>
         <p className="call-status" role="status" aria-live={active ? "off" : "polite"}>
-          {call.remoteMuted && active ? `${status} · muted` : status}
+          {call.remoteMuted && active ? t("calls.statusMuted", { status }) : status}
         </p>
         {active && call.relayed ? (
-          <p className="call-relay"><CallIcon name="relay" size={16} /> Relayed · your IP address is hidden</p>
+          <p className="call-relay"><CallIcon name="relay" size={16} /> {t("calls.relayed")}</p>
         ) : null}
       </div>
       {call.camera && call.streams.local && !ended ? (
-        <CallVideo stream={call.streams.local} mirrored={call.facing === "user"} className="call-preview" label="Your camera" />
+        <CallVideo stream={call.streams.local} mirrored={call.facing === "user"} className="call-preview" label={t("calls.a11yYourCamera")} />
       ) : null}
       {verify && call.code && !ended ? (
         <div className={["call-code", "call-verify", videoLayout ? "compact" : ""].filter(Boolean).join(" ")} role="group"
           aria-label={codeLabel(call.code)} data-component="CallScreen">
-          <p className="call-verify-title" aria-hidden="true">Verify encryption</p>
+          <p className="call-verify-title" aria-hidden="true">{t("calls.verifyEncryption")}</p>
           <p className="call-code-text" data-encryption={call.postQuantum ? "post-quantum" : "classical"}>{encryptionSentence("call", call.postQuantum)}</p>
           <p className="call-code-emoji" aria-hidden="true">{call.code.emoji.map((e, i) => <span key={i}>{e}</span>)}</p>
-          <p className="call-code-text">Compare these with {call.title}: if you both see the same four, nobody else can listen in.</p>
+          <p className="call-code-text">{t("calls.verifyCompare", { name: call.title })}</p>
           <button ref={done} type="button" className="call-text-button" onClick={() => { setVerify(false); more.current?.focus(); }} data-component="CallScreen">
-            Done
+            {t("common.done")}
           </button>
         </div>
       ) : <div className="call-code-space" />}
-      {t?.status === "asked" ? (
+      {tx?.status === "asked" ? (
         <div className="call-transcribe-prompt" role="alertdialog" aria-modal="false" aria-labelledby="call-transcribe-title"
           aria-describedby="call-transcribe-detail" data-component="CallScreen">
-          <p id="call-transcribe-title" className="call-transcribe-title">{TRANSCRIBE_TEXT.prompt}</p>
+          <p id="call-transcribe-title" className="call-transcribe-title">{t("calls.transcribePrompt")}</p>
           <p id="call-transcribe-detail" className="call-transcribe-detail">{transcribeText}</p>
           <div className="call-transcribe-actions">
             <button type="button" className="call-transcribe-answer" onClick={() => props.onTranscribe?.("decline")} data-component="CallScreen">
-              {TRANSCRIBE_TEXT.decline}
+              {t("calls.decline")}
             </button>
             <button type="button" className="call-transcribe-answer allow" onClick={() => props.onTranscribe?.("allow")} data-component="CallScreen">
-              {TRANSCRIBE_TEXT.allow}
+              {t("calls.transcribeAllow")}
             </button>
           </div>
         </div>
@@ -225,52 +228,50 @@ export default function CallScreen(props: CallScreenProps) {
       ) : null}
       <div className="call-controls">
         {ended ? (
-          <button type="button" className="call-round neutral" onClick={props.onDismiss} aria-label="Close" data-component="CallScreen">
+          <button type="button" className="call-round neutral" onClick={props.onDismiss} aria-label={t("common.close")} data-component="CallScreen">
             <span className="call-close-x" aria-hidden="true">×</span>
-            <span>Close</span>
+            <span>{t("common.close")}</span>
           </button>
         ) : (
           <>
-            <RoundButton label={call.muted ? "Unmute" : "Mute"} icon={call.muted ? "micOff" : "mic"} tone={call.muted ? "on" : undefined}
-              pressed={call.muted} text={call.muted ? "Unmute" : "Mute"} onClick={props.onToggleMute} />
+            <RoundButton label={call.muted ? t("calls.unmute") : t("calls.mute")} icon={call.muted ? "micOff" : "mic"} tone={call.muted ? "on" : undefined}
+              pressed={call.muted} text={call.muted ? t("calls.unmute") : t("calls.mute")} onClick={props.onToggleMute} />
             {call.videoAllowed ? (
-              <RoundButton label={call.camera ? "Turn camera off" : "Turn camera on"} icon={call.camera ? "video" : "videoOff"}
-                tone={call.camera ? undefined : "on"} pressed={call.camera} text="Camera" onClick={props.onToggleCamera} />
+              <RoundButton label={call.camera ? t("calls.a11yCameraOff") : t("calls.a11yCameraOn")} icon={call.camera ? "video" : "videoOff"}
+                tone={call.camera ? undefined : "on"} pressed={call.camera} text={t("calls.camera")} onClick={props.onToggleCamera} />
             ) : null}
             {call.camera && call.canSwitch ? (
-              <RoundButton label="Switch camera" icon="flip" text="Flip" onClick={props.onSwitchCamera} />
+              <RoundButton label={t("calls.a11ySwitchCamera")} icon="flip" text={t("calls.flip")} onClick={props.onSwitchCamera} />
             ) : null}
             {call.videoAllowed && active && props.screenShare === "yes" ? (
-              <RoundButton label={call.screen ? "Stop sharing your screen" : "Share your screen"} icon="screen" tone={call.screen ? "on" : undefined}
-                pressed={call.screen} text="Share" onClick={props.onToggleScreen} />
+              <RoundButton label={call.screen ? t("calls.a11yStopScreen") : t("calls.a11yShareScreen")} icon="screen" tone={call.screen ? "on" : undefined}
+                pressed={call.screen} text={t("calls.shareScreen")} onClick={props.onToggleScreen} />
             ) : null}
-            {t ? (
+            {tx ? (
               <button type="button" data-component="CallScreen"
-                className={["call-round", "call-transcribe", transcribeLive ? "live" : "", t.status === "asking" || t.status === "asked" ? "pending" : "", transcribeAction ? "" : "unavailable"].filter(Boolean).join(" ")}
-                aria-pressed={transcribeLive || t.status === "asking"}
+                className={["call-round", "call-transcribe", transcribeLive ? "live" : "", tx.status === "asking" || tx.status === "asked" ? "pending" : "", transcribeAction ? "" : "unavailable"].filter(Boolean).join(" ")}
+                aria-pressed={transcribeLive || tx.status === "asking"}
                 aria-expanded={transcribeAction ? undefined : explain}
                 aria-controls={transcribeAction ? undefined : "call-transcribe-note"}
-                aria-label={transcribeLive ? "Stop transcription" : t.status === "asking" ? "Cancel the transcription request"
-                  : t.status === "asked" ? "Decline transcription" : transcribeAction ? "Transcribe this call" : TRANSCRIBE_TEXT.unavailableLabel}
+                aria-label={transcribeLive ? t("calls.a11yStopTranscription") : tx.status === "asking" ? t("calls.a11yCancelTranscription")
+                  : tx.status === "asked" ? t("calls.a11yDeclineTranscription") : transcribeAction ? t("calls.a11yTranscribeCall") : t("calls.a11yTranscribeUnavailable")}
                 onClick={() => { if (transcribeAction) props.onTranscribe?.("toggle"); else setExplain((v) => !v); }}>
                 <CallIcon name="transcribe" size={26} />
-                <span>{transcribeLive ? "Transcribing" : TRANSCRIBE_TEXT.label}</span>
+                <span>{transcribeLive ? t("calls.transcribing") : t("calls.transcribe")}</span>
               </button>
             ) : null}
-            <RoundButton buttonRef={hangup} label="End call" icon="hangup" tone="decline" text="End" onClick={props.onHangUp} />
+            <RoundButton buttonRef={hangup} label={t("calls.endCall")} icon="hangup" tone="decline" text={t("calls.endShort")} onClick={props.onHangUp} />
           </>
         )}
       </div>
       {!ended && call.videoAllowed && props.screenShare === "mobile" ? (
-        <p className="call-note">Screen sharing works from a computer.</p>
+        <p className="call-note">{t("calls.screenShareComputer")}</p>
       ) : null}
-      {t && !transcribeAction && explain ? (
+      {tx && !transcribeAction && explain ? (
         <p className="call-note call-transcribe-unavailable" id="call-transcribe-note" role="status" data-component="CallScreen">
-          {TRANSCRIBE_TEXT.unavailableBefore}{" "}
-          <a href={APP_URL} target="_blank" rel="noopener noreferrer">{TRANSCRIBE_TEXT.getApp}</a>{" "}
-          {TRANSCRIBE_TEXT.unavailableAfter}
+          {tRich("calls.transcribeUnavailable", { link: (chunks) => <a href={APP_URL} target="_blank" rel="noopener noreferrer">{chunks}</a> })}
           <br />
-          {TRANSCRIBE_TEXT.canStillAllow}
+          {t("calls.transcribeCanStillAllow")}
         </p>
       ) : null}
 

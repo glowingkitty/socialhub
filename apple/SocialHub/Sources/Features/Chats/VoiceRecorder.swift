@@ -33,9 +33,9 @@ final class VoiceRecorder: VoiceSource {
         case denied, failed, microphoneGone
         var errorDescription: String? {
             switch self {
-            case .denied: return "Allow the microphone for SocialHub in Settings to record a voice message."
-            case .failed: return "Recording didn’t start."
-            case .microphoneGone: return "The microphone was turned off. Send what was recorded, or start again."
+            case .denied: return L10n.Voice.micNeededApp
+            case .failed: return L10n.Voice.startFailed
+            case .microphoneGone: return L10n.Voice.micGone
             }
         }
     }
@@ -124,7 +124,7 @@ final class VoiceRecorder: VoiceSource {
         }
         let data = try Data(contentsOf: out)
         let length = format.sampleRate > 0 ? Double(buffer.frameLength) / format.sampleRate : fallback
-        return ChatFileUpload(kind: .audio, data: data, filename: "Voice message.m4a", mime: "audio/mp4",
+        return ChatFileUpload(kind: .audio, data: data, filename: "Voice message.m4a", mime: "audio/mp4", // i18n-ignore: file name
                               duration: length > 0 ? length : fallback, waveform: ChatFilesLogic.waveform(samples))
     }
 }
@@ -141,7 +141,7 @@ final class SyntheticVoiceSource: VoiceSource {
     func pause() { isPaused = true; clock.pause(at: Date()) }
     func resume() async throws { isPaused = false; clock.resume(at: Date()) }
     func stop() async throws -> ChatFileUpload {
-        ChatFileUpload(kind: .audio, data: Data(repeating: 1, count: 4000), filename: "Voice message.m4a", mime: "audio/mp4",
+        ChatFileUpload(kind: .audio, data: Data(repeating: 1, count: 4000), filename: "Voice message.m4a", mime: "audio/mp4", // i18n-ignore: file name
                        duration: max(0.5, elapsed), waveform: (0..<64).map { ($0 * 37) % 256 })
     }
     func cancel() {}
