@@ -1,0 +1,78 @@
+/**
+ * Rough browser transcripts (docs/specs/voice-transcription.md "Web"). Nothing here loads until a
+ * reader asks for a transcript: then the worker, its WASM (~0.5 MB) and once the model (17 MB,
+ * cached) come from SocialHub's own origin. The audio is decoded and resampled to 16 kHz mono by
+ * the browser; samples and text never leave the device.
+ */
+import { MODEL_CACHE } from "./model";
+
+export interface RoughTranscript { text: string; language?: string }
+type Reply = { id: number; type: "progress"; share: number } | { id: number; type: "done"; text: string; language?: string } | { id: number; type: "error"; error: string };
+
+let worker: Worker | null = null;
+let next = 1;
+const waiting = new Map<number, { progress: (share: number) => void; resolve: (t: RoughTranscript) => void; reject: (e: Error) => void }>();
+
+function start() {
+  if (worker) return worker;
+  worker = new Worker(new URL("./whistle.worker.ts", import.meta.url), { type: "module", name: "voice transcripts" });
+  worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+    const job = waiting.get(data.id);
+    if (!job) return;
+    if (data.type === "progress") return job.progress(data.share);
+    waiting.delete(data.id);
+    if (data.type === "done") job.resolve({ text: data.text, language: data.language });
+    else job.reject(new Error(data.error));
+  };
+  worker.onerror = () => {
+    for (const job of waiting.values()) job.reject(new Error("transcriber_failed"));
+    waiting.clear();
+    worker?.terminate();
+    worker = null;
+  };
+  return worker;
+}
+
+/** 16 kHz mono samples of an audio file, decoded by the browser (Opus, AAC, MP3, WAV …). */
+export async function samples16k(blob: Blob): Promise<Float32Array> {
+  const Offline = globalThis.OfflineAudioContext ?? (globalThis as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+  if (!Offline) throw new Error("transcriber_unavailable");
+  const decoded = await new Offline(1, 1, 16_000).decodeAudioData(await blob.arrayBuffer());
+  if (decoded.sampleRate === 16_000 && decoded.numberOfChannels === 1) return decoded.getChannelData(0).slice();
+  // Mix down and resample through a 16 kHz offline render (Safari decodes at the file's rate).
+  const render = new Offline(1, Math.ceil(decoded.duration * 16_000), 16_000);
+  const node = render.createBufferSource();
+  node.buffer = decoded;
+  node.connect(render.destination);
+  node.start();
+  return (await render.startRendering()).getChannelData(0).slice();
+}
+
+/** Test builds (VITE_SOCIALHUB_TEST) may set this to stand in for the WASM, which they do not build. */
+declare global { interface Window { __socialhubRoughTranscript?: (language?: string) => Promise<RoughTranscript> } }
+
+/**
+ * A rough transcript of `audio`. `language`: the reader's language, a hint Whistle uses when it
+ * knows it. `onProgress`: share of the one-time model download (1 once transcribing).
+ */
+export async function roughTranscript(audio: Blob, language?: string, onProgress: (share: number) => void = () => {}): Promise<RoughTranscript> {
+  const stub = import.meta.env.VITE_SOCIALHUB_TEST ? window.__socialhubRoughTranscript : undefined;
+  if (stub) { onProgress(1); return stub(language); }
+  const pcm = await samples16k(audio);
+  const id = next++;
+  return new Promise((resolve, reject) => {
+    waiting.set(id, { progress: onProgress, resolve, reject });
+    start().postMessage({ id, type: "transcribe", modelUrl: `${import.meta.env.BASE_URL}models/whistle/whistle.cact`, samples: pcm, language }, [pcm.buffer]);
+  });
+}
+
+/** Whether the model is already in this browser (no download note then). */
+export async function modelCached(): Promise<boolean> {
+  if (typeof caches === "undefined") return false;
+  try {
+    const cache = await caches.open(MODEL_CACHE);
+    return (await cache.keys()).length > 0;
+  } catch {
+    return false;
+  }
+}

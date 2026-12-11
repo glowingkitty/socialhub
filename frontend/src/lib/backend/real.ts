@@ -2513,9 +2513,13 @@ const realBackend: Backend = {
     },
     async voiceTranscripts(chat) {
       if (session.phase !== "signed_in") return {};
-      const saved = await core<Record<string, { text?: string; language?: string | null }>>("chat_transcripts", { id: chat });
+      const saved = await core<Record<string, { text?: string; language?: string | null; rough?: boolean }>>("chat_transcripts", { id: chat });
       return Object.fromEntries(Object.entries(saved ?? {}).filter(([, t]) => t?.text)
-        .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}) }]));
+        .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}), ...(t.rough ? { rough: true } : {}) }]));
+    },
+    async saveVoiceTranscript(chat, message, index, transcript) {
+      if (session.phase !== "signed_in") throw new Error("signed_out");
+      await core("chat_transcript_save", { id: chat, message, index, text: transcript.text, language: transcript.lang ?? null, rough: !!transcript.rough });
     },
     mediaSync: {
       policy: (args) => core("media_policy", args),

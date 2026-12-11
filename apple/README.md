@@ -724,9 +724,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   scrolls into view (kit `VoicePlayback`, same rule as web `voice-playback.ts`); the transcript's
   first line with Show more (`voice-transcript-more`). Kit: `VoicePlaybackTests`. UI:
   `VoicePlaybackUITests` (autoplay of two consecutive own voice messages; starting one pauses the
-  other; a text in between stops the chain). Parity: the web shows "Open the app to transcribe"
-  under received messages without a transcript; Apple transcribes them instead (allowed: the web
-  never transcribes).
+  other; a text in between stops the chain). Parity: under a received message without a
+  transcript the web offers "Transcribe here" (a rough one made in the browser by Whistle; Marco,
+  7 Dec 2026, docs/specs/voice-transcription.md "Web"); Apple transcribes it on the device instead
+  (allowed: the native app has the better on-device model).
+- Rough web transcripts (11 Dec 2026): a transcript the web saved with `rough` shows "Rough
+  transcript" under it (`voice-transcript-rough`, Watch `watch-voice-transcript-rough`; web
+  `.cf-rough`, reference state `chat-voice-rough`), and `TranscriptLookup.needsFallback` treats it as
+  missing, so this device transcribes the voice message again with Voz and replaces it. Kit:
+  `OnDeviceTranscriptionTests` (rough needs a fallback), `testTranscriptsAreSavedThroughTheCoreAndListedPerChat`
+  (`LiveSession.savedTranscripts` keeps `rough` and the language). Written but unrun (owner rule).
 - About me story (5 Dec 2026, owner request; web `1945ae5`, server/core `d3599ad`): new
   `AboutStoryUITests` (`testPromptCardsAreAddedReorderedEditedAndDeleted`: add three prompt cards,
   Move up / Move down, drag the handle above the first card, edit with the n/250 count, delete,

@@ -420,8 +420,9 @@ final class TranscriptStore {
         guard !loaded.contains(chatId) else { return }
         loaded.insert(chatId)
         if let live {
-            let all = (try? await live.transcripts(chatId)) ?? [:]
-            for (key, text) in all where saved[key] == nil { saved[key] = VoiceTranscript(text: text) }
+            // Rough ones from the web keep their mark; `ensure` replaces them with this device's own.
+            let all = (try? await live.savedTranscripts(chatId)) ?? [:]
+            for (key, transcript) in all where saved[key] == nil { saved[key] = transcript }
         } else if let stored = UserDefaults.standard.dictionary(forKey: demoKey) as? [String: String] {
             for (key, text) in stored where key.hasPrefix("\(chatId)/") {
                 saved[String(key.dropFirst(chatId.count + 1))] = VoiceTranscript(text: text)
