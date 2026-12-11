@@ -105,7 +105,14 @@ fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
             post["media"] = json!(media
                 .iter()
                 .enumerate()
-                .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null(),"document": document_descriptor(m),"duration":m["duration"],"transcript":m["transcript"]}))
+                .map(|(i, m)| {
+                    let mut descriptor = json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null(),"document": document_descriptor(m)});
+                    if m["mime"] == "audio/wav" {
+                        descriptor["duration"] = json!(m["duration_ms"].as_u64().map(|ms| ms as f64 / 1_000.0));
+                        descriptor["transcript"] = socialhub_client_core::media::post_audio_display_transcript(m);
+                    }
+                    descriptor
+                })
                 .collect::<Vec<_>>());
             if let Some(body) = post.get_mut("body") {
                 body["media"] = Value::Null;
