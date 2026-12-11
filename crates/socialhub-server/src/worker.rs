@@ -198,6 +198,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     // Calls that rang out, old sealed signals and call records (docs/specs/calls.md).
     let calls = crate::calls::maintain(state).await?;
     let likes = crate::notifications::maintain(state).await?;
+    crate::photo_confirmation::notify_due(state).await?;
     let picture_sizes =
         crate::profile_image_backfill::run(state, crate::profile_image_backfill::BATCH).await?;
     Ok(

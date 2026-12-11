@@ -9,9 +9,9 @@
 //!
 //! The boundary is one JSON call: `call(op, args, bytes)`. Ops are listed in [`Session::call`]
 //! and typed on the TypeScript side in `frontend/src/lib/backend/types.ts`.
-use anyhow::{Context, Result, bail, ensure};
-use serde_json::{Value, json};
-use socialhub_client_core::{Client, Journal, Transport, pairing::Pairing};
+use anyhow::{bail, ensure, Context, Result};
+use serde_json::{json, Value};
+use socialhub_client_core::{pairing::Pairing, Client, Journal, Transport};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
@@ -28,7 +28,7 @@ fn clean_media(data: &[u8], ai: bool) -> Result<Vec<u8>> {
 /// Sticker parts: pictures are cleaned; WebM animations lose their title, tags and
 /// attachments in place; Telegram's TGS animations (gzip-compressed Lottie) pass as they are.
 fn clean_sticker(data: Vec<u8>) -> Result<Vec<u8>> {
-    use socialhub_client_core::media_meta::{Kind, kind};
+    use socialhub_client_core::media_meta::{kind, Kind};
     match kind(&data) {
         Some(Kind::Jpeg | Kind::Png | Kind::Webp | Kind::Gif) => clean_media(&data, false),
         _ if data.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) => {
@@ -2001,6 +2001,16 @@ impl<T: Transport + Clone> Session<T> {
             // large variant (≈2048 px), `small` (≈160) and `medium` (≈640) base64; all are
             // checked by the server before they are saved. Older apps send `thumb` (≈480) and a
             // ≈1280 px large one instead: that two-size picture is still saved.
+            "private_profile_image_set_checked" => {
+                let large = bytes.context("missing_bytes")?;
+                let small = socialhub_client_core::decoded(&args["small"])?;
+                let medium = socialhub_client_core::decoded(&args["medium"])?;
+                let result = self.authed(|client| {
+                    client.set_private_profile_image_checked(&small, &medium, large)
+                })?;
+                let _ = self.authed(|client| client.sync_peer_cards());
+                result
+            }
             "profile_image_set" => {
                 let kind = arg(args, "kind")?.to_owned();
                 let large = clean_media(bytes.context("missing_bytes")?, false)?;
@@ -2089,6 +2099,12 @@ impl<T: Transport + Clone> Session<T> {
             "profile_image_status" => {
                 let person = args["person"].as_str().unwrap_or("me").to_owned();
                 self.authed(|c| c.profile_image_status(&person))?
+            }
+            "profile_photo_confirm" => {
+                let person = arg(args, "person")?.to_owned();
+                let check = arg(args, "check_id")?.to_owned();
+                let answer = args["looks_like_them"].as_bool().context("missing_answer")?;
+                self.authed(|c| c.confirm_profile_photo(&person, &check, answer))?
             }
             // Interests (docs/specs/interests.md): check a custom tag before saving it, and
             // replace the public interests. Private interests are the shared field `interests`.
@@ -2543,10 +2559,8 @@ mod offline_tests {
     #[test]
     fn network_read_still_fails_offline_so_the_app_keeps_the_local_one() {
         let mut session = signed_in_offline();
-        assert!(
-            session
-                .call("chat_messages", &json!({"id":"chat","archive":true}), None)
-                .is_err()
-        );
+        assert!(session
+            .call("chat_messages", &json!({"id":"chat","archive":true}), None)
+            .is_err());
     }
 }

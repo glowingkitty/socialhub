@@ -1,10 +1,11 @@
 //! Profile images (docs/specs/profile-images.md): accounts only. Public images are checked by
-//! the server before saving (`POST /images/check`). Private image changes are paused pending
-//! on-device checks. Existing private images are encrypted, one key per variant, with keys
+//! the server before saving (`POST /images/check`). For private images the UI must run the
+//! on-device check first. Private images are encrypted, one key per variant, with keys
 //! shared in peer cards to active connections and in the owner's encrypted record.
 use crate::{encoded, text, Client, Request, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 const PRIVATE_PROFILE: &str = "private_profile";
@@ -57,7 +58,7 @@ impl<T: Transport> Client<T> {
         medium: &[u8],
         large: &[u8],
     ) -> Result<Value> {
-        self.set_profile_image_variants(kind, &[small, medium, large], None)
+        self.set_profile_image_variants(kind, &[small, medium, large])
     }
 
     /// A verified person's new private picture that this device found to clearly show the same
@@ -76,22 +77,17 @@ impl<T: Transport> Client<T> {
             crate::verification::METHODS.contains(&method),
             "invalid_verification"
         );
-        self.set_profile_image_variants("private", &[small, medium, large], Some(method))
+        self.set_profile_image_variants("private", &[small, medium, large])
     }
 
     /// The older two-size upload (`thumb` ≈480 px, `large` ≈1280 px), still accepted so older
     /// apps keep working; such a picture is backfilled to three sizes later (server for the
     /// public one, the owner's device for the private one; profile_image_backfill.rs).
     pub fn set_profile_image(&mut self, kind: &str, thumb: &[u8], large: &[u8]) -> Result<Value> {
-        self.set_profile_image_variants(kind, &[thumb, large], None)
+        self.set_profile_image_variants(kind, &[thumb, large])
     }
 
-    fn set_profile_image_variants(
-        &mut self,
-        kind: &str,
-        variants: &[&[u8]],
-        same_person: Option<&str>,
-    ) -> Result<Value> {
+    fn set_profile_image_variants(&mut self, kind: &str, variants: &[&[u8]]) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(matches!(kind, "public" | "private"), "invalid_image_kind");
         ensure!(matches!(variants.len(), 2 | 3), "invalid_image");
@@ -100,19 +96,32 @@ impl<T: Transport> Client<T> {
         let wire: Vec<String> = variants.iter().map(encoded).collect();
         let check = self.post_json("/images/check", json!({"kind":kind,"variants":wire}))?;
         let check_id = text(&check["check_id"])?.to_owned();
-        if kind == "public" {
-            let r = self.call(
-                "PUT",
-                "/me/profile-image/public",
-                Some(json!({"check_id":check_id,"variants":wire})),
-                BTreeMap::new(),
-            )?;
-            self.state["profile"]["public_image"] = json!({"version":r["version"],"ai":r["ai"]});
-            self.persist()?;
-            return Ok(
-                json!({"kind":"public","ai":r["ai"],"version":r["version"],"sizes":variants.len()}),
-            );
-        }
+        let r = self.call(
+            "PUT",
+            "/me/profile-image/public",
+            Some(json!({"check_id":check_id,"variants":wire})),
+            BTreeMap::new(),
+        )?;
+        self.state["profile"]["public_image"] = json!({"version":r["version"],"ai":r["ai"]});
+        self.persist()?;
+        Ok(json!({"kind":"public","ai":r["ai"],"version":r["version"],"sizes":variants.len()}))
+    }
+
+    /// Save a private image after the browser's local check. The server sees digests and ciphertext.
+    pub fn set_private_profile_image_checked(
+        &mut self,
+        small: &[u8],
+        medium: &[u8],
+        large: &[u8],
+    ) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        let variants = [small, medium, large];
+        let digests: Vec<_> = variants
+            .iter()
+            .map(|bytes| format!("{:x}", Sha256::digest(bytes)))
+            .collect();
+        let check = self.post_json("/images/private-check", json!({"sha256s":digests}))?;
+        let check_id = text(&check["check_id"])?.to_owned();
         let mut manifests = vec![];
         for bytes in variants.iter().copied() {
             let mut source = crate::media::MemorySource(bytes);
@@ -121,21 +130,7 @@ impl<T: Transport> Client<T> {
             manifests.push(m);
         }
         let ids: Vec<Value> = manifests.iter().map(|m| m["object_id"].clone()).collect();
-        let mut body = json!({"check_id":check_id,"object_ids":ids});
-        if let (Some(method), Some(from)) = (same_person, self.own_private_image_sha()) {
-            use sha2::Digest;
-            let to = format!("{:x}", sha2::Sha256::digest(variants[variants.len() - 1]));
-            let message = json!({
-                "v": 1,
-                "purpose": "profile-verification-rebind",
-                "account_id": self.account["id"],
-                "from_image_sha256": from,
-                "to_image_sha256": to,
-                "compared_at": (self.wall_clock)(),
-                "method": method,
-            });
-            body["rebind"] = self.packet(message, false)?;
-        }
+        let body = json!({"check_id":check_id,"object_ids":ids});
         let replaced = self.card_image();
         let r = self.call(
             "PUT",
@@ -148,17 +143,15 @@ impl<T: Transport> Client<T> {
         if r["previous"] == true && valid_private_image(&replaced) {
             self.store_private_field("previous_image", replaced)?;
         }
-        let mut image = json!({"check_id":check_id,"thumb":manifests[0]});
-        if manifests.len() == 3 {
-            image["medium"] = manifests[1].clone();
-        }
-        image["large"] = manifests[manifests.len() - 1].clone();
+        let image = json!({"check_id":check_id,
+            "thumb":manifests[0], "medium":manifests[1], "large":manifests[2]});
         self.store_private_image(image)?;
         // The QR photo is cut from the medium size (larger than the QR photo; a legacy
         // picture's ≈480 px thumb is too).
-        self.publish_qr_photo(Some(variants[variants.len() - 2]))?;
+        self.publish_qr_photo(Some(medium))?;
         Ok(json!({
             "kind": "private",
+            "local_check": "unverified",
             "sizes": variants.len(),
             // kept | moved | removed | none (crate::verification docs on the server).
             "verification": r["verification"].as_str().unwrap_or("none"),
@@ -407,6 +400,12 @@ impl<T: Transport> Client<T> {
         let private_local = !private_image.is_null();
         // Profile verification: only for the private image this device shows (see verification.rs).
         let verified = self.verified_for(&id, own, &meta);
+        let confirmation =
+            if private_local && meta["confirmation"]["check_id"] == private_image["check_id"] {
+                meta["confirmation"].clone()
+            } else {
+                Value::Null
+            };
         let public_sizes = if meta["public"].is_object() {
             // Servers before the three sizes don't report it: their pictures have two.
             json!(meta["public"]["sizes"].as_u64().unwrap_or(2))
@@ -432,9 +431,25 @@ impl<T: Transport> Client<T> {
             "private":private_local,
             "private_revision":private_image["thumb"]["object_id"],
             "verified":verified,
+            "confirmation":confirmation,
             "sizes":{"public":public_sizes,"private":private_sizes},
             "legacy":legacy,
         }))
+    }
+
+    pub fn confirm_profile_photo(
+        &mut self,
+        person: &str,
+        check_id: &str,
+        looks_like_them: bool,
+    ) -> Result<Value> {
+        anyhow::ensure!(uuid::Uuid::parse_str(person).is_ok(), "invalid_person");
+        self.call(
+            "PUT",
+            &format!("/people/{person}/profile-photo-confirmation"),
+            Some(json!({"check_id":check_id,"looks_like_them":looks_like_them})),
+            BTreeMap::new(),
+        )
     }
 }
 

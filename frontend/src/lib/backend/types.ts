@@ -741,12 +741,19 @@ export interface ProfileImagesBackend {
    */
   set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob }): Promise<{ ai: boolean; verification?: PictureVerification }>;
   remove(kind: ProfileImageKind): Promise<void>;
+  confirmation?(person: string): Promise<PhotoConfirmation | null>;
+  confirmPhoto?(person: string, check: string, yes: boolean): Promise<void>;
   /**
    * A larger size of a shown picture as an object URL, loaded once and cached: `person` is "me"
    * or a person id, `shown` the small URL that person's avatar shows now (it picks the own
    * picture's kind and drops stale requests). Null when it can't be loaded.
    */
   sized(person: string, shown: string, size: "medium" | "large"): Promise<string | null>;
+}
+export interface PhotoConfirmation {
+  state: "pending" | "verified" | "not_confirmed";
+  prompt: string | null;
+  local_check: "unverified" | "attested";
 }
 /** How an identity confirms its deletion (`delete_options`). */
 export interface DeleteOptions {

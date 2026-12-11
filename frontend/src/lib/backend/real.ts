@@ -476,24 +476,24 @@ function base64(blob: Blob) {
 const profileImages: NonNullable<Backend["profileImages"]> = {
   available: () => session.phase === "signed_in",
   current: (kind) => ownImages[kind],
+  async confirmation(person) {
+    const meta = await core<{ confirmation?: import("./types").PhotoConfirmation | null }>(
+      "profile_image_status", { person: person === "me" ? person : person.replace(/^acct:/, "") },
+    );
+    return meta.confirmation ?? null;
+  },
+  async confirmPhoto(person, check, yes) {
+    await core("profile_photo_confirm", { person: person.replace(/^acct:/, ""), check_id: check, looks_like_them: yes });
+  },
   async set(kind, { small, medium, large }) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
-    // A verified person's new private picture: compare it with the verified one on this device
-    // first (docs/specs/profile-verification.md "Changing the picture"). Only a clear match keeps
-    // the badge; anything else removes it, and the upload goes ahead either way.
-    let samePerson: string | undefined;
-    if (kind === "private" && ownImages.private) {
-      const status = await verification.status().catch(() => null);
-      if (status?.state === "verified") {
-        const old = await verification.privatePhoto().catch(() => null);
-        if (old) {
-          const { comparePictures, METHOD } = await import("../verification/session");
-          if (await comparePictures(old.blob, large) === "same") samePerson = METHOD;
-        }
-      }
+    if (kind === "private") {
+      const { checkPrivatePhoto } = await import("../private-photo/check");
+      await checkPrivatePhoto(large);
     }
-    const r = await core<{ kind: string; ai?: boolean; version?: number; verification?: PictureVerification }>("profile_image_set",
-      { kind, small: await base64(small), medium: await base64(medium), ...(samePerson ? { same_person: samePerson } : {}) },
+    const r = await core<{ kind: string; ai?: boolean; version?: number; verification?: PictureVerification }>(
+      kind === "private" ? "private_profile_image_set_checked" : "profile_image_set",
+      { kind, small: await base64(small), medium: await base64(medium) },
       await large.arrayBuffer());
     const url = URL.createObjectURL(small);
     setOwnImage(kind, { url, ai: kind === "public" && !!r.ai, sizes: 3 });

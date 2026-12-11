@@ -44,6 +44,7 @@ frontend/src/lib/signal-import/generated/
 # (frontend/scripts/fetch-face-models.mjs, SHA-256 pinned, Apache-2.0)
 frontend/src/lib/verification/generated/
 frontend/static/models/face/
+frontend/static/models/private-photo/
 # Rough browser transcripts: scripts/build-whistle.sh and frontend/scripts/fetch-whistle-model.mjs.
 frontend/src/lib/whistle/generated/
 frontend/static/models/whistle/

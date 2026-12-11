@@ -37,6 +37,7 @@ pub mod notices;
 pub mod notifications;
 pub mod pairing;
 pub mod passkeys;
+mod photo_confirmation;
 pub mod privacy;
 mod private_profile;
 pub mod profile_image_backfill;
@@ -104,6 +105,7 @@ pub fn app(state: AppState) -> Router {
         .merge(strikes::router())
         .merge(quota::router())
         .merge(profile_images::router())
+        .merge(photo_confirmation::router())
         .merge(interests::router())
         .merge(spaces::router())
         .merge(chat::router())

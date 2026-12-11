@@ -191,6 +191,12 @@ None is incompatible with AGPL-3.0. These need attention:
   - Obligations: attribution "Voz by Desert Ant Labs" linking desertant.com (licence §10; shown in
     the Apple app's menu → About → Acknowledgements), keep the SDK's licence check and usage
     reporting unaltered, no redistribution of the weights on their own.
+
+Marco extended this exception on 11 Dec 2026 to Desert Ant Face and Moderator for on-device
+private-profile photo checks on web, iOS, iPadOS and macOS. Publication of SocialHub with the
+Desert Ant SDK requires an AGPL-3.0 §7 additional permission. Marco, the sole copyright holder,
+will decide its wording before publication. This note records the decision and does not grant
+the permission.
 - **NVIDIA Parakeet TDT 0.6B v3** (the network inside Voz's weights): **CC BY 4.0**; credited in the
   same Acknowledgements (Voz's `THIRD_PARTY_NOTICES.md` must be kept with the notices).
 - `WhisperKit` 0.9.4 (Argmax; fallback engine, already in `apple/project.yml` since 30 Nov 2026):

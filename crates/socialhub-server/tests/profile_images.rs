@@ -90,6 +90,43 @@ fn legacy_private_profile_check_is_paused_before_decoding() {
 }
 
 #[test]
+fn private_photo_check_sends_digests_and_encrypted_objects_only() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let [small, medium, large] = three(SKY, SKIN, 0.21);
+    let start = alice.transport.sent.len();
+    let result = alice
+        .set_private_profile_image_checked(&small, &medium, &large)
+        .unwrap();
+    assert_eq!(result["local_check"], "unverified");
+    let transmitted = &alice.transport.sent[start..];
+    assert!(transmitted
+        .iter()
+        .any(|request| request.starts_with("/images/private-check ")));
+    assert!(!transmitted
+        .iter()
+        .any(|request| request.starts_with("/images/check ")));
+    for variant in [&small, &medium, &large] {
+        let encoded = socialhub_client_core::encoded(variant);
+        assert!(transmitted
+            .iter()
+            .all(|request| !request.contains(&encoded)));
+    }
+    let objects = s.json(&format!(
+        "SELECT to_json(objects) FROM profile_images WHERE account_id='{}' AND kind='private'",
+        id(&alice.account),
+    ));
+    for object in objects.as_array().unwrap() {
+        let bytes = s.object(&format!("media-{}-000000", object.as_str().unwrap()));
+        assert!(image::load_from_memory(&bytes).is_err());
+    }
+    assert_eq!(
+        alice.profile_image("me", "private", "large").unwrap(),
+        large
+    );
+}
+
+#[test]
 fn public_and_private_images_are_checked_stored_and_shared() {
     let s = system();
     let mut alice = s.user("alice", true);

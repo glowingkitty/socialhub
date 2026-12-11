@@ -6,9 +6,9 @@
 //!
 //! - Public image: uploaded in plaintext with the check id (the hashes must match), shown to
 //!   everyone, labelled "AI generated" when likely generated.
-//! - Private image: the plaintext check is disabled. Existing images stay encrypted, with keys
-//!   in peer cards and the owner's records. Recipients verify decrypted bytes against the stored
-//!   hashes (`GET /images/checks/{id}`).
+//! - Private image: the browser runs the check locally and registers variant hashes. Images are
+//!   encrypted, with keys in peer cards and the owner's records. Recipients verify decrypted
+//!   bytes against the stored hashes (`GET /images/checks/{id}`).
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
@@ -40,6 +40,7 @@ pub const FACE_MIN_PROB: f64 = 0.8;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/images/check", post(check))
+        .route("/images/private-check", post(private_check))
         .route("/images/checks/{id}", get(check_record))
         .route(
             "/me/profile-image/public",
@@ -141,6 +142,38 @@ async fn record(
         .bind(&id).bind(account).bind(kind).bind(hashes).bind(ok).bind(result).bind(s.now())
         .execute(&s.pool).await?;
     Ok(id)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PrivateCheck {
+    sha256s: Vec<String>,
+}
+
+/// Register only fixed-length digests. A browser's successful local check is unverified.
+async fn private_check(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<PrivateCheck>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    crate::strikes::check_not_suspended(&s, &a).await?;
+    if d.sha256s.len() != 3
+        || d.sha256s.iter().any(|digest| {
+            digest.len() != 64
+                || !digest
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+    {
+        return Err(ApiError::invalid("invalid_image"));
+    }
+    let verification = json!({"local_check":"unverified"});
+    let id = record(&s, &a.id, "private", &d.sha256s, true, &verification).await?;
+    Ok(Json(json!({"check_id":id,"local_check":"unverified"})))
 }
 
 /// The stateless check. Nothing but the outcome and the hashes is kept.
@@ -449,17 +482,22 @@ async fn set_private(
     if owned != d.object_ids.len() as i64 {
         return Err(ApiError::new(409, "image_upload_incomplete"));
     }
+    let mut tx = s.pool.begin().await?;
+    // QR activation takes this lock too, so both flows see the latest photo and eligible contacts.
+    crate::social::account(&mut tx, &a.id, true).await?;
     // The picture being replaced (for keeping a verified one for "Restore previous picture").
     let old: Option<(String, Vec<String>, Vec<String>)> = sqlx::query_as(
         "SELECT p.check_id, p.objects, c.sha256s FROM profile_images p JOIN image_checks c ON c.id=p.check_id
          WHERE p.account_id=$1 AND p.kind='private'",
     )
     .bind(&a.id)
-    .fetch_optional(&s.pool)
+    .fetch_optional(&mut *tx)
     .await?;
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,updated_at)VALUES($1,'private',$2,$3,$4) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
         .bind(&a.id).bind(&d.check_id).bind(&d.object_ids).bind(s.now())
-        .fetch_one(&s.pool).await?;
+        .fetch_one(&mut *tx).await?;
+    crate::photo_confirmation::schedule(&mut tx, &a.id, s.now()).await?;
+    tx.commit().await?;
     // A new private image: an earlier verification no longer describes it, unless it carries the
     // same large picture (a legacy picture re-registered in three sizes by the owner's device) or
     // the device signed that it clearly shows the same person.
@@ -606,6 +644,7 @@ async fn meta(
             crate::social::connected(&mut c, &id, &viewer.id).await?
         };
         if allowed {
+            out["confirmation"] = crate::photo_confirmation::profile(&s, &id, &viewer.id).await?;
             if let Some(v) = crate::verification::current(&s, &id).await? {
                 out["verified"] = v;
             }

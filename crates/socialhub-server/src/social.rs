@@ -3,16 +3,16 @@ use crate::{
     error::{ApiError, Result},
     limits::ClientIp,
     security::*,
-    state::{Account, AppState, paid, public},
+    state::{paid, public, Account, AppState},
 };
 use axum::{
-    Json, Router,
     extract::{Path, State},
     http::HeaderMap,
     routing::{delete, get, post, put},
+    Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use sqlx::{FromRow, PgConnection, Row};
 use std::collections::{HashMap, HashSet};
 #[derive(Deserialize, Serialize)]
@@ -712,11 +712,19 @@ async fn accept(
     let require_paid = r.get::<Option<i64>, _>("code_expires_at").is_none()
         && r.get::<Option<String>, _>("via").is_none();
     activate_connection(&s, &mut tx, &id, &sender, &a.id, require_paid).await?;
-    sqlx::query("UPDATE connection_requests SET state='accepted',signed_acceptance=$1 WHERE id=$2")
+    sqlx::query("UPDATE connection_requests SET state='accepted',signed_acceptance=$1,decided_at=$3 WHERE id=$2")
         .bind(d.value())
         .bind(&id)
+        .bind(s.now())
         .execute(&mut *tx)
         .await?;
+    let via: Option<String> = r.get("via");
+    if via.as_deref() == Some("qr")
+        || (via.is_none() && r.get::<Option<i64>, _>("code_expires_at").is_some())
+    {
+        crate::photo_confirmation::schedule(&mut tx, &sender, s.now()).await?;
+        crate::photo_confirmation::schedule(&mut tx, &a.id, s.now()).await?;
+    }
     sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('connection.accepted',$1)")
         .bind(id)
         .execute(&mut *tx)
@@ -1177,12 +1185,10 @@ async fn own(
             .bind(&a.id)
             .fetch_all(&mut *c)
             .await?;
-        body["missing"] = json!(
-            missing
-                .into_iter()
-                .map(|(e, p)| json!({"epoch_id":e,"recipient_id":p}))
-                .collect::<Vec<_>>()
-        );
+        body["missing"] = json!(missing
+            .into_iter()
+            .map(|(e, p)| json!({"epoch_id":e,"recipient_id":p}))
+            .collect::<Vec<_>>());
     }
     Ok(Json(body))
 }
