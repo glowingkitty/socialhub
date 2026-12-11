@@ -5,6 +5,17 @@ import XCTest
 @testable import SocialHubKit
 
 final class CrosspostTests: XCTestCase {
+    func testMultipleBufferAccountsKeepChannelContext() throws {
+        let json = Data("""
+        {"connected":true,"accounts":[{"id":"personal","key_hint":"1234"},{"id":"studio","key_hint":"abcd"}],
+         "channels":[{"id":"studio_mastodon","service":"mastodon","supported":true,"account_hint":"abcd"}]}
+        """.utf8)
+        let buffer = BufferConnection(try JSONDecoder().decode(JSONValue.self, from: json))
+        XCTAssertEqual(buffer.accounts.map(\.id), ["personal", "studio"])
+        let channel = try XCTUnwrap(buffer.choosable.first)
+        XCTAssertEqual(Crosspost.channelNetwork(channel), "Mastodon · Buffer key ending abcd")
+    }
+
     private let view: JSONValue = [
         "connected": true, "key_hint": "9b2c", "defaults": ["ch_mastodon", "ch_gone"], "mode": "queue",
         "channels": [

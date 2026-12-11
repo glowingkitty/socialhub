@@ -71,6 +71,15 @@ final class AppModel: DemoStateHolder {
     var fixtures: DemoFixtures { repository.fixtures }
 
     var state: DemoState { didSet { scheduleSave() } }
+    #if os(iOS)
+    var spotlightEnabled = !AppLockController.testing
+        ? UserDefaults.standard.object(forKey: SpotlightSearch.preferenceKey) as? Bool ?? true
+        : true {
+        didSet {
+            if !AppLockController.testing { UserDefaults.standard.set(spotlightEnabled, forKey: SpotlightSearch.preferenceKey) }
+        }
+    }
+    #endif
     var settings: DemoSettings { didSet { try? repository.save(settings) } }
     let postMedia: LocalPostMediaStore
     /// The unfinished post and its prepared media (Application Support on a live device; a

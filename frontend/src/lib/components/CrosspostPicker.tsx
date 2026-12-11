@@ -1,5 +1,5 @@
 /** Buffer destinations inside the public audience selector. */
-import { channelName, serviceName, usable, type BufferChannel, type CrosspostProblem } from "#lib/crosspost";
+import { channelName, isDirect, serviceName, usable, type BufferChannel, type CrosspostProblem, type CrosspostMode } from "#lib/crosspost";
 import { ServiceBadge } from "./BufferSettings";
 import "./CrosspostPicker.css";
 
@@ -9,10 +9,11 @@ export interface CrosspostPickerProps {
   selected: string[];
   kinds: string[];
   problems: Record<string, CrosspostProblem[]>;
+  mode?: CrosspostMode;
   onToggle: (channelId: string, on: boolean) => void;
 }
 
-export default function CrosspostPicker({ id, channels, selected, kinds, problems, onToggle }: CrosspostPickerProps) {
+export default function CrosspostPicker({ id, channels, selected, kinds, problems, mode, onToggle }: CrosspostPickerProps) {
   const choosable = channels.filter(usable);
   return (
     <div id={id} className="crosspost-picker" role="group" aria-labelledby={`${id}-title`} data-component="CrosspostPicker">
@@ -21,7 +22,8 @@ export default function CrosspostPicker({ id, channels, selected, kinds, problem
         {choosable.map((channel) => {
           const on = selected.includes(channel.id);
           const all = problems[channel.id] ?? [];
-          const blocked = all.some((p) => p.level === "block" && p.constraint !== "text");
+          const queueBlocked = mode === "queue" && isDirect(channel.service);
+          const blocked = queueBlocked || all.some((p) => p.level === "block" && p.constraint !== "text");
           const attachment = all.find((problem) => problem.attachment !== undefined);
           const list = on ? all.filter((p) => p.level !== "block" || (!attachment && p.constraint !== "text")) : [];
           const note = on && attachment ? incompatibility(channel, attachment, kinds) : "";
@@ -31,7 +33,7 @@ export default function CrosspostPicker({ id, channels, selected, kinds, problem
                 <input type="checkbox" checked={on && !blocked} disabled={blocked} onChange={(event) => onToggle(channel.id, event.currentTarget.checked)}
                   aria-describedby={list.length || note ? `${id}-${channel.id}-problems` : undefined} />
                 <ServiceBadge service={channel.service} />
-                <span className="crosspost-name">{channelName(channel)}<small>{serviceName(channel.service)}</small></span>
+                <span className="crosspost-name">{channelName(channel)}<small>{serviceName(channel.service)}{queueBlocked ? " · requires Post immediately" : ""}{channel.account_hint ? ` · Buffer key ending ${channel.account_hint}` : ""}</small></span>
               </label>
               {list.length || note ? <ul id={`${id}-${channel.id}-problems`} className="crosspost-problems">
                 {note && <li data-level="block">{note}</li>}

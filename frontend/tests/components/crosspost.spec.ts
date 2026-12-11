@@ -15,12 +15,12 @@ test('Settings: a wrong key is explained, a right one shows the channels, defaul
   await expect(section.getByRole('link', { name: 'Settings → API' })).toHaveAttribute('href', 'https://publish.buffer.com/settings/api');
   const key = section.getByLabel('Buffer API key');
   await expect(key).toHaveAttribute('type', 'password');
-  await expect(section.getByRole('button', { name: 'Connect' })).toBeDisabled();
+  await expect(section.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled();
   await key.fill('bad-key-123456');
-  await section.getByRole('button', { name: 'Connect' }).click();
+  await section.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(section.getByRole('alert')).toHaveText('Buffer didn’t accept this API key. Check that you copied the whole key.');
   await key.fill('buf_synthetic_key_9b2c');
-  await section.getByRole('button', { name: 'Connect' }).click();
+  await section.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(section).toHaveAttribute('data-state', 'connected');
   // Only the last four characters are ever shown again.
   await expect(section.locator('[data-buffer-connected]')).toContainText('key ending 9b2c');
@@ -36,6 +36,7 @@ test('Settings: a wrong key is explained, a right one shows the channels, defaul
   await expect(delivery.getByRole('radio', { name: 'Post immediately' })).toBeChecked();
   await delivery.getByRole('radio', { name: 'Add to Buffer queue' }).check();
   await expect(section.getByRole('radio', { name: 'Add to Buffer queue' })).toBeChecked();
+  await expect(section.getByRole('status')).toHaveText('Saved.');
   // Disconnect asks first.
   await section.getByRole('button', { name: 'Disconnect…' }).click();
   await expect(section.getByRole('note')).toContainText('removes the key from all your devices');
@@ -59,12 +60,12 @@ test('Settings: "Paste from clipboard" fills in the key, trimmed, and a wrong fo
   await paste.click();
   await expect(key).toHaveValue('buf_synthetic_key_9b2c');
   await expect(section.getByRole('alert')).toHaveCount(0);
-  await expect(section.getByRole('button', { name: 'Connect' })).toBeEnabled();
+  await expect(section.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
   // A whole sentence is not a key: said at once, nothing is sent.
   await setClipboard('my key is buf_synthetic_key_9b2c');
   await paste.click();
   await expect(section.getByRole('alert')).toContainText('has spaces or line breaks');
-  await section.getByRole('button', { name: 'Connect' }).click();
+  await section.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(section).toHaveAttribute('data-state', 'disconnected');
   // A browser that refuses: the reason, and the field is ready for a normal paste.
   await setClipboard(null);
@@ -76,8 +77,64 @@ test('Settings: "Paste from clipboard" fills in the key, trimmed, and a wrong fo
   await key.pressSequentially('buf_typed_key_1234');
   await expect(key).toBeFocused();
   await expect(key).toHaveValue('buf_typed_key_1234');
-  await section.getByRole('button', { name: 'Connect' }).click();
+  await section.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(section).toHaveAttribute('data-state', 'connected');
+});
+
+test('Settings: connect, select and remove a second Buffer account', async ({ page }) => {
+  await preview(page, 'BufferSettings', 'connected');
+  await page.getByRole('button', { name: 'Add another Buffer account' }).click();
+  await page.getByLabel('Buffer API key').fill('synthetic-studio-3c2b');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  const accounts = page.locator('.buffer-account');
+  await expect(accounts).toHaveCount(2);
+  const channel = page.getByRole('checkbox', { name: /Ada’s studio.*3c2b/ });
+  await channel.check();
+  await expect(page.getByRole('status')).toHaveText('Saved.');
+  await accounts.nth(1).getByRole('button', { name: 'Disconnect…' }).click();
+  await accounts.nth(1).getByRole('button', { name: 'Disconnect Buffer' }).click();
+  await expect(accounts).toHaveCount(1);
+  await expect(page.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeVisible();
+  await expect(channel).toHaveCount(0);
+});
+
+test('Composer: an audience can include channels from different Buffer accounts', async ({ page }) => {
+  await preview(page, 'PostComposer', 'crosspostMultiAccount');
+  const dialog = page.getByRole('dialog', { name: 'Choose audience' });
+  await expect(dialog.getByRole('checkbox', { name: /Ada on Mastodon.*7f3a/ })).toBeChecked();
+  const studio = dialog.getByRole('checkbox', { name: /Ada’s studio.*3c2b/ });
+  const accountLabels = dialog.locator('.crosspost-name small').filter({ hasText: 'Buffer key ending' });
+  await expect(accountLabels).toHaveCount(5);
+  expect(await accountLabels.evaluateAll((labels) => labels.every((label) => label.scrollWidth <= label.clientWidth + 1))).toBe(true);
+  await studio.check();
+  await expect(studio).toBeChecked();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (globalThis as { __crosspostSends?: unknown[] }).__crosspostSends))
+    .toEqual([{ postId: 'preview-crosspost', channels: ['ch_mastodon', 'ch_bluesky', 'ch_studio'], mode: 'now' }]);
+});
+
+test('Settings: connect a managed Discord channel and a Telegram channel', async ({ page }) => {
+  await preview(page, 'BufferSettings', 'connected');
+  await page.getByRole('button', { name: 'Connect Discord channel' }).click();
+  await page.getByLabel('Discord webhook URL').fill('https://discord.com/api/webhooks/1234567890/synthetic-webhook-secret');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: /Announcements.*Discord/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Connect Telegram channel' }).click();
+  await page.getByLabel('Telegram bot token').fill('123456789:synthetic_bot_token');
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled();
+  await page.getByLabel('Telegram channel').fill('@market_news');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: /@market_news.*Telegram/ })).toBeVisible();
+  await expect(page.getByText('synthetic_bot_token', { exact: false })).toHaveCount(0);
+});
+
+test('Composer: managed channels require immediate delivery', async ({ page }) => {
+  await preview(page, 'PostComposer', 'crosspostDirectQueue');
+  const dialog = page.getByRole('dialog', { name: 'Choose audience' });
+  await expect(dialog.getByRole('checkbox', { name: /Discord.*requires Post immediately/ })).toBeDisabled();
+  await expect(dialog.getByRole('checkbox', { name: /Telegram.*requires Post immediately/ })).toBeDisabled();
+  await expect(dialog.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeEnabled();
 });
 
 test('Settings: guests and the demo are told Buffer needs an account', async ({ page }) => {

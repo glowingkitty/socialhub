@@ -71,7 +71,7 @@ extension AppModel {
                 crosspostResults[postId] = result.rows
                 notify(Crosspost.sentMessage(result, mode: mode))
             } catch {
-                notify(Crosspost.errorText(error, fallback: "Couldn’t send to Buffer. You can retry from your post."))
+                notify(Crosspost.errorText(error, fallback: "Couldn’t cross-post. You can retry from your post."))
             }
         }
     }

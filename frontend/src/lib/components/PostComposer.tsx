@@ -44,7 +44,7 @@ import { testMediaUploads } from "#lib/backend/test-uploads";
 import { looksLikePaidPromotion } from "#lib/demo-moderation";
 import StatementOfReasons from "./StatementOfReasons";
 import CrosspostPicker, { attachmentNotes } from "./CrosspostPicker";
-import { bufferState, sendCrossposts, serviceName, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
+import { bufferState, sendCrossposts, isDirect, serviceName, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
 import { useStore } from "#lib/store";
 import "./PostComposer.css";
 
@@ -392,7 +392,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const crossPublic = state.audience === "public";
   /** Chosen channels the platforms would accept (a blocking problem skips one). */
   const targetsOf = (problems: Record<string, CrosspostProblem[]>) => crossSelected.filter((id) =>
-    !(problems[id] ?? []).some((p) => p.level === "block" && p.constraint !== "text"));
+    !(problems[id] ?? []).some((p) => p.level === "block" && p.constraint !== "text") &&
+    !(crossMode === "queue" && crossChannels.some((channel) => channel.id === id && isDirect(channel.service))));
   const textIssueOf = (problems: Record<string, CrosspostProblem[]>) => targetsOf(problems)
     .flatMap((id) => problems[id] ?? []).find((p) => p.level === "block" && p.constraint === "text");
   const crossTargets = targetsOf(state.crossProblems);
@@ -413,7 +414,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         .then((problems) => { if (active) state.crossProblems = problems; }, () => {});
     }, 300);
     return () => { active = false; clearTimeout(timer); };
-  }, [crossApi, crossPublic, crossSelected.join(","), state.text, crossMediaKey]);
+  }, [crossApi, crossMode, crossPublic, crossSelected.join(","), state.text, crossMediaKey]);
   /** Remember the choice as the account's defaults (encrypted settings, every device). */
   function chooseCross(defaults: string[]) {
     state.cross = defaults;
@@ -1249,7 +1250,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           </button>)}
         </div>
         {paused && <p id={id + "-audience-paused"} className="composer-status">Public posting is paused for your account. You can post publicly again on {formatDate(state.standing?.public_posts_until)}. Details are in Settings → Account and profile → Moderation status.</p>}
-        {crossOn && crossPublic && <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} selected={crossSelected}
+        {crossOn && crossPublic && <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} mode={crossMode} selected={crossSelected}
           kinds={state.media.map((item) => item.kind)} problems={state.crossProblems}
           onToggle={(channel, on) => chooseCross(on ? [...crossSelected, channel].slice(0, 10) : crossSelected.filter((c) => c !== channel))} />}
         {crossTextIssue && <p className="composer-status" role="status">{crossTextIssue.text}</p>}
@@ -1258,7 +1259,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         </div>
       </Modal>}
       {crossPublic && state.picker !== "audience" && crossTargets.length > 0 && <p className="composer-crosspost-summary" data-crosspost-summary>
-        Also posting to {crossChannels.filter((channel) => crossTargets.includes(channel.id)).map((channel) => serviceName(channel.service)).join(", ")} via Buffer{crossMode === "queue" ? " (queue)" : ""}.
+        Also posting to {crossChannels.filter((channel) => crossTargets.includes(channel.id)).map((channel) => serviceName(channel.service)).join(", ")}{crossChannels.some((channel) => crossTargets.includes(channel.id) && isDirect(channel.service)) ? "" : " via Buffer"}{crossMode === "queue" ? " (queue)" : ""}.
       </p>}
       {crossPublic && state.picker !== "audience" && crossNotes.map((note) => <p key={note} className="composer-crosspost-summary" role="status">{note}</p>)}
       {crossTextIssue && state.picker !== "audience" && <p className="composer-crosspost-summary" role="status">{crossTextIssue.text}</p>}
