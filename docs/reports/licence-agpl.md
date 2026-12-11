@@ -196,7 +196,8 @@ Marco extended this exception on 11 Dec 2026 to Desert Ant Face and Moderator fo
 private-profile photo checks on web, iOS, iPadOS and macOS. Publication of SocialHub with the
 Desert Ant SDK requires an AGPL-3.0 §7 additional permission. Marco, the sole copyright holder,
 will decide its wording before publication. This note records the decision and does not grant
-the permission.
+the permission. The [private-photo SDK audit](private-photo-sdk.md) records the pinned versions,
+licence traffic and enforced network restrictions.
 - **NVIDIA Parakeet TDT 0.6B v3** (the network inside Voz's weights): **CC BY 4.0**; credited in the
   same Acknowledgements (Voz's `THIRD_PARTY_NOTICES.md` must be kept with the notices).
 - `WhisperKit` 0.9.4 (Argmax; fallback engine, already in `apple/project.yml` since 30 Nov 2026):

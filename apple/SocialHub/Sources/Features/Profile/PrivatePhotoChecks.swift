@@ -1,0 +1,162 @@
+// Web counterparts: frontend/src/lib/private-photo/check.worker.ts and network.ts.
+import CryptoKit
+import Face
+import Foundation
+import Moderator
+import SocialHubKit
+
+/// The SDK's licensed default HTTP transport uses URLSession.shared. Inspect its requests
+/// before handing them to an isolated session with cookies and redirects disabled.
+final class DesertAntPhotoLicenseProtocol: URLProtocol, @unchecked Sendable {
+    private static let handled = "SocialHubDesertAntLicenceChecked"
+    private var transfer: Task<Void, Never>?
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host == DesertAntPhotoNetwork.host && property(forKey: handled, in: request) == nil
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let key = DesertAntSetup.apiKey
+        let app = Bundle.main.bundleIdentifier ?? ""
+        let token = UserDefaults.standard.string(forKey: "ai.desertant.license.\(key.isEmpty ? app : key)")
+            .flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }?["token"] as? String
+        #if os(macOS)
+        let platform = "server"
+        #else
+        let platform = "ios"
+        #endif
+        guard let checked = DesertAntPhotoNetwork.licenseRequest(
+            request, app: app, platform: platform, key: key,
+            installID: UserDefaults.standard.string(forKey: "ai.desertant.usage.deviceId"), token: token
+        ), let tagged = (checked as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+            return
+        }
+        URLProtocol.setProperty(true, forKey: Self.handled, in: tagged)
+        let outgoing = tagged as URLRequest
+        transfer = Task {
+            do {
+                let (data, response) = try await Self.session.data(for: outgoing)
+                try Task.checkCancellation()
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: data)
+                client?.urlProtocolDidFinishLoading(self)
+            } catch {
+                if !Task.isCancelled { client?.urlProtocol(self, didFailWithError: error) }
+            }
+        }
+    }
+
+    override func stopLoading() { transfer?.cancel() }
+
+    private static let session = URLSession(configuration: modelSessionConfiguration(),
+                                            delegate: PrivatePhotoRedirects(allowModelHosts: false),
+                                            delegateQueue: nil)
+}
+
+private func modelSessionConfiguration() -> URLSessionConfiguration {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.httpCookieStorage = nil
+    configuration.httpShouldSetCookies = false
+    configuration.urlCredentialStorage = nil
+    configuration.protocolClasses = []
+    return configuration
+}
+
+private final class PrivatePhotoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    let allowModelHosts: Bool
+    init(allowModelHosts: Bool) { self.allowModelHosts = allowModelHosts }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        guard allowModelHosts, let destination = request.url, destination.scheme == "https",
+              let host = destination.host, destination.port == nil, destination.user == nil,
+              destination.password == nil, destination.fragment == nil,
+              ["huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co",
+               "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co"].contains(host) else {
+            completionHandler(nil)
+            return
+        }
+        completionHandler(URLRequest(url: destination))
+    }
+}
+
+actor PrivatePhotoChecks {
+    static let shared = PrivatePhotoChecks()
+    private struct Entry {
+        let path: String
+        let sha256: String
+    }
+    private static let faceFiles = [
+        Entry(path: "face_detect.mlmodelc/analytics/coremldata.bin", sha256: "c72f4beb0ac40a21d7a72edc2360a728044b868d5c12c0b06e8ec51a7808d658"),
+        Entry(path: "face_detect.mlmodelc/coremldata.bin", sha256: "0b2c5d6712cbdde51968932468b8e54ac7eee4bcb446e9517b9d7a466e1269e7"),
+        Entry(path: "face_detect.mlmodelc/model.mil", sha256: "7879c694743990dd7915224cae4c3e6b1103f39e4801bd4fca9e7893cbe887cb"),
+        Entry(path: "face_detect.mlmodelc/weights/weight.bin", sha256: "8d3de2fef4383d88c2d8d4969f008f56d0cc9cdded7de7502113e8efbbe9079b"),
+    ]
+    private static let moderation = [
+        Entry(path: "moderator.mlmodelc/analytics/coremldata.bin", sha256: "8f5698e8c693e0d85e1a8d3287c6124d3574c70a84fe2c3682b3c836ffaa9678"),
+        Entry(path: "moderator.mlmodelc/coremldata.bin", sha256: "38f5a50c5736eebb89625b239f1def52d91bf286bec37840153d148e0a7ec"),
+        Entry(path: "moderator.mlmodelc/metadata.json", sha256: "c007d22bb4f621340732e8b092822ff11c6932e4e6f96f3eec08639570fcf7e7"),
+        Entry(path: "moderator.mlmodelc/model.mil", sha256: "eaa50133808e0f7e39abdc8f98b36f4a9f2412aaf12ba17ef0ca5d1731c3e4a5"),
+        Entry(path: "moderator.mlmodelc/weights/weight.bin", sha256: "762c0a1871f44412c101798db2ba37d8943e011fcf412df706390c72fb8a3033"),
+    ]
+    private let session = URLSession(configuration: modelSessionConfiguration(),
+                                     delegate: PrivatePhotoRedirects(allowModelHosts: true),
+                                     delegateQueue: nil)
+    private var loading: Task<(FaceDetector, Moderator), Error>?
+
+    func check(_ jpeg: Data) async throws {
+        let work = loading ?? Task { try await self.load() }
+        loading = work
+        let detector: FaceDetector
+        let moderator: Moderator
+        do {
+            (detector, moderator) = try await work.value
+        } catch {
+            loading = nil
+            throw CoreError("503: image_check_unavailable")
+        }
+        let faces = try await detector.faces(data: jpeg, options: .init(maxFaces: 1))
+        guard !faces.isEmpty else { throw CoreError("422: image_no_face") }
+        let result = try await moderator.analyze(data: jpeg, options: .init(policy: .standard, quality: .accurate))
+        guard !result.isNSFW else { throw CoreError("422: image_explicit") }
+    }
+
+    private func load() async throws -> (FaceDetector, Moderator) {
+        _ = DesertAntSetup.configured
+        let face = try await files(model: "face", revision: "v1.0.0", entries: Self.faceFiles)
+        let moderation = try await files(model: "moderator", revision: "v1.1.0", entries: Self.moderation)
+        let detector = FaceDetector(directory: face.path)
+        let moderator = Moderator(directory: moderation.path)
+        guard detector.isDownloaded(), moderator.isDownloaded() else { throw URLError(.cannotDecodeContentData) }
+        try await detector.download()
+        try await moderator.download()
+        return (detector, moderator)
+    }
+
+    private func files(model: String, revision: String, entries: [Entry]) async throws -> URL {
+        let folder = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
+                                                appropriateFor: nil, create: true)
+            .appendingPathComponent("SocialHub/ProfilePhotoModels/\(model)/\(revision)", isDirectory: true)
+        let hub = URL(string: "https://huggingface.co/desert-ant-labs/\(model)/resolve/\(revision)/")!
+        for file in entries {
+            let location = folder.appendingPathComponent(file.path)
+            if let cached = try? Data(contentsOf: location, options: .mappedIfSafe), Self.digest(cached) == file.sha256 {
+                continue
+            }
+            let (bytes, response) = try await session.data(from: hub.appendingPathComponent(file.path))
+            guard (response as? HTTPURLResponse)?.statusCode == 200, Self.digest(bytes) == file.sha256 else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            try FileManager.default.createDirectory(at: location.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try bytes.write(to: location, options: .atomic)
+        }
+        return folder
+    }
+
+    private static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+}

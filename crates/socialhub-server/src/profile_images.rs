@@ -148,6 +148,7 @@ async fn record(
 #[serde(deny_unknown_fields)]
 struct PrivateCheck {
     sha256s: Vec<String>,
+    evidence: Option<crate::photo_app_attest::Evidence>,
 }
 
 /// Register only fixed-length digests. A browser's successful local check is unverified.
@@ -171,9 +172,19 @@ async fn private_check(
     {
         return Err(ApiError::invalid("invalid_image"));
     }
-    let verification = json!({"local_check":"unverified"});
-    let id = record(&s, &a.id, "private", &d.sha256s, true, &verification).await?;
-    Ok(Json(json!({"check_id":id,"local_check":"unverified"})))
+    let mut tx = s.pool.begin().await?;
+    let check = if let Some(evidence) = d.evidence {
+        crate::photo_app_attest::verify(&s, &mut tx, &h, &a.id, evidence, &d.sha256s).await?;
+        "attested"
+    } else {
+        "unverified"
+    };
+    let id = uuid::Uuid::new_v4().to_string();
+    sqlx::query("INSERT INTO image_checks(id,account_id,kind,sha256s,ok,result,created_at) VALUES($1,$2,'private',$3,true,$4,$5)")
+        .bind(&id).bind(&a.id).bind(&d.sha256s).bind(json!({"local_check":check})).bind(s.now())
+        .execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"check_id":id,"local_check":check})))
 }
 
 /// The stateless check. Nothing but the outcome and the hashes is kept.
@@ -645,9 +656,6 @@ async fn meta(
         };
         if allowed {
             out["confirmation"] = crate::photo_confirmation::profile(&s, &id, &viewer.id).await?;
-            if let Some(v) = crate::verification::current(&s, &id).await? {
-                out["verified"] = v;
-            }
         }
     }
     Ok(Json(out))

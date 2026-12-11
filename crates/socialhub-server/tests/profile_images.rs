@@ -127,6 +127,64 @@ fn private_photo_check_sends_digests_and_encrypted_objects_only() {
 }
 
 #[test]
+fn private_photo_check_invites_qr_contacts_once_per_revision() {
+    let s = system();
+    let mut alice = s.user("photo-owner", true);
+    let mut bob = s.user("photo-peer", true);
+    let mut outsider = s.user("photo-outsider", true);
+    let me = id(&alice.account);
+    let bob_id = id(&bob.account);
+    let [small, medium, large] = three(SKY, SKIN, 0.21);
+    alice
+        .set_private_profile_image_checked(&small, &medium, &large)
+        .unwrap();
+    connect(&mut alice, &mut bob);
+    bob.sync_peer_cards().unwrap();
+    let where_clause = format!("WHERE subject_id='{me}' AND voter_id='{bob_id}'");
+    let query = format!("SELECT to_json(check_id) FROM profile_photo_questions {where_clause}");
+    let check = s.json(&query).as_str().unwrap().to_owned();
+    assert_eq!(s.count(&format!(
+        "SELECT count(*) FROM profile_photo_questions q JOIN profile_images p ON p.check_id=q.check_id
+         {where_clause} AND q.due_at BETWEEN p.updated_at+interval '12 hours'
+               AND p.updated_at+interval '72 hours'+interval '10 seconds'",
+    )), 1);
+    assert_eq!(
+        bob.profile_image_status(&me).unwrap()["confirmation"]["prompt"],
+        json!(null)
+    );
+    assert!(bob.confirm_profile_photo(&me, &check, true).is_err());
+    s.sql(&format!(
+        "UPDATE profile_photo_questions SET due_at=now()-interval '1 minute' {where_clause}"
+    ));
+    assert_eq!(
+        bob.profile_image_status(&me).unwrap()["confirmation"]["prompt"],
+        check
+    );
+    assert!(outsider.confirm_profile_photo(&me, &check, true).is_err());
+    bob.confirm_profile_photo(&me, &check, true).unwrap();
+    assert!(bob.confirm_profile_photo(&me, &check, false).is_err());
+    assert_eq!(
+        bob.profile_image_status(&me).unwrap()["confirmation"]["prompt"],
+        json!(null)
+    );
+    let own = alice.profile_image_status("me").unwrap();
+    assert_eq!(own["confirmation"]["state"], "pending");
+    assert_eq!(own["confirmation"]["prompt"], json!(null));
+    assert!(own["confirmation"].get("votes").is_none());
+    let [small, medium, large] = three(SKIN, SKY, 0.50);
+    alice
+        .set_private_profile_image_checked(&small, &medium, &large)
+        .unwrap();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM profile_photo_questions {where_clause}"
+        )),
+        2
+    );
+    assert!(bob.confirm_profile_photo(&me, &check, false).is_err());
+}
+
+#[test]
 fn public_and_private_images_are_checked_stored_and_shared() {
     let s = system();
     let mut alice = s.user("alice", true);

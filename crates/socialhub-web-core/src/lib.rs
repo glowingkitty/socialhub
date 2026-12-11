@@ -2005,11 +2005,15 @@ impl<T: Transport + Clone> Session<T> {
                 let large = bytes.context("missing_bytes")?;
                 let small = socialhub_client_core::decoded(&args["small"])?;
                 let medium = socialhub_client_core::decoded(&args["medium"])?;
-                let result = self.authed(|client| {
-                    client.set_private_profile_image_checked(&small, &medium, large)
-                })?;
+                let result = self.authed(|client| client.set_private_profile_image_after_check(
+                    &small, &medium, large, args.get("evidence"),
+                ))?;
                 let _ = self.authed(|client| client.sync_peer_cards());
                 result
+            }
+            "private_photo_attest_challenge" => {
+                let key = arg(args, "key_id")?.to_owned();
+                self.authed(|client| client.private_photo_attest_challenge(&key))?
             }
             "profile_image_set" => {
                 let kind = arg(args, "kind")?.to_owned();

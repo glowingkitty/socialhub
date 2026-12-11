@@ -43,29 +43,22 @@ extension LiveSession: ProfileImageBackend {
         var args: [String: JSONValue] = ["kind": .string(kind.rawValue),
                                          "small": .string(photo.small.base64EncodedString()),
                                          "medium": .string(photo.medium.base64EncodedString())]
-        // A verified person's new private picture: compared with the verified one on this device
-        // first (docs/specs/profile-verification.md "Changing the picture"); only a clear match
-        // keeps the badge. The upload goes ahead either way.
-        if kind == .private, ownProfileImages[.private] != nil, let compare = comparePictures {
-            if verification == nil { await refreshVerification() }
-            if verification?.state == .verified, let old = try? await verificationPhoto(),
-               await compare(old, photo.large) == "same" {
-                args["same_person"] = .string(VerificationMethod.apple)
-            }
+        if kind == .private {
+            guard let privatePhotoEvidence else { throw CoreError("503: image_check_unavailable") }
+            if let evidence = try await privatePhotoEvidence(photo) { args["evidence"] = evidence }
         }
-        let result = try await call("profile_image_set", .object(args), bytes: photo.large)
+        let operation = kind == .private ? "private_profile_image_set_checked" : "profile_image_set"
+        let result = try await call(operation, .object(args), bytes: photo.large)
         let ai = kind == .public && result["ai"].bool == true
         let path = profileImageStore.add(photo.small, name: "me-\(kind.rawValue)")
         setOwnImage(kind, OwnProfileImage(path: path, ai: ai, sizes: 3))
         sizedProfileImages[Self.sizedKey("me", path, .medium)] = profileImageStore.add(photo.medium, name: "me-\(kind.rawValue)-medium")
         sizedProfileImages[Self.sizedKey("me", path, .large)] = profileImageStore.add(photo.large, name: "me-\(kind.rawValue)-large")
-        // The badge follows the picture only when it was the same file or clearly the same person.
-        if kind == .private {
-            let outcome = PictureVerification(rawValue: result["verification"].string ?? "none") ?? .none
-            await refreshVerification()
-            onPictureReplaced?(outcome)
-        }
         return ai
+    }
+
+    public func privatePhotoAttestChallenge(keyID: String) async throws -> JSONValue {
+        try await call("private_photo_attest_challenge", ["key_id": .string(keyID)])
     }
 
     /// Reposition crops the saved picture's large size again (docs/specs/profile-images.md "Crop before upload").

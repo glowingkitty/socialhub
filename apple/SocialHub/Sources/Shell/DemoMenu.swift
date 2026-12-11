@@ -240,28 +240,6 @@ struct DemoMenu: View {
             }
         case .privacy:
             VStack(alignment: .leading, spacing: 0) {
-                if model.showsVerificationMenu {
-                    let verified = model.verificationStatus?.state == .verified
-                    Button {
-                        close()
-                        model.openVerification()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(verified ? "Profile verified" : "Verify your profile").font(.lexend(13.3))
-                            if verified { VerifiedBadgeView(size: 15) }
-                            Spacer()
-                        }
-                        .foregroundStyle(theme.ink)
-                        .padding(.vertical, 10)
-                        .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressableFlat)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(verified ? "Profile verified" : "Verify your profile")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityIdentifier("menu-verify")
-                }
                 if signedIn {
                     MenuRow(title: "Add a passkey", trailing: "") { close(); model.addPasskey() }
                         .accessibilityIdentifier("menu-add-passkey")

@@ -114,13 +114,33 @@ impl<T: Transport> Client<T> {
         medium: &[u8],
         large: &[u8],
     ) -> Result<Value> {
+        self.set_private_profile_image_after_check(small, medium, large, None)
+    }
+
+    pub fn private_photo_attest_challenge(&mut self, key_id: &str) -> Result<Value> {
+        self.post_json(
+            "/images/private-attestation-challenge",
+            json!({"key_id":key_id}),
+        )
+    }
+
+    pub fn set_private_profile_image_after_check(
+        &mut self,
+        small: &[u8],
+        medium: &[u8],
+        large: &[u8],
+        evidence: Option<&Value>,
+    ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         let variants = [small, medium, large];
         let digests: Vec<_> = variants
             .iter()
             .map(|bytes| format!("{:x}", Sha256::digest(bytes)))
             .collect();
-        let check = self.post_json("/images/private-check", json!({"sha256s":digests}))?;
+        let check = self.post_json(
+            "/images/private-check",
+            json!({"sha256s":digests,"evidence":evidence}),
+        )?;
         let check_id = text(&check["check_id"])?.to_owned();
         let mut manifests = vec![];
         for bytes in variants.iter().copied() {
@@ -151,7 +171,7 @@ impl<T: Transport> Client<T> {
         self.publish_qr_photo(Some(medium))?;
         Ok(json!({
             "kind": "private",
-            "local_check": "unverified",
+            "local_check": check["local_check"],
             "sizes": variants.len(),
             // kept | moved | removed | none (crate::verification docs on the server).
             "verification": r["verification"].as_str().unwrap_or("none"),

@@ -408,13 +408,6 @@ struct AppShell: View {
                         .transition(.opacity)
                         .zIndex(19)
                 }
-                // Profile verification (web VerificationFlowHost): from the card and the settings menu.
-                if model.verificationOpen {
-                    VerificationFlowView(initial: VerificationPreview.launch,
-                                         verified: model.verificationStatus?.state == .verified,
-                                         close: { withAnimation(Motion.fade) { model.verificationOpen = false } })
-                        .zIndex(35)
-                }
                 if let sheet = model.guest.privacySheet {
                     Group {
                         switch sheet {
@@ -534,14 +527,12 @@ struct AppShell: View {
                 if !open { model.guest.signupTab = "Sign up" }
             }
             // The own verification status for the settings menu and the badge (web VerificationFlowHost).
-            .task(id: model.guest.live?.isSignedIn) { await model.refreshVerification() }
             // Private settings synced from the account's other devices (hide posts with AI media).
             .task(id: model.guest.live?.isSignedIn) { await model.syncAiFilter() }
             // The Buffer connection for cross-posting, and sending what waited (web syncBuffer).
             .task(id: model.guest.live?.isSignedIn) { await model.syncBuffer() }
             // Blocked people from the account's other devices join this device's list (web syncBlocks).
             .task(id: model.guest.live?.isSignedIn) { await model.syncBlocks() }
-            .onAppear { if VerificationPreview.launch != nil { model.verificationOpen = true } }
             .task {
                 if let seed = model.guest.pendingBannerSeed {
                     model.guest.pendingBannerSeed = nil

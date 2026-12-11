@@ -38,7 +38,19 @@ async function loadModels() {
   ]);
   if (apiKey) DesertAnt.configure({ apiKey });
   const modelBaseUrl = new URL("/models/private-photo/", worker.location.origin).href;
-  const options = { modelBaseUrl, litert, litertWasmDir: `${modelBaseUrl}litert/`, accelerator: "wasm" as const };
+  const moduleUrl = `${modelBaseUrl}litert/litert_wasm_compat_internal.js`;
+  const wasmUrl = `${modelBaseUrl}litert/litert_wasm_compat_internal.wasm`;
+  const runtime = await import(/* @vite-ignore */ moduleUrl);
+  const globals = worker as DedicatedWorkerGlobalScope & { ModuleFactory?: unknown };
+  // LiteRT normally calls importScripts, which is unavailable in a module worker.
+  // Its loader still runs, but it can only select this already imported factory.
+  Object.defineProperty(worker, "importScripts", {
+    value: (...urls: string[]) => {
+      if (urls.length !== 1 || urls[0] !== moduleUrl) throw new Error("private_photo_network_denied");
+      globals.ModuleFactory = () => runtime.default({ locateFile: () => wasmUrl });
+    },
+  });
+  const options = { modelBaseUrl, litert, litertWasmDir: moduleUrl, accelerator: "wasm" as const };
   const detector = await FaceDetector.load(options);
   const moderator = await Moderator.load(options);
   return { detector, moderator };

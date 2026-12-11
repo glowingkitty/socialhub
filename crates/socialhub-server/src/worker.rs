@@ -137,6 +137,9 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .await?;
     }
     crate::account_security::maintain(&mut tx).await?;
+    sqlx::query("DELETE FROM private_photo_attest_challenges WHERE expires_at<=now()")
+        .execute(&mut *tx)
+        .await?;
     // Group invite-link join requests nobody handled (or that were refused) within 7 days.
     sqlx::query("DELETE FROM group_join_requests WHERE created_at <= now() - interval '7 days'")
         .execute(&mut *tx)

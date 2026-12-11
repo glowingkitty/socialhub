@@ -205,6 +205,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Private profile photos. `ProfilePhotoConfirmationTests` checks the native licence allowlist and
+  keeps peer status independent of Apple attestation. The browser references are
+  `profile-photo-question`, `profile-photo-owner-not-confirmed` and `profile-photo-owner-attested`.
+  A signed supported build is required to exercise Apple's App Attest grant. Simulator and older
+  macOS builds show an unverified local check.
+
 - **Combined People and map layers (11 December).** `PeopleTests` checks private ordering, one card per
   met contact, current-city eligibility, and layer migration. The iPhone/iPad and Mac collection UI
   tests name the combined grid, full map, and current-city-off states to match the web references.

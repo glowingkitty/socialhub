@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 
 const assets = new URL("../static/models/private-photo/", import.meta.url);
 const models = [
@@ -26,8 +25,11 @@ for (const [file, model, revision, digest] of models) {
   await rename(temporary, destination);
 }
 
-await cp(
-  fileURLToPath(new URL("../node_modules/@litertjs/core/wasm/", import.meta.url)),
-  fileURLToPath(new URL("litert/", assets)),
-  { recursive: true },
-);
+const liteRt = new URL("../node_modules/@litertjs/core/wasm/", import.meta.url);
+const runtime = "litert_wasm_compat_internal";
+await mkdir(new URL("litert/", assets), { recursive: true });
+await cp(new URL(`${runtime}.wasm`, liteRt), new URL(`litert/${runtime}.wasm`, assets));
+// LiteRT publishes its Apache-2.0 loader as a classic script. Export the same
+// factory for the module worker. The SDK and its licence code are unmodified.
+const loader = await readFile(new URL(`${runtime}.js`, liteRt), "utf8");
+await writeFile(new URL(`litert/${runtime}.js`, assets), `${loader}\nexport default ModuleFactory;\n`);
