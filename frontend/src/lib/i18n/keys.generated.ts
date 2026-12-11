@@ -22,7 +22,7 @@ export interface MessageParams {
   "calls.a11yReturnTranscribed": { "status": string | number };
   "calls.a11ySecurityCode": { "words": string | number };
   "calls.a11yShareScreen": undefined;
-  "calls.a11ySharedScreen": { "name": string | number; "percent": string | number };
+  "calls.a11ySharedScreen": { "name": string | number; "percent": number };
   "calls.a11yStopScreen": undefined;
   "calls.a11yStopTranscription": undefined;
   "calls.a11ySwitchCamera": undefined;
@@ -39,11 +39,13 @@ export interface MessageParams {
   "calls.camera": undefined;
   "calls.cameraNeeded": undefined;
   "calls.decline": undefined;
-  "calls.durationHours": { "hours": string | number };
-  "calls.durationHoursMinutes": { "hours": string | number; "minutes": string | number };
-  "calls.durationMinutes": { "minutes": string | number };
-  "calls.durationMinutesSeconds": { "minutes": string | number; "seconds": string | number };
-  "calls.durationSeconds": { "seconds": string | number };
+  "calls.detailIncoming": { "time": string | number };
+  "calls.detailOutgoing": { "time": string | number };
+  "calls.durationHours": { "hours": number };
+  "calls.durationHoursMinutes": { "hours": number; "minutes": number };
+  "calls.durationMinutes": { "minutes": number };
+  "calls.durationMinutesSeconds": { "minutes": number; "seconds": number };
+  "calls.durationSeconds": { "seconds": number };
   "calls.endAnsweredElsewhere": undefined;
   "calls.endBusy": undefined;
   "calls.endCall": undefined;
@@ -52,6 +54,7 @@ export interface MessageParams {
   "calls.endEnded": undefined;
   "calls.endFailed": undefined;
   "calls.endGuestLimit": undefined;
+  "calls.endGuestMinutes": undefined;
   "calls.endMicrophone": undefined;
   "calls.endNoAnswer": undefined;
   "calls.endShort": undefined;
@@ -110,6 +113,7 @@ export interface MessageParams {
   "calls.transcribeDeclinedMine": undefined;
   "calls.transcribeDeclinedOther": { "name": string | number };
   "calls.transcribeLeft": undefined;
+  "calls.transcribeModelMissing": undefined;
   "calls.transcribePaused": undefined;
   "calls.transcribePrompt": undefined;
   "calls.transcribeStoppedMine": undefined;
@@ -119,7 +123,7 @@ export interface MessageParams {
   "calls.transcribing": undefined;
   "calls.transcriptNoteVideo": undefined;
   "calls.transcriptNoteVoice": undefined;
-  "calls.transcriptSection": { "number": string | number };
+  "calls.transcriptSection": { "number": number };
   "calls.transcriptSectionDetail": { "time": string | number; "duration": string | number };
   "calls.transcriptSectionEmpty": undefined;
   "calls.transcriptTitle": { "count": number };
@@ -192,16 +196,16 @@ export interface MessageParams {
   "stickers.a11yBackToPacks": undefined;
   "stickers.a11yBuiltinPacks": undefined;
   "stickers.a11yChooseImages": undefined;
-  "stickers.a11yEmojiFor": { "number": string | number };
+  "stickers.a11yEmojiFor": { "number": number };
   "stickers.a11yMoreForSticker": undefined;
   "stickers.a11yMoveDown": { "pack": string | number };
   "stickers.a11yMoveUp": { "pack": string | number };
   "stickers.a11yProgressAdded": undefined;
   "stickers.a11yProgressImported": undefined;
-  "stickers.a11yRemove": { "number": string | number };
+  "stickers.a11yRemove": { "number": number };
   "stickers.a11ySticker": { "alt": string | number };
-  "stickers.a11yStickerNumber": { "number": string | number };
-  "stickers.a11yStickerNumberEmoji": { "number": string | number; "emoji": string | number };
+  "stickers.a11yStickerNumber": { "number": number };
+  "stickers.a11yStickerNumberEmoji": { "number": number; "emoji": string | number };
   "stickers.a11yStickersInPack": undefined;
   "stickers.addStickers": undefined;
   "stickers.addThisPack": undefined;
@@ -258,10 +262,10 @@ export interface MessageParams {
   "stickers.failedCount": { "count": number };
   "stickers.failedImage": undefined;
   "stickers.failedLine": { "label": string | number; "reason": string | number };
-  "stickers.failedSticker": { "number": string | number };
+  "stickers.failedSticker": { "number": number };
   "stickers.findPack": undefined;
   "stickers.foundCount": { "count": number };
-  "stickers.foundCountTruncated": { "count": number; "total": string | number };
+  "stickers.foundCountTruncated": { "count": number; "total": number };
   "stickers.guestNotice": undefined;
   "stickers.imageNote": undefined;
   "stickers.importFromTelegram": undefined;
@@ -282,12 +286,12 @@ export interface MessageParams {
   "stickers.packMakers": undefined;
   "stickers.packName": undefined;
   "stickers.packsTitle": undefined;
-  "stickers.progressAdded": { "done": string | number; "total": string | number };
-  "stickers.progressAddedFailed": { "done": string | number; "total": string | number; "failed": string | number };
-  "stickers.progressAdding": { "current": string | number; "total": string | number };
-  "stickers.progressImported": { "done": string | number; "total": string | number };
-  "stickers.progressImportedFailed": { "done": string | number; "total": string | number; "failed": string | number };
-  "stickers.progressImporting": { "current": string | number; "total": string | number };
+  "stickers.progressAdded": { "done": number; "total": number };
+  "stickers.progressAddedFailed": { "done": number; "total": number; "failed": number };
+  "stickers.progressAdding": { "current": number; "total": number };
+  "stickers.progressImported": { "done": number; "total": number };
+  "stickers.progressImportedFailed": { "done": number; "total": number; "failed": number };
+  "stickers.progressImporting": { "current": number; "total": number };
   "stickers.rename": undefined;
   "stickers.reportSticker": undefined;
   "stickers.reported": undefined;
@@ -306,8 +310,11 @@ export interface MessageParams {
   "voice.blockTitle": undefined;
   "voice.cancelRecording": undefined;
   "voice.goToRecording": undefined;
+  "voice.holdToRecord": undefined;
   "voice.limitNote": { "minutes": number };
   "voice.micNeeded": undefined;
+  "voice.modelNotOnDevice": undefined;
+  "voice.modelSize": { "megabytes": number };
   "voice.notNow": undefined;
   "voice.pauseRecording": undefined;
   "voice.prepareFailed": undefined;
@@ -317,6 +324,7 @@ export interface MessageParams {
   "voice.resumeRecording": undefined;
   "voice.startFailed": undefined;
   "voice.stopRecording": undefined;
+  "voice.timeLeft": { "time": string | number };
 }
 
 export type MessageKey = keyof MessageParams;

@@ -77,7 +77,10 @@ public enum VozAssets {
     public static var totalBytes: Int { files.reduce(0) { $0 + $1.bytes } }
 
     /// "337 MB" for Settings.
-    public static var sizeText: String { "\(Int((Double(totalBytes) / 1_000_000).rounded())) MB" }
+    public static var sizeText: String {
+        let megabytes = Int((Double(totalBytes) / 1_000_000).rounded())
+        return L10n.Voice.modelSize(megabytes: megabytes)
+    }
 
     /// Hugging Face resolve URL of one file at the pinned revision (redirects to `*.hf.co`).
     public static func url(_ file: File) -> URL {
@@ -234,7 +237,7 @@ public struct RoutedSpeech: SpeechModel {
 
     public enum RoutingError: LocalizedError, Equatable {
         case noModel
-        public var errorDescription: String? { "The transcription model isn’t on this device yet." }
+        public var errorDescription: String? { L10n.Voice.modelNotOnDevice }
     }
 
     public func transcribe(audio: URL) async throws -> (text: String, language: String?) {

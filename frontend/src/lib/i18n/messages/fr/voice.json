@@ -18,5 +18,9 @@
   "startFailed": "L’enregistrement n’a pas démarré.",
   "prepareFailed": "L’enregistrement n’a pas pu être préparé.",
   "recoverFailed": "Un message vocal en cours d’enregistrement ici n’a pas pu être récupéré.",
-  "preview": "Message vocal · {time}"
+  "preview": "Message vocal · {time}",
+  "modelSize": "{megabytes, number} Mo",
+  "modelNotOnDevice": "Le modèle de transcription n’est pas encore sur cet appareil.",
+  "timeLeft": "encore {time}",
+  "holdToRecord": "Maintiens pour enregistrer"
 }

@@ -228,11 +228,17 @@ public struct StickerProgress: Equatable, Sendable {
     /// "Importing 3 of 12…" while running; "11 of 12 imported, 1 failed." when finished
     /// (web ProgressView, `verb` "imported" or "added").
     public func status(_ verb: String) -> String {
+        let imported = verb == "imported"
         if finished {
             let kept = total - failed.count
-            return "\(kept) of \(total) \(verb)\(failed.isEmpty ? "" : ", \(failed.count) failed")."
+            if failed.isEmpty {
+                return imported ? L10n.Stickers.progressImported(done: kept, total: total) : L10n.Stickers.progressAdded(done: kept, total: total)
+            }
+            return imported
+                ? L10n.Stickers.progressImportedFailed(done: kept, total: total, failed: failed.count)
+                : L10n.Stickers.progressAddedFailed(done: kept, total: total, failed: failed.count)
         }
-        return "\(verb.prefix(1).uppercased())\(verb.dropFirst()) \(done + 1) of \(total)…"
+        return imported ? L10n.Stickers.progressImporting(current: done + 1, total: total) : L10n.Stickers.progressAdding(current: done + 1, total: total)
     }
 }
 
@@ -252,60 +258,64 @@ public enum Stickers {
     public static let thumbnailPx = 128
 
     /// Rights note shown when creating and importing packs (web `RIGHTS`).
-    public static let rights = "Add only stickers you have the right to use. Your packs stay private in your library: they aren’t published or shared with anyone, except the stickers you send in your chats."
+    public static var rights: String { L10n.Stickers.rights }
     /// Guests have only the built-in packs (web GuestNotice).
-    public static let guestNotice = "Create an account to make your own sticker packs or import them from Telegram. As a guest you can send the built-in stickers."
-    public static let importNote = "Paste a link like t.me/addstickers/name, or just the pack’s name. The pack is copied into your private library, end-to-end encrypted; nothing about it is kept on our server. " + rights
-    public static let addNote = "Photos, cut-outs, PNG, WebP or GIF. Each becomes a 512 px square sticker; transparency is kept."
-    public static let emptyList = "No packs yet. Make one from your own images, or import one from Telegram."
-    public static let emptyPack = "No stickers in this pack yet. Add some in Manage packs."
-    public static let shareLabel = "Send this pack’s link with its stickers, so people can add the pack too"
+    public static var guestNotice: String { L10n.Stickers.guestNotice }
+    public static var importNote: String { L10n.Stickers.importNote + " " + rights }
+    public static var addNote: String { L10n.Stickers.imageNote }
+    public static var emptyList: String { L10n.Stickers.noPacks }
+    public static var emptyPack: String { L10n.Emoji.packEmpty }
+    public static var shareLabel: String { L10n.Stickers.shareLink }
 
     public static func attribution(_ title: String) -> String {
-        "Imported from Telegram: \(title) by its original artist. Stickers are the work of their artists; this copy is for your own chats."
+        L10n.segments(L10n.Stickers.importedFrom(title: title)).map(\.text).joined()
     }
     public static func deleteQuestion(_ pack: OwnPack) -> String {
-        "Delete “\(pack.title)” and its \(pack.stickers.count) stickers on all your devices? Stickers you already sent stay in your chats."
+        L10n.Stickers.deleteConfirm(count: pack.stickers.count, pack: pack.title)
     }
     /// "12 stickers · from Telegram" (web PackList).
     public static func packSummary(_ pack: OwnPack) -> String {
-        "\(pack.stickers.count) \(pack.stickers.count == 1 ? "sticker" : "stickers")\(pack.source.isTelegram ? " · from Telegram" : "")"
+        pack.source.isTelegram ? L10n.Stickers.packCountTelegram(count: pack.stickers.count) : L10n.Stickers.packCount(count: pack.stickers.count)
     }
     /// "Name · 12 stickers (the first 120 of 200)" for a looked-up Telegram pack.
     public static func foundSummary(_ set: TelegramSet) -> String {
-        "\(set.stickers.count) stickers" + (set.truncated ? " (the first \(set.stickers.count) of \(set.total))" : "")
+        set.truncated
+            ? L10n.Stickers.foundCountTruncated(count: set.stickers.count, total: set.total)
+            : L10n.Stickers.foundCount(count: set.stickers.count)
     }
     public static func alt(_ sticker: OwnSticker, _ pack: OwnPack) -> String {
-        sticker.emoji.isEmpty ? "Sticker from \(pack.title)" : "\(sticker.emoji) from \(pack.title)"
+        sticker.emoji.isEmpty ? L10n.Stickers.altOwn(pack: pack.title) : L10n.Stickers.altOwnEmoji(emoji: sticker.emoji, pack: pack.title)
     }
     /// Link text without the scheme (web `source.link.replace(/^https:\/\//, "")`).
     public static func linkText(_ link: String) -> String {
         link.hasPrefix("https://") ? String(link.dropFirst(8)) : link
     }
 
-    static let errors: [String: String] = [
-        "account_required": "Create an account to make or import sticker packs.",
-        "invalid_sticker_link": "That isn’t a Telegram sticker link. Paste a link like t.me/addstickers/name, or just the name.",
-        "not_a_sticker_link": "This Telegram link isn’t a sticker pack. Private chat, group or channel links can’t be imported.",
-        "sticker_pack_not_found": "No public sticker pack has this name. Check the link and try again.",
-        "telegram_rate_limited": "Too many imports in a short time. Try again in a few minutes.",
-        "telegram_busy": "Telegram is busy right now. Try again in a minute.",
-        "telegram_import_unavailable": "Importing from Telegram isn’t set up on this server yet.",
-        "telegram_unreachable": "Telegram can’t be reached right now. Try again later.",
-        "telegram_error": "Telegram sent something unexpected. Try again later.",
-        "not_a_sticker_file": "This file isn’t a sticker.",
-        "invalid_ticket": "The import took too long. Start it again.",
-        "pack_full": "This pack is full.",
-        "sticker_pack_limit": "You have the most sticker packs you can keep. Delete one to add another.",
-        "sticker_limit": "You have the most stickers you can keep. Delete some to add more.",
-        "sticker_storage_limit": "Your sticker storage is full. Delete some packs to add more.",
-        "sticker_too_large": "This sticker is too large.",
-        "unsupported_image": "This image type can’t be used for a sticker.",
-        "unsupported_sticker_type": "This file type can’t be used for a sticker.",
-        "invalid_pack_title": "Give the pack a name.",
-        "video_unsupported": "This browser can’t convert video stickers.",
-        "demo_unavailable": "Telegram import works in the live app.",
-    ]
+    static var errors: [String: String] {
+        [
+            "account_required": L10n.Stickers.errorAccountRequired,
+            "invalid_sticker_link": L10n.Stickers.errorInvalidStickerLink,
+            "not_a_sticker_link": L10n.Stickers.errorNotAStickerLink,
+            "sticker_pack_not_found": L10n.Stickers.errorStickerPackNotFound,
+            "telegram_rate_limited": L10n.Stickers.errorTelegramRateLimited,
+            "telegram_busy": L10n.Stickers.errorTelegramBusy,
+            "telegram_import_unavailable": L10n.Stickers.errorTelegramImportUnavailable,
+            "telegram_unreachable": L10n.Stickers.errorTelegramUnreachable,
+            "telegram_error": L10n.Stickers.errorTelegramError,
+            "not_a_sticker_file": L10n.Stickers.errorNotAStickerFile,
+            "invalid_ticket": L10n.Stickers.errorInvalidTicket,
+            "pack_full": L10n.Stickers.errorPackFull,
+            "sticker_pack_limit": L10n.Stickers.errorStickerPackLimit,
+            "sticker_limit": L10n.Stickers.errorStickerLimit,
+            "sticker_storage_limit": L10n.Stickers.errorStickerStorageLimit,
+            "sticker_too_large": L10n.Stickers.errorStickerTooLarge,
+            "unsupported_image": L10n.Stickers.errorUnsupportedImage,
+            "unsupported_sticker_type": L10n.Stickers.errorUnsupportedStickerType,
+            "invalid_pack_title": L10n.Stickers.errorInvalidPackTitle,
+            "video_unsupported": L10n.Stickers.errorVideoUnsupported,
+            "demo_unavailable": L10n.Stickers.errorDemoUnavailable,
+        ]
+    }
 
     /// Readable text for a library or import error (web `stickerErrorText`).
     public static func errorText(_ error: Error) -> String {
@@ -460,8 +470,8 @@ public enum RecentStickers {
 
     public static func key(_ picked: PickedSticker) -> String {
         switch picked {
-        case .builtin(let sticker): "builtin:\(sticker.id)"
-        case .own(let sticker, _): "own:\(sticker.id)"
+        case .builtin(let sticker): "builtin:\(sticker.id)" // i18n-ignore: id
+        case .own(let sticker, _): "own:\(sticker.id)" // i18n-ignore: id
         }
     }
     public static func remember(_ picked: PickedSticker, in recent: [String]) -> [String] {
@@ -528,7 +538,7 @@ public enum StickerImport {
                 if pack.stickers.count + progress.done - progress.failed.count >= limits.perPack { throw StickerError("pack_full") }
                 _ = try await store.addSticker(pack.id, try await item.prepare(), emoji: "")
             } catch {
-                progress.failed.append(.init(label: item.label.isEmpty ? "Image" : item.label, reason: Stickers.errorText(error)))
+                progress.failed.append(.init(label: item.label.isEmpty ? L10n.Stickers.failedImage : item.label, reason: Stickers.errorText(error)))
             }
             progress.done += 1
             onProgress(progress)
@@ -551,7 +561,7 @@ public enum StickerImport {
             do {
                 _ = try await store.addSticker(pack.id, try await telegramSticker(item, store: store, checkTgs: checkTgs), emoji: item.emoji)
             } catch {
-                progress.failed.append(.init(label: "\(item.emoji.isEmpty ? "Sticker" : item.emoji) \(index + 1)", reason: Stickers.errorText(error)))
+                progress.failed.append(.init(label: item.emoji.isEmpty ? L10n.Stickers.failedSticker(number: index + 1) : "\(item.emoji) \(index + 1)", reason: Stickers.errorText(error))) // i18n-ignore: the emoji and a number
             }
             progress.done += 1
             onProgress(progress)
@@ -619,8 +629,8 @@ public final class LiveStickerStore: StickerStore {
         for (name, part) in [("still", sticker.still), ("anim", sticker.anim)] {
             guard let part else { continue }
             args[name] = .string(part.data.base64EncodedString())
-            args["\(name)_width"] = .number(Double(part.width))
-            args["\(name)_height"] = .number(Double(part.height))
+            args["\(name)_width"] = .number(Double(part.width)) // i18n-ignore: argument name
+            args["\(name)_height"] = .number(Double(part.height)) // i18n-ignore: argument name
         }
         return Self.sticker(try await session.call("sticker_add", args, bytes: sticker.main.data))
     }

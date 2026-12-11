@@ -18,5 +18,9 @@
   "startFailed": "La grabación no se inició.",
   "prepareFailed": "No se pudo preparar la grabación.",
   "recoverFailed": "No se pudo recuperar un mensaje de voz que se estaba grabando aquí.",
-  "preview": "Mensaje de voz · {time}"
+  "preview": "Mensaje de voz · {time}",
+  "modelSize": "{megabytes, number} MB",
+  "modelNotOnDevice": "El modelo de transcripción aún no está en este dispositivo.",
+  "timeLeft": "quedan {time}",
+  "holdToRecord": "Mantén pulsado para grabar"
 }

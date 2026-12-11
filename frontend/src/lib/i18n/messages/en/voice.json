@@ -18,5 +18,9 @@
   "startFailed": "Recording didn’t start.",
   "prepareFailed": "The recording couldn’t be prepared.",
   "recoverFailed": "A voice message that was being recorded here couldn’t be recovered.",
-  "preview": "Voice message · {time}"
+  "preview": "Voice message · {time}",
+  "modelSize": "{megabytes, number} MB",
+  "modelNotOnDevice": "The transcription model isn’t on this device yet.",
+  "timeLeft": "{time} left",
+  "holdToRecord": "Hold to record"
 }

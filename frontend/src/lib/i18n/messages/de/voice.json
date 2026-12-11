@@ -18,5 +18,9 @@
   "startFailed": "Die Aufnahme hat nicht begonnen.",
   "prepareFailed": "Die Aufnahme konnte nicht vorbereitet werden.",
   "recoverFailed": "Eine Sprachnachricht, die hier aufgenommen wurde, konnte nicht wiederhergestellt werden.",
-  "preview": "Sprachnachricht · {time}"
+  "preview": "Sprachnachricht · {time}",
+  "modelSize": "{megabytes, number} MB",
+  "modelNotOnDevice": "Das Transkriptionsmodell ist noch nicht auf diesem Gerät.",
+  "timeLeft": "noch {time}",
+  "holdToRecord": "Zum Aufnehmen halten"
 }

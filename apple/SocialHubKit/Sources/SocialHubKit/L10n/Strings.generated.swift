@@ -47,8 +47,8 @@ extension L10n {
         public static func a11ySecurityCode(words: String) -> String { L10n.format("calls.a11ySecurityCode", "Security code: %1$@", [L10n.Arg.string(words)]) }
         /// Share your screen
         public static var a11yShareScreen: String { L10n.string("calls.a11yShareScreen", "Share your screen") }
-        /// {name}’s shared screen, {percent} percent. Pinch or use the plus and minus buttons to zoom.
-        public static func a11ySharedScreen(name: String, percent: String) -> String { L10n.format("calls.a11ySharedScreen", "%1$@’s shared screen, %2$@ percent. Pinch or use the plus and minus buttons to zoom.", [L10n.Arg.string(name), L10n.Arg.string(percent)]) }
+        /// {name}’s shared screen, {percent, number} percent. Pinch or use the plus and minus buttons to zoom.
+        public static func a11ySharedScreen(name: String, percent: Int) -> String { L10n.format("calls.a11ySharedScreen", "%1$@’s shared screen, %2$lld percent. Pinch or use the plus and minus buttons to zoom.", [L10n.Arg.string(name), L10n.Arg.int(percent)]) }
         /// Stop sharing your screen
         public static var a11yStopScreen: String { L10n.string("calls.a11yStopScreen", "Stop sharing your screen") }
         /// Stop transcription
@@ -81,16 +81,20 @@ extension L10n {
         public static var cameraNeeded: String { L10n.string("calls.cameraNeeded", "SocialHub needs your camera for video. Allow it in your browser’s settings.") }
         /// Decline
         public static var decline: String { L10n.string("calls.decline", "Decline") }
-        /// {hours} h
-        public static func durationHours(hours: String) -> String { L10n.format("calls.durationHours", "%1$@ h", [L10n.Arg.string(hours)]) }
-        /// {hours} h {minutes} min
-        public static func durationHoursMinutes(hours: String, minutes: String) -> String { L10n.format("calls.durationHoursMinutes", "%1$@ h %2$@ min", [L10n.Arg.string(hours), L10n.Arg.string(minutes)]) }
-        /// {minutes} min
-        public static func durationMinutes(minutes: String) -> String { L10n.format("calls.durationMinutes", "%1$@ min", [L10n.Arg.string(minutes)]) }
-        /// {minutes} min {seconds} s
-        public static func durationMinutesSeconds(minutes: String, seconds: String) -> String { L10n.format("calls.durationMinutesSeconds", "%1$@ min %2$@ s", [L10n.Arg.string(minutes), L10n.Arg.string(seconds)]) }
-        /// {seconds} s
-        public static func durationSeconds(seconds: String) -> String { L10n.format("calls.durationSeconds", "%1$@ s", [L10n.Arg.string(seconds)]) }
+        /// Incoming · {time}
+        public static func detailIncoming(time: String) -> String { L10n.format("calls.detailIncoming", "Incoming · %1$@", [L10n.Arg.string(time)]) }
+        /// Outgoing · {time}
+        public static func detailOutgoing(time: String) -> String { L10n.format("calls.detailOutgoing", "Outgoing · %1$@", [L10n.Arg.string(time)]) }
+        /// {hours, number} h
+        public static func durationHours(hours: Int) -> String { L10n.format("calls.durationHours", "%1$lld h", [L10n.Arg.int(hours)]) }
+        /// {hours, number} h {minutes, number} min
+        public static func durationHoursMinutes(hours: Int, minutes: Int) -> String { L10n.format("calls.durationHoursMinutes", "%1$lld h %2$lld min", [L10n.Arg.int(hours), L10n.Arg.int(minutes)]) }
+        /// {minutes, number} min
+        public static func durationMinutes(minutes: Int) -> String { L10n.format("calls.durationMinutes", "%1$lld min", [L10n.Arg.int(minutes)]) }
+        /// {minutes, number} min {seconds, number} s
+        public static func durationMinutesSeconds(minutes: Int, seconds: Int) -> String { L10n.format("calls.durationMinutesSeconds", "%1$lld min %2$lld s", [L10n.Arg.int(minutes), L10n.Arg.int(seconds)]) }
+        /// {seconds, number} s
+        public static func durationSeconds(seconds: Int) -> String { L10n.format("calls.durationSeconds", "%1$lld s", [L10n.Arg.int(seconds)]) }
         /// Answered on another device
         public static var endAnsweredElsewhere: String { L10n.string("calls.endAnsweredElsewhere", "Answered on another device") }
         /// Busy
@@ -107,6 +111,8 @@ extension L10n {
         public static var endFailed: String { L10n.string("calls.endFailed", "Call failed. Check your connection and try again.") }
         /// This guest reached the daily call limit. Try again tomorrow or create a free account.
         public static var endGuestLimit: String { L10n.string("calls.endGuestLimit", "This guest reached the daily call limit. Try again tomorrow or create a free account.") }
+        /// Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account.
+        public static var endGuestMinutes: String { L10n.string("calls.endGuestMinutes", "Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account.") }
         /// SocialHub needs your microphone for calls.
         public static var endMicrophone: String { L10n.string("calls.endMicrophone", "SocialHub needs your microphone for calls.") }
         /// No answer
@@ -223,6 +229,8 @@ extension L10n {
         public static func transcribeDeclinedOther(name: String) -> String { L10n.format("calls.transcribeDeclinedOther", "%1$@ declined transcription", [L10n.Arg.string(name)]) }
         /// Transcription stopped
         public static var transcribeLeft: String { L10n.string("calls.transcribeLeft", "Transcription stopped") }
+        /// Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready.
+        public static var transcribeModelMissing: String { L10n.string("calls.transcribeModelMissing", "Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready.") }
         /// Transcription paused until everyone allows
         public static var transcribePaused: String { L10n.string("calls.transcribePaused", "Transcription paused until everyone allows") }
         /// Allow this call to be transcribed on device?
@@ -241,8 +249,8 @@ extension L10n {
         public static var transcriptNoteVideo: String { L10n.string("calls.transcriptNoteVideo", "Video call · transcribed on device") }
         /// Voice call · transcribed on device
         public static var transcriptNoteVoice: String { L10n.string("calls.transcriptNoteVoice", "Voice call · transcribed on device") }
-        /// Section {number}
-        public static func transcriptSection(number: String) -> String { L10n.format("calls.transcriptSection", "Section %1$@", [L10n.Arg.string(number)]) }
+        /// Section {number, number}
+        public static func transcriptSection(number: Int) -> String { L10n.format("calls.transcriptSection", "Section %1$lld", [L10n.Arg.int(number)]) }
         /// {time} · {duration}
         public static func transcriptSectionDetail(time: String, duration: String) -> String { L10n.format("calls.transcriptSectionDetail", "%1$@ · %2$@", [L10n.Arg.string(time), L10n.Arg.string(duration)]) }
         /// Nothing was said in this section.
@@ -399,8 +407,8 @@ extension L10n {
         public static var a11yBuiltinPacks: String { L10n.string("stickers.a11yBuiltinPacks", "Built-in packs") }
         /// Choose images for stickers
         public static var a11yChooseImages: String { L10n.string("stickers.a11yChooseImages", "Choose images for stickers") }
-        /// Emoji for sticker {number}
-        public static func a11yEmojiFor(number: String) -> String { L10n.format("stickers.a11yEmojiFor", "Emoji for sticker %1$@", [L10n.Arg.string(number)]) }
+        /// Emoji for sticker {number, number}
+        public static func a11yEmojiFor(number: Int) -> String { L10n.format("stickers.a11yEmojiFor", "Emoji for sticker %1$lld", [L10n.Arg.int(number)]) }
         /// More for this sticker
         public static var a11yMoreForSticker: String { L10n.string("stickers.a11yMoreForSticker", "More for this sticker") }
         /// Move {pack} down
@@ -411,14 +419,14 @@ extension L10n {
         public static var a11yProgressAdded: String { L10n.string("stickers.a11yProgressAdded", "added progress") }
         /// imported progress
         public static var a11yProgressImported: String { L10n.string("stickers.a11yProgressImported", "imported progress") }
-        /// Remove sticker {number}
-        public static func a11yRemove(number: String) -> String { L10n.format("stickers.a11yRemove", "Remove sticker %1$@", [L10n.Arg.string(number)]) }
+        /// Remove sticker {number, number}
+        public static func a11yRemove(number: Int) -> String { L10n.format("stickers.a11yRemove", "Remove sticker %1$lld", [L10n.Arg.int(number)]) }
         /// Sticker: {alt}
         public static func a11ySticker(alt: String) -> String { L10n.format("stickers.a11ySticker", "Sticker: %1$@", [L10n.Arg.string(alt)]) }
-        /// Sticker {number}
-        public static func a11yStickerNumber(number: String) -> String { L10n.format("stickers.a11yStickerNumber", "Sticker %1$@", [L10n.Arg.string(number)]) }
-        /// Sticker {number} {emoji}
-        public static func a11yStickerNumberEmoji(number: String, emoji: String) -> String { L10n.format("stickers.a11yStickerNumberEmoji", "Sticker %1$@ %2$@", [L10n.Arg.string(number), L10n.Arg.string(emoji)]) }
+        /// Sticker {number, number}
+        public static func a11yStickerNumber(number: Int) -> String { L10n.format("stickers.a11yStickerNumber", "Sticker %1$lld", [L10n.Arg.int(number)]) }
+        /// Sticker {number, number} {emoji}
+        public static func a11yStickerNumberEmoji(number: Int, emoji: String) -> String { L10n.format("stickers.a11yStickerNumberEmoji", "Sticker %1$lld %2$@", [L10n.Arg.int(number), L10n.Arg.string(emoji)]) }
         /// Stickers in this pack
         public static var a11yStickersInPack: String { L10n.string("stickers.a11yStickersInPack", "Stickers in this pack") }
         /// Add stickers
@@ -531,14 +539,14 @@ extension L10n {
         public static var failedImage: String { L10n.string("stickers.failedImage", "Image") }
         /// {label}: {reason}
         public static func failedLine(label: String, reason: String) -> String { L10n.format("stickers.failedLine", "%1$@: %2$@", [L10n.Arg.string(label), L10n.Arg.string(reason)]) }
-        /// Sticker {number}
-        public static func failedSticker(number: String) -> String { L10n.format("stickers.failedSticker", "Sticker %1$@", [L10n.Arg.string(number)]) }
+        /// Sticker {number, number}
+        public static func failedSticker(number: Int) -> String { L10n.format("stickers.failedSticker", "Sticker %1$lld", [L10n.Arg.int(number)]) }
         /// Find pack
         public static var findPack: String { L10n.string("stickers.findPack", "Find pack") }
         /// {count, plural, one {# sticker} other {# stickers}}
         public static func foundCount(count: Int) -> String { L10n.plural("stickers.foundCount", count: count, english: L10n.Forms(one: "%1$lld sticker", other: "%1$lld stickers"), [L10n.Arg.int(count)], countIndex: 0) }
-        /// {count, plural, one {# sticker (the first # of {total})} other {# stickers (the first # of {total})}}
-        public static func foundCountTruncated(count: Int, total: String) -> String { L10n.plural("stickers.foundCountTruncated", count: count, english: L10n.Forms(one: "%1$lld sticker (the first %1$lld of %2$@)", other: "%1$lld stickers (the first %1$lld of %2$@)"), [L10n.Arg.int(count), L10n.Arg.string(total)], countIndex: 0) }
+        /// {count, plural, one {# sticker (the first # of {total, number})} other {# stickers (the first # of {total, number})}}
+        public static func foundCountTruncated(count: Int, total: Int) -> String { L10n.plural("stickers.foundCountTruncated", count: count, english: L10n.Forms(one: "%1$lld sticker (the first %1$lld of %2$lld)", other: "%1$lld stickers (the first %1$lld of %2$lld)"), [L10n.Arg.int(count), L10n.Arg.int(total)], countIndex: 0) }
         /// Create an account to make your own sticker packs or import them from Telegram. As a guest you can send the built-in stickers.
         public static var guestNotice: String { L10n.string("stickers.guestNotice", "Create an account to make your own sticker packs or import them from Telegram. As a guest you can send the built-in stickers.") }
         /// Photos, cut-outs, PNG, WebP or GIF. Each becomes a 512 px square sticker; transparency is kept.
@@ -579,18 +587,18 @@ extension L10n {
         public static var packName: String { L10n.string("stickers.packName", "Pack name") }
         /// Sticker packs
         public static var packsTitle: String { L10n.string("stickers.packsTitle", "Sticker packs") }
-        /// {done} of {total} added.
-        public static func progressAdded(done: String, total: String) -> String { L10n.format("stickers.progressAdded", "%1$@ of %2$@ added.", [L10n.Arg.string(done), L10n.Arg.string(total)]) }
-        /// {done} of {total} added, {failed} failed.
-        public static func progressAddedFailed(done: String, total: String, failed: String) -> String { L10n.format("stickers.progressAddedFailed", "%1$@ of %2$@ added, %3$@ failed.", [L10n.Arg.string(done), L10n.Arg.string(total), L10n.Arg.string(failed)]) }
-        /// Added {current} of {total}…
-        public static func progressAdding(current: String, total: String) -> String { L10n.format("stickers.progressAdding", "Added %1$@ of %2$@…", [L10n.Arg.string(current), L10n.Arg.string(total)]) }
-        /// {done} of {total} imported.
-        public static func progressImported(done: String, total: String) -> String { L10n.format("stickers.progressImported", "%1$@ of %2$@ imported.", [L10n.Arg.string(done), L10n.Arg.string(total)]) }
-        /// {done} of {total} imported, {failed} failed.
-        public static func progressImportedFailed(done: String, total: String, failed: String) -> String { L10n.format("stickers.progressImportedFailed", "%1$@ of %2$@ imported, %3$@ failed.", [L10n.Arg.string(done), L10n.Arg.string(total), L10n.Arg.string(failed)]) }
-        /// Imported {current} of {total}…
-        public static func progressImporting(current: String, total: String) -> String { L10n.format("stickers.progressImporting", "Imported %1$@ of %2$@…", [L10n.Arg.string(current), L10n.Arg.string(total)]) }
+        /// {done, number} of {total, number} added.
+        public static func progressAdded(done: Int, total: Int) -> String { L10n.format("stickers.progressAdded", "%1$lld of %2$lld added.", [L10n.Arg.int(done), L10n.Arg.int(total)]) }
+        /// {done, number} of {total, number} added, {failed, number} failed.
+        public static func progressAddedFailed(done: Int, total: Int, failed: Int) -> String { L10n.format("stickers.progressAddedFailed", "%1$lld of %2$lld added, %3$lld failed.", [L10n.Arg.int(done), L10n.Arg.int(total), L10n.Arg.int(failed)]) }
+        /// Added {current, number} of {total, number}…
+        public static func progressAdding(current: Int, total: Int) -> String { L10n.format("stickers.progressAdding", "Added %1$lld of %2$lld…", [L10n.Arg.int(current), L10n.Arg.int(total)]) }
+        /// {done, number} of {total, number} imported.
+        public static func progressImported(done: Int, total: Int) -> String { L10n.format("stickers.progressImported", "%1$lld of %2$lld imported.", [L10n.Arg.int(done), L10n.Arg.int(total)]) }
+        /// {done, number} of {total, number} imported, {failed, number} failed.
+        public static func progressImportedFailed(done: Int, total: Int, failed: Int) -> String { L10n.format("stickers.progressImportedFailed", "%1$lld of %2$lld imported, %3$lld failed.", [L10n.Arg.int(done), L10n.Arg.int(total), L10n.Arg.int(failed)]) }
+        /// Imported {current, number} of {total, number}…
+        public static func progressImporting(current: Int, total: Int) -> String { L10n.format("stickers.progressImporting", "Imported %1$lld of %2$lld…", [L10n.Arg.int(current), L10n.Arg.int(total)]) }
         /// Rename
         public static var rename: String { L10n.string("stickers.rename", "Rename") }
         /// Report sticker
@@ -630,10 +638,16 @@ extension L10n {
         public static var cancelRecording: String { L10n.string("voice.cancelRecording", "Cancel recording") }
         /// Go to recording
         public static var goToRecording: String { L10n.string("voice.goToRecording", "Go to recording") }
+        /// Hold to record
+        public static var holdToRecord: String { L10n.string("voice.holdToRecord", "Hold to record") }
         /// {minutes, plural, one {Voice messages can be up to # minute. Yours is ready to send.} other {Voice messages can be up to # minutes. Yours is ready to send.}}
         public static func limitNote(minutes: Int) -> String { L10n.plural("voice.limitNote", count: minutes, english: L10n.Forms(one: "Voice messages can be up to %1$lld minute. Yours is ready to send.", other: "Voice messages can be up to %1$lld minutes. Yours is ready to send."), [L10n.Arg.int(minutes)], countIndex: 0) }
         /// Allow the microphone for this site to record a voice message.
         public static var micNeeded: String { L10n.string("voice.micNeeded", "Allow the microphone for this site to record a voice message.") }
+        /// The transcription model isn’t on this device yet.
+        public static var modelNotOnDevice: String { L10n.string("voice.modelNotOnDevice", "The transcription model isn’t on this device yet.") }
+        /// {megabytes, number} MB
+        public static func modelSize(megabytes: Int) -> String { L10n.format("voice.modelSize", "%1$lld MB", [L10n.Arg.int(megabytes)]) }
         /// Not now
         public static var notNow: String { L10n.string("voice.notNow", "Not now") }
         /// Pause recording
@@ -652,5 +666,7 @@ extension L10n {
         public static var startFailed: String { L10n.string("voice.startFailed", "Recording didn’t start.") }
         /// Stop recording
         public static var stopRecording: String { L10n.string("voice.stopRecording", "Stop recording") }
+        /// {time} left
+        public static func timeLeft(time: String) -> String { L10n.format("voice.timeLeft", "%1$@ left", [L10n.Arg.string(time)]) }
     }
 }

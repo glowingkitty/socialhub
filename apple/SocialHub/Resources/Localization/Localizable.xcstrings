@@ -559,25 +559,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@’s shared screen, %2$@ percent. Pinch or use the plus and minus buttons to zoom."
+            "value": "%1$@’s shared screen, %2$lld percent. Pinch or use the plus and minus buttons to zoom."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geteilter Bildschirm von %1$@, %2$@ Prozent. Zum Zoomen die Finger spreizen oder die Plus- und Minus-Tasten nutzen."
+            "value": "Geteilter Bildschirm von %1$@, %2$lld Prozent. Zum Zoomen die Finger spreizen oder die Plus- und Minus-Tasten nutzen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pantalla compartida de %1$@, %2$@ por ciento. Pellizca o usa los botones más y menos para hacer zoom."
+            "value": "Pantalla compartida de %1$@, %2$lld por ciento. Pellizca o usa los botones más y menos para hacer zoom."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Écran partagé de %1$@, %2$@ pour cent. Pince ou utilise les boutons plus et moins pour zoomer."
+            "value": "Écran partagé de %1$@, %2$lld pour cent. Pince ou utilise les boutons plus et moins pour zoomer."
           }
         }
       }
@@ -1046,31 +1046,90 @@
         }
       }
     },
+    "calls.detailIncoming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incoming · %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eingehend · %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrante · %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrant · %1$@"
+          }
+        }
+      }
+    },
+    "calls.detailOutgoing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outgoing · %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausgehend · %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saliente · %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortant · %1$@"
+          }
+        }
+      },
+      "comment": "Under a call line in the chat: direction and the time of the call."
+    },
     "calls.durationHours": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ h"
+            "value": "%1$lld h"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ Std."
+            "value": "%1$lld Std."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ h"
+            "value": "%1$lld h"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ h"
+            "value": "%1$lld h"
           }
         }
       }
@@ -1081,25 +1140,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ h %2$@ min"
+            "value": "%1$lld h %2$lld min"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ Std. %2$@ Min."
+            "value": "%1$lld Std. %2$lld Min."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ h %2$@ min"
+            "value": "%1$lld h %2$lld min"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ h %2$@ min"
+            "value": "%1$lld h %2$lld min"
           }
         }
       }
@@ -1110,25 +1169,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ min"
+            "value": "%1$lld min"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ Min."
+            "value": "%1$lld Min."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ min"
+            "value": "%1$lld min"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ min"
+            "value": "%1$lld min"
           }
         }
       }
@@ -1139,25 +1198,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ min %2$@ s"
+            "value": "%1$lld min %2$lld s"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ Min. %2$@ s"
+            "value": "%1$lld Min. %2$lld s"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ min %2$@ s"
+            "value": "%1$lld min %2$lld s"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ min %2$@ s"
+            "value": "%1$lld min %2$lld s"
           }
         }
       }
@@ -1168,25 +1227,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ s"
+            "value": "%1$lld s"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ s"
+            "value": "%1$lld s"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ s"
+            "value": "%1$lld s"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ s"
+            "value": "%1$lld s"
           }
         }
       },
@@ -1422,6 +1481,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cet invité a atteint la limite d’appels du jour. Réessaie demain ou crée un compte gratuit."
+          }
+        }
+      }
+    },
+    "calls.endGuestMinutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gäste können bis zu 30 Minuten pro Tag telefonieren. Versuch es morgen wieder oder erstell ein kostenloses Konto."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los invitados pueden hablar hasta 30 minutos al día. Inténtalo mañana o crea una cuenta gratis."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les invités peuvent parler jusqu’à 30 minutes par jour. Réessaie demain ou crée un compte gratuit."
           }
         }
       }
@@ -3119,6 +3207,35 @@
         }
       }
     },
+    "calls.transcribeModelMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Transkription läuft offline auf diesem Gerät. Das Sprachmodell wird noch geladen; versuch es noch mal, sobald es bereit ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcripción funciona sin conexión en este dispositivo. El modelo de voz aún se está descargando; inténtalo de nuevo cuando esté listo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription fonctionne hors ligne sur cet appareil. Le modèle vocal est encore en téléchargement ; réessaie une fois qu’il sera prêt."
+          }
+        }
+      }
+    },
     "calls.transcribePaused": {
       "extractionState": "manual",
       "localizations": {
@@ -3387,25 +3504,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Section %1$@"
+            "value": "Section %1$lld"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abschnitt %1$@"
+            "value": "Abschnitt %1$lld"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sección %1$@"
+            "value": "Sección %1$lld"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partie %1$@"
+            "value": "Partie %1$lld"
           }
         }
       }
@@ -5583,25 +5700,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Emoji for sticker %1$@"
+            "value": "Emoji for sticker %1$lld"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Emoji für Sticker %1$@"
+            "value": "Emoji für Sticker %1$lld"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Emoji del sticker %1$@"
+            "value": "Emoji del sticker %1$lld"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Emoji du sticker %1$@"
+            "value": "Emoji du sticker %1$lld"
           }
         }
       }
@@ -5757,25 +5874,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove sticker %1$@"
+            "value": "Remove sticker %1$lld"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@ entfernen"
+            "value": "Sticker %1$lld entfernen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitar el sticker %1$@"
+            "value": "Quitar el sticker %1$lld"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retirer le sticker %1$@"
+            "value": "Retirer le sticker %1$lld"
           }
         }
       }
@@ -5815,25 +5932,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@"
+            "value": "Sticker %1$lld"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@"
+            "value": "Sticker %1$lld"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@"
+            "value": "Sticker %1$lld"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@"
+            "value": "Sticker %1$lld"
           }
         }
       }
@@ -5844,25 +5961,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@ %2$@"
+            "value": "Sticker %1$lld %2$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@ %2$@"
+            "value": "Sticker %1$lld %2$@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@ %2$@"
+            "value": "Sticker %1$lld %2$@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@ %2$@"
+            "value": "Sticker %1$lld %2$@"
           }
         }
       }
@@ -7721,25 +7838,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@"
+            "value": "Sticker %1$lld"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@"
+            "value": "Sticker %1$lld"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@"
+            "value": "Sticker %1$lld"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sticker %1$@"
+            "value": "Sticker %1$lld"
           }
         }
       }
@@ -7879,13 +7996,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg sticker (the first %arg of %2$@)"
+                      "value": "%arg sticker (the first %arg of %2$lld)"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg stickers (the first %arg of %2$@)"
+                      "value": "%arg stickers (the first %arg of %2$lld)"
                     }
                   }
                 }
@@ -7907,13 +8024,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg Sticker (der erste von %2$@)"
+                      "value": "%arg Sticker (der erste von %2$lld)"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg Sticker (die ersten %arg von %2$@)"
+                      "value": "%arg Sticker (die ersten %arg von %2$lld)"
                     }
                   }
                 }
@@ -7935,19 +8052,19 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg sticker (el primero de %2$@)"
+                      "value": "%arg sticker (el primero de %2$lld)"
                     }
                   },
                   "many": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg stickers (los primeros %arg de %2$@)"
+                      "value": "%arg stickers (los primeros %arg de %2$lld)"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg stickers (los primeros %arg de %2$@)"
+                      "value": "%arg stickers (los primeros %arg de %2$lld)"
                     }
                   }
                 }
@@ -7969,19 +8086,19 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg sticker (le premier sur %2$@)"
+                      "value": "%arg sticker (le premier sur %2$lld)"
                     }
                   },
                   "many": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg stickers (les %arg premiers sur %2$@)"
+                      "value": "%arg stickers (les %arg premiers sur %2$lld)"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg stickers (les %arg premiers sur %2$@)"
+                      "value": "%arg stickers (les %arg premiers sur %2$lld)"
                     }
                   }
                 }
@@ -8702,25 +8819,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ of %2$@ added."
+            "value": "%1$lld of %2$lld added."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ von %2$@ hinzugefügt."
+            "value": "%1$lld von %2$lld hinzugefügt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ de %2$@ agregados."
+            "value": "%1$lld de %2$lld agregados."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ sur %2$@ ajoutés."
+            "value": "%1$lld sur %2$lld ajoutés."
           }
         }
       }
@@ -8731,25 +8848,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ of %2$@ added, %3$@ failed."
+            "value": "%1$lld of %2$lld added, %3$lld failed."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ von %2$@ hinzugefügt, %3$@ fehlgeschlagen."
+            "value": "%1$lld von %2$lld hinzugefügt, %3$lld fehlgeschlagen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ de %2$@ agregados, %3$@ fallaron."
+            "value": "%1$lld de %2$lld agregados, %3$lld fallaron."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ sur %2$@ ajoutés, %3$@ en échec."
+            "value": "%1$lld sur %2$lld ajoutés, %3$lld en échec."
           }
         }
       }
@@ -8760,25 +8877,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Added %1$@ of %2$@…"
+            "value": "Added %1$lld of %2$lld…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Füge %1$@ von %2$@ hinzu…"
+            "value": "Füge %1$lld von %2$lld hinzu…"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agregando %1$@ de %2$@…"
+            "value": "Agregando %1$lld de %2$lld…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajout de %1$@ sur %2$@…"
+            "value": "Ajout de %1$lld sur %2$lld…"
           }
         }
       }
@@ -8789,25 +8906,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ of %2$@ imported."
+            "value": "%1$lld of %2$lld imported."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ von %2$@ importiert."
+            "value": "%1$lld von %2$lld importiert."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ de %2$@ importados."
+            "value": "%1$lld de %2$lld importados."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ sur %2$@ importés."
+            "value": "%1$lld sur %2$lld importés."
           }
         }
       },
@@ -8819,25 +8936,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ of %2$@ imported, %3$@ failed."
+            "value": "%1$lld of %2$lld imported, %3$lld failed."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ von %2$@ importiert, %3$@ fehlgeschlagen."
+            "value": "%1$lld von %2$lld importiert, %3$lld fehlgeschlagen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ de %2$@ importados, %3$@ fallaron."
+            "value": "%1$lld de %2$lld importados, %3$lld fallaron."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ sur %2$@ importés, %3$@ en échec."
+            "value": "%1$lld sur %2$lld importés, %3$lld en échec."
           }
         }
       }
@@ -8848,25 +8965,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Imported %1$@ of %2$@…"
+            "value": "Imported %1$lld of %2$lld…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importiere %1$@ von %2$@…"
+            "value": "Importiere %1$lld von %2$lld…"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importando %1$@ de %2$@…"
+            "value": "Importando %1$lld de %2$lld…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import de %1$@ sur %2$@…"
+            "value": "Import de %1$lld sur %2$lld…"
           }
         }
       },
@@ -9395,6 +9512,36 @@
         }
       }
     },
+    "voice.holdToRecord": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to record"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Aufnehmen halten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsado para grabar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintiens pour enregistrer"
+          }
+        }
+      },
+      "comment": "Shown after a quick tap on the microphone. Web composer can reuse this key."
+    },
     "voice.limitNote": {
       "extractionState": "manual",
       "localizations": {
@@ -9512,6 +9659,65 @@
           }
         }
       }
+    },
+    "voice.modelNotOnDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcription model isn’t on this device yet."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Transkriptionsmodell ist noch nicht auf diesem Gerät."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modelo de transcripción aún no está en este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle de transcription n’est pas encore sur cet appareil."
+          }
+        }
+      }
+    },
+    "voice.modelSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld MB"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld MB"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld MB"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld Mo"
+          }
+        }
+      },
+      "comment": "Download size of the on-device speech model"
     },
     "voice.notNow": {
       "extractionState": "manual",
@@ -9774,6 +9980,36 @@
           }
         }
       }
+    },
+    "voice.timeLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ left"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "noch %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "quedan %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "encore %1$@"
+          }
+        }
+      },
+      "comment": "Recording timer near the length limit; {time} is e.g. 0:30. Web composer can reuse this key."
     }
   },
   "version": "1.0"

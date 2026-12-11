@@ -9,28 +9,33 @@ public enum VoiceSessionLogic {
 
     /// The pill: "0:42 · Anna" next to the red dot.
     public static func pillText(title: String, elapsed: Double) -> String {
-        "\(ChatMediaLogic.clock(elapsed)) · \(title)"
+        "\(ChatMediaLogic.clock(elapsed)) · \(title)" // i18n-ignore: time and a name
     }
     /// The pill's accessibility label (web `Back to the recording for …`).
     public static func pillLabel(title: String, elapsed: Double, paused: Bool) -> String {
-        "Back to the recording for \(title), \(ChatMediaLogic.clock(elapsed))\(paused ? ", paused" : "")"
+        paused
+            ? L10n.Voice.a11yBackToRecordingPaused(name: title, time: ChatMediaLogic.clock(elapsed))
+            : L10n.Voice.a11yBackToRecording(name: title, time: ChatMediaLogic.clock(elapsed))
     }
-    public static let blockTitle = "Finish your voice message first"
+    public static var blockTitle: String { L10n.Voice.blockTitle }
     public static func blockMessage(title: String, _ block: Block) -> String {
-        "You’re recording a voice message for \(title). Send or cancel it before \(block == .call ? "starting a call" : "recording another one")."
+        block == .call ? L10n.Voice.blockBodyCall(name: title) : L10n.Voice.blockBodyVoice(name: title)
     }
     public static func readyToSend(title: String) -> String {
-        "Your voice message for \(title) is ready to send in the chat."
+        L10n.Voice.readyToSend(name: title)
     }
-    public static let unrecoverable = "A voice message that was being recorded here couldn’t be recovered."
+    public static var unrecoverable: String { L10n.Voice.recoverFailed }
     /// The soft limit was reached: the recording stopped by itself and waits as the preview.
     public static var limitNote: String {
-        "Voice messages can be up to \(Int(ChatFilesLogic.maxVoiceSeconds / 60)) minutes. Yours is ready to send."
+        L10n.Voice.limitNote(minutes: Int(ChatFilesLogic.maxVoiceSeconds / 60))
     }
     /// The recording timer: the time, or the time left near the soft limit ("0:30 left").
     public static func timerText(elapsed: Double) -> (text: String, warn: Bool) {
         let left = ChatFilesLogic.maxVoiceSeconds - elapsed
-        if left <= ChatFilesLogic.voiceWarnSeconds { return ("\(ChatMediaLogic.clock(max(0, left))) left", true) }
+        if left <= ChatFilesLogic.voiceWarnSeconds {
+            let time = ChatMediaLogic.clock(max(0, left))
+            return (L10n.Voice.timeLeft(time: time), true)
+        }
         return (ChatMediaLogic.clock(elapsed), false)
     }
 
@@ -81,7 +86,7 @@ public enum VoiceHold {
     public static let lockDistance = 80.0
     /// Shorter presses are a tap.
     public static let minimumHold = 0.4
-    public static let hint = "Hold to record"
+    public static var hint: String { L10n.Voice.holdToRecord }
 
     public enum Outcome: Sendable, Equatable { case cancel, lock }
 
