@@ -219,7 +219,8 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
 /** Open a contact's details from the People view (reloading so the list is fresh). */
 export async function openContact(page: Page, name: string) {
   await page.goto('/#people');
-  const card = page.getByText(name, { exact: true }).filter({ visible: true }).first();
+  // People cards show the first name; their label keeps the full one (0abee53e).
+  const card = page.getByRole('button', { name: `View ${name}'s profile` }).filter({ visible: true }).first();
   await expect(card).toBeVisible();
   await card.click();
   const pane = page.getByRole('region', { name: 'Contact details' });
@@ -233,7 +234,9 @@ export async function expectContact(page: Page, name: string, present = true) {
     .poll(
       async () => {
         await signedInMarker(page).waitFor({ state: 'attached' });
-        return page.evaluate((n) => document.body.innerText.includes(n), name);
+        // People cards show only the first name; their label keeps the full one (0abee53e).
+        return page.evaluate((n) => document.body.innerText.includes(n)
+          || [...document.querySelectorAll('[aria-label]')].some((e) => e.getAttribute('aria-label')!.startsWith(`View ${n}'s profile`)), name);
       },
       { timeout: 30000, intervals: [500, 1000, 2000] },
     )

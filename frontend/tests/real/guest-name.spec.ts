@@ -18,6 +18,9 @@ function wiretap(page: Page, wire: string[]) {
   });
 }
 
+/** A People card: it shows the first name, its label the full one (0abee53e). */
+const card = (page: Page, name: string) => page.locator('.people-grid').getByRole('button', { name: `View ${name}'s profile` });
+
 async function qrBytes(page: Page) {
   const qr = page.getByRole('img', { name: 'Your SocialHub connection QR code' });
   await expect(qr).toBeVisible({ timeout: 30_000 });
@@ -56,12 +59,12 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await other.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
     await showToCamera(other, null);
     await page.goto('/#people');
-    await expect(page.locator('.people-grid').getByText(lena, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+    await expect(card(page, lena).first()).toBeVisible({ timeout: 60_000 });
 
     // Lena sees Marco by his name.
     await expect(async () => {
       await other.goto('/#people');
-      await expect(other.locator('.people-grid').getByText(marco, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+      await expect(card(other, marco).first()).toBeVisible({ timeout: 10_000 });
     }).toPass({ timeout: 90_000 });
     await other.screenshot({ path: info.outputPath('guest-name-connection-desktop.png') });
 
@@ -94,8 +97,8 @@ test('guests connect by their private name, then one signs up and keeps it @phon
 
     // The connection still sees the name, not the new username.
     await other.goto('/#people');
-    await expect(other.locator('.people-grid').getByText(marco, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-    await expect(other.locator('.people-grid').getByText(a.username, { exact: true })).toHaveCount(0);
+    await expect(card(other, marco).first()).toBeVisible({ timeout: 30_000 });
+    await expect(card(other, a.username)).toHaveCount(0);
 
     // Neither name ever reached the server (or came back from it) in clear text.
     expect(wire.some((entry) => /\/profile\/private/.test(entry))).toBe(true);

@@ -17,7 +17,8 @@ test("guests can open community event and space details @phone", async ({ page }
       },
     }],
   } }));
-  await page.route("**/api/public/spaces", (route) => route.fulfill({ json: {
+  // Spaces are asked for nearest first with a limit and the reader's point (f2da4766).
+  await page.route("**/api/public/spaces?*", (route) => route.fulfill({ json: {
     spaces: [{
       id: "community-space", title: "Community Workshop", category: "Makerspace", description: "A shared workshop.",
       address: "Berlin", city: "Berlin", latitude: 52.52, longitude: 13.405, saved: false, saves: 0,
