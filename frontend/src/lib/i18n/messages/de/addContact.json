@@ -336,5 +336,14 @@
   "screenshotKeepExisting": "Das vorhandene Profilbild bleibt erhalten.",
   "screenshotUpdateContact": "Kontakt aktualisieren",
   "screenshotUnreadableDevice": "Der Text war nicht lesbar. Du kannst ihn oben eingeben.",
-  "screenshotReadFailedDevice": "Der ausgewählte Screenshot konnte nicht gelesen werden."
+  "screenshotReadFailedDevice": "Der ausgewählte Screenshot konnte nicht gelesen werden.",
+  "contactsBookProgress": "Kontakte werden gelesen",
+  "contactsBookHint": "Wähle Leute aus den Kontakten auf diesem Gerät. Vor dem Import kannst du sie prüfen.",
+  "contactsBookRead": "Kontakte lesen",
+  "contactsBookDetail": "Leute aus dem Adressbuch deines Geräts auswählen",
+  "contactsBookSearch": "Name, Nummer oder E-Mail suchen",
+  "contactsBookUpdate": "Vorhandener Kontakt · Angaben ergänzen",
+  "contactsBookReadAgain": "Kontakte erneut lesen",
+  "contactsBookReadFailed": "Die Kontakte konnten nicht gelesen werden.",
+  "contactsBookSummary": "{created, number} neu · {updated, number} aktualisiert"
 }

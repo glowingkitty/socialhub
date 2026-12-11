@@ -336,5 +336,14 @@
   "screenshotKeepExisting": "The existing photo will be kept.",
   "screenshotUpdateContact": "Update contact",
   "screenshotUnreadableDevice": "Text could not be read. You can enter it above.",
-  "screenshotReadFailedDevice": "Could not read the selected screenshot."
+  "screenshotReadFailedDevice": "Could not read the selected screenshot.",
+  "contactsBookProgress": "Reading Contacts",
+  "contactsBookHint": "Choose people from the contacts this device can access. You’ll review them before importing.",
+  "contactsBookRead": "Read contacts",
+  "contactsBookDetail": "Choose people from your device’s contact book",
+  "contactsBookSearch": "Search name, number or email",
+  "contactsBookUpdate": "Existing contact · Add details",
+  "contactsBookReadAgain": "Read contacts again",
+  "contactsBookReadFailed": "Could not read Contacts.",
+  "contactsBookSummary": "{created, number} new · {updated, number} updated"
 }

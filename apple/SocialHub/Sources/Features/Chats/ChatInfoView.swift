@@ -123,7 +123,7 @@ struct ChatInfoView: View {
                     .font(.lexend(20, .bold))
                     .foregroundStyle(theme.ink)
                     .multilineTextAlignment(.center)
-                Text(isGroup ? "\(chat.personIds.count + 1) members · Group info" : blocked ? L10n.Chats.blockedState : L10n.Chats.viewProfile)
+                Text(isGroup ? L10n.Groups.headerMembers(count: chat.personIds.count + 1) : blocked ? L10n.Chats.blockedState : L10n.Chats.viewProfile)
                     .font(.lexend(12))
                     .foregroundStyle(theme.muted)
             }

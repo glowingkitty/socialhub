@@ -60,7 +60,7 @@ public enum PostTextLimit {
         let count = characters(text)
         guard count >= counterFrom else { return nil }
         if count > limit {
-            return "\(grouped(count - limit)) characters over the limit of \(grouped(limit)). Shorten your post to share it."
+            return L10n.Composer.overLimit(count: count - limit, limit: grouped(limit))
         }
         return "\(grouped(count)) / \(grouped(limit))"
     }
@@ -121,7 +121,7 @@ public enum PostVideoError: Error, Equatable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .tooLong: "Videos can be up to \(Int((PostMediaLimits.maxVideoSeconds / 60).rounded())) minutes long."
+        case .tooLong: L10n.Composer.videoTooLong(minutes: Int((PostMediaLimits.maxVideoSeconds / 60).rounded()))
         case .tooLarge: L10n.Composer.videoTooLarge
         case .unreadable: L10n.Composer.videoUnreadable
         }

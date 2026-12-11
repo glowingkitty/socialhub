@@ -345,7 +345,7 @@ struct RecentShareChats: View {
         let failed = await model.sendSharedReference(link, to: recipients.map(\.id))
         selected = Set(failed)
         let names = ListFormatter.localizedString(byJoining: recipients.filter { failed.isEmpty || failed.contains($0.id) }.map(\.title))
-        confirmation = failed.isEmpty ? "Sent to \(names)." : L10n.Sharing.sendFailed(names: names)
+        confirmation = failed.isEmpty ? L10n.Sharing.sentTo(names: names) : L10n.Sharing.sendFailed(names: names)
         sending = false
     }
 }
@@ -391,8 +391,9 @@ struct GatheringShareButton: View {
             .coverPresentation(isPresented: $open) {
                 let link = SharedPostLink.gathering(kind: kind, id: id)
                 let chats = model.recentShareChats(audience: audience, authorId: authorId, own: own)
-                ItemComposerCard(label: "Share \(kind)", identifier: "share-\(kind)-panel", close: { open = false }) {
-                    ItemHeading(text: "Share \(kind)")
+                let title = kind == "event" ? L10n.Sharing.eventTitle : L10n.Sharing.spaceTitle
+                ItemComposerCard(label: title, identifier: "share-\(kind)-panel", close: { open = false }) {
+                    ItemHeading(text: title)
                     if audience == .everyone {
                         Text(link.absoluteString).font(.lexend(14)).textSelection(.enabled)
                         if !model.guest.active { SharePublishActions(link: link) }

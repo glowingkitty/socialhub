@@ -86,7 +86,7 @@ struct ImageCropUpload: ViewModifier {
                                 .accessibilityAddTraits(.isHeader)
                             if let preview {
                                 ProfileCropEditor(path: preview, shape: shape, point: $point,
-                                                  label: cropLabel, zoomLabel: "\(cropLabel) zoom", disabled: saving, annotation: $strokes)
+                                                  label: cropLabel, zoomLabel: L10n.Profile.a11yZoomOf(label: cropLabel), disabled: saving, annotation: $strokes)
                             } else if error.isEmpty {
                                 ProgressView(L10n.Profile.preparingPhotoShort)
                             }

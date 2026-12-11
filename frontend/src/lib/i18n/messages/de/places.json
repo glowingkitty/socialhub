@@ -94,5 +94,6 @@
   "viewPeople": "Leute ansehen",
   "clusterPeopleAction": "{count, plural, one {# Person hier. {action}} other {# Leute hier. {action}}}",
   "clusterPostsAction": "{count, plural, one {# Beitrag hier. {action}} other {# Beiträge hier. {action}}}",
-  "pinCurrentCity": "{name}, aktueller Ort: {city}"
+  "pinCurrentCity": "{name}, aktueller Ort: {city}",
+  "appleMapsSearch": "Orte in der Nähe und die Suche verwenden Apple Karten auf diesem Gerät. Nur der ausgewählte Ort erscheint im Beitrag."
 }

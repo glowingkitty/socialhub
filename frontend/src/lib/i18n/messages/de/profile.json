@@ -365,5 +365,8 @@
   "publicBannerPrivacy": "Privat, verschlüsselt und werbefrei.",
   "publicBannerLearn": "Mehr erfahren",
   "publicBannerMoreTitle": "Lerne Leute kennen und bleib in Kontakt.",
-  "publicBannerMoreBody": "Diese Demo zeigt Beispielprofile und speichert Daten in deinem Browser. Erstell ein Demoprofil, um die anderen Bereiche auszuprobieren."
+  "publicBannerMoreBody": "Diese Demo zeigt Beispielprofile und speichert Daten in deinem Browser. Erstell ein Demoprofil, um die anderen Bereiche auszuprobieren.",
+  "editYourName": "Deinen Namen bearbeiten",
+  "opensConnectionMenu": "Öffnet das Verbindungsmenü",
+  "closesConnectionMenu": "Schließt das Verbindungsmenü"
 }

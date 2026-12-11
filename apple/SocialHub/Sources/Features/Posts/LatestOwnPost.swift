@@ -54,7 +54,7 @@ struct LatestOwnRow: View {
             }
             .buttonStyle(.pressable)
             .accessibilityLabel(L10n.Posts.a11yOpenYourProfile)
-            .accessibilityHint("Shows your posts")
+            .accessibilityHint(L10n.Posts.showsYourPosts)
             .accessibilityIdentifier("latest-own-author")
             Button {
                 if media { present(post) } else { openText() }
@@ -114,7 +114,7 @@ struct LatestOwnRow: View {
             } else if let first {
                 LocalPostImage(attachment: first, part: .thumb)
             } else {
-                WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+                WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square) // i18n-ignore: media path
             }
         }
         .frame(width: Self.avatar, height: Self.avatar)

@@ -122,7 +122,7 @@ extension AppModel {
             images.append(data.base64EncodedString())
         }
         let request = ReportRequest(kind: .message, id: messageId, reason: reason, note: note,
-                                    text: "Sticker: \(sticker.alt)", chatId: chatId, images: images)
+                                    text: "Sticker: \(sticker.alt)", chatId: chatId, images: images) // i18n-ignore: sample message or stored sticker fallback
         if guest.isLive, let live = guest.live {
             _ = try await live.report(request)
         } else {
@@ -181,7 +181,7 @@ extension AppModel {
     func openLiveChat(with personId: String, push asPage: Bool) {
         guard let live = guest.live else { return }
         guard personId.hasPrefix(LiveMirror.personPrefix) else {
-            notify("Dummy profiles can’t receive messages.")
+            notify(L10n.Chats.dummyCannotMessage)
             return
         }
         guest.require(.chat) { [weak self] in
@@ -208,7 +208,7 @@ extension AppModel {
             let scoped = file.startAccessingSecurityScopedResource()
             defer { if scoped { file.stopAccessingSecurityScopedResource() } }
             guard let bytes = try? Data(contentsOf: file) else {
-                notify("This file couldn’t be read.")
+                notify(L10n.Chats.unreadableFileDevice)
                 return
             }
             attachment = (file.lastPathComponent, bytes)
@@ -395,20 +395,20 @@ extension AppModel {
         message.time = variant.hasPrefix("unsent") ? "16:12" : "10:41"
         switch variant {
         case "photo":
-            message.text = "Look at this"
+            message.text = "Look at this" // i18n-ignore: sample message or stored sticker fallback
             message.media = [ChatMedia(kind: .image, width: 4, height: 3)]
         case "video":
             message.media = [ChatMedia(kind: .video, width: 16, height: 9)]
         case "file":
-            message.text = "Workshop plan"
+            message.text = "Workshop plan" // i18n-ignore: sample message or stored sticker fallback
             message.media = [ChatMedia(kind: .file, width: 1, height: 1, filename: "plan.pdf")]
         case "deleted":
-            message.text = "This message was deleted"
+            message.text = "This message was deleted" // i18n-ignore: sample message or stored sticker fallback
             var details = ChatMessageDetails()
             details.deleted = true
             message.details = details
         case "unsent-failed", "unsent-sending":
-            message.text = "The workshop opens at six."
+            message.text = "The workshop opens at six." // i18n-ignore: sample message or stored sticker fallback
             message.upload = MessageUpload(phase: variant == "unsent-failed" ? .failed : .sending)
         default:
             return

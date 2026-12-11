@@ -173,11 +173,11 @@ struct MessageComposer: View {
                                     fileItems.append(await DocumentAttachment.prepare(item))
                                 }
                                 if let raster = try? await DocumentAttachment.rasterSVG(DocumentAttachmentFixtures.svg) {
-                                    add([.rasterSVG(raster, filename: "Workshop sign.svg")])
+                                    add([.rasterSVG(raster, filename: "Workshop sign.svg")]) // i18n-ignore: generated attachment filename or sample bytes
                                 }
                             }
                         } else if ProcessInfo.processInfo.arguments.contains("-SHTestChatFile") {
-                            fileItems += [ChatFileUpload(kind: .file, data: Data("%PDF-1.4\n%%EOF".utf8), filename: "Plan.pdf", mime: "application/pdf"),
+                            fileItems += [ChatFileUpload(kind: .file, data: Data("%PDF-1.4\n%%EOF".utf8), filename: "Plan.pdf", mime: "application/pdf"), // i18n-ignore: generated attachment filename or sample bytes
                                           ChatFileUpload(kind: .file, data: Data("#!/bin/sh\necho hi\n".utf8), filename: "setup.sh", mime: "text/x-sh")]
                             attachChoices = false
                         } else {
@@ -321,7 +321,7 @@ struct MessageComposer: View {
                         }
                         fileItems.append(prepared)
                     } catch {
-                        fileError = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read."
+                        fileError = (error as? LocalizedError)?.errorDescription ?? L10n.Chats.unreadableFileDevice
                     }
                 }
                 return
@@ -340,7 +340,7 @@ struct MessageComposer: View {
                             add([.videoFile(copy)])
                         }
                     } catch {
-                        fileError = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read."
+                        fileError = (error as? LocalizedError)?.errorDescription ?? L10n.Chats.unreadableFileDevice
                     }
                 }
                 return
@@ -360,7 +360,7 @@ struct MessageComposer: View {
             }
         }) {
             SketchEditorView(onCancel: { sketch = false }) { image, vectors in
-                sketched = .drawnPhoto(image, vectors, filename: "Sketch.png")
+                sketched = .drawnPhoto(image, vectors, filename: "Sketch.png") // i18n-ignore: generated attachment filename or sample bytes
                 sketch = false
             }
         }
@@ -541,7 +541,7 @@ struct MessageComposer: View {
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(L10n.Chats.a11yRecordVoice)
-            .accessibilityHint(attachLockedReason ?? "Hold to record, release to send. Double-tap to record hands-free.")
+            .accessibilityHint(attachLockedReason ?? L10n.Chats.recordHintDevice)
             .accessibilityAction { record() }
             .accessibilityIdentifier("voice-record")
     }
@@ -843,7 +843,7 @@ struct MessageComposer: View {
     private func attachmentChip(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 6.4) {
             HStack(alignment: .firstTextBaseline, spacing: 6.4) {
-                Text(onSendFile == nil ? L10n.Chats.localAttachmentFile(file: name) : "Attachment: \(name)")
+                Text(onSendFile == nil ? L10n.Chats.localAttachmentFile(file: name) : L10n.Chats.attachedFile(file: name))
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -857,7 +857,7 @@ struct MessageComposer: View {
                 .accessibilityLabel(L10n.Chats.a11yRemoveAttachment)
                 .accessibilityIdentifier("remove-attachment")
             }
-            Text(onSendFile == nil ? L10n.Chats.attachmentLocalNote : "Encrypted on this device before it is sent.")
+            Text(onSendFile == nil ? L10n.Chats.attachmentLocalNote : L10n.Chats.attachmentOnDevice)
                 .font(.lexend(9.6))
                 .foregroundStyle(theme.ink)
         }
@@ -1014,7 +1014,7 @@ struct MessageComposer: View {
     }
 
     private func tile(_ item: ComposerMediaItem, number: Int) -> some View {
-        let what = item.isVideo ? "video" : "photo"
+        let position = L10nFormat.number(number)
         return ZStack {
             if let thumb = item.prepared?.thumb {
                 DraftMediaThumb(url: thumb)
@@ -1029,8 +1029,8 @@ struct MessageComposer: View {
                 }
                 .frame(width: 30, height: 30)
                 .accessibilityElement()
-                .accessibilityLabel("Preparing \(what) \(number)")
-                .accessibilityValue("\(Int((item.progress * 100).rounded())) %")
+                .accessibilityLabel(item.isVideo ? L10n.Chats.a11yPreparingVideo(number: position) : L10n.Chats.a11yPreparingPhoto(number: position))
+                .accessibilityValue(item.progress.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale)))
             }
             if item.status == .failed {
                 Color(red: 0.65, green: 0.16, blue: 0.16).opacity(0.55)
@@ -1054,7 +1054,7 @@ struct MessageComposer: View {
             .buttonStyle(.pressableFlat)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .padding(3.2)
-            .accessibilityLabel("Remove \(what) \(number)")
+            .accessibilityLabel(item.isVideo ? L10n.Chats.a11yRemoveVideo(number: position) : L10n.Chats.a11yRemovePhoto(number: position))
             .accessibilityIdentifier("remove-media-\(number)")
         }
         .frame(width: 72, height: 72)

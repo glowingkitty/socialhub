@@ -295,5 +295,7 @@
   "a11yAllPeople": "All people",
   "a11yAllPosts": "All posts",
   "a11yAllEvents": "All events",
-  "a11yAllSpaces": "All spaces"
+  "a11yAllSpaces": "All spaces",
+  "noLongerAvailable": "This post is no longer available.",
+  "showsYourPosts": "Shows your posts"
 }

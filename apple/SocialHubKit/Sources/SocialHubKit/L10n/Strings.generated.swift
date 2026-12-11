@@ -212,6 +212,24 @@ extension L10n {
         public static var connectionOpenFailed: String { L10n.string("addContact.connectionOpenFailed", "Couldn’t open this connection. Ask them for a fresh QR code and scan again.") }
         /// Couldn’t open this connection. Try again or scan a fresh code.
         public static var connectionOpenFailedApple: String { L10n.string("addContact.connectionOpenFailedApple", "Couldn’t open this connection. Try again or scan a fresh code.") }
+        /// Choose people from your device’s contact book
+        public static var contactsBookDetail: String { L10n.string("addContact.contactsBookDetail", "Choose people from your device’s contact book") }
+        /// Choose people from the contacts this device can access. You’ll review them before importing.
+        public static var contactsBookHint: String { L10n.string("addContact.contactsBookHint", "Choose people from the contacts this device can access. You’ll review them before importing.") }
+        /// Reading Contacts
+        public static var contactsBookProgress: String { L10n.string("addContact.contactsBookProgress", "Reading Contacts") }
+        /// Read contacts
+        public static var contactsBookRead: String { L10n.string("addContact.contactsBookRead", "Read contacts") }
+        /// Read contacts again
+        public static var contactsBookReadAgain: String { L10n.string("addContact.contactsBookReadAgain", "Read contacts again") }
+        /// Could not read Contacts.
+        public static var contactsBookReadFailed: String { L10n.string("addContact.contactsBookReadFailed", "Could not read Contacts.") }
+        /// Search name, number or email
+        public static var contactsBookSearch: String { L10n.string("addContact.contactsBookSearch", "Search name, number or email") }
+        /// {created, number} new · {updated, number} updated
+        public static func contactsBookSummary(created: Int, updated: Int) -> String { L10n.format("addContact.contactsBookSummary", "%1$lld new · %2$lld updated", [L10n.Arg.int(created), L10n.Arg.int(updated)]) }
+        /// Existing contact · Add details
+        public static var contactsBookUpdate: String { L10n.string("addContact.contactsBookUpdate", "Existing contact · Add details") }
         /// Crop contact photo
         public static var cropContactPhoto: String { L10n.string("addContact.cropContactPhoto", "Crop contact photo") }
         /// Crop photo
@@ -835,6 +853,8 @@ extension L10n {
         public static var camera: String { L10n.string("calls.camera", "Camera") }
         /// SocialHub needs your camera for video. Allow it in your browser’s settings.
         public static var cameraNeeded: String { L10n.string("calls.cameraNeeded", "SocialHub needs your camera for video. Allow it in your browser’s settings.") }
+        /// SocialHub needs your camera for video. Allow it in Settings.
+        public static var cameraNeededApple: String { L10n.string("calls.cameraNeededApple", "SocialHub needs your camera for video. Allow it in Settings.") }
         /// Decline
         public static var decline: String { L10n.string("calls.decline", "Decline") }
         /// Incoming · {time}
@@ -1142,6 +1162,8 @@ extension L10n {
         public static var a11yAddMoreMedia: String { L10n.string("chats.a11yAddMoreMedia", "Add more media") }
         /// Add a sketch
         public static var a11yAddSketch: String { L10n.string("chats.a11yAddSketch", "Add a sketch") }
+        /// Archived chats, {count, number}
+        public static func a11yArchivedCount(count: Int) -> String { L10n.format("chats.a11yArchivedCount", "Archived chats, %1$lld", [L10n.Arg.int(count)]) }
         /// Attach a file
         public static var a11yAttachFile: String { L10n.string("chats.a11yAttachFile", "Attach a file") }
         /// Attach a local file
@@ -1170,6 +1192,8 @@ extension L10n {
         public static func a11yChatInfoFor(name: String) -> String { L10n.format("chats.a11yChatInfoFor", "Chat info for %1$@", [L10n.Arg.string(name)]) }
         /// Chat video
         public static var a11yChatVideo: String { L10n.string("chats.a11yChatVideo", "Chat video") }
+        /// Chat with {name}
+        public static func a11yChatWith(name: String) -> String { L10n.format("chats.a11yChatWith", "Chat with %1$@", [L10n.Arg.string(name)]) }
         /// Choose an attachment
         public static var a11yChooseAttachment: String { L10n.string("chats.a11yChooseAttachment", "Choose an attachment") }
         /// Choose a local attachment
@@ -1270,6 +1294,8 @@ extension L10n {
         public static var a11yPlayVoice: String { L10n.string("chats.a11yPlayVoice", "Play voice message") }
         /// Playback speed {speed}×
         public static func a11yPlaybackSpeed(speed: String) -> String { L10n.format("chats.a11yPlaybackSpeed", "Playback speed %1$@×", [L10n.Arg.string(speed)]) }
+        /// Preparing media
+        public static var a11yPreparingMedia: String { L10n.string("chats.a11yPreparingMedia", "Preparing media") }
         /// Preparing photo {number}
         public static func a11yPreparingPhoto(number: String) -> String { L10n.format("chats.a11yPreparingPhoto", "Preparing photo %1$@", [L10n.Arg.string(number)]) }
         /// Preparing video {number}
@@ -1388,6 +1414,8 @@ extension L10n {
         public static var attachmentEncryptedNote: String { L10n.string("chats.attachmentEncryptedNote", "Photos and videos are prepared and end-to-end encrypted on this device.") }
         /// File contents stay on your device.
         public static var attachmentLocalNote: String { L10n.string("chats.attachmentLocalNote", "File contents stay on your device.") }
+        /// Encrypted on this device before it is sent.
+        public static var attachmentOnDevice: String { L10n.string("chats.attachmentOnDevice", "Encrypted on this device before it is sent.") }
         /// The attachments couldn’t be saved in this browser. Free some space and try again.
         public static var attachmentsStorageError: String { L10n.string("chats.attachmentsStorageError", "The attachments couldn’t be saved in this browser. Free some space and try again.") }
         /// Chat
@@ -1430,10 +1458,26 @@ extension L10n {
         public static var camPhoto: String { L10n.string("chats.camPhoto", "Photo") }
         /// Video
         public static var camVideo: String { L10n.string("chats.camVideo", "Video") }
+        /// Couldn’t take the photo. Try again.
+        public static var cameraCaptureFailed: String { L10n.string("chats.cameraCaptureFailed", "Couldn’t take the photo. Try again.") }
+        /// Camera access is off for SocialHub. Turn it on in Settings > SocialHub to take photos and videos.
+        public static var cameraDeniedIos: String { L10n.string("chats.cameraDeniedIos", "Camera access is off for SocialHub. Turn it on in Settings > SocialHub to take photos and videos.") }
+        /// Camera access is off for SocialHub. Turn it on in System Settings > Privacy & Security > Camera.
+        public static var cameraDeniedMac: String { L10n.string("chats.cameraDeniedMac", "Camera access is off for SocialHub. Turn it on in System Settings > Privacy & Security > Camera.") }
+        /// No camera was found on this Mac.
+        public static var cameraMissingMac: String { L10n.string("chats.cameraMissingMac", "No camera was found on this Mac.") }
+        /// The camera couldn’t be opened.
+        public static var cameraOpenFailed: String { L10n.string("chats.cameraOpenFailed", "The camera couldn’t be opened.") }
+        /// The camera couldn’t be opened. It may be in use by another app.
+        public static var cameraPossiblyInUse: String { L10n.string("chats.cameraPossiblyInUse", "The camera couldn’t be opened. It may be in use by another app.") }
+        /// Couldn’t record the video. Try again.
+        public static var cameraRecordingFailed: String { L10n.string("chats.cameraRecordingFailed", "Couldn’t record the video. Try again.") }
         /// Add a caption
         public static var captionPlaceholder: String { L10n.string("chats.captionPlaceholder", "Add a caption") }
         /// chat
         public static var chatFallbackName: String { L10n.string("chats.chatFallbackName", "chat") }
+        /// This conversation is no longer on this device.
+        public static var chatNoLongerOnDevice: String { L10n.string("chats.chatNoLongerOnDevice", "This conversation is no longer on this device.") }
         /// Check before opening
         public static var checkBeforeOpening: String { L10n.string("chats.checkBeforeOpening", "Check before opening") }
         /// Choose a connection to start an encrypted conversation.
@@ -1484,6 +1528,8 @@ extension L10n {
         public static var demoNote: String { L10n.string("chats.demoNote", "Demo conversation · saved on this device") }
         /// Demo conversations are saved on this device.
         public static var demoSaved: String { L10n.string("chats.demoSaved", "Demo conversations are saved on this device.") }
+        /// People can still take screenshots or screen recordings.
+        public static var deviceScreenshots: String { L10n.string("chats.deviceScreenshots", "People can still take screenshots or screen recordings.") }
         /// 1 day
         public static var disappear1d: String { L10n.string("chats.disappear1d", "1 day") }
         /// 1 day
@@ -1540,6 +1586,10 @@ extension L10n {
         public static func disappearsInSeconds(count: Int) -> String { L10n.format("chats.disappearsInSeconds", "Disappears in %1$lld s", [L10n.Arg.int(count)]) }
         /// Document
         public static var documentFallback: String { L10n.string("chats.documentFallback", "Document") }
+        /// {file}, page {position, number}
+        public static func documentPage(file: String, position: Int) -> String { L10n.format("chats.documentPage", "%1$@, page %2$lld", [L10n.Arg.string(file), L10n.Arg.int(position)]) }
+        /// Page {position, number} of {total, number}
+        public static func documentPageOf(position: Int, total: Int) -> String { L10n.format("chats.documentPageOf", "Page %1$lld of %2$lld", [L10n.Arg.int(position), L10n.Arg.int(total)]) }
         /// document
         public static var documentWord: String { L10n.string("chats.documentWord", "document") }
         /// Download {file}
@@ -1548,6 +1598,8 @@ extension L10n {
         public static var downloadAnyway: String { L10n.string("chats.downloadAnyway", "Download anyway") }
         /// Download
         public static var downloadButton: String { L10n.string("chats.downloadButton", "Download") }
+        /// Dummy profiles can’t receive messages.
+        public static var dummyCannotMessage: String { L10n.string("chats.dummyCannotMessage", "Dummy profiles can’t receive messages.") }
         /// Edit message
         public static var editMessage: String { L10n.string("chats.editMessage", "Edit message") }
         /// Edited
@@ -1576,10 +1628,14 @@ extension L10n {
         public static func fileEmpty(file: String) -> String { L10n.format("chats.fileEmpty", "“%1$@” is empty.", [L10n.Arg.string(file)]) }
         /// This file has expired.
         public static var fileExpired: String { L10n.string("chats.fileExpired", "This file has expired.") }
+        /// “{file}” has expired.
+        public static func fileExpiredNamed(file: String) -> String { L10n.format("chats.fileExpiredNamed", "“%1$@” has expired.", [L10n.Arg.string(file)]) }
         /// File
         public static var fileFallback: String { L10n.string("chats.fileFallback", "File") }
         /// “{file}” isn’t on the server any more. Open it on your phone.
         public static func fileGone(file: String) -> String { L10n.format("chats.fileGone", "“%1$@” isn’t on the server any more. Open it on your phone.", [L10n.Arg.string(file)]) }
+        /// File: {file}
+        public static func fileNamed(file: String) -> String { L10n.format("chats.fileNamed", "File: %1$@", [L10n.Arg.string(file)]) }
         /// Requested “{file}” from your other device. Try again once it’s there.
         public static func fileRequested(file: String) -> String { L10n.format("chats.fileRequested", "Requested “%1$@” from your other device. Try again once it’s there.", [L10n.Arg.string(file)]) }
         /// “{file}” is {size}. Files can be up to 100 MB.
@@ -1642,6 +1698,8 @@ extension L10n {
         public static var infoTabMedia: String { L10n.string("chats.infoTabMedia", "Media") }
         /// Voice messages
         public static var infoTabVoice: String { L10n.string("chats.infoTabVoice", "Voice messages") }
+        /// Keep for {duration} after opening
+        public static func keepAfterOpening(duration: String) -> String { L10n.format("chats.keepAfterOpening", "Keep for %1$@ after opening", [L10n.Arg.string(duration)]) }
         /// Keep for 10 seconds after opening
         public static var keepFor10s: String { L10n.string("chats.keepFor10s", "Keep for 10 seconds after opening") }
         /// Keep for 1 day after opening
@@ -1682,16 +1740,26 @@ extension L10n {
         public static var mediaNotHere: String { L10n.string("chats.mediaNotHere", "Not available on this device. Open on your phone.") }
         /// These photos or videos couldn’t be prepared.
         public static var mediaPrepareError: String { L10n.string("chats.mediaPrepareError", "These photos or videos couldn’t be prepared.") }
+        /// This media couldn’t be prepared.
+        public static var mediaPrepareFailedDevice: String { L10n.string("chats.mediaPrepareFailedDevice", "This media couldn’t be prepared.") }
         /// Requested from your other device. Try again once it’s there.
         public static var mediaRequested: String { L10n.string("chats.mediaRequested", "Requested from your other device. Try again once it’s there.") }
         /// Requested · waiting for your other device
         public static var mediaRequestedWaiting: String { L10n.string("chats.mediaRequestedWaiting", "Requested · waiting for your other device") }
+        /// Couldn’t load · Tap to retry
+        public static var mediaRetryDevice: String { L10n.string("chats.mediaRetryDevice", "Couldn’t load · Tap to retry") }
+        /// Save or share
+        public static var mediaSaveShare: String { L10n.string("chats.mediaSaveShare", "Save or share") }
+        /// Save or share {file}
+        public static func mediaSaveShareFile(file: String) -> String { L10n.format("chats.mediaSaveShareFile", "Save or share %1$@", [L10n.Arg.string(file)]) }
         /// Couldn’t send the media.
         public static var mediaSendError: String { L10n.string("chats.mediaSendError", "Couldn’t send the media.") }
         /// Media is no longer available.
         public static var mediaUnavailable: String { L10n.string("chats.mediaUnavailable", "Media is no longer available.") }
         /// Viewed
         public static var mediaViewed: String { L10n.string("chats.mediaViewed", "Viewed") }
+        /// Been there
+        public static var mentionBeenThere: String { L10n.string("chats.mentionBeenThere", "Been there") }
         /// No spaces or events match “{query}”
         public static func mentionNoMatch(query: String) -> String { L10n.format("chats.mentionNoMatch", "No spaces or events match “%1$@”", [L10n.Arg.string(query)]) }
         /// No spaces or events yet
@@ -1712,6 +1780,8 @@ extension L10n {
         public static func metAt(place: String) -> String { L10n.format("chats.metAt", "Met at %1$@", [L10n.Arg.string(place)]) }
         /// Met at {place}
         public static func metAtTitle(place: String) -> String { L10n.format("chats.metAtTitle", "Met at %1$@", [L10n.Arg.string(place)]) }
+        /// Met at {place} · View profile
+        public static func metAtViewProfile(place: String) -> String { L10n.format("chats.metAtViewProfile", "Met at %1$@ · View profile", [L10n.Arg.string(place)]) }
         /// Only if you really have. {name} gets a request to confirm. Once they do, you’re connected and see each other’s private profiles.
         public static func metBody(name: String) -> String { L10n.format("chats.metBody", "Only if you really have. %1$@ gets a request to confirm. Once they do, you’re connected and see each other’s private profiles.", [L10n.Arg.string(name)]) }
         /// Request sent. Waiting for {name} to confirm.
@@ -1816,10 +1886,14 @@ extension L10n {
         public static var previousPage: String { L10n.string("chats.previousPage", "Previous page") }
         /// Original message unavailable
         public static var quoteUnavailable: String { L10n.string("chats.quoteUnavailable", "Original message unavailable") }
+        /// {count, plural, one {{emoji} # reaction} other {{emoji} # reactions}}
+        public static func reactionCount(count: Int, emoji: String) -> String { L10n.plural("chats.reactionCount", count: count, english: L10n.Forms(one: "%2$@ %1$lld reaction", other: "%2$@ %1$lld reactions"), [L10n.Arg.int(count), L10n.Arg.string(emoji)], countIndex: 0) }
         /// Heart
         public static var reactionHeart: String { L10n.string("chats.reactionHeart", "Heart") }
         /// Laugh
         public static var reactionLaugh: String { L10n.string("chats.reactionLaugh", "Laugh") }
+        /// Couldn’t remove the reaction.
+        public static var reactionRemoveFailed: String { L10n.string("chats.reactionRemoveFailed", "Couldn’t remove the reaction.") }
         /// Sad
         public static var reactionSad: String { L10n.string("chats.reactionSad", "Sad") }
         /// Thumbs up
@@ -1854,6 +1928,8 @@ extension L10n {
         public static func receiptsPeerOff(name: String) -> String { L10n.format("chats.receiptsPeerOff", "%1$@ has read receipts off, so neither of you sees them. Delivered still shows.", [L10n.Arg.string(name)]) }
         /// They show once {name} turns them on too.
         public static func receiptsPeerPending(name: String) -> String { L10n.format("chats.receiptsPeerPending", "They show once %1$@ turns them on too.", [L10n.Arg.string(name)]) }
+        /// Hold to record, release to send. Double-tap to record hands-free.
+        public static var recordHintDevice: String { L10n.string("chats.recordHintDevice", "Hold to record, release to send. Double-tap to record hands-free.") }
         /// This browser can't record audio.
         public static var recordUnsupported: String { L10n.string("chats.recordUnsupported", "This browser can't record audio.") }
         /// Recording. Release to send, slide left to cancel, slide up to lock.
@@ -1980,6 +2056,8 @@ extension L10n {
         public static var searchPlaceholder: String { L10n.string("chats.searchPlaceholder", "Name or username") }
         /// {count, plural, one {# selected} other {# selected}}
         public static func selectedCount(count: Int) -> String { L10n.plural("chats.selectedCount", count: count, english: L10n.Forms(one: "%1$lld selected", other: "%1$lld selected"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Send to {name}
+        public static func sendAttachmentsTo(name: String) -> String { L10n.format("chats.sendAttachmentsTo", "Send to %1$@", [L10n.Arg.string(name)]) }
         /// The message couldn’t be sent. Try again.
         public static var sendError: String { L10n.string("chats.sendError", "The message couldn’t be sent. Try again.") }
         /// The message couldn’t be sent.
@@ -2074,6 +2152,8 @@ extension L10n {
         public static func unblocked(name: String) -> String { L10n.format("chats.unblocked", "%1$@ is unblocked.", [L10n.Arg.string(name)]) }
         /// Undo
         public static var undo: String { L10n.string("chats.undo", "Undo") }
+        /// This file couldn’t be read.
+        public static var unreadableFileDevice: String { L10n.string("chats.unreadableFileDevice", "This file couldn’t be read.") }
         /// Uploading {percent}%
         public static func uploading(percent: String) -> String { L10n.format("chats.uploading", "Uploading %1$@%%", [L10n.Arg.string(percent)]) }
         /// {count, plural, one {Video} other {# videos}}
@@ -2314,6 +2394,8 @@ extension L10n {
         public static var blockedHintText: String { L10n.string("composer.blockedHintText", "It wasn’t published. Change the highlighted text and post again.") }
         /// The camera couldn’t be opened. You can choose a photo instead.
         public static var cameraError: String { L10n.string("composer.cameraError", "The camera couldn’t be opened. You can choose a photo instead.") }
+        /// Couldn’t capture a photo. Try again or choose a photo.
+        public static var captureFailedDevice: String { L10n.string("composer.captureFailedDevice", "Couldn’t capture a photo. Try again or choose a photo.") }
         /// Capture photo
         public static var capturePhoto: String { L10n.string("composer.capturePhoto", "Capture photo") }
         /// Choose audience
@@ -2346,6 +2428,8 @@ extension L10n {
         public static var downloadPhoto: String { L10n.string("composer.downloadPhoto", "Download photo") }
         /// Download photos
         public static var downloadPhotos: String { L10n.string("composer.downloadPhotos", "Download photos") }
+        /// Couldn’t save the download. Try again.
+        public static var downloadSaveFailed: String { L10n.string("composer.downloadSaveFailed", "Couldn’t save the download. Try again.") }
         /// Download video
         public static var downloadVideo: String { L10n.string("composer.downloadVideo", "Download video") }
         /// Download videos
@@ -2384,6 +2468,8 @@ extension L10n {
         public static func justCityNamed(city: String) -> String { L10n.format("composer.justCityNamed", "Just the city · %1$@", [L10n.Arg.string(city)]) }
         /// Your post
         public static var labelYourPost: String { L10n.string("composer.labelYourPost", "Your post") }
+        /// Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file.
+        public static var localUnsupported: String { L10n.string("composer.localUnsupported", "Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file.") }
         /// {count, plural, one {The marked image breaks the community guidelines: {category}.} other {The marked images break the community guidelines: {category}.}}
         public static func mediaFlagged(count: Int, category: String) -> String { L10n.plural("composer.mediaFlagged", count: count, english: L10n.Forms(one: "The marked image breaks the community guidelines: %2$@.", other: "The marked images break the community guidelines: %2$@."), [L10n.Arg.int(count), L10n.Arg.string(category)], countIndex: 0) }
         /// {count, plural, one {Remove it to post.} other {Remove them to post.}}
@@ -2604,6 +2690,8 @@ extension L10n {
         public static var videoTooLarge: String { L10n.string("composer.videoTooLarge", "This video is too large.") }
         /// {minutes, plural, one {Videos can be up to # minute long.} other {Videos can be up to # minutes long.}}
         public static func videoTooLong(minutes: Int) -> String { L10n.plural("composer.videoTooLong", count: minutes, english: L10n.Forms(one: "Videos can be up to %1$lld minute long.", other: "Videos can be up to %1$lld minutes long."), [L10n.Arg.int(minutes)], countIndex: 0) }
+        /// Videos can be up to {minutes, number} minutes long.
+        public static func videoTooLongDevice(minutes: Int) -> String { L10n.format("composer.videoTooLongDevice", "Videos can be up to %1$lld minutes long.", [L10n.Arg.int(minutes)]) }
         /// This video couldn’t be played on this device.
         public static var videoUnreadable: String { L10n.string("composer.videoUnreadable", "This video couldn’t be played on this device.") }
         /// This video can’t be prepared in this browser. Post it from the app or choose a shorter clip.
@@ -6311,6 +6399,8 @@ extension L10n {
     }
 
     public enum Places {
+        /// Nearby places and search use Apple Maps on this device. Only the place you choose goes into the post.
+        public static var appleMapsSearch: String { L10n.string("places.appleMapsSearch", "Nearby places and search use Apple Maps on this device. Only the place you choose goes into the post.") }
         /// Around you
         public static var aroundYou: String { L10n.string("places.aroundYou", "Around you") }
         /// Choose month
@@ -6948,6 +7038,8 @@ extension L10n {
         public static var mediaVideo: String { L10n.string("posts.mediaVideo", "Video") }
         /// {count, plural, other {# more}}
         public static func moreNames(count: Int) -> String { L10n.plural("posts.moreNames", count: count, english: L10n.Forms(other: "%1$lld more"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// This post is no longer available.
+        public static var noLongerAvailable: String { L10n.string("posts.noLongerAvailable", "This post is no longer available.") }
         /// No media posts match your filters.
         public static var noMediaMatch: String { L10n.string("posts.noMediaMatch", "No media posts match your filters.") }
         /// No media posts match your search and filters.
@@ -7042,6 +7134,8 @@ extension L10n {
         public static var showResults: String { L10n.string("posts.showResults", "Show results") }
         /// Show them
         public static var showThem: String { L10n.string("posts.showThem", "Show them") }
+        /// Shows your posts
+        public static var showsYourPosts: String { L10n.string("posts.showsYourPosts", "Shows your posts") }
         /// Sort
         public static var sort: String { L10n.string("posts.sort", "Sort") }
         /// Sound off
@@ -7552,6 +7646,8 @@ extension L10n {
         public static func closeFriendNowHome(name: String) -> String { L10n.format("profile.closeFriendNowHome", "%1$@ is now a close friend. Shares their home address with you.", [L10n.Arg.string(name)]) }
         /// {name} is now a close friend. No home address shared.
         public static func closeFriendNowNoHome(name: String) -> String { L10n.format("profile.closeFriendNowNoHome", "%1$@ is now a close friend. No home address shared.", [L10n.Arg.string(name)]) }
+        /// Closes the connection menu
+        public static var closesConnectionMenu: String { L10n.string("profile.closesConnectionMenu", "Closes the connection menu") }
         /// Connection link copied.
         public static var connectionLinkCopied: String { L10n.string("profile.connectionLinkCopied", "Connection link copied.") }
         /// Connection
@@ -7610,6 +7706,8 @@ extension L10n {
         public static var editProfileLead: String { L10n.string("profile.editProfileLead", "Your private name and photo are for people you meet; your username and public photo are what everyone sees.") }
         /// Edit profile
         public static var editProfileTitle: String { L10n.string("profile.editProfileTitle", "Edit profile") }
+        /// Edit your name
+        public static var editYourName: String { L10n.string("profile.editYourName", "Edit your name") }
         /// Email
         public static var emailLabel: String { L10n.string("profile.emailLabel", "Email") }
         /// No events yet.
@@ -7796,6 +7894,8 @@ extension L10n {
         public static var notNow: String { L10n.string("profile.notNow", "Not now") }
         /// Couldn’t open this picture. Choose another one.
         public static var openPictureFailed: String { L10n.string("profile.openPictureFailed", "Couldn’t open this picture. Choose another one.") }
+        /// Opens the connection menu
+        public static var opensConnectionMenu: String { L10n.string("profile.opensConnectionMenu", "Opens the connection menu") }
         /// {count, plural, one {# person says you’ve met} other {# people say you’ve met}}
         public static func pendingMet(count: Int) -> String { L10n.plural("profile.pendingMet", count: count, english: L10n.Forms(one: "%1$lld person says you’ve met", other: "%1$lld people say you’ve met"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Your private photo
@@ -8221,6 +8321,8 @@ extension L10n {
         public static var mrHide: String { L10n.string("requests.mrHide", "Hide me from People discovery") }
         /// Your public profile stays reachable by link, but isn’t listed in People.
         public static var mrHideNote: String { L10n.string("requests.mrHideNote", "Your public profile stays reachable by link, but isn’t listed in People.") }
+        /// First message: {message}
+        public static func mrMessagePreview(message: String) -> String { L10n.format("requests.mrMessagePreview", "First message: %1$@", [L10n.Arg.string(message)]) }
         /// Reply
         public static var mrReply: String { L10n.string("requests.mrReply", "Reply") }
         /// Swipe right to reply, left to decline.
@@ -8354,6 +8456,8 @@ extension L10n {
     }
 
     public enum Settings {
+        /// Delete {kind} from {chat}, {size}
+        public static func a11yDeleteStoredFile(kind: String, chat: String, size: String) -> String { L10n.format("settings.a11yDeleteStoredFile", "Delete %1$@ from %2$@, %3$@", [L10n.Arg.string(kind), L10n.Arg.string(chat), L10n.Arg.string(size)]) }
         /// SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.
         public static var aboutText: String { L10n.string("settings.aboutText", "SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.") }
         /// Account, sync and log out
@@ -8386,6 +8490,8 @@ extension L10n {
         public static var autoDownload: String { L10n.string("settings.autoDownload", "Auto-download") }
         /// {type} on mobile data
         public static func autoDownloadOnCellular(type: String) -> String { L10n.format("settings.autoDownloadOnCellular", "%1$@ on mobile data", [L10n.Arg.string(type)]) }
+        /// {type} on {network}
+        public static func autoDownloadOnNetwork(type: String, network: String) -> String { L10n.format("settings.autoDownloadOnNetwork", "%1$@ on %2$@", [L10n.Arg.string(type), L10n.Arg.string(network)]) }
         /// {type} on Wi-Fi
         public static func autoDownloadOnWifi(type: String) -> String { L10n.format("settings.autoDownloadOnWifi", "%1$@ on Wi-Fi", [L10n.Arg.string(type)]) }
         /// Type
@@ -8528,16 +8634,22 @@ extension L10n {
         public static var logOut: String { L10n.string("settings.logOut", "Log out") }
         /// You’re logged out. This device has been cleared.
         public static var loggedOutCleared: String { L10n.string("settings.loggedOutCleared", "You’re logged out. This device has been cleared.") }
+        /// file
+        public static var mediaFile: String { L10n.string("settings.mediaFile", "file") }
         /// Files
         public static var mediaFiles: String { L10n.string("settings.mediaFiles", "Files") }
         /// photo
         public static var mediaPhoto: String { L10n.string("settings.mediaPhoto", "photo") }
         /// Photos
         public static var mediaPhotos: String { L10n.string("settings.mediaPhotos", "Photos") }
+        /// video
+        public static var mediaVideo: String { L10n.string("settings.mediaVideo", "video") }
         /// Videos
         public static var mediaVideos: String { L10n.string("settings.mediaVideos", "Videos") }
         /// Voice messages
         public static var mediaVoice: String { L10n.string("settings.mediaVoice", "Voice messages") }
+        /// voice message
+        public static var mediaVoiceMessage: String { L10n.string("settings.mediaVoiceMessage", "voice message") }
         /// Authenticator app
         public static var methodAuthenticator: String { L10n.string("settings.methodAuthenticator", "Authenticator app") }
         /// Code by email
@@ -8733,6 +8845,8 @@ extension L10n {
         public static var closeQuote: String { L10n.string("sharing.closeQuote", "Close quote") }
         /// Close repost
         public static var closeRepost: String { L10n.string("sharing.closeRepost", "Close repost") }
+        /// Share event
+        public static var eventTitle: String { L10n.string("sharing.eventTitle", "Share event") }
         /// {title}, group
         public static func groupLabel(title: String) -> String { L10n.format("sharing.groupLabel", "%1$@, group", [L10n.Arg.string(title)]) }
         /// Quote
@@ -8747,6 +8861,8 @@ extension L10n {
         public static var sending: String { L10n.string("sharing.sending", "Sending…") }
         /// Sent to {names}.
         public static func sentTo(names: String) -> String { L10n.format("sharing.sentTo", "Sent to %1$@.", [L10n.Arg.string(names)]) }
+        /// Share space
+        public static var spaceTitle: String { L10n.string("sharing.spaceTitle", "Share space") }
     }
 
     public enum Shell {
@@ -9735,6 +9851,8 @@ extension L10n {
         public static var cancelRecording: String { L10n.string("voice.cancelRecording", "Cancel recording") }
         /// Recording didn’t continue.
         public static var continueFailed: String { L10n.string("voice.continueFailed", "Recording didn’t continue.") }
+        /// Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent.
+        public static var deviceEncryptionNote: String { L10n.string("voice.deviceEncryptionNote", "Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent.") }
         /// Go to recording
         public static var goToRecording: String { L10n.string("voice.goToRecording", "Go to recording") }
         /// Hold to record
@@ -9755,6 +9873,8 @@ extension L10n {
         public static func modelDownloading(size: String, percent: Int) -> String { L10n.format("voice.modelDownloading", "The transcription model (%1$@) is downloading: %2$lld%%.", [L10n.Arg.string(size), L10n.Arg.int(percent)]) }
         /// The transcription model isn’t on this device yet.
         public static var modelNotOnDevice: String { L10n.string("voice.modelNotOnDevice", "The transcription model isn’t on this device yet.") }
+        /// Transcription model downloading
+        public static var modelProgress: String { L10n.string("voice.modelProgress", "Transcription model downloading") }
         /// Voice messages are transcribed on this device (model {size}). Your voice messages and their transcripts never leave it unencrypted.
         public static func modelReadyNote(size: String) -> String { L10n.format("voice.modelReadyNote", "Voice messages are transcribed on this device (model %1$@). Your voice messages and their transcripts never leave it unencrypted.", [L10n.Arg.string(size)]) }
         /// Remove the transcription model
@@ -9765,10 +9885,16 @@ extension L10n {
         public static var modelSettingsTitle: String { L10n.string("voice.modelSettingsTitle", "Voice message transcripts") }
         /// {megabytes, number} MB
         public static func modelSize(megabytes: Int) -> String { L10n.format("voice.modelSize", "%1$lld MB", [L10n.Arg.int(megabytes)]) }
+        /// No speech was found in this voice message.
+        public static var noSpeechDevice: String { L10n.string("voice.noSpeechDevice", "No speech was found in this voice message.") }
         /// Not now
         public static var notNow: String { L10n.string("voice.notNow", "Not now") }
+        /// Only voice messages you received can be transcribed.
+        public static var onlyReceived: String { L10n.string("voice.onlyReceived", "Only voice messages you received can be transcribed.") }
         /// Pause recording
         public static var pauseRecording: String { L10n.string("voice.pauseRecording", "Pause recording") }
+        /// The voice message couldn’t be played. Try again.
+        public static var playbackFailedDevice: String { L10n.string("voice.playbackFailedDevice", "The voice message couldn’t be played. Try again.") }
         /// The recording couldn’t be prepared.
         public static var prepareFailed: String { L10n.string("voice.prepareFailed", "The recording couldn’t be prepared.") }
         /// Voice message · {time}
@@ -9785,6 +9911,8 @@ extension L10n {
         public static var stopRecording: String { L10n.string("voice.stopRecording", "Stop recording") }
         /// {time} left
         public static func timeLeft(time: String) -> String { L10n.format("voice.timeLeft", "%1$@ left", [L10n.Arg.string(time)]) }
+        /// Transcribing on this device…
+        public static var transcribingDevice: String { L10n.string("voice.transcribingDevice", "Transcribing on this device…") }
     }
 
     public enum Watch {

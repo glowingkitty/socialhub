@@ -39,7 +39,7 @@ extension AppModel {
         try files.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: folder.path)
         #endif
 
-        let stamp = SharedFormatters.string(post.createdAt ?? Date(), .format("yyyy-MM-dd HH-mm"),
+        let stamp = SharedFormatters.string(post.createdAt ?? Date(), .format("yyyy-MM-dd HH-mm"), // i18n-ignore: timestamp in generated filename
                                             locale: Locale(identifier: "en_US_POSIX"))
         var parts: [URL] = []
 
@@ -97,7 +97,7 @@ extension AppModel {
                     try FileManager.default.copyItem(at: url, to: destination)
                 }
             } catch {
-                Task { @MainActor in self.notify("Couldn’t save the download. Try again.") }
+                Task { @MainActor in self.notify(L10n.Composer.downloadSaveFailed) }
             }
         }
         #endif

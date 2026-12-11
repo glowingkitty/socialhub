@@ -137,7 +137,7 @@ struct ChatDialogButton: View {
         }
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(title)
-        .accessibilityIdentifier(identifier ?? "dialog-\(title.lowercased().replacingOccurrences(of: " ", with: "-"))")
+        .accessibilityIdentifier(identifier ?? "dialog-\(title.lowercased().replacingOccurrences(of: " ", with: "-"))") // i18n-ignore: automation identifier
     }
 
     private var foreground: Color {

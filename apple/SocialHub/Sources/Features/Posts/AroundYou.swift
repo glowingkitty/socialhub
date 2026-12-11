@@ -113,7 +113,7 @@ struct AroundYouSection: View {
         .buttonStyle(.pressable)
         .frame(width: gatheringWidth)
         .onPinchOpen { animate(reduced, Motion.page(reduced:)) { model.push(route) } }
-        .accessibilityLabel("View \(card.title)")
+        .accessibilityLabel(L10n.Events.viewTitle(title: card.title))
         .accessibilityHint("\(card.line1), \(card.line2). \(card.label)")
         .accessibilityIdentifier("around-\(card.kind.rawValue)-\(card.id)")
     }

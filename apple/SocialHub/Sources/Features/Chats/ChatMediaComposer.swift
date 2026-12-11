@@ -63,7 +63,7 @@ struct ChatMediaComposer: View {
     private var retention: String {
         switch expiry?.kind {
         case .once: L10n.Chats.viewOnce
-        case .timed: "Keep for \(Self.times.first { $0.0 == expiry?.seconds }?.1 ?? "") after opening"
+        case .timed: L10n.Chats.keepAfterOpening(duration: Self.times.first { $0.0 == expiry?.seconds }?.1 ?? "")
         case nil: MediaSyncLogic.Copy.keptDefault
         }
     }
@@ -75,7 +75,7 @@ struct ChatMediaComposer: View {
                 SketchEditorView(onCancel: { sketch = false }) { image, vectors in
                     sketch = false
                     index = items.count
-                    let next = Draft(source: .drawnPhoto(image, vectors, filename: "Sketch.png"))
+                    let next = Draft(source: .drawnPhoto(image, vectors, filename: "Sketch.png")) // i18n-ignore: generated attachment filename
                     items.append(next)
                     load(next.id)
                 }
@@ -104,7 +104,7 @@ struct ChatMediaComposer: View {
                 VStack(spacing: 8) {
                     HStack {
                         icon("xmark", L10n.Chats.a11yCloseMediaComposer, close)
-                        Text("Send to \(chatName)").font(.lexend(17, .bold)).lineLimit(1)
+                        Text(L10n.Chats.sendAttachmentsTo(name: chatName)).font(.lexend(17, .bold)).lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     stage
@@ -164,7 +164,7 @@ struct ChatMediaComposer: View {
                     } else if let error = item.error {
                         Text(error).font(.lexend(14))
                     } else {
-                        ProgressView().tint(.white).accessibilityLabel("Preparing media")
+                        ProgressView().tint(.white).accessibilityLabel(L10n.Chats.a11yPreparingMedia)
                     }
                 }
             }
@@ -194,12 +194,12 @@ struct ChatMediaComposer: View {
                 button(L10n.Chats.viewOnce) { expiry = .once; timer = false }
                 ForEach(Self.times.indices, id: \.self) { position in
                     let (seconds, label) = Self.times[position]
-                    button("Keep for \(label) after opening") { expiry = .timed(seconds); timer = false }
+                    button(L10n.Chats.keepAfterOpening(duration: label)) { expiry = .timed(seconds); timer = false }
                 }
             }
         }
         if expiry?.kind == .once {
-            Text("People can still take screenshots or screen recordings.").font(.lexend(12))
+            Text(L10n.Chats.deviceScreenshots).font(.lexend(12))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -290,7 +290,7 @@ struct ChatMediaComposer: View {
                     }
                 }
             } catch {
-                let message = (error as? PostMediaError).flatMap(\.errorDescription) ?? "This media couldn’t be prepared."
+                let message = (error as? PostMediaError).flatMap(\.errorDescription) ?? L10n.Chats.mediaPrepareFailedDevice
                 if let position = items.firstIndex(where: { $0.id == id }) { items[position].error = message }
             }
         }

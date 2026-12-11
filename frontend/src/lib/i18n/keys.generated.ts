@@ -103,6 +103,15 @@ export interface MessageParams {
   "addContact.connecting": undefined;
   "addContact.connectionOpenFailed": undefined;
   "addContact.connectionOpenFailedApple": undefined;
+  "addContact.contactsBookDetail": undefined;
+  "addContact.contactsBookHint": undefined;
+  "addContact.contactsBookProgress": undefined;
+  "addContact.contactsBookRead": undefined;
+  "addContact.contactsBookReadAgain": undefined;
+  "addContact.contactsBookReadFailed": undefined;
+  "addContact.contactsBookSearch": undefined;
+  "addContact.contactsBookSummary": { "created": number; "updated": number };
+  "addContact.contactsBookUpdate": undefined;
   "addContact.cropContactPhoto": undefined;
   "addContact.cropPhoto": undefined;
   "addContact.decoderFailed": undefined;
@@ -413,6 +422,7 @@ export interface MessageParams {
   "calls.callKitFallbackTitle": undefined;
   "calls.camera": undefined;
   "calls.cameraNeeded": undefined;
+  "calls.cameraNeededApple": undefined;
   "calls.decline": undefined;
   "calls.detailIncoming": { "time": string | number };
   "calls.detailOutgoing": { "time": string | number };
@@ -565,6 +575,7 @@ export interface MessageParams {
   "chats.a11yActionsFor": { "name": string | number };
   "chats.a11yAddMoreMedia": undefined;
   "chats.a11yAddSketch": undefined;
+  "chats.a11yArchivedCount": { "count": number };
   "chats.a11yAttachFile": undefined;
   "chats.a11yAttachLocalFile": undefined;
   "chats.a11yAttachments": undefined;
@@ -579,6 +590,7 @@ export interface MessageParams {
   "chats.a11yChatInfo": undefined;
   "chats.a11yChatInfoFor": { "name": string | number };
   "chats.a11yChatVideo": undefined;
+  "chats.a11yChatWith": { "name": string | number };
   "chats.a11yChooseAttachment": undefined;
   "chats.a11yChooseLocalAttachment": undefined;
   "chats.a11yCloseCamera": undefined;
@@ -629,6 +641,7 @@ export interface MessageParams {
   "chats.a11yPlayVideo": undefined;
   "chats.a11yPlayVoice": undefined;
   "chats.a11yPlaybackSpeed": { "speed": string | number };
+  "chats.a11yPreparingMedia": undefined;
   "chats.a11yPreparingPhoto": { "number": string | number };
   "chats.a11yPreparingVideo": { "number": string | number };
   "chats.a11yPreviewAttachment": { "number": string | number };
@@ -688,6 +701,7 @@ export interface MessageParams {
   "chats.attachedFile": { "file": string | number };
   "chats.attachmentEncryptedNote": undefined;
   "chats.attachmentLocalNote": undefined;
+  "chats.attachmentOnDevice": undefined;
   "chats.attachmentsStorageError": undefined;
   "chats.backChat": undefined;
   "chats.block": undefined;
@@ -709,8 +723,16 @@ export interface MessageParams {
   "chats.camNoSound": undefined;
   "chats.camPhoto": undefined;
   "chats.camVideo": undefined;
+  "chats.cameraCaptureFailed": undefined;
+  "chats.cameraDeniedIos": undefined;
+  "chats.cameraDeniedMac": undefined;
+  "chats.cameraMissingMac": undefined;
+  "chats.cameraOpenFailed": undefined;
+  "chats.cameraPossiblyInUse": undefined;
+  "chats.cameraRecordingFailed": undefined;
   "chats.captionPlaceholder": undefined;
   "chats.chatFallbackName": undefined;
+  "chats.chatNoLongerOnDevice": undefined;
   "chats.checkBeforeOpening": undefined;
   "chats.chooseConnection": undefined;
   "chats.chooseConversation": undefined;
@@ -736,6 +758,7 @@ export interface MessageParams {
   "chats.deleted": undefined;
   "chats.demoNote": undefined;
   "chats.demoSaved": undefined;
+  "chats.deviceScreenshots": undefined;
   "chats.disappear1d": undefined;
   "chats.disappear1dShort": undefined;
   "chats.disappear1h": undefined;
@@ -764,10 +787,13 @@ export interface MessageParams {
   "chats.disappearsInMinutes": { "count": number };
   "chats.disappearsInSeconds": { "count": number };
   "chats.documentFallback": undefined;
+  "chats.documentPage": { "file": string | number; "position": number };
+  "chats.documentPageOf": { "position": number; "total": number };
   "chats.documentWord": undefined;
   "chats.download": { "file": string | number };
   "chats.downloadAnyway": undefined;
   "chats.downloadButton": undefined;
+  "chats.dummyCannotMessage": undefined;
   "chats.editMessage": undefined;
   "chats.edited": undefined;
   "chats.editedAt": { "time": string | number };
@@ -782,8 +808,10 @@ export interface MessageParams {
   "chats.fileDownloadError": { "file": string | number };
   "chats.fileEmpty": { "file": string | number };
   "chats.fileExpired": undefined;
+  "chats.fileExpiredNamed": { "file": string | number };
   "chats.fileFallback": undefined;
   "chats.fileGone": { "file": string | number };
+  "chats.fileNamed": { "file": string | number };
   "chats.fileRequested": { "file": string | number };
   "chats.fileTooLarge": { "file": string | number; "size": string | number };
   "chats.fileWord": undefined;
@@ -815,6 +843,7 @@ export interface MessageParams {
   "chats.infoTabLinks": undefined;
   "chats.infoTabMedia": undefined;
   "chats.infoTabVoice": undefined;
+  "chats.keepAfterOpening": { "duration": string | number };
   "chats.keepFor10s": undefined;
   "chats.keepFor1d": undefined;
   "chats.keepFor1h": undefined;
@@ -835,11 +864,16 @@ export interface MessageParams {
   "chats.mediaHasExpired": undefined;
   "chats.mediaNotHere": undefined;
   "chats.mediaPrepareError": undefined;
+  "chats.mediaPrepareFailedDevice": undefined;
   "chats.mediaRequested": undefined;
   "chats.mediaRequestedWaiting": undefined;
+  "chats.mediaRetryDevice": undefined;
+  "chats.mediaSaveShare": undefined;
+  "chats.mediaSaveShareFile": { "file": string | number };
   "chats.mediaSendError": undefined;
   "chats.mediaUnavailable": undefined;
   "chats.mediaViewed": undefined;
+  "chats.mentionBeenThere": undefined;
   "chats.mentionNoMatch": { "query": string | number };
   "chats.mentionNone": undefined;
   "chats.messageActions": undefined;
@@ -850,6 +884,7 @@ export interface MessageParams {
   "chats.messagesUpdateError": undefined;
   "chats.metAt": { "place": string | number };
   "chats.metAtTitle": { "place": string | number };
+  "chats.metAtViewProfile": { "place": string | number };
   "chats.metBody": { "name": string | number };
   "chats.metRequestSent": { "name": string | number };
   "chats.metTitle": { "name": string | number };
@@ -902,8 +937,10 @@ export interface MessageParams {
   "chats.previewUnavailableDownload": undefined;
   "chats.previousPage": undefined;
   "chats.quoteUnavailable": undefined;
+  "chats.reactionCount": { "count": number; "emoji": string | number };
   "chats.reactionHeart": undefined;
   "chats.reactionLaugh": undefined;
+  "chats.reactionRemoveFailed": undefined;
   "chats.reactionSad": undefined;
   "chats.reactionThumbsUp": undefined;
   "chats.reactionWow": undefined;
@@ -921,6 +958,7 @@ export interface MessageParams {
   "chats.receiptsOnEveryone": undefined;
   "chats.receiptsPeerOff": { "name": string | number };
   "chats.receiptsPeerPending": { "name": string | number };
+  "chats.recordHintDevice": undefined;
   "chats.recordUnsupported": undefined;
   "chats.recordingStatus": undefined;
   "chats.remindEvening": undefined;
@@ -984,6 +1022,7 @@ export interface MessageParams {
   "chats.searchPeople": undefined;
   "chats.searchPlaceholder": undefined;
   "chats.selectedCount": { "count": number };
+  "chats.sendAttachmentsTo": { "name": string | number };
   "chats.sendError": undefined;
   "chats.sendFailed": undefined;
   "chats.sendTo": { "name": string | number };
@@ -1031,6 +1070,7 @@ export interface MessageParams {
   "chats.unblockName": { "name": string | number };
   "chats.unblocked": { "name": string | number };
   "chats.undo": undefined;
+  "chats.unreadableFileDevice": undefined;
   "chats.uploading": { "percent": string | number };
   "chats.videoCount": { "count": number };
   "chats.videoExpired": undefined;
@@ -1148,6 +1188,7 @@ export interface MessageParams {
   "composer.blockedHintMedia": undefined;
   "composer.blockedHintText": undefined;
   "composer.cameraError": undefined;
+  "composer.captureFailedDevice": undefined;
   "composer.capturePhoto": undefined;
   "composer.chooseAudience": undefined;
   "composer.chooseMediaType": undefined;
@@ -1164,6 +1205,7 @@ export interface MessageParams {
   "composer.downloadBoth": undefined;
   "composer.downloadPhoto": undefined;
   "composer.downloadPhotos": undefined;
+  "composer.downloadSaveFailed": undefined;
   "composer.downloadVideo": undefined;
   "composer.downloadVideos": undefined;
   "composer.eachPhotoMax": { "mb": string | number };
@@ -1183,6 +1225,7 @@ export interface MessageParams {
   "composer.justCity": undefined;
   "composer.justCityNamed": { "city": string | number };
   "composer.labelYourPost": undefined;
+  "composer.localUnsupported": undefined;
   "composer.mediaFlagged": { "count": number; "category": string | number };
   "composer.mediaFlaggedFix": { "count": number };
   "composer.namingPlace": undefined;
@@ -1293,6 +1336,7 @@ export interface MessageParams {
   "composer.uploadPaused": undefined;
   "composer.videoTooLarge": undefined;
   "composer.videoTooLong": { "minutes": number };
+  "composer.videoTooLongDevice": { "minutes": number };
   "composer.videoUnreadable": undefined;
   "composer.videoUnsupported": undefined;
   "composer.violates": { "category": string | number };
@@ -3153,6 +3197,7 @@ export interface MessageParams {
   "people.viewGrid": undefined;
   "people.viewMap": undefined;
   "people.weMetHere": undefined;
+  "places.appleMapsSearch": undefined;
   "places.aroundYou": undefined;
   "places.chooseMonth": undefined;
   "places.closeFilters": undefined;
@@ -3470,6 +3515,7 @@ export interface MessageParams {
   "posts.mediaPhoto": undefined;
   "posts.mediaVideo": undefined;
   "posts.moreNames": { "count": number };
+  "posts.noLongerAvailable": undefined;
   "posts.noMediaMatch": undefined;
   "posts.noMediaMatchSearch": undefined;
   "posts.noPostsMatch": undefined;
@@ -3517,6 +3563,7 @@ export interface MessageParams {
   "posts.showPost": undefined;
   "posts.showResults": undefined;
   "posts.showThem": undefined;
+  "posts.showsYourPosts": undefined;
   "posts.sort": undefined;
   "posts.soundOff": undefined;
   "posts.soundOn": undefined;
@@ -3769,6 +3816,7 @@ export interface MessageParams {
   "profile.closeFriendNow": { "name": string | number };
   "profile.closeFriendNowHome": { "name": string | number };
   "profile.closeFriendNowNoHome": { "name": string | number };
+  "profile.closesConnectionMenu": undefined;
   "profile.connectionLinkCopied": undefined;
   "profile.connectionMenu": undefined;
   "profile.connectionRequestSent": undefined;
@@ -3798,6 +3846,7 @@ export interface MessageParams {
   "profile.editBackground": undefined;
   "profile.editProfileLead": undefined;
   "profile.editProfileTitle": undefined;
+  "profile.editYourName": undefined;
   "profile.emailLabel": undefined;
   "profile.eventsEmpty": undefined;
   "profile.eventsEmptyOwn": undefined;
@@ -3891,6 +3940,7 @@ export interface MessageParams {
   "profile.noPostsMatch": undefined;
   "profile.notNow": undefined;
   "profile.openPictureFailed": undefined;
+  "profile.opensConnectionMenu": undefined;
   "profile.pendingMet": { "count": number };
   "profile.photoAltPrivate": undefined;
   "profile.photoAltPublic": undefined;
@@ -4102,6 +4152,7 @@ export interface MessageParams {
   "requests.mrGuest": undefined;
   "requests.mrHide": undefined;
   "requests.mrHideNote": undefined;
+  "requests.mrMessagePreview": { "message": string | number };
   "requests.mrReply": undefined;
   "requests.mrSwipeHint": undefined;
   "requests.mrTitle": undefined;
@@ -4253,6 +4304,7 @@ export interface MessageParams {
   "server.statementAppealPost": undefined;
   "server.statementAutomated": undefined;
   "server.statementPerson": undefined;
+  "settings.a11yDeleteStoredFile": { "kind": string | number; "chat": string | number; "size": string | number };
   "settings.aboutText": undefined;
   "settings.accountSyncLogout": undefined;
   "settings.addContact": undefined;
@@ -4269,6 +4321,7 @@ export interface MessageParams {
   "settings.artboardExplorer": undefined;
   "settings.autoDownload": undefined;
   "settings.autoDownloadOnCellular": { "type": string | number };
+  "settings.autoDownloadOnNetwork": { "type": string | number; "network": string | number };
   "settings.autoDownloadOnWifi": { "type": string | number };
   "settings.autoDownloadType": undefined;
   "settings.backToAccount": undefined;
@@ -4340,11 +4393,14 @@ export interface MessageParams {
   "settings.logIn": undefined;
   "settings.logOut": undefined;
   "settings.loggedOutCleared": undefined;
+  "settings.mediaFile": undefined;
   "settings.mediaFiles": undefined;
   "settings.mediaPhoto": undefined;
   "settings.mediaPhotos": undefined;
+  "settings.mediaVideo": undefined;
   "settings.mediaVideos": undefined;
   "settings.mediaVoice": undefined;
+  "settings.mediaVoiceMessage": undefined;
   "settings.methodAuthenticator": undefined;
   "settings.methodEmail": undefined;
   "settings.methodPasskey": undefined;
@@ -4441,6 +4497,7 @@ export interface MessageParams {
   "settings.wrongPin": undefined;
   "sharing.closeQuote": undefined;
   "sharing.closeRepost": undefined;
+  "sharing.eventTitle": undefined;
   "sharing.groupLabel": { "title": string | number };
   "sharing.quote": undefined;
   "sharing.recent": undefined;
@@ -4448,6 +4505,7 @@ export interface MessageParams {
   "sharing.sendFailed": { "names": string | number };
   "sharing.sending": undefined;
   "sharing.sentTo": { "names": string | number };
+  "sharing.spaceTitle": undefined;
   "shell.addEvent": undefined;
   "shell.addSpace": undefined;
   "shell.addedDemoOnly": undefined;
@@ -4933,6 +4991,7 @@ export interface MessageParams {
   "voice.blockTitle": undefined;
   "voice.cancelRecording": undefined;
   "voice.continueFailed": undefined;
+  "voice.deviceEncryptionNote": undefined;
   "voice.goToRecording": undefined;
   "voice.holdToRecord": undefined;
   "voice.limitNote": { "minutes": number };
@@ -4943,13 +5002,17 @@ export interface MessageParams {
   "voice.modelDownloadFailed": undefined;
   "voice.modelDownloading": { "size": string | number; "percent": number };
   "voice.modelNotOnDevice": undefined;
+  "voice.modelProgress": undefined;
   "voice.modelReadyNote": { "size": string | number };
   "voice.modelRemove": undefined;
   "voice.modelRemovedNote": undefined;
   "voice.modelSettingsTitle": undefined;
   "voice.modelSize": { "megabytes": number };
+  "voice.noSpeechDevice": undefined;
   "voice.notNow": undefined;
+  "voice.onlyReceived": undefined;
   "voice.pauseRecording": undefined;
+  "voice.playbackFailedDevice": undefined;
   "voice.prepareFailed": undefined;
   "voice.preview": { "time": string | number };
   "voice.readyToSend": { "name": string | number };
@@ -4958,6 +5021,7 @@ export interface MessageParams {
   "voice.startFailed": undefined;
   "voice.stopRecording": undefined;
   "voice.timeLeft": { "time": string | number };
+  "voice.transcribingDevice": undefined;
   "watch.a11yBackTo": { "title": string | number };
   "watch.a11yClearSearch": undefined;
   "watch.a11yDiscard": undefined;

@@ -76,10 +76,11 @@ public enum ChatFilesLogic {
 
     /// "18 B", "740 KB", "4.2 MB", "100 MB" (web `formatBytes`).
     public static func format(_ bytes: Int) -> String {
-        if bytes < 1024 { return "\(bytes) B" }
-        if bytes < 1024 * 1024 { return "\(Int((Double(bytes) / 1024).rounded())) KB" }
+        if bytes < 1024 { return L10n.Chats.bytesB(size: L10nFormat.number(bytes)) }
+        if bytes < 1024 * 1024 { return L10n.Chats.bytesKB(size: L10nFormat.number(Int((Double(bytes) / 1024).rounded()))) }
         let mb = Double(bytes) / (1024 * 1024)
-        return bytes < 10 * 1024 * 1024 ? String(format: "%.1f MB", mb) : "\(Int(mb.rounded())) MB"
+        let size = bytes < 10 * 1024 * 1024 ? mb.formatted(.number.precision(.fractionLength(1)).locale(L10n.locale)) : L10nFormat.number(Int(mb.rounded()))
+        return L10n.Chats.bytesMB(size: size)
     }
 
     public static func cleanName(_ name: String) -> String {
@@ -179,8 +180,8 @@ public enum TranscriptionLogic {
         case notReceived, empty
         public var errorDescription: String? {
             switch self {
-            case .notReceived: return "Only voice messages you received can be transcribed."
-            case .empty: return "No speech was found in this voice message."
+            case .notReceived: return L10n.Voice.onlyReceived
+            case .empty: return L10n.Voice.noSpeechDevice
             }
         }
     }

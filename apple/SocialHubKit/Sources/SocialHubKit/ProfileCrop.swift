@@ -123,14 +123,17 @@ public enum ProfileCrop {
     public static func describe(_ point: CropPoint) -> String {
         func number(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(v) }
         let p = point.cleaned
-        return "{\"x\":\(number(p.x)),\"y\":\(number(p.y)),\"zoom\":\(number(p.zoom))}"
+        return "{\"x\":\(number(p.x)),\"y\":\(number(p.y)),\"zoom\":\(number(p.zoom))}" // i18n-ignore: serialized crop coordinates
     }
 
     // Copy shared with the web editor (ProfileCropEditor, pickers).
     public static func label(_ shape: CropShape, kind: ProfileImageKind) -> String {
-        shape == .picture ? "Crop your \(kind.rawValue) photo" : "Crop your \(kind.rawValue) background"
+        if shape == .picture {
+            return kind == .private ? L10n.Profile.cropPrivatePhoto : L10n.Profile.cropPublicPhoto
+        }
+        return kind == .private ? L10n.Profile.cropPrivateBackground : L10n.Profile.cropPublicBackground
     }
-    public static func zoomLabel(_ shape: CropShape, kind: ProfileImageKind) -> String { "\(label(shape, kind: kind)) zoom" }
+    public static func zoomLabel(_ shape: CropShape, kind: ProfileImageKind) -> String { L10n.Profile.a11yZoomOf(label: label(shape, kind: kind)) }
     public static var hint: String { L10n.Profile.cropHint }
     public static var pictureStatus: String { L10n.Profile.cropPictureStatus }
     public static var backgroundStatus: String { L10n.Profile.cropBackgroundStatus }

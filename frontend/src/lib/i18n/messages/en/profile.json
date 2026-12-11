@@ -365,5 +365,8 @@
   "publicBannerPrivacy": "With privacy, encryption & no ads.",
   "publicBannerLearn": "Click here to learn more",
   "publicBannerMoreTitle": "Meet, connect and stay in touch.",
-  "publicBannerMoreBody": "This interactive UI uses sample people and browser-local data. Create a demo profile to explore the connected screens."
+  "publicBannerMoreBody": "This interactive UI uses sample people and browser-local data. Create a demo profile to explore the connected screens.",
+  "editYourName": "Edit your name",
+  "opensConnectionMenu": "Opens the connection menu",
+  "closesConnectionMenu": "Closes the connection menu"
 }

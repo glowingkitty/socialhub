@@ -33,5 +33,11 @@
   "modelSettingsTitle": "Voice message transcripts",
   "modelDownloadAgain": "Download again",
   "modelRemove": "Remove the transcription model",
-  "acknowledgements": "Acknowledgements"
+  "acknowledgements": "Acknowledgements",
+  "modelProgress": "Transcription model downloading",
+  "transcribingDevice": "Transcribing on this device…",
+  "playbackFailedDevice": "The voice message couldn’t be played. Try again.",
+  "onlyReceived": "Only voice messages you received can be transcribed.",
+  "noSpeechDevice": "No speech was found in this voice message.",
+  "deviceEncryptionNote": "Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent."
 }

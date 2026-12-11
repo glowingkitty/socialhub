@@ -33,5 +33,11 @@
   "modelSettingsTitle": "Transkripte von Sprachnachrichten",
   "modelDownloadAgain": "Erneut laden",
   "modelRemove": "Transkriptionsmodell entfernen",
-  "acknowledgements": "Danksagungen"
+  "acknowledgements": "Danksagungen",
+  "modelProgress": "Transkriptionsmodell wird heruntergeladen",
+  "transcribingDevice": "Wird auf diesem Gerät transkribiert …",
+  "playbackFailedDevice": "Die Sprachnachricht konnte nicht abgespielt werden. Versuch es noch einmal.",
+  "onlyReceived": "Du kannst nur empfangene Sprachnachrichten transkribieren.",
+  "noSpeechDevice": "In dieser Sprachnachricht wurde keine Sprache erkannt.",
+  "deviceEncryptionNote": "Sprachnachrichten werden auf deinem Gerät transkribiert. Beim Senden sind Audio und Transkripte Ende-zu-Ende-verschlüsselt."
 }

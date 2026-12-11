@@ -19,6 +19,7 @@ enum DocumentAttachmentFixtures {
         """.utf8)
 
     private static let samples: [(String, String)] = [
+        // i18n-ignore: sample attachment filename
         ("Workshop plan.pdf", """
             JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R
             5cGUgL1BhZ2VzIC9Db3VudCAyIC9LaWRzIFszIDAgUiA0IDAgUl0gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2
@@ -42,6 +43,7 @@ enum DocumentAttachmentFixtures {
             DI1MSAwMDAwMCBuIAowMDAwMDAwMzgxIDAwMDAwIG4gCjAwMDAwMDA3ODUgMDAwMDAgbiAKMDAwMDAwMTE4OCAwMDAwMCBu
             IAp0cmFpbGVyCjw8IC9TaXplIDggL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjEyNTgKJSVFT0YK
             """),
+        // i18n-ignore: sample attachment filename
         ("Workshop agenda.docx", """
             UEsDBBQAAAAIAK5Zi133S4B1wgAAAHYBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbH2QuQ7CMAyGX6XKiqgRAwOiLMAKDLy
             AlbptRC7F5np7Uq4BFUb7Pz7Li8MtEhdXZz1XqhOJcwDWHTnkMkTyWWlCcih5TC1E1EdsCaaTyQx08EJextJ3qOViTQ2erB
@@ -56,6 +58,7 @@ enum DocumentAttachmentFixtures {
             AAAAAAAAAAAPMAAABfcmVscy8ucmVsc1BLAQIUABQAAAAIAK5Zi11/84I/kwAAANwAAAARAAAAAAAAAAAAAAAAAKQBAAB3b
             3JkL2RvY3VtZW50LnhtbFBLBQYAAAAAAwADALkAAABmAgAAAAA=
             """),
+        // i18n-ignore: sample attachment filename
         ("Workshop supplies.xlsx", """
             UEsDBBQAAAAIAK5Zi10cdPw42QAAAPYBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbK2RvW7DMAyEX8XQWkRMO3Qo4ixt17Z
             DX4CV6Viw/iAyqfv2lZWfIUgyZSIk3t13AFfff4m4mbwL3KpBJL0AsBnII+uYKJRNH7NHKc+8gYRmxA3B03L5DCYGoSALmT

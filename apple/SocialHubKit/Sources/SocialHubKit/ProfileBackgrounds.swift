@@ -315,8 +315,8 @@ public enum ProfileBackgroundCopy {
             : L10n.Profile.photoNotePublic
     }
     public static func alt(_ kind: BackgroundKind) -> String { kind == .private ? L10n.Profile.backgroundAltPrivate : L10n.Profile.backgroundAltPublic }
-    public static func chooseAccessibility(_ kind: BackgroundKind) -> String { "Choose a \(kind.rawValue) background" }
-    public static func repositionAccessibility(_ kind: BackgroundKind) -> String { "Reposition \(title(kind).lowercased())" }
+    public static func chooseAccessibility(_ kind: BackgroundKind) -> String { kind == .private ? L10n.Profile.a11yChoosePrivateBackground : L10n.Profile.a11yChoosePublicBackground }
+    public static func repositionAccessibility(_ kind: BackgroundKind) -> String { kind == .private ? L10n.Profile.a11yRepositionPrivateBackground : L10n.Profile.a11yRepositionPublicBackground }
     public static func removeAccessibility(_ kind: BackgroundKind) -> String { kind == .private ? L10n.Profile.a11yRemovePrivateBackground : L10n.Profile.a11yRemovePublicBackground }
 
     public static var empty: String { L10n.Profile.noBackground }
@@ -328,7 +328,7 @@ public enum ProfileBackgroundCopy {
     public static var remove: String { L10n.Common.remove }
     public static var zoom: String { L10n.Profile.zoom }
     public static var editorHint: String { L10n.Profile.cropEditorHint }
-    public static func zoomAccessibility(_ shape: BackgroundShape) -> String { "\(shape.label) zoom" }
+    public static func zoomAccessibility(_ shape: BackgroundShape) -> String { L10n.Profile.a11yZoomOf(label: shape.label) }
 
     // Signup step (web AccountGate `SignupBackgroundStep`).
     public static var stepTitle: String { L10n.Profile.backgroundStepTitle }
@@ -363,7 +363,7 @@ public enum ProfileMediaKind: String, Identifiable, Sendable {
     public static func pictureChooseLabel(_ state: ProfileImagePickerState) -> String {
         state.isDone ? L10n.Profile.replace : state.step == "rejected" ? L10n.Profile.chooseAnother : L10n.Profile.addShort
     }
-    public static func pictureRemoveAccessibility(_ kind: ProfileImageKind) -> String { "Remove \(kind.rawValue) photo" }
+    public static func pictureRemoveAccessibility(_ kind: ProfileImageKind) -> String { kind == .private ? L10n.Profile.a11yRemovePrivatePhoto : L10n.Profile.a11yRemovePublicPhoto }
 }
 
 // MARK: Picker

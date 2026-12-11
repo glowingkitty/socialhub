@@ -13,7 +13,7 @@ public enum GroupProfiles {
     /// The demo's guest who asks to join by link first (web `DEMO_GUEST_ID`).
     public static let demoGuestId = "guest-anna"
     /// What she says once she's in (web `addJoiner`).
-    public static let demoGuestHello = "Hi all, thanks for having me!"
+    public static let demoGuestHello = "Hi all, thanks for having me!" // i18n-ignore: sample message content
 
     /// The tag under a guest's name (web ProfileHeader `tag`).
     public static let guestTag = "Guest"

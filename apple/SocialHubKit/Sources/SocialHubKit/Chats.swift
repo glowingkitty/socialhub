@@ -63,12 +63,12 @@ public enum ChatList {
     /// VoiceOver label of a list row, like the web button's aria-label.
     public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false, met: String? = nil) -> String {
         var label = L10n.Chats.a11yOpenConversation(name: chat.title)
-        if GroupChats.isGroup(chat) { label += ", group" }
-        if let met { label += ", met at \(met)" }
-        if chat.unread > 0 { label += ", \(chat.unread) unread messages" }
+        if GroupChats.isGroup(chat) { label += L10n.Chats.a11yRowGroup }
+        if let met { label += L10n.Chats.a11yRowMet(place: met) }
+        if chat.unread > 0 { label += L10n.Chats.a11yRowUnread(count: chat.unread) }
         if ReplyReminders.isUnanswered(chat) { label += L10n.Chats.a11yRowWaiting }
-        if chat.pinned == true { label += ", pinned" }
-        if muted { label += ", muted" }
+        if chat.pinned == true { label += L10n.Chats.a11yRowPinned }
+        if muted { label += L10n.Chats.a11yRowMuted }
         return label
     }
 }
@@ -121,7 +121,7 @@ public enum ChatMessages {
         }
         let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
         let sameDay = Calendar.current.isDate(date, inSameDayAs: message.sentAt ?? now)
-        let time = L10nFormat.date(date, template: sameDay ? "jjmm" : "MMM d jjmm")
+        let time = L10nFormat.date(date, template: sameDay ? "jjmm" : "MMM d jjmm") // i18n-ignore: ICU date skeletons
         return L10n.Chats.editedAt(time: time)
     }
 
@@ -153,7 +153,7 @@ public enum ChatMessages {
     }
 
     /// What chat previews show for a sticker message.
-    public static func stickerText(_ sticker: MessageSticker) -> String { "Sticker: \(sticker.alt)" }
+    public static func stickerText(_ sticker: MessageSticker) -> String { "Sticker: \(sticker.alt)" } // i18n-ignore: stored sticker fallback
 
     public static func make(text: String, sticker: MessageSticker? = nil, at date: Date = Date(),
                             id: String = UUID().uuidString) -> Message {
@@ -252,6 +252,6 @@ public enum ChatMet {
 
     /// The header's second line.
     public static func headerLine(_ met: String?) -> String {
-        met.map { "Met at \($0) · View profile" } ?? L10n.Chats.viewProfile
+        met.map { L10n.Chats.metAtViewProfile(place: $0) } ?? L10n.Chats.viewProfile
     }
 }

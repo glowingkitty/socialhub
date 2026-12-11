@@ -184,5 +184,10 @@
   "deletedFromDevice": "Von diesem Gerät gelöscht.",
   "earlierChat": "Früherer Chat",
   "keepNoteLabel": "Fotos und Videos behalten",
-  "keepNoteText": "Fotos und Videos bleiben 30 Tage auf dem Server. Installier die App auf deinem Handy, um sie dauerhaft zu behalten."
+  "keepNoteText": "Fotos und Videos bleiben 30 Tage auf dem Server. Installier die App auf deinem Handy, um sie dauerhaft zu behalten.",
+  "autoDownloadOnNetwork": "{type} über {network}",
+  "a11yDeleteStoredFile": "{kind} aus {chat} löschen, {size}",
+  "mediaVideo": "Video",
+  "mediaVoiceMessage": "Sprachnachricht",
+  "mediaFile": "Datei"
 }

@@ -384,7 +384,7 @@ enum PostMediaProcessing {
     private static func pump(_ pair: Unchecked<(AVAssetReaderOutput, AVAssetWriterInput)>,
                              reader shared: Unchecked<(AVAssetReader, AVAssetWriter)>,
                              onSample: @escaping @Sendable (CMTime) -> Void) async {
-        let queue = DispatchQueue(label: "dev.socialhub.post-video.\(UUID().uuidString)")
+        let queue = DispatchQueue(label: "dev.socialhub.post-video.\(UUID().uuidString)") // i18n-ignore: dispatch queue label
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let once = Once(continuation)
             let (output, input) = pair.value

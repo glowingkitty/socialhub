@@ -34,9 +34,9 @@ enum ChatCameraAccess {
     }
 
     #if os(iOS)
-    static let deniedText = "Camera access is off for SocialHub. Turn it on in Settings > SocialHub to take photos and videos."
+    static var deniedText: String { L10n.Chats.cameraDeniedIos }
     #else
-    static let deniedText = "Camera access is off for SocialHub. Turn it on in System Settings > Privacy & Security > Camera."
+    static var deniedText: String { L10n.Chats.cameraDeniedMac }
     #endif
 }
 
@@ -90,12 +90,12 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
         }
         cameras = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external], mediaType: .video, position: .unspecified).devices
         guard let device = AVCaptureDevice.default(for: .video) ?? cameras.first else {
-            error = "No camera was found on this Mac."
+            error = L10n.Chats.cameraMissingMac
             return
         }
         guard !Task.isCancelled else { return }
         select(device)
-        guard session.canAddOutput(photoOutput) else { error = "The camera couldn’t be opened."; return }
+        guard session.canAddOutput(photoOutput) else { error = L10n.Chats.cameraOpenFailed; return }
         session.beginConfiguration()
         session.addOutput(photoOutput)
         if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
@@ -107,12 +107,12 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
             }
         }
         ready = session.isRunning && videoInput != nil
-        if !ready, error.isEmpty { error = "The camera couldn’t be opened. It may be in use by another app." }
+        if !ready, error.isEmpty { error = L10n.Chats.cameraPossiblyInUse }
     }
 
     func select(_ device: AVCaptureDevice) {
         guard !recording, let input = try? AVCaptureDeviceInput(device: device) else {
-            if videoInput == nil { error = "The camera couldn’t be opened. It may be in use by another app." }
+            if videoInput == nil { error = L10n.Chats.cameraPossiblyInUse }
             return
         }
         session.beginConfiguration()
@@ -137,7 +137,7 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
         Task { @MainActor in
             let callback = onPhoto
             onPhoto = nil
-            if let bytes, error == nil { callback?(bytes) } else { self.error = "Couldn’t take the photo. Try again." }
+            if let bytes, error == nil { callback?(bytes) } else { self.error = L10n.Chats.cameraCaptureFailed }
         }
     }
 
@@ -173,7 +173,7 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
             recording = false
             let callback = onVideo
             onVideo = nil
-            if saved { callback?(outputFileURL) } else { self.error = "Couldn’t record the video. Try again." }
+            if saved { callback?(outputFileURL) } else { self.error = L10n.Chats.cameraRecordingFailed }
         }
     }
 

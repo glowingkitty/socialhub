@@ -125,7 +125,7 @@ struct ChatMediaTile: View {
                 ChatMediaUnavailable(blur: item?.blur, requested: state == "requested", compact: tileSize.width < 150) {
                     model.requestMedia(chat.id, message.id, index)
                 }
-                .accessibilityIdentifier(identifier.map { "\($0)-unavailable" } ?? "chat-media-unavailable-\(index)")
+                .accessibilityIdentifier(identifier.map { "\($0)-unavailable" } ?? "chat-media-unavailable-\(index)") // i18n-ignore: automation identifier
             } else if state == "tap" {
                 Button { model.allowMediaDownload(chat.id, message.id, index) } label: { tapContent }
                     .buttonStyle(.pressableFlat)
@@ -137,7 +137,7 @@ struct ChatMediaTile: View {
                     // Like post media: a pinch opens the viewer with the zoom carrying on.
                     .onPinchOpen(open)
                     .accessibilityLabel(accessibility ?? label)
-                    .accessibilityIdentifier(identifier ?? "chat-media-tile-\(index)")
+                    .accessibilityIdentifier(identifier ?? "chat-media-tile-\(index)") // i18n-ignore: automation identifier
                     // Sensitive Content Warning (system setting): received photos from people who
                     // aren't close friends are checked on this device and blurred with "Show anyway".
                     .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
@@ -193,7 +193,7 @@ struct ChatMediaTile: View {
                     .transition(.opacity)
             }
             if state == "failed" {
-                Text("Couldn’t load · Tap to retry").font(.lexend(11)).foregroundStyle(.white)
+                Text(L10n.Chats.mediaRetryDevice).font(.lexend(11)).foregroundStyle(.white)
                     .padding(6).background(Capsule().fill(.black.opacity(0.5)))
             }
             if item?.kind == .video, compactVideo {
@@ -543,7 +543,7 @@ struct ChatMediaViewer: View {
                         .accessibilityIdentifier("chat-media-position")
                     if !entry.message.text.isEmpty { Text(entry.message.text).font(.lexend(14.4)).lineLimit(3) }
                     if entry.message.details?.expiry?.policy.kind == .once {
-                        Text("People can still take screenshots or screen recordings.").font(.lexend(12)).opacity(0.75)
+                        Text(L10n.Chats.deviceScreenshots).font(.lexend(12)).opacity(0.75)
                     }
                 }
                 .foregroundStyle(.white)
@@ -552,13 +552,13 @@ struct ChatMediaViewer: View {
                     if let exportURL {
                         // The system share sheet: Save Image / Save Video (Photos), Save to Files, AirDrop …
                         ShareLink(item: exportURL) {
-                            Text("Save or share").font(.lexend(14.4, .medium)).foregroundStyle(.black)
+                            Text(L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(.black)
                                 .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
                         }
                         .accessibilityIdentifier("chat-media-share")
                     } else {
                         Button { prepareExport(chat, entry) } label: {
-                            Text(busy ? L10n.Chats.preparing : "Save or share").font(.lexend(14.4, .medium)).foregroundStyle(.black)
+                            Text(busy ? L10n.Chats.preparing : L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(.black)
                                 .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
                         }
                         .buttonStyle(.pressable)
@@ -704,7 +704,7 @@ private struct ChatMediaPage: View {
                         }
                         .onTapGesture(perform: toggleChrome)
                 }
-                .accessibilityLabel(item?.filename.map { "Photo \($0)" } ?? L10n.Chats.photo)
+                .accessibilityLabel(item?.filename.map { L10n.Chats.photoNamed(file: $0) } ?? L10n.Chats.photo)
                 .accessibilityValue(scale > 1 ? "Zoomed \(String(format: "%.1f", Double(scale)))×" : "")
             } else {
                 ProgressView().tint(.white)

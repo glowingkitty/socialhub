@@ -189,5 +189,6 @@
   "groupLeave": "Leave",
   "groupOneInCall": "{name} is in the call",
   "groupListInCall": "{names} are in the call",
-  "groupMoreInCall": "{first}, {second} and {count, number} others are in the call"
+  "groupMoreInCall": "{first}, {second} and {count, number} others are in the call",
+  "cameraNeededApple": "SocialHub needs your camera for video. Allow it in Settings."
 }

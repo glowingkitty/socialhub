@@ -118,8 +118,8 @@ struct WhisperSpeech: SpeechModel {
 
 /// UI tests (`-SHTestTranscriber`): a fixed transcript at once, no model and no download.
 struct TestSpeech: SpeechModel {
-    static let sentText = "Bring the drill to the workshop on Saturday."
-    static let receivedText = "See you at the workshop at ten."
+    static let sentText = "Bring the drill to the workshop on Saturday." // i18n-ignore: sample transcript content
+    static let receivedText = "See you at the workshop at ten." // i18n-ignore: sample transcript content
     func transcribe(audio: URL) async throws -> (text: String, language: String?) {
         try? await Task.sleep(for: .milliseconds(200))
         // The seeded received message (AppModel.seedTranscriptFixture) vs. a recording just sent.

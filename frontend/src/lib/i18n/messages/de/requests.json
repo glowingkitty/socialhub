@@ -127,5 +127,6 @@
   "sensitiveBlurred": "Dieses Bild kann Nacktheit enthalten.",
   "sensitiveShowAnyway": "Trotzdem zeigen",
   "meetSwipeHint": "Wisch nach rechts, wenn ihr euch getroffen habt, nach links zum Ablehnen.",
-  "mrSwipeHint": "Wisch nach rechts zum Antworten, nach links zum Ablehnen."
+  "mrSwipeHint": "Wisch nach rechts zum Antworten, nach links zum Ablehnen.",
+  "mrMessagePreview": "Erste Nachricht: {message}"
 }

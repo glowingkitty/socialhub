@@ -938,7 +938,7 @@ extension CallEngine {
                 guard s.seat else { return }
             }
             guard await media.setCamera(true, facing: s.view.facing) else {
-                onNotice?("SocialHub needs your camera for video. Allow it in Settings.")
+                onNotice?(L10n.Calls.cameraNeededApple)
                 return
             }
             update(s) { $0.camera = true; $0.canSwitch = media.canSwitchCamera }

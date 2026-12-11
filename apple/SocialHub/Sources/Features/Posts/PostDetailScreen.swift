@@ -23,7 +23,7 @@ struct PostDetailScreen: View {
                        PostCircles.canViewPost(post, author: author, own: post.authorId == model.state.me.id) {
                         PostCard(post: post)
                     } else {
-                        Text(model.guest.isLive && !lookedUp ? L10n.Posts.loadingPost : "This post is no longer available.")
+                        Text(model.guest.isLive && !lookedUp ? L10n.Posts.loadingPost : L10n.Posts.noLongerAvailable)
                             .font(.lexend(14))
                             .foregroundStyle(theme.muted)
                     }

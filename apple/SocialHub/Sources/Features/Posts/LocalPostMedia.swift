@@ -21,7 +21,7 @@ enum PostMediaError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .tooLarge: L10n.Chats.photoTooLarge
-        case .unsupported: "Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file."
+        case .unsupported: L10n.Composer.localUnsupported
         case .unreadableImage: L10n.Composer.imageUnreadable
         case .unreadableVideo: L10n.Composer.videoUnreadable
         case .selection: ComposerCopy.selection

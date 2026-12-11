@@ -75,8 +75,8 @@ enum PostSpotNamer {
 
     /// A street next to the spot and the hackerspace 7 m away (web posts-place.spec.ts).
     static let testCandidates: [PlaceCandidate] = [
-        PlaceCandidate(name: "Mainzer Straße", locality: "Berlin", point: GeoPoint(latitude: 52.5131, longitude: 13.4536), kind: .other),
-        PlaceCandidate(name: "xHain Hack & Makespace", locality: "Berlin", point: GeoPoint(latitude: 52.51325, longitude: 13.45375), kind: .venue),
+        PlaceCandidate(name: "Mainzer Straße", locality: "Berlin", point: GeoPoint(latitude: 52.5131, longitude: 13.4536), kind: .other), // i18n-ignore: sample place names
+        PlaceCandidate(name: "xHain Hack & Makespace", locality: "Berlin", point: GeoPoint(latitude: 52.51325, longitude: 13.45375), kind: .venue), // i18n-ignore: sample place names
     ]
 
     /// Points of interest people go to (not benches, parking or toilets; web `SKIP`).

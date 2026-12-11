@@ -214,7 +214,7 @@ extension AppModel {
             } catch {
                 mediaSync.skipped.insert(item.key)
                 if MediaSyncLogic.isGone(error) { ChatMediaCache.shared.unavailable.insert(item.key) }
-                mediaSyncLog.error("media download failed: \((error as? CoreError)?.code ?? "error", privacy: .public)")
+                mediaSyncLog.error("media download failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
                 return false
             }
         }
@@ -245,7 +245,7 @@ extension AppModel {
             try await live.mediaAck(chat: chat, message: message, index: index)
             mediaStore.markAcked(MediaSyncLogic.itemKey(chat: chat, message: message, index: index))
         } catch {
-            mediaSyncLog.error("media ack failed: \((error as? CoreError)?.code ?? "error", privacy: .public)")
+            mediaSyncLog.error("media ack failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
         }
     }
 
@@ -285,7 +285,7 @@ extension AppModel {
                                                index: request.index, part: part, bytes: data)
                 }
             } catch {
-                mediaSyncLog.error("media refill failed: \((error as? CoreError)?.code ?? "error", privacy: .public)")
+                mediaSyncLog.error("media refill failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
             }
         }
     }
@@ -296,7 +296,7 @@ extension AppModel {
         if let requests = try? await live.historyRequests() {
             for request in requests {
                 do { try await live.historyExport(request: request.request, to: request.fromDevice) } catch {
-                    mediaSyncLog.error("history export failed: \((error as? CoreError)?.code ?? "error", privacy: .public)")
+                    mediaSyncLog.error("history export failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
                 }
             }
         }
@@ -322,7 +322,7 @@ extension AppModel {
             let status = try await live.mediaTransferStart(have: have)
             mediaSync.transfer = status.active ? status : nil
         } catch {
-            mediaSyncLog.error("transfer start failed: \((error as? CoreError)?.code ?? "error", privacy: .public)")
+            mediaSyncLog.error("transfer start failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
         }
     }
 

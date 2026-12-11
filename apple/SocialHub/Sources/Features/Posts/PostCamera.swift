@@ -110,7 +110,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
         // capturePhoto raises an exception without an active, enabled video connection.
         guard session.isRunning, let connection = output.connection(with: .video), connection.isActive, connection.isEnabled else {
             ready = false
-            error = "Couldn’t capture a photo. Try again or choose a photo."
+            error = L10n.Composer.captureFailedDevice
             return
         }
         didCapture = completion
@@ -126,7 +126,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
             let callback = didCapture
             didCapture = nil
             if let bytes, error == nil { callback?(bytes) }
-            else { self.error = "Couldn’t capture a photo. Try again or choose a photo." }
+            else { self.error = L10n.Composer.captureFailedDevice }
         }
     }
 }

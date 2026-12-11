@@ -204,5 +204,9 @@
   "quotaLimitPrivateMedia": "Dieser Beitrag enthält mehr Fotos und Videos, als du {period} teilen kannst: {left, number} von {limit, number}. Entferne einige davon oder poste sie {reset}. Dein Entwurf bleibt gespeichert.",
   "quotaLimitVideos": "Du hast {period} schon alle {limit, number} Videos geteilt. Du kannst {reset} wieder ein Video hinzufügen oder jetzt Fotos posten. Dein Entwurf bleibt gespeichert.",
   "quotaLimitVideoMinutes": "Dieses Video ist länger als die {left, number} von {limit, number} Videominuten, die du {period} noch hast. Wähle ein kürzeres Video oder poste es {reset}. Dein Entwurf bleibt gespeichert.",
-  "quotaLimitUploads": "Du hast {period} schon {size} hochgeladen und damit dein Tariflimit erreicht. Du kannst {reset} wieder Dateien hochladen. Dein Entwurf bleibt gespeichert."
+  "quotaLimitUploads": "Du hast {period} schon {size} hochgeladen und damit dein Tariflimit erreicht. Du kannst {reset} wieder Dateien hochladen. Dein Entwurf bleibt gespeichert.",
+  "localUnsupported": "Wähle eine JPEG-, PNG-, WebP-, GIF-, HEIC-, MP4-, WebM- oder MOV-Datei.",
+  "captureFailedDevice": "Das Foto konnte nicht aufgenommen werden. Versuch es noch einmal oder wähle ein Foto aus.",
+  "downloadSaveFailed": "Der Download konnte nicht gespeichert werden. Versuch es noch einmal.",
+  "videoTooLongDevice": "Videos dürfen bis zu {minutes, number} Minuten lang sein."
 }

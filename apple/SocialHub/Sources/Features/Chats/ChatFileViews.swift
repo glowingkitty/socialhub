@@ -255,7 +255,7 @@ struct VoiceMessageView: View {
         .frame(height: 30)
         .accessibilityElement()
         .accessibilityLabel(L10n.Chats.a11yVoicePosition)
-        .accessibilityValue("\(ChatMediaLogic.clock(time)) of \(ChatMediaLogic.clock(duration))")
+        .accessibilityValue(L10n.Chats.voicePositionValue(time: ChatMediaLogic.clock(time), duration: ChatMediaLogic.clock(duration)))
         .accessibilityAdjustableAction { direction in
             seek(time + (direction == .increment ? 5 : -5))
         }
@@ -294,10 +294,10 @@ struct VoiceMessageView: View {
                 }
             }
         } else if received, case .downloading(let share) = model.transcriptionModelState {
-            ProgressView(value: share) { Text("Transcription model downloading").font(.lexend(12)).foregroundStyle(theme.muted) }
+            ProgressView(value: share) { Text(L10n.Voice.modelProgress).font(.lexend(12)).foregroundStyle(theme.muted) }
                 .accessibilityIdentifier("speech-model-progress")
         } else if store.isBusy(chat.id, message.id, index) {
-            HStack(spacing: 6) { ProgressView(); Text("Transcribing on this device…").font(.lexend(12)).foregroundStyle(theme.muted) }
+            HStack(spacing: 6) { ProgressView(); Text(L10n.Voice.transcribingDevice).font(.lexend(12)).foregroundStyle(theme.muted) }
         }
     }
 
@@ -361,7 +361,7 @@ struct VoiceMessageView: View {
                 let next = await ChatMediaTile.state(for: error, chat: chat, message: message, index: index, model: model)
                 if next == "expired" { expired = true }
                 else if next == "unavailable" || next == "requested" { syncState = next }
-                else if next != "tap" { model.notify("The voice message couldn’t be played. Try again.") }
+                else if next != "tap" { model.notify(L10n.Voice.playbackFailedDevice) }
             }
         }
     }
@@ -468,7 +468,7 @@ struct FileRowView: View {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 16)).foregroundStyle(theme.ink)
                         .frame(width: 36, height: 36).background(Circle().fill(theme.ink.opacity(0.08)))
                 }
-                .accessibilityLabel("Save or share \(name)")
+                .accessibilityLabel(L10n.Chats.mediaSaveShareFile(file: name))
                 .accessibilityIdentifier("chat-file-share-\(index)")
             } else {
                 Button {
@@ -533,7 +533,7 @@ struct FileRowView: View {
             if next == "unavailable" || next == "requested" {
                 syncState = next
             } else {
-                model.notify(next == "expired" ? "“\(name)” has expired." : L10n.Chats.fileDownloadError(file: name))
+                model.notify(next == "expired" ? L10n.Chats.fileExpiredNamed(file: name) : L10n.Chats.fileDownloadError(file: name))
             }
             return nil
         }

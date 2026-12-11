@@ -7,5 +7,7 @@
   "sentTo": "Sent to {names}.",
   "recent": "Recent contacts and groups",
   "groupLabel": "{title}, group",
-  "sending": "Sending…"
+  "sending": "Sending…",
+  "eventTitle": "Share event",
+  "spaceTitle": "Share space"
 }

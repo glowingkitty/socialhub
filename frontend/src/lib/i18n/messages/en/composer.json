@@ -204,5 +204,9 @@
   "quotaLimitPrivateMedia": "This post has more photos and videos than you have left {period}: {left, number} of {limit, number}. Remove some, or post them {reset}. Your draft is still here.",
   "quotaLimitVideos": "You’ve shared all {limit, number} videos for {period}. You can add a video again {reset}, or post photos now. Your draft is still here.",
   "quotaLimitVideoMinutes": "This video is longer than the {left, number} of {limit, number} video minutes you have left {period}. Choose a shorter video, or post it {reset}. Your draft is still here.",
-  "quotaLimitUploads": "You’ve uploaded {size} {period}, the limit of your plan. Uploads open again {reset}. Your draft is still here."
+  "quotaLimitUploads": "You’ve uploaded {size} {period}, the limit of your plan. Uploads open again {reset}. Your draft is still here.",
+  "localUnsupported": "Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file.",
+  "captureFailedDevice": "Couldn’t capture a photo. Try again or choose a photo.",
+  "downloadSaveFailed": "Couldn’t save the download. Try again.",
+  "videoTooLongDevice": "Videos can be up to {minutes, number} minutes long."
 }

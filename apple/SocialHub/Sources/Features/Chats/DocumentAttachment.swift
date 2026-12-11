@@ -97,7 +97,7 @@ struct ChatDocumentViewer: View {
             Group {
                 if let rendering {
                     rendering.resizable().scaledToFit()
-                        .accessibilityLabel("\(name), page \(page + 1)")
+                        .accessibilityLabel(L10n.Chats.documentPage(file: name, position: page + 1))
                         .accessibilityIdentifier("chat-document-page")
                 } else if let thumbnail, let image = PlatformImage.image(thumbnail) {
                     image.resizable().scaledToFit().accessibilityLabel(L10n.Chats.previewOf(file: name))
@@ -110,7 +110,7 @@ struct ChatDocumentViewer: View {
             if let pdf, pdf.pageCount > 1 {
                 HStack {
                     Button(L10n.Chats.previousPage) { page -= 1 }.disabled(page == 0)
-                    Text("\(page + 1) / \(pdf.pageCount)").accessibilityLabel("Page \(page + 1) of \(pdf.pageCount)")
+                    Text("\(page + 1) / \(pdf.pageCount)").accessibilityLabel(L10n.Chats.documentPageOf(position: page + 1, total: pdf.pageCount))
                     Button(L10n.Chats.nextPage) { page += 1 }.disabled(page + 1 == pdf.pageCount)
                 }
                 .buttonStyle(.pressable)
@@ -119,7 +119,7 @@ struct ChatDocumentViewer: View {
                 Text(name).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 if let exportURL {
-                    ShareLink(item: exportURL) { Text("Save or share") }
+                    ShareLink(item: exportURL) { Text(L10n.Chats.mediaSaveShare) }
                         .buttonStyle(.pressable)
                 } else {
                     Button(saving ? L10n.Chats.preparing : L10n.Chats.downloadButton) {
@@ -134,7 +134,7 @@ struct ChatDocumentViewer: View {
                     .disabled(saving)
                 }
             }
-            if failed { Text("This file couldn’t be downloaded. Try again.") }
+            if failed { Text(L10n.Chats.fileDownloadError(file: name)) }
         }
         .font(.lexend(14))
         .foregroundStyle(.white)

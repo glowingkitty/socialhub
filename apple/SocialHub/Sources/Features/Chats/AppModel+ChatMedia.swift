@@ -306,7 +306,7 @@ extension AppModel {
             guard !Task.isCancelled else { return }
             // Keep the reason (shown under "Not sent · Retry") and log it for device diagnostics.
             let raw = (error as? CoreError)?.raw ?? String(describing: error)
-            chatSendLog.error("chat media send failed: \(raw, privacy: .public)")
+            chatSendLog.error("chat media send failed: \(raw, privacy: .public)") // i18n-ignore: OSLog diagnostic
             patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .failed, error: raw) }
             notify(CoreErrors.message(error, fallback: L10n.Chats.sendError))
         }

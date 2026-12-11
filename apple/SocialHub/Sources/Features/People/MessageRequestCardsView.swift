@@ -82,7 +82,7 @@ struct MessageRequestCardsView: View {
                                                topTrailingRadius: 14, style: .continuous).fill(theme.surfaceStrong))
             .frame(maxWidth: min(360, availableWidth))
             .padding(.top, 6)
-            .accessibilityLabel(request.text.map { "First message: \($0)" } ?? MessageRequestCopy.unreadable)
+            .accessibilityLabel(request.text.map { L10n.Requests.mrMessagePreview(message: $0) } ?? MessageRequestCopy.unreadable)
             .accessibilityIdentifier("message-request-text")
     }
 

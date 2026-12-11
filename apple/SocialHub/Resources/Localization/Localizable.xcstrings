@@ -1761,6 +1761,159 @@
         }
       }
     },
+    "addContact.contactsBookDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose people from your device’s contact book"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute aus dem Adressbuch deines Geräts auswählen"
+          }
+        }
+      }
+    },
+    "addContact.contactsBookHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose people from the contacts this device can access. You’ll review them before importing."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle Leute aus den Kontakten auf diesem Gerät. Vor dem Import kannst du sie prüfen."
+          }
+        }
+      }
+    },
+    "addContact.contactsBookProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading Contacts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte werden gelesen"
+          }
+        }
+      }
+    },
+    "addContact.contactsBookRead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read contacts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte lesen"
+          }
+        }
+      }
+    },
+    "addContact.contactsBookReadAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read contacts again"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte erneut lesen"
+          }
+        }
+      }
+    },
+    "addContact.contactsBookReadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read Contacts."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kontakte konnten nicht gelesen werden."
+          }
+        }
+      }
+    },
+    "addContact.contactsBookSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search name, number or email"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name, Nummer oder E-Mail suchen"
+          }
+        }
+      }
+    },
+    "addContact.contactsBookSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld new · %2$lld updated"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld neu · %2$lld aktualisiert"
+          }
+        }
+      }
+    },
+    "addContact.contactsBookUpdate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Existing contact · Add details"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorhandener Kontakt · Angaben ergänzen"
+          }
+        }
+      }
+    },
     "addContact.cropContactPhoto": {
       "extractionState": "manual",
       "localizations": {
@@ -7273,6 +7426,23 @@
         }
       }
     },
+    "calls.cameraNeededApple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub needs your camera for video. Allow it in Settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erlaube SocialHub in den Einstellungen den Kamerazugriff für Videoanrufe."
+          }
+        }
+      }
+    },
     "calls.decline": {
       "extractionState": "manual",
       "localizations": {
@@ -9969,6 +10139,23 @@
         }
       }
     },
+    "chats.a11yArchivedCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archived chats, %1$lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivierte Chats, %1$lld"
+          }
+        }
+      }
+    },
     "chats.a11yAttachFile": {
       "extractionState": "manual",
       "localizations": {
@@ -10204,6 +10391,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chat-Video"
+          }
+        }
+      }
+    },
+    "chats.a11yChatWith": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat with %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat mit %1$@"
           }
         }
       }
@@ -11059,6 +11263,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wiedergabegeschwindigkeit %1$@×"
+          }
+        }
+      }
+    },
+    "chats.a11yPreparingMedia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing media"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medien werden vorbereitet"
           }
         }
       }
@@ -12154,6 +12375,23 @@
         }
       }
     },
+    "chats.attachmentOnDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypted on this device before it is sent."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird vor dem Senden auf diesem Gerät verschlüsselt."
+          }
+        }
+      }
+    },
     "chats.attachmentsStorageError": {
       "extractionState": "manual",
       "localizations": {
@@ -12517,6 +12755,125 @@
         }
       }
     },
+    "chats.cameraCaptureFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t take the photo. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Foto konnte nicht aufgenommen werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "chats.cameraDeniedIos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera access is off for SocialHub. Turn it on in Settings > SocialHub to take photos and videos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kamerazugriff für SocialHub ist ausgeschaltet. Aktiviere ihn in den Einstellungen unter „SocialHub“, um Fotos und Videos aufzunehmen."
+          }
+        }
+      }
+    },
+    "chats.cameraDeniedMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera access is off for SocialHub. Turn it on in System Settings > Privacy & Security > Camera."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kamerazugriff für SocialHub ist ausgeschaltet. Aktiviere ihn in den Systemeinstellungen unter „Datenschutz & Sicherheit“ → „Kamera“."
+          }
+        }
+      }
+    },
+    "chats.cameraMissingMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No camera was found on this Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Mac wurde keine Kamera gefunden."
+          }
+        }
+      }
+    },
+    "chats.cameraOpenFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera couldn’t be opened."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera konnte nicht geöffnet werden."
+          }
+        }
+      }
+    },
+    "chats.cameraPossiblyInUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera couldn’t be opened. It may be in use by another app."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera konnte nicht geöffnet werden. Vielleicht verwendet sie eine andere App."
+          }
+        }
+      }
+    },
+    "chats.cameraRecordingFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t record the video. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Video konnte nicht aufgenommen werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
     "chats.captionPlaceholder": {
       "extractionState": "manual",
       "localizations": {
@@ -12551,6 +12908,23 @@
         }
       },
       "comment": "Used in 'Send to {name}' when the chat has no name"
+    },
+    "chats.chatNoLongerOnDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This conversation is no longer on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Chat ist auf diesem Gerät nicht mehr verfügbar."
+          }
+        }
+      }
     },
     "chats.checkBeforeOpening": {
       "extractionState": "manual",
@@ -12999,6 +13373,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demo-Unterhaltungen werden auf diesem Gerät gespeichert."
+          }
+        }
+      }
+    },
+    "chats.deviceScreenshots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People can still take screenshots or screen recordings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere können weiterhin Screenshots oder Bildschirmaufnahmen machen."
           }
         }
       }
@@ -13543,6 +13934,40 @@
         }
       }
     },
+    "chats.documentPage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, page %2$lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, Seite %2$lld"
+          }
+        }
+      }
+    },
+    "chats.documentPageOf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page %1$lld of %2$lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seite %1$lld von %2$lld"
+          }
+        }
+      }
+    },
     "chats.documentWord": {
       "extractionState": "manual",
       "localizations": {
@@ -13609,6 +14034,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Herunterladen"
+          }
+        }
+      }
+    },
+    "chats.dummyCannotMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dummy profiles can’t receive messages."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Beispielprofil kann keine Nachrichten empfangen."
           }
         }
       }
@@ -13876,6 +14318,23 @@
         }
       }
     },
+    "chats.fileExpiredNamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” has expired."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ ist abgelaufen."
+          }
+        }
+      }
+    },
     "chats.fileFallback": {
       "extractionState": "manual",
       "localizations": {
@@ -13907,6 +14366,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "„%1$@“ ist nicht mehr auf dem Server. Öffne sie auf deinem Handy."
+          }
+        }
+      }
+    },
+    "chats.fileNamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datei: %1$@"
           }
         }
       }
@@ -14452,6 +14928,23 @@
       },
       "comment": "Chat info tab"
     },
+    "chats.keepAfterOpening": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep for %1$@ after opening"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Öffnen %1$@ behalten"
+          }
+        }
+      }
+    },
     "chats.keepFor10s": {
       "extractionState": "manual",
       "localizations": {
@@ -14794,6 +15287,23 @@
         }
       }
     },
+    "chats.mediaPrepareFailedDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This media couldn’t be prepared."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Medien konnten nicht vorbereitet werden."
+          }
+        }
+      }
+    },
     "chats.mediaRequested": {
       "extractionState": "manual",
       "localizations": {
@@ -14824,6 +15334,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Angefragt · wartet auf dein anderes Gerät"
+          }
+        }
+      }
+    },
+    "chats.mediaRetryDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load · Tap to retry"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konnte nicht geladen werden · Tipp zum Wiederholen"
+          }
+        }
+      }
+    },
+    "chats.mediaSaveShare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save or share"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichern oder teilen"
+          }
+        }
+      }
+    },
+    "chats.mediaSaveShareFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save or share %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ speichern oder teilen"
           }
         }
       }
@@ -14879,6 +15440,23 @@
         }
       },
       "comment": "A view-once photo or video that was opened"
+    },
+    "chats.mentionBeenThere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Been there"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schon dort gewesen"
+          }
+        }
+      }
     },
     "chats.mentionNoMatch": {
       "extractionState": "manual",
@@ -15048,6 +15626,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Getroffen bei %1$@"
+          }
+        }
+      }
+    },
+    "chats.metAtViewProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met at %1$@ · View profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getroffen bei %1$@ · Profil ansehen"
           }
         }
       }
@@ -16044,6 +16639,67 @@
         }
       }
     },
+    "chats.reactionCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ %arg reaction"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ %arg reactions"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ %arg Reaktion"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ %arg Reaktionen"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "chats.reactionHeart": {
       "extractionState": "manual",
       "localizations": {
@@ -16079,6 +16735,23 @@
         }
       },
       "comment": "Reaction emoji name"
+    },
+    "chats.reactionRemoveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t remove the reaction."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Reaktion konnte nicht entfernt werden."
+          }
+        }
+      }
     },
     "chats.reactionSad": {
       "extractionState": "manual",
@@ -16368,6 +17041,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sie erscheinen, sobald %1$@ sie auch einschaltet."
+          }
+        }
+      }
+    },
+    "chats.recordHintDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to record, release to send. Double-tap to record hands-free."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halten zum Aufnehmen, loslassen zum Senden. Tipp zweimal, um freihändig aufzunehmen."
           }
         }
       }
@@ -17481,6 +18171,23 @@
       },
       "comment": "Number of selected messages"
     },
+    "chats.sendAttachmentsTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An %1$@ senden"
+          }
+        }
+      }
+    },
     "chats.sendError": {
       "extractionState": "manual",
       "localizations": {
@@ -18286,6 +18993,23 @@
         }
       },
       "comment": "Toast action that reverts the last action"
+    },
+    "chats.unreadableFileDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file couldn’t be read."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Datei konnte nicht gelesen werden."
+          }
+        }
+      }
     },
     "chats.uploading": {
       "extractionState": "manual",
@@ -20329,6 +21053,23 @@
         }
       }
     },
+    "composer.captureFailedDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t capture a photo. Try again or choose a photo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Foto konnte nicht aufgenommen werden. Versuch es noch einmal oder wähle ein Foto aus."
+          }
+        }
+      }
+    },
     "composer.capturePhoto": {
       "extractionState": "manual",
       "localizations": {
@@ -20599,6 +21340,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fotos herunterladen"
+          }
+        }
+      }
+    },
+    "composer.downloadSaveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the download. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Download konnte nicht gespeichert werden. Versuch es noch einmal."
           }
         }
       }
@@ -20925,6 +21683,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Beitrag"
+          }
+        }
+      }
+    },
+    "composer.localUnsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle eine JPEG-, PNG-, WebP-, GIF-, HEIC-, MP4-, WebM- oder MOV-Datei."
           }
         }
       }
@@ -23046,6 +23821,23 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "composer.videoTooLongDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos can be up to %1$lld minutes long."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos dürfen bis zu %1$lld Minuten lang sein."
           }
         }
       }
@@ -55750,6 +56542,23 @@
       },
       "comment": "Row label on a contact's profile: the place where you and this contact met in person"
     },
+    "places.appleMapsSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nearby places and search use Apple Maps on this device. Only the place you choose goes into the post."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orte in der Nähe und die Suche verwenden Apple Karten auf diesem Gerät. Nur der ausgewählte Ort erscheint im Beitrag."
+          }
+        }
+      }
+    },
     "places.aroundYou": {
       "extractionState": "manual",
       "localizations": {
@@ -61548,6 +62357,23 @@
       },
       "comment": "Ends a list of names: \"Lena, Jonas and 3 more\""
     },
+    "posts.noLongerAvailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This post is no longer available."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Beitrag ist nicht mehr verfügbar."
+          }
+        }
+      }
+    },
     "posts.noMediaMatch": {
       "extractionState": "manual",
       "localizations": {
@@ -62430,6 +63256,23 @@
         }
       },
       "comment": "Button after \"3 posts with AI media hidden\""
+    },
+    "posts.showsYourPosts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows your posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt deine Beiträge"
+          }
+        }
+      }
     },
     "posts.sort": {
       "extractionState": "manual",
@@ -66777,6 +67620,23 @@
         }
       }
     },
+    "profile.closesConnectionMenu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closes the connection menu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schließt das Verbindungsmenü"
+          }
+        }
+      }
+    },
     "profile.connectionLinkCopied": {
       "extractionState": "manual",
       "localizations": {
@@ -67268,6 +68128,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Profil bearbeiten"
+          }
+        }
+      }
+    },
+    "profile.editYourName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit your name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deinen Namen bearbeiten"
           }
         }
       }
@@ -68857,6 +69734,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieses Bild konnte nicht geöffnet werden. Wähle ein anderes."
+          }
+        }
+      }
+    },
+    "profile.opensConnectionMenu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the connection menu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet das Verbindungsmenü"
           }
         }
       }
@@ -72539,6 +73433,23 @@
         }
       }
     },
+    "requests.mrMessagePreview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First message: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erste Nachricht: %1$@"
+          }
+        }
+      }
+    },
     "requests.mrReply": {
       "extractionState": "manual",
       "localizations": {
@@ -73678,6 +74589,23 @@
       },
       "comment": "How the request was made; shown under the requester's name"
     },
+    "settings.a11yDeleteStoredFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$@ from %2$@, %3$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ aus %2$@ löschen, %3$@"
+          }
+        }
+      }
+    },
     "settings.aboutText": {
       "extractionState": "manual",
       "localizations": {
@@ -73952,6 +74880,23 @@
         }
       },
       "comment": "type is a media kind such as “Photos”"
+    },
+    "settings.autoDownloadOnNetwork": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ on %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ über %2$@"
+          }
+        }
+      }
     },
     "settings.autoDownloadOnWifi": {
       "extractionState": "manual",
@@ -75217,6 +76162,23 @@
         }
       }
     },
+    "settings.mediaFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "file"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datei"
+          }
+        }
+      }
+    },
     "settings.mediaFiles": {
       "extractionState": "manual",
       "localizations": {
@@ -75269,6 +76231,23 @@
         }
       }
     },
+    "settings.mediaVideo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "video"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video"
+          }
+        }
+      }
+    },
     "settings.mediaVideos": {
       "extractionState": "manual",
       "localizations": {
@@ -75299,6 +76278,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sprachnachrichten"
+          }
+        }
+      }
+    },
+    "settings.mediaVoiceMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "voice message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachnachricht"
           }
         }
       }
@@ -77034,6 +78030,23 @@
         }
       }
     },
+    "sharing.eventTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share event"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltung teilen"
+          }
+        }
+      }
+    },
     "sharing.groupLabel": {
       "extractionState": "manual",
       "localizations": {
@@ -77156,6 +78169,23 @@
         }
       },
       "comment": "names is a list like 'Christopher and Friday Makers'"
+    },
+    "sharing.spaceTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort teilen"
+          }
+        }
+      }
     },
     "shell.addEvent": {
       "extractionState": "manual",
@@ -85803,6 +86833,23 @@
         }
       }
     },
+    "voice.deviceEncryptionNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachnachrichten werden auf deinem Gerät transkribiert. Beim Senden sind Audio und Transkripte Ende-zu-Ende-verschlüsselt."
+          }
+        }
+      }
+    },
     "voice.goToRecording": {
       "extractionState": "manual",
       "localizations": {
@@ -85998,6 +87045,23 @@
         }
       }
     },
+    "voice.modelProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription model downloading"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkriptionsmodell wird heruntergeladen"
+          }
+        }
+      }
+    },
     "voice.modelReadyNote": {
       "extractionState": "manual",
       "localizations": {
@@ -86085,6 +87149,23 @@
       },
       "comment": "Download size of the on-device speech model"
     },
+    "voice.noSpeechDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No speech was found in this voice message."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser Sprachnachricht wurde keine Sprache erkannt."
+          }
+        }
+      }
+    },
     "voice.notNow": {
       "extractionState": "manual",
       "localizations": {
@@ -86102,6 +87183,23 @@
         }
       }
     },
+    "voice.onlyReceived": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only voice messages you received can be transcribed."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst nur empfangene Sprachnachrichten transkribieren."
+          }
+        }
+      }
+    },
     "voice.pauseRecording": {
       "extractionState": "manual",
       "localizations": {
@@ -86115,6 +87213,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aufnahme pausieren"
+          }
+        }
+      }
+    },
+    "voice.playbackFailedDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The voice message couldn’t be played. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sprachnachricht konnte nicht abgespielt werden. Versuch es noch einmal."
           }
         }
       }
@@ -86256,6 +87371,23 @@
         }
       },
       "comment": "Recording timer near the length limit; {time} is e.g. 0:30. Web composer can reuse this key."
+    },
+    "voice.transcribingDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing on this device…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auf diesem Gerät transkribiert …"
+          }
+        }
+      }
     },
     "watch.a11yBackTo": {
       "extractionState": "manual",

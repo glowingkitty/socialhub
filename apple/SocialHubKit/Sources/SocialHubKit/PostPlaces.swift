@@ -39,7 +39,7 @@ public struct PlaceCandidate: Equatable, Sendable {
 
 public enum PostPlaces {
     /// The label older posts stored for an exact spot before spots were named.
-    public static let genericSpot = "Exact spot"
+    public static let genericSpot = "Exact spot" // i18n-ignore: stored location sentinel
     /// A named place this close to the spot is taken as where the post was written.
     public static let venueRadius: Double = 60
     /// The last fallback when neither a lookup nor a known city names the spot.

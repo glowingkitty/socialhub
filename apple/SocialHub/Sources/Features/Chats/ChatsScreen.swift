@@ -260,7 +260,7 @@ struct ChatsScreen: View {
             }
             .buttonStyle(.pressable)
             .padding(.bottom, 10)
-            .accessibilityLabel("Archived chats, \(archivedCount)")
+            .accessibilityLabel(L10n.Chats.a11yArchivedCount(count: archivedCount))
             .accessibilityIdentifier("archived-chats")
         }
     }
@@ -795,7 +795,7 @@ struct NewChatChooser: View {
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("Chat with \(person.name)")
+        .accessibilityLabel(L10n.Chats.a11yChatWith(name: person.name))
         .accessibilityIdentifier("chooser-\(person.id)")
     }
 }

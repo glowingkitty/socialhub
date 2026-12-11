@@ -46,7 +46,7 @@ public enum PostPlacePick {
     public static let labelMax = 120
     /// The composer's notes around the picker (web PostComposer).
     public static var needsSpot: String { L10n.Composer.pinHint }
-    public static let servicesNote = "Nearby places and search use Apple Maps on this device. Only the place you choose goes into the post."
+    public static var servicesNote: String { L10n.Places.appleMapsSearch }
     public static var cityNotFound: String { L10n.Composer.cityNotFound }
     public static var findingCity: String { L10n.Composer.findingCity }
     /// Trimmed and cut to 120 characters (web counts code points).

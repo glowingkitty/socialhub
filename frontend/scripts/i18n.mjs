@@ -450,6 +450,25 @@ const SWIFT_CALLS = /\b(Text|Button|Label|Toggle|TextField|SecureField|Link|Sect
 const SWIFT_PROPS = /\b(label|title|subtitle|message|placeholder|hint|caption|accessibilityLabel|heading|prompt|cta|kicker|actionLabel|confirmLabel|emptyText|detail|summary|notice|body|explanation)\s*[:=]\s*"((?:[^"\\]|\\.)*)"/g;
 const SWIFT_NON_UI = /accessibilityIdentifier|\bprint\(|Logger|\blog\.|os_log|fatalError|assert|precondition|\bImage\(|systemName:|forKey|UserDefaults|NSLog|throw |Notification\.Name|URL\(string|\.appending|predicate|#Preview|identifier:|named:|DispatchQueue\(label|withName|debugDescription|forResource|fileName|ofType|\bkey:|\bid:/;
 const SWIFT_FALLBACK =/\?\?\s*"((?:[^"\\]|\\.)*)"/g;
+/** Remove Swift interpolation while keeping literal words, including up to nested call depths. */
+function swiftLiteralText(value) {
+  let plain = "";
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] !== "\\" || value[i + 1] !== "(") {
+      plain += value[i];
+      continue;
+    }
+    let depth = 1;
+    for (i += 2; i < value.length && depth > 0; i++) {
+      if (value[i] === "(") depth++;
+      if (value[i] === ")") depth--;
+    }
+    i--;
+    plain += " ";
+  }
+  return plain;
+}
+const isSvgPath = (value) => /^[Mm][\s.,0-9+\-EeMmZzLlHhVvCcSsQqTtAa]+$/.test(value);
 function lintSwift(files, ignore) {
   const findings = [];
   for (const file of files) {
@@ -462,14 +481,14 @@ function lintSwift(files, ignore) {
       if (skip.set.has(i + 1) || /^\s*\/\//.test(line) || /^\s*(case|static let|let)\s+\w+\s*=\s*"[a-z_.-]*"\s*$/.test(line)) return;
       const code = line.replace(/\/\/.*$/, "");
       const hit = (what, s) => findings.push({ file: rel, line: i + 1, what: `${what}: ${line.trim().slice(0, 90)}` });
-      for (const m of code.matchAll(SWIFT_CALLS)) if (LETTER.test(m[2].replace(/\\\([^)]*\)/g, ""))) hit(`${m[1]}("…")`, m[2]);
+      for (const m of code.matchAll(SWIFT_CALLS)) if (LETTER.test(swiftLiteralText(m[2]))) hit(`${m[1]}("…")`, m[2]);
       for (const m of code.matchAll(SWIFT_PROPS)) if (looksLikeText(m[2].replace(/\\\([^)]*\)/g, " x "))) hit(`${m[1]}: "…"`, m[2]);
       for (const m of code.matchAll(SWIFT_FALLBACK)) if (looksLikeText(m[1].replace(/\\\([^)]*\)/g, " x "))) hit(`?? "…"`, m[1]);
       // Any other literal that reads as a sentence or a capitalised label, outside code-only contexts.
       if (!SWIFT_NON_UI.test(code)) {
         for (const m of code.matchAll(/(?<![\w#])"((?:[^"\\]|\\.)*)"/g)) {
-          const plain = m[1].replace(/\\\([^)]*\)/g, " x ");
-          if (looksLikeText(plain) && !/^[\p{Lu}][\p{Ll}]+(?:[\p{Lu}][\p{Ll}]+)+$/u.test(plain) && !/^[\p{Lu}][\w-]*$/u.test(plain.trim()) && !findings.some((f) => f.file === rel && f.line === i + 1))
+          const plain = swiftLiteralText(m[1]);
+          if (!isSvgPath(plain) && looksLikeText(plain) && !/^[\p{Lu}][\p{Ll}]+(?:[\p{Lu}][\p{Ll}]+)+$/u.test(plain) && !/^[\p{Lu}][\w-]*$/u.test(plain.trim()) && !findings.some((f) => f.file === rel && f.line === i + 1))
             hit(`"…"`, m[1]);
         }
       }

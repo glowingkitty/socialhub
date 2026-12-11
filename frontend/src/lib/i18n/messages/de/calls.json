@@ -189,5 +189,6 @@
   "groupLeave": "Verlassen",
   "groupOneInCall": "{name} ist im Anruf",
   "groupListInCall": "{names} sind im Anruf",
-  "groupMoreInCall": "{first}, {second} und {count, number} weitere sind im Anruf"
+  "groupMoreInCall": "{first}, {second} und {count, number} weitere sind im Anruf",
+  "cameraNeededApple": "Erlaube SocialHub in den Einstellungen den Kamerazugriff für Videoanrufe."
 }

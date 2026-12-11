@@ -94,5 +94,6 @@
   "viewPeople": "View people",
   "clusterPeopleAction": "{count, plural, one {# person here. {action}} other {# people here. {action}}}",
   "clusterPostsAction": "{count, plural, one {# post here. {action}} other {# posts here. {action}}}",
-  "pinCurrentCity": "{name}, current city: {city}"
+  "pinCurrentCity": "{name}, current city: {city}",
+  "appleMapsSearch": "Nearby places and search use Apple Maps on this device. Only the place you choose goes into the post."
 }

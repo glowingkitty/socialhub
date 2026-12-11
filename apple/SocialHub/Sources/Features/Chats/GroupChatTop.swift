@@ -100,7 +100,7 @@ struct GroupChatTop: View {
                 .buttonStyle(.pressable)
                 .disabled(!busy.isEmpty || full || request.approved)
                 .opacity(full || request.approved ? 0.6 : 1)
-                .accessibilityLabel("Accept \(request.name)")
+                .accessibilityLabel(L10n.Groups.a11yAccept(name: request.name))
                 .accessibilityIdentifier("group-join-accept-\(request.id)")
             }
         }

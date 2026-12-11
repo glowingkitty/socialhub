@@ -26,7 +26,7 @@ public enum ScreenshotProfilePlatform: String, CaseIterable, Identifiable, Senda
             return handle(String(line[match]))
         }.first
         let untagged = lines.first { ($0.contains(".") || $0.contains("_")) && handle($0) != nil }
-        let interfaceText: Set<String> = ["edit profile", "share profile", "follow back", "suggested for you"]
+        let interfaceText: Set<String> = ["edit profile", "share profile", "follow back", "suggested for you"] // i18n-ignore: literal terms matched by screenshot recognition
         let name = lines.first {
             !interfaceText.contains($0.lowercased()) &&
                 $0.range(of: #"^[\p{L}][\p{L}\p{M}’'-]+(?: [\p{L}\p{M}’'-]+){1,3}$"#, options: .regularExpression) != nil

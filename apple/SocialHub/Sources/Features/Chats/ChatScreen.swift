@@ -214,7 +214,7 @@ struct ChatScreen: View {
     private var missing: some View {
         VStack(alignment: .leading, spacing: 16) {
             Breadcrumb(title: model.breadcrumbTitle, action: back)
-            Text("This conversation is no longer on this device.")
+            Text(L10n.Chats.chatNoLongerOnDevice)
                 .font(.lexend(16)).foregroundStyle(theme.muted)
             Spacer(minLength: 0)
         }
@@ -328,7 +328,7 @@ struct ChatScreen: View {
         if reaction.mine {
             Task { @MainActor in
                 do { try await model.runMessageAction(.react(message.id, reaction.emoji, false), in: conversationId) }
-                catch { model.notify(CoreErrors.message(error, fallback: "Couldn’t remove the reaction.")) }
+                catch { model.notify(CoreErrors.message(error, fallback: L10n.Chats.reactionRemoveFailed)) }
             }
         } else {
             controls = .reaction(message.id, reaction.emoji)
@@ -872,9 +872,9 @@ struct ChatMessageLog: View {
             if let reactions = message.details?.reactions, !reactions.isEmpty, selection == nil {
                 FlowLayout(spacing: 5, alignTrailing: own) {
                     ForEach(reactions) { reaction in
-                        ChatControlButton(title: "\(reaction.emoji) \(reaction.people.count)") { showReaction(message, reaction) }
+                        ChatControlButton(title: reaction.emoji + " " + L10nFormat.number(reaction.people.count)) { showReaction(message, reaction) }
                             .accessibilityLabel(reaction.mine ? L10n.Chats.a11yRemoveYourReaction(emoji: reaction.emoji, count: L10nFormat.number(reaction.people.count))
-                                                              : "\(reaction.emoji) \(reaction.people.count) reactions")
+                                                              : L10n.Chats.reactionCount(count: reaction.people.count, emoji: reaction.emoji))
                     }
                 }
                 .padding(.leading, groupSender ? 40 : 0)
@@ -910,7 +910,7 @@ struct ChatMessageLog: View {
     }
 
     private var voiceTranscriptionNote: some View {
-        Text("🔒 Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent.")
+        Text("🔒 " + L10n.Voice.deviceEncryptionNote)
             .font(.lexend(11.5))
             .foregroundStyle(theme.muted)
             .multilineTextAlignment(.center)
@@ -1120,7 +1120,7 @@ struct MessageBubble: View {
                 }
             } else if let attachment = message.attachment {
                 GridRow {
-                    Text(message.text.isEmpty ? "File: \(attachment)" : "\(message.text)\nFile: \(attachment)")
+                    Text([message.text, L10n.Chats.fileNamed(file: attachment)].filter { !$0.isEmpty }.joined(separator: "\n"))
                         .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
                 }
             } else if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {

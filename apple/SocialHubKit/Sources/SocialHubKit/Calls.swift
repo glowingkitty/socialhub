@@ -362,7 +362,7 @@ public extension CallCore {
     func callChatPostQuantum(_ id: String) -> Bool { false }
     func callGroup(_ id: String) -> String? { nil }
     func callMember(_ accountId: String) -> (personId: String, name: String) {
-        accountId == callSelfId ? ("me", "You") : ("acct:\(accountId)", "Someone")
+        accountId == callSelfId ? ("me", L10n.Calls.you) : ("acct:\(accountId)", L10n.Calls.someone)
     }
 }
 
@@ -1141,7 +1141,7 @@ extension LiveSession: CallCore {
     public func callMember(_ accountId: String) -> (personId: String, name: String) {
         if accountId == status?.accountId { return ("me", "You") }
         let id = "acct:\(accountId)"
-        return (id, person(id)?.name ?? "Someone")
+        return (id, person(id)?.name ?? L10n.Calls.someone)
     }
 }
 

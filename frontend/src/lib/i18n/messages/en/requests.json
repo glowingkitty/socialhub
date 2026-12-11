@@ -127,5 +127,6 @@
   "sensitiveBlurred": "This image may contain nudity.",
   "sensitiveShowAnyway": "Show anyway",
   "meetSwipeHint": "Swipe right if you’ve met, left to reject.",
-  "mrSwipeHint": "Swipe right to reply, left to decline."
+  "mrSwipeHint": "Swipe right to reply, left to decline.",
+  "mrMessagePreview": "First message: {message}"
 }

@@ -295,5 +295,7 @@
   "a11yAllPeople": "Alle Leute",
   "a11yAllPosts": "Alle Beiträge",
   "a11yAllEvents": "Alle Events",
-  "a11yAllSpaces": "Alle Spaces"
+  "a11yAllSpaces": "Alle Spaces",
+  "noLongerAvailable": "Dieser Beitrag ist nicht mehr verfügbar.",
+  "showsYourPosts": "Zeigt deine Beiträge"
 }

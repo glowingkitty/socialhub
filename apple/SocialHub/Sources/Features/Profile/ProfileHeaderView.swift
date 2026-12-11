@@ -218,7 +218,7 @@ struct ProfileHeaderView<Actions: View>: View {
                     Button(action: onEditName) { nameText.padding(.horizontal, 4) }
                         .buttonStyle(.pressableFlat)
                         .accessibilityLabel(name)
-                        .accessibilityHint("Edit your name")
+                        .accessibilityHint(L10n.Profile.editYourName)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("profile-name")
                 } else {
@@ -577,7 +577,7 @@ struct ProfileRelationTrigger: View {
         .anchorPreference(key: ProfileRelationAnchorKey.self, value: .bounds) { $0 }
         .accessibilityLabel(L10n.Profile.a11yConnectionState(status: relation.name))
         .audienceGlyphHook(AudienceKind(relation: relation))
-        .accessibilityHint(open ? "Closes the connection menu" : "Opens the connection menu")
+        .accessibilityHint(open ? L10n.Profile.closesConnectionMenu : L10n.Profile.opensConnectionMenu)
         .accessibilityIdentifier("profile-relation")
     }
 }
