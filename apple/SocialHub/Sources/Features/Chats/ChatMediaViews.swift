@@ -63,7 +63,7 @@ struct ChatMediaGridView: View {
                 Button {
                     Task { await model.uploadChatMedia(message.id) }
                 } label: {
-                    Text("Not sent · Retry").font(.lexend(12, .bold)).foregroundStyle(Color.hex(0xa52a2a))
+                    Text(L10n.Chats.notSentRetry).font(.lexend(12, .bold)).foregroundStyle(Color.hex(0xa52a2a))
                         .padding(.horizontal, 12.8).frame(minHeight: 30).background(Capsule().fill(.white))
                 }
                 .buttonStyle(.pressable)
@@ -74,7 +74,7 @@ struct ChatMediaGridView: View {
                     .font(.lexend(12)).foregroundStyle(.white)
                 if upload.phase == .uploading {
                     ProgressView(value: Double(upload.done), total: Double(max(upload.total, 1))).tint(.white)
-                        .accessibilityLabel("Upload progress")
+                        .accessibilityLabel(L10n.Chats.a11yUploadProgress)
                 }
             }
         }
@@ -117,7 +117,7 @@ struct ChatMediaTile: View {
     var body: some View {
         Group {
             if state == "expired" {
-                Text("Expired").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                Text(L10n.Groups.expired).font(.lexend(12.8)).foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity)
                     .background(theme.surfaceStrong)
                     .accessibilityLabel("\(label), expired")
@@ -414,7 +414,7 @@ struct ChatMediaViewer: View {
         .onKeyPress(.rightArrow) { move(1); return .handled }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-media-viewer")
-        .accessibilityAction(named: Text("Close fullscreen media")) { close() }
+        .accessibilityAction(named: Text(L10n.Chats.a11yCloseViewer)) { close() }
     }
 
     /// The item in view and its neighbours above and below, so the next one is loaded before it
@@ -529,7 +529,7 @@ struct ChatMediaViewer: View {
                     Text("×").font(.lexend(22)).foregroundStyle(.black).frame(width: 44, height: 44).background(Circle().fill(.white))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close fullscreen media")
+                .accessibilityLabel(L10n.Chats.a11yCloseViewer)
                 .accessibilityIdentifier("chat-media-close")
                 Spacer()
             }
@@ -642,7 +642,7 @@ private struct ChatMediaPage: View {
         ZStack {
             if expired {
                 // View-once and timed media only.
-                Text("Media expired").font(.lexend(14.4)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
+                Text(L10n.Chats.mediaExpired).font(.lexend(14.4)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
             } else if syncState == "unavailable" || syncState == "requested" {
                 ChatMediaUnavailable(blur: nil, requested: syncState == "requested", dark: true) {
                     model.requestMedia(chat.id, message.id, index)

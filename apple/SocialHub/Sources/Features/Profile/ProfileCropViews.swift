@@ -44,7 +44,7 @@ struct ProfileCropEditor: View {
                     tools.resetHistory()
                     drawing.toggle()
                 } label: {
-                    Label("Draw", systemImage: "pencil")
+                    Label(L10n.Profile.draw, systemImage: "pencil")
                         .font(.lexend(14, .medium)).padding(.horizontal, 12).frame(height: 44)
                         .background(theme.surfaceStrong, in: Capsule())
                 }

@@ -92,7 +92,7 @@ struct ChatDocumentViewer: View {
                     Image(systemName: "xmark").padding(12)
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close fullscreen media")
+                .accessibilityLabel(L10n.Chats.a11yCloseViewer)
             }
             Group {
                 if let rendering {
@@ -109,9 +109,9 @@ struct ChatDocumentViewer: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let pdf, pdf.pageCount > 1 {
                 HStack {
-                    Button("Previous page") { page -= 1 }.disabled(page == 0)
+                    Button(L10n.Chats.previousPage) { page -= 1 }.disabled(page == 0)
                     Text("\(page + 1) / \(pdf.pageCount)").accessibilityLabel("Page \(page + 1) of \(pdf.pageCount)")
-                    Button("Next page") { page += 1 }.disabled(page + 1 == pdf.pageCount)
+                    Button(L10n.Chats.nextPage) { page += 1 }.disabled(page + 1 == pdf.pageCount)
                 }
                 .buttonStyle(.pressable)
             }

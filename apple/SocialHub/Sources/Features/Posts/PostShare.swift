@@ -387,7 +387,7 @@ struct GatheringShareButton: View {
     @State private var open = false
 
     var body: some View {
-        ItemButton(title: "Share", identifier: "share-\(kind)") { open = true }
+        ItemButton(title: L10n.Common.share, identifier: "share-\(kind)") { open = true }
             .coverPresentation(isPresented: $open) {
                 let link = SharedPostLink.gathering(kind: kind, id: id)
                 let chats = model.recentShareChats(audience: audience, authorId: authorId, own: own)

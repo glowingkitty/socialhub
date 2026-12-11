@@ -187,8 +187,8 @@ struct DeleteChatDialog: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                ChatDialogButton(title: "Cancel", action: close)
-                ChatDialogButton(title: "Delete", kind: .danger, identifier: "dialog-confirm-delete", action: confirm)
+                ChatDialogButton(title: L10n.Common.cancel, action: close)
+                ChatDialogButton(title: L10n.Common.delete, kind: .danger, identifier: "dialog-confirm-delete", action: confirm)
             }
         }
     }
@@ -207,7 +207,7 @@ struct MuteChatDialog: View {
                     ChatDialogButton(title: choice.label, kind: .choice, identifier: "mute-\(choice.rawValue)") { choose(choice) }
                 }
             }
-            ChatDialogButton(title: "Cancel", action: close)
+            ChatDialogButton(title: L10n.Common.cancel, action: close)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
@@ -244,23 +244,23 @@ struct RemindChatDialog: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Custom date and time").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+                Text(L10n.Chats.reminderCustom).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
                 // OS date/time picker inside the custom card (an OS-owned input, like the web's
                 // datetime-local field).
                 DatePicker("Custom date and time", selection: $custom, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                     .labelsHidden()
                     .font(.lexend(14))
                     .accessibilityIdentifier("remind-custom-date")
-                ChatDialogButton(title: "Set reminder", kind: .primary, identifier: "remind-custom-set") {
+                ChatDialogButton(title: L10n.Chats.reminderSetButton, kind: .primary, identifier: "remind-custom-set") {
                     if custom <= Date() { invalid() } else { apply(custom) }
                 }
             }
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 if chat.reminder != nil {
-                    ChatDialogButton(title: "Cancel reminder") { apply(nil) }
+                    ChatDialogButton(title: L10n.Chats.reminderCancel) { apply(nil) }
                 }
-                ChatDialogButton(title: "Close", action: close)
+                ChatDialogButton(title: L10n.Common.close, action: close)
             }
         }
     }

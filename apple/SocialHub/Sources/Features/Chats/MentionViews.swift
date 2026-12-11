@@ -54,7 +54,7 @@ struct MentionPicker: View {
         .overlay(RoundedRectangle(cornerRadius: 14.4, style: .continuous).strokeBorder(theme.line))
         .shadow(color: theme.buttonShadow, radius: 4, x: 0, y: 2)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Mention a space or event")
+        .accessibilityLabel(L10n.Chats.a11yMentionPicker)
         .accessibilityIdentifier("mention-picker")
     }
 

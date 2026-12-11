@@ -26,7 +26,7 @@ extension AppModel {
                 try presentPostDownload(exported)
             } catch {
                 try? FileManager.default.removeItem(at: folder)
-                notify(CoreErrors.message(error, fallback: "Couldn’t download. Try again."))
+                notify(CoreErrors.message(error, fallback: L10n.Posts.downloadError))
             }
         }
     }

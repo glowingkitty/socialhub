@@ -59,13 +59,13 @@ private struct ChatFilesUploadRow: View {
             if upload.phase == .failed {
                 VStack(alignment: .leading, spacing: 2) {
                     Button { Task { await model.uploadChatMedia(message.id) } } label: {
-                        Text("Not sent · Retry").font(.lexend(12, .bold)).foregroundStyle(theme.accent)
+                        Text(L10n.Chats.notSentRetry).font(.lexend(12, .bold)).foregroundStyle(theme.accent)
                     }
                     .buttonStyle(.pressableFlat)
                     .accessibilityIdentifier("chat-files-retry")
                     // Why it failed, so a failure on a device can be told apart (Marco, 5 Dec 2026).
                     if let raw = upload.error {
-                        Text("\(CoreErrors.message(CoreError(raw), fallback: "The message couldn’t be sent.")) (\(CoreError(raw).code))")
+                        Text("\(CoreErrors.message(CoreError(raw), fallback: L10n.Chats.sendFailed)) (\(CoreError(raw).code))")
                             .font(.lexend(11)).foregroundStyle(theme.muted).lineLimit(2)
                             .accessibilityIdentifier("chat-files-error")
                     }
@@ -76,7 +76,7 @@ private struct ChatFilesUploadRow: View {
                     .font(.lexend(11.2)).foregroundStyle(theme.muted)
                 if upload.phase == .uploading {
                     ProgressView(value: Double(upload.done), total: Double(max(upload.total, 1))).tint(theme.accent)
-                        .accessibilityLabel("Upload progress")
+                        .accessibilityLabel(L10n.Chats.a11yUploadProgress)
                 }
             }
         }
@@ -146,7 +146,7 @@ struct VoiceMessageView: View {
         VStack(alignment: .leading, spacing: 6) {
             if expired {
                 // View-once and timed voice messages only.
-                Text("Media expired").font(.lexend(12)).foregroundStyle(theme.muted)
+                Text(L10n.Chats.mediaExpired).font(.lexend(12)).foregroundStyle(theme.muted)
             } else if let syncState {
                 ChatFileUnavailable(requested: syncState == "requested") { model.requestMedia(chat.id, message.id, index) }
             } else {
@@ -254,7 +254,7 @@ struct VoiceMessageView: View {
         }
         .frame(height: 30)
         .accessibilityElement()
-        .accessibilityLabel("Voice message position")
+        .accessibilityLabel(L10n.Chats.a11yVoicePosition)
         .accessibilityValue("\(ChatMediaLogic.clock(time)) of \(ChatMediaLogic.clock(duration))")
         .accessibilityAdjustableAction { direction in
             seek(time + (direction == .increment ? 5 : -5))
@@ -486,9 +486,9 @@ struct FileRowView: View {
                 .accessibilityIdentifier("chat-file-download-\(index)")
             }
         }
-        .alert("Open this file?", isPresented: $warning) {
-            Button("Cancel", role: .cancel) {}
-            Button("Download anyway", role: .destructive) { save() }
+        .alert(L10n.Chats.riskyTitle, isPresented: $warning) {
+            Button(L10n.Common.cancel, role: .cancel) {}
+            Button(L10n.Chats.downloadAnyway, role: .destructive) { save() }
         } message: {
             Text(ChatFilesLogic.warning(name))
         }

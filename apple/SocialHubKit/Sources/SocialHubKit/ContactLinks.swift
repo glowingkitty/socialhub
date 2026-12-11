@@ -429,40 +429,40 @@ public enum ContactLinks {
     /// names pass through unchanged.
     public static func displayText(_ text: String) -> String {
         switch text {
-        case "Bluesky profile": L10n.AddContact.linkBlueskyProfile // i18n-ignore
-        case "Instagram app link": L10n.AddContact.linkInstagramApp // i18n-ignore
-        case "Instagram link": L10n.AddContact.linkInstagram // i18n-ignore
-        case "Instagram share link": L10n.AddContact.linkInstagramShare // i18n-ignore
-        case "WhatsApp app link": L10n.AddContact.linkWhatsappApp // i18n-ignore
-        case "Group invite": L10n.AddContact.linkGroupInvite // i18n-ignore
-        case "Opaque QR code": L10n.AddContact.linkOpaqueQr // i18n-ignore
-        case "Business message link": L10n.AddContact.linkBusiness // i18n-ignore
-        case "Channel": L10n.AddContact.linkChannel // i18n-ignore
-        case "WhatsApp link": L10n.AddContact.linkWhatsapp // i18n-ignore
-        case "Group link": L10n.AddContact.linkGroup // i18n-ignore
-        case "Username link": L10n.AddContact.linkUsername // i18n-ignore
-        case "Signal link": L10n.AddContact.linkSignal // i18n-ignore
-        case "Invite link": L10n.AddContact.linkInvite // i18n-ignore
-        case "Temporary profile link": L10n.AddContact.linkTemporaryProfile // i18n-ignore
-        case "Telegram app link": L10n.AddContact.linkTelegramApp // i18n-ignore
-        case "Telegram link": L10n.AddContact.linkTelegram // i18n-ignore
-        case "This app-only link can't be opened from the browser.": L10n.AddContact.noteAppOnly // i18n-ignore
-        case "Group chat invite, not a person.": L10n.AddContact.noteGroupChatInvite // i18n-ignore
-        case "Opaque share link: it doesn't reveal the username.": L10n.AddContact.noteOpaqueShare // i18n-ignore
-        case "Links to a post, not a profile.": L10n.AddContact.notePost // i18n-ignore
-        case "Group invite, not a person.": L10n.AddContact.noteGroupInvite // i18n-ignore
-        case "Contains no phone number. It stops working if they reset their WhatsApp QR code.": L10n.AddContact.noteWhatsappQr // i18n-ignore
-        case "Opaque business link: no phone number.": L10n.AddContact.noteBusiness // i18n-ignore
-        case "Links to a channel, not a person.": L10n.AddContact.noteChannel // i18n-ignore
-        case "Group link, not a person.": L10n.AddContact.noteGroupLink // i18n-ignore
-        case "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.": L10n.AddContact.noteSignalFormat // i18n-ignore
-        case "Encrypted username link: it doesn't reveal the username or phone number. It stops working if they reset it.": L10n.AddContact.noteSignalUsername // i18n-ignore
-        case "Opaque Signal link.": L10n.AddContact.noteSignalOpaque // i18n-ignore
-        case "Group or channel invite, not a person.": L10n.AddContact.noteTelegramInvite // i18n-ignore
-        case "Temporary link: Telegram lets it expire, and it doesn't reveal the username.": L10n.AddContact.noteTelegramTemporary // i18n-ignore
-        case "Links to a message; saved as its sender's or channel's username.": L10n.AddContact.noteTelegramMessage // i18n-ignore
-        case "Very long text; saved as plain text.": L10n.AddContact.noteLongText // i18n-ignore
-        case "Signal has no public link for a typed username; search it in Signal.": L10n.AddContact.noteSignalTyped // i18n-ignore
+        case "Bluesky profile": return L10n.AddContact.linkBlueskyProfile // i18n-ignore
+        case "Instagram app link": return L10n.AddContact.linkInstagramApp // i18n-ignore
+        case "Instagram link": return L10n.AddContact.linkInstagram // i18n-ignore
+        case "Instagram share link": return L10n.AddContact.linkInstagramShare // i18n-ignore
+        case "WhatsApp app link": return L10n.AddContact.linkWhatsappApp // i18n-ignore
+        case "Group invite": return L10n.AddContact.linkGroupInvite // i18n-ignore
+        case "Opaque QR code": return L10n.AddContact.linkOpaqueQr // i18n-ignore
+        case "Business message link": return L10n.AddContact.linkBusiness // i18n-ignore
+        case "Channel": return L10n.AddContact.linkChannel // i18n-ignore
+        case "WhatsApp link": return L10n.AddContact.linkWhatsapp // i18n-ignore
+        case "Group link": return L10n.AddContact.linkGroup // i18n-ignore
+        case "Username link": return L10n.AddContact.linkUsername // i18n-ignore
+        case "Signal link": return L10n.AddContact.linkSignal // i18n-ignore
+        case "Invite link": return L10n.AddContact.linkInvite // i18n-ignore
+        case "Temporary profile link": return L10n.AddContact.linkTemporaryProfile // i18n-ignore
+        case "Telegram app link": return L10n.AddContact.linkTelegramApp // i18n-ignore
+        case "Telegram link": return L10n.AddContact.linkTelegram // i18n-ignore
+        case "This app-only link can't be opened from the browser.": return L10n.AddContact.noteAppOnly // i18n-ignore
+        case "Group chat invite, not a person.": return L10n.AddContact.noteGroupChatInvite // i18n-ignore
+        case "Opaque share link: it doesn't reveal the username.": return L10n.AddContact.noteOpaqueShare // i18n-ignore
+        case "Links to a post, not a profile.": return L10n.AddContact.notePost // i18n-ignore
+        case "Group invite, not a person.": return L10n.AddContact.noteGroupInvite // i18n-ignore
+        case "Contains no phone number. It stops working if they reset their WhatsApp QR code.": return L10n.AddContact.noteWhatsappQr // i18n-ignore
+        case "Opaque business link: no phone number.": return L10n.AddContact.noteBusiness // i18n-ignore
+        case "Links to a channel, not a person.": return L10n.AddContact.noteChannel // i18n-ignore
+        case "Group link, not a person.": return L10n.AddContact.noteGroupLink // i18n-ignore
+        case "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.": return L10n.AddContact.noteSignalFormat // i18n-ignore
+        case "Encrypted username link: it doesn't reveal the username or phone number. It stops working if they reset it.": return L10n.AddContact.noteSignalUsername // i18n-ignore
+        case "Opaque Signal link.": return L10n.AddContact.noteSignalOpaque // i18n-ignore
+        case "Group or channel invite, not a person.": return L10n.AddContact.noteTelegramInvite // i18n-ignore
+        case "Temporary link: Telegram lets it expire, and it doesn't reveal the username.": return L10n.AddContact.noteTelegramTemporary // i18n-ignore
+        case "Links to a message; saved as its sender's or channel's username.": return L10n.AddContact.noteTelegramMessage // i18n-ignore
+        case "Very long text; saved as plain text.": return L10n.AddContact.noteLongText // i18n-ignore
+        case "Signal has no public link for a typed username; search it in Signal.": return L10n.AddContact.noteSignalTyped // i18n-ignore
         default:
             let prefix = "Unsupported ", suffix = ": link; saved as text, not as a link." // i18n-ignore
             if text.hasPrefix(prefix), text.hasSuffix(suffix), text.count > prefix.count + suffix.count {

@@ -228,14 +228,14 @@ struct ChatCameraView: View {
                         Text("● \(String(format: "%d:%02d", elapsed / 60, elapsed % 60))")
                             .font(.lexend(14, .semibold)).monospacedDigit().foregroundStyle(.white)
                             .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(.black.opacity(0.55)))
-                            .accessibilityLabel("Recording time").accessibilityIdentifier("chat-camera-timer")
+                            .accessibilityLabel(L10n.Chats.a11yRecordingTime).accessibilityIdentifier("chat-camera-timer")
                     }
                     Spacer()
                     Color.clear.frame(width: 44, height: 44)
                 }
                 Spacer()
                 if camera.silent && camera.recording {
-                    Text("Microphone is off: this video has no sound.").font(.lexend(13)).foregroundStyle(.white)
+                    Text(L10n.Chats.camNoSound).font(.lexend(13)).foregroundStyle(.white)
                         .padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.55)))
                 }
                 HStack(spacing: 8) {

@@ -28,7 +28,7 @@ struct GroupChatTop: View {
             Button { inviting = true } label: { entry }
                 .buttonStyle(.pressable)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Invite people")
+                .accessibilityLabel(L10n.Groups.invitePeople)
                 .accessibilityValue(GroupChats.inviteSubtitle(members))
                 .accessibilityIdentifier("group-chat-invite")
             let requests = model.joinRequests(conversation.id)
@@ -37,7 +37,7 @@ struct GroupChatTop: View {
                     ForEach(requests) { request in card(request) }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Asking to join")
+                .accessibilityLabel(L10n.Groups.a11yAskingToJoin)
                 .accessibilityIdentifier("group-join-requests")
             }
             if !error.isEmpty {
@@ -63,7 +63,7 @@ struct GroupChatTop: View {
                 .frame(width: 38, height: 38)
                 .background(Circle().fill(theme.accent))
             VStack(alignment: .leading, spacing: 2) {
-                Text("Invite people").font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
+                Text(L10n.Groups.invitePeople).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
                 Text(GroupChats.inviteSubtitle(members)).font(.lexend(12.8)).foregroundStyle(full ? theme.accent : theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -88,7 +88,7 @@ struct GroupChatTop: View {
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 Button { run(request.id) { try await model.declineJoin(conversation.id, request: request.id) } then: { model.notify("Request declined") } } label: {
-                    GroupButtonLabel(title: "Decline")
+                    GroupButtonLabel(title: L10n.Chats.reqDecline)
                 }
                 .buttonStyle(.pressable)
                 .disabled(!busy.isEmpty)
@@ -138,14 +138,14 @@ struct GroupInviteSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text("Invite people").font(.lexend(19.2, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+                Text(L10n.Groups.invitePeople).font(.lexend(19.2, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button(action: close) {
                     Text("×").font(.lexend(24)).foregroundStyle(theme.ink)
                         .frame(width: 36, height: 36).background(Circle().fill(theme.surfaceSoft))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close invite people")
+                .accessibilityLabel(L10n.Groups.a11yCloseInvite)
                 .accessibilityIdentifier("group-invite-close")
             }
             .padding(.bottom, 16)

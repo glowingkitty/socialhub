@@ -43,7 +43,7 @@ struct ProfileMediaSheet: View {
                     .id(background.header)
                     .overlay(alignment: .top) { ProfilePictureControls(top: true) { tabs } }
                     .overlay(alignment: .bottom) {
-                        ProfilePictureControls { ProfileButton(title: "Edit background", kind: .outline) { showBackgroundControls = true } }
+                        ProfilePictureControls { ProfileButton(title: L10n.Profile.editBackground, kind: .outline) { showBackgroundControls = true } }
                     }
             } else {
                 tabs
@@ -52,7 +52,7 @@ struct ProfileMediaSheet: View {
                 }
                 .id(audience)
                 if background != nil {
-                    ProfileButton(title: "View full background", kind: .outline) { showBackgroundControls = false }
+                    ProfileButton(title: L10n.Profile.viewFullBackground, kind: .outline) { showBackgroundControls = false }
                 }
             }
         }
@@ -65,11 +65,11 @@ struct ProfileMediaSheet: View {
 
     private var tabs: some View {
         HStack(spacing: 16) {
-            ProfileButton(title: "Private", kind: audience == .private ? .primary : .outline, identifier: "profile-media-private") {
+            ProfileButton(title: L10n.Profile.audiencePrivateShort, kind: audience == .private ? .primary : .outline, identifier: "profile-media-private") {
                 audience = .private
             }
             .accessibilityAddTraits(audience == .private ? .isSelected : [])
-            ProfileButton(title: "Public", kind: audience == .public ? .primary : .outline, identifier: "profile-media-public") {
+            ProfileButton(title: L10n.Profile.audiencePublicShort, kind: audience == .public ? .primary : .outline, identifier: "profile-media-public") {
                 audience = .public
             }
             .accessibilityAddTraits(audience == .public ? .isSelected : [])

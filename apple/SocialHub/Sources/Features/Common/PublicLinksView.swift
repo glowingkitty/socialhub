@@ -20,7 +20,7 @@ struct PublicLinksView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 8)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Ways to reach them")
+        .accessibilityLabel(L10n.AddContact.waysToReachThem)
         .accessibilityIdentifier("public-links")
     }
 
@@ -42,7 +42,7 @@ struct PublicLinksView: View {
                 if let href = link.safeHref, let url = URL(string: href) {
                     Button { openURL(url) } label: { icon(link) }
                         .buttonStyle(.pressableFlat)
-                        .accessibilityLabel("Open \(link.name)")
+                        .accessibilityLabel(L10n.AddContact.a11yOpenLink(name: link.name))
                 } else {
                     icon(link)
                         .accessibilityElement(children: .ignore)

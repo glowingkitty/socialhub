@@ -90,7 +90,7 @@ struct ChatInfoView: View {
             Button(action: back) {
                 HStack(spacing: 6.4) {
                     IconView(.back, width: 13.5, height: 24)
-                    Text("Chat").font(.lexend(12.8))
+                    Text(L10n.Chats.backChat).font(.lexend(12.8))
                 }
                 .foregroundStyle(theme.accent)
                 .padding(.vertical, 7.2)
@@ -248,7 +248,7 @@ struct ChatInfoView: View {
         .scrollBounceBehavior(.basedOnSize)
         .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Shared in this chat")
+        .accessibilityLabel(L10n.Chats.a11ySharedInChat)
         .accessibilityIdentifier("chat-info-tabs")
     }
 
@@ -269,13 +269,13 @@ struct ChatInfoView: View {
             switch shown {
             case .media: mediaGrid(items.media)
             case .files:
-                list(items.files, label: "Files") { entry in
+                list(items.files, label: L10n.Chats.infoTabFiles) { entry in
                     if let item = entry.item {
                         FileRowView(chat: chat, message: entry.message, index: entry.index, item: item)
                     }
                 }
             case .voice:
-                list(items.voice, label: "Voice messages") { entry in
+                list(items.voice, label: L10n.Chats.infoTabVoice) { entry in
                     if let item = entry.item {
                         VoiceMessageView(chat: chat, message: entry.message, index: entry.index, item: item)
                     }
@@ -300,7 +300,7 @@ struct ChatInfoView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Photos and videos")
+        .accessibilityLabel(L10n.Chats.a11yPhotosAndVideos)
         .accessibilityIdentifier("chat-info-grid")
     }
 
@@ -368,7 +368,7 @@ struct ChatInfoView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Links")
+        .accessibilityLabel(L10n.Chats.infoTabLinks)
         .accessibilityIdentifier("chat-info-links")
     }
 
@@ -424,7 +424,7 @@ struct ChatBlockedNote: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("chat-blocked-text")
             Button(action: unblock) {
-                Text("Unblock")
+                Text(L10n.Chats.unblock)
                     .font(.lexend(13.6, .medium))
                     .foregroundStyle(theme.ink)
                     .padding(.vertical, 6).padding(.horizontal, 14)
@@ -471,11 +471,11 @@ struct ChatReadReceiptsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Read receipts").font(.lexend(14.4, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+            Text(L10n.Chats.readReceipts).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             switch chat.receipts?.setting {
             case .group(let on, let canChange):
                 if canChange {
-                    SettingsCheckbox(title: "For everyone in this group", on: on, disabled: busy, identifier: "chat-read-receipts-group") { next in
+                    SettingsCheckbox(title: L10n.Chats.receiptsForEveryone, on: on, disabled: busy, identifier: "chat-read-receipts-group") { next in
                         change(scope: "group", on: next)
                     }
                 } else {

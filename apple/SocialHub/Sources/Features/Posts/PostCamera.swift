@@ -1,6 +1,7 @@
 // Web counterpart: CameraPreview in frontend/src/lib/components/PostComposer.tsx.
 @preconcurrency import AVFoundation
 import SwiftUI
+import SocialHubKit
 
 @MainActor
 private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate {
@@ -149,11 +150,11 @@ struct PostCamera: View {
             }
             HStack(spacing: 6) {
                 if camera.error.isEmpty {
-                    Button("Capture photo") { camera.capture(onPhoto) }
+                    Button(L10n.Composer.capturePhoto) { camera.capture(onPhoto) }
                         .buttonStyle(.pressable)
                         .disabled(!camera.ready)
                 }
-                Button("Close camera", action: onClose).buttonStyle(.pressable)
+                Button(L10n.Composer.closeCamera, action: onClose).buttonStyle(.pressable)
             }
         }
         .task { await camera.start() }

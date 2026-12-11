@@ -46,7 +46,7 @@ struct ImageCropUpload: ViewModifier {
         content
             .overlay {
                 if picked != nil {
-                    ProgressView("Preparing photo…")
+                    ProgressView(L10n.Profile.preparingPhotoShort)
                         .padding(16)
                         .background(theme.surface, in: RoundedRectangle(cornerRadius: 16))
                 }
@@ -81,21 +81,21 @@ struct ImageCropUpload: ViewModifier {
                     Color.black.opacity(0.6).ignoresSafeArea()
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Crop photo")
+                            Text(L10n.Profile.cropPhoto)
                                 .font(.lexend(20, .bold))
                                 .accessibilityAddTraits(.isHeader)
                             if let preview {
                                 ProfileCropEditor(path: preview, shape: shape, point: $point,
                                                   label: cropLabel, zoomLabel: "\(cropLabel) zoom", disabled: saving, annotation: $strokes)
                             } else if error.isEmpty {
-                                ProgressView("Preparing photo…")
+                                ProgressView(L10n.Profile.preparingPhotoShort)
                             }
                             if !error.isEmpty { Text(error).font(.lexend(14)).foregroundStyle(theme.accent) }
                             HStack {
                                 Spacer()
-                                ProfileButton(title: "Cancel", kind: .outline) { showingCrop = false }
+                                ProfileButton(title: L10n.Common.cancel, kind: .outline) { showingCrop = false }
                                     .disabled(saving)
-                                ProfileButton(title: "Use this photo", kind: .primary, identifier: "contact-crop-save") {
+                                ProfileButton(title: L10n.Profile.useThisPhoto, kind: .primary, identifier: "contact-crop-save") {
                                     Task { await saveCrop() }
                                 }
                                 .disabled(source == nil || saving)
@@ -146,7 +146,7 @@ struct ImageCropUpload: ViewModifier {
             try await save(photo)
             showingCrop = false
         } catch {
-            self.error = CoreErrors.message(error, fallback: "Couldn’t save the picture. Try again.")
+            self.error = CoreErrors.message(error, fallback: L10n.Profile.savePictureFailed)
         }
     }
 }

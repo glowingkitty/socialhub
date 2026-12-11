@@ -40,7 +40,7 @@ struct PostDetailScreen: View {
             .collapsesViewOptions(onCollapse: chrome.collapse)
             .scrollIndicators(.hidden)
             .overlay(alignment: .topLeading) {
-                Breadcrumb(title: "Posts") {
+                Breadcrumb(title: L10n.Common.posts) {
                     animate(reduced, Motion.page(reduced:)) { model.pop() }
                 }
                 .padding(.leading, 15)

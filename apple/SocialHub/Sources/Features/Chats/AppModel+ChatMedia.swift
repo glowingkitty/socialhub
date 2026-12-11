@@ -308,7 +308,7 @@ extension AppModel {
             let raw = (error as? CoreError)?.raw ?? String(describing: error)
             chatSendLog.error("chat media send failed: \(raw, privacy: .public)")
             patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .failed, error: raw) }
-            notify(CoreErrors.message(error, fallback: "The message couldn’t be sent. Try again."))
+            notify(CoreErrors.message(error, fallback: L10n.Chats.sendError))
         }
     }
 

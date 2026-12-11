@@ -46,7 +46,7 @@ struct ChatMessageQuote: View {
                         Text((replyDraft ? "Reply to " : "") + name).font(.lexend(12, .bold)).lineLimit(1)
                         Text(original.text.isEmpty ? "Media" : String(original.text.split(separator: "\n").first ?? ""))
                             .font(.lexend(12)).lineLimit(1)
-                    } else { Text("Original message unavailable").font(.lexend(12)) }
+                    } else { Text(L10n.Chats.quoteUnavailable).font(.lexend(12)) }
                 }
             }
             .foregroundStyle(theme.ink)
@@ -183,7 +183,7 @@ struct ChatMessageControlSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             contents
             if let error { Text(error).font(.lexend(13)).foregroundStyle(theme.ink) }
-            if !isActions { ChatControlButton(title: "Close", action: close).disabled(busy) }
+            if !isActions { ChatControlButton(title: L10n.Common.close, action: close).disabled(busy) }
         }
         .padding(isActions ? 6 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -194,7 +194,7 @@ struct ChatMessageControlSheet: View {
         Task { @MainActor in
             defer { busy = false }
             do { try await job(); close() }
-            catch { self.error = CoreErrors.message(error, fallback: "Couldn’t update the messages.") }
+            catch { self.error = CoreErrors.message(error, fallback: L10n.Chats.messagesUpdateError) }
         }
     }
 
@@ -204,14 +204,14 @@ struct ChatMessageControlSheet: View {
             if let message = message(id) { actions(message) }
         case let .edit(id):
             title("Edit message")
-            TextField("Edit message", text: $edited, axis: .vertical)
+            TextField(L10n.Chats.editMessage, text: $edited, axis: .vertical)
                 .font(.lexend(16)).padding(8).background(theme.surfaceSoft).accessibilityIdentifier("chat-message-edit")
-            ChatControlButton(title: "Save edit", emphasized: true) {
+            ChatControlButton(title: L10n.Chats.saveEdit, emphasized: true) {
                 perform { try await submit(.edit(id, edited.trimmingCharacters(in: .whitespacesAndNewlines))) }
             }.disabled(edited.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
         case let .forward(ids):
             title("Forward messages")
-            TextField("Search chats", text: $query).font(.lexend(16)).padding(8).background(theme.surfaceSoft)
+            TextField(L10n.Chats.searchChats, text: $query).font(.lexend(16)).padding(8).background(theme.surfaceSoft)
             ForEach(model.state.conversations.filter { chat in
                 chat.group?.pending != true && chat.request == nil && (query.isEmpty || chat.title.localizedCaseInsensitiveContains(query))
             }) { target in
@@ -223,7 +223,7 @@ struct ChatMessageControlSheet: View {
                 }
                 .buttonStyle(.pressable)
             }
-            ChatControlButton(title: "Forward", emphasized: true) {
+            ChatControlButton(title: L10n.Chats.forward, emphasized: true) {
                 perform { try await forward(messages(ids), destinations) }
             }.disabled(destinations.isEmpty || busy || !messages(ids).allSatisfy(\.mayForward))
         case let .delete(ids):
@@ -231,14 +231,14 @@ struct ChatMessageControlSheet: View {
             let unsent = !ids.isEmpty && messages(ids).allSatisfy(\.isUnsent)
             ChatControlButton(title: unsent ? "Delete unsent message" : "Delete for me") { perform { try await submit(.hide(ids)) } }.disabled(busy)
             if !ids.isEmpty && messages(ids).allSatisfy(\.mayDelete) {
-                ChatControlButton(title: "Delete for everyone") {
+                ChatControlButton(title: L10n.Chats.deleteForEveryone) {
                     perform { for id in ids { try await submit(.delete(id)) } }
                 }.disabled(busy)
             }
         case .clear:
             title("Clear chat")
-            Text("Clear this chat for everyone? Messages will be deleted on all devices of everyone in this chat.").font(.lexend(14))
-            ChatControlButton(title: "Clear for everyone") {
+            Text(L10n.Chats.clearConfirm).font(.lexend(14))
+            ChatControlButton(title: L10n.Chats.clearForEveryone) {
                 perform { try await submit(.clear(chat.messages.compactMap { $0.details?.sequence }.max() ?? 0)) }
             }.disabled(busy)
         case let .reaction(id, emoji):
@@ -249,7 +249,7 @@ struct ChatMessageControlSheet: View {
                         .font(.lexend(14))
                 }
                 if reaction.mine {
-                    ChatControlButton(title: "Remove my reaction") { perform { try await submit(.react(id, emoji, false)) } }
+                    ChatControlButton(title: L10n.Chats.removeMyReaction) { perform { try await submit(.react(id, emoji, false)) } }
                 }
             }
         }
@@ -270,7 +270,7 @@ struct ChatMessageControlSheet: View {
                     .accessibilityLabel(name)
                     .accessibilityAddTraits(active ? .isSelected : [])
                 }
-                ChatControlButton(title: "+") { browseEmoji.toggle() }.accessibilityLabel("Choose another emoji")
+                ChatControlButton(title: "+") { browseEmoji.toggle() }.accessibilityLabel(L10n.Chats.a11yMoreEmoji)
             }
             .padding(5)
             .frame(maxWidth: 320)
@@ -278,7 +278,7 @@ struct ChatMessageControlSheet: View {
             .frame(maxWidth: .infinity)
             if browseEmoji {
                 VStack {
-                    TextField("Search emoji", text: $query).font(.lexend(16)).padding(8).background(theme.surfaceSoft)
+                    TextField(L10n.Chats.searchEmoji, text: $query).font(.lexend(16)).padding(8).background(theme.surfaceSoft)
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 36))]) {
                             ForEach(Array(EmojiLookup.search(query, in: model.fixtures.emojiCategories).prefix(100)), id: \.char) { item in

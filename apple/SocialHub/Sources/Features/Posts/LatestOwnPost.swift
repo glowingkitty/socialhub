@@ -53,7 +53,7 @@ struct LatestOwnRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Open your profile")
+            .accessibilityLabel(L10n.Posts.a11yOpenYourProfile)
             .accessibilityHint("Shows your posts")
             .accessibilityIdentifier("latest-own-author")
             Button {
@@ -85,7 +85,7 @@ struct LatestOwnRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Open your latest post" + (post.text.isEmpty ? "" : ": " + post.text))
+            .accessibilityLabel(L10n.Posts.a11yOpenLatest + (post.text.isEmpty ? "" : ": " + post.text))
             .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
             .accessibilityIdentifier("latest-own-row")
         }

@@ -780,7 +780,7 @@ struct ProfileConfirmDialog: View {
             Text(message).font(.lexend(14.4)).foregroundStyle(theme.muted)
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ProfileButton(title: "Cancel", kind: .outline, identifier: "confirm-cancel", action: onCancel)
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "confirm-cancel", action: onCancel)
                 ProfileButton(title: confirm, kind: danger ? .danger : .primary, identifier: "confirm-ok", action: onConfirm)
             }
         }

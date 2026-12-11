@@ -147,13 +147,13 @@ struct ChatsScreen: View {
                     .accessibilityIdentifier("chats-filtered-label")
                 Text(" · ").accessibilityHidden(true)
                 Button(action: clearFilter) {
-                    Text("Clear").font(.lexend(13, .bold)).foregroundStyle(theme.accent)
+                    Text(L10n.Chats.clearFilter).font(.lexend(13, .bold)).foregroundStyle(theme.accent)
                         .padding(.horizontal, 6)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressableFlat)
-                .accessibilityLabel("Clear")
+                .accessibilityLabel(L10n.Chats.clearFilter)
                 .accessibilityIdentifier("chats-filter-clear")
                 Spacer(minLength: 0)
             }
@@ -237,7 +237,7 @@ struct ChatsScreen: View {
                 .buttonStyle(.pressable)
                 .accessibilityLabel("‹ Chats")
                 .accessibilityIdentifier("archived-back")
-                Text("Archived chats").font(.lexend(17.6, .bold)).foregroundStyle(theme.ink)
+                Text(L10n.Chats.archivedChats).font(.lexend(17.6, .bold)).foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
             }
@@ -249,7 +249,7 @@ struct ChatsScreen: View {
             } label: {
                 HStack(spacing: 12) {
                     StrokeGlyph(path: ChatActionStyle.archive, size: 20)
-                    Text("Archived chats").font(.lexend(16, .bold))
+                    Text(L10n.Chats.archivedChats).font(.lexend(16, .bold))
                     Spacer(minLength: 0)
                     Text("\(archivedCount)").font(.lexend(16, .semibold)).foregroundStyle(theme.muted)
                 }
@@ -518,7 +518,7 @@ struct ChatListItem: View {
             if ChatList.previewLoading(conversation) {
                 SkeletonBar(width: 0.8, height: 12.8, shimmer: false)
                     .padding(.top, 3.2)
-                    .accessibilityLabel("Loading the last message")
+                    .accessibilityLabel(L10n.Chats.a11yLoadingLast)
                     .accessibilityIdentifier("chat-preview-loading")
             } else {
                 Text(previewText)
@@ -594,7 +594,7 @@ struct ChatsFilterOptions: View {
                 }
             }
         }
-        .accessibilityLabel("Show chats with")
+        .accessibilityLabel(L10n.Chats.a11yShowChatsWith)
     }
 
     /// "N conversations" and the toggles on one row; the toggles wrap below when narrow (web
@@ -698,7 +698,7 @@ struct NewChatChooser: View {
     private var dialog: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text("Say hello to someone").font(.lexend(19.2, .bold)).foregroundStyle(theme.ink)
+                Text(L10n.Chats.chooserTitle).font(.lexend(19.2, .bold)).foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button(action: close) {
@@ -707,7 +707,7 @@ struct NewChatChooser: View {
                         .background(Circle().fill(theme.surfaceSoft))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close people chooser")
+                .accessibilityLabel(L10n.Chats.a11yCloseChooser)
                 .accessibilityIdentifier("close-chooser")
             }
             .padding(.bottom, 24)
@@ -722,8 +722,8 @@ struct NewChatChooser: View {
                             .frame(width: 44.8, height: 44.8)
                             .background(Circle().fill(theme.page))
                         VStack(alignment: .leading, spacing: 3.2) {
-                            Text("New group").font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)
-                            Text("Chat with several people you’ve met").font(.lexend(11.2)).foregroundStyle(theme.muted)
+                            Text(L10n.Groups.newGroup).font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)
+                            Text(L10n.Groups.newGroupHint).font(.lexend(11.2)).foregroundStyle(theme.muted)
                         }
                         Spacer(minLength: 0)
                     }
@@ -731,18 +731,18 @@ struct NewChatChooser: View {
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.accentSoft))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("New group")
+                .accessibilityLabel(L10n.Groups.newGroup)
                 .accessibilityIdentifier("chooser-new-group")
                 .padding(.bottom, 16)
             } else if newGroup != nil {
-                Text("Create an account to start group chats. You can still join groups you’re added to.")
+                Text(L10n.Groups.newGroupLocked)
                     .font(.lexend(12)).foregroundStyle(theme.muted)
                     .padding(.bottom, 16)
                     .accessibilityIdentifier("chooser-new-group-locked")
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("Search your people").font(.lexend(12)).foregroundStyle(theme.ink)
-                TextField("", text: $query, prompt: Text("Name or username").foregroundStyle(theme.muted))
+                Text(L10n.Chats.searchPeople).font(.lexend(12)).foregroundStyle(theme.ink)
+                TextField("", text: $query, prompt: Text(L10n.Chats.searchPlaceholder).foregroundStyle(theme.muted))
                     .font(.lexend(16))
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
@@ -751,13 +751,13 @@ struct NewChatChooser: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                    .accessibilityLabel("Search your people")
+                    .accessibilityLabel(L10n.Chats.searchPeople)
                     .accessibilityIdentifier("chooser-search")
             }
             ScrollView {
                 LazyVStack(spacing: 8) {
                     if people.isEmpty {
-                        Text("No people match that search.").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                        Text(L10n.Chats.noPeopleMatch).font(.lexend(12.8)).foregroundStyle(theme.muted)
                             .frame(maxWidth: .infinity).padding(.vertical, 16)
                     }
                     ForEach(people) { person in option(person) }
@@ -826,7 +826,7 @@ struct ChatListSkeleton: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Loading your chats…")
+        .accessibilityLabel(L10n.Chats.loadingChats)
         .accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("chats-loading")
     }

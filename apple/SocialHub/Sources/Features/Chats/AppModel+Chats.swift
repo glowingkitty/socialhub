@@ -236,7 +236,7 @@ extension AppModel {
             try await live.setReadReceipts(scope: scope, chatId: chatId, on: on)
             mirrorLive()
         } catch {
-            notify(CoreErrors.message(error, fallback: "Couldn’t change read receipts. Try again."))
+            notify(CoreErrors.message(error, fallback: L10n.Chats.readReceiptsError))
         }
     }
 
@@ -271,7 +271,7 @@ extension AppModel {
             let archiving = chat.archived != true
             state.setChatArchived(id, archiving)
             if archiving {
-                notify("Chat archived", action: ToastAction(title: "Undo") { [weak self] in
+                notify("Chat archived", action: ToastAction(title: L10n.Chats.undo) { [weak self] in
                     self?.state.setChatArchived(id, false)
                 })
             } else {

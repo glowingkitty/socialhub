@@ -54,7 +54,7 @@ struct GroupInviteLinkView: View {
     var body: some View {
         Group {
             if loading {
-                Text("Preparing the invite link…").font(.lexend(14.4)).foregroundStyle(theme.muted)
+                Text(L10n.Groups.linkPreparing).font(.lexend(14.4)).foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity).padding(.vertical, 24)
                     .accessibilityIdentifier("group-link-loading")
             } else if let link {
@@ -90,7 +90,7 @@ struct GroupInviteLinkView: View {
                         .accessibilityLabel("QR code to join \(groupName)")
                         .accessibilityIdentifier("group-link-qr")
                 } else {
-                    Text("Preparing QR code…").font(.lexend(12)).foregroundStyle(theme.muted)
+                    Text(L10n.Groups.qrPreparing).font(.lexend(12)).foregroundStyle(theme.muted)
                 }
             }
             .padding(10)

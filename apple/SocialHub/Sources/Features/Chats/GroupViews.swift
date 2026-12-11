@@ -127,7 +127,7 @@ struct GroupMemberPicker: View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(searchTitle).font(.lexend(12)).foregroundStyle(theme.ink)
-                TextField("", text: $search, prompt: Text("Name or username").foregroundStyle(theme.muted))
+                TextField("", text: $search, prompt: Text(L10n.Chats.searchPlaceholder).foregroundStyle(theme.muted))
                     .font(.lexend(16))
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
@@ -243,8 +243,8 @@ struct NewGroupView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Group name").font(.lexend(14.4)).foregroundStyle(theme.ink)
-                TextField("", text: $name, prompt: Text("Supper club").foregroundStyle(theme.muted))
+                Text(L10n.Groups.nameLabel).font(.lexend(14.4)).foregroundStyle(theme.ink)
+                TextField("", text: $name, prompt: Text(L10n.Groups.namePlaceholder).foregroundStyle(theme.muted))
                     .font(.lexend(16))
                     .foregroundStyle(theme.ink)
                     .padding(12)
@@ -257,7 +257,7 @@ struct NewGroupView: View {
                     }
                     .onSubmit(next)
                     .submitLabel(.next)
-                    .accessibilityLabel("Group name")
+                    .accessibilityLabel(L10n.Groups.nameLabel)
                     .accessibilityIdentifier("new-group-name")
                 if nameMissing && trimmed.isEmpty {
                     Text(GroupChats.nameMissing).font(.lexend(13.6, .semibold)).foregroundStyle(theme.accent)
@@ -279,17 +279,17 @@ struct NewGroupView: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(busy)
-                .accessibilityLabel("Choose a group photo")
+                .accessibilityLabel(L10n.Groups.choosePhoto)
                 .accessibilityIdentifier("new-group-photo")
                 if photo != nil {
-                    Button("Remove") { photo = nil }.font(.lexend(13)).foregroundStyle(theme.muted).buttonStyle(.pressableFlat)
+                    Button(L10n.Common.remove) { photo = nil }.font(.lexend(13)).foregroundStyle(theme.muted).buttonStyle(.pressableFlat)
                 }
             }
             Text(GroupChats.detailsNote).font(.lexend(12)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
             errorLine
             HStack {
                 Spacer()
-                Button(action: next) { GroupButtonLabel(title: "Next", primary: true) }
+                Button(action: next) { GroupButtonLabel(title: L10n.Common.next, primary: true) }
                     .buttonStyle(.pressable)
                     .opacity(trimmed.isEmpty ? 0.6 : 1)
                     .accessibilityIdentifier("new-group-next")
@@ -306,7 +306,7 @@ struct NewGroupView: View {
             errorLine
             HStack(spacing: 8) {
                 Spacer()
-                Button { create([]) } label: { GroupButtonLabel(title: "Skip") }
+                Button { create([]) } label: { GroupButtonLabel(title: L10n.Groups.skip) }
                     .buttonStyle(.pressable)
                     .disabled(busy)
                     .accessibilityIdentifier("new-group-skip")
@@ -447,12 +447,12 @@ struct GroupInfoView: View {
                             .font(.lexend(16)).padding(12)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
                             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                            .accessibilityLabel("Group name")
+                            .accessibilityLabel(L10n.Groups.nameLabel)
                             .accessibilityIdentifier("group-rename-field")
                         HStack(spacing: 8) {
-                            Button { renaming = false } label: { GroupButtonLabel(title: "Cancel") }.buttonStyle(.pressable)
+                            Button { renaming = false } label: { GroupButtonLabel(title: L10n.Common.cancel) }.buttonStyle(.pressable)
                             Button {
-                                run("rename", fallback: "The group couldn’t be renamed.") { try await model.renameGroup(chat.id, name: name) } then: { renaming = false }
+                                run("rename", fallback: L10n.Groups.renameError) { try await model.renameGroup(chat.id, name: name) } then: { renaming = false }
                             } label: { GroupButtonLabel(title: busy == "rename" ? "Checking…" : "Save", primary: true) }
                                 .buttonStyle(.pressable)
                                 .disabled(!busy.isEmpty || name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -467,17 +467,17 @@ struct GroupInfoView: View {
                     }
                     if admin && !renaming {
                         HStack(spacing: 8) {
-                            Button { name = chat.title; renaming = true } label: { GroupButtonLabel(title: "Rename") }
+                            Button { name = chat.title; renaming = true } label: { GroupButtonLabel(title: L10n.Groups.rename) }
                                 .buttonStyle(.pressable).accessibilityIdentifier("group-rename")
                             Button { choosingPhoto = true } label: {
                                 GroupButtonLabel(title: chat.group?.photo == nil ? "Add photo" : "Change photo", upload: true)
                             }
                             .buttonStyle(.pressable).disabled(!busy.isEmpty)
-                            .accessibilityLabel("Choose a group photo").accessibilityIdentifier("group-photo")
+                            .accessibilityLabel(L10n.Groups.choosePhoto).accessibilityIdentifier("group-photo")
                             if chat.group?.photo != nil {
                                 Button {
-                                    run("photo", fallback: "The photo couldn’t be removed.") { try await model.setGroupPhoto(chat.id, photo: nil) }
-                                } label: { GroupButtonLabel(title: "Remove photo") }
+                                    run("photo", fallback: L10n.Groups.photoRemoveError) { try await model.setGroupPhoto(chat.id, photo: nil) }
+                                } label: { GroupButtonLabel(title: L10n.Groups.removePhoto) }
                                     .buttonStyle(.pressable).accessibilityIdentifier("group-photo-remove")
                             }
                         }
@@ -500,7 +500,7 @@ struct GroupInfoView: View {
                         .accessibilityIdentifier("group-members-heading")
                     Spacer()
                     if admin {
-                        Button { picked = []; view = "add" } label: { GroupButtonLabel(title: "Add people") }
+                        Button { picked = []; view = "add" } label: { GroupButtonLabel(title: L10n.Groups.addPeople) }
                             .buttonStyle(.pressable)
                             .disabled(members.count >= GroupChats.memberMax)
                             .accessibilityIdentifier("group-add")
@@ -573,15 +573,15 @@ struct GroupInfoView: View {
             if manageable && menu == id {
                 HStack(spacing: 6) {
                     if creator {
-                        Text("The creator stays an admin.").font(.lexend(12)).foregroundStyle(theme.muted)
+                        Text(L10n.Groups.creatorStaysAdmin).font(.lexend(12)).foregroundStyle(theme.muted)
                     } else {
                         Button {
-                            run("role", fallback: "That didn’t work. Try again.") { try await model.setGroupAdmin(chat.id, personId: id, admin: !isAdmin) } then: { menu = "" }
+                            run("role", fallback: L10n.Chats.tryAgainError) { try await model.setGroupAdmin(chat.id, personId: id, admin: !isAdmin) } then: { menu = "" }
                         } label: { GroupButtonLabel(title: isAdmin ? "Remove as admin" : "Make admin") }
                             .buttonStyle(.pressable).accessibilityIdentifier("group-member-role-\(id)")
                         Button {
-                            run("remove", fallback: "They couldn’t be removed. Try again.") { try await model.removeFromGroup(chat.id, personId: id) } then: { menu = "" }
-                        } label: { GroupButtonLabel(title: "Remove from group", danger: true) }
+                            run("remove", fallback: L10n.Groups.removeError) { try await model.removeFromGroup(chat.id, personId: id) } then: { menu = "" }
+                        } label: { GroupButtonLabel(title: L10n.Groups.removeFromGroup, danger: true) }
                             .buttonStyle(.pressable).accessibilityIdentifier("group-member-remove-\(id)")
                     }
                 }
@@ -594,13 +594,13 @@ struct GroupInfoView: View {
         let members = 1 + chat.personIds.count
         GroupMemberPicker(people: model.groupCandidates(exclude: chat.personIds), selected: $picked, search: $search,
                           max: GroupChats.memberMax - members)
-        Text("New members see messages from when they join, not earlier ones.").font(.lexend(12)).foregroundStyle(theme.muted)
+        Text(L10n.Groups.newMembersNote).font(.lexend(12)).foregroundStyle(theme.muted)
             .padding(.top, 6)
         if !error.isEmpty { Text(error).font(.lexend(13.6)).foregroundStyle(Color.hex(0xa52a2a)) }
         HStack {
             Spacer()
             Button {
-                run("add", fallback: "They couldn’t be added. Try again.") { try await model.addToGroup(chat.id, personIds: picked) } then: { view = "info" }
+                run("add", fallback: L10n.Groups.addError) { try await model.addToGroup(chat.id, personIds: picked) } then: { view = "info" }
             } label: { GroupButtonLabel(title: busy == "add" ? "Adding…" : picked.count > 1 ? "Add \(picked.count) people" : "Add", primary: true) }
                 .buttonStyle(.pressable)
                 .disabled(picked.isEmpty || !busy.isEmpty)
@@ -615,9 +615,9 @@ struct GroupInfoView: View {
         if !error.isEmpty { Text(error).font(.lexend(13.6)).foregroundStyle(Color.hex(0xa52a2a)).padding(.top, 8) }
         HStack(spacing: 8) {
             Spacer()
-            Button { view = "info" } label: { GroupButtonLabel(title: "Cancel") }.buttonStyle(.pressable)
+            Button { view = "info" } label: { GroupButtonLabel(title: L10n.Common.cancel) }.buttonStyle(.pressable)
             Button {
-                run("leave", fallback: "You couldn’t leave the group. Try again.") { try await model.leaveGroup(chat.id) } then: { close() }
+                run("leave", fallback: L10n.Groups.leaveError) { try await model.leaveGroup(chat.id) } then: { close() }
             } label: { GroupButtonLabel(title: busy == "leave" ? "Leaving…" : "Leave group", danger: true) }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("group-leave-confirm")

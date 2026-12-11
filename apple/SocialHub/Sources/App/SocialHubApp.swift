@@ -54,6 +54,7 @@ struct SocialHubApp: App {
             return arguments[index + 1]
         }
         let testing = arguments.contains("-SHUITest")
+        if testing, !arguments.contains("-SHKeepLanguage") { L10n.setPreference(nil) }
         // UI tests: the one-time share-link warning shows again unless a test says it was seen.
         if testing {
             if arguments.contains("-SHShareLinkWarned") { ShareLinkWarning().remember() } else { ShareLinkWarning().reset() }

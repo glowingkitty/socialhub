@@ -111,10 +111,10 @@ struct ChatMediaComposer: View {
                     controls
                     strip
                     HStack {
-                        TextField("Add a caption", text: $caption, axis: .vertical)
+                        TextField(L10n.Chats.captionPlaceholder, text: $caption, axis: .vertical)
                             .font(.lexend(16)).padding(8).background(Color.white.opacity(0.1))
                             .clipShape(RoundedRectangle(cornerRadius: 9))
-                            .accessibilityLabel("Caption")
+                            .accessibilityLabel(L10n.Chats.a11yCaption)
                             .accessibilityIdentifier("chat-media-caption")
                         button(busy ? "Preparing…" : "Send") {
                             Task { @MainActor in await submit() }
@@ -154,12 +154,12 @@ struct ChatMediaComposer: View {
                     if let ready = item.ready, item.source.isVideo {
                         VideoPlayer(player: AVPlayer(url: model.chatMediaDrafts.url(ready.prepared, .full)))
                             .id(item.id)
-                            .accessibilityLabel("Video preview")
+                            .accessibilityLabel(L10n.Chats.a11yVideoPreview)
                     } else if let size = item.dimensions, let preview = item.preview {
                         let image = Image(decorative: preview, scale: 1)
                         let scale = min(proxy.size.width / size.width, proxy.size.height / size.height)
                         let width = max(1, size.width * scale), height = max(1, size.height * scale)
-                        image.resizable().accessibilityLabel("Photo preview")
+                        image.resizable().accessibilityLabel(L10n.Chats.photoPreview)
                             .frame(width: width, height: height)
                     } else if let error = item.error {
                         Text(error).font(.lexend(14))
