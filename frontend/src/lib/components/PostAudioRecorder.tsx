@@ -77,7 +77,7 @@ export default function PostAudioRecorder({ onClose, onRecorded }: Props) {
     }
   }
 
-  return <Modal aria-label={t("composer.recordAudio")} className="report-dialog" onClose={onClose}>
+  return <Modal aria-label={t("composer.recordAudio")} className="report-dialog" data-component="ReportDialog" onClose={onClose}>
     <h2>{t("composer.recordAudio")}</h2>
     {phase === "recording" && <p>{mediaDuration(seconds)} / {mediaDuration(MAX_POST_AUDIO_SECONDS)}</p>}
     {phase === "transcribing" && <p role="status">{t("composer.audioTranscribing")}</p>}

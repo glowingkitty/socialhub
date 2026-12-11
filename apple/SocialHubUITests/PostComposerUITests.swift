@@ -58,6 +58,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         record.tap()
         let start = element(app, "post-audio-record")
         waitFor(start)
+        snapshot(app, "\(device)-light-post-audio-recorder")
         start.tap()
         waitFor(element(app, "post-audio-elapsed"))
         start.tap()

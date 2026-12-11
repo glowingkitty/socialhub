@@ -208,7 +208,7 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Post audio clips. `PostAudioTests` checks the canonical PCM bytes, the restored draft and
   the core media descriptor. `PostComposerUITests.testAudioClipDraft` and
   `testRecordPostAudioAndPlayFromTheFeed` name the `post-composer-audioClip` and
-  `post-audio-playback` screenshots for the web reference. The Foundation kit and test
+  `post-audio-recorder` and `post-audio-playback` screenshots for the web reference. The Foundation kit and test
   targets compile. App and simulator verification await the TestFlight and simulator runs.
 
 - Notification stack coverage in `GuestSocialUITests.testBannersDismissSwipeAutoDismissAndOpen`
@@ -3662,7 +3662,9 @@ display available transcripts and currently have no voice transcription engine.
   transcript, Include audio default, clip playback and the Loud mode button in Posts filters.
   The microphone prompt uses the OS-owned presentation. Browser headphone autoplay requires
   a confirmed sink; the native app uses the system audio route. The Apple screenshot and
-  playback comparison is pending a simulator run. Raw audio for Everyone is pending a public
+  playback comparison is pending a simulator run. On browsers that reject per-element volume,
+  the video stays silent during the clip. Verify an attenuated video track there in follow-up.
+  Raw audio for Everyone is pending a public
   audio moderation decision on both platforms.
 
 

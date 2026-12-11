@@ -667,6 +667,8 @@ export const STATES = [
     ], measure: ["dialog .signal-import h1", "dialog .signal-sources", "dialog .contact-import-privacy"] },
   { id: "post-composer-audioClip", path: "/dev/preview/PostComposer", explicit: true,
     query: { chrome: "0", variant: "audioClip" }, measure: [".composer-audio", ".composer-tools"] },
+  { id: "post-audio-recorder", path: "/dev/preview/PostAudioRecorder", explicit: true,
+    query: { chrome: "0" }, measure: ["dialog.report-dialog", ".report-actions"] },
   { id: "post-audio-playback", path: "/dev/preview/PostAudioPlayer", explicit: true,
     query: { chrome: "0" }, click: 'role=button[name="Play audio clip"]', measure: [".post-audio", ".cf-transcript"] },
   { id: "posts-composer-more", path: "/dev/preview/PostComposer", query: { chrome: "0" }, explicit: true,

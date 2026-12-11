@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 export default async (page, { caption, checkpoint, armAudio }) => {
   const speech = readFileSync(process.env.SOCIALHUB_PROOF_SPEECH).toString("base64");
-  await page.addInitScript((speech) => {
+  await page.evaluate((speech) => {
     const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       if (!constraints?.audio) return original(constraints);
@@ -19,7 +19,6 @@ export default async (page, { caption, checkpoint, armAudio }) => {
       return destination.stream;
     };
   }, speech);
-  await page.reload();
   const composer = page.locator("[data-post-composer]");
   const withVideo = process.argv.includes("post-audio-video");
   if (withVideo) {
@@ -42,6 +41,7 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   await composer.getByRole("checkbox", { name: "Include audio", checked: true }).waitFor();
   caption("The browser transcribes the recording on this device. Include audio starts on.");
   await checkpoint("audio-draft");
+  await page.waitForTimeout(800);
   await composer.getByRole("button", { name: "Post", exact: true }).click();
   const row = page.locator('[data-latest-own="list"]');
   await row.getByRole("button", { name: "Play audio clip" }).waitFor();
