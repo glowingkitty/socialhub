@@ -34,6 +34,10 @@ const long: VoiceTranscript = {
 
 export default { chat, message: message("v-short", [voice(4, short)]), onOpen };
 export const variants = {
+  summary: {
+    chat, message: message("v-summary", [voice(12, long)]), onOpen,
+    voiceSummaries: { 0: ["Friday’s workshop moves to the big room.", "Bring the lamp and soldering station.", "Setup starts at five."] },
+  },
   long: { chat, message: message("v-long", [voice(12, long)]), onOpen },
   untranscribed: { chat, message: message("v-none", [voice(6)]), onOpen },
   /**

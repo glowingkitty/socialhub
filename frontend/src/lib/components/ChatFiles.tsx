@@ -35,13 +35,17 @@ interface Props {
   onOpen: (index: number) => void;
   /** The sender's failed upload: try again. */
   onRetry?: () => void;
+  /** Bullets already available to this view, indexed by attachment. */
+  voiceSummaries?: Readonly<Record<number, readonly string[]>>;
 }
 
 type TranscriptWord = import("#lib/whistle/engine").TranscriptWord;
 
 const SPEEDS = [1, 1.5, 2];
 
-export function Voice({ chat, message, index, item }: { chat: Conversation; message: Message; index: number; item: ChatMedia }) {
+export function Voice({ chat, message, index, item, summary }: {
+  chat: Conversation; message: Message; index: number; item: ChatMedia; summary?: readonly string[];
+}) {
   const audio = useRef<HTMLAudioElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -173,6 +177,19 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
           onPause={({ currentTarget }) => { setPlaying(false); if (!currentTarget.ended) pausedNow(slot); }}
           onEnded={() => { setPlaying(false); setTime(0); ended(chat, slot); }}
           onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)} data-component="ChatFiles" />
+      ) : null}
+      {transcript && summary?.length ? (
+        <div className="cf-summary" data-component="ChatFiles">
+          <div className="cf-summary-label" role="heading" aria-level={3} data-component="ChatFiles">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" data-component="ChatFiles">
+              <path fill="currentColor" d="M6 3.5 7.5 8l4.5 1.5-4.5 1.5L6 15.5 4.5 11 0 9.5 4.5 8 6 3.5Zm7-3 1 3 2 1-2 1-1 3-1-3-2-1 2-1 1-3Z" />
+            </svg>
+            {t("voice.summaryTitle")}
+          </div>
+          <ul lang={transcript.lang} data-component="ChatFiles">
+            {summary.map((bullet) => <li key={bullet} data-component="ChatFiles">{bullet}</li>)}
+          </ul>
+        </div>
       ) : null}
       {transcript ? <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings} time={playing ? time : undefined} />
         : !mine ? <TranscribeHere chat={chat} message={message} index={index} /> : null}
@@ -334,7 +351,7 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
   );
 }
 
-export default function ChatFiles({ chat, message, onOpen, onRetry }: Props) {
+export default function ChatFiles({ chat, message, onOpen, onRetry, voiceSummaries }: Props) {
   useStore();
   useLanguage();
   const entries = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => item.kind === "audio" || item.kind === "file");
@@ -344,7 +361,7 @@ export default function ChatFiles({ chat, message, onOpen, onRetry }: Props) {
   return (
     <div className="cf" data-component="ChatFiles">
       {entries.map(({ item, index }) => item.kind === "audio"
-        ? <Voice key={index} chat={chat} message={message} index={index} item={item} />
+        ? <Voice key={index} chat={chat} message={message} index={index} item={item} summary={voiceSummaries?.[index]} />
         : <FileRow key={index} chat={chat} message={message} index={index} item={item} onOpen={() => onOpen(index)} />)}
       {upload && onlyFiles ? (
         <div className="cf-upload" role="status" data-phase={upload.phase} data-component="ChatFiles">
