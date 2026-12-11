@@ -22,7 +22,7 @@ test('the audience and share-link icons open their own panels, never the profile
   await page.goto('/#posts');
   let pin = await openLatestOwnPost(page);
   await pin.locator('[data-post-action="audience"]').click();
-  const audience = page.getByRole('dialog', { name: 'Who can see this post' });
+  const audience = page.getByRole('dialog', { name: 'Post details' });
   await expect(audience).toBeVisible();
   await expect(page).not.toHaveURL(/panel=profile/);
   await page.keyboard.press('Escape');

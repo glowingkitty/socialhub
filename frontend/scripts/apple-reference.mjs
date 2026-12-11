@@ -654,6 +654,8 @@ export const STATES = [
       { click: 'role=button[name="Create demo profile"s]' },
       { click: 'role=button[name="Skip for now"s]', waitFor: 'dialog .signal-sources' },
     ], measure: ["dialog .signal-import h1", "dialog .signal-sources", "dialog .contact-import-privacy"] },
+  { id: "people-add-options", hash: "people", fresh: true,
+    click: ".add-fab", measure: [".focus-menu-list", ".add-fab > svg"] },
   { id: "contact-import-people", hash: "people", fresh: true,
     click: [".add-fab", 'role=menuitem[name="Import contacts"s]'], measure: [".signal-import h1", ".signal-sources", ".contact-import-privacy"] },
   { id: "profile-screenshot-import", hash: "people", fresh: true,

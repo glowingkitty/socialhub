@@ -15,7 +15,7 @@ test('bare composer has keyboard-operable icon controls and expands smoothly', a
   await text.focus();
   await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(collapsed!.height);
   await expect(text).toHaveCSS('transition-duration', '0s');
-  for (const button of [post, audience, location, form.getByRole('button', { name: 'Add photos or a video' })]) {
+  for (const button of [post, audience, location, form.getByRole('button', { name: 'More', exact: true })]) {
     const bounds = await button.boundingBox();
     expect(bounds!.width).toBeGreaterThanOrEqual(44);
     expect(bounds!.height).toBeGreaterThanOrEqual(44);

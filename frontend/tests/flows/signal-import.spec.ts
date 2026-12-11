@@ -176,3 +176,20 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
   await expect(page.getByRole("button", { name: "View Fern Manual's profile" }).first()).toBeVisible();
   await expect(cards).toHaveCount(0);
 });
+
+test("imports a UTF-8 vCard from the People plus menu", async ({ page }) => {
+  await page.goto("/#people");
+  await page.getByRole("button", { name: "Add contact", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
+  await page.getByRole("button", { name: /Device contacts/ }).click();
+  await page.locator('input[accept*=".vcf"]').setInputFiles({
+    name: "testing.vcf",
+    mimeType: "text/vcard",
+    buffer: Buffer.from("BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Éline Example\r\nTEL;VALUE=uri:tel:+12025550129\r\nEND:VCARD\r\n"),
+  });
+  await page.getByRole("checkbox", { name: /Éline Example/ }).check();
+  await page.getByRole("button", { name: "Import selected (1)" }).click();
+  await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts);
+  expect(saved).toEqual(expect.arrayContaining([expect.objectContaining({ name: "Éline Example", phone: "+12025550129" })]));
+});

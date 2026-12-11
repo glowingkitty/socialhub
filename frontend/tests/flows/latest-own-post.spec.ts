@@ -51,7 +51,7 @@ test('list: no stray comment link, a compact row that opens the post and returns
   await expect(sheet.locator('[data-post-action="comments"]')).toHaveAttribute('aria-expanded', 'true');
   // Escape in a dialog opened from the sheet closes only that dialog.
   await sheet.locator('[data-post-action="audience"]').click();
-  const audience = page.getByRole('dialog', { name: 'Who can see this post' });
+  const audience = page.getByRole('dialog', { name: 'Post details' });
   await expect(audience).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(audience).toHaveCount(0);
@@ -106,4 +106,12 @@ test('guests and people without posts see no "Your latest post"', async ({ page 
   await page.goto('/dev/preview/PostsOverview?chrome=0');
   await expect(page.locator('.post-grid-tile').first()).toBeVisible();
   await expect(page.locator('[data-latest-own]')).toHaveCount(0);
+});
+
+test('the latest own post advances to the first post in the ordered feed', async ({ page }) => {
+  await page.goto('/#posts');
+  const first = await page.locator('#main-content .section-list .post-entry').first().getAttribute('data-post-id');
+  await page.locator('.latest-own-open').click();
+  await page.getByRole('dialog', { name: 'Your latest post' }).getByRole('button', { name: 'Next media' }).click();
+  await expect(page.locator('dialog.media-viewer .viewer-item')).toHaveAttribute('data-post-id', first);
 });

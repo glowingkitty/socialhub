@@ -1,3 +1,4 @@
+import AddGlyph from "./AddGlyph";
 import { matchesPost } from "#lib/search-text";
 import SharedVisitPost from "./SharedVisitPost";
 import { sharedVisitFor } from "#lib/shared-visit";
@@ -94,7 +95,7 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
             if (target) clearOwnPostTarget();
           }} /></div>
           <button type="button" className="add-fab sc-appshell profile-post-compose-fab"
-            aria-label={t("posts.a11yCreatePost")} onClick={() => { view.map = false; focusPostComposer(composer.current); }}>+</button>
+            aria-label={t("posts.a11yCreatePost")} onClick={() => { view.map = false; focusPostComposer(composer.current); }}><AddGlyph /></button>
         </>
       ) : null}
       {posts.length > 0 && <>

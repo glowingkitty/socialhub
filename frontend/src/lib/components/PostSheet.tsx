@@ -25,10 +25,11 @@ if (typeof document !== "undefined") {
   }, true);
 }
 
-export default function PostSheet({ label, closeLabel = t("posts.closePost"), onClose, children }: {
+export default function PostSheet({ label, closeLabel = t("posts.closePost"), onClose, onNext, children }: {
   label: string;
   closeLabel?: string;
   onClose: () => void;
+  onNext?: () => void;
   children: ReactNode;
 }) {
   const head = useRef<HTMLDivElement>(null);
@@ -37,6 +38,8 @@ export default function PostSheet({ label, closeLabel = t("posts.closePost"), on
   // mid-swipe would otherwise drop the gesture).
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const nextRef = useRef(onNext);
+  nextRef.current = onNext;
   const close = useRef<HTMLButtonElement>(null);
 
   // Focus: into the sheet on open, back to the pin (or whatever opened it) on close.
@@ -68,6 +71,28 @@ export default function PostSheet({ label, closeLabel = t("posts.closePost"), on
     if (!sheet) return;
     let start: { y: number; t: number; id: number } | null = null;
     let offset = 0;
+    let touch: { x: number; y: number; scroll: number } | undefined;
+    function startTouch(event: TouchEvent) {
+      const first = event.touches[0];
+      if (!nextRef.current || event.touches.length !== 1 || !first ||
+          (event.target as Element).closest("button, a, input, textarea, select, video, [role=slider]")) {
+        touch = undefined;
+        return;
+      }
+      touch = { x: first.clientX, y: first.clientY, scroll: sheet!.scrollTop };
+    }
+    function endTouch(event: TouchEvent) {
+      const start = touch;
+      touch = undefined;
+      const end = event.changedTouches[0];
+      if (!start || !end || event.touches.length || Math.abs(sheet!.scrollTop - start.scroll) > 4) return;
+      const up = start.y - end.clientY;
+      if (up >= CLOSE_DISTANCE && up > 2 * Math.abs(start.x - end.clientX)) nextRef.current?.();
+    }
+    const cancelTouch = () => { touch = undefined; };
+    sheet.addEventListener("touchstart", startTouch, { passive: true });
+    sheet.addEventListener("touchend", endTouch, { passive: true });
+    sheet.addEventListener("touchcancel", cancelTouch, { passive: true });
     const down = (event: PointerEvent) => {
       if (event.pointerType === "mouse" || sheet.scrollTop > 0) return;
       if ((event.target as Element).closest("button, a, input, textarea, select, video, [role=slider]")) return;
@@ -93,6 +118,9 @@ export default function PostSheet({ label, closeLabel = t("posts.closePost"), on
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     return () => {
+      sheet.removeEventListener("touchstart", startTouch);
+      sheet.removeEventListener("touchend", endTouch);
+      sheet.removeEventListener("touchcancel", cancelTouch);
       sheet.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -112,6 +140,9 @@ export default function PostSheet({ label, closeLabel = t("posts.closePost"), on
     >
       <div ref={head} className="post-sheet-head" data-component="PostSheet">
         <span className="post-sheet-grip" aria-hidden="true" />
+        {onNext && <button type="button" className="post-sheet-next" aria-label={t("posts.a11yNextMedia")} onClick={onNext}>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+        </button>}
         <button ref={close} type="button" className="post-sheet-close" aria-label={closeLabel} onClick={onClose} data-component="PostSheet">×</button>
       </div>
       <div className="post-sheet-body stack" data-component="PostSheet">{children}</div>

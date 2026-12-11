@@ -1,3 +1,4 @@
+import AddGlyph from "./AddGlyph";
 import ActionsMenu from "./ActionsMenu";
 import { watchScrollActivity } from "#lib/scroll-activity";
 import { communityPlaceId } from "#lib/community-places";
@@ -1270,9 +1271,7 @@ export default function AppShell({
           aria-expanded={section === "people" ? !!peopleAdd : undefined}
           className={["sc-appshell", "add-fab", fabVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
         >
-          <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-            <path d="M15 5v20M5 15h20" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-          </svg>
+          <AddGlyph />
         </button>
         {peopleAdd && <ActionsMenu label={t("a11y.addContact")} anchor={peopleAdd} opener={peopleAdd.opener}
           onClose={() => setPeopleAdd(undefined)}

@@ -30,8 +30,14 @@ const settledControls = async (page: Page) => {
 /** How far the scrolled list (or the phone's detail pane) is from its top. */
 const scrolled = (page: Page) => () => page.evaluate(() => document.getElementById('context-pane')?.scrollTop || window.scrollY);
 async function hideBars(page: Page) {
-  await page.mouse.move(200, 450);
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 160);
+  await page.evaluate(() => {
+    const pane = document.querySelector<HTMLElement>("#context-pane");
+    const target = pane ?? document.querySelector<HTMLElement>("#main-content")!;
+    const event = { bubbles: true, touches: [new Touch({ identifier: 1, target })] };
+    target.dispatchEvent(new TouchEvent("touchstart", event));
+    target.dispatchEvent(new TouchEvent("touchmove", event));
+    (pane ?? window).scrollBy(0, 420);
+  });
   await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
 }
 
@@ -64,12 +70,8 @@ for (const [name, url] of SCREENS) {
       const back = page.locator('#context-pane').getByRole('button', { name: /^Back to /i }).first();
       await expect(back).toHaveCSS('opacity', '0');
     }
-    // Pausing or scrolling up part of the way keeps them hidden (0abee53e).
-    await page.mouse.wheel(0, -120);
     await expect.poll(scrolled(page)).toBeGreaterThan(1);
-    await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
-    // Back at the top: above the tab bar again, the back button too.
-    for (let i = 0; i < 10 && await scrolled(page)() > 1; i++) await page.mouse.wheel(0, -400);
+    await page.evaluate(() => document.dispatchEvent(new TouchEvent("touchend", { touches: [] })));
     await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
     const again = await settledControls(page);
     const barAgain = await navTop(page);

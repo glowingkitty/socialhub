@@ -18,6 +18,7 @@ import type { MapPin } from "#lib/people-map";
 import PostCard, { feedImageSrc } from "./PostCard";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
 import PostMediaViewer from "./PostMediaViewer";
+import PostSheet from "./PostSheet";
 import { LatestOwnGrid, LatestOwnRow } from "./LatestOwnPost";
 import SectionOverview from "./SectionOverview";
 import SectionList from "./SectionList";
@@ -105,6 +106,7 @@ export default function PostsOverview({
   const [initialAttachment, setInitialAttachment] = useState(0);
   const [highlight, setHighlight] = useState(false);
   const [showPinned, setShowPinned] = useState(false);
+  const [openText, setOpenText] = useState<string>();
   const pageSize = Math.max(1, paging?.pageSize ?? 10);
   const [limit, setLimit] = useState(pageSize);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -358,7 +360,7 @@ export default function PostsOverview({
           </div>
         ) : undefined}
         onAuthor={onAuthor}
-        onOpen={() => setMediaId(pinned.id)} /> : null}
+        onOpen={() => hasPostMedia(pinned) ? setMediaId(pinned.id) : setOpenText(pinned.id)} /> : null}
       {grid ? <LatestOwnGrid posts={ownMedia} dummy={dummy} onOpen={(item) => setMediaId(item.id)} /> : null}
       {notice}
       {aiHidden > 0 ? (
@@ -393,6 +395,14 @@ export default function PostsOverview({
         </SectionList>
       </div>
       {!endsAtBreak ? moreButton : null}
+      {pinned && openText === pinned.id && (
+        <PostSheet label={t("posts.yourLatestPost")} onClose={() => setOpenText(undefined)}
+          onNext={ordered[0] ? () => { setOpenText(undefined); setMediaId(ordered[0].id); } : undefined}>
+          <div data-own-post-open={pinned.id}>
+            <PostCard post={pinned} query={query} onAuthor={(id) => { setOpenText(undefined); onAuthor(id); }} startsWithComments />
+          </div>
+        </PostSheet>
+      )}
       {post ? (
         <PostMediaViewer
           post={post}

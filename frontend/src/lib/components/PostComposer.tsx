@@ -916,7 +916,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         if (gps) photoPositions.current.set(prepared.id, gps);
         photoPositions.current.delete(mediaId);
         uploads?.discard(mediaId);
-        state.media = state.media.map((item) => item.id === mediaId ? prepared : item);
+        state.media = state.media.map((item) => item.id === mediaId ? { ...prepared, fromCamera: item.fromCamera } : item);
         if (sendable(prepared.id)) uploads?.add(prepared);
       } catch (error) {
         if (mounted.current) state.error = error instanceof Error ? error.message : t("composer.editError");

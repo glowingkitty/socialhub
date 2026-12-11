@@ -170,7 +170,7 @@ export default function PostMediaViewer(props: Props) {
     const shape = target.mediaLayout === "portrait" ? "portrait" : "landscape";
     const key = "post/" + target.id;
     return attachment?.thumbnail ?? attachment?.source ??
-      (target.image ? pictureSrc(key, target.image, shape) : videoPlaceholder(key, shape));
+      (target.image ? pictureSrc(key, target.image, shape) : target.video ? videoPlaceholder(key, shape) : undefined);
   }
 
   return (

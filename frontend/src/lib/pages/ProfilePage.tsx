@@ -1,3 +1,4 @@
+import AddGlyph from "#lib/components/AddGlyph";
 import AvatarViewer, { ViewerAiLabel } from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
 import { language, t, tRich, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
@@ -812,7 +813,7 @@ export default function ProfilePage({
                         <>
                           <EventsPage profile={{ personId: person.id, items: personEvents,
                             empty: ownEditable ? t("profile.eventsEmptyOwn") : t("profile.eventsEmpty") }} />
-                          {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateEvent")} onClick={() => setComposingEvent(true)}>+</button> : null}
+                          {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateEvent")} onClick={() => setComposingEvent(true)}><AddGlyph /></button> : null}
                           {composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
                             onSaved={(id) => openPanel({ kind: "event", id }, { preserveParent: true })} /> : null}
                         </>
@@ -838,7 +839,7 @@ export default function ProfilePage({
                               </Fragment>
                             ))}
                             {own && !guestSample && !publicProfile ? (
-                              <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateProject")} onClick={() => setComposingProject(true)}>+</button>
+                              <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateProject")} onClick={() => setComposingProject(true)}><AddGlyph /></button>
                             ) : null}
                             {composingProject ? (
                               <ProjectComposer onClose={() => setComposingProject(false)} onSaved={() => setProjectsRevision((n) => n + 1)} />

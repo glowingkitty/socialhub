@@ -48,6 +48,29 @@ export default async function (page, { caption, checkpoint }) {
     caption("A second tap closes the fullscreen code.");
     return;
   }
+  if (view.includes("/dev/preview/PostCard")) {
+    await expect(page.getByText("Also posted on")).toHaveCount(0);
+    await page.getByRole("button", { name: "Post details" }).click();
+    const details = page.getByRole("dialog", { name: "Post details" });
+    for (const service of ["Instagram", "Mastodon", "Bluesky"]) {
+      await expect(details.getByRole("link", { name: service, exact: true })).toHaveAttribute("target", "_blank");
+    }
+    caption("The globe with a plus opens the audience and links to the external posts.");
+    await checkpoint("post-external-details");
+    return;
+  }
+  if (view.endsWith("#posts")) {
+    const row = page.locator(".latest-own-open").first();
+    await expect(row).toBeVisible();
+    await row.click();
+    const viewer = page.locator("dialog.media-viewer");
+    const own = page.getByRole("dialog", { name: "Your latest post" });
+    await own.getByRole("button", { name: /next/i }).click();
+    await expect(viewer.locator(".viewer-item")).toBeVisible();
+    caption("The latest own post advances into the nearby feed.");
+    await checkpoint("next-feed-post");
+    return;
+  }
   const add = page.getByRole("button", { name: "Add contact", exact: true });
   await add.click();
   const importItem = page.getByRole("menuitem", { name: "Import contacts", exact: true });

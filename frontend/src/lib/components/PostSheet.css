@@ -39,7 +39,7 @@ dialog.post-sheet[data-component="PostSheet"]::backdrop {
   border-radius: 3px;
   background: var(--line);
 }
-.post-sheet-close[data-component="PostSheet"] {
+.post-sheet-next, .post-sheet-close[data-component="PostSheet"] {
   position: absolute;
   top: 8px;
   inset-inline-end: 10px;
@@ -53,6 +53,7 @@ dialog.post-sheet[data-component="PostSheet"]::backdrop {
   display: grid;
   place-items: center;
 }
+.post-sheet-next { inset-inline-end: 54px; }
 .post-sheet-body[data-component="PostSheet"] {
   display: grid;
   gap: 14px;
