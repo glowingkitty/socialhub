@@ -20,7 +20,7 @@ import { ensureMediaDemo } from "#lib/demo-media-sync";
 /** Start the product app. Imported statically by main.tsx so the first frame renders before the
  * page's load event (a dynamic import rendered it only afterwards: a blank page meanwhile). */
 export async function startProduct() {
-  startDiagnostics(new URL(API_URL, location.origin).origin, version);
+  startDiagnostics(new URL(API_URL, location.origin).origin, version, import.meta.env.VITE_SOCIALHUB_BUILD ?? "");
   // Playwright-only flag (playwright.config.ts): finish CSS motion at once under reduced motion.
   if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMotion = "off";
 

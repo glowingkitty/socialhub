@@ -79,6 +79,7 @@ enum LiveCore {
         let session = LiveSession(client: client, profileStore: profileStore, postFiles: postFiles)
         // How this device is named in Settings → Security (docs/specs/account-security.md).
         session.devicePlatform = currentPlatform
+        session.onDiagnosticEvent = { Diagnostics.record($0, $1) }
         return session
         #else
         return nil

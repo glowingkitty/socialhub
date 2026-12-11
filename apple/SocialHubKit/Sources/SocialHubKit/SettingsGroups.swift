@@ -7,12 +7,14 @@
 import Foundation
 
 public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
+    case reportProblem = "report-problem"
     case account, privacy, security, notifications, connected, appearance, storage, backups, data, legal, removal, about, delete
 
     public var id: String { rawValue }
 
     public var label: String {
         switch self {
+        case .reportProblem: L10n.Settings.reportProblem
         case .account: L10n.Settings.groupAccount
         case .privacy: L10n.Settings.groupPrivacy
         case .security: L10n.Settings.groupSecurity
@@ -46,7 +48,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         // A clock with an arrow running back round it, like the web (SettingsMenu.tsx).
         case .backups: "M4 12a8 8 0 1 0 2.4-5.7M4 4.5v3.8h3.8M12 8v4.5l3 2"
         case .legal: "M7 3.5h7l4 4V20.5H7zM14 3.5v4h4M9.5 12h6M9.5 15.5h6"
-        case .removal: "M6 20.5V4M6 4.5h11.5l-2.5 4 2.5 4H6"
+        case .reportProblem, .removal: "M6 20.5V4M6 4.5h11.5l-2.5 4 2.5 4H6"
         case .about: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 11v5.5M12 7.8h.01"
         case .delete: "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 10.5v6M13.5 10.5v6"
         }

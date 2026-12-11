@@ -37,6 +37,7 @@ build() { # $1 target, $2 tag, rest: build args
 [[ ",$parts," == *",server,"* ]] && build server socialhub-staging-server:latest
 [[ ",$parts," == *",web,"* ]] && build web socialhub-staging-web:latest \
   --build-arg "SOCIALHUB_ORIGIN=${SOCIALHUB_ORIGIN:?}" \
+  --build-arg "SOCIALHUB_BUILD_REV=$rev" \
   --build-arg "SOCIALHUB_PUBLIC_API_URL=${SOCIALHUB_PUBLIC_API_URL:-}" \
   --build-arg "SOCIALHUB_APPLE_APP_IDS=${SOCIALHUB_APPLE_APP_IDS:-}"
 [[ ${#images[@]} -gt 0 ]] || { echo "nothing to build: parts=$parts" >&2; exit 2; }

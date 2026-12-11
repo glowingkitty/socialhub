@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 import { openSettings, type SettingsGroup } from '../settings';
 import { MEDIA_OFF } from '../media';
 
-const GROUPS = ['Account and profile', 'Privacy and security', 'Security', 'Notifications and reminders', 'Connected accounts', 'Appearance',
+const GROUPS = ['Report a problem', 'Account and profile', 'Privacy and security', 'Security', 'Notifications and reminders', 'Connected accounts', 'Appearance',
   'Storage & data', 'Backups', 'Data: export and import', 'Legal', 'Request removal of content', 'About', 'Delete account'];
 
 /** Every item of the former flat menu, by the group it lives in now (fixtures build). */

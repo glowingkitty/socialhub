@@ -255,6 +255,7 @@ struct RootView: View {
                     DesignCatalogView(dark: dark) { showsDesign = false }
                 }
             }
+            .modifier(DiagnosticTriggers())
             // App lock (Features/Security/AppLock.swift): over everything, off by default.
             .overlay {
                 if model.appLock.locked {

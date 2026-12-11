@@ -509,6 +509,7 @@ public final class LiveSession {
     /// Signed in to an existing account on this device (`HistoryLogic.newDeviceOps`): the chat
     /// list offers "Bring your chat history" (docs/specs/chat-history.md "New device").
     @ObservationIgnored public var onHistorySetupDue: (@MainActor () -> Void)?
+    @ObservationIgnored public var onDiagnosticEvent: (@MainActor (DiagnosticEvent, [UInt64]) -> Void)?
 
     @discardableResult
     func call(_ op: String, _ args: JSONValue = [:], bytes: Data? = nil) async throws -> JSONValue {
@@ -517,6 +518,17 @@ public final class LiveSession {
             if HistoryLogic.newDeviceOps.contains(op), result["signed_in"].bool == true { onHistorySetupDue?() }
             return result
         } catch {
+            if !Task.isCancelled {
+                let stage: UInt64
+                switch op {
+                case "contacts_sync": stage = 1
+                case "chat_sync", "chats", "chat_history", "relay_pull": stage = 2
+                case "profile", "profile_shared_sync": stage = 3
+                default: stage = 0
+                }
+                if stage != 0 { onDiagnosticEvent?(.sync, [stage]) }
+                else { onDiagnosticEvent?(.console, [2]) }
+            }
             if op != "delete_account", CoreError.wipesDevice(error) {
                 forgetIdentity()
                 if CoreError.deviceSignedOut(error), let onDeviceSignedOut {

@@ -80657,6 +80657,23 @@
         }
       }
     },
+    "settings.diagnosticsChooseScreenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose screenshot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot auswählen"
+          }
+        }
+      }
+    },
     "settings.diagnosticsDelete": {
       "extractionState": "manual",
       "localizations": {
@@ -80776,6 +80793,23 @@
         }
       }
     },
+    "settings.diagnosticsIncludeCrashes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include crash details"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absturzinformationen anhängen"
+          }
+        }
+      }
+    },
     "settings.diagnosticsInvalidImage": {
       "extractionState": "manual",
       "localizations": {
@@ -80891,6 +80925,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Screenshot (optional)"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsScreenshotHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report this?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problem melden?"
           }
         }
       }

@@ -217,5 +217,8 @@
   "diagnosticsDelete": "Protokolle löschen",
   "diagnosticsDeleted": "Protokolle gelöscht.",
   "diagnosticsEmpty": "Keine aktuellen Protokolle.",
-  "diagnosticsStorageFailed": "Der lokale Diagnosespeicher konnte nicht aktualisiert werden."
+  "diagnosticsStorageFailed": "Der lokale Diagnosespeicher konnte nicht aktualisiert werden.",
+  "diagnosticsScreenshotHint": "Problem melden?",
+  "diagnosticsChooseScreenshot": "Screenshot auswählen",
+  "diagnosticsIncludeCrashes": "Absturzinformationen anhängen"
 }

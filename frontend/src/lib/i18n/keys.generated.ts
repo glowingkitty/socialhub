@@ -4654,6 +4654,7 @@ export interface MessageParams {
   "settings.deviceSignedIn": { "day": string | number };
   "settings.devicesLoadFailed": undefined;
   "settings.diagnostics": undefined;
+  "settings.diagnosticsChooseScreenshot": undefined;
   "settings.diagnosticsDelete": undefined;
   "settings.diagnosticsDeleted": undefined;
   "settings.diagnosticsDescription": undefined;
@@ -4661,6 +4662,7 @@ export interface MessageParams {
   "settings.diagnosticsEdit": undefined;
   "settings.diagnosticsEmpty": undefined;
   "settings.diagnosticsFailed": undefined;
+  "settings.diagnosticsIncludeCrashes": undefined;
   "settings.diagnosticsInvalidImage": undefined;
   "settings.diagnosticsMinutes": { "option": string | number };
   "settings.diagnosticsReceived": { "receipt": string | number };
@@ -4668,6 +4670,7 @@ export interface MessageParams {
   "settings.diagnosticsRetention": undefined;
   "settings.diagnosticsReview": undefined;
   "settings.diagnosticsScreenshot": undefined;
+  "settings.diagnosticsScreenshotHint": undefined;
   "settings.diagnosticsSend": undefined;
   "settings.diagnosticsStorageFailed": undefined;
   "settings.diagnosticsView": undefined;

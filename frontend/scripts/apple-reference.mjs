@@ -84,9 +84,14 @@ const openDiagnosticsSettings = { click: 'button[aria-label="Open menu"]:visible
 const openReportProblem = { click: '[data-settings-group="report-problem"]' };
 const describeProblem = { fill: '.diagnostics textarea', value: "Synthetic call connected without audio." };
 export const STATES = [
-  { id: "diagnostics-report", hash: "people", devices: composerDevices, explicit: true, steps: [openDiagnosticsSettings, openReportProblem] },
-  { id: "diagnostics-review", hash: "people", devices: composerDevices, explicit: true,
+  { id: "diagnostics-report", hash: "people", devices: composerDevices, explicit: true, measure: [".settings-menu", ".diagnostics"], steps: [openDiagnosticsSettings, openReportProblem] },
+  { id: "diagnostics-review", hash: "people", devices: composerDevices, explicit: true, measure: [".settings-menu", ".diagnostics", ".diagnostic-entries"],
     steps: [openDiagnosticsSettings, openReportProblem, describeProblem, { click: 'role=button[name="Review report"]', waitFor: 'role=button[name="Send report"]' }] },
+  { id: "diagnostics-received", path: "/dev/preview/Diagnostics", query: { chrome: "0" },
+    devices: composerDevices, explicit: true, measure: [".diagnostics"], steps: [
+      describeProblem, { click: 'role=button[name="Review report"]' },
+      { click: 'role=button[name="Send report"]', waitFor: 'role=status' },
+    ] },
   { id: "diagnostics-privacy", hash: "people", devices: composerDevices, explicit: true, steps: [
     openDiagnosticsSettings, { click: '[data-settings-group="privacy"]' }, { click: 'role=button[name="Diagnostics"]' },
   ] },

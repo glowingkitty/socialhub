@@ -11,17 +11,17 @@ export interface DiagnosticReport {
   screenshot: string | null;
 }
 
-const labels = ["", "Browser / OS", "Network", "Console", "Request", "Sync error", "Call",
-  "WebRTC", "Storage estimate", "Web storage", "IndexedDB", "Cache", "Local model", "Content",
-  "Crash", "Disk", "Apple device / OS", "Build"];
-const fields = [[], ["browser", "major", "OS", "major"], ["online"], ["level"], ["endpoint", "status", "ms"],
+const labels = ["", "Browser / OS", "Network", "Console", "Request", "Sync error", "Call", // i18n-ignore: support log labels
+  "WebRTC", "Storage estimate", "Web storage", "IndexedDB", "Cache", "Local model", "Content", // i18n-ignore: support log labels
+  "Crash", "Disk", "Apple device / OS", "Build"]; // i18n-ignore: support log labels
+const fields = [[], ["browser", "major", "OS", "major"], ["online", "interface"], ["level"], ["endpoint", "status", "ms"],
   ["stage"], ["stage", "state"], ["RTT ms", "sent bytes", "received bytes", "candidate type"],
   ["used bytes", "quota bytes", "persisted", "cookies"], ["area", "keys", "bytes"],
   ["database/store ordinal", "entries", "approximate bytes"], ["cache ordinal", "bytes"],
-  ["model", "version", "bytes", "backend", "load ms"], ["type", "count", "bytes"],
+  ["model", "version", "bytes", "backend", "load ms", "memory bytes", "state"], ["type", "count", "bytes"],
   ["signal", "exception", "termination", "OS major", "frames", "count"], ["area", "files", "bytes"],
-  ["platform", "OS major", "OS minor"], ["major", "minor", "build"]];
-const endpoints = ["Other API", "account", "auth", "calls", "chat", "contacts", "devices", "diagnostic-reports",
+  ["platform", "OS major", "OS minor"], ["major", "minor", "patch", "build"]];
+const endpoints = ["Other API", "account", "auth", "calls", "chat", "contacts", "devices", "diagnostic-reports", // i18n-ignore: endpoint identifiers
   "directory", "events", "feed", "groups", "login", "media", "notifications", "pairing",
   "passkeys", "people", "posts", "profile", "public", "records", "reminders", "reports", "spaces", "sync"];
 
@@ -47,7 +47,7 @@ export default function ReportProblem({ send }: { send: (report: DiagnosticRepor
     try {
       if (retention()) {
         const totals = Array.from({ length: 5 }, () => ({ count: 0, bytes: 0 }));
-        for (const chat of demo.chats) for (const message of chat.messages) {
+        for (const chat of demo.conversations) for (const message of chat.messages) {
           totals[0].count++;
           for (const part of message.media ?? []) {
             const total = totals[["image", "video", "audio", "file"].indexOf(part.kind) + 1];

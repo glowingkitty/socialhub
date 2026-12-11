@@ -452,6 +452,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     pc.onsignalingstatechange = () => recordDiagnostic(events.call, 2, ["stable", "have-local-offer", "have-remote-offer", "have-local-pranswer", "have-remote-pranswer", "closed"].indexOf(pc.signalingState) + 1);
     pc.oniceconnectionstatechange = () => recordDiagnostic(events.call, 3, ["new", "checking", "connected", "completed", "disconnected", "failed", "closed"].indexOf(pc.iceConnectionState) + 1);
     pc.onconnectionstatechange = () => {
+      recordDiagnostic(events.call, 4, ["new", "connecting", "connected", "disconnected", "failed", "closed"].indexOf(pc.connectionState) + 1);
       if (session !== s) return;
       if (pc.connectionState === "connected") {
         if (s.disconnectTimer) clearTimeout(s.disconnectTimer);

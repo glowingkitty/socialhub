@@ -9153,6 +9153,8 @@ extension L10n {
         public static var devicesLoadFailed: String { L10n.string("settings.devicesLoadFailed", "Couldn’t load your devices.") }
         /// Diagnostics
         public static var diagnostics: String { L10n.string("settings.diagnostics", "Diagnostics") }
+        /// Choose screenshot
+        public static var diagnosticsChooseScreenshot: String { L10n.string("settings.diagnosticsChooseScreenshot", "Choose screenshot") }
         /// Delete logs
         public static var diagnosticsDelete: String { L10n.string("settings.diagnosticsDelete", "Delete logs") }
         /// Logs deleted.
@@ -9167,6 +9169,8 @@ extension L10n {
         public static var diagnosticsEmpty: String { L10n.string("settings.diagnosticsEmpty", "No recent logs.") }
         /// Couldn’t confirm receipt. Try sending again.
         public static var diagnosticsFailed: String { L10n.string("settings.diagnosticsFailed", "Couldn’t confirm receipt. Try sending again.") }
+        /// Include crash details
+        public static var diagnosticsIncludeCrashes: String { L10n.string("settings.diagnosticsIncludeCrashes", "Include crash details") }
         /// Choose a PNG or JPEG screenshot up to 2 MB.
         public static var diagnosticsInvalidImage: String { L10n.string("settings.diagnosticsInvalidImage", "Choose a PNG or JPEG screenshot up to 2 MB.") }
         /// {option} minutes
@@ -9181,6 +9185,8 @@ extension L10n {
         public static var diagnosticsReview: String { L10n.string("settings.diagnosticsReview", "Review report") }
         /// Screenshot (optional)
         public static var diagnosticsScreenshot: String { L10n.string("settings.diagnosticsScreenshot", "Screenshot (optional)") }
+        /// Report this?
+        public static var diagnosticsScreenshotHint: String { L10n.string("settings.diagnosticsScreenshotHint", "Report this?") }
         /// Send report
         public static var diagnosticsSend: String { L10n.string("settings.diagnosticsSend", "Send report") }
         /// Couldn’t update local diagnostics storage.

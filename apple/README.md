@@ -205,6 +205,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- **Problem reports and diagnostics (11 Dec 2026).** `DiagnosticLogTests` covers the numeric
+  filter, retention, disk persistence and deletion. `DiagnosticsUITests` adds report, review,
+  receipt and privacy screenshots matching the named web references on iPhone, iPad and Mac.
+  The Apple settings pages use the same flow and copy. Platform differences are the Photos picker,
+  Core ML and device cache counters, iPhone/iPad shake and screenshot cues, and the optional
+  consent for MetricKit crash summaries. MetricKit's real delivery requires a physical device.
+
 - Notification stack coverage in `GuestSocialUITests.testBannersDismissSwipeAutoDismissAndOpen`
   and the kit's `LocalProfileTests` and `LiveSessionTests`. The shared-core QR acceptance
   regression in `device_enrolment.rs` exercises two paired devices and a fresh bridge restored
@@ -3650,6 +3657,9 @@ private notice is triggered only on a device running a voice transcription engin
 display available transcripts and currently have no voice transcription engine.
 
 ## Pending web changes
+- Problem reports: macOS has no iOS screenshot notification or shake sensor. The Settings entry
+  opens the same reporting flow on Mac. A macOS screenshot cue requires a separately approved
+  platform mechanism that keeps screenshot directories and global keyboard activity private.
 
 - Scheduling parity (11 Dec 2026). The web date, message list and post date references were
   reviewed against SwiftUI's picker, schedule list, edit and cancel controls. Platform

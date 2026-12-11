@@ -356,11 +356,15 @@ final class WebRTCGroupMedia: NSObject, GroupCallMedia {
 }
 
 extension WebRTCGroupMedia.Link: LKRTCPeerConnectionDelegate {
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange stateChanged: LKRTCSignalingState) {}
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange stateChanged: LKRTCSignalingState) {
+        Diagnostics.record(.call, [2, UInt64(stateChanged.rawValue) + 1])
+    }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didAdd stream: LKRTCMediaStream) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didRemove stream: LKRTCMediaStream) {}
     nonisolated func peerConnectionShouldNegotiate(_ peerConnection: LKRTCPeerConnection) {}
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {}
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {
+        Diagnostics.record(.call, [3, UInt64(newState.rawValue) + 1])
+    }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceGatheringState) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didRemove candidates: [LKRTCIceCandidate]) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didOpen dataChannel: LKRTCDataChannel) {}
@@ -369,6 +373,7 @@ extension WebRTCGroupMedia.Link: LKRTCPeerConnectionDelegate {
         Task { @MainActor in self.onEvent?(.candidate(c)) }
     }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCPeerConnectionState) {
+        Diagnostics.record(.call, [4, UInt64(newState.rawValue) + 1])
         Task { @MainActor in
             switch newState {
             case .connected: self.onEvent?(.connected)

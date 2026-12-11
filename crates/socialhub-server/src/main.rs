@@ -52,6 +52,9 @@ enum Command {
         search: Option<String>,
         #[arg(long, default_value_t = 20)]
         limit: usize,
+        /// Return the selected screenshot as base64 alongside the report.
+        #[arg(long, requires = "id")]
+        include_screenshot: bool,
     },
     /// Send the "Send test notification" push to every Apple device of an account (operator check
     /// after an APNs change; docs/specs/push-notifications.md). Prints each device's APNs answer.
@@ -335,6 +338,7 @@ async fn main() -> anyhow::Result<()> {
             id,
             search,
             limit,
+            include_screenshot,
         } => {
             let operator =
                 socialhub_server::audit::Operator::from_flag_or_env(operator.as_deref())?;
@@ -344,6 +348,7 @@ async fn main() -> anyhow::Result<()> {
                 id.as_deref(),
                 search.as_deref(),
                 limit,
+                include_screenshot,
             )
             .await?;
         }

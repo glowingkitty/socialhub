@@ -346,7 +346,17 @@ final class WebRTCCallMedia: NSObject, CallMedia {
             ?? stats.values.first { $0.type == "candidate-pair" && ($0.values["nominated"] as? NSNumber)?.boolValue == true }
     }
     func availableOutgoingBitrate() async -> Double? {
-        (selectedPair(await statistics())?.values["availableOutgoingBitrate"] as? NSNumber)?.doubleValue
+        let stats = await statistics()
+        guard let pair = selectedPair(stats) else { return nil }
+        let candidate = (pair.values["localCandidateId"] as? String).flatMap { stats[$0] }
+        let type = candidate?.values["candidateType"] as? String
+        let rtt = (pair.values["currentRoundTripTime"] as? NSNumber)?.doubleValue ?? 0
+        let sent = (pair.values["bytesSent"] as? NSNumber)?.uint64Value ?? 0
+        let received = (pair.values["bytesReceived"] as? NSNumber)?.uint64Value ?? 0
+        let transport = ["host", "srflx", "prflx", "relay"].firstIndex(of: type ?? "").map { UInt64($0 + 1) } ?? 0
+        let milliseconds = rtt.isFinite && rtt >= 0 && rtt < 300 ? UInt64((rtt * 1000).rounded()) : 0
+        Diagnostics.record(.rtc, [milliseconds, sent, received, transport])
+        return (pair.values["availableOutgoingBitrate"] as? NSNumber)?.doubleValue
     }
     var localDescription: String? { pc?.localDescription?.sdp }
     var remoteDescription: String? { pc?.remoteDescription?.sdp }
@@ -378,11 +388,15 @@ final class WebRTCCallMedia: NSObject, CallMedia {
 }
 
 extension WebRTCCallMedia: LKRTCPeerConnectionDelegate {
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange stateChanged: LKRTCSignalingState) {}
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange stateChanged: LKRTCSignalingState) {
+        Diagnostics.record(.call, [2, UInt64(stateChanged.rawValue) + 1])
+    }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didAdd stream: LKRTCMediaStream) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didRemove stream: LKRTCMediaStream) {}
     nonisolated func peerConnectionShouldNegotiate(_ peerConnection: LKRTCPeerConnection) {}
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {}
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {
+        Diagnostics.record(.call, [3, UInt64(newState.rawValue) + 1])
+    }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceGatheringState) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didRemove candidates: [LKRTCIceCandidate]) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didOpen dataChannel: LKRTCDataChannel) {}
@@ -392,6 +406,7 @@ extension WebRTCCallMedia: LKRTCPeerConnectionDelegate {
         Task { @MainActor in self.emit(.candidate(c)) }
     }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCPeerConnectionState) {
+        Diagnostics.record(.call, [4, UInt64(newState.rawValue) + 1])
         Task { @MainActor in
             switch newState {
             case .connected: self.emit(.connected)

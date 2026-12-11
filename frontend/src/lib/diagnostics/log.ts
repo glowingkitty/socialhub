@@ -6,7 +6,7 @@ export type LogEntry = readonly [number, number, ...number[]];
 const preference = "socialhub-diagnostics-retention";
 const database = "socialhub-diagnostics";
 const maxEntries = 16_000; // Even at maximum field widths, the wire representation stays below 2 MiB.
-const fieldCounts = [0, 4, 1, 1, 3, 1, 2, 4, 4, 3, 3, 2, 5, 3, 6, 3, 3, 3];
+const fieldCounts = [0, 4, 2, 1, 3, 1, 2, 4, 4, 3, 3, 2, 7, 3, 6, 3, 3, 4];
 const maxValue = 2 ** 48 - 1;
 
 export const events = {
@@ -62,20 +62,19 @@ function persist(clear = false) {
       const store = tx.objectStore("events");
       if (clear || retention() === 0) store.clear();
       else {
-        const expired = store.index("time").openCursor(IDBKeyRange.upperBound(cutoff(), true));
+        const expired = store.index("time").getAllKeys(IDBKeyRange.upperBound(cutoff(), true));
         expired.onsuccess = () => {
-          const cursor = expired.result;
-          if (cursor) { cursor.delete(); cursor.continue(); }
-        };
-        for (const entry of batch) if (entry[0] >= cutoff()) store.add({ time: entry[0], entry });
-        const count = store.count();
-        count.onsuccess = () => {
-          let excess = count.result - maxEntries;
-          if (excess <= 0) return;
-          const oldest = store.openCursor();
-          oldest.onsuccess = () => {
-            const cursor = oldest.result;
-            if (cursor && excess-- > 0) { cursor.delete(); cursor.continue(); }
+          for (const key of expired.result) store.delete(key);
+          for (const entry of batch) if (entry[0] >= cutoff()) store.add({ time: entry[0], entry });
+          const count = store.count();
+          count.onsuccess = () => {
+            let excess = count.result - maxEntries;
+            if (excess <= 0) return;
+            const oldest = store.index("time").openCursor();
+            oldest.onsuccess = () => {
+              const cursor = oldest.result;
+              if (cursor && excess-- > 0) { cursor.delete(); cursor.continue(); }
+            };
           };
         };
       }
@@ -131,7 +130,7 @@ const routes = ["account", "auth", "calls", "chat", "contacts", "devices", "diag
 export function requestFields(url: string, origin: string, status: number, milliseconds: number) {
   let endpoint = 0;
   try {
-    const parsed = new URL(url, origin);
+    const parsed = new URL(url, typeof location === "undefined" ? origin : location.href);
     if (parsed.origin !== origin || !/^https?:$/.test(parsed.protocol)) return;
     endpoint = routes.indexOf(parsed.pathname.replace(/^\/api(?=\/)/, "").split("/")[1]) + 1;
   } catch { return; }
@@ -176,7 +175,9 @@ export async function collectStorage() {
         const cache = await caches.open(name);
         let bytes = 0;
         for (const key of await cache.keys()) {
-          bytes += (await (await cache.match(key))?.blob())?.size ?? 0;
+          const response = await cache.match(key);
+          const length = response?.headers.get("content-length");
+          bytes += length && /^\d+$/.test(length) ? Number(length) : (await response?.blob())?.size ?? 0;
         }
         record(events.cache, index + 1, bytes);
       }
@@ -216,9 +217,10 @@ export async function collectStorage() {
   ]);
 }
 
-export function startDiagnostics(apiOrigin: string, version: string) {
-  const online = () => record(events.network, navigator.onLine ? 1 : 0);
-  const connectivity = (navigator as Navigator & { connection?: EventTarget }).connection;
+export function startDiagnostics(apiOrigin: string, version: string, build: string) {
+  const connectivity = (navigator as Navigator & { connection?: EventTarget & { type?: string } }).connection;
+  const online = () => record(events.network, navigator.onLine ? 1 : 0,
+    ["wifi", "cellular", "ethernet", "bluetooth"].indexOf(connectivity?.type ?? "") + 1);
   connectivity?.addEventListener("change", online);
   addEventListener("online", online);
   addEventListener("offline", online);
@@ -243,16 +245,21 @@ export function startDiagnostics(apiOrigin: string, version: string) {
     /Windows/.test(agent) ? 4 : /Linux/.test(agent) ? 5 : 0;
   record(events.environment, family, Number(browser?.[1] ?? 0), os, Number(system?.[1] ?? 0));
   const [major, minor, patch] = version.split(".").map(Number);
-  record(events.build, major, minor, patch);
+  record(events.build, major, minor, patch, /^[0-9a-f]{12,}$/i.test(build) ? parseInt(build.slice(0, 12), 16) : 0);
   online();
-  if (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes?.includes("resource")) {
-    new PerformanceObserver((list) => {
-      for (const resource of list.getEntries() as PerformanceResourceTiming[]) {
-        if (resource.initiatorType === "fetch" || resource.initiatorType === "xmlhttprequest") {
-          const fields = requestFields(resource.name, apiOrigin, resource.responseStatus || 0, resource.duration);
-          if (fields) record(events.request, ...fields);
-        }
-      }
-    }).observe({ type: "resource", buffered: true });
-  }
+  const fetchRequest = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    if (!retention()) return fetchRequest(input, init);
+    const started = performance.now();
+    let status = 0;
+    try {
+      const response = await fetchRequest(input, init);
+      status = response.status;
+      return response;
+    } finally {
+      const address = input instanceof Request ? input.url : String(input);
+      const fields = requestFields(address, apiOrigin, status, performance.now() - started);
+      if (fields) record(events.request, ...fields);
+    }
+  };
 }

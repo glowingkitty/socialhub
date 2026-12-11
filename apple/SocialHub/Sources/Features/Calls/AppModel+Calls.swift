@@ -19,6 +19,7 @@ extension AppModel {
             // Group calls: a peer-to-peer mesh (docs/specs/calls.md "Group calls"; WebRTCGroupMedia.swift).
             engine.makeGroupMedia = { WebRTCGroupMedia() }
             engine.groupDevice = { WebRTCGroupMedia.deviceState() }
+            engine.onDiagnosticEvent = { Diagnostics.record($0, $1) }
             engine.onNotice = { [weak self] text in self?.notify(text) }
             engine.alwaysRelay = alwaysRelayCalls
             // Call transcription on this device (CallTranscription.swift); a fake one in UI tests.

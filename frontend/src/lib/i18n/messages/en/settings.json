@@ -217,5 +217,8 @@
   "diagnosticsDelete": "Delete logs",
   "diagnosticsDeleted": "Logs deleted.",
   "diagnosticsEmpty": "No recent logs.",
-  "diagnosticsStorageFailed": "Couldn’t update local diagnostics storage."
+  "diagnosticsStorageFailed": "Couldn’t update local diagnostics storage.",
+  "diagnosticsScreenshotHint": "Report this?",
+  "diagnosticsChooseScreenshot": "Choose screenshot",
+  "diagnosticsIncludeCrashes": "Include crash details"
 }

@@ -21,7 +21,7 @@ use uuid::Uuid;
 const MAX_REQUEST: usize = 5 * 1024 * 1024;
 const MAX_SCREENSHOT: usize = 2 * 1024 * 1024;
 const MAX_ENTRIES: usize = 16_000;
-const FIELD_COUNTS: [usize; 18] = [0, 4, 1, 1, 3, 1, 2, 4, 4, 3, 3, 2, 5, 3, 6, 3, 3, 3];
+const FIELD_COUNTS: [usize; 18] = [0, 4, 2, 1, 3, 1, 2, 4, 4, 3, 3, 2, 7, 3, 6, 3, 3, 4];
 const MAX_VALUE: u64 = (1 << 48) - 1;
 
 #[derive(Deserialize, Serialize)]
@@ -155,7 +155,7 @@ pub async fn maintain(state: &AppState) -> Result<()> {
     sqlx::query("DELETE FROM diagnostic_reports WHERE received_at < now() - interval '90 days'")
         .execute(&state.pool)
         .await?;
-    let Some(url) = state
+    let Some(mut url) = state
         .settings
         .diagnostic_discord_webhook
         .as_deref()
@@ -170,6 +170,7 @@ pub async fn maintain(state: &AppState) -> Result<()> {
     else {
         return Ok(());
     };
+    url.query_pairs_mut().clear().append_pair("wait", "true");
     let client = crate::http::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(5))
@@ -210,6 +211,7 @@ pub async fn read(
     id: Option<&str>,
     search: Option<&str>,
     limit: usize,
+    include_screenshot: bool,
 ) -> anyhow::Result<()> {
     let id = id
         .map(report_id)
@@ -259,12 +261,16 @@ pub async fn read(
             )
             .await?;
             let has_screenshot = report.screenshot.is_some();
-            if id.is_none() {
+            if !include_screenshot {
                 report.screenshot = None;
+            }
+            let entry_count = report.entries.len();
+            if id.is_none() {
+                report.entries.clear();
             }
             println!(
                 "{}",
-                json!({"received": row.try_get::<String, _>("received")?, "report": report, "has_screenshot": has_screenshot})
+                json!({"received": row.try_get::<String, _>("received")?, "report": report, "has_screenshot": has_screenshot, "entry_count": entry_count})
             );
             found += 1;
             if found >= limit.clamp(1, 100) {

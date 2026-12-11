@@ -47,6 +47,7 @@ async function model(url: string, id: number) {
   }
   const bytes = await download(url, id);
   await cache?.put(url, new Response(bytes as BufferSource, { headers: { "content-type": "application/octet-stream" } })).catch(() => {});
+  self.postMessage({ id, type: "diagnostics", metrics: [1, 1, bytes.byteLength, 1, 0, 0, 1] });
   return bytes;
 }
 
@@ -54,8 +55,13 @@ self.onmessage = async (event: MessageEvent<Incoming>) => {
   const m = event.data;
   try {
     engine ??= (async () => {
-      await init({ module_or_path: wasmUrl });
-      return new Transcriber(await model(m.modelUrl, m.id));
+      const start = performance.now();
+      const wasm = await init({ module_or_path: wasmUrl }) as { memory?: WebAssembly.Memory };
+      const transcriber = new Transcriber(await model(m.modelUrl, m.id));
+      self.postMessage({ id: m.id, type: "diagnostics", metrics: [
+        1, 1, MODEL_BYTES, 1, Math.round(performance.now() - start), wasm.memory?.buffer.byteLength ?? 0, 2,
+      ] });
+      return transcriber;
     })();
     const transcriber = await engine.catch((error) => { engine = null; throw error; });
     self.postMessage({ id: m.id, type: "progress", share: 1 });

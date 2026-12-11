@@ -148,6 +148,11 @@ final class SpeechModelStore {
 
     private func becameReady() {
         state = .ready
+        if engine == .voz {
+            Diagnostics.record(.model, [3, 500, UInt64(VozAssets.totalBytes), 3, 0, 0, 1])
+        } else {
+            Diagnostics.record(.model, [4, 1, UInt64(TranscriptionLogic.modelBytes), 3, 0, 0, 1])
+        }
         // Pre-load once: the first load after a download specialises the model for the Neural
         // Engine (10–30 s), which then stays off the first transcription.
         if engine == .voz, let folder = vozFolder {
