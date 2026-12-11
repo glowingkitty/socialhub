@@ -327,6 +327,23 @@ final class WatchNavigationTests: XCTestCase {
         shot(app, "chat-voice-sent")
     }
 
+    func testTapVoiceRecordingLocksAndSends() {
+        let app = launch(["-SHTab", "chats", "-SHRoute", "chat:christopher"])
+        let mic = element(app, "watch-mic")
+        XCTAssertTrue(mic.waitForExistence(timeout: 10))
+        let voices = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH 'watch-voice-' AND NOT identifier CONTAINS 'transcript'"))
+        let before = voices.count
+        mic.tap()
+        let discard = element(app, "watch-recording-discard")
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        shot(app, "chat-voice-tap-recording")
+        mic.tap()
+        XCTAssertTrue(waitGone(discard))
+        let sent = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in voices.count > before }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [sent], timeout: 10), .completed)
+    }
+
     func testNewChatChooser() {
         let app = launch(["-SHTab", "chats", "-SHRoute", "compose:chats"])
         XCTAssertTrue(element(app, "watch-new-group").waitForExistence(timeout: 6), "New group at the top")
@@ -393,10 +410,11 @@ final class WatchNavigationTests: XCTestCase {
         sleep(1)
         XCTAssertGreaterThan(app.images.count, before, "the sticker shows in the chat")
         shot(app, "12-chat-sticker-sent")
-        // A short tap on the microphone is the hint, as on iOS.
+        // A short tap on the microphone starts hands-free recording.
         element(app, "watch-mic").tap()
-        XCTAssertTrue(element(app, "watch-notice").waitForExistence(timeout: 3))
+        XCTAssertTrue(element(app, "watch-recording-discard").waitForExistence(timeout: 5))
         shot(app, "12-chat-hold-to-record")
+        element(app, "watch-recording-discard").tap()
     }
 
     func testGuestBrowsesWithoutLogin() {
