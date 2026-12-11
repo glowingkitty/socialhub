@@ -14,6 +14,18 @@
 - Never commit, upload, or log a real Signal export or its contents. Import tests and proof use synthetic exports only.
 - Preserve unrelated changes, credentials, and private data. Do not add approval ceremonies for local, reversible implementation or verification already within scope.
 
+## Alpha branch and release workflow (Marco's rule, 11 Dec 2026)
+
+- Use `main` as SocialHub's only integration branch during alpha. Each chat works in its own
+  Git worktree. Use a detached checkout or a short-lived task branch for work in progress.
+  Do not use long-lived feature branches or create a development branch during alpha.
+- When product changes are complete and pass the relevant E2B checks, merge them into
+  `main`, push, deploy the merged revision to staging with `scripts/staging-deploy.sh`,
+  then register it for the shared TestFlight batch with `scripts/testflight-batch.sh request`.
+  Run full test suites only in E2B, away from the dev server.
+- Introduce a development branch after the final product name and payments are in place.
+- Ask Marco only about decisions involving costs, production, security, legal matters or architecture.
+
 ## UI text is translated (owner rule, 7 Dec 2026)
 
 SocialHub's UI is in English, German, Spanish and French (more to come). **Never write UI text as a
@@ -242,7 +254,8 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
   fallback off) no new SocialHub chat starts or reopens until the weekly reset:
   `scripts/claude-remote.sh launch` queues starts (`scripts/usage-guard.sh queued`), and batched
   TestFlight wakes wait in `.local/testflight/deferred-wakes.jsonl`. Running chats finish their
-  small step, push what is safe (otherwise a branch), request TestFlight, hand over and stop.
+  small step, publish completed and verified work through the alpha workflow, keep unfinished work
+  in the chat worktree, hand over and stop.
   Non-Claude timers (batched TestFlight, nightly E2B) keep running. Marco's "[override usage guard]" passes.
 
 **Apple builds run only on Marco's Mac**, never on GitHub (macOS runners), E2B or any other cloud
