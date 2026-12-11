@@ -1,3 +1,4 @@
+import { beginScrollGesture, endScrollGesture } from '../scroll-gesture';
 // Detail screens (owner request 29 Nov 2026): the bottom tab bar stays on every detail screen
 // (profile, event, space, chat) and keeps hiding while scrolling and coming back; on phones only
 // the back button sits top left (labelled with where it goes), on wide screens the ••• menu stays;
@@ -48,23 +49,22 @@ for (const [kind, start, open, back] of DETAILS) {
   });
 }
 
-// Hidden bars return only at the top of the pane (user-testing fixes, 0abee53e).
-test('scrolling a detail screen hides the bars; they come back at the top of the pane', async ({ page }) => {
+test('scrolling a detail screen hides the bars until the gesture settles', async ({ page }) => {
   test.skip(!phone(page), 'Phones: the pane scrolls on its own.');
   await page.goto('/#events');
   await page.getByRole('button', { name: /^View 40C3: Chaos Communication Congress/ }).click();
   await tabBarUsable(page);
-  await page.mouse.move(200, 500);
-  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 150);
-  await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
   const pane = page.locator('#context-pane');
-  // Stopping, or scrolling up part of the way, keeps them hidden.
-  await page.mouse.wheel(0, -100);
-  await expect.poll(() => pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(1);
-  await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
-  for (let i = 0; i < 10 && await pane.evaluate((element) => element.scrollTop) > 1; i++) await page.mouse.wheel(0, -400);
-  await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
+  const shell = page.locator('.app-shell');
+  await beginScrollGesture(page, 500, pane);
+  await expect(shell).toHaveAttribute('data-chrome-hidden', 'true');
+  await pane.evaluate(element => element.scrollBy(0, -100));
+  await expect.poll(() => pane.evaluate(element => element.scrollTop)).toBeGreaterThan(1);
+  await expect(shell).toHaveAttribute('data-chrome-hidden', 'true');
+  await endScrollGesture(page);
+  await expect(shell).not.toHaveAttribute('data-chrome-hidden');
   await tabBarUsable(page);
+  expect(await pane.evaluate(element => element.scrollTop)).toBeGreaterThan(1);
 });
 
 test('the tab bar switches sections from a detail screen', async ({ page }) => {

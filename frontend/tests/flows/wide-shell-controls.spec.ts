@@ -1,14 +1,10 @@
+import { beginScrollGesture, endScrollGesture } from '../scroll-gesture';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const centerY = ({ y, height }: { y: number; height: number }) => y + height / 2;
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 const hidden = (page: Page) => page.locator('.app-shell[data-chrome-hidden]');
 const shellControl = (page: Page, selector: string) => page.locator('.app-shell > ' + selector);
-
-async function scrollList(page: Page, delta: number) {
-  await page.mouse.move(260, Math.round(page.viewportSize()!.height / 2));
-  await page.mouse.wheel(0, delta);
-}
 
 test.describe('wide shell controls', () => {
   test.skip(({ viewport }) => viewport!.width < 900, 'Covered by the narrow layout test.');
@@ -33,13 +29,14 @@ test.describe('wide shell controls', () => {
         [controls[2], navBox], [navBox, controls[3]]]) {
         expect(previous.x + previous.width).toBeLessThan(next.x);
       }
-      await scrollList(page, 270);
+      await beginScrollGesture(page, 270);
       const fallback = shellControl(page, '.options-fab');
       await expect(fallback).toBeVisible();
       expect(centerY(await box(fallback))).toBeCloseTo(centerY(navBox), 0);
       expect((await box(fallback)).x).toBeCloseTo(content.x + 24, 0);
       expect(centerY(await box(plus))).toBeCloseTo(centerY(navBox), 0);
       await fallback.click();
+      await endScrollGesture(page);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       // The feed ends with "Show more posts" (no infinite scroll); it stays clear of the controls.
       const lastPost = await box(page.locator('#main-content .posts-more-button'));
@@ -65,18 +62,15 @@ test.describe('wide shell controls', () => {
     });
   }
 
-  // Hidden bars return at the top of the list or by keyboard; hovering the screen edges no longer
-  // reveals them (user-testing fixes 0abee53e; Mac: 50271dd4). The pointer over the bars or at an
-  // edge still keeps shown bars from folding.
-  test('return at the top, not at the edges, stay open over controls, and fold on the next scroll away', async ({ page }) => {
+  test('bars return at scroll end, stay open over controls, and fold on the next scroll away', async ({ page }) => {
     await page.goto('/#posts');
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
     const menu = page.getByRole('button', { name: 'Open settings' });
     const fallback = shellControl(page, '.options-fab');
     await expect(nav).toBeVisible();
-    await scrollList(page, 290);
+    await beginScrollGesture(page, 290);
     await expect(hidden(page)).toHaveCount(1);
-    await scrollList(page, -32);
+    await page.evaluate(() => window.scrollBy(0, -32));
     await expect(fallback).toBeVisible();
     await expect(hidden(page)).toHaveCount(1);
 
@@ -91,18 +85,16 @@ test.describe('wide shell controls', () => {
       await expect(edge).toHaveCSS("mask-image", /linear-gradient/);
       await expect(edge).toHaveCSS("pointer-events", "none");
     }
-    const toTop = async () => {
-      await page.mouse.move(720, 450);
-      for (let i = 0; i < 10 && await page.evaluate(() => scrollY) > 1; i++) await page.mouse.wheel(0, -400);
-      await expect(hidden(page)).toHaveCount(0);
-      await expect(nav).toBeVisible();
-      await expect(menu).toBeVisible();
-    };
-    await toTop();
-    await page.mouse.wheel(0, 135);
-    await expect(hidden(page)).toHaveCount(1);
+    await endScrollGesture(page);
+    await expect(hidden(page)).toHaveCount(0);
+    await expect(nav).toBeVisible();
+    await expect(menu).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(1);
 
-    await toTop();
+    await beginScrollGesture(page, 135);
+    await expect(hidden(page)).toHaveCount(1);
+    await endScrollGesture(page);
+    await expect(nav).toBeVisible();
     await nav.getByRole('link', { name: 'Posts' }).hover();
     const scroll = await page.evaluate(() => scrollY);
     await page.mouse.wheel(0, 110);
@@ -113,7 +105,7 @@ test.describe('wide shell controls', () => {
   test('hover tint is translucent at the corners and leaves the gaps clear', async ({ page }, info) => {
     await page.goto('/?theme=light#posts');
     await expect(shellControl(page, '.grid-fab')).toBeVisible();
-    await scrollList(page, 320);
+    await beginScrollGesture(page, 320);
     await expect(hidden(page)).toHaveCount(1);
     const width = page.viewportSize()!.width;
     const height = page.viewportSize()!.height;
@@ -131,6 +123,7 @@ test.describe('wide shell controls', () => {
     await page.mouse.move(width / 2, height - 12);
     await page.keyboard.press('Tab');
     await expect(hidden(page)).toHaveCount(0);
+    await endScrollGesture(page);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const fade = page.locator('[data-scroll-owner="main-content"][data-scroll-edge="bottom"]');
     await expect(fade).toHaveCSS('opacity', '1');
@@ -148,17 +141,18 @@ test.describe('wide shell controls', () => {
   test('Tab reveals the controls and keyboard focus protects the bars during scroll', async ({ page }) => {
     await page.goto('/#posts');
     await expect(shellControl(page, '.grid-fab')).toBeVisible();
-    await scrollList(page, 290);
+    await beginScrollGesture(page, 290);
     await expect(hidden(page)).toHaveCount(1);
     await page.keyboard.press('Tab');
     await expect(hidden(page)).toHaveCount(0);
     const menu = page.getByRole('button', { name: 'Open settings' });
+    await endScrollGesture(page);
     await expect(menu).toBeFocused();
     await page.mouse.wheel(0, 135);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(350);
     await expect(hidden(page)).toHaveCount(0);
     await menu.blur();
-    await scrollList(page, 115);
+    await beginScrollGesture(page, 115);
     await expect(hidden(page)).toHaveCount(1);
   });
 
@@ -168,13 +162,14 @@ test.describe('wide shell controls', () => {
       const page = await context.newPage();
       await page.goto(new URL('/#posts', baseURL).href);
       await expect(shellControl(page, '.grid-fab')).toBeVisible();
-      await scrollList(page, 290);
+      await beginScrollGesture(page, 290);
       await expect(hidden(page)).toHaveCount(1);
       await page.mouse.move(590, 20);
       await page.mouse.move(590, 800);
       await expect(hidden(page)).toHaveCount(1);
       await page.getByRole('button', { name: 'Show controls' }).tap();
       await expect(hidden(page)).toHaveCount(0);
+      await endScrollGesture(page);
     } finally {
       await context.close();
     }
@@ -195,16 +190,18 @@ for (const [width, height] of [[390, 844], [768, 1024]]) {
       [(width - 374) / 2, height - 69, 374, 59], [10, height - 129, 48, 48],
       [10, height - 185, 48, 48], [10, height - 241, 48, 48], [width - 79, height - 148, 67, 67],
     ]);
-    await scrollList(page, 290);
+    await beginScrollGesture(page, 290);
     await expect(hidden(page)).toHaveCount(1);
     expect(await boxes('.options-fab', '.add-fab')).toEqual([
       [10, height - 58, 48, 48], [width - 79, height - 77, 67, 67],
     ]);
+    await endScrollGesture(page);
+    await expect(hidden(page)).toHaveCount(0);
   });
 }
 
-// The bars come back at the top (no edge hover since 0abee53e) after resizing in both directions.
-test('hidden bars recover at the top after resizing in both directions', async ({ page, viewport }) => {
+// A resize during a scroll does not cancel the gesture.
+test('hidden bars recover after scrolling and resizing in both directions', async ({ page, viewport }) => {
   test.skip(viewport!.width < 900, 'Run the responsive sequence in a fine pointer context.');
   await page.setViewportSize({ width: 2560, height: 1024 });
   await page.goto('/#posts');
@@ -214,7 +211,7 @@ test('hidden bars recover at the top after resizing in both directions', async (
     [2560, 1024], [1512, 982], [1200, 900], [900, 768], [768, 1024], [390, 844],
     [768, 1024], [900, 768], [1200, 900], [1512, 982], [2560, 1024],
   ]) {
-    await scrollList(page, 105);
+    await beginScrollGesture(page, 105);
     await expect(hidden(page)).toHaveCount(1);
     await page.setViewportSize({ width, height });
     await expect(hidden(page)).toHaveCount(1);
@@ -222,8 +219,7 @@ test('hidden bars recover at the top after resizing in both directions', async (
       await page.mouse.move(width / 2, edge);
       await expect(hidden(page)).toHaveCount(1);
     }
-    await page.mouse.move(Math.min(260, width / 2), height / 2);
-    for (let i = 0; i < 10 && await page.evaluate(() => scrollY) > 1; i++) await page.mouse.wheel(0, -400);
+    await endScrollGesture(page);
     await expect(hidden(page)).toHaveCount(0);
     await expect(nav).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Posts' })).toHaveCSS('pointer-events', 'auto');
