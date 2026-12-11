@@ -121,6 +121,11 @@ extension AppModel {
         return answer
     }
 
+    func postReportReceipt(_ post: Post) async throws -> ReportAnswer? {
+        if moderatesLive(post.id), let live = guest.live { return try await live.postReportReceipt(post.id) }
+        return demoModeration.receipt(id: post.id, revision: post.revision)
+    }
+
     func requestHumanReview(_ reportId: String, postId: String) async throws {
         if moderatesLive(postId), let live = guest.live {
             try await live.requestHumanReview(reportId)

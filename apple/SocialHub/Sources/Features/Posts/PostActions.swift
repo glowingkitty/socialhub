@@ -579,7 +579,9 @@ struct PostDialogLayer: View {
                                 close()
                                 model.finishReport(id, parent: nil, gone: gone, block: block ? post.authorId : nil)
                                 if gone || block { onPostHidden(id) }
-                            })
+                            },
+                            lookup: { try await model.postReportReceipt(post) })
+                .id("\(post.id)/\(post.revision ?? 0)")
             }
         case .reportComment(let postId, let comment):
             let post = model.postById(postId)

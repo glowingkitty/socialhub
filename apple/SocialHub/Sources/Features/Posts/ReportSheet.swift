@@ -29,15 +29,19 @@ struct ReportSheet: View {
     let onClose: (_ gone: Bool, _ block: Bool) -> Void
     /// Previews: start with this answer.
     var initial: ReportAnswer? = nil
+    var lookup: (() async throws -> ReportAnswer?)? = nil
 
     private enum Step: Equatable {
         case choose
+        case lookupError
         case checking(ReportCategory)
         case answer(ReportAnswer)
         case error(ReportCategory, String)
     }
 
     @State private var step: Step = .choose
+    @State private var lookupAttempt = 0
+    @State private var lookedUp = false
     @State private var hidden = false
     @State private var blocked = false
     @State private var confirmBlock = false
@@ -86,6 +90,17 @@ struct ReportSheet: View {
             model.sectionModalOpen = true
         }
         .onDisappear { model.sectionModalOpen = false }
+        .task(id: lookupAttempt) {
+            guard initial == nil, let lookup else { return }
+            do {
+                let found = try await lookup()
+                guard !Task.isCancelled else { return }
+                if let found { step = .answer(found) }
+                lookedUp = true
+            } catch {
+                if !Task.isCancelled { step = .lookupError }
+            }
+        }
     }
 
     private func sheet(wide: Bool, maxHeight: CGFloat) -> some View {
@@ -140,7 +155,19 @@ struct ReportSheet: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($headingFocused)
                 .accessibilityIdentifier("report-sheet-title")
-            if let answer { answerPart(answer) } else { choosePart }
+            if let answer {
+                answerPart(answer)
+            } else if step == .lookupError {
+                Text("Couldn’t load the report. Try again.").foregroundStyle(theme.error)
+                ChatDialogButton(title: "Try again", identifier: "report-retry-lookup") {
+                    step = .choose
+                    lookupAttempt += 1
+                }
+            } else if lookup != nil && !lookedUp {
+                Text("Looking up reports…").foregroundStyle(theme.muted)
+            } else {
+                choosePart
+            }
         }
         .font(.lexend(14.4))
         .padding(.horizontal, 16)
@@ -240,7 +267,11 @@ struct ReportSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(ReportSheetCopy.answer(answer)).foregroundStyle(theme.ink)
                 .accessibilityIdentifier("report-sheet-answer")
-            if answer.stored {
+            if let date = answer.reportedAt {
+                Text("Reported \(date.formatted(date: .abbreviated, time: .shortened))")
+                    .foregroundStyle(theme.ink)
+                    .accessibilityIdentifier("report-sheet-reported-at")
+            } else if answer.stored {
                 Text(ReportSheetCopy.stored(noun)).foregroundStyle(theme.muted)
                     .accessibilityIdentifier("report-sheet-stored")
             }

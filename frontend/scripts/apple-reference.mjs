@@ -895,7 +895,7 @@ const editDialogMeasure = [".post-edit-dialog", ".post-edit-dialog h2", ".post-e
   ".post-edit-place .button", ".report-disclosure", ".report-actions .button"];
 const statementMeasure = [".statement", ".statement-decision", ".statement dt", ".statement dd", ".statement a", ".statement-appeal"];
 STATES.push(
-  ...["encrypted", "removed", "allowed", "stored"].map((variant) => ({
+  ...["encrypted", "removed", "allowed", "stored", "receipt"].map((variant) => ({
     id: `post-report-sheet-${variant}`, path: "/dev/preview/ReportSheet", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true, measure: reportSheetMeasure,
   })),

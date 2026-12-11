@@ -205,6 +205,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Report receipts. `ModerationTests` checks the stable report ID and timestamp, and
+  `PostActionsUITests.testReportPostSendsAndHidesThePost` reopens the report before hiding its post.
+  The named `post-report-sheet-receipt` reference shows the date, result and follow-up actions.
+
 - Video playback. `ChatMediaUITests.testChatVideoStartsMutedAndResetsBetweenItems` exercises
   a newly sent video, the sound control and the mute reset after browsing to another item and
   back. The `chat-video-loop` screenshots match the corresponding web reference state.

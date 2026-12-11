@@ -34,15 +34,17 @@ extension LiveSession {
     /// confirmation). With `hide` it leaves this account's feed.
     public func reportPost(_ id: String, category: ReportCategory, hide: Bool = false) async throws -> ReportAnswer {
         let result = try await call("report", LiveModerationArgs.report(id: id, category: category, hide: hide))
-        reportedAs[id] = category
         if hide { forgetPost(id) }
         return ReportAnswer(result) ?? ReportAnswer(id: result["id"].text ?? "", result: .unavailable)
     }
 
-    /// Hides a reported post or comment for this account: reporting the same version again returns
-    /// the stored answer (no new check, no strike) and hides it (web real.ts `hide`).
+    public func postReportReceipt(_ id: String) async throws -> ReportAnswer? {
+        ReportAnswer(try await call("post_report_receipt", ["id": .string(id)]))
+    }
+
+    /// Hides a post or comment on this account without filing another report.
     public func hideReported(_ id: String) async throws {
-        _ = try await call("report", LiveModerationArgs.report(id: id, category: reportedAs[id] ?? .other, hide: true))
+        _ = try await call("post_hide", ["id": .string(id)])
     }
 
     /// The reporter disagrees: a person looks at the report.
