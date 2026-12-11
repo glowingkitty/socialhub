@@ -13,9 +13,9 @@ test('People circles preserve seeded order through filters, profile interactions
  await expect(page.locator('[data-group^="circle-e:"] [data-person-id="ines"]')).toBeAttached();
  await page.getByRole('button',{name:'Search and filter',exact:true}).click();
  await page.getByRole('tab',{name:'Close friends',exact:true}).click();
- // Close friends nearby (Berlin, Potsdam), then close friends in other cities (Leipzig, Hamburg).
+ // The filter narrows the combined section to close friends.
  await expect(page.locator('.section-group')).toHaveCount(4);
- expect(await page.locator('.section-group').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')))).toEqual(['circle-a:city:berlin','circle-a:city:potsdam','circle-c:city:leipzig','circle-c:city:hamburg']);
+ expect(await page.locator('.section-group').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')))).toEqual(['connections']);
  await page.getByRole('tab',{name:'Nearby',exact:true}).click();expect(await personOrder(page)).toEqual(initial);
  await page.getByRole('button',{name:'Show results',exact:true}).click();
  await page.getByRole('button',{name:"View Marco's profile",exact:true}).click();

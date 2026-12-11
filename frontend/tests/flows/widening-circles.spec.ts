@@ -19,27 +19,18 @@ async function sections(page: Page, item: '[data-person-id]' | '[data-post-id]')
 }
 const circleOf = (key: string) => /^circle-([a-e]):/.exec(key)?.[1] ?? '?';
 
-test('People: close friends nearby, met nearby, close friends elsewhere, met elsewhere, then everyone else', async ({ page }) => {
+test('People: one combined section, with close friends first and other people afterward', async ({ page }) => {
   await page.goto('/#people');
   await expect(page.locator('#main-content .section-group').first()).toBeVisible();
   const list = await sections(page, '[data-person-id]');
-  const circles = list.map(({ key }) => circleOf(key));
-  // Every circle a–e is covered by the fixtures, in order, never going back.
-  expect([...new Set(circles)]).toEqual(['a', 'b', 'c', 'd', 'e']);
-  expect([...circles].sort()).toEqual(circles);
-  expect(list[0]).toMatchObject({ kicker: 'Close friends nearby', title: 'Berlin' });
-  expect(list.find(({ key }) => key.startsWith('circle-b'))).toMatchObject({ kicker: "People you've met nearby", title: 'Berlin' });
-  expect(list.find(({ key }) => key.startsWith('circle-c'))!.kicker).toBe('Close friends in other cities');
-  expect(list.find(({ key }) => key.startsWith('circle-d'))!.kicker).toBe("People you've met in other cities");
-  for (const { kicker } of list) expect(kicker).toMatch(KICKER);
-  // Demo filler (the sample population) is never in a–d and never above a real connection.
-  const ids = list.flatMap(({ ids }) => ids);
-  const real = list.filter(({ key }) => circleOf(key) !== 'e').flatMap(({ ids }) => ids);
-  expect(real.some((id) => id.startsWith('example-person-'))).toBe(false);
-  expect(Math.max(...real.map((id) => ids.indexOf(id)))).toBeLessThan(ids.findIndex((id) => id.startsWith('example-person-')));
-  expect(list.filter(({ key }) => key.startsWith('circle-a')).flatMap(({ ids }) => ids).sort()).toEqual(['ava', 'lena', 'marco']);
-  // Nearby circles come before other cities: Potsdam (35 km) is nearby, Leipzig is not.
-  expect(list.filter(({ key }) => key.startsWith('circle-a')).map(({ title }) => title)).toEqual(['Berlin', 'Potsdam']);
+  expect(list[0].key).toBe('connections');
+  expect(list[0].title).toBe('Close friends & people you met');
+  expect(list[0].kicker).toBe('');
+  expect(list.slice(1).every(({ key }) => circleOf(key) === 'e')).toBe(true);
+  const closeFriends = ['ava', 'lena', 'marco', 'mira', 'ravi'];
+  expect(list[0].ids.slice(0, closeFriends.length).sort()).toEqual(closeFriends);
+  expect(list[0].ids.slice(closeFriends.length)).toContain('christopher');
+  expect(new Set(list[0].ids).size).toBe(list[0].ids.length);
   await healthy(page);
 });
 
@@ -65,9 +56,11 @@ test('close-friend status is never sent anywhere while sorting or changing it', 
   await page.getByRole('menu', { name: 'Connection' }).getByRole('menuitemradio', { name: 'Close friend' }).click();
   await expect(header.getByRole('button', { name: 'Connection: Close friend' })).toBeVisible();
   expect((await stored(page)).people.find((person: { id: string }) => person.id === 'christopher').closeFriend).toBe(true);
-  // Christopher now sorts into the close friends nearby (on this device only).
+  // Christopher now sorts into the close-friend cards (on this device only).
   await page.goto('/#people');
-  await expect(page.locator('[data-group="circle-a:city:berlin"] [data-person-id="christopher"]')).toBeAttached();
+  const connections = page.locator('[data-group="connections"] [data-person-id]');
+  const ids = await connections.evaluateAll((cards) => cards.map((card) => card.getAttribute('data-person-id')));
+  expect(ids.indexOf('christopher')).toBeLessThan(ids.indexOf('ben'));
   await page.goto('/#posts');
   await expect(page.locator('#main-content .section-group').first()).toBeVisible();
   for (const request of requests) {

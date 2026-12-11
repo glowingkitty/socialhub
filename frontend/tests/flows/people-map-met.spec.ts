@@ -65,7 +65,7 @@ test('legend: each kind toggles on its own and the choice is remembered on this 
   await expect(map.getByRole('button', { name: 'Lena, where you met' })).toBeVisible();
   await expect(map.locator('[data-badge="home"]')).toHaveCount(0);
   // The stored choice holds no place or person, only the two switches.
-  expect(await page.evaluate(() => localStorage.getItem('socialhub.peopleMapLayers'))).toBe('{"home":false,"met":true}');
+  expect(await page.evaluate(() => localStorage.getItem('socialhub.peopleMapLayers'))).toBe('{"home":false,"met":true,"current":true}');
   await home.click();
   expect(await page.evaluate(() => localStorage.getItem('socialhub.peopleMapLayers'))).toBeNull();
 });
