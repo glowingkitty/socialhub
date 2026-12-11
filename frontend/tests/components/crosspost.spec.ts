@@ -103,6 +103,9 @@ test('Composer: an audience can include channels from different Buffer accounts'
   const dialog = page.getByRole('dialog', { name: 'Choose audience' });
   await expect(dialog.getByRole('checkbox', { name: /Ada on Mastodon.*7f3a/ })).toBeChecked();
   const studio = dialog.getByRole('checkbox', { name: /Ada’s studio.*3c2b/ });
+  const accountLabels = dialog.locator('.crosspost-name small').filter({ hasText: 'Buffer key ending' });
+  await expect(accountLabels).toHaveCount(5);
+  expect(await accountLabels.evaluateAll((labels) => labels.every((label) => label.scrollWidth <= label.clientWidth + 1))).toBe(true);
   await studio.check();
   await expect(studio).toBeChecked();
   await dialog.getByRole('button', { name: 'Done' }).click();
