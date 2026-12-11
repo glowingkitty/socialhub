@@ -1485,7 +1485,7 @@ export default function AppShell({
               className={["sc-appshell", "form-grid"].filter(Boolean).join(" ")}
             >
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {section === "events" ? "Event name" : "Space name"}
+                {section === "events" ? "Event name" : "Community name"}
                 <input
                   required
                   maxLength={120}

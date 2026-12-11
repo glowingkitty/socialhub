@@ -43,17 +43,16 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!editing && step < 2) {
-      if (title.trim()) setStep(step + 1);
-      return;
-    }
-    if (!title.trim() || saving || busy || preview) return;
+    if (!title.trim() || saving || busy) return;
     setError("");
-    const kept = links.filter((l) => l.url.trim());
-    if (kept.some((l) => !validHttps(l.url))) return setError(itemError("invalid_link"));
     const [day, time] = start.split("T");
     const startsAt = start ? toRfc3339(day, time) : "";
     if (start && !startsAt) return setError("Enter a valid date and time.");
+    if (!editing && step === 0) { setStep(1); return; }
+    const kept = links.filter((l) => l.url.trim());
+    if (kept.some((l) => !validHttps(l.url))) return setError(itemError("invalid_link"));
+    if (!editing && step === 1) { setStep(2); return; }
+    if (preview) return;
     const draft: ProjectBody = {
       ...(startsAt ? { starts_at: startsAt } : {}),
       ...(place.trim() ? { location: place.trim() } : {}),

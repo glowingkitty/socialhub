@@ -34,7 +34,7 @@ test('event composer: address by default, online nudge, external link, invited p
   await form.getByLabel('Event name').fill('Community repair night');
   await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(form.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
-  await expect(form.getByLabel('Address', { exact: true })).toBeVisible();
+  await form.getByLabel('Address', { exact: true }).fill('5 Workshop Street');
   await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(form.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
   await expect(form.getByRole('radio', { name: /Only people who sign up/ })).toBeChecked();

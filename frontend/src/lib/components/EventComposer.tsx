@@ -149,17 +149,16 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!editing && step < 2) {
-      if (title.trim()) setStep(step + 1);
-      return;
-    }
-    if (!title.trim() || saving || busy || preview) return;
+    if (!title.trim() || saving || busy) return;
     setError("");
     const starts_at = toRfc3339(startDate, startTime), ends_at = toRfc3339(endDate, endTime);
     if (!starts_at || !ends_at || !(new Date(ends_at) > new Date(starts_at))) return setError(itemError("invalid_event_time"));
+    if (!editing && step === 0) { setStep(1); return; }
     if (!online && address.trim().length < 3) return setError(itemError("address_required"));
     if (online && !validHttps(onlineUrl)) return setError(itemError("online_link_required"));
     if (external && !validHttps(externalUrl)) return setError(itemError("invalid_external_link"));
+    if (!editing && step === 1) { setStep(2); return; }
+    if (preview) return;
     if (audience === "invited" && !invitees.length) return setError(itemError("invites_required"));
     if (questions.some((q) => !q.text.trim())) return setError(itemError("question_required"));
     const form = questions.map((q) => ({ id: q.id, text: q.text.trim(), required: q.required }));
