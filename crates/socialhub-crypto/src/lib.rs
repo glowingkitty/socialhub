@@ -1,5 +1,6 @@
 //! Client-side primitives. Never send user secrets to this library on the server.
 pub mod calls;
+pub mod contact_buckets;
 pub mod contact_discovery;
 mod mls;
 pub mod notify;

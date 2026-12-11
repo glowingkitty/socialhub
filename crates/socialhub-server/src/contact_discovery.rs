@@ -30,6 +30,10 @@ pub fn router() -> Router<AppState> {
             "/contact-discovery/evaluate",
             post(evaluate).layer(DefaultBodyLimit::max(4096)),
         )
+        .route(
+            "/contact-discovery/permits",
+            post(permits).layer(DefaultBodyLimit::max(4096)),
+        )
 }
 
 async fn preference(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Preference>> {
@@ -79,6 +83,32 @@ async fn evaluate(
         .ok_or_else(|| ApiError::new(403, "device_unknown"))?;
     crate::limits::check_contact_discovery(&s, &account.id, &device, input.blinded.len() as u32)
         .await?;
+    evaluate_points(key, input).await
+}
+
+async fn permits(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(input): ApiJson<BlindRequest>,
+) -> Result<Json<Vec<Evaluation>>> {
+    let account = current(&s, &h).await?;
+    let key = s
+        .discovery_permits
+        .clone()
+        .ok_or_else(ApiError::unavailable)?;
+    let device = crate::account_security::session_device(&s, &h)
+        .await?
+        .ok_or_else(|| ApiError::new(403, "device_unknown"))?;
+    use socialhub_crypto::contact_buckets::BUCKETS_PER_LOOKUP;
+    let units = (input.blinded.len() * BUCKETS_PER_LOOKUP) as u32;
+    crate::limits::check_contact_discovery(&s, &account.id, &device, units).await?;
+    evaluate_points(key, input).await
+}
+
+async fn evaluate_points(
+    key: std::sync::Arc<socialhub_crypto::contact_discovery::DiscoveryKey>,
+    input: BlindRequest,
+) -> Result<Json<Vec<Evaluation>>> {
     let results = tokio::task::spawn_blocking(move || {
         input
             .blinded

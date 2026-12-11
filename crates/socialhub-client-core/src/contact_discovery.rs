@@ -2,8 +2,11 @@
 use crate::{decoded, encoded, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
-use socialhub_crypto::contact_discovery::{BlindedHandle, Digest32};
-use std::collections::{BTreeMap, BTreeSet};
+use socialhub_crypto::{
+    contact_buckets::{lookup_indices, prefix, read_bucket, LookupPermit, REQUEST_BYTES},
+    contact_discovery::{BlindedHandle, Digest32, HandleMaterial, ACCOUNT_BOX_BYTES},
+};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 impl<T: Transport> Client<T> {
     /// Compute keyed digests locally after sending randomized VOPRF points. The pinned key
@@ -13,26 +16,117 @@ impl<T: Transport> Client<T> {
         inputs: &[&str],
         pinned_key: &[u8; 32],
     ) -> Result<Vec<Digest32>> {
-        ensure!((1..=64).contains(&inputs.len()), "invalid_discovery_batch");
+        let reply = self.blinded_evaluations(
+            "/contact-discovery/evaluate",
+            inputs.iter().map(|value| value.as_bytes()),
+        )?;
+        reply
+            .into_iter()
+            .map(|(blind, point, proof)| blind.finish(&point, &proof, pinned_key))
+            .collect()
+    }
+
+    fn blinded_evaluations<'a>(
+        &mut self,
+        path: &str,
+        inputs: impl IntoIterator<Item = &'a [u8]>,
+    ) -> Result<Vec<(BlindedHandle, Vec<u8>, Vec<u8>)>> {
         let blinds = inputs
-            .iter()
-            .map(|input| BlindedHandle::new(input.as_bytes()))
+            .into_iter()
+            .map(BlindedHandle::new)
             .collect::<Result<Vec<_>>>()?;
+        ensure!((1..=64).contains(&blinds.len()), "invalid_discovery_batch");
         let blinded: Vec<_> = blinds.iter().map(|(_, point)| encoded(point)).collect();
-        let reply = self.post_json("/contact-discovery/evaluate", json!({ "blinded": blinded }))?;
+        let reply = self.post_json(path, json!({ "blinded": blinded }))?;
         let reply = reply.as_array().context("invalid_discovery_evaluation")?;
-        ensure!(reply.len() == inputs.len(), "invalid_discovery_evaluation");
+        ensure!(reply.len() == blinds.len(), "invalid_discovery_evaluation");
         blinds
             .into_iter()
             .zip(reply)
             .map(|((blind, _), evaluation)| {
-                blind.finish(
-                    &decoded(&evaluation["point"])?,
-                    &decoded(&evaluation["proof"])?,
-                    pinned_key,
-                )
+                Ok((
+                    blind,
+                    decoded(&evaluation["point"])?,
+                    decoded(&evaluation["proof"])?,
+                ))
             })
             .collect()
+    }
+
+    /// Issue unlinkable, one-use bearer permits. Keep issuance and redemption separate.
+    /// The caller supplies the pinned issuer key and the current public epoch.
+    pub fn issue_discovery_permits(
+        &mut self,
+        epoch: u64,
+        pinned_issuer: &[u8; 32],
+        count: usize,
+    ) -> Result<Vec<LookupPermit>> {
+        ensure!((1..=21).contains(&count), "invalid_discovery_batch");
+        let inputs: Vec<_> = (0..count).map(|_| LookupPermit::new_input(epoch)).collect();
+        let reply = self.blinded_evaluations(
+            "/contact-discovery/permits",
+            inputs.iter().map(|(_, input)| input.as_slice()),
+        )?;
+        inputs
+            .into_iter()
+            .zip(reply)
+            .map(|((nonce, _), (blind, point, proof))| {
+                Ok(LookupPermit {
+                    epoch,
+                    nonce,
+                    tag: blind.finish(&point, &proof, pinned_issuer)?,
+                })
+            })
+            .collect()
+    }
+
+    pub fn evaluate_discovery_material(
+        &mut self,
+        inputs: &[&str],
+        pinned_key: &[u8; 32],
+    ) -> Result<Vec<HandleMaterial>> {
+        let reply = self.blinded_evaluations(
+            "/contact-discovery/evaluate",
+            inputs.iter().map(|value| value.as_bytes()),
+        )?;
+        reply
+            .into_iter()
+            .map(|(blind, point, proof)| blind.finish_material(&point, &proof, pinned_key))
+            .collect()
+    }
+
+    /// Search with any bucket implementation carrying account boxes. Only locally matched
+    /// entries are opened, with the input-specific key retained from blinded evaluation.
+    pub fn discover_contact_accounts<L: BucketLookup<Connect = [u8; ACCOUNT_BOX_BYTES]>>(
+        &mut self,
+        contacts: impl IntoIterator<Item = (String, String)>,
+        pinned_key: &[u8; 32],
+        prefix_bits: u8,
+        lookup: &mut L,
+    ) -> Result<Vec<(String, uuid::Uuid)>> {
+        let handles = group_handles(contacts);
+        let mut digests = Vec::new();
+        let mut materials = BTreeMap::new();
+        for batch in handles.chunks(64) {
+            let inputs: Vec<_> = batch.iter().map(|(input, _)| input.as_str()).collect();
+            for ((_, ids), material) in batch
+                .iter()
+                .zip(self.evaluate_discovery_material(&inputs, pinned_key)?)
+            {
+                digests.extend(ids.iter().map(|id| (id.clone(), material.digest)));
+                materials.insert(material.digest, material);
+            }
+        }
+        let matches = match_contacts(lookup, prefix_bits, digests)?;
+        Ok(matches
+            .into_iter()
+            .filter_map(|row| {
+                let id = materials.get(&row.digest)?.open(&row.connect)?;
+                Some((row.contact_id, uuid::Uuid::from_bytes(id)))
+            })
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect())
     }
 
     /// Scan canonical handles without forwarding local IDs or complete digests to the transport.
@@ -45,11 +139,7 @@ impl<T: Transport> Client<T> {
         lookup: &mut L,
     ) -> Result<Vec<ContactMatch<L::Connect>>> {
         ensure!((1..=16).contains(&prefix_bits), "invalid_discovery_prefix");
-        let mut handles = BTreeMap::<_, BTreeSet<_>>::new();
-        for (id, canonical) in contacts {
-            handles.entry(canonical).or_default().insert(id);
-        }
-        let handles: Vec<_> = handles.into_iter().collect();
+        let handles = group_handles(contacts);
         let mut digests = Vec::new();
         for batch in handles.chunks(64) {
             let inputs: Vec<_> = batch.iter().map(|(input, _)| input.as_str()).collect();
@@ -120,6 +210,78 @@ impl<T: Transport> Client<T> {
     }
 }
 
+fn group_handles(
+    contacts: impl IntoIterator<Item = (String, String)>,
+) -> Vec<(String, BTreeSet<String>)> {
+    let mut handles = BTreeMap::<_, BTreeSet<_>>::new();
+    for (id, canonical) in contacts {
+        handles.entry(canonical).or_default().insert(id);
+    }
+    handles.into_iter().collect()
+}
+
+/// This transport has no access to account sessions, cookies, device IDs or saved contacts.
+pub trait AnonymousBucketTransport {
+    fn lookup(&mut self, request: [u8; REQUEST_BYTES]) -> Result<Vec<u8>>;
+}
+
+pub struct PlainBucketLookup<T> {
+    transport: T,
+    prefix_bits: u8,
+    permits: VecDeque<LookupPermit>,
+}
+
+impl<T> PlainBucketLookup<T> {
+    pub fn new(transport: T, prefix_bits: u8, permits: Vec<LookupPermit>) -> Self {
+        Self {
+            transport,
+            prefix_bits,
+            permits: permits.into(),
+        }
+    }
+}
+
+impl<T: AnonymousBucketTransport> BucketLookup for PlainBucketLookup<T> {
+    type Connect = [u8; ACCOUNT_BOX_BYTES];
+
+    fn fetch(&mut self, indices: &[u16]) -> Result<BTreeMap<u16, Vec<BucketEntry<Self::Connect>>>> {
+        let requested: BTreeSet<_> = indices.iter().copied().collect();
+        let mut result = BTreeMap::new();
+        for &real in &requested {
+            if result.contains_key(&real) {
+                continue;
+            }
+            let indices = lookup_indices(real, self.prefix_bits)?;
+            let permit = self
+                .permits
+                .pop_front()
+                .context("contact_discovery_permits_exhausted")?;
+            let response = self.transport.lookup(permit.request(indices))?;
+            let mut input = response.as_slice();
+            for index in indices {
+                let entries = read_bucket(&mut input)?;
+                if requested.contains(&index) && !result.contains_key(&index) {
+                    let entries = entries
+                        .map(|entry| {
+                            ensure!(
+                                prefix(&entry.digest, self.prefix_bits)? == index,
+                                "wrong_discovery_bucket"
+                            );
+                            Ok(BucketEntry {
+                                digest: entry.digest,
+                                connect: entry.account_box,
+                            })
+                        })
+                        .collect::<Result<Vec<_>>>()?;
+                    result.insert(index, entries);
+                }
+            }
+            ensure!(input.is_empty(), "invalid_discovery_bucket_trailer");
+        }
+        Ok(result)
+    }
+}
+
 /// Produce the same canonical input for verified enrollment and an on-device lookup.
 /// Accept only explicit international numbers. Country inference belongs to the importer.
 pub fn phone_input(raw: &str) -> Option<String> {
@@ -169,6 +331,7 @@ pub trait BucketLookup {
 
 pub struct ContactMatch<Connect> {
     pub contact_id: String,
+    digest: Digest32,
     pub connect: Connect,
 }
 
@@ -202,6 +365,7 @@ pub fn match_contacts<L: BucketLookup>(
             if let Some(contacts) = digests.get(&entry.digest) {
                 matches.extend(contacts.iter().map(|id| ContactMatch {
                     contact_id: id.clone(),
+                    digest: entry.digest,
                     connect: entry.connect.clone(),
                 }));
             }

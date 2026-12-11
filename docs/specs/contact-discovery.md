@@ -1,8 +1,8 @@
 # Saved-contact discovery
 
-The lookup transport is pending. The opt-in preference, blinded evaluation, local matching and
-quota policy are implemented independently in the candidate branch. The current app does not
-publish enrolled handles or start discovery traffic.
+Marco chose plain prefix buckets on 11 December. The candidate contains a credential-free
+development bucket endpoint and an interchangeable Rust client transport. The apps do not start
+live discovery traffic.
 
 ## Consent and enrollment
 
@@ -11,18 +11,52 @@ upgrade can store consent transactionally. Signed-in accounts change it under Se
 The preference is included in account data export and removed with the account. The separate
 People directory preference remains independent.
 
-Only publish a handle after ownership verification and explicit consent. At enrollment the
-server derives a 32-byte digest from an RFC 9497 ristretto255-SHA512 VOPRF with a dedicated secret
-seed, then applies domain-separated SHA-256. A device obtains the same value by sending freshly
-blinded group elements to the evaluator and checking the proof against the pinned registry key.
-The evaluator does not receive normalized handles, full hashes or local contact IDs. A leaked
-registry alone does not let someone compute the digests of guesses without the key or evaluator.
-Authorized users can still test known handles within the applicable lookup budget.
+Verified enrollment must publish entries only with explicit consent and proof of handle ownership.
+The owner device obtains a VOPRF result (RFC 9497 ristretto255-SHA512) by sending freshly blinded
+group elements and checking the proof against the pinned registry key. It uses separate derivations
+for the 32-byte public digest and the AES-256-GCM key. HKDF derives the box key from the canonical
+handle and the nonpublic VOPRF output. The 44-byte box carries a random 12-byte nonce, the account
+UUID encrypted as 16 bytes, and the 16-byte authentication tag. The digest is authenticated as
+associated data. A copied registry or bucket response alone gives neither the box key nor a way
+to compute it offline from a guessed handle.
 
-The evaluator is unavailable without `SOCIALHUB_CONTACT_DISCOVERY_SEED` and requires an
-authenticated account and device. An activated release needs a pinned public key and registry
-epoch, verified enrollment and prompt removal on revocation, key rotation and a bucket transport.
-No seed or registry is configured for this candidate.
+The service that holds the VOPRF seed can evaluate guesses. For a party that can both compute the
+VOPRF result and read a bucket, a successfully guessed handle is enough to open its box. A party
+handling raw ownership proofs or linked publication receipts may know the owner independently of
+the box. Production needs a separate evaluator trust boundary and verified enrollment and
+revocation before the box can offer the intended protection from the bucket service. Account
+holders can test guessed or known handles within the evaluator and permit budgets.
+
+## Plain bucket reads
+
+Each real read requests three distinct prefixes in random order, including two uniform decoys.
+Prefixes are unsigned 16-bit integers. Snapshot geometry permits 4–1,024 buckets and each served
+bucket must contain 2,000–8,192 distinct correctly routed digests. The development file holds a
+one-byte prefix width followed by each bucket in prefix order. A bucket contains a 16-bit count
+and fixed 76-byte digest-and-box entries sorted by digest. Responses contain the three requested
+buckets in request order. The client can reuse a decoy response for another real bucket needed in
+the same check.
+
+Fixed three-prefix requests hide which of those buckets the client needed. They disclose all
+three possible prefixes to the bucket service. At 10,000 entries the test registry has four
+buckets, so a response carries roughly three quarters of its opaque entries. Repeated reads can
+collect most or all of an index and correlated requests can narrow the candidates. Permission
+budgets limit that work. Response lengths reveal bucket populations.
+
+An account session and a registered device can issue blinded one-use permits. The issuer has a
+separate VOPRF seed and charges three quota units per permit. The nonce and epoch are local inputs
+to blinding. The bucket request is 78 bytes with the epoch, fresh nonce, privately verifiable tag
+and three prefixes. The read endpoint rejects session, cookie and device headers, consumes each
+nonce once and charges a site-wide window atomically. Only the replay nonce and aggregate count
+go into the temporary cache. Responses carry `Cache-Control: no-store`. The app adds no lookup
+content to logs. The permit mechanism uses the Privacy Pass separation of issuance and redemption
+with a SocialHub-specific binary token format.
+
+Cryptographic blinding keeps the account out of the redemption token. A direct HTTP connection
+still exposes the source address and timing to the network edge. A production topology needs
+credential-free relay traffic, independent controls so operators cannot join relay and bucket
+metadata, no request logging throughout the path, and prefetched permits independent of lookup
+timing. The development snapshot and permit issuer are disabled outside development explicitly.
 
 ## Local checks and connection
 
@@ -33,22 +67,21 @@ cannot be matched as usernames. The import write marks a check due in the same j
 A completed check schedules the next one after seven days. The client must defer when offline
 or unable to run and retry without moving the successful-check timestamp.
 
-The `BucketLookup` interface accepts bucket indices and returns bucket entries. A transport can
-pad plain prefix requests with decoys or hide indices using private information retrieval. Exact
-digests are matched locally, and notices use the saved name. A live **Connect** action must
-validate an explicit, revocable discovery capability and use the existing consent-based request.
-Discovery conveys no proof of meeting and never includes a profile-link secret. The live
-notice, Connect routing and background execution depend on the published registry and transport.
+The `BucketLookup` interface accepts bucket indices and returns bucket entries. Exact digests
+are matched and boxes opened locally. A match can link back to the original saved contact.
+The apps still need to run the check when due and present the result using the local saved name.
+A live **Connect** action must recheck enrollment and use the existing consent-based request.
+Discovery conveys no proof of meeting and never includes a profile-link secret.
 
 ## Limits
 
-Per request, evaluate at most 64 items. Charge each work unit against a device, the associated
-account and a shared global fixed window in one atomic cache operation. The defaults are
-256/min, 1,024/h and 4,096/day per device, 512/min, 2,048/h and 8,192/day per account, and
-20,000/min globally. These are bounded candidate values. The bucket transport will need to
-charge the number of requested buckets, including decoys, and may need a higher cost per PIR
-query. A rejected request includes `Retry-After` and leaves all quotas unchanged. The service
-fails closed if the shared counter is unavailable.
+Per request, evaluate at most 64 items or issue at most 21 permits at three units each. Charge
+each unit against a device, the associated account and a shared global fixed window atomically.
+Defaults are 256/min, 1,024/h and 4,096/day per device, 512/min, 2,048/h and 8,192/day per
+account, and 20,000/min globally. Redemption separately charges three units per request to the
+service-wide minute limit. A quota rejection includes `Retry-After` and leaves the counters
+unchanged. The endpoints fail closed when the shared counter is unavailable.
 
-See [the E2B comparison](../reports/contact-discovery-retrieval.md) for measured CPU and body
-sizes and the residual privacy risks of each transport.
+References: [RFC 9497](https://www.rfc-editor.org/rfc/rfc9497.html),
+[Privacy Pass architecture](https://www.rfc-editor.org/rfc/rfc9576.html),
+[proof-of-concept transport comparison](../reports/contact-discovery-retrieval.md).

@@ -40,6 +40,9 @@ pub struct Settings {
     pub identifier_key: Option<String>,
     /// Hex-encoded 32-byte VOPRF seed. The evaluator is unavailable when unset.
     pub contact_discovery_seed: Option<String>,
+    /// Development snapshot of boxed contacts and a separate blind permit seed.
+    pub contact_discovery_snapshot: Option<String>,
+    pub contact_discovery_permit_seed: Option<String>,
     /// Product name used in emails; the final name is not chosen yet.
     pub product_name: String,
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
@@ -114,6 +117,8 @@ impl Default for Settings {
             authenticator_key: None,
             identifier_key: None,
             contact_discovery_seed: None,
+            contact_discovery_snapshot: None,
+            contact_discovery_permit_seed: None,
             product_name: "SocialHub".into(),
             web_url: None,
             anonymous_pow_bits: 18,
@@ -154,7 +159,11 @@ impl Settings {
                     )),
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
                     // Empty means unset (the staging compose file passes them through).
-                    "signup_cap" | "signup_email_domain" | "contact_discovery_seed"
+                    "signup_cap"
+                    | "signup_email_domain"
+                    | "contact_discovery_seed"
+                    | "contact_discovery_snapshot"
+                    | "contact_discovery_permit_seed"
                         if v.trim().is_empty() =>
                     {
                         continue
@@ -308,6 +317,9 @@ pub struct AppState {
     pub settings: Settings,
     pub objects: ObjectStore,
     pub cache: redis::Client,
+    pub(crate) discovery_snapshot: Option<std::sync::Arc<crate::contact_buckets::Snapshot>>,
+    pub(crate) discovery_permits:
+        Option<std::sync::Arc<socialhub_crypto::contact_discovery::DiscoveryKey>>,
     pub(crate) discovery_key:
         Option<std::sync::Arc<socialhub_crypto::contact_discovery::DiscoveryKey>>,
     /// In-process counters: the fallback rate limiter used while Dragonfly fails, and the guest
@@ -335,6 +347,32 @@ impl AppState {
                     .map(std::sync::Arc::new)
             })
             .transpose()?;
+        let discovery_snapshot = settings
+            .contact_discovery_snapshot
+            .as_deref()
+            .map(|path| {
+                anyhow::ensure!(
+                    settings.development,
+                    "contact discovery snapshots are development only"
+                );
+                crate::contact_buckets::Snapshot::open(path).map(std::sync::Arc::new)
+            })
+            .transpose()?;
+        let discovery_permits = settings
+            .contact_discovery_permit_seed
+            .take()
+            .map(|seed| {
+                anyhow::ensure!(
+                    settings.development,
+                    "contact discovery permit issuer is development only"
+                );
+                let mut bytes = [0; 32];
+                hex::decode_to_slice(seed, &mut bytes)
+                    .map_err(|_| anyhow::anyhow!("invalid contact discovery permit seed"))?;
+                socialhub_crypto::contact_discovery::DiscoveryKey::from_permit_seed(&bytes)
+                    .map(std::sync::Arc::new)
+            })
+            .transpose()?;
         Ok(Self {
             clock_offset: Default::default(),
             pool,
@@ -342,6 +380,8 @@ impl AppState {
             objects,
             cache,
             discovery_key,
+            discovery_snapshot,
+            discovery_permits,
             local: Default::default(),
         })
     }

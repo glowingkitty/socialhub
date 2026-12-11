@@ -1,6 +1,12 @@
 //! Keyed contact digests using RFC 9497 VOPRF, ristretto255-SHA512.
-use anyhow::Result;
+use aes_gcm::{
+    aead::{Aead, Payload},
+    Aes256Gcm, KeyInit, Nonce,
+};
+use anyhow::{anyhow, Result};
+use hkdf::Hkdf;
 use rand::rngs::OsRng;
+use rand::RngCore;
 use sha2::{Digest, Sha256};
 use voprf::{BlindedElement, EvaluationElement, Proof, Ristretto255, VoprfClient, VoprfServer};
 
@@ -11,6 +17,60 @@ pub struct BlindedHandle {
     input: zeroize::Zeroizing<Vec<u8>>,
 }
 pub struct DiscoveryKey(VoprfServer<Ristretto255>);
+
+/// The public digest does not contain the separate key used to open the box.
+pub struct HandleMaterial {
+    pub digest: Digest32,
+    box_key: zeroize::Zeroizing<[u8; 32]>,
+}
+
+pub const ACCOUNT_BOX_BYTES: usize = 44;
+
+impl HandleMaterial {
+    fn new(input: &[u8], output: &[u8]) -> Result<Self> {
+        let mut key = zeroize::Zeroizing::new([0; 32]);
+        Hkdf::<Sha256>::new(Some(input), output)
+            .expand(b"socialhub/contact-account-box/v1", &mut *key)
+            .map_err(|_| anyhow!("invalid_contact_box_key"))?;
+        Ok(Self {
+            digest: digest(output),
+            box_key: key,
+        })
+    }
+
+    pub fn seal(&self, account_id: &[u8; 16]) -> Result<[u8; ACCOUNT_BOX_BYTES]> {
+        let mut nonce = [0; 12];
+        OsRng.fill_bytes(&mut nonce);
+        let cipher = Aes256Gcm::new((&*self.box_key).into());
+        let sealed = cipher
+            .encrypt(
+                Nonce::from_slice(&nonce),
+                Payload {
+                    msg: account_id,
+                    aad: &self.digest,
+                },
+            )
+            .map_err(|_| anyhow!("contact_box_seal_failed"))?;
+        let mut bytes = [0; ACCOUNT_BOX_BYTES];
+        bytes[..12].copy_from_slice(&nonce);
+        bytes[12..].copy_from_slice(&sealed);
+        Ok(bytes)
+    }
+
+    pub fn open(&self, bytes: &[u8; ACCOUNT_BOX_BYTES]) -> Option<[u8; 16]> {
+        let cipher = Aes256Gcm::new((&*self.box_key).into());
+        let plain = cipher
+            .decrypt(
+                Nonce::from_slice(&bytes[..12]),
+                Payload {
+                    msg: &bytes[12..],
+                    aad: &self.digest,
+                },
+            )
+            .ok()?;
+        plain.try_into().ok()
+    }
+}
 
 impl BlindedHandle {
     pub fn new(input: &[u8]) -> Result<(Self, [u8; 32])> {
@@ -25,15 +85,25 @@ impl BlindedHandle {
     }
 
     pub fn finish(self, evaluation: &[u8], proof: &[u8], public_key: &[u8]) -> Result<Digest32> {
+        Ok(self.finish_material(evaluation, proof, public_key)?.digest)
+    }
+
+    pub fn finish_material(
+        self,
+        evaluation: &[u8],
+        proof: &[u8],
+        public_key: &[u8],
+    ) -> Result<HandleMaterial> {
         let point = EvaluationElement::deserialize(evaluation)?;
         let proof = Proof::deserialize(proof)?;
         let key = <Ristretto255 as voprf::Group>::deserialize_elem(public_key)?;
-        Ok(digest(&self.state.finalize(
+        let output = zeroize::Zeroizing::new(<[u8; 64]>::from(self.state.finalize(
             &self.input,
             &point,
             &proof,
             key,
-        )?))
+        )?));
+        HandleMaterial::new(&self.input, &*output)
     }
 }
 
@@ -61,6 +131,13 @@ impl DiscoveryKey {
     /// The caller must establish consent and ownership before indexing this value.
     pub fn enrolled_digest(&self, verified_input: &[u8]) -> Result<Digest32> {
         Ok(digest(&self.0.evaluate(verified_input)?))
+    }
+
+    pub fn from_permit_seed(seed: &[u8; 32]) -> Result<Self> {
+        Ok(Self(VoprfServer::new_from_seed(
+            seed,
+            b"socialhub/contact-bucket-issuer/v1",
+        )?))
     }
 }
 
