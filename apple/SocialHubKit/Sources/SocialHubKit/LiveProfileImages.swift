@@ -110,7 +110,6 @@ extension LiveSession: ProfileImageBackend {
         } else {
             ownMediaSync.publicVersion = nil
         }
-        if kind == .private { await refreshVerification() }
     }
 
     func setOwnImage(_ kind: ProfileImageKind, _ image: OwnProfileImage?) {
@@ -144,7 +143,6 @@ extension LiveSession: ProfileImageBackend {
         if needPublic { publicThumb = try? await client.profileImage(person: "me", kind: "public", size: "small") }
         // Signed out (or another account) meanwhile: drop what arrived.
         guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account else { return }
-        let hadPrivate = ownProfileImages[.private]?.path
         var pending = status.pending
         if !status.hasPrivate {
             setOwnImage(.private, nil)
@@ -172,7 +170,6 @@ extension LiveSession: ProfileImageBackend {
             onChange?()
         }
         scheduleOwnImageRetry(pending)
-        if verification == nil || ownProfileImages[.private]?.path != hadPrivate { await refreshVerification() }
     }
 
     /// The own pictures and backgrounds again when due (`after` seconds since the last check).
