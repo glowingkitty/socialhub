@@ -5,13 +5,13 @@ export default async function languageSettings(page, { caption, checkpoint }) {
   await opener.first().click();
   const menu = page.getByRole("dialog", { name: "Settings" });
   await menu.getByRole("button", { name: "Appearance", exact: true }).click();
-  const picker = menu.getByRole("combobox", { name: "Language", exact: true });
-  await expect(picker).toHaveValue("system");
+  const picker = menu.getByRole("group", { name: "Language", exact: true });
+  await expect(picker.locator('[data-language-value="system"]')).toHaveAttribute("aria-pressed", "true");
   caption("Appearance settings offer English, German and the system language.");
   await checkpoint("system");
 
-  await picker.selectOption("de");
-  await expect(page.getByRole("combobox", { name: "Sprache", exact: true })).toHaveValue("de");
+  await picker.getByRole("button", { name: "Deutsch" }).click();
+  await expect(page.getByRole("group", { name: "Sprache", exact: true }).getByRole("button", { name: "Deutsch" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
   caption("The settings switch to German in place.");
   await checkpoint("german");

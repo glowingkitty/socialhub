@@ -826,7 +826,7 @@ STATES.push(
   { id: "settings-appearance", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("appearance")],
     measure: [".settings-back", ".settings-title", ".settings-page select"] },
   { id: "settings-language-german", hash: "people", devices: composerDevices, explicit: true, fresh: true,
-    steps: [openSettings, settingsGroup("appearance"), { select: "[data-language-setting]", value: "de", waitFor: 'html[lang="de"]' }],
+    steps: [openSettings, settingsGroup("appearance"), { click: '[data-language-value="de"]', waitFor: 'html[lang="de"]' }],
     measure: [".settings-back", ".settings-title", "[data-language-setting]"] },
   // Removal requests (DSA Art. 16; docs/specs/removal-requests.md): Apple RemovalRequestUITests.
   { id: "settings-removal", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("removal")],
@@ -1336,9 +1336,8 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.select ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
               if (step.fill) await target.fill(step.value);
-              else if (step.select) await target.selectOption(step.value);
               // Open the link a field shows in this tab (share links: the key rides in the fragment).
               else if (step.followLink) {
                 const next = new URL(await target.inputValue());
