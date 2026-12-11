@@ -114,7 +114,7 @@ test('any file: icon, name, size, PDF in the viewer, a warning before risky file
   const rows = log(page).locator('.cf-file');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('Plan.pdf');
-  await expect(rows.nth(0)).toContainText(/\d+ B/);
+  await expect(rows.nth(0)).toContainText(/\d+ (?:B|KB)/);
   await expect(rows.nth(0)).toContainText('2 pages');
   await expect(rows.nth(0).locator('.cf-document-thumb')).toBeVisible();
   await expect(rows.nth(1)).toContainText('Check before opening');

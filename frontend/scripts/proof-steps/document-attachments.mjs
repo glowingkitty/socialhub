@@ -7,7 +7,13 @@ export default async function steps(page, { caption, checkpoint }) {
     { name: "Workshop plan.pdf", mimeType: "application/pdf", buffer: Buffer.from(samplePdf()) },
   ]);
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await log.locator(".cf-document-thumb").waitFor();
+  try {
+    await log.locator(".cf-document-thumb").waitFor({ timeout: 12_000 });
+  } catch (error) {
+    await checkpoint("preview-unavailable");
+    console.error(await log.innerText());
+    throw error;
+  }
   caption("The attachment shows a first-page preview and the page count.");
   await page.waitForTimeout(1400);
   await checkpoint("file-card");
