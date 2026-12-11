@@ -850,8 +850,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     private var phoneHistory: [String: [WatchChatMessage]] = [:]
 
     func loadPhoneHistory(_ id: String) async {
-        guard phoneReachable, live?.isSignedIn == true,
-              let data = try? JSONEncoder().encode(WatchCommand.history(id)) else { return }
+        guard phoneReachable, live?.isSignedIn == true, let account = live?.status?.accountId,
+              let data = try? JSONEncoder().encode(WatchCommand.history(id, account: account)) else { return }
         let raw = try? await withCheckedThrowingContinuation { (reply: CheckedContinuation<Data, Error>) in
             WCSession.default.sendMessageData(data, replyHandler: { reply.resume(returning: $0) },
                                               errorHandler: { reply.resume(throwing: $0) })

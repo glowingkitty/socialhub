@@ -72,9 +72,11 @@ public enum WatchPhoneHistory {
     /// The newest messages the phone sends for one chat.
     public static let limit = 200
 
-    /// What the phone answers for a chat (no disappearing messages, no media or keys).
-    public static func messages(_ chat: LiveChat) -> [WatchChatMessage] {
-        Array(chat.messages.compactMap(WatchChatMessage.init(message:)).suffix(limit))
+    /// What the phone answers for a chat (no disappearing messages, no media or keys): nothing
+    /// unless the watch is signed in to the phone's own account.
+    public static func messages(_ chat: LiveChat?, phoneAccount: String?, watchAccount: String) -> [WatchChatMessage] {
+        guard let chat, let phoneAccount, phoneAccount == watchAccount else { return [] }
+        return Array(chat.messages.compactMap(WatchChatMessage.init(message:)).suffix(limit))
     }
 
     /// The watch's own messages plus the phone's it doesn't have, in time order; the watch's
@@ -94,6 +96,7 @@ public enum WatchPhoneHistory {
 public enum WatchCommand: Codable, Sendable {
     case pair(String)
     case callOnPhone(String)
-    /// A chat's messages from the phone's history (`WatchPhoneHistory`); answered as JSON.
-    case history(String)
+    /// A chat's messages from the phone's history (`WatchPhoneHistory`), for the watch's
+    /// account; answered as JSON.
+    case history(String, account: String)
 }

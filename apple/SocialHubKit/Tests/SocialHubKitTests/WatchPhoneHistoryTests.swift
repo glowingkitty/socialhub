@@ -29,4 +29,17 @@ final class WatchPhoneHistoryTests: XCTestCase {
         XCTAssertNil(decoded[0].authorId)
         XCTAssertNil(decoded[0].sentAt)
     }
+
+    func testThePhoneAnswersOnlyAWatchOfItsOwnAccount() {
+        let chat = LiveChat(id: "c1", personIds: ["acct:p2"], title: "Mika", messages: [
+            LiveMessage(id: "m1", authorId: "acct:p2", sender: "mika", text: "Hi", createdAt: "2026-11-29T10:00:00Z"),
+        ])
+        let same = WatchPhoneHistory.messages(chat, phoneAccount: "a1", watchAccount: "a1")
+        XCTAssertEqual(same.map(\.id), ["m1"])
+        XCTAssertEqual(same[0].authorId, "acct:p2")
+        XCTAssertNotNil(same[0].sentAt)
+        XCTAssertTrue(WatchPhoneHistory.messages(chat, phoneAccount: "a1", watchAccount: "other").isEmpty)
+        XCTAssertTrue(WatchPhoneHistory.messages(chat, phoneAccount: nil, watchAccount: "a1").isEmpty)
+        XCTAssertTrue(WatchPhoneHistory.messages(nil, phoneAccount: "a1", watchAccount: "a1").isEmpty)
+    }
 }

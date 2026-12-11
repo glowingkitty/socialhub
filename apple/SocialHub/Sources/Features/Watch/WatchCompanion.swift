@@ -24,8 +24,8 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveMessageData data: Data, replyHandler: @escaping (Data) -> Void) {
         let command = try? JSONDecoder().decode(WatchCommand.self, from: data)
         Task { @MainActor in
-            if case .history(let id) = command {
-                replyHandler(self.history(id))
+            if case .history(let id, let account) = command {
+                replyHandler(self.history(id, account: account))
                 return
             }
             let note = self.handle(command)
@@ -35,9 +35,10 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
 
     /// The watch reads a chat's earlier messages from this phone (docs/specs/chat-history.md):
     /// JSON `[WatchChatMessage]`, empty when signed out or the chat isn't here.
-    private func history(_ id: String) -> Data {
-        guard let live = model?.guest.live, live.isSignedIn, let chat = live.chat(id) else { return Data("[]".utf8) }
-        return (try? JSONEncoder().encode(WatchPhoneHistory.messages(chat))) ?? Data("[]".utf8)
+    private func history(_ id: String, account: String) -> Data {
+        guard let live = model?.guest.live, live.isSignedIn else { return Data("[]".utf8) }
+        let messages = WatchPhoneHistory.messages(live.chat(id), phoneAccount: live.status?.accountId, watchAccount: account)
+        return (try? JSONEncoder().encode(messages)) ?? Data("[]".utf8)
     }
 
     private func handle(_ command: WatchCommand?) -> String {
