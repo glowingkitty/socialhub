@@ -99,7 +99,7 @@ remote_env() {
   done < <(compgen -e | grep '^TEST_RUNNER_SH_' || true)
   printf 'export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"\n'
   printf '[[ -n "${DEVELOPER_DIR:-}" ]] || export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer\n'
-  printf 'cd %q\n' "$MAC_REPO"
+  printf 'cd %q || exit 1\n' "$MAC_REPO"
 }
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=20)
 on_mac() { ssh "${ssh_opts[@]}" "$SSH_TARGET" /bin/bash -s; }   # script on stdin
@@ -133,10 +133,16 @@ elif (( tests_only )); then
   done
 fi
 
-# --- 3. Mac checkout at exactly $sha ------------------------------------------------------------
-# Under the Mac's Xcode lock, so it never moves the checkout under another chat's running build
-# (that build's --expect-commit would also refuse a moved checkout).
-say "moving the Mac checkout (waits for the Xcode lock while another Apple run is going)"
+# --- 3. checkout, build, and upload under one Mac Xcode lock ---------------------------------
+build="${SOCIALHUB_APPLE_RESUME_BUILD:-$(date -u +%Y%m%d%H%M)}"
+[[ "$build" =~ ^[0-9]{1,18}$ ]] || die "build number must be digits"
+[[ -z "${SOCIALHUB_APPLE_RESUME_BUILD:-}" ]] || mac_args+=(--resume-archives)
+mkdir -p "$root/.local/apple-release"
+log="$root/.local/apple-release/$build.log"
+say "running scripts/apple-testflight.sh on the Mac (build $build); log: $log"
+set +e
+# A simulator run may have left another revision or local changes while this release waited.
+# Preserve those changes and select the release commit before launching Xcode on the same lock.
 {
   remote_env
   printf 'sha=%q\n' "$sha"
@@ -166,39 +172,14 @@ fi
 git checkout -q --detach "$sha"
 [[ "$(git rev-parse HEAD)" == "$sha" ]] || { echo "[mac] checkout failed"; exit 1; }
 echo "[mac] checkout at ${sha:0:12}"
-MAC
-} | ssh "${ssh_opts[@]}" "$SSH_TARGET" "lockf -k -t 7200 $(printf %q "$SOCIALHUB_MAC_XCODE_LOCK") /bin/bash -s" \
-  || die "could not move the Mac checkout ($MAC_REPO) to ${sha:0:12}"
-
-# --- 4. build, test, upload on the Mac -----------------------------------------------------------
-build="${SOCIALHUB_APPLE_RESUME_BUILD:-$(date -u +%Y%m%d%H%M)}"
-[[ "$build" =~ ^[0-9]{1,18}$ ]] || die "build number must be digits"
-[[ -z "${SOCIALHUB_APPLE_RESUME_BUILD:-}" ]] || mac_args+=(--resume-archives)
-mkdir -p "$root/.local/apple-release"
-log="$root/.local/apple-release/$build.log"
-say "running scripts/apple-testflight.sh on the Mac (build $build); log: $log"
-set +e
-# The whole run holds the Xcode lock from here on: the checkout step above released it, and
-# another chat's run that got the lock in between may have moved the checkout. Under the lock,
-# put a clean checkout back on $sha before testing (local changes were saved in step 3).
-{
-  remote_env
-  printf 'sha=%q\n' "$sha"
-  cat <<'MAC'
 export SOCIALHUB_XCODE_LOCK_HELD=1
-if [[ "$(git rev-parse HEAD)" != "$sha" ]]; then
-  if [[ -z "$(git status --porcelain -- . ':(exclude)apple/SocialHub/Info.plist' ':(exclude)apple/SocialHub/Info-macOS.plist')" ]]; then
-    echo "[mac] another run moved the checkout while this one waited; back to ${sha:0:12}"
-    git checkout -q --detach "$sha"
-  fi
-fi
 MAC
   # Hold an idle-sleep assertion while the build runs. The Mac releases it when the script exits.
   printf 'exec /usr/bin/caffeinate -i scripts/apple-testflight.sh --no-pull --expect-commit %q --build %q' "$sha" "$build"
   # printf with no arguments would still print one empty quoted word.
   (( ${#mac_args[@]} )) && printf ' %q' "${mac_args[@]}"
   printf ' </dev/null\n'
-} | { say "waiting for the Mac's Xcode lock (another Apple run may be going)"
+} | { say "waiting for the Mac's Xcode lock before checkout and build"
       timeout --kill-after=60 "${mac_timeout_minutes}m" ssh "${ssh_opts[@]}" "$SSH_TARGET" "lockf -k -t 7200 $(printf %q "$SOCIALHUB_MAC_XCODE_LOCK") /bin/bash -s"; } 2>&1 | tee "$log"
 status=("${PIPESTATUS[@]}")
 (( status[1] == 124 || status[1] == 137 )) \
