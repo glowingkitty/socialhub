@@ -170,8 +170,6 @@
   "enterTitle": "Añadir un contacto",
   "photoInput": "Haz o elige una foto de los dos",
   "photoAlt": "Foto del contacto",
-  "photoCaptureLine1": "Haz una foto",
-  "photoCaptureLine2": "de los dos",
   "removePhoto": "Quitar foto",
   "linkedAccounts": "Cuentas vinculadas",
   "a11yLinked": "{platform} vinculado: {accounts}",
@@ -224,5 +222,16 @@
   "a11yPrivate": "privado",
   "a11yShared": "compartido",
   "a11yExpanded": "Desplegado",
-  "a11yCollapsed": "Contraído"
+  "a11yCollapsed": "Contraído",
+  "photoCapture": "Haz una foto\nde los dos",
+  "scanInstructionOr": "Escanea el código QR de SocialHub\no de otra app social, o",
+  "a11yManualHint": "Desliza hacia arriba o toca para añadir un contacto",
+  "a11yReadNfc": "Leer un contacto por NFC",
+  "nfcNoContact": "Esa etiqueta no tiene ningún contacto que SocialHub pueda leer.",
+  "updatedDevice": "Contacto actualizado en este dispositivo.",
+  "savedDevice": "Contacto guardado en este dispositivo.",
+  "saveFailedDevice": "No se pudo guardar este contacto en este dispositivo.",
+  "openedFromQrOrSearch": "Abierto desde un QR de SocialHub o una búsqueda de usuario",
+  "fallbackName": "contacto",
+  "formNoteDevice": "Se guarda solo en este dispositivo. La búsqueda de lugares y direcciones envía lo que escribes a Apple Mapas."
 }

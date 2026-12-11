@@ -3,7 +3,7 @@ import ContactImageCrop from "./ContactImageCrop";
 import { ImageFileInput, UploadIcon } from "./ImageUpload";
 import { useGuestAccount } from "#lib/backend/guest";
 import { REAL_BACKEND } from "#lib/backend";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useStore } from "#lib/store";
 import "./ContactForm.css";
 import PlatformIcon, { linkText, platformName } from "./PlatformIcon";
@@ -177,9 +177,7 @@ export default function ContactForm(props: Props) {
                   <UploadIcon />
                 </span>
                 <span className="photo-text" data-component="ContactForm">
-                  {t("addContact.photoCaptureLine1")}
-                  <br />
-                  {t("addContact.photoCaptureLine2")}
+                  {t("addContact.photoCapture").split("\n").map((line, i) => <Fragment key={i}>{i ? <br /> : null}{line}</Fragment>)}
                 </span>
               </>
             )}

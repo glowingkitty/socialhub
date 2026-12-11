@@ -17,8 +17,6 @@
   "platformText": "Name of the 'plain text' account type",
   "linkOpaqueQr": "Label of a scanned WhatsApp QR code that hides the phone number",
   "linkChannel": "A WhatsApp channel (noun)",
-  "photoCaptureLine1": "First line of 'Capture a photo / of you two' on the contact photo circle",
-  "photoCaptureLine2": "Second line after addContact.photoCaptureLine1",
   "a11yLinked": "e.g. 'Signal linked: @maria.42'",
   "name": "Field label: the contact's name",
   "noteUnsupported": "{scheme} is a URL scheme like 'ftp'",
@@ -30,5 +28,8 @@
   "placeholderUsername": "Example handle in a text field placeholder",
   "a11yEmail": "Action: write an email to {value}",
   "a11yPrivate": "VoiceOver value of a private contact method",
-  "a11yShared": "VoiceOver value of a contact method the person shared"
+  "a11yShared": "VoiceOver value of a contact method the person shared",
+  "fallbackName": "Stands in for a contact without a name in 'Back to {name}'",
+  "photoCapture": "Two lines on the contact photo circle",
+  "scanInstructionOr": "Apple: followed by the search field"
 }

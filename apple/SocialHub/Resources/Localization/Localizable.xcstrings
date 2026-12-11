@@ -439,6 +439,35 @@
       },
       "comment": "e.g. 'Signal linked: @maria.42'"
     },
+    "addContact.a11yManualHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe up or tap to enter a contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach oben wischen oder tippen, um einen Kontakt einzugeben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza hacia arriba o toca para añadir un contacto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balaie vers le haut ou touche pour saisir un contact"
+          }
+        }
+      }
+    },
     "addContact.a11yOnlyYou": {
       "extractionState": "manual",
       "localizations": {
@@ -556,6 +585,35 @@
         }
       },
       "comment": "VoiceOver value of a private contact method"
+    },
+    "addContact.a11yReadNfc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read a contact via NFC"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt per NFC lesen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leer un contacto por NFC"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire un contact via NFC"
+          }
+        }
+      }
     },
     "addContact.a11yRemoveField": {
       "extractionState": "manual",
@@ -1925,6 +1983,36 @@
         }
       }
     },
+    "addContact.fallbackName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "contacto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "contact"
+          }
+        }
+      },
+      "comment": "Stands in for a contact without a name in 'Back to {name}'"
+    },
     "addContact.fieldEmail": {
       "extractionState": "manual",
       "localizations": {
@@ -2155,6 +2243,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enregistré uniquement dans ce navigateur. La recherche de lieux et d’adresses envoie ce que tu tapes aux services OpenStreetMap."
+          }
+        }
+      }
+    },
+    "addContact.formNoteDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved only on this device. Place and address search send what you type to Apple Maps."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur auf diesem Gerät gespeichert. Die Orts- und Adresssuche sendet deine Eingabe an Apple Karten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guarda solo en este dispositivo. La búsqueda de lugares y direcciones envía lo que escribes a Apple Mapas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré uniquement sur cet appareil. La recherche de lieux et d’adresses envoie ce que tu tapes à Plans d’Apple."
           }
         }
       }
@@ -4541,6 +4658,35 @@
         }
       }
     },
+    "addContact.nfcNoContact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That tag has no contact SocialHub can read."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Tag enthält keinen Kontakt, den SocialHub lesen kann."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa etiqueta no tiene ningún contacto que SocialHub pueda leer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce tag ne contient aucun contact lisible par SocialHub."
+          }
+        }
+      }
+    },
     "addContact.noMatches": {
       "extractionState": "manual",
       "localizations": {
@@ -5268,6 +5414,35 @@
       },
       "comment": "Note stored with a demo connection request"
     },
+    "addContact.openedFromQrOrSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opened from a SocialHub QR or username search"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über einen SocialHub-QR-Code oder die Nutzernamensuche geöffnet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abierto desde un QR de SocialHub o una búsqueda de usuario"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvert depuis un QR SocialHub ou une recherche de nom d’utilisateur"
+          }
+        }
+      }
+    },
     "addContact.or": {
       "extractionState": "manual",
       "localizations": {
@@ -5414,65 +5589,35 @@
         }
       }
     },
-    "addContact.photoCaptureLine1": {
+    "addContact.photoCapture": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capture a photo"
+            "value": "Capture a photo\nof you two"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mach ein Foto"
+            "value": "Mach ein Foto\nvon euch beiden"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haz una foto"
+            "value": "Haz una foto\nde los dos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prends une photo"
+            "value": "Prends une photo\nde vous deux"
           }
         }
       },
-      "comment": "First line of 'Capture a photo / of you two' on the contact photo circle"
-    },
-    "addContact.photoCaptureLine2": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "of you two"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "von euch beiden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "de los dos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "de vous deux"
-          }
-        }
-      },
-      "comment": "Second line after addContact.photoCaptureLine1"
+      "comment": "Two lines on the contact photo circle"
     },
     "addContact.photoInput": {
       "extractionState": "manual",
@@ -6029,6 +6174,35 @@
         }
       }
     },
+    "addContact.saveFailedDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save this contact on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Kontakt konnte auf diesem Gerät nicht gespeichert werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar este contacto en este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’enregistrer ce contact sur cet appareil."
+          }
+        }
+      }
+    },
     "addContact.savedAccount": {
       "extractionState": "manual",
       "localizations": {
@@ -6087,6 +6261,35 @@
         }
       }
     },
+    "addContact.savedDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact saved on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt auf diesem Gerät gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacto guardado en este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact enregistré sur cet appareil."
+          }
+        }
+      }
+    },
     "addContact.savedPrivateAccount": {
       "extractionState": "manual",
       "localizations": {
@@ -6111,7 +6314,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistré. Toi seul peux voir ce compte %1$@."
+            "value": "Enregistré. Ce compte %1$@ n’est visible que par toi."
           }
         }
       },
@@ -6141,7 +6344,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistré. Toi seul peux voir cet e-mail."
+            "value": "Enregistré. Cet e-mail n’est visible que par toi."
           }
         }
       }
@@ -6170,7 +6373,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistré. Toi seul peux voir ce lien."
+            "value": "Enregistré. Ce lien n’est visible que par toi."
           }
         }
       }
@@ -6199,7 +6402,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistré. Toi seul peux voir ce numéro."
+            "value": "Enregistré. Ce numéro n’est visible que par toi."
           }
         }
       }
@@ -6261,6 +6464,36 @@
           }
         }
       }
+    },
+    "addContact.scanInstructionOr": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the QR code from SocialHub\nor from another social app or"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanne den QR-Code aus SocialHub\noder einer anderen Social-App oder"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escanea el código QR de SocialHub\no de otra app social, o"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanne le code QR de SocialHub\nou d’une autre app sociale, ou"
+          }
+        }
+      },
+      "comment": "Apple: followed by the search field"
     },
     "addContact.scanInstructionSearch": {
       "extractionState": "manual",
@@ -6956,6 +7189,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contact mis à jour dans ce navigateur."
+          }
+        }
+      }
+    },
+    "addContact.updatedDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact updated on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt auf diesem Gerät aktualisiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacto actualizado en este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact mis à jour sur cet appareil."
           }
         }
       }

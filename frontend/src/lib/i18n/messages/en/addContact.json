@@ -170,8 +170,6 @@
   "enterTitle": "Enter a contact",
   "photoInput": "Take or choose a photo of you two",
   "photoAlt": "Contact photo",
-  "photoCaptureLine1": "Capture a photo",
-  "photoCaptureLine2": "of you two",
   "removePhoto": "Remove photo",
   "linkedAccounts": "Linked accounts",
   "a11yLinked": "{platform} linked: {accounts}",
@@ -224,5 +222,16 @@
   "a11yPrivate": "private",
   "a11yShared": "shared",
   "a11yExpanded": "Expanded",
-  "a11yCollapsed": "Collapsed"
+  "a11yCollapsed": "Collapsed",
+  "photoCapture": "Capture a photo\nof you two",
+  "scanInstructionOr": "Scan the QR code from SocialHub\nor from another social app or",
+  "a11yManualHint": "Swipe up or tap to enter a contact",
+  "a11yReadNfc": "Read a contact via NFC",
+  "nfcNoContact": "That tag has no contact SocialHub can read.",
+  "updatedDevice": "Contact updated on this device.",
+  "savedDevice": "Contact saved on this device.",
+  "saveFailedDevice": "Could not save this contact on this device.",
+  "openedFromQrOrSearch": "Opened from a SocialHub QR or username search",
+  "fallbackName": "contact",
+  "formNoteDevice": "Saved only on this device. Place and address search send what you type to Apple Maps."
 }

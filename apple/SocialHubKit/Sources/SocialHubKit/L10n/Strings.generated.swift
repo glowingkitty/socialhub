@@ -39,6 +39,8 @@ extension L10n {
         public static var a11yImportSummary: String { L10n.string("addContact.a11yImportSummary", "Import summary") }
         /// {platform} linked: {accounts}
         public static func a11yLinked(platform: String, accounts: String) -> String { L10n.format("addContact.a11yLinked", "%1$@ linked: %2$@", [L10n.Arg.string(platform), L10n.Arg.string(accounts)]) }
+        /// Swipe up or tap to enter a contact
+        public static var a11yManualHint: String { L10n.string("addContact.a11yManualHint", "Swipe up or tap to enter a contact") }
         /// {label}, only visible to you
         public static func a11yOnlyYou(label: String) -> String { L10n.format("addContact.a11yOnlyYou", "%1$@, only visible to you", [L10n.Arg.string(label)]) }
         /// Open {value}
@@ -47,6 +49,8 @@ extension L10n {
         public static func a11yOpenOn(platform: String, value: String) -> String { L10n.format("addContact.a11yOpenOn", "Open %1$@ %2$@", [L10n.Arg.string(platform), L10n.Arg.string(value)]) }
         /// private
         public static var a11yPrivate: String { L10n.string("addContact.a11yPrivate", "private") }
+        /// Read a contact via NFC
+        public static var a11yReadNfc: String { L10n.string("addContact.a11yReadNfc", "Read a contact via NFC") }
         /// Remove {field} {value}
         public static func a11yRemoveField(field: String, value: String) -> String { L10n.format("addContact.a11yRemoveField", "Remove %1$@ %2$@", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
         /// Search imported contacts
@@ -141,6 +145,8 @@ extension L10n {
         public static var errorValueFirst: String { L10n.string("addContact.errorValueFirst", "Type a value first.") }
         /// Existing contact · Add {source} link
         public static func existingAddLink(source: String) -> String { L10n.format("addContact.existingAddLink", "Existing contact · Add %1$@ link", [L10n.Arg.string(source)]) }
+        /// contact
+        public static var fallbackName: String { L10n.string("addContact.fallbackName", "contact") }
         /// Email
         public static var fieldEmail: String { L10n.string("addContact.fieldEmail", "Email") }
         /// {field} hidden from everyone.
@@ -157,6 +163,8 @@ extension L10n {
         public static var formNoteAccount: String { L10n.string("addContact.formNoteAccount", "Saved to your account with end-to-end encryption. Place and address search send what you type to OpenStreetMap services.") }
         /// Saved only in this browser. Place and address search send what you type to OpenStreetMap services.
         public static var formNoteBrowser: String { L10n.string("addContact.formNoteBrowser", "Saved only in this browser. Place and address search send what you type to OpenStreetMap services.") }
+        /// Saved only on this device. Place and address search send what you type to Apple Maps.
+        public static var formNoteDevice: String { L10n.string("addContact.formNoteDevice", "Saved only on this device. Place and address search send what you type to Apple Maps.") }
         /// {count, plural, one {Added {source} to # existing contact.} other {Added {source} to # existing contacts.}}
         public static func importAddedToExisting(count: Int, source: String) -> String { L10n.plural("addContact.importAddedToExisting", count: count, english: L10n.Forms(one: "Added %2$@ to %1$lld existing contact.", other: "Added %2$@ to %1$lld existing contacts."), [L10n.Arg.int(count), L10n.Arg.string(source)], countIndex: 0) }
         /// Enter a country calling code such as +49, or leave it empty.
@@ -289,6 +297,8 @@ extension L10n {
         public static var nameRequired: String { L10n.string("addContact.nameRequired", "Please enter a name for your contact.") }
         /// Name ({handle})
         public static func nameWithHandle(handle: String) -> String { L10n.format("addContact.nameWithHandle", "Name (%1$@)", [L10n.Arg.string(handle)]) }
+        /// That tag has no contact SocialHub can read.
+        public static var nfcNoContact: String { L10n.string("addContact.nfcNoContact", "That tag has no contact SocialHub can read.") }
         /// No contacts match your search.
         public static var noMatches: String { L10n.string("addContact.noMatches", "No contacts match your search.") }
         /// No messages
@@ -339,6 +349,8 @@ extension L10n {
         public static func openOnSocialHub(name: String) -> String { L10n.format("addContact.openOnSocialHub", "Open %1$@ on SocialHub", [L10n.Arg.string(name)]) }
         /// Opened from a SocialHub QR
         public static var openedFromQr: String { L10n.string("addContact.openedFromQr", "Opened from a SocialHub QR") }
+        /// Opened from a SocialHub QR or username search
+        public static var openedFromQrOrSearch: String { L10n.string("addContact.openedFromQrOrSearch", "Opened from a SocialHub QR or username search") }
         /// Or
         public static var or: String { L10n.string("addContact.or", "Or") }
         /// People nearby
@@ -349,10 +361,8 @@ extension L10n {
         public static var phone: String { L10n.string("addContact.phone", "Phone number") }
         /// Contact photo
         public static var photoAlt: String { L10n.string("addContact.photoAlt", "Contact photo") }
-        /// Capture a photo
-        public static var photoCaptureLine1: String { L10n.string("addContact.photoCaptureLine1", "Capture a photo") }
-        /// of you two
-        public static var photoCaptureLine2: String { L10n.string("addContact.photoCaptureLine2", "of you two") }
+        /// Capture a photo of you two
+        public static var photoCapture: String { L10n.string("addContact.photoCapture", "Capture a photo\nof you two") }
         /// Take or choose a photo of you two
         public static var photoInput: String { L10n.string("addContact.photoInput", "Take or choose a photo of you two") }
         /// International phone number or link
@@ -391,10 +401,14 @@ extension L10n {
         public static var saveContact: String { L10n.string("addContact.saveContact", "Save contact") }
         /// Couldn’t save this contact ({error}).
         public static func saveFailed(error: String) -> String { L10n.format("addContact.saveFailed", "Couldn’t save this contact (%1$@).", [L10n.Arg.string(error)]) }
+        /// Could not save this contact on this device.
+        public static var saveFailedDevice: String { L10n.string("addContact.saveFailedDevice", "Could not save this contact on this device.") }
         /// Contact saved to your account.
         public static var savedAccount: String { L10n.string("addContact.savedAccount", "Contact saved to your account.") }
         /// Contact saved in this browser.
         public static var savedBrowser: String { L10n.string("addContact.savedBrowser", "Contact saved in this browser.") }
+        /// Contact saved on this device.
+        public static var savedDevice: String { L10n.string("addContact.savedDevice", "Contact saved on this device.") }
         /// Saved. Only you can see this {platform}.
         public static func savedPrivateAccount(platform: String) -> String { L10n.format("addContact.savedPrivateAccount", "Saved. Only you can see this %1$@.", [L10n.Arg.string(platform)]) }
         /// Saved. Only you can see this email.
@@ -407,6 +421,8 @@ extension L10n {
         public static var saving: String { L10n.string("addContact.saving", "Saving…") }
         /// Scan the QR code from SocialHub or another social app.
         public static var scanInstruction: String { L10n.string("addContact.scanInstruction", "Scan the QR code from SocialHub\nor another social app.") }
+        /// Scan the QR code from SocialHub or from another social app or
+        public static var scanInstructionOr: String { L10n.string("addContact.scanInstructionOr", "Scan the QR code from SocialHub\nor from another social app or") }
         /// Scan the QR code from SocialHub or another social app, or search below
         public static var scanInstructionSearch: String { L10n.string("addContact.scanInstructionSearch", "Scan the QR code from SocialHub\nor another social app, or search below") }
         /// Scan the {platform} QR code or enter the {platform} username
@@ -455,6 +471,8 @@ extension L10n {
         public static var updatedAccount: String { L10n.string("addContact.updatedAccount", "Contact updated to your account.") }
         /// Contact updated in this browser.
         public static var updatedBrowser: String { L10n.string("addContact.updatedBrowser", "Contact updated in this browser.") }
+        /// Contact updated on this device.
+        public static var updatedDevice: String { L10n.string("addContact.updatedDevice", "Contact updated on this device.") }
         /// Ways to reach {name}
         public static func waysToReach(name: String) -> String { L10n.format("addContact.waysToReach", "Ways to reach %1$@", [L10n.Arg.string(name)]) }
         /// Ways to reach them

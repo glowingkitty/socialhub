@@ -170,8 +170,6 @@
   "enterTitle": "Kontakt eingeben",
   "photoInput": "Foto von euch beiden aufnehmen oder auswählen",
   "photoAlt": "Kontaktfoto",
-  "photoCaptureLine1": "Mach ein Foto",
-  "photoCaptureLine2": "von euch beiden",
   "removePhoto": "Foto entfernen",
   "linkedAccounts": "Verknüpfte Konten",
   "a11yLinked": "{platform} verknüpft: {accounts}",
@@ -224,5 +222,16 @@
   "a11yPrivate": "privat",
   "a11yShared": "geteilt",
   "a11yExpanded": "Ausgeklappt",
-  "a11yCollapsed": "Eingeklappt"
+  "a11yCollapsed": "Eingeklappt",
+  "photoCapture": "Mach ein Foto\nvon euch beiden",
+  "scanInstructionOr": "Scanne den QR-Code aus SocialHub\noder einer anderen Social-App oder",
+  "a11yManualHint": "Nach oben wischen oder tippen, um einen Kontakt einzugeben",
+  "a11yReadNfc": "Kontakt per NFC lesen",
+  "nfcNoContact": "Dieser Tag enthält keinen Kontakt, den SocialHub lesen kann.",
+  "updatedDevice": "Kontakt auf diesem Gerät aktualisiert.",
+  "savedDevice": "Kontakt auf diesem Gerät gespeichert.",
+  "saveFailedDevice": "Dieser Kontakt konnte auf diesem Gerät nicht gespeichert werden.",
+  "openedFromQrOrSearch": "Über einen SocialHub-QR-Code oder die Nutzernamensuche geöffnet",
+  "fallbackName": "Kontakt",
+  "formNoteDevice": "Nur auf diesem Gerät gespeichert. Die Orts- und Adresssuche sendet deine Eingabe an Apple Karten."
 }

@@ -166,7 +166,7 @@ struct AddContactScreen: View {
             focusName: focusName && !transitioning,
             hidesHeaderCircle: layout?.formCircleHidden ?? false,
             revealing: layout != nil,
-            submitLabel: pendingConnect != nil ? "Save and send request" : nil,
+            submitLabel: pendingConnect != nil ? L10n.AddContact.saveAndSend : nil,
             autoLocate: pendingConnect != nil || fromAccepted,
             gatherings: PrivateProfile.gatheringPlaces(events: model.state.events, spaces: model.state.spaces, fixtures: model.fixtures),
             onAddPlatform: addPlatform,
@@ -307,15 +307,15 @@ struct AddContactScreen: View {
 
     private var back: (label: String, text: String, run: () -> Void) {
         if mode == .form, draft != nil, let editingId {
-            let name = model.savedContact(editingId).map(ContactBook.displayName) ?? "contact"
-            return ("Back to \(name)", ProfileInfo.firstName(name), cancelForm)
+            let name = model.savedContact(editingId).map(ContactBook.displayName) ?? L10n.AddContact.fallbackName
+            return (L10n.AddContact.backTo(name: name), ProfileInfo.firstName(name), cancelForm)
         }
         if mode == .form, draft != nil, fromAccepted {
-            return ("Back to people", "People", { model.closeAddContact(reduced: reduced) })
+            return (L10n.AddContact.backToPeople, L10n.Common.people, { model.closeAddContact(reduced: reduced) })
         }
-        if mode == .form, draft != nil { return ("Back to scanner", "Scan", formToScan) }
-        if mode == .scan, scanPlatform != nil, draft != nil { return ("Back to the contact form", "Contact", platformScanToForm) }
-        return ("Back to people", "People", { model.closeAddContact(reduced: reduced) })
+        if mode == .form, draft != nil { return (L10n.AddContact.backToScanner, L10n.AddContact.backScan, formToScan) }
+        if mode == .scan, scanPlatform != nil, draft != nil { return (L10n.AddContact.backToForm, L10n.AddContact.backContact, platformScanToForm) }
+        return (L10n.AddContact.backToPeople, L10n.Common.people, { model.closeAddContact(reduced: reduced) })
     }
 
     @ViewBuilder
@@ -382,7 +382,7 @@ struct AddContactScreen: View {
     @discardableResult
     func accept(_ parsed: ParsedContactLink, via: String) -> Bool {
         if let current = draft, current.accounts.contains(where: { ContactLinks.sameAccount($0, parsed) }) {
-            message = "This \(parsed.platform.displayName) account is already linked."
+            message = L10n.AddContact.alreadyLinked(platform: parsed.platform.displayName)
             return false
         }
         var next = draft ?? ContactDraft()
@@ -493,7 +493,7 @@ struct AddContactScreen: View {
             sendConnection(target)
             return
         }
-        model.notify(wasEditing ? "Contact updated on this device." : "Contact saved on this device.")
+        model.notify(wasEditing ? L10n.AddContact.updatedDevice : L10n.AddContact.savedDevice)
         model.showSavedContact(saved.id)
     }
 
@@ -520,14 +520,14 @@ struct AddContactScreen: View {
                     let code = CoreErrors.code(error)
                     guard code != CoreError.profileRequired.code else { return }
                     let expired = code.contains("unavailable") || code.contains("expired")
-                    model.notify(expired ? "That QR code expired. Your contact is saved; ask them to show it again and scan once more."
+                    model.notify(expired ? L10n.AddContact.qrExpiredSaved
                                  : CoreErrors.scanMessage(error))
                 }
             }
             return
         }
         if let id = target.personId { model.requestConnection(with: id) }
-        model.notify("Contact saved and connection request sent in this demo.")
+        model.notify(L10n.AddContact.demoSavedAndSent)
         done(target.name)
     }
 

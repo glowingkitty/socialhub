@@ -18,10 +18,12 @@ export interface MessageParams {
   "addContact.a11yFieldValue": { "field": string | number; "value": string | number };
   "addContact.a11yImportSummary": undefined;
   "addContact.a11yLinked": { "platform": string | number; "accounts": string | number };
+  "addContact.a11yManualHint": undefined;
   "addContact.a11yOnlyYou": { "label": string | number };
   "addContact.a11yOpen": { "value": string | number };
   "addContact.a11yOpenOn": { "platform": string | number; "value": string | number };
   "addContact.a11yPrivate": undefined;
+  "addContact.a11yReadNfc": undefined;
   "addContact.a11yRemoveField": { "field": string | number; "value": string | number };
   "addContact.a11ySearchImported": undefined;
   "addContact.a11ySearchResults": undefined;
@@ -69,6 +71,7 @@ export interface MessageParams {
   "addContact.errorPhone": undefined;
   "addContact.errorValueFirst": undefined;
   "addContact.existingAddLink": { "source": string | number };
+  "addContact.fallbackName": undefined;
   "addContact.fieldEmail": undefined;
   "addContact.fieldHiddenEveryone": { "field": string | number };
   "addContact.fieldOther": undefined;
@@ -77,6 +80,7 @@ export interface MessageParams {
   "addContact.fieldType": undefined;
   "addContact.formNoteAccount": undefined;
   "addContact.formNoteBrowser": undefined;
+  "addContact.formNoteDevice": undefined;
   "addContact.importAddedToExisting": { "count": number; "source": string | number };
   "addContact.importCallingCodeInvalid": undefined;
   "addContact.importChooseSignalFile": undefined;
@@ -143,6 +147,7 @@ export interface MessageParams {
   "addContact.name": undefined;
   "addContact.nameRequired": undefined;
   "addContact.nameWithHandle": { "handle": string | number };
+  "addContact.nfcNoContact": undefined;
   "addContact.noMatches": undefined;
   "addContact.noMessages": undefined;
   "addContact.noResults": undefined;
@@ -168,13 +173,13 @@ export interface MessageParams {
   "addContact.openContact": { "name": string | number };
   "addContact.openOnSocialHub": { "name": string | number };
   "addContact.openedFromQr": undefined;
+  "addContact.openedFromQrOrSearch": undefined;
   "addContact.or": undefined;
   "addContact.peopleNearby": undefined;
   "addContact.peopleNearbyIn": { "city": string | number };
   "addContact.phone": undefined;
   "addContact.photoAlt": undefined;
-  "addContact.photoCaptureLine1": undefined;
-  "addContact.photoCaptureLine2": undefined;
+  "addContact.photoCapture": undefined;
   "addContact.photoInput": undefined;
   "addContact.placeholderInternationalPhone": undefined;
   "addContact.placeholderUsername": undefined;
@@ -194,14 +199,17 @@ export interface MessageParams {
   "addContact.saveAndSend": undefined;
   "addContact.saveContact": undefined;
   "addContact.saveFailed": { "error": string | number };
+  "addContact.saveFailedDevice": undefined;
   "addContact.savedAccount": undefined;
   "addContact.savedBrowser": undefined;
+  "addContact.savedDevice": undefined;
   "addContact.savedPrivateAccount": { "platform": string | number };
   "addContact.savedPrivateEmail": undefined;
   "addContact.savedPrivateOther": undefined;
   "addContact.savedPrivatePhone": undefined;
   "addContact.saving": undefined;
   "addContact.scanInstruction": undefined;
+  "addContact.scanInstructionOr": undefined;
   "addContact.scanInstructionSearch": undefined;
   "addContact.scanPlatformInstruction": { "platform": string | number };
   "addContact.scanSocialHubQr": undefined;
@@ -226,6 +234,7 @@ export interface MessageParams {
   "addContact.typedWhatsapp": undefined;
   "addContact.updatedAccount": undefined;
   "addContact.updatedBrowser": undefined;
+  "addContact.updatedDevice": undefined;
   "addContact.waysToReach": { "name": string | number };
   "addContact.waysToReachThem": undefined;
   "addContact.yourPeople": undefined;

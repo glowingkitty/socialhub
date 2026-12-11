@@ -170,8 +170,6 @@
   "enterTitle": "Saisir un contact",
   "photoInput": "Prends ou choisis une photo de vous deux",
   "photoAlt": "Photo du contact",
-  "photoCaptureLine1": "Prends une photo",
-  "photoCaptureLine2": "de vous deux",
   "removePhoto": "Retirer la photo",
   "linkedAccounts": "Comptes associés",
   "a11yLinked": "{platform} associé : {accounts}",
@@ -224,5 +222,16 @@
   "a11yPrivate": "privé",
   "a11yShared": "partagé",
   "a11yExpanded": "Développé",
-  "a11yCollapsed": "Réduit"
+  "a11yCollapsed": "Réduit",
+  "photoCapture": "Prends une photo\nde vous deux",
+  "scanInstructionOr": "Scanne le code QR de SocialHub\nou d’une autre app sociale, ou",
+  "a11yManualHint": "Balaie vers le haut ou touche pour saisir un contact",
+  "a11yReadNfc": "Lire un contact via NFC",
+  "nfcNoContact": "Ce tag ne contient aucun contact lisible par SocialHub.",
+  "updatedDevice": "Contact mis à jour sur cet appareil.",
+  "savedDevice": "Contact enregistré sur cet appareil.",
+  "saveFailedDevice": "Impossible d’enregistrer ce contact sur cet appareil.",
+  "openedFromQrOrSearch": "Ouvert depuis un QR SocialHub ou une recherche de nom d’utilisateur",
+  "fallbackName": "contact",
+  "formNoteDevice": "Enregistré uniquement sur cet appareil. La recherche de lieux et d’adresses envoie ce que tu tapes à Plans d’Apple."
 }
