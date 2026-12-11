@@ -338,34 +338,322 @@ extension L10n {
     }
 
     public enum Moderation {
+        /// Active strikes
+        public static var a11yActiveStrikes: String { L10n.string("moderation.a11yActiveStrikes", "Active strikes") }
+        /// Hidden posts and comments
+        public static var a11yHiddenPostsComments: String { L10n.string("moderation.a11yHiddenPostsComments", "Hidden posts and comments") }
+        /// What you can do
+        public static var a11yWhatYouCanDo: String { L10n.string("moderation.a11yWhatYouCanDo", "What you can do") }
+        /// Why this happened
+        public static var a11yWhy: String { L10n.string("moderation.a11yWhy", "Why this happened") }
+        /// {count, plural, one {# active strike} other {# active strikes}}
+        public static func activeStrikes(count: Int) -> String { L10n.plural("moderation.activeStrikes", count: count, english: L10n.Forms(one: "%1$lld active strike", other: "%1$lld active strikes"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Appeal
+        public static var appeal: String { L10n.string("moderation.appeal", "Appeal") }
+        /// Your appeal was accepted.
+        public static var appealAccepted: String { L10n.string("moderation.appealAccepted", "Your appeal was accepted.") }
+        /// A person reviewed your appeal on {date} and accepted it.
+        public static func appealAcceptedOn(date: String) -> String { L10n.format("moderation.appealAcceptedOn", "A person reviewed your appeal on %1$@ and accepted it.", [L10n.Arg.string(date)]) }
+        /// Couldn’t send your appeal. Try again.
+        public static var appealError: String { L10n.string("moderation.appealError", "Couldn’t send your appeal. Try again.") }
+        /// You appealed. A person is reviewing it.
+        public static var appealPending: String { L10n.string("moderation.appealPending", "You appealed. A person is reviewing it.") }
+        /// You sent many appeals recently. Try again later.
+        public static var appealRateLimited: String { L10n.string("moderation.appealRateLimited", "You sent many appeals recently. Try again later.") }
+        /// A person reviewed your appeal and kept the decision.
+        public static var appealRejected: String { L10n.string("moderation.appealRejected", "A person reviewed your appeal and kept the decision.") }
+        /// A person reviewed your appeal on {date} and kept the decision.
+        public static func appealRejectedOn(date: String) -> String { L10n.format("moderation.appealRejectedOn", "A person reviewed your appeal on %1$@ and kept the decision.", [L10n.Arg.string(date)]) }
+        /// Appeal sent. A person will review it.
+        public static var appealSent: String { L10n.string("moderation.appealSent", "Appeal sent. A person will review it.") }
+        /// ‹ Account and profile
+        public static var backToAccount: String { L10n.string("moderation.backToAccount", "‹ Account and profile") }
+        /// It breaks the community guidelines. See why and appeal.
+        public static var bannerBody: String { L10n.string("moderation.bannerBody", "It breaks the community guidelines. See why and appeal.") }
+        /// Your comment was hidden
+        public static var bannerCommentHidden: String { L10n.string("moderation.bannerCommentHidden", "Your comment was hidden") }
+        /// Moderation
+        public static var bannerKind: String { L10n.string("moderation.bannerKind", "Moderation") }
+        /// Your post was hidden
+        public static var bannerPostHidden: String { L10n.string("moderation.bannerPostHidden", "Your post was hidden") }
+        /// Block
+        public static var block: String { L10n.string("moderation.block", "Block") }
+        /// You won’t see posts or comments from {name} anymore. They aren’t told.
+        public static func blockConfirm(name: String) -> String { L10n.format("moderation.blockConfirm", "You won’t see posts or comments from %1$@ anymore. They aren’t told.", [L10n.Arg.string(name)]) }
+        /// Block {name}
+        public static func blockPerson(name: String) -> String { L10n.format("moderation.blockPerson", "Block %1$@", [L10n.Arg.string(name)]) }
+        /// Block {name}?
+        public static func blockQuestion(name: String) -> String { L10n.format("moderation.blockQuestion", "Block %1$@?", [L10n.Arg.string(name)]) }
         /// endangering a child
         public static var categoryChildSafety: String { L10n.string("moderation.categoryChildSafety", "endangering a child") }
         /// false conspiracy claims
         public static var categoryDisinformation: String { L10n.string("moderation.categoryDisinformation", "false conspiracy claims") }
         /// harassment or bullying
         public static var categoryHarassment: String { L10n.string("moderation.categoryHarassment", "harassment or bullying") }
+        /// Harassment
+        public static var categoryHarassmentShort: String { L10n.string("moderation.categoryHarassmentShort", "Harassment") }
         /// hate or racism
         public static var categoryHate: String { L10n.string("moderation.categoryHate", "hate or racism") }
+        /// Hate
+        public static var categoryHateShort: String { L10n.string("moderation.categoryHateShort", "Hate") }
         /// content that isn’t allowed
         public static var categoryOther: String { L10n.string("moderation.categoryOther", "content that isn’t allowed") }
+        /// Other
+        public static var categoryOtherShort: String { L10n.string("moderation.categoryOtherShort", "Other") }
         /// encouraging self-harm
         public static var categorySelfHarm: String { L10n.string("moderation.categorySelfHarm", "encouraging self-harm") }
+        /// {category}.
+        public static func categorySentence(category: String) -> String { L10n.format("moderation.categorySentence", "%1$@.", [L10n.Arg.string(category)]) }
         /// sexual content
         public static var categorySexual: String { L10n.string("moderation.categorySexual", "sexual content") }
+        /// Sexual content
+        public static var categorySexualShort: String { L10n.string("moderation.categorySexualShort", "Sexual content") }
         /// spam or advertising
         public static var categorySpam: String { L10n.string("moderation.categorySpam", "spam or advertising") }
+        /// Spam or ads
+        public static var categorySpamShort: String { L10n.string("moderation.categorySpamShort", "Spam or ads") }
         /// threat of violence
         public static var categoryThreat: String { L10n.string("moderation.categoryThreat", "threat of violence") }
         /// insulting or abusive content
         public static var categoryToxic: String { L10n.string("moderation.categoryToxic", "insulting or abusive content") }
         /// graphic violence
         public static var categoryViolence: String { L10n.string("moderation.categoryViolence", "graphic violence") }
+        /// Violence
+        public static var categoryViolenceShort: String { L10n.string("moderation.categoryViolenceShort", "Violence") }
+        /// SocialHub checks it automatically and a person reviews your report.
+        public static var checkedAutomatically: String { L10n.string("moderation.checkedAutomatically", "SocialHub checks it automatically and a person reviews your report.") }
+        /// Checking…
+        public static var checking: String { L10n.string("moderation.checking", "Checking…") }
+        /// Comment hidden
+        public static var commentHidden: String { L10n.string("moderation.commentHidden", "Comment hidden") }
+        /// This decision was made automatically by our moderation system.
+        public static var decidedAutomatically: String { L10n.string("moderation.decidedAutomatically", "This decision was made automatically by our moderation system.") }
+        /// A person made this decision.
+        public static var decidedByPerson: String { L10n.string("moderation.decidedByPerson", "A person made this decision.") }
+        /// Your comment wasn’t published. Only you can see it.
+        public static var decidedCommentNotPublished: String { L10n.string("moderation.decidedCommentNotPublished", "Your comment wasn’t published. Only you can see it.") }
+        /// Your edit is waiting for review. Your post shows the previous version until then.
+        public static var decidedEditHeld: String { L10n.string("moderation.decidedEditHeld", "Your edit is waiting for review. Your post shows the previous version until then.") }
+        /// Your edit wasn’t published. Your post shows the previous version.
+        public static var decidedEditNotPublished: String { L10n.string("moderation.decidedEditNotPublished", "Your edit wasn’t published. Your post shows the previous version.") }
+        /// Waiting for review. Only you can see it until then.
+        public static var decidedHeld: String { L10n.string("moderation.decidedHeld", "Waiting for review. Only you can see it until then.") }
+        /// A moderation decision was made.
+        public static var decidedOther: String { L10n.string("moderation.decidedOther", "A moderation decision was made.") }
+        /// Your post wasn’t published.
+        public static var decidedPostNotPublished: String { L10n.string("moderation.decidedPostNotPublished", "Your post wasn’t published.") }
+        /// Public posting is paused for your account.
+        public static var decidedPublicPause: String { L10n.string("moderation.decidedPublicPause", "Public posting is paused for your account.") }
+        /// Your comment was removed. Only you can see it.
+        public static var decidedRemovedComment: String { L10n.string("moderation.decidedRemovedComment", "Your comment was removed. Only you can see it.") }
+        /// Your post was removed. Only you can see it.
+        public static var decidedRemovedPost: String { L10n.string("moderation.decidedRemovedPost", "Your post was removed. Only you can see it.") }
+        /// A strike was added to your account.
+        public static var decidedStrike: String { L10n.string("moderation.decidedStrike", "A strike was added to your account.") }
+        /// Your account is suspended.
+        public static var decidedSuspended: String { L10n.string("moderation.decidedSuspended", "Your account is suspended.") }
+        /// Two active strikes pause public posting for a while.
+        public static var demoReasonPaused: String { L10n.string("moderation.demoReasonPaused", "Two active strikes pause public posting for a while.") }
+        /// Your account reached three strikes, so it is suspended until a person has reviewed it.
+        public static var demoReasonSuspended: String { L10n.string("moderation.demoReasonSuspended", "Your account reached three strikes, so it is suspended until a person has reviewed it.") }
+        /// This event is end-to-end encrypted. To report it, your device sends this event’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
+        public static var encryptedEvent: String { L10n.string("moderation.encryptedEvent", "This event is end-to-end encrypted. To report it, your device sends this event’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
+        /// This message is end-to-end encrypted. To report it, your device sends this message’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
+        public static var encryptedMessage: String { L10n.string("moderation.encryptedMessage", "This message is end-to-end encrypted. To report it, your device sends this message’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
+        /// This message request is end-to-end encrypted. To report it, your device sends this message request’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
+        public static var encryptedMessageRequest: String { L10n.string("moderation.encryptedMessageRequest", "This message request is end-to-end encrypted. To report it, your device sends this message request’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
+        /// This post is end-to-end encrypted. To report it, your device sends this post’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
+        public static var encryptedPost: String { L10n.string("moderation.encryptedPost", "This post is end-to-end encrypted. To report it, your device sends this post’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
+        /// This profile is end-to-end encrypted. To report it, your device sends this profile’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
+        public static var encryptedProfile: String { L10n.string("moderation.encryptedProfile", "This profile is end-to-end encrypted. To report it, your device sends this profile’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
+        /// This project is end-to-end encrypted. To report it, your device sends this project’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
+        public static var encryptedProject: String { L10n.string("moderation.encryptedProject", "This project is end-to-end encrypted. To report it, your device sends this project’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
+        /// This sticker is end-to-end encrypted. To report it, your device sends this sticker’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
+        public static var encryptedSticker: String { L10n.string("moderation.encryptedSticker", "This sticker is end-to-end encrypted. To report it, your device sends this sticker’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
+        /// It’s hidden for you straight away.
+        public static var hiddenForYou: String { L10n.string("moderation.hiddenForYou", "It’s hidden for you straight away.") }
+        /// Hidden posts
+        public static var hiddenPosts: String { L10n.string("moderation.hiddenPosts", "Hidden posts") }
+        /// Hidden: a reviewer found that this post breaks the community guidelines
+        public static var hiddenRemoved: String { L10n.string("moderation.hiddenRemoved", "Hidden: a reviewer found that this post breaks the community guidelines") }
+        /// Hidden: a reviewer found that this post breaks the community guidelines: {category}
+        public static func hiddenRemovedCategory(category: String) -> String { L10n.format("moderation.hiddenRemovedCategory", "Hidden: a reviewer found that this post breaks the community guidelines: %1$@", [L10n.Arg.string(category)]) }
+        /// Hidden: this post was reported and breaks the community guidelines
+        public static var hiddenReported: String { L10n.string("moderation.hiddenReported", "Hidden: this post was reported and breaks the community guidelines") }
+        /// Hidden: this post was reported and breaks the community guidelines: {category}
+        public static func hiddenReportedCategory(category: String) -> String { L10n.format("moderation.hiddenReportedCategory", "Hidden: this post was reported and breaks the community guidelines: %1$@", [L10n.Arg.string(category)]) }
+        /// Hide this comment
+        public static var hideComment: String { L10n.string("moderation.hideComment", "Hide this comment") }
+        /// Hide this post
+        public static var hidePost: String { L10n.string("moderation.hidePost", "Hide this post") }
+        /// How it was decided
+        public static var howDecided: String { L10n.string("moderation.howDecided", "How it was decided") }
+        /// How strikes work
+        public static var howStrikesWork: String { L10n.string("moderation.howStrikesWork", "How strikes work") }
+        /// If you think this is a mistake
+        public static var ifMistake: String { L10n.string("moderation.ifMistake", "If you think this is a mistake") }
+        /// Endangering a child
+        public static var labelChildSafety: String { L10n.string("moderation.labelChildSafety", "Endangering a child") }
+        /// False conspiracy claims
+        public static var labelDisinformation: String { L10n.string("moderation.labelDisinformation", "False conspiracy claims") }
+        /// Fake or AI image of a real person
+        public static var labelFakeImage: String { L10n.string("moderation.labelFakeImage", "Fake or AI image of a real person") }
+        /// Our community guidelines
+        public static var labelGuidelines: String { L10n.string("moderation.labelGuidelines", "Our community guidelines") }
+        /// Harassment or bullying
+        public static var labelHarassment: String { L10n.string("moderation.labelHarassment", "Harassment or bullying") }
+        /// Hate
+        public static var labelHate: String { L10n.string("moderation.labelHate", "Hate") }
+        /// Illegal content or trade
+        public static var labelIllegal: String { L10n.string("moderation.labelIllegal", "Illegal content or trade") }
+        /// Impersonation
+        public static var labelImpersonation: String { L10n.string("moderation.labelImpersonation", "Impersonation") }
+        /// Intimate image shared without consent
+        public static var labelIntimateImage: String { L10n.string("moderation.labelIntimateImage", "Intimate image shared without consent") }
+        /// Something else
+        public static var labelOther: String { L10n.string("moderation.labelOther", "Something else") }
+        /// Encouraging self-harm
+        public static var labelSelfHarm: String { L10n.string("moderation.labelSelfHarm", "Encouraging self-harm") }
+        /// Threatening to share intimate images
+        public static var labelSextortion: String { L10n.string("moderation.labelSextortion", "Threatening to share intimate images") }
+        /// Sexual content
+        public static var labelSexual: String { L10n.string("moderation.labelSexual", "Sexual content") }
+        /// Spam or ads
+        public static var labelSpam: String { L10n.string("moderation.labelSpam", "Spam or ads") }
+        /// Threat of violence
+        public static var labelThreat: String { L10n.string("moderation.labelThreat", "Threat of violence") }
+        /// Insulting or abusive content
+        public static var labelToxic: String { L10n.string("moderation.labelToxic", "Insulting or abusive content") }
+        /// Violence
+        public static var labelViolence: String { L10n.string("moderation.labelViolence", "Violence") }
+        /// Moderation status
+        public static var menuItem: String { L10n.string("moderation.menuItem", "Moderation status") }
         /// This is your first strike, a warning. It counts for 30 days. A second strike within that time means 7 days without public posting. A third strike suspends your account until a person has reviewed it; it is not deleted.
         public static var nextStepFirst: String { L10n.string("moderation.nextStepFirst", "This is your first strike, a warning. It counts for 30 days. A second strike within that time means 7 days without public posting. A third strike suspends your account until a person has reviewed it; it is not deleted.") }
         /// This is your second strike: 7 days without public posting. A third strike within 30 days suspends your account until a person has reviewed it; it is not deleted.
         public static var nextStepSecond: String { L10n.string("moderation.nextStepSecond", "This is your second strike: 7 days without public posting. A third strike within 30 days suspends your account until a person has reviewed it; it is not deleted.") }
         /// Your account is suspended until a person has reviewed it. It is not deleted; only a person can decide about your account.
         public static var nextStepSuspended: String { L10n.string("moderation.nextStepSuspended", "Your account is suspended until a person has reviewed it. It is not deleted; only a person can decide about your account.") }
+        /// No active strikes.
+        public static var noStrikes: String { L10n.string("moderation.noStrikes", "No active strikes.") }
+        /// A comment of yours was hidden
+        public static var noticeCommentHidden: String { L10n.string("moderation.noticeCommentHidden", "A comment of yours was hidden") }
+        /// A post of yours was hidden
+        public static var noticePostHidden: String { L10n.string("moderation.noticePostHidden", "A post of yours was hidden") }
+        /// It was reported and breaks the community guidelines: {category}.
+        public static func noticeReported(category: String) -> String { L10n.format("moderation.noticeReported", "It was reported and breaks the community guidelines: %1$@.", [L10n.Arg.string(category)]) }
+        /// {name} blocked
+        public static func personBlocked(name: String) -> String { L10n.format("moderation.personBlocked", "%1$@ blocked", [L10n.Arg.string(name)]) }
+        /// {name} is blocked.
+        public static func personIsBlocked(name: String) -> String { L10n.format("moderation.personIsBlocked", "%1$@ is blocked.", [L10n.Arg.string(name)]) }
+        /// Post hidden
+        public static var postHidden: String { L10n.string("moderation.postHidden", "Post hidden") }
+        /// Public posting is paused until {date}. Met and Close friends posts work as usual.
+        public static func publicPausedUntil(date: String) -> String { L10n.format("moderation.publicPausedUntil", "Public posting is paused until %1$@. Met and Close friends posts work as usual.", [L10n.Arg.string(date)]) }
+        /// Read the guideline
+        public static var readGuideline: String { L10n.string("moderation.readGuideline", "Read the guideline") }
+        /// Read the guideline: {category}
+        public static func readGuidelineNamed(category: String) -> String { L10n.format("moderation.readGuidelineNamed", "Read the guideline: %1$@", [L10n.Arg.string(category)]) }
+        /// Child safety
+        public static var reasonChildSafety: String { L10n.string("moderation.reasonChildSafety", "Child safety") }
+        /// False conspiracy claims
+        public static var reasonDisinformation: String { L10n.string("moderation.reasonDisinformation", "False conspiracy claims") }
+        /// Fake or AI image of me
+        public static var reasonFakeImage: String { L10n.string("moderation.reasonFakeImage", "Fake or AI image of me") }
+        /// Harassment or bullying
+        public static var reasonHarassment: String { L10n.string("moderation.reasonHarassment", "Harassment or bullying") }
+        /// Hate or racism
+        public static var reasonHate: String { L10n.string("moderation.reasonHate", "Hate or racism") }
+        /// Other illegal content
+        public static var reasonIllegalContent: String { L10n.string("moderation.reasonIllegalContent", "Other illegal content") }
+        /// Impersonation
+        public static var reasonImpersonation: String { L10n.string("moderation.reasonImpersonation", "Impersonation") }
+        /// Intimate image shared without consent
+        public static var reasonIntimateImage: String { L10n.string("moderation.reasonIntimateImage", "Intimate image shared without consent") }
+        /// Encourages self-harm
+        public static var reasonSelfHarm: String { L10n.string("moderation.reasonSelfHarm", "Encourages self-harm") }
+        /// Threatening to share intimate images (sextortion)
+        public static var reasonSextortion: String { L10n.string("moderation.reasonSextortion", "Threatening to share intimate images (sextortion)") }
+        /// Sexual content
+        public static var reasonSexual: String { L10n.string("moderation.reasonSexual", "Sexual content") }
+        /// Something else
+        public static var reasonSomethingElse: String { L10n.string("moderation.reasonSomethingElse", "Something else") }
+        /// Spam or advertising
+        public static var reasonSpamAdvertising: String { L10n.string("moderation.reasonSpamAdvertising", "Spam or advertising") }
+        /// Threat of violence
+        public static var reasonThreat: String { L10n.string("moderation.reasonThreat", "Threat of violence") }
+        /// Insulting or abusive
+        public static var reasonToxic: String { L10n.string("moderation.reasonToxic", "Insulting or abusive") }
+        /// Graphic violence
+        public static var reasonViolence: String { L10n.string("moderation.reasonViolence", "Graphic violence") }
+        /// Thanks for reporting. We checked it and it stays up.
+        public static var reportAllowed: String { L10n.string("moderation.reportAllowed", "Thanks for reporting. We checked it and it stays up.") }
+        /// This comment doesn’t break the community guidelines
+        public static var reportAllowedComment: String { L10n.string("moderation.reportAllowedComment", "This comment doesn’t break the community guidelines") }
+        /// This post doesn’t break the community guidelines
+        public static var reportAllowedPost: String { L10n.string("moderation.reportAllowedPost", "This post doesn’t break the community guidelines") }
+        /// Report comment
+        public static var reportComment: String { L10n.string("moderation.reportComment", "Report comment") }
+        /// This comment is end-to-end encrypted. Reporting it sends this comment’s text and photos to SocialHub to check it. Nothing else is shared.
+        public static var reportEncryptedCommentSheet: String { L10n.string("moderation.reportEncryptedCommentSheet", "This comment is end-to-end encrypted. Reporting it sends this comment’s text and photos to SocialHub to check it. Nothing else is shared.") }
+        /// This post is end-to-end encrypted. Reporting it sends this post’s text and photos to SocialHub to check it. Nothing else is shared.
+        public static var reportEncryptedPostSheet: String { L10n.string("moderation.reportEncryptedPostSheet", "This post is end-to-end encrypted. Reporting it sends this post’s text and photos to SocialHub to check it. Nothing else is shared.") }
+        /// Couldn’t send the report. Try again.
+        public static var reportError: String { L10n.string("moderation.reportError", "Couldn’t send the report. Try again.") }
+        /// Report event
+        public static var reportEvent: String { L10n.string("moderation.reportEvent", "Report event") }
+        /// What’s wrong with this comment? Tap one to send the report.
+        public static var reportHintComment: String { L10n.string("moderation.reportHintComment", "What’s wrong with this comment? Tap one to send the report.") }
+        /// What’s wrong with this post? Tap one to send the report.
+        public static var reportHintPost: String { L10n.string("moderation.reportHintPost", "What’s wrong with this post? Tap one to send the report.") }
+        /// Report message
+        public static var reportMessage: String { L10n.string("moderation.reportMessage", "Report message") }
+        /// Report message request
+        public static var reportMessageRequest: String { L10n.string("moderation.reportMessageRequest", "Report message request") }
+        /// {name} isn’t told who reported it.
+        public static func reportNotTold(name: String) -> String { L10n.format("moderation.reportNotTold", "%1$@ isn’t told who reported it.", [L10n.Arg.string(name)]) }
+        /// Anything else we should know? (optional)
+        public static var reportNote: String { L10n.string("moderation.reportNote", "Anything else we should know? (optional)") }
+        /// Thanks for reporting. It stays up while a person decides.
+        public static var reportPending: String { L10n.string("moderation.reportPending", "Thanks for reporting. It stays up while a person decides.") }
+        /// Report post
+        public static var reportPost: String { L10n.string("moderation.reportPost", "Report post") }
+        /// Report profile
+        public static var reportProfile: String { L10n.string("moderation.reportProfile", "Report profile") }
+        /// Report project
+        public static var reportProject: String { L10n.string("moderation.reportProject", "Report project") }
+        /// You sent many reports recently. Try again later.
+        public static var reportRateLimited: String { L10n.string("moderation.reportRateLimited", "You sent many reports recently. Try again later.") }
+        /// Thanks for reporting. It’s hidden for everyone now.
+        public static var reportRemoved: String { L10n.string("moderation.reportRemoved", "Thanks for reporting. It’s hidden for everyone now.") }
+        /// Thanks for reporting. It’s hidden for everyone now ({category}).
+        public static func reportRemovedCategory(category: String) -> String { L10n.format("moderation.reportRemovedCategory", "Thanks for reporting. It’s hidden for everyone now (%1$@).", [L10n.Arg.string(category)]) }
+        /// Removed — it breaks the community guidelines
+        public static var reportRemovedTitle: String { L10n.string("moderation.reportRemovedTitle", "Removed — it breaks the community guidelines") }
+        /// We’ll have a person look at it
+        public static var reportReviewTitle: String { L10n.string("moderation.reportReviewTitle", "We’ll have a person look at it") }
+        /// Report sticker
+        public static var reportSticker: String { L10n.string("moderation.reportSticker", "Report sticker") }
+        /// This comment was checked before. This is the same answer.
+        public static var reportStoredComment: String { L10n.string("moderation.reportStoredComment", "This comment was checked before. This is the same answer.") }
+        /// This post was checked before. This is the same answer.
+        public static var reportStoredPost: String { L10n.string("moderation.reportStoredPost", "This post was checked before. This is the same answer.") }
+        /// Thanks for reporting. The post is hidden for you.
+        public static var reportThanksHidden: String { L10n.string("moderation.reportThanksHidden", "Thanks for reporting. The post is hidden for you.") }
+        /// Thanks. The post is hidden while a person reviews it.
+        public static var reportThanksRestricted: String { L10n.string("moderation.reportThanksRestricted", "Thanks. The post is hidden while a person reviews it.") }
+        /// The person you report isn’t told who reported them.
+        public static var reportedNotTold: String { L10n.string("moderation.reportedNotTold", "The person you report isn’t told who reported them.") }
+        /// Request human review
+        public static var requestReview: String { L10n.string("moderation.requestReview", "Request human review") }
+        /// Restrictions
+        public static var restrictions: String { L10n.string("moderation.restrictions", "Restrictions") }
+        /// Couldn’t send it. Try again.
+        public static var reviewFailed: String { L10n.string("moderation.reviewFailed", "Couldn’t send it. Try again.") }
+        /// Human review requested
+        public static var reviewRequested: String { L10n.string("moderation.reviewRequested", "Human review requested") }
+        /// Sent. A person will look at it and decide.
+        public static var reviewSent: String { L10n.string("moderation.reviewSent", "Sent. A person will look at it and decide.") }
         /// A post the check stops before publishing gives no strike on its own. Three stopped posts within 7 days count as one strike; a credible threat of violence counts at once.
         public static var ruleAttempts: String { L10n.string("moderation.ruleAttempts", "A post the check stops before publishing gives no strike on its own. Three stopped posts within 7 days count as one strike; a credible threat of violence counts at once.") }
         /// A second strike within 30 days means 7 days without public posting.
@@ -374,6 +662,12 @@ extension L10n {
         public static var ruleThird: String { L10n.string("moderation.ruleThird", "A third strike suspends your account until a person has reviewed it. Your account is never deleted automatically.") }
         /// One strike is a warning. Each strike counts for 30 days.
         public static var ruleWarning: String { L10n.string("moderation.ruleWarning", "One strike is a warning. Each strike counts for 30 days.") }
+        /// See the post and appeal
+        public static var seePostAppeal: String { L10n.string("moderation.seePostAppeal", "See the post and appeal") }
+        /// Send report
+        public static var sendReport: String { L10n.string("moderation.sendReport", "Send report") }
+        /// Sending…
+        public static var sending: String { L10n.string("moderation.sending", "Sending…") }
         /// A post stopped before publishing (a threat of violence).
         public static var sourceAttemptThreat: String { L10n.string("moderation.sourceAttemptThreat", "A post stopped before publishing (a threat of violence).") }
         /// {count, plural, other {# posts stopped before publishing within 7 days.}}
@@ -382,6 +676,24 @@ extension L10n {
         public static var sourceReport: String { L10n.string("moderation.sourceReport", "A post or comment of yours was reported and breaks the guidelines.") }
         /// Interest tags the check stopped before they were shown.
         public static var sourceTag: String { L10n.string("moderation.sourceTag", "Interest tags the check stopped before they were shown.") }
+        /// Couldn’t load your moderation status. Try again later.
+        public static var statusLoadError: String { L10n.string("moderation.statusLoadError", "Couldn’t load your moderation status. Try again later.") }
+        /// Given {given} · Counts until {until}
+        public static func strikeDates(given: String, until: String) -> String { L10n.format("moderation.strikeDates", "Given %1$@ · Counts until %2$@", [L10n.Arg.string(given), L10n.Arg.string(until)]) }
+        /// Strikes
+        public static var strikes: String { L10n.string("moderation.strikes", "Strikes") }
+        /// Only you see your strikes. They are not shown on your profile or your posts.
+        public static var strikesPrivate: String { L10n.string("moderation.strikesPrivate", "Only you see your strikes. They are not shown on your profile or your posts.") }
+        /// Posting and commenting are paused until a person has reviewed your account. Your account is not deleted. You can still read posts and chat.
+        public static var suspendedReview: String { L10n.string("moderation.suspendedReview", "Posting and commenting are paused until a person has reviewed your account. Your account is not deleted. You can still read posts and chat.") }
+        /// Posting and commenting are paused until a person has reviewed your account, not before {date}. Your account is not deleted. You can still read posts and chat.
+        public static func suspendedReviewNotBefore(date: String) -> String { L10n.format("moderation.suspendedReviewNotBefore", "Posting and commenting are paused until a person has reviewed your account, not before %1$@. Your account is not deleted. You can still read posts and chat.", [L10n.Arg.string(date)]) }
+        /// Posting and commenting are paused until {date}. You can still read posts and chat.
+        public static func suspendedUntil(date: String) -> String { L10n.format("moderation.suspendedUntil", "Posting and commenting are paused until %1$@. You can still read posts and chat.", [L10n.Arg.string(date)]) }
+        /// What’s wrong with it?
+        public static var whatsWrong: String { L10n.string("moderation.whatsWrong", "What’s wrong with it?") }
+        /// Why
+        public static var why: String { L10n.string("moderation.why", "Why") }
     }
 
     public enum Posts {
@@ -389,12 +701,22 @@ extension L10n {
         public static func a11yBackTo(label: String) -> String { L10n.format("posts.a11yBackTo", "Back to %1$@", [L10n.Arg.string(label)]) }
         /// Back to posts
         public static var a11yBackToPosts: String { L10n.string("posts.a11yBackToPosts", "Back to posts") }
+        /// Comment options: {name}
+        public static func a11yCommentOptions(name: String) -> String { L10n.format("posts.a11yCommentOptions", "Comment options: %1$@", [L10n.Arg.string(name)]) }
+        /// Comment options
+        public static var a11yCommentOptionsMenu: String { L10n.string("posts.a11yCommentOptionsMenu", "Comment options") }
+        /// Comments
+        public static var a11yComments: String { L10n.string("posts.a11yComments", "Comments") }
         /// Open your latest post
         public static var a11yOpenLatest: String { L10n.string("posts.a11yOpenLatest", "Open your latest post") }
         /// Open your latest post: {text}
         public static func a11yOpenLatestWithText(text: String) -> String { L10n.format("posts.a11yOpenLatestWithText", "Open your latest post: %1$@", [L10n.Arg.string(text)]) }
         /// Open your profile
         public static var a11yOpenYourProfile: String { L10n.string("posts.a11yOpenYourProfile", "Open your profile") }
+        /// Add a comment
+        public static var addComment: String { L10n.string("posts.addComment", "Add a comment") }
+        /// Add a comment…
+        public static var addCommentPlaceholder: String { L10n.string("posts.addCommentPlaceholder", "Add a comment…") }
         /// AI generated
         public static var aiGenerated: String { L10n.string("posts.aiGenerated", "AI generated") }
         /// It stays as it was: it breaks the community guidelines.
@@ -449,12 +771,128 @@ extension L10n {
         public static var change: String { L10n.string("posts.change", "Change") }
         /// Checking…
         public static var checking: String { L10n.string("posts.checking", "Checking…") }
+        /// Comments are closed because this post wasn’t published.
+        public static var closedBlocked: String { L10n.string("posts.closedBlocked", "Comments are closed because this post wasn’t published.") }
+        /// Comments open once the automatic check has published your post.
+        public static var closedChecking: String { L10n.string("posts.closedChecking", "Comments open once the automatic check has published your post.") }
+        /// Comments open once a person has reviewed your post.
+        public static var closedHeld: String { L10n.string("posts.closedHeld", "Comments open once a person has reviewed your post.") }
+        /// Comments are closed because a reviewer removed this post.
+        public static var closedRemoved: String { L10n.string("posts.closedRemoved", "Comments are closed because a reviewer removed this post.") }
+        /// Comments are closed while a person reviews a report about this post.
+        public static var closedRestricted: String { L10n.string("posts.closedRestricted", "Comments are closed while a person reviews a report about this post.") }
+        /// Comments open once your post is published.
+        public static var closedUnpublished: String { L10n.string("posts.closedUnpublished", "Comments open once your post is published.") }
+        /// Checking…
+        public static var commentChecking: String { L10n.string("posts.commentChecking", "Checking…") }
+        /// Couldn’t delete the comment. Try again.
+        public static var commentDeleteError: String { L10n.string("posts.commentDeleteError", "Couldn’t delete the comment. Try again.") }
+        /// Comment deleted.
+        public static var commentDeleted: String { L10n.string("posts.commentDeleted", "Comment deleted.") }
+        /// Edited {date}
+        public static func commentEditedAt(date: String) -> String { L10n.format("posts.commentEditedAt", "Edited %1$@", [L10n.Arg.string(date)]) }
+        /// Waiting for review. Only you can see it until then.
+        public static var commentHeld: String { L10n.string("posts.commentHeld", "Waiting for review. Only you can see it until then.") }
+        /// Your comment wasn’t published.
+        public static var commentNotPublished: String { L10n.string("posts.commentNotPublished", "Your comment wasn’t published.") }
+        /// Links from people who haven’t met the author aren’t clickable
+        public static var commentPlainLinkHint: String { L10n.string("posts.commentPlainLinkHint", "Links from people who haven’t met the author aren’t clickable") }
+        /// Post
+        public static var commentPost: String { L10n.string("posts.commentPost", "Post") }
+        /// You’re commenting a lot right now. Try again in a few minutes.
+        public static var commentRateLimited: String { L10n.string("posts.commentRateLimited", "You’re commenting a lot right now. Try again in a few minutes.") }
+        /// Sign up to comment
+        public static var commentSignup: String { L10n.string("posts.commentSignup", "Sign up to comment") }
+        /// Your account is suspended, so you can’t comment right now.
+        public static var commentSuspended: String { L10n.string("posts.commentSuspended", "Your account is suspended, so you can’t comment right now.") }
+        /// Start the conversation.
+        public static var commentsEmpty: String { L10n.string("posts.commentsEmpty", "Start the conversation.") }
+        /// No comments yet.
+        public static var commentsEmptyGuest: String { L10n.string("posts.commentsEmptyGuest", "No comments yet.") }
+        /// Comments
+        public static var commentsHeading: String { L10n.string("posts.commentsHeading", "Comments") }
+        /// Comments · {count}
+        public static func commentsHeadingCount(count: String) -> String { L10n.format("posts.commentsHeadingCount", "Comments · %1$@", [L10n.Arg.string(count)]) }
+        /// Comments couldn’t load.
+        public static var commentsLoadError: String { L10n.string("posts.commentsLoadError", "Comments couldn’t load.") }
+        /// Loading comments…
+        public static var commentsLoading: String { L10n.string("posts.commentsLoading", "Loading comments…") }
+        /// Delete comment
+        public static var deleteComment: String { L10n.string("posts.deleteComment", "Delete comment") }
+        /// {name}’s comment is removed from your post for everyone.
+        public static func deleteCommentOther(name: String) -> String { L10n.format("posts.deleteCommentOther", "%1$@’s comment is removed from your post for everyone.", [L10n.Arg.string(name)]) }
+        /// It’s removed for everyone.
+        public static var deleteCommentOwn: String { L10n.string("posts.deleteCommentOwn", "It’s removed for everyone.") }
+        /// Delete this comment?
+        public static var deleteCommentTitle: String { L10n.string("posts.deleteCommentTitle", "Delete this comment?") }
+        /// Deleting…
+        public static var deleting: String { L10n.string("posts.deleting", "Deleting…") }
+        /// Dismiss
+        public static var dismiss: String { L10n.string("posts.dismiss", "Dismiss") }
+        /// Add place
+        public static var editAddPlace: String { L10n.string("posts.editAddPlace", "Add place") }
+        /// Change place
+        public static var editChangePlace: String { L10n.string("posts.editChangePlace", "Change place") }
+        /// {count} / {limit}
+        public static func editCount(count: String, limit: String) -> String { L10n.format("posts.editCount", "%1$@ / %2$@", [L10n.Arg.string(count), L10n.Arg.string(limit)]) }
+        /// Photos and videos stay as they are. Your post shows an “edited” mark.
+        public static var editDisclosurePrivate: String { L10n.string("posts.editDisclosurePrivate", "Photos and videos stay as they are. Your post shows an “edited” mark.") }
+        /// Photos and videos stay as they are. Public edits are checked before anyone sees them.
+        public static var editDisclosurePublic: String { L10n.string("posts.editDisclosurePublic", "Photos and videos stay as they are. Public edits are checked before anyone sees them.") }
+        /// Couldn’t save your edit. Try again.
+        public static var editError: String { L10n.string("posts.editError", "Couldn’t save your edit. Try again.") }
+        /// Waiting for review. Your post shows the previous version until a person has looked at it.
+        public static var editHeld: String { L10n.string("posts.editHeld", "Waiting for review. Your post shows the previous version until a person has looked at it.") }
+        /// No place
+        public static var editNoPlace: String { L10n.string("posts.editNoPlace", "No place") }
+        /// Your edit wasn’t published. Your post shows the previous version.
+        public static var editNotPublished: String { L10n.string("posts.editNotPublished", "Your edit wasn’t published. Your post shows the previous version.") }
+        /// Place
+        public static var editPlaceGroup: String { L10n.string("posts.editPlaceGroup", "Place") }
+        /// You’re editing a lot right now. Try again in a few minutes.
+        public static var editRateLimited: String { L10n.string("posts.editRateLimited", "You’re editing a lot right now. Try again in a few minutes.") }
+        /// Remove place
+        public static var editRemovePlace: String { L10n.string("posts.editRemovePlace", "Remove place") }
+        /// Your account is suspended, so you can’t edit posts right now.
+        public static var editSuspended: String { L10n.string("posts.editSuspended", "Your account is suspended, so you can’t edit posts right now.") }
+        /// Post text
+        public static var editTextLabel: String { L10n.string("posts.editTextLabel", "Post text") }
+        /// Edit post
+        public static var editTitle: String { L10n.string("posts.editTitle", "Edit post") }
+        /// Your edit couldn’t be checked right now. Nothing changed. Try again later.
+        public static var editUnavailable: String { L10n.string("posts.editUnavailable", "Your edit couldn’t be checked right now. Nothing changed. Try again later.") }
+        /// Post updated.
+        public static var editUpdated: String { L10n.string("posts.editUpdated", "Post updated.") }
+        /// Edited {date}
+        public static func editedAt(date: String) -> String { L10n.format("posts.editedAt", "Edited %1$@", [L10n.Arg.string(date)]) }
+        /// · edited
+        public static var editedMark: String { L10n.string("posts.editedMark", "· edited") }
+        /// Keep comment
+        public static var keepComment: String { L10n.string("posts.keepComment", "Keep comment") }
         /// Your latest post
         public static var latestHeading: String { L10n.string("posts.latestHeading", "Your latest post") }
         /// Photo
         public static var mediaPhoto: String { L10n.string("posts.mediaPhoto", "Photo") }
         /// Video
         public static var mediaVideo: String { L10n.string("posts.mediaVideo", "Video") }
+        /// Only you can see this post until you answer.
+        public static var paidCardNote: String { L10n.string("posts.paidCardNote", "Only you can see this post until you answer.") }
+        /// Couldn’t change the label. Try again.
+        public static var paidChangeError: String { L10n.string("posts.paidChangeError", "Couldn’t change the label. Try again.") }
+        /// Thanks. Your post is waiting for review.
+        public static var paidHeldThanks: String { L10n.string("posts.paidHeldThanks", "Thanks. Your post is waiting for review.") }
+        /// Paid partnership
+        public static var paidLabel: String { L10n.string("posts.paidLabel", "Paid partnership") }
+        /// Mark as paid partnership
+        public static var paidMark: String { L10n.string("posts.paidMark", "Mark as paid partnership") }
+        /// Marked as a paid partnership.
+        public static var paidMarked: String { L10n.string("posts.paidMarked", "Marked as a paid partnership.") }
+        /// Remove paid partnership label
+        public static var paidRemove: String { L10n.string("posts.paidRemove", "Remove paid partnership label") }
+        /// Paid partnership label removed.
+        public static var paidRemoved: String { L10n.string("posts.paidRemoved", "Paid partnership label removed.") }
+        /// Report comment
+        public static var reportComment: String { L10n.string("posts.reportComment", "Report comment") }
         /// Saving…
         public static var saving: String { L10n.string("posts.saving", "Saving…") }
         /// This post is unavailable.

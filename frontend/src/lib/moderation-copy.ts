@@ -8,13 +8,21 @@ import { language, t, type MessageKey } from "./i18n";
 import { locale } from "./i18n/format";
 
 /**
+ * A date (and time) in the UI language, with `Intl` options. English keeps British day-month
+ * order (the UI has always shown "30 Nov 2026, 09:12"; tests read it); other languages use their own.
+ */
+export function dayFirstDate(value: string | number | Date, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat(language() === "en" ? "en-GB" : locale(), options).format(new Date(value)); // i18n-ignore: locale code
+}
+
+/**
  * "11 December 2026" in the UI language (English keeps the day-month order the UI has always
  * used). `withYear: false` gives "1 December".
  */
 export function longDate(value: string | number | Date | null | undefined, { withYear = true, timeZone }: { withYear?: boolean; timeZone?: string } = {}) {
   if (value === null || value === undefined || value === "") return "";
   const options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : {}), ...(timeZone ? { timeZone } : {}) };
-  return new Intl.DateTimeFormat(language() === "en" ? "en-GB" : locale(), options).format(new Date(value)); // i18n-ignore: locale code
+  return dayFirstDate(value, options);
 }
 
 /** Community Guidelines categories, as the composer and the notices name them (lowercase). */

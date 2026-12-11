@@ -5,15 +5,16 @@
  * sheet and the removal request form; the Apple app mirrors them in `ReportReasons.swift`.
  */
 import type { RemovalReason, ReportCategory } from "./backend/types";
+import type { MessageKey } from "./i18n";
 
-export const INTIMATE_IMAGE = "Intimate image shared without consent";
-export const SEXTORTION = "Threatening to share intimate images (sextortion)";
-export const FAKE_IMAGE = "Fake or AI image of me";
-export const IMPERSONATION = "Impersonation";
-export const CHILD_SAFETY = "Child safety";
+export const INTIMATE_IMAGE: MessageKey = "moderation.reasonIntimateImage";
+export const SEXTORTION: MessageKey = "moderation.reasonSextortion";
+export const FAKE_IMAGE: MessageKey = "moderation.reasonFakeImage";
+export const IMPERSONATION: MessageKey = "moderation.reasonImpersonation";
+export const CHILD_SAFETY: MessageKey = "moderation.reasonChildSafety";
 
-/** The priority reasons in the order they are shown. */
-export const PRIORITY_REASONS: [Exclude<ReportCategory, "harassment" | "hate" | "violence" | "sexual" | "spam" | "other">, string][] = [
+/** The priority reasons in the order they are shown (labels are message keys: `t(label)`). */
+export const PRIORITY_REASONS: [Exclude<ReportCategory, "harassment" | "hate" | "violence" | "sexual" | "spam" | "other">, MessageKey][] = [
   ["intimate_image", INTIMATE_IMAGE],
   ["sextortion", SEXTORTION],
   ["fake_image", FAKE_IMAGE],
@@ -22,9 +23,9 @@ export const PRIORITY_REASONS: [Exclude<ReportCategory, "harassment" | "hate" | 
 ];
 
 /** What a removal request can be about: the priority reasons and any other illegal content. */
-export const REMOVAL_REASONS: [RemovalReason, string][] = [
+export const REMOVAL_REASONS: [RemovalReason, MessageKey][] = [
   ...PRIORITY_REASONS,
-  ["illegal_content", "Other illegal content"],
+  ["illegal_content", "moderation.reasonIllegalContent"],
 ];
 
 /** The public address of the removal request form (no account needed). */

@@ -327,7 +327,8 @@ public enum ComposerCopy {
     public static func preparing(video: Bool) -> String { video ? L10n.Composer.preparingVideo : L10n.Composer.preparingPhoto }
 
     public static func tileLabel(_ label: String, share: Double) -> String {
-        L10n.Composer.tileProgress(label: label, percent: String(percent(share)))
+        let value = String(percent(share))
+        return L10n.Composer.tileProgress(label: label, percent: value)
     }
 
     public static func percent(_ share: Double) -> Int { Int((max(0, min(1, share)) * 100).rounded()) }

@@ -17,6 +17,8 @@ import PlacePicker from "./PlacePicker";
 import StatementOfReasons from "./StatementOfReasons";
 import "./ReportDialog.css";
 import "./PostEditDialog.css";
+import { t } from "#lib/i18n";
+import { formatNumber } from "#lib/i18n/format";
 
 interface Props {
   post: Post;
@@ -69,45 +71,45 @@ export default function PostEditDialog({ post, onSave, onAppeal, onClose, outcom
       else setOutcome(result);
     } catch (failure) {
       const message = String((failure as Error)?.message ?? failure);
-      setError(/moderation_unavailable|503/.test(message) ? "Your edit couldn’t be checked right now. Nothing changed. Try again later."
-        : /rate_limited|429/.test(message) ? "You’re editing a lot right now. Try again in a few minutes."
-        : /account_suspended/.test(message) ? "Your account is suspended, so you can’t edit posts right now."
-        : "Couldn’t save your edit. Try again.");
+      setError(t(/moderation_unavailable|503/.test(message) ? "posts.editUnavailable"
+        : /rate_limited|429/.test(message) ? "posts.editRateLimited"
+        : /account_suspended/.test(message) ? "posts.editSuspended"
+        : "posts.editError"));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Modal className="report-dialog post-edit-dialog" aria-label="Edit post" onClose={onClose} data-component="ReportDialog">
+    <Modal className="report-dialog post-edit-dialog" aria-label={t("posts.editTitle")} onClose={onClose} data-component="ReportDialog">
       <form method="dialog" data-component="PostEditDialog" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <h2>Edit post</h2>
-        <label htmlFor={id} className="sr-only">Post text</label>
+        <h2>{t("posts.editTitle")}</h2>
+        <label htmlFor={id} className="sr-only">{t("posts.editTextLabel")}</label>
         <textarea id={id} rows={4} value={text} readOnly={saving} aria-invalid={characters > POST_TEXT_LIMIT || undefined}
           onChange={(event) => { setText(event.currentTarget.value); setOutcome(null); }} />
-        {characters > POST_TEXT_LIMIT - 200 ? <p className="post-edit-count" aria-live="polite">{characters.toLocaleString("en")} / {POST_TEXT_LIMIT.toLocaleString("en")}</p> : null}
-        <div className="post-edit-place" role="group" aria-label="Place">
-          {location ? <span className="post-edit-place-label">{location.label}</span> : <span className="post-edit-place-label muted">No place</span>}
-          <button type="button" className="button" disabled={saving} aria-expanded={picking} onClick={() => setPicking(!picking)}>{location ? "Change place" : "Add place"}</button>
-          {location ? <button type="button" className="button" disabled={saving} onClick={() => { setLocation(null); setPlace(null); setPicking(false); }}>Remove place</button> : null}
+        {characters > POST_TEXT_LIMIT - 200 ? <p className="post-edit-count" aria-live="polite">{t("posts.editCount", { count: formatNumber(characters), limit: formatNumber(POST_TEXT_LIMIT) })}</p> : null}
+        <div className="post-edit-place" role="group" aria-label={t("posts.editPlaceGroup")}>
+          {location ? <span className="post-edit-place-label">{location.label}</span> : <span className="post-edit-place-label muted">{t("posts.editNoPlace")}</span>}
+          <button type="button" className="button" disabled={saving} aria-expanded={picking} onClick={() => setPicking(!picking)}>{t(location ? "posts.editChangePlace" : "posts.editAddPlace")}</button>
+          {location ? <button type="button" className="button" disabled={saving} onClick={() => { setLocation(null); setPlace(null); setPicking(false); }}>{t("posts.editRemovePlace")}</button> : null}
         </div>
         {picking ? <PlacePicker purpose="post" value={place} onChange={(next) => void choose(next)}
           gatherings={gatheringPlaces([...demo.events, ...demo.spaces])}
           fallback={post.location ? { latitude: post.location.latitude, longitude: post.location.longitude } : undefined} /> : null}
-        {isPublic ? <p className="report-disclosure">Photos and videos stay as they are. Public edits are checked before anyone sees them.</p>
-          : <p className="report-disclosure">Photos and videos stay as they are. Your post shows an “edited” mark.</p>}
-        {saving && isPublic ? <p className="post-edit-status" role="status">Checking…</p> : null}
-        {outcome && !outcome.applied && outcome.status === "held" ? <p className="post-edit-status" role="status">Waiting for review. Your post shows the previous version until a person has looked at it.</p> : null}
+        {isPublic ? <p className="report-disclosure">{t("posts.editDisclosurePublic")}</p>
+          : <p className="report-disclosure">{t("posts.editDisclosurePrivate")}</p>}
+        {saving && isPublic ? <p className="post-edit-status" role="status">{t("posts.checking")}</p> : null}
+        {outcome && !outcome.applied && outcome.status === "held" ? <p className="post-edit-status" role="status">{t("posts.editHeld")}</p> : null}
         {outcome && !outcome.applied && outcome.status !== "held" && outcome.statement ? (
           <div className="post-edit-blocked" role="alert">
             <StatementOfReasons statement={outcome.statement} noun="edit" onAppeal={onAppeal} />
           </div>
         ) : null}
-        {outcome && !outcome.applied && outcome.status !== "held" && !outcome.statement ? <p className="report-error" role="alert">Your edit wasn’t published. Your post shows the previous version.</p> : null}
+        {outcome && !outcome.applied && outcome.status !== "held" && !outcome.statement ? <p className="report-error" role="alert">{t("posts.editNotPublished")}</p> : null}
         {error ? <p className="report-error" role="alert">{error}</p> : null}
         <div className="report-actions">
-          <button type="button" className="button" onClick={onClose} disabled={saving}>Cancel</button>
-          <button type="submit" className="button primary" disabled={saving || !changed || empty || characters > POST_TEXT_LIMIT}>{saving ? (isPublic ? "Checking…" : "Saving…") : "Save"}</button>
+          <button type="button" className="button" onClick={onClose} disabled={saving}>{t("common.cancel")}</button>
+          <button type="submit" className="button primary" disabled={saving || !changed || empty || characters > POST_TEXT_LIMIT}>{saving ? t(isPublic ? "posts.checking" : "posts.saving") : t("common.save")}</button>
         </div>
       </form>
     </Modal>

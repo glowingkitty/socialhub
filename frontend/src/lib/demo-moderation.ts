@@ -7,6 +7,7 @@
 import type { ModerationNotice, ModerationStanding, ModerationStrike, ReportAnswer, ReportCategory } from "./backend/types";
 import type { ModerationStatement } from "./types";
 import { PRIORITY_REASONS } from "./report-reasons";
+import { t } from "./i18n";
 
 /** Demo phrases per guideline category (lower case; a post or comment containing one breaks it). */
 const RULES: [string, string[]][] = [
@@ -177,8 +178,8 @@ export function demoStanding(): ModerationStanding {
   const last = strikes.at(-1);
   const pauseUntil = n === 2 && last ? new Date(new Date(last.created_at).getTime() + 7 * DAY).toISOString() : null;
   const restrictions: ModerationStatement[] = suspended
-    ? [statement("suspended", "", "Your account reached three strikes, so it is suspended until a person has reviewed it.")]
-    : pauseUntil ? [statement("public_pause", "", "Two active strikes pause public posting for a while.")] : [];
+    ? [statement("suspended", "", t("moderation.demoReasonSuspended"))]
+    : pauseUntil ? [statement("public_pause", "", t("moderation.demoReasonPaused"))] : [];
   return {
     active_strikes: n,
     strikes,

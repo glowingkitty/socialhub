@@ -11,18 +11,22 @@ import type { ReportAnswer, ReportCategory } from "#lib/backend/types";
 import { categoryLabel } from "./StatementOfReasons";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { PRIORITY_REASONS } from "#lib/report-reasons";
+import { language, t, type MessageKey } from "#lib/i18n";
 import "./ReportSheet.css";
 
-export const REPORT_CATEGORIES: [ReportCategory, string][] = [
-  ["harassment", "Harassment"],
-  ["hate", "Hate"],
-  ["violence", "Violence"],
-  ["sexual", "Sexual content"],
+export const REPORT_CATEGORIES: [ReportCategory, MessageKey][] = [
+  ["harassment", "moderation.categoryHarassmentShort"],
+  ["hate", "moderation.categoryHateShort"],
+  ["violence", "moderation.categoryViolenceShort"],
+  ["sexual", "moderation.categorySexualShort"],
   // Priority reasons: a person reviews them first. Impersonation is reported on the profile.
   ...PRIORITY_REASONS.filter(([value]) => value !== "impersonation"),
-  ["spam", "Spam or ads"],
-  ["other", "Other"],
+  ["spam", "moderation.categorySpamShort"],
+  ["other", "moderation.categoryOtherShort"],
 ];
+
+/** A category label inside a sentence: lowercase, except in German (nouns keep their capital). */
+export const inSentence = (label: string) => language() === "de" ? label : label.toLowerCase();
 
 export interface ReportSheetActions {
   report: (category: ReportCategory) => Promise<ReportAnswer>;
@@ -55,7 +59,7 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
   const [guidelines, setGuidelines] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const gone = hidden || blocked || (step.at === "answer" && step.answer.result === "removed");
-  const Noun = noun === "post" ? "Post" : "Comment";
+  const post = noun === "post";
 
   async function choose(category: ReportCategory) {
     setStep({ at: "checking", category });
@@ -64,69 +68,69 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
       setStep({ at: "answer", answer });
     } catch (failure) {
       const message = String((failure as Error)?.message ?? failure);
-      setStep({ at: "error", category, message: /429|rate/.test(message) ? "You sent many reports recently. Try again later." : "Couldn’t send the report. Try again." });
+      setStep({ at: "error", category, message: /429|rate/.test(message) ? t("moderation.reportRateLimited") : t("moderation.reportError") });
     }
     requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
   }
 
   const result = step.at === "answer" ? step.answer : null;
-  const title = !result ? `Report ${noun}`
-    : result.result === "removed" ? "Removed — it breaks the community guidelines"
-    : result.result === "allowed" ? `This ${noun} doesn’t break the community guidelines`
-    : "We’ll have a person look at it";
+  const title = t(!result ? (post ? "moderation.reportPost" : "moderation.reportComment")
+    : result.result === "removed" ? "moderation.reportRemovedTitle"
+    : result.result === "allowed" ? (post ? "moderation.reportAllowedPost" : "moderation.reportAllowedComment")
+    : "moderation.reportReviewTitle");
 
   return (
-    <PostSheet label={`Report ${noun}`} closeLabel="Close" onClose={() => onClose(gone)}>
+    <PostSheet label={t(post ? "moderation.reportPost" : "moderation.reportComment")} closeLabel={t("common.close")} onClose={() => onClose(gone)}>
       <div className="report-sheet" data-component="ReportSheet" data-step={step.at} data-result={result?.result}>
         <h2 ref={heading} tabIndex={-1}>{title}</h2>
         {step.at === "choose" || step.at === "checking" || step.at === "error" ? <>
-          <p className="report-sheet-hint" id="report-sheet-hint">What’s wrong with this {noun}? Tap one to send the report.</p>
+          <p className="report-sheet-hint" id="report-sheet-hint">{t(post ? "moderation.reportHintPost" : "moderation.reportHintComment")}</p>
           <ul className="report-sheet-categories" aria-describedby="report-sheet-hint" aria-busy={step.at === "checking" || undefined}>
             {REPORT_CATEGORIES.map(([value, label]) => (
               <li key={value}>
                 <button type="button" className="report-sheet-category" data-category={value}
                   disabled={step.at === "checking"} aria-pressed={step.at !== "choose" && step.category === value}
-                  onClick={() => void choose(value)}>{label}</button>
+                  onClick={() => void choose(value)}>{t(label)}</button>
               </li>
             ))}
           </ul>
-          {step.at === "checking" ? <p className="report-sheet-status" role="status">Checking…</p> : null}
+          {step.at === "checking" ? <p className="report-sheet-status" role="status">{t("moderation.checking")}</p> : null}
           {step.at === "error" ? <p className="report-sheet-error" role="alert">{step.message}</p> : null}
           <p className="report-sheet-note">
-            {encrypted ? `This ${noun} is end-to-end encrypted. Reporting it sends this ${noun}’s text and photos to SocialHub to check it. Nothing else is shared. ` : ""}
-            {authorName} isn’t told who reported it.{" "}
-            <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setGuidelines(true); }}>Community Guidelines</a>
+            {encrypted ? <>{t(post ? "moderation.reportEncryptedPostSheet" : "moderation.reportEncryptedCommentSheet")}{" "}</> : null}
+            {t("moderation.reportNotTold", { name: authorName })}{" "}
+            <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setGuidelines(true); }}>{t("composer.communityGuidelines")}</a>
           </p>
         </> : null}
         {result ? <>
           <div className="report-sheet-answer" role="status">
-            {result.result === "removed" ? <p>{`Thanks for reporting. It’s hidden for everyone now${result.category ? ` (${categoryLabel(result.category).toLowerCase()})` : ""}.`}</p>
-              : result.result === "allowed" ? <p>Thanks for reporting. We checked it and it stays up.</p>
-              : <p>Thanks for reporting. It stays up while a person decides.</p>}
-            {result.stored ? <p className="report-sheet-stored">This {noun} was checked before. This is the same answer.</p> : null}
+            {result.result === "removed" ? <p>{result.category ? t("moderation.reportRemovedCategory", { category: inSentence(categoryLabel(result.category)) }) : t("moderation.reportRemoved")}</p>
+              : result.result === "allowed" ? <p>{t("moderation.reportAllowed")}</p>
+              : <p>{t("moderation.reportPending")}</p>}
+            {result.stored ? <p className="report-sheet-stored">{t(post ? "moderation.reportStoredPost" : "moderation.reportStoredComment")}</p> : null}
           </div>
-          <div className="report-sheet-actions" role="group" aria-label="What you can do">
+          <div className="report-sheet-actions" role="group" aria-label={t("moderation.a11yWhatYouCanDo")}>
             {result.result !== "removed" ? (
               <button type="button" className="button" disabled={hidden || busy} onClick={async () => {
                 setBusy(true);
                 try { await hide(); setHidden(true); } finally { setBusy(false); }
-              }}>{hidden ? `${Noun} hidden` : `Hide this ${noun}`}</button>
+              }}>{t(hidden ? (post ? "moderation.postHidden" : "moderation.commentHidden") : (post ? "moderation.hidePost" : "moderation.hideComment"))}</button>
             ) : null}
             {block && !confirmBlock ? (
               <button type="button" className="button" disabled={blocked || busy} onClick={() => setConfirmBlock(true)}>
-                {blocked ? `${authorName} blocked` : `Block ${authorName}`}
+                {t(blocked ? "moderation.personBlocked" : "moderation.blockPerson", { name: authorName })}
               </button>
             ) : null}
             {block && confirmBlock ? (
-              <div className="report-sheet-confirm" role="group" aria-label={`Block ${authorName}?`}>
-                <p>You won’t see posts or comments from {authorName} anymore. They aren’t told.</p>
+              <div className="report-sheet-confirm" role="group" aria-label={t("moderation.blockQuestion", { name: authorName })}>
+                <p>{t("moderation.blockConfirm", { name: authorName })}</p>
                 <div>
-                  <button type="button" className="button" onClick={() => setConfirmBlock(false)}>Cancel</button>
+                  <button type="button" className="button" onClick={() => setConfirmBlock(false)}>{t("common.cancel")}</button>
                   <button type="button" className="button primary" onClick={async () => {
                     await block();
                     setBlocked(true);
                     setConfirmBlock(false);
-                  }}>Block</button>
+                  }}>{t("moderation.block")}</button>
                 </div>
               </div>
             ) : null}
@@ -134,13 +138,13 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
               <button type="button" className="button" disabled={review === "sending" || review === "sent"} onClick={async () => {
                 setReview("sending");
                 try { await humanReview(result.id); setReview("sent"); } catch { setReview("failed"); }
-              }}>{review === "sent" ? "Human review requested" : review === "sending" ? "Sending…" : "Request human review"}</button>
+              }}>{t(review === "sent" ? "moderation.reviewRequested" : review === "sending" ? "moderation.sending" : "moderation.requestReview")}</button>
             ) : null}
           </div>
-          {review === "sent" ? <p className="report-sheet-status" role="status">Sent. A person will look at it and decide.</p> : null}
-          {review === "failed" ? <p className="report-sheet-error" role="alert">Couldn’t send it. Try again.</p> : null}
-          {blocked ? <p className="report-sheet-status" role="status">{authorName} is blocked.</p> : null}
-          <button type="button" className="button primary report-sheet-done" onClick={() => onClose(gone)}>Done</button>
+          {review === "sent" ? <p className="report-sheet-status" role="status">{t("moderation.reviewSent")}</p> : null}
+          {review === "failed" ? <p className="report-sheet-error" role="alert">{t("moderation.reviewFailed")}</p> : null}
+          {blocked ? <p className="report-sheet-status" role="status">{t("moderation.personIsBlocked", { name: authorName })}</p> : null}
+          <button type="button" className="button primary report-sheet-done" onClick={() => onClose(gone)}>{t("common.done")}</button>
         </> : null}
       </div>
       {guidelines ? <LegalDialog doc="guidelines" onClose={() => setGuidelines(false)} /> : null}
