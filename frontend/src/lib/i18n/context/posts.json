@@ -54,5 +54,6 @@
   "a11yEdited": "Apple accessibility label of the \"· edited\" mark",
   "a11yExpanded": "Accessibility value (state)",
   "a11yCollapsed": "Accessibility value (state)",
-  "a11yLikes": "Accessibility value of the like button"
+  "a11yLikes": "Accessibility value of the like button",
+  "a11yCommentCount": "Accessibility value of the comments button"
 }

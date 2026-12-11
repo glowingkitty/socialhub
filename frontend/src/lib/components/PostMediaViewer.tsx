@@ -31,6 +31,7 @@ import PostReport from "./PostReport";
 import { animateLike, HEART_PATH } from "./like-motion";
 import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
+import { t } from "#lib/i18n";
 
 /**
  * Composer attachments before posting (draft mode): the same viewer and gestures, without likes,
@@ -167,7 +168,7 @@ export default function PostMediaViewer(props: Props) {
 
   return (
     <Modal
-      aria-label={props.draft ? "Attachment preview" : "Fullscreen post media"}
+      aria-label={t(props.draft ? "posts.a11yAttachmentPreview" : "posts.a11yFullscreenMedia")}
       onClose={() => dismiss()}
       animateOpening={false}
       className="media-viewer"
@@ -304,7 +305,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
           setMuted(true);
           try { await element.play(); return; } catch { /* The play button stays available. */ }
         }
-        if (active) setError("Tap Play to start this video.");
+        if (active) setError(t("posts.videoTapPlay"));
       }
     })();
     return () => {
@@ -331,7 +332,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
       await element.play();
       setError("");
     } catch {
-      setError("This video could not be played. Please try again.");
+      setError(t("posts.videoErrorRetry"));
     }
   }
 
@@ -358,7 +359,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
       else await element.requestPictureInPicture();
       setError("");
     } catch {
-      setError("Picture-in-Picture is unavailable for this video.");
+      setError(t("posts.pipUnavailable"));
     }
   }
 
@@ -408,7 +409,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
       }
       animateLike({ heart: likeHeart.current, burst: likeBurst.current, count: likeCount.current, waves: likeWaves.current }, post.liked);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Couldn’t update your like.");
+      notify(error instanceof Error ? error.message : t("posts.likeError"));
     } finally {
       setLiking(false);
     }
@@ -437,8 +438,8 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         onPlay={() => { setPlaying(true); setError(""); }}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
-        onError={() => setError("This video could not be played.")}
-        aria-label={post.imageAlt || "Post video"}
+        onError={() => setError(t("posts.videoError"))}
+        aria-label={post.imageAlt || t("posts.altPostVideo")}
         data-component="PostMediaViewer"
       />
     </>);
@@ -448,7 +449,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         src={attachment ? (attachment.kind === "image" && attachment.source) || attachment.feed || attachment.thumbnail : (post.video
           ? videoPlaceholder(`post/${post.id}`, shape)
           : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined)}
-        alt={post.imageAlt || (post.video || attachment?.kind === "video" ? "Post video" : "Photo shared with the post")}
+        alt={post.imageAlt || t(post.video || attachment?.kind === "video" ? "posts.altPostVideo" : "posts.altPhoto")}
         data-media-placeholder={post.video ? "video" : undefined}
         style={attachment ? { backgroundImage: `url("${attachment.feed || attachment.thumbnail}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
         data-component="PostMediaViewer"
@@ -466,7 +467,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         className="stage"
         data-component="PostMediaViewer"
         role="group"
-        aria-label="Fullscreen media surface"
+        aria-label={t("posts.a11yMediaSurface")}
         tabIndex={-1}
       >
         <div ref={gesture.reel} className="viewer-reel">
@@ -476,14 +477,14 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         </div>
       </div>
       <div className="viewer-chrome" data-hidden={focused || undefined} inert={focused} aria-hidden={focused}>
-        <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={(event) => dismiss(undefined, event.detail > 0)}>
+        <button className="viewer-close" type="button" aria-label={t("posts.a11yCloseFullscreen")} onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
         </button>
         {!draft && mediaIsAi(post, position) && <AiLabel className="viewer-ai ai-badge" />}
-        {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
-        {(onNext || onEnd) && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
+        {onPrevious && <button className="viewer-previous" type="button" aria-label={t("posts.a11yPreviousMedia")} onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
+        {(onNext || onEnd) && <button className="viewer-next" type="button" aria-label={t("posts.a11yNextMedia")} onClick={() => gesture.navigate(1)}><Chevron /></button>}
         {draft ? null : <aside className="media-actions" data-component="PostMediaViewer">
-          <button type="button" className="viewer-like" aria-label={post.liked ? "Unlike post" : "Like post"} aria-pressed={post.liked} disabled={!!guestPublic || !!guest || liking} onClick={like}>
+          <button type="button" className="viewer-like" aria-label={t(post.liked ? "posts.a11yUnlike" : "posts.a11yLike")} aria-pressed={post.liked} disabled={!!guestPublic || !!guest || liking} onClick={like}>
             <span className="viewer-heart-wrap" aria-hidden="true">
               <span ref={likeBurst} className="viewer-like-burst" />
               {[0, 1].map((wave) => <svg key={wave} ref={(node) => { likeWaves.current[wave] = node; }} className="viewer-like-wave" width="24" height="22" viewBox="0 0 24 22">
@@ -493,30 +494,30 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
             </span>
             <small ref={likeCount}>{post.likes}</small>
           </button>
-          <button type="button" aria-label="Show comments" aria-expanded={panel === "comments"} onClick={() => toggleDrawer("comments")}>
+          <button type="button" aria-label={t("posts.a11yShowComments")} aria-expanded={panel === "comments"} onClick={() => toggleDrawer("comments")}>
             <Icon name="comment" /><small>{post.comments.length}</small>
           </button>
-          {!dummy && (!post.status || post.status === "published") && <button type="button" aria-label="Share" aria-expanded={panel === "share"} onClick={() => toggleDrawer("share")}>
-            <Icon name="share" /><small>Share</small>
+          {!dummy && (!post.status || post.status === "published") && <button type="button" aria-label={t("posts.share")} aria-expanded={panel === "share"} onClick={() => toggleDrawer("share")}>
+            <Icon name="share" /><small>{t("posts.share")}</small>
           </button>}
-          {!dummy && !own && !!backend().posts.report && !guestPublic && <button type="button" aria-label="Post options" aria-haspopup="menu" aria-expanded={!!options}
+          {!dummy && !own && !!backend().posts.report && !guestPublic && <button type="button" aria-label={t("posts.a11yPostOptions")} aria-haspopup="menu" aria-expanded={!!options}
             onClick={({ currentTarget }) => {
               const { right, bottom } = currentTarget.getBoundingClientRect();
               setOptions({ x: right, y: bottom + 6, opener: currentTarget });
             }}>⋯</button>}
         </aside>}
-        {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
+        {captionOpen && <button className="viewer-caption-shade" type="button" aria-label={t("posts.a11yDismissCaption")} tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
           {clip && (
             <div className="viewer-playback" inert={captionOpen} aria-hidden={captionOpen}>
               {error && <p role="status" className="play-error">{error}</p>}
-              <button type="button" aria-label={playing ? "Pause video" : "Play video"} onClick={togglePlayback}>
+              <button type="button" aria-label={t(playing ? "posts.a11yPauseVideo" : "posts.a11yPlayVideo")} onClick={togglePlayback}>
                 <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
               </button>
               <span className="viewer-time" aria-hidden="true">{videoTime(sessionTime.time)}</span>
               <input
-                aria-label="Video progress"
-                aria-valuetext={`${videoTime(sessionTime.time)} of ${videoTime(sessionTime.duration)}`}
+                aria-label={t("posts.a11yVideoProgress")}
+                aria-valuetext={t("posts.videoTimeOf", { time: videoTime(sessionTime.time), duration: videoTime(sessionTime.duration) })}
                 type="range"
                 min={0}
                 max={sessionTime.duration || 1}
@@ -526,21 +527,21 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 onChange={(event) => seek(event.currentTarget.valueAsNumber)}
               />
               <span className="viewer-time" aria-hidden="true">{videoTime(sessionTime.duration)}</span>
-              <button className="sound" type="button" aria-label={muted ? "Unmute video" : "Mute video"} aria-pressed={!muted} onClick={toggleMute}>
-                {muted ? "Sound off" : "Sound on"}
+              <button className="sound" type="button" aria-label={t(muted ? "posts.a11yUnmuteVideo" : "posts.a11yMuteVideo")} aria-pressed={!muted} onClick={toggleMute}>
+                {t(muted ? "posts.soundOff" : "posts.soundOn")}
               </button>
               {canUsePiP && (
-                <button type="button" aria-label={pictureInPicture ? "Exit Picture-in-Picture" : "Picture-in-Picture"} onClick={togglePiP} disabled={!sessionTime.duration}>
+                <button type="button" aria-label={t(pictureInPicture ? "posts.a11yExitPip" : "posts.a11yPip")} onClick={togglePiP} disabled={!sessionTime.duration}>
                   <span className="viewer-pip-icon" aria-hidden="true" />
                 </button>
               )}
             </div>
           )}
           {draft ? <footer className="viewer-draft" data-component="PostMediaViewer">
-            {draft.busy?.includes(position) && <p className="viewer-draft-status" role="status">Applying your edits…</p>}
+            {draft.busy?.includes(position) && <p className="viewer-draft-status" role="status">{t("posts.applyingEdits")}</p>}
             {draft.onEdit && attachment?.kind === "image" && <button className="viewer-post-link viewer-edit" type="button"
               disabled={draft.busy?.includes(position)} onClick={() => draft.onEdit?.(position)}>
-              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg> Edit
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg> {t("posts.edit")}
             </button>}
           </footer> : <footer data-component="PostMediaViewer">
             {caption && (
@@ -548,7 +549,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 <p ref={preview} className="viewer-caption-preview" aria-hidden={captionOpen}><Highlight text={caption} query={query} /></p>
                 <section
                   className="viewer-full-caption"
-                  aria-label="Full caption"
+                  aria-label={t("posts.a11yFullCaption")}
                   id={captionId}
                   data-expanded={captionOpen || undefined}
                   inert={!captionOpen}
@@ -559,7 +560,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 {(truncated || captionOpen) && !drawerOpen && !drawerShown ? <button
                   className="viewer-caption-toggle"
                   type="button"
-                  aria-label={captionOpen ? "Collapse caption" : "Expand caption"}
+                  aria-label={t(captionOpen ? "posts.a11yCollapseCaption" : "posts.a11yExpandCaption")}
                   aria-controls={captionId}
                   aria-expanded={captionOpen}
                   onClick={() => setCaptionOpen(!captionOpen)}
@@ -576,17 +577,17 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                   <small>{created === undefined ? post.time : formatPostTime(created, now)} · <AudienceIcon kind={post.audience} size={14} /></small>
                 </span>
               </button>
-              {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>View post</button>}
+              {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>{t("posts.viewPost")}</button>}
             </div>
           </footer>}
         </div>
-        {options && <ActionsMenu label="Post options" anchor={options} opener={options.opener} onClose={() => setOptions(undefined)}
-          actions={[{ id: "report", label: "Report post", danger: true, run: () => setReport(true) }]} />}
+        {options && <ActionsMenu label={t("posts.a11yPostOptions")} anchor={options} opener={options.opener} onClose={() => setOptions(undefined)}
+          actions={[{ id: "report", label: t("posts.reportPost"), danger: true, run: () => setReport(true) }]} />}
         {report && <PostReport post={post} authorName={postAuthorName(author, post, false, own)}
           onClose={(gone) => { setReport(false); if (gone) dismiss(); }} />}
         {drawerShown && !draft && (
           <section ref={drawer} className="comment-drawer" data-component="PostMediaViewer" data-panel={drawerShown} data-closing={!drawerOpen || undefined} inert={!drawerOpen}>
-            <button className="drawer-close" type="button" aria-label={drawerShown === "share" ? "Close sharing" : "Close comments"} onClick={closeDrawer}>×</button>
+            <button className="drawer-close" type="button" aria-label={t(drawerShown === "share" ? "posts.a11yCloseSharing" : "posts.a11yCloseComments")} onClick={closeDrawer}>×</button>
             {drawerShown === "share" ? <PostShare post={post} own={own} publicVisitor={guestPublic} />
               : <PostComments post={post} guestPublic={guestPublic} dummy={dummy} />}
           </section>
