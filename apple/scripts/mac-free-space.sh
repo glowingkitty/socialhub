@@ -29,6 +29,8 @@
 # provisioning profiles, tracked files or any repository with unsaved work.
 #
 # Repositories (step 5, 6): SOCIALHUB_CLEANUP_REPOS (space-separated paths; default: this repo).
+# An isolated check retry can set SOCIALHUB_RECLAIM_RETRY_PRODUCTS=1 with its own
+# SOCIALHUB_CURRENT_RUN_DIR to reclaim transient products from its previous attempt.
 # Runs under the machine-wide Xcode lock, so no build is using the files it removes; the release
 # script calls it while already holding the lock.
 set -euo pipefail
@@ -262,6 +264,19 @@ while IFS= read -r tree; do
         remove "$products" "build products of an old run"
       fi
     done
+    # A retry can rebuild its own intermediates. Keep the resolved packages, simulator
+    # framework, logs and recordings so this doesn't repeat downloads or lose evidence.
+    run="${SOCIALHUB_CURRENT_RUN_DIR:-}"
+    if [[ "${SOCIALHUB_RECLAIM_RETRY_PRODUCTS:-}" == 1 && -d "$run" && ! -L "$run" &&
+          "$(dirname "$run")" == "$tree/apple/build" && "$run" != "$tree/apple/build/core" ]] &&
+        (( $(free_kb) < minimum_gb * 1048576 )); then
+      for products in "$run/rust" "$run/dd/Build" "$run/dd/ModuleCache.noindex"; do
+        if [[ -d "$products" && ! -L "$products" ]] &&
+            git -C "$tree" check-ignore -q -- "${products#"$tree"/}" 2>/dev/null; then
+          remove "$products" "intermediate products of the requesting retry"
+        fi
+      done
+    fi
   fi
 done < "$trees"
 # DerivedData of ad-hoc simulator checks (~/.socialhub-simulator/<check>/derived, beside the
