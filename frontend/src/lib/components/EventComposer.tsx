@@ -206,182 +206,182 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
         </header>
         {!editing && <progress className="item-compose-progress" aria-label="Creation progress" max={3} value={step + 1} />}
         <div className="item-compose-step" hidden={!editing && step !== 0}>
-        <label>Event name
-          <input required maxLength={200} value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
-        </label>
-        {!editing && !dismissed && similar.length ? (
-          <section className="item-similar" aria-label={SIMILAR_HEADING} data-testid="event-similar">
-            <strong>{SIMILAR_HEADING}</strong>
-            <small>{SIMILAR_HINT}</small>
-            <ul>
-              {similar.map((item) => {
-                const cover = similarCover(item);
-                const where = item.body?.online ? "Online" : [item.venue, item.address].filter(Boolean).filter((v, i, all) => all.indexOf(v) === i).join(", ");
-                return (
-                  <li key={item.id}>
-                    <button type="button" onClick={() => openExisting(item)} aria-label={`Open ${item.title}`}>
-                      {cover ? <img src={cover} alt="" /> : <span className="item-similar-mark" aria-hidden="true" />}
-                      <span>
-                        <strong>{item.title}</strong>
-                        <small>{[item.date, item.time].filter(Boolean).join(" · ")}</small>
-                        {where ? <small>{where}</small> : null}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <button type="button" className="button outline" onClick={() => setDismissed(true)}>{SIMILAR_DISMISS}</button>
-          </section>
-        ) : null}
-        <label>Description
-          <textarea maxLength={4000} rows={3} value={text} onChange={(e) => setText(e.currentTarget.value)} />
-        </label>
-        {(parentEvents.length > 0 || parent) && <label>Conference or festival (optional)
-          <select value={parent} onChange={(event) => setParent(event.currentTarget.value)}>
-            <option value="">Standalone event</option>
-            {parent && !parentEvents.some((event) => event.id === parent) && <option value={parent}>Current conference</option>}
-            {parentEvents.map((event) => <option value={event.id} key={event.id}>{event.title}</option>)}
-          </select>
-        </label>}
-        <fieldset className="item-times">
-          <legend>When</legend>
-          <label>Start date<input type="date" required value={startDate} onChange={(e) => { setStartDate(e.currentTarget.value); setDateSet(true); if (endDate < e.currentTarget.value) setEndDate(e.currentTarget.value); }} /></label>
-          <label>Start time<input type="time" required value={startTime} onChange={(e) => { setStartTime(e.currentTarget.value); setDateSet(true); }} /></label>
-          <label>End date<input type="date" required value={endDate} onChange={(e) => setEndDate(e.currentTarget.value)} /></label>
-          <label>End time<input type="time" required value={endTime} onChange={(e) => setEndTime(e.currentTarget.value)} /></label>
-          <small className="item-hint">{`Times are in ${zone.replace(/_/g, " ")}.`}</small>
-        </fieldset>
+          <label>Event name
+            <input required maxLength={200} value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
+          </label>
+          {!editing && !dismissed && similar.length ? (
+            <section className="item-similar" aria-label={SIMILAR_HEADING} data-testid="event-similar">
+              <strong>{SIMILAR_HEADING}</strong>
+              <small>{SIMILAR_HINT}</small>
+              <ul>
+                {similar.map((item) => {
+                  const cover = similarCover(item);
+                  const where = item.body?.online ? "Online" : [item.venue, item.address].filter(Boolean).filter((v, i, all) => all.indexOf(v) === i).join(", ");
+                  return (
+                    <li key={item.id}>
+                      <button type="button" onClick={() => openExisting(item)} aria-label={`Open ${item.title}`}>
+                        {cover ? <img src={cover} alt="" /> : <span className="item-similar-mark" aria-hidden="true" />}
+                        <span>
+                          <strong>{item.title}</strong>
+                          <small>{[item.date, item.time].filter(Boolean).join(" · ")}</small>
+                          {where ? <small>{where}</small> : null}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <button type="button" className="button outline" onClick={() => setDismissed(true)}>{SIMILAR_DISMISS}</button>
+            </section>
+          ) : null}
+          <label>Description
+            <textarea maxLength={4000} rows={3} value={text} onChange={(e) => setText(e.currentTarget.value)} />
+          </label>
+          {(parentEvents.length > 0 || parent) && <label>Conference or festival (optional)
+            <select value={parent} onChange={(event) => setParent(event.currentTarget.value)}>
+              <option value="">Standalone event</option>
+              {parent && !parentEvents.some((event) => event.id === parent) && <option value={parent}>Current conference</option>}
+              {parentEvents.map((event) => <option value={event.id} key={event.id}>{event.title}</option>)}
+            </select>
+          </label>}
+          <fieldset className="item-times">
+            <legend>When</legend>
+            <label>Start date<input type="date" required value={startDate} onChange={(e) => { setStartDate(e.currentTarget.value); setDateSet(true); if (endDate < e.currentTarget.value) setEndDate(e.currentTarget.value); }} /></label>
+            <label>Start time<input type="time" required value={startTime} onChange={(e) => { setStartTime(e.currentTarget.value); setDateSet(true); }} /></label>
+            <label>End date<input type="date" required value={endDate} onChange={(e) => setEndDate(e.currentTarget.value)} /></label>
+            <label>End time<input type="time" required value={endTime} onChange={(e) => setEndTime(e.currentTarget.value)} /></label>
+            <small className="item-hint">{`Times are in ${zone.replace(/_/g, " ")}.`}</small>
+          </fieldset>
         </div>
         <div className="item-compose-step" hidden={!editing && step !== 1}>
-        <ItemMediaField max={1} value={media} onChange={setMedia} itemId={event?.id} label="Add a cover photo or video" disabled={saving} preview={!!preview} onBusy={setBusy} />
-        <fieldset className="item-where">
-          <legend>Where</legend>
-          <div className="item-choice" role="radiogroup" aria-label="Where">
-            <label><input type="radio" name={`${id}-where`} checked={!online} onChange={() => setOnline(false)} />At an address</label>
-            <label><input type="radio" name={`${id}-where`} checked={online} onChange={() => setOnline(true)} />Online</label>
-          </div>
-          {online ? (
-            <>
-              <div className="item-nudge" role="note" aria-label={ONLINE_NUDGE_TITLE}>
-                <strong>{ONLINE_NUDGE_TITLE}</strong>
-                <p>{ONLINE_NUDGE}</p>
-                <button type="button" className="button outline" onClick={() => setOnline(false)}>Meet in person instead</button>
-              </div>
-              <label>Link to join online
-                <input type="url" inputMode="url" placeholder="https://" value={onlineUrl} onChange={(e) => setOnlineUrl(e.currentTarget.value)} />
-              </label>
-            </>
-          ) : (
-            <>
-              <span className="item-address">
-                <label>Address
-                  <input required maxLength={300} value={address} autoComplete="street-address"
-                    onChange={(e) => { setAddress(e.currentTarget.value); setPoint(null); setFound(null); }} />
+          <ItemMediaField max={1} value={media} onChange={setMedia} itemId={event?.id} label="Add a cover photo or video" disabled={saving} preview={!!preview} onBusy={setBusy} />
+          <fieldset className="item-where">
+            <legend>Where</legend>
+            <div className="item-choice" role="radiogroup" aria-label="Where">
+              <label><input type="radio" name={`${id}-where`} checked={!online} onChange={() => setOnline(false)} />At an address</label>
+              <label><input type="radio" name={`${id}-where`} checked={online} onChange={() => setOnline(true)} />Online</label>
+            </div>
+            {online ? (
+              <>
+                <div className="item-nudge" role="note" aria-label={ONLINE_NUDGE_TITLE}>
+                  <strong>{ONLINE_NUDGE_TITLE}</strong>
+                  <p>{ONLINE_NUDGE}</p>
+                  <button type="button" className="button outline" onClick={() => setOnline(false)}>Meet in person instead</button>
+                </div>
+                <label>Link to join online
+                  <input type="url" inputMode="url" placeholder="https://" value={onlineUrl} onChange={(e) => setOnlineUrl(e.currentTarget.value)} />
                 </label>
-                  <button type="button" className="button outline" disabled={searching || address.trim().length < 3} onClick={() => void findAddress()}>
-                    {searching ? "Searching…" : "Find on the map"}
-                  </button>
-              </span>
-              <small className="item-hint">{point ? "On the map." : "Required: events are about meeting in person. Find it on the map so people nearby see it."}</small>
-              {found ? (
-                found.length ? (
-                  <ul className="item-found" aria-label="Places found">
-                    {found.slice(0, 5).map((place, index) => {
-                      const label = [place.name, place.address].filter(Boolean).join(", ");
-                      return (
-                        <li key={index}>
-                          <button type="button" onClick={() => {
-                            setAddress(place.address && place.name !== place.address ? `${place.name}, ${place.address}` : label);
-                            if (place.latitude !== undefined && place.longitude !== undefined)
-                              setPoint({ lat_e6: Math.round(place.latitude * 1e6), lon_e6: Math.round(place.longitude * 1e6), ...(place.name ? { label: place.name.slice(0, 120) } : {}) });
-                            setFound(null);
-                          }}>{label}</button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : <p className="item-hint">Nothing found. You can keep the address as typed.</p>
-              ) : null}
+              </>
+            ) : (
+              <>
+                <span className="item-address">
+                  <label>Address
+                    <input required maxLength={300} value={address} autoComplete="street-address"
+                      onChange={(e) => { setAddress(e.currentTarget.value); setPoint(null); setFound(null); }} />
+                  </label>
+                    <button type="button" className="button outline" disabled={searching || address.trim().length < 3} onClick={() => void findAddress()}>
+                      {searching ? "Searching…" : "Find on the map"}
+                    </button>
+                </span>
+                <small className="item-hint">{point ? "On the map." : "Required: events are about meeting in person. Find it on the map so people nearby see it."}</small>
+                {found ? (
+                  found.length ? (
+                    <ul className="item-found" aria-label="Places found">
+                      {found.slice(0, 5).map((place, index) => {
+                        const label = [place.name, place.address].filter(Boolean).join(", ");
+                        return (
+                          <li key={index}>
+                            <button type="button" onClick={() => {
+                              setAddress(place.address && place.name !== place.address ? `${place.name}, ${place.address}` : label);
+                              if (place.latitude !== undefined && place.longitude !== undefined)
+                                setPoint({ lat_e6: Math.round(place.latitude * 1e6), lon_e6: Math.round(place.longitude * 1e6), ...(place.name ? { label: place.name.slice(0, 120) } : {}) });
+                              setFound(null);
+                            }}>{label}</button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : <p className="item-hint">Nothing found. You can keep the address as typed.</p>
+                ) : null}
 
+              </>
+            )}
+          </fieldset>
+          <label className="item-check">
+            <input type="checkbox" checked={external} onChange={(e) => setExternal(e.currentTarget.checked)} />
+            This event is on an external platform
+          </label>
+          {external ? (
+            <>
+              <label>Link to the event page
+                <input type="url" inputMode="url" placeholder="https://" value={externalUrl} onChange={(e) => setExternalUrl(e.currentTarget.value)} />
+              </label>
+              <small className="item-hint">{EXTERNAL_HINT}</small>
             </>
-          )}
-        </fieldset>
-        <label className="item-check">
-          <input type="checkbox" checked={external} onChange={(e) => setExternal(e.currentTarget.checked)} />
-          This event is on an external platform
-        </label>
-        {external ? (
-          <>
-            <label>Link to the event page
-              <input type="url" inputMode="url" placeholder="https://" value={externalUrl} onChange={(e) => setExternalUrl(e.currentTarget.value)} />
-            </label>
-            <small className="item-hint">{EXTERNAL_HINT}</small>
-          </>
-        ) : null}
-        <TagEditor {...tags} />
+          ) : null}
+          <TagEditor {...tags} />
         </div>
         <div className="item-compose-step" hidden={!editing && step !== 2}>
-        {!online && (audience === "public" ? (
-                <div className="item-address-choice" role="radiogroup" aria-label={ADDRESS_CHOICE_LEGEND} data-testid="address-choice">
-                  <strong>{ADDRESS_CHOICE_LEGEND}</strong>
-                  {ADDRESS_CHOICES.map(([value, label, hint]) => (
-                    <label key={value} className="item-audience-option">
-                      <input type="radio" name={`${id}-address`} value={value} checked={addressFor === value} onChange={() => setAddressFor(value)} />
-                      <span><strong>{label}</strong><small>{hint}</small></span>
-                    </label>
-                  ))}
-                </div>
-              ) : <small className="item-hint">{ADDRESS_PRIVATE_HINT}</small>)}
-        <fieldset className="item-signup" data-testid="signup-settings">
-          <legend>{SIGNUP_LEGEND}</legend>
-          <label className="item-check">
-            <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.currentTarget.checked)} />
-            {APPROVAL_LABEL}
-          </label>
-          <small className="item-hint">{APPROVAL_HINT}</small>
-          <strong className="item-subhead">{QUESTIONS_LABEL}</strong>
-          {questions.map((q, index) => (
-            <div key={q.id} className="item-question" role="group" aria-label={`Question ${index + 1}`}>
-              <input aria-label={`Question ${index + 1}`} maxLength={MAX_QUESTION} value={q.text} placeholder="What should people tell you?"
-                onChange={(e) => { const value = e.currentTarget.value; setQuestions((list) => list.map((x) => (x.id === q.id ? { ...x, text: value } : x))); }} />
-              <label className="item-check">
-                <input type="checkbox" checked={q.required}
-                  onChange={(e) => { const value = e.currentTarget.checked; setQuestions((list) => list.map((x) => (x.id === q.id ? { ...x, required: value } : x))); }} />
-                {REQUIRED_LABEL}
-              </label>
-              <button type="button" className="button outline" aria-label={`Remove question ${index + 1}`}
-                onClick={() => setQuestions((list) => list.filter((x) => x.id !== q.id))}>Remove</button>
-            </div>
-          ))}
-          {questions.length < MAX_QUESTIONS ? (
-            <button type="button" className="button outline item-add-question"
-              onClick={() => setQuestions((list) => [...list, { id: questionId(list), text: "", required: true }])}>{ADD_QUESTION}</button>
-          ) : null}
-          {questions.length ? <small className="item-hint">{QUESTIONS_HINT}</small> : null}
-        </fieldset>
-        <fieldset className="item-audience">
-          <legend>Who can see it</legend>
-          {EVENT_AUDIENCES.map(([value, label, hint]) => (
-            <label key={value} className="item-audience-option">
-              <input type="radio" name={`${id}-audience`} value={value} checked={audience === value} disabled={editing && audience !== value}
-                onChange={() => setAudience(value)} />
-              <span><strong>{isAudienceKind(value) ? <AudienceIcon kind={value} size={16} /> : null} {label}</strong><small>{hint}</small></span>
+          {!online && (audience === "public" ? (
+                  <div className="item-address-choice" role="radiogroup" aria-label={ADDRESS_CHOICE_LEGEND} data-testid="address-choice">
+                    <strong>{ADDRESS_CHOICE_LEGEND}</strong>
+                    {ADDRESS_CHOICES.map(([value, label, hint]) => (
+                      <label key={value} className="item-audience-option">
+                        <input type="radio" name={`${id}-address`} value={value} checked={addressFor === value} onChange={() => setAddressFor(value)} />
+                        <span><strong>{label}</strong><small>{hint}</small></span>
+                      </label>
+                    ))}
+                  </div>
+                ) : <small className="item-hint">{ADDRESS_PRIVATE_HINT}</small>)}
+          <fieldset className="item-signup" data-testid="signup-settings">
+            <legend>{SIGNUP_LEGEND}</legend>
+            <label className="item-check">
+              <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.currentTarget.checked)} />
+              {APPROVAL_LABEL}
             </label>
-          ))}
-          {editing ? <small className="item-hint">Who can see it stays as it was created.</small> : null}
-          {audience === "invited" ? (
-            <div className="item-invitees" role="group" aria-label="Invite">
-              {connections.length ? connections.map((person) => (
-                <label key={person.id} className="item-check">
-                  <input type="checkbox" checked={invitees.includes(person.id)}
-                    onChange={(e) => setInvitees(e.currentTarget.checked ? [...invitees, person.id] : invitees.filter((x) => x !== person.id))} />
-                  {person.name}
+            <small className="item-hint">{APPROVAL_HINT}</small>
+            <strong className="item-subhead">{QUESTIONS_LABEL}</strong>
+            {questions.map((q, index) => (
+              <div key={q.id} className="item-question" role="group" aria-label={`Question ${index + 1}`}>
+                <input aria-label={`Question ${index + 1}`} maxLength={MAX_QUESTION} value={q.text} placeholder="What should people tell you?"
+                  onChange={(e) => { const value = e.currentTarget.value; setQuestions((list) => list.map((x) => (x.id === q.id ? { ...x, text: value } : x))); }} />
+                <label className="item-check">
+                  <input type="checkbox" checked={q.required}
+                    onChange={(e) => { const value = e.currentTarget.checked; setQuestions((list) => list.map((x) => (x.id === q.id ? { ...x, required: value } : x))); }} />
+                  {REQUIRED_LABEL}
                 </label>
-              )) : <p className="item-hint">Connect with people first to invite them.</p>}
-            </div>
-          ) : null}
-        </fieldset>
+                <button type="button" className="button outline" aria-label={`Remove question ${index + 1}`}
+                  onClick={() => setQuestions((list) => list.filter((x) => x.id !== q.id))}>Remove</button>
+              </div>
+            ))}
+            {questions.length < MAX_QUESTIONS ? (
+              <button type="button" className="button outline item-add-question"
+                onClick={() => setQuestions((list) => [...list, { id: questionId(list), text: "", required: true }])}>{ADD_QUESTION}</button>
+            ) : null}
+            {questions.length ? <small className="item-hint">{QUESTIONS_HINT}</small> : null}
+          </fieldset>
+          <fieldset className="item-audience">
+            <legend>Who can see it</legend>
+            {EVENT_AUDIENCES.map(([value, label, hint]) => (
+              <label key={value} className="item-audience-option">
+                <input type="radio" name={`${id}-audience`} value={value} checked={audience === value} disabled={editing && audience !== value}
+                  onChange={() => setAudience(value)} />
+                <span><strong>{isAudienceKind(value) ? <AudienceIcon kind={value} size={16} /> : null} {label}</strong><small>{hint}</small></span>
+              </label>
+            ))}
+            {editing ? <small className="item-hint">Who can see it stays as it was created.</small> : null}
+            {audience === "invited" ? (
+              <div className="item-invitees" role="group" aria-label="Invite">
+                {connections.length ? connections.map((person) => (
+                  <label key={person.id} className="item-check">
+                    <input type="checkbox" checked={invitees.includes(person.id)}
+                      onChange={(e) => setInvitees(e.currentTarget.checked ? [...invitees, person.id] : invitees.filter((x) => x !== person.id))} />
+                    {person.name}
+                  </label>
+                )) : <p className="item-hint">Connect with people first to invite them.</p>}
+              </div>
+            ) : null}
+          </fieldset>
         </div>
         {status ? <p className="item-status" role="status">{status}</p> : null}
         {error ? <p className="item-field-error" role="alert">{error}</p> : null}
