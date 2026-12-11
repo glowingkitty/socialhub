@@ -28,6 +28,7 @@ interface Props {
   onRetry?: () => void;
   /** Whether the account has a native app (default: what this browser learned at sign-in). */
   native?: boolean | null;
+  playInline?: boolean;
 }
 
 const SHOWN = 4;
@@ -45,7 +46,11 @@ function InlineVideo({ chat, message, index }: { chat: Conversation; message: Me
     const reducedData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (!node || reducedData) return;
     let inView = false;
-    const update = () => setVisible(inView && document.visibilityState === "visible");
+    const update = () => {
+      const active = inView && document.visibilityState === "visible";
+      setVisible(active);
+      if (!active) setPlaying(false);
+    };
     const observer = new IntersectionObserver(([entry]) => {
       inView = (entry?.intersectionRatio ?? 0) >= 0.5;
       update();
@@ -68,13 +73,13 @@ function InlineVideo({ chat, message, index }: { chat: Conversation; message: Me
   return (
     <span ref={box} className="cm-inline-video" aria-hidden="true">
       {source ? <video ref={video} src={source} muted loop playsInline
-        onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setPlaying(false)}
         className={playing ? "playing" : undefined} /> : null}
     </span>
   );
 }
 
-function Tile({ chat, message, index, position, total, onOpen, more }: { chat: Conversation; message: Message; index: number; position: number; total: number; onOpen: () => void; more: number }) {
+function Tile({ chat, message, index, position, total, onOpen, more, playInline }: { chat: Conversation; message: Message; index: number; position: number; total: number; onOpen: () => void; more: number; playInline: boolean }) {
   const item = message.media![index];
   const image = useRef<HTMLImageElement>(null);
   const [retina, setRetina] = useState(false);
@@ -139,7 +144,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
       ) : null}
       {item.kind === "video" ? (
         <>
-          {!message.expiry && !message.upload && thumb.state !== "failed" ? <InlineVideo chat={chat} message={message} index={index} /> : null}
+          {playInline && !message.expiry && !message.upload && thumb.state !== "failed" ? <InlineVideo chat={chat} message={message} index={index} /> : null}
           <span className="cm-play" aria-hidden="true" data-component="ChatMediaGrid">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
           </span>
@@ -151,7 +156,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
   );
 }
 
-export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native }: Props) {
+export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native, playInline = true }: Props) {
   useStore();
   // Photos and videos only (voice messages and files: ChatFiles), with their index in the message.
   const visual = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => isVisual(item));
@@ -171,7 +176,7 @@ export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native }
         style={single ? { aspectRatio: `${ratio}` } : undefined} data-component="ChatMediaGrid">
         {shown.map(({ index }, position) => (
           <Tile key={index} chat={chat} message={message} index={index} position={position} total={media.length} onOpen={() => onOpen(index)}
-            more={position === SHOWN - 1 ? media.length - SHOWN : 0} />
+            more={position === SHOWN - 1 ? media.length - SHOWN : 0} playInline={playInline} />
         ))}
         {upload ? (
           <div className="cm-upload" role="status" data-phase={upload.phase} data-component="ChatMediaGrid">
