@@ -22,7 +22,7 @@
  */
 import { IntlMessageFormat } from "intl-messageformat";
 import { createElement, Fragment, useSyncExternalStore, type ReactNode } from "react";
-import manifest from "./manifest.generated.json";
+import manifest from "./manifest.generated";
 import { CORE_NAMESPACES, SECTION_NAMESPACES } from "./namespaces";
 import { pseudoText, PSEUDO_LOCALES } from "./pseudo";
 import type { MessageKey, MessageParams } from "./keys.generated";
@@ -102,7 +102,7 @@ function queryLanguage(): string | null {
 }
 
 async function fetchJson(url: string): Promise<Messages> {
-  const immutable = !import.meta.env.DEV && !url.startsWith("data:");
+  const immutable = !import.meta.env?.DEV && !url.startsWith("data:");
   let cache: Cache | null = null;
   try {
     cache = immutable && typeof caches !== "undefined" ? await caches.open(CACHE) : null;
@@ -280,7 +280,7 @@ function message(key: string): { text: string; lang: Language } | null {
   if (!own) {
     // Not loaded yet (a component outside its section): fetch it; the app re-renders when it arrives.
     void loadNamespaces([ns]).catch(() => {});
-  } else if (import.meta.env.DEV) console.warn(`i18n: missing message ${key}`);
+  } else if (import.meta.env?.DEV) console.warn(`i18n: missing message ${key}`);
   return null;
 }
 
