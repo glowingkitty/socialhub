@@ -4,11 +4,15 @@
 // About me for met people and met posts. Proof screenshots of both
 // sides, and the guest reads the owner's met post. The key exchange itself (grants, hybrid cards, stale vault, last edit wins) is covered
 // against the real server in crates/socialhub-server/tests/met_connection.rs.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
 import { editAbout } from './own-about';
 import { proofCaptions } from './proof';
+
+/** A People card: it shows the first name, its label the full one (0abee53e). */
+const card = (page: Page, name: string | RegExp) => page.locator('.people-grid')
+  .getByRole('button', { name: typeof name === 'string' ? `View ${name}'s profile` : name });
 
 /** A generated "face" for the mock check (profile-images.spec.ts): a skin-tone block on blue. */
 async function face(page: import('@playwright/test').Page) {
@@ -99,9 +103,9 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await expect(async () => {
       await b.goto('/#people');
       await opened(b);
-      await expect(b.locator('.people-grid').getByText(ownerName, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+      await expect(card(b, ownerName).first()).toBeVisible({ timeout: 10_000 });
     }).toPass({ timeout: 90_000 });
-    await b.locator('.people-grid').getByText(ownerName, { exact: true }).first().click();
+    await card(b, ownerName).first().click();
     // The private picture, decrypted (a blob), never the generated placeholder.
     await expect(b.getByRole('region', { name: 'Profile details' }).locator('img.portrait').first()).toHaveAttribute('src', /^blob:/, { timeout: 60_000 });
     await b.getByRole('tab', { name: 'About me', exact: true }).first().click();
@@ -122,10 +126,10 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await expect(async () => {
       await a.goto('/#people');
       await opened(a);
-      await expect(a.locator('.people-grid').getByText(scannerName, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+      await expect(card(a, scannerName).first()).toBeVisible({ timeout: 10_000 });
     }).toPass({ timeout: 90_000 });
-    await expect(a.locator('.people-grid').getByText(/^Someone /)).toHaveCount(0);
-    await a.locator('.people-grid').getByText(scannerName, { exact: true }).first().click();
+    await expect(card(a, /^View Someone /)).toHaveCount(0);
+    await card(a, scannerName).first().click();
     await expect(a.getByText(/Zebra Loft Testplace/).first()).toBeVisible({ timeout: 60_000 });
     await a.screenshot({ path: info.outputPath('owner-sees-scanner.png') });
     captions.endStep('The owner sees the scanner by name and where they met');
