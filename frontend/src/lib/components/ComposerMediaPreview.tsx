@@ -65,7 +65,7 @@ export default function ComposerMediaPreview({ media, index, applying = [], orig
         busy: applying.map((id) => media.findIndex((item) => item.id === id)).filter((position) => position >= 0),
         onEdit: onEdit && original ? (position) => {
           const item = media[position];
-          if (item?.kind === "image" && original(item.id)) setEditing(item.id);
+          if (item?.kind === "image" && !item.document && original(item.id)) setEditing(item.id);
         } : undefined,
       }}
       onAuthor={() => {}}

@@ -403,7 +403,7 @@ export default function PostCard(props: Props) {
             ? [
               ...(posts.edit ? [{ id: "edit", label: "Edit post", run: () => setDialog("edit") }] : []),
               // The stored photos and videos (no metadata but the AI marker); only the author.
-              ...(attachments.length ? [{ id: "download", label: downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify("Couldn’t download. Try again.")) }] : []),
+              ...(attachments.length ? [{ id: "download", label: attachments.some((m) => m.document) ? "Download attachments" : downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify("Couldn’t download. Try again.")) }] : []),
               ...(posts.setPaidPartnership ? [{ id: "paid", label: post.paidPartnership ? "Remove paid partnership label" : "Mark as paid partnership", run: () => void togglePaid() }] : []),
               ...(posts.changeAudience ? [{ id: "audience", label: "Change who can see this", run: () => setDialog("audience") }] : []),
               ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: "Stop sharing link", run: () => setDialog("stop") }] : []),

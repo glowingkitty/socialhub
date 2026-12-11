@@ -9,9 +9,9 @@
 //!
 //! The boundary is one JSON call: `call(op, args, bytes)`. Ops are listed in [`Session::call`]
 //! and typed on the TypeScript side in `frontend/src/lib/backend/types.ts`.
-use anyhow::{Context, Result, bail, ensure};
-use serde_json::{Value, json};
-use socialhub_client_core::{Client, Journal, Transport, pairing::Pairing};
+use anyhow::{bail, ensure, Context, Result};
+use serde_json::{json, Value};
+use socialhub_client_core::{pairing::Pairing, Client, Journal, Transport};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
@@ -28,7 +28,7 @@ fn clean_media(data: &[u8], ai: bool) -> Result<Vec<u8>> {
 /// Sticker parts: pictures are cleaned; WebM animations lose their title, tags and
 /// attachments in place; Telegram's TGS animations (gzip-compressed Lottie) pass as they are.
 fn clean_sticker(data: Vec<u8>) -> Result<Vec<u8>> {
-    use socialhub_client_core::media_meta::{Kind, kind};
+    use socialhub_client_core::media_meta::{kind, Kind};
     match kind(&data) {
         Some(Kind::Jpeg | Kind::Png | Kind::Webp | Kind::Gif) => clean_media(&data, false),
         _ if data.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) => {
@@ -97,7 +97,7 @@ fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
         post["media"] = json!(media
             .iter()
             .enumerate()
-            .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null()}))
+            .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null(),"document": document_descriptor(m)}))
             .collect::<Vec<_>>());
         if let Some(body) = post.get_mut("body") {
             body["media"] = Value::Null;
@@ -108,6 +108,14 @@ fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
         }
         store.insert(id, media);
     }
+}
+
+fn document_descriptor(manifest: &Value) -> Value {
+    let document = &manifest["document"];
+    if document.is_null() {
+        return Value::Null;
+    }
+    json!({"filename":document["filename"],"size":document["size"],"mime":document["mime"]})
 }
 
 fn text_of(v: &Value) -> Result<String> {
@@ -1885,6 +1893,19 @@ impl<T: Transport + Clone> Session<T> {
                 self.pending_media.insert(handle, manifest);
                 out
             }
+            "media_document" => {
+                let handle = arg(args, "handle")?.to_owned();
+                let filename = arg(args, "filename")?;
+                let data = bytes.context("missing_bytes")?;
+                let base = self.pending_media.get(&handle).cloned().context("unknown_media")?;
+                let manifest = self.authed(|client| {
+                    let mut manifest = base.clone();
+                    client.add_post_document(&mut manifest, filename, data)?;
+                    Ok(manifest)
+                })?;
+                self.pending_media.insert(handle, manifest);
+                json!({})
+            }
             "media_preview" | "media_keyframe" | "media_feed" | "media_poster" => {
                 let handle = arg(args, "handle")?.to_owned();
                 let data = clean_media(
@@ -1928,6 +1949,15 @@ impl<T: Transport + Clone> Session<T> {
                 let ai = scope == "post" && args["ai"] == true;
                 let raw = bytes.context("missing_bytes")?;
                 let (data, metadata) = if scope == "chat_file" {
+                    use socialhub_client_core::media_meta::files::{is_document, MAX_DOCUMENT_BYTES};
+                    ensure!(
+                        raw.len() as u64 <= MAX_DOCUMENT_BYTES || !is_document(
+                            args["filename"].as_str().unwrap_or_default(),
+                            args["mime"].as_str().unwrap_or_default(),
+                            raw,
+                        ),
+                        "413: document_too_large"
+                    );
                     let c = socialhub_client_core::media_meta::clean_file(raw);
                     (c.bytes, if c.removed { "removed" } else { "unchanged" })
                 } else {
@@ -2406,6 +2436,7 @@ impl<T: Transport + Clone> Session<T> {
         // "full" (the file itself); a missing variant falls back to the next larger one.
         let pick = |field: &str| (!manifest[field].is_null()).then(|| manifest[field].clone());
         let target = match part {
+            "document" => Some(pick("document").context("document_not_found")?),
             "thumb" | "preview" => pick("preview").or_else(|| pick("feed")),
             "feed" => pick("feed").or_else(|| pick("poster")),
             "poster" => pick("poster").or_else(|| pick("feed")),
@@ -2543,10 +2574,8 @@ mod offline_tests {
     #[test]
     fn network_read_still_fails_offline_so_the_app_keeps_the_local_one() {
         let mut session = signed_in_offline();
-        assert!(
-            session
-                .call("chat_messages", &json!({"id":"chat","archive":true}), None)
-                .is_err()
-        );
+        assert!(session
+            .call("chat_messages", &json!({"id":"chat","archive":true}), None)
+            .is_err());
     }
 }

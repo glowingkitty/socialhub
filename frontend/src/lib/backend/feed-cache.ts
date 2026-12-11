@@ -65,7 +65,7 @@ function rememberMedia(id: string, bytes: Uint8Array) {
 /** A post's media loader that answers from this device first and keeps what the core decrypts. */
 export function cachedMediaLoader(id: string, load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>) {
   return async (index: number, part: RemoteMediaPart): Promise<ArrayBuffer> => {
-    if (part === "full") return load(index, part);
+    if (part === "full" || part === "document") return load(index, part);
     const cacheKey = key(id, index, part);
     const hit = media.get(cacheKey);
     if (hit) {

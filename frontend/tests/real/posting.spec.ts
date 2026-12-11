@@ -5,6 +5,7 @@ import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp, type Account, openAccount } from './backend';
 import { openLatestOwnPost } from '../latest-own-post';
+import { documentFiles } from '../fixtures/document-attachments.mjs';
 
 // Real posting against the real server (WASM core): met, close-friends and public posts,
 // a photo, moderation of a public post, a report and a deletion, with three accounts.
@@ -237,4 +238,41 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
   } finally {
     for (const context of contexts) await context.close();
   }
+});
+
+test('public PDF posts expose a preview image and an explicit file download', async ({ page, request }, info) => {
+  const alice = account('publicdocuments');
+  await signUp(page, alice);
+  const cli = cliDevice();
+  await cli.login(alice.email);
+  cli.run(['development-entitlement']);
+  await page.goto('/#posts');
+  await page.getByRole('button', { name: 'Create post', exact: true }).click();
+  const composer = page.getByRole('form', { name: 'Create a post' });
+  await composer.getByRole('textbox', { name: 'Your post' }).fill('Here is the workshop schedule.');
+  await composer.getByRole('button', { name: /^Audience:/ }).click();
+  await composer.getByRole('button', { name: 'Everyone', exact: true }).click();
+  await composer.locator('input[type=file][multiple]').setInputFiles({
+    ...documentFiles[1], name: 'Blocked.docm',
+  });
+  await expect(composer.getByRole('alert')).toContainText('macro-free Office');
+  await composer.locator('input[type=file][multiple]').setInputFiles(documentFiles[0]);
+  await expect(composer.getByAltText('Photo preview')).toBeVisible();
+  const published = page.waitForResponse((response) => response.url() === API_URL + '/posts' && response.request().method() === 'POST');
+  await composer.getByRole('button', { name: 'Post', exact: true }).click();
+  const response = await published;
+  const sent = response.request().postDataJSON();
+  expect(response.ok()).toBe(true);
+  expect(sent.payload.media[0].mime).toBe('image/jpeg');
+  expect(sent.payload.media[0].document.filename).toBe('Workshop plan.pdf');
+  const publicMedia = (part: string) => request.get(`${API_URL}/public/posts/${sent.header.post_id}/media/0/${part}`);
+  await expect.poll(async () => (await publicMedia('full')).status()).toBe(200);
+  expect((await publicMedia('full')).headers()['content-type']).toBe('image/jpeg');
+  const original = await publicMedia('document');
+  expect(original.headers()['content-disposition']).toMatch(/^attachment;/);
+  expect(original.headers()['content-type']).toBe('application/octet-stream');
+  expect((await original.body()).subarray(0, 5).toString()).toBe('%PDF-');
+  const viewer = await openLatestOwnPost(page);
+  await expect(viewer.getByRole('button', { name: 'Download document' })).toBeVisible();
+  if (process.env.SOCIALHUB_EXPORT_PROOF === '1') await page.screenshot({ path: info.outputPath('public-pdf-preview.png') });
 });

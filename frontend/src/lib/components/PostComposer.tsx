@@ -1,3 +1,5 @@
+import { isDocumentFile } from "#lib/chat-files";
+import { isPublicDocumentName, preparePostDocument, PUBLIC_DOCUMENT_ERROR } from "#lib/document-preview";
 import { rasterAttachment } from "#lib/svg-attachments";
 import { UploadIcon } from "./ImageUpload";
 import { withDrawing } from "#lib/drawing";
@@ -650,7 +652,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     for (const index of flagged?.media ?? []) {
       const item = media[index];
       if (!item) continue;
-      const source = originals.current.get(item.id)?.source;
+      const source = item.document?.file ?? originals.current.get(item.id)?.source;
       const list = await Promise.all([contentHash(item.file), source && source !== item.file ? contentHash(source) : Promise.resolve("")]).catch(() => [] as string[]);
       added.push({ hashes: list.filter(Boolean), ids: [item.id], category, reason });
     }
@@ -794,7 +796,12 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     state.held = false;
     const errors = new Set<string>();
     for (const file of files) {
-      const video = isPostVideo(file);
+      const document = isDocumentFile(file.name, file.type);
+      if (document && state.audience === "public" && !isPublicDocumentName(file.name)) {
+        errors.add(PUBLIC_DOCUMENT_ERROR);
+        continue;
+      }
+      const video = !document && isPostVideo(file);
       const count = state.media.length + state.preparing.length;
       if (state.media.some(({ kind }) => kind === "video") || state.preparing.some(({ kind }) => kind === "video") || (video && count)) {
         errors.add("Choose up to eight photos or one video per post.");
@@ -809,9 +816,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       controllers.current.set(tile.id, controller);
       state.preparing = [...state.preparing, tile];
       try {
-        const source = video ? file : await rasterAttachment(file);
-        const gps = !video ? await photoGPS(source) : undefined;
-        const prepared = await preparePostMedia(source, {
+        const source = video || document ? file : await rasterAttachment(file);
+        const gps = !video && !document ? await photoGPS(source) : undefined;
+        const prepared = document ? await preparePostDocument(file, tile.id) : await preparePostMedia(source, {
           id: tile.id,
           signal: controller.signal,
           keepWebm: !REAL_BACKEND,
@@ -821,7 +828,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           },
         });
         if (!mounted.current || controller.signal.aborted) continue;
-        originals.current.set(prepared.id, { source, edit: null, kept: true });
+        if (!document) originals.current.set(prepared.id, { source, edit: null, kept: true });
         // Known content hashes first: an item the check flagged in this draft is never uploaded.
         await hashItem(prepared);
         if (!mounted.current || controller.signal.aborted) continue;
@@ -902,6 +909,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     if (/public_posting_paused/.test(message)) return "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.";
     if (/account_suspended/.test(message)) return "";
     if (/post_rate_limited|429/.test(message)) return "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.";
+    if (/unsupported_public_document/.test(message)) return PUBLIC_DOCUMENT_ERROR;
+    if (/document_too_large/.test(message)) return "Documents can be up to 10 MB.";
     if (/upload|media/.test(message)) return "Couldn’t upload your media. Check your connection and press Post to try again.";
     return "Couldn’t share this post. Your draft is still here.";
   }
@@ -936,6 +945,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       const text = state.text.trim();
       const media = state.media;
       if (state.error || (!text && !media.length)) return;
+      if (state.audience === "public" && media.some((item) => item.document && !isPublicDocumentName(item.document.filename))) {
+        state.error = PUBLIC_DOCUMENT_ERROR;
+        return;
+      }
       // Attachments finished preparing meanwhile: check them against the quota too.
       if (exceeded(state.quota, state.quota ? draftCost(state.audience, media, state.quota) : {})) return;
       let targets: string[] = [];
@@ -1117,7 +1130,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
         <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
-        <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working || suspended}
+        <button type="button" aria-label="Add photos or a video or document" title="Add photos, video or documents" disabled={working || suspended}
           aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><UploadIcon /></button>
         <button type="button" className="composer-camera" data-available={hasCamera || undefined}
           aria-label="Take a photo or video" title="Take a photo or video" disabled={working || suspended} aria-expanded={state.picker === "camera"}
@@ -1253,7 +1266,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     {viewing >= 0 && state.media.length > 0 && <ComposerMediaPreview media={state.media} index={viewing} applying={applying}
       original={(mediaId) => originals.current.get(mediaId) ?? (() => {
         const item = state.media.find(({ id }) => id === mediaId);
-        return item && { source: item.file, edit: null };
+        return item && !item.document ? { source: item.file, edit: null } : undefined;
       })()}
       onEdit={locked ? undefined : editMedia} onClose={() => setViewing(-1)} />}
     </>

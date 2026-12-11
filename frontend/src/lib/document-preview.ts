@@ -1,6 +1,6 @@
-import { isPdf } from "./chat-files";
+import { isPdf, MAX_DOCUMENT_BYTES } from "./chat-files";
 
-const MAX_PREVIEW_SOURCE = 20 * 1024 * 1024;
+const MAX_PREVIEW_SOURCE = MAX_DOCUMENT_BYTES;
 const OFFICE_PART_LIMIT = 1024 * 1024;
 const WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const SHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -95,7 +95,7 @@ function snapshot(canvas: HTMLCanvasElement, rows: string[][], grid: boolean) {
 export async function makeDocumentPreview(file: Blob, name: string, mime: string): Promise<{ thumbnail: Blob; pages?: number } | undefined> {
   const extension = name.split(".").pop()?.toLowerCase();
   const pdf = isPdf(name, mime);
-  if (!file.size || file.size > MAX_PREVIEW_SOURCE || (!pdf && !/^(docx|xlsx|csv|pptx)$/.test(extension ?? ""))) return;
+  if (!file.size || file.size > MAX_PREVIEW_SOURCE || (!pdf && !/^(docx|xlsx|csv|tsv|txt|md|markdown|pptx)$/.test(extension ?? ""))) return;
   const canvas = document.createElement("canvas");
   let pages: number | undefined;
   if (pdf) {
@@ -112,6 +112,10 @@ export async function makeDocumentPreview(file: Blob, name: string, mime: string
     let rows: string[][];
     if (extension === "csv") {
       rows = csvRows(await file.slice(0, OFFICE_PART_LIMIT).text());
+    } else if (extension === "tsv") {
+      rows = (await file.slice(0, OFFICE_PART_LIMIT).text()).split(/\r?\n/, 14).map((line) => line.split("\t", 6));
+    } else if (/^(txt|md|markdown)$/.test(extension ?? "")) {
+      rows = (await file.slice(0, OFFICE_PART_LIMIT).text()).split(/\r?\n/, 20).map((line) => [line]);
     } else {
       const data = new Uint8Array(await file.arrayBuffer());
       if (extension === "xlsx") rows = await spreadsheet(data);
@@ -121,8 +125,44 @@ export async function makeDocumentPreview(file: Blob, name: string, mime: string
       }
     }
     if (!rows.some((row) => row.some((value) => value.trim()))) return;
-    snapshot(canvas, rows, extension === "csv" || extension === "xlsx");
+    snapshot(canvas, rows, extension === "csv" || extension === "tsv" || extension === "xlsx");
   }
   const thumbnail = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
   return thumbnail ? { thumbnail, pages } : undefined;
+}
+
+
+export const isPublicDocumentName = (name: string) => /\.(pdf|docx|xlsx|csv|tsv|txt|md|markdown|pptx)$/i.test(name);
+export const PUBLIC_DOCUMENT_ERROR = "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files.";
+
+export async function preparePostDocument(file: File, id: string): Promise<import("./demo-post-media").PreparedPostMedia> {
+  if (!file.size) throw new Error("Choose a document that isn’t empty.");
+  if (file.size > MAX_DOCUMENT_BYTES) throw new Error("Documents can be up to 10 MB.");
+  const clean = file.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim().replace(/^\.+/, "");
+  const suffix = clean.match(/\.[^.]+$/)?.[0] ?? "";
+  const filename = clean.slice(0, clean.length - suffix.length).slice(0, 105) + suffix.slice(0, 15);
+  const preview = await makeDocumentPreview(file, filename, file.type).catch(() => undefined);
+  const thumbnail = preview?.thumbnail ?? await documentCard(filename);
+  const image = await createImageBitmap(thumbnail);
+  try {
+    return { id, kind: "image", file: thumbnail, thumbnail, width: image.width, height: image.height, document: { filename, file } };
+  } finally { image.close(); }
+}
+
+async function documentCard(filename: string): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 480;
+  canvas.height = 360;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Couldn’t create a document preview.");
+  context.fillStyle = "#f4f3ef";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#fff";
+  context.fillRect(40, 35, 400, 290);
+  context.fillStyle = "#253b32";
+  context.font = "600 21px sans-serif";
+  context.fillText(filename, 64, 190, 352);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Couldn’t create a document preview.")), "image/jpeg", 0.8);
+  });
 }

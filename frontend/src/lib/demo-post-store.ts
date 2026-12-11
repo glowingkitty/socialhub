@@ -22,6 +22,14 @@ export interface PostMediaView {
   width: number;
   height: number;
   duration?: number;
+  document?: DocumentAttachment;
+}
+
+export interface DocumentAttachment {
+  filename: string;
+  size: number;
+  mime: string;
+  download: () => Promise<Blob>;
 }
 
 const DB_NAME = "socialhub-ui-demo-posts";
@@ -53,7 +61,7 @@ function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) =
 }
 
 function register({ post, media }: LocalPost) {
-  mediaByPost.set(post.id, media.map(({ kind, file, thumbnail, feed, poster, width, height, duration }) => {
+  mediaByPost.set(post.id, media.map(({ kind, file, thumbnail, feed, poster, width, height, duration, document }) => {
     const source = URL.createObjectURL(file);
     return {
       kind,
@@ -65,6 +73,10 @@ function register({ post, media }: LocalPost) {
       width,
       height,
       duration,
+      ...(document ? { document: {
+        filename: document.filename, size: document.file.size, mime: document.file.type,
+        download: async () => new Blob([document.file], { type: "application/octet-stream" }),
+      } } : {}),
     };
   }));
 }
@@ -74,8 +86,8 @@ function revoke(view: PostMediaView) {
 }
 
 /** A media item of a real post as the core describes it (keys stay in the core). */
-export interface RemoteMediaItem { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean }
-export type RemoteMediaPart = "thumb" | "feed" | "poster" | "full";
+export interface RemoteMediaItem { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean; document?: Omit<DocumentAttachment, "download"> | null }
+export type RemoteMediaPart = "thumb" | "feed" | "poster" | "full" | "document";
 const remoteLoading = new Set<string>();
 const remoteFull = new Map<string, { items: RemoteMediaItem[]; load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>; loading?: Promise<void> }>();
 
@@ -112,7 +124,10 @@ export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], lo
       const { width, height } = thumb ? await measure(thumb) : { width: 4, height: 3 };
       const thumbnail = thumb ? URL.createObjectURL(thumb) : "";
       const source = full ? URL.createObjectURL(full) : (kind === "video" ? publicVideo?.(item.index) ?? "" : "");
-      views.push({ kind, source, feed: thumbnail, thumbnail, width, height });
+      const document = item.document ? {
+        ...item.document, download: async () => new Blob([await load(item.index, "document")], { type: "application/octet-stream" }),
+      } : undefined;
+      views.push({ kind, source, feed: thumbnail, thumbnail, width, height, document });
     }
     mediaByPost.set(postId, views);
     changed();
@@ -169,15 +184,20 @@ export function forgetRemoteMedia(postId?: string) {
  * videos: the processed MP4). Real posts: the stored bytes, decrypted through the core (the same
  * bytes every viewer gets). Posts made in this demo: the prepared files kept in this browser.
  */
-export async function postMediaFiles(postId: string): Promise<{ kind: PostMediaView["kind"]; blob: Blob }[]> {
+export async function postMediaFiles(postId: string): Promise<{ kind: PostMediaView["kind"]; blob: Blob; filename?: string }[]> {
   const remote = remoteFull.get(postId);
-  const out: { kind: PostMediaView["kind"]; blob: Blob }[] = [];
+  const out: { kind: PostMediaView["kind"]; blob: Blob; filename?: string }[] = [];
   if (remote) {
-    for (const item of remote.items)
-      out.push({ kind: item.mime.startsWith("video/") ? "video" : "image", blob: new Blob([await remote.load(item.index, "full")], { type: item.mime }) });
+    for (const item of remote.items) {
+      if (item.document) out.push({ kind: "image", filename: item.document.filename, blob: new Blob([await remote.load(item.index, "document")], { type: "application/octet-stream" }) });
+      else out.push({ kind: item.mime.startsWith("video/") ? "video" : "image", blob: new Blob([await remote.load(item.index, "full")], { type: item.mime }) });
+    }
     return out;
   }
-  for (const view of mediaByPost.get(postId) ?? []) out.push({ kind: view.kind, blob: await (await fetch(view.source)).blob() });
+  for (const view of mediaByPost.get(postId) ?? []) {
+    if (view.document) out.push({ kind: view.kind, filename: view.document.filename, blob: await view.document.download() });
+    else out.push({ kind: view.kind, blob: await (await fetch(view.source)).blob() });
+  }
   return out;
 }
 

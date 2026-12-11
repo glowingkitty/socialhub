@@ -103,7 +103,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
         // Voice messages and files: a `chat_file` object (any type, up to 100 MB), no sizes.
         const marked = wantsMarker(entry);
         const begun = await core<{ handle: string; chunks: number }>("media_begin",
-          chat ? { chat, ...(plain(item) ? { file: true } : {}) } : marked ? { ai: true } : {}, await item.file.arrayBuffer());
+          chat ? { chat, ...(plain(item) ? { file: true, filename: item.filename, mime: item.mime } : {}) } : marked ? { ai: true } : {}, await item.file.arrayBuffer());
         entry.handle = begun.handle;
         entry.marked = marked;
         entry.attached = false;
@@ -120,6 +120,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
         await core("media_preview", { handle }, await item.thumbnail.arrayBuffer());
         if (item.feed) await core("media_feed", { handle }, await item.feed.arrayBuffer());
         if (item.poster) await core("media_poster", { handle }, await item.poster.arrayBuffer());
+        if (item.document) await core("media_document", { handle, filename: item.document.filename }, await item.document.file.arrayBuffer());
         if (!chat) for (const frame of (item.keyframes ?? []).slice(0, 8)) await core("media_keyframe", { handle }, await frame.arrayBuffer());
         entry.attached = true;
       }
