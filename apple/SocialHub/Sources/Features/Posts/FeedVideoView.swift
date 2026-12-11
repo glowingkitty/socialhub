@@ -93,7 +93,8 @@ struct FeedVideoView: View {
             .onGeometryChange(for: Bool.self) { geometry in
                 guard let scroll = geometry.bounds(of: .scrollView) else { return false }
                 let rect = geometry.frame(in: .scrollView)
-                return rect.maxY >= scroll.minY - 350 && rect.minY <= scroll.maxY + 350
+                let preloadArea = CGRect(origin: .zero, size: scroll.size).insetBy(dx: 0, dy: -350)
+                return rect.intersects(preloadArea)
             } action: { nearby = $0 }
             .task(id: state.near && state.url == nil) {
                 guard state.near, state.url == nil else { return }
