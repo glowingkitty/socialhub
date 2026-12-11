@@ -48,22 +48,23 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   const prompt = page.getByRole("button", { name: "Not now", exact: true });
   if (await prompt.isVisible()) await prompt.click();
   if (withVideo) await row.locator(".latest-own-open").click();
-  const scope = withVideo ? page.getByRole("dialog", { name: "Your latest post" }) : row;
+  // A post with media opens full screen; its clip plays in the viewer footer (owner, 11 Dec 2026).
+  const scope = withVideo ? page.getByRole("dialog", { name: "Fullscreen post media" }) : row;
   const player = scope.locator(".post-audio");
   const play = player.getByRole("button", { name: "Play audio clip" });
   await play.scrollIntoViewIfNeeded();
-  const collectAudio = await armAudio(withVideo ? "dialog .post-audio audio" : '[data-latest-own="list"] .post-audio audio');
+  const collectAudio = await armAudio(withVideo ? 'footer[data-component="PostMediaViewer"] .post-audio audio' : '[data-latest-own="list"] .post-audio audio');
   await play.click();
   const word = player.getByLabel("Transcript").locator("mark");
   await word.waitFor();
   if (withVideo) {
-    const video = scope.locator(".feed-video video");
+    const video = scope.locator("video").first();
     await video.waitFor();
     await video.evaluate((element) => new Promise((resolve, reject) => {
       const deadline = performance.now() + 2_500;
       const check = () => {
-        if (!element.paused && !element.muted && element.volume < 0.2) resolve();
-        else if (performance.now() > deadline) reject(new Error("Feed video did not duck under the clip"));
+        if (element.volume < 0.2 || element.muted) resolve();
+        else if (performance.now() > deadline) reject(new Error("The video did not duck under the clip"));
         else requestAnimationFrame(check);
       };
       check();

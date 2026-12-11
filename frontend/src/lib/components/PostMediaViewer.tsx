@@ -216,6 +216,15 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   const caption = postGatherings(post.text).text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
+  // The post's clip and its video together: the video plays on, quieter, like in the feed.
+  const [clipPlaying, setClipPlaying] = useState(false);
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+    element.volume = clipPlaying ? 0.15 : 1;
+    // Some mobile browsers ignore element volume: silence the video for the clip there.
+    if (clipPlaying && element.volume > 0.16) element.muted = true;
+  }, [clipPlaying]);
   const [panel, setPanel] = useState<"comments" | "share" | null>(null);
   const drawerOpen = panel !== null;
   const [options, setOptions] = useState<{ x: number; y: number; opener: HTMLElement }>();
@@ -582,7 +591,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
               </div>
             )}
             {/* The post's audio clip plays here too, inside the post like its photos (owner, 11 Dec 2026). */}
-            {audio ? <PostAudioPlayer key={post.id} clip={audio} /> : null}
+            {audio ? <PostAudioPlayer key={post.id} clip={audio} onPlaying={setClipPlaying} /> : null}
             {attachment?.document ? (
               <div className="viewer-document">
                 <span><strong>{attachment.document.filename}</strong><small>{formatBytes(attachment.document.size)}{attachment.document.pages

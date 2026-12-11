@@ -791,7 +791,7 @@ struct PostMediaViewer: View {
                 // The post's audio clip plays here too, inside the post like its photos (owner,
                 // 11 Dec 2026; web PostMediaViewer footer).
                 if let clip = item.audioClip {
-                    PostAudioPlayer(clip: clip, postID: item.id, autoplay: false)
+                    PostAudioPlayer(clip: clip, postID: item.id, autoplay: false) { playback.duck($0) }
                         .padding(.horizontal, -14)
                 }
                 if let document = local?.document {
