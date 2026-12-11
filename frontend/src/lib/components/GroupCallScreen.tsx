@@ -6,6 +6,8 @@
  * audio only and see pictures. Presentation only: props carry the call and actions, so previews
  * and the app share it. Apple: `GroupCallViews.swift`.
  */
+import { t } from "#lib/i18n";
+import { formatList } from "#lib/i18n/format";
 import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
 import { CallVideo } from "./CallVideo";
@@ -46,16 +48,15 @@ function useNow(fixed: number | undefined, running: boolean) {
 /** "Lena and Sam are in the call", "Lena, Sam and 2 others are in the call". */
 export function inCallLine(names: string[]) {
   if (!names.length) return "";
-  if (names.length === 1) return `${names[0]} is in the call`;
-  if (names.length === 2) return `${names[0]} and ${names[1]} are in the call`;
-  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]} are in the call`;
-  return `${names[0]}, ${names[1]} and ${names.length - 2} others are in the call`;
+  if (names.length === 1) return t("calls.groupOneInCall", { name: names[0] });
+  if (names.length <= 3) return t("calls.groupListInCall", { names: formatList(names) });
+  return t("calls.groupMoreInCall", { first: names[0], second: names[1], count: names.length - 2 });
 }
 
 function Tile({ person, avatar, facing }: { person: CallParticipant; avatar: string; facing: "user" | "environment" }) {
   const video = person.camera && person.stream;
-  const state = person.state === "connecting" ? "Connecting…" : person.state === "reconnecting" ? "Reconnecting…" : null;
-  const label = [person.self ? "You" : person.name, person.muted ? "muted" : null, state, person.speaking ? "speaking" : null].filter(Boolean).join(", ");
+  const state = person.state === "connecting" ? t("calls.statusConnecting") : person.state === "reconnecting" ? t("calls.groupReconnecting") : null;
+  const label = [person.self ? t("calls.groupSelf") : person.name, person.muted ? t("calls.groupMuted") : null, state, person.speaking ? t("calls.groupSpeaking") : null].filter(Boolean).join(", ");
   return (
     <li className={["group-tile", person.speaking ? "speaking" : "", state ? "waiting" : "", video ? "has-video" : ""].filter(Boolean).join(" ")}
       aria-label={label} data-participant={person.self ? "self" : person.id} data-component="GroupCallScreen">
@@ -66,7 +67,7 @@ function Tile({ person, avatar, facing }: { person: CallParticipant; avatar: str
       )}
       <span className="group-tile-name" aria-hidden="true">
         {person.muted ? <CallIcon name="micOff" size={15} /> : null}
-        {person.self ? "You" : person.name}
+        {person.self ? t("calls.groupSelf") : person.name}
       </span>
       {state ? <span className="group-tile-state" aria-hidden="true">{state}</span> : null}
     </li>
@@ -124,7 +125,7 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
           <h2 id="group-incoming-title">{call.title}</h2>
           <p id="group-incoming-who" className="group-incoming-who">{groupCaller(call)}</p>
           <p id="group-incoming-kind" className="call-kind" data-encryption={call.postQuantum ? "post-quantum" : "classical"}>
-            <CallIcon name="lock" size={16} /> {encryptionLabel(call.postQuantum)} group {video ? "video" : "voice"} call
+            <CallIcon name="lock" size={16} /> {t(video ? "calls.groupKindVideoEncrypted" : "calls.groupKindVoiceEncrypted", { encryption: encryptionLabel(call.postQuantum) })}
           </p>
           {names.length ? (
             <div className="group-incoming-people">
@@ -136,18 +137,18 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
           ) : null}
           {audioOnly ? (
             <p className="group-incoming-full" role="status">
-              The video is full: up to {g.videoSeats} people can share video in a group call. You can join with audio.
+              {t("calls.groupVideoSeatsFull", { count: g.videoSeats })}
             </p>
           ) : null}
           <div className="call-incoming-actions">
-            <RoundButton label={audioOnly ? "Not now" : `Decline the call in ${call.title}`} icon="hangup" tone="decline"
-              text={audioOnly ? "Not now" : "Decline"} onClick={props.onDecline} />
-            <RoundButton buttonRef={join} label={audioOnly ? `Join the call in ${call.title} with audio` : `Join the ${video ? "video " : ""}call in ${call.title}`}
-              icon={video && !audioOnly ? "video" : "phone"} tone="accept" text={audioOnly ? "Join with audio" : "Join"} onClick={() => props.onAccept(true)} />
+            <RoundButton label={audioOnly ? t("calls.groupNotNow") : t("calls.groupDecline", { title: call.title })} icon="hangup" tone="decline"
+              text={audioOnly ? t("calls.groupNotNow") : t("calls.decline")} onClick={props.onDecline} />
+            <RoundButton buttonRef={join} label={audioOnly ? t("calls.groupJoinAudioA11y", { title: call.title }) : t(video ? "calls.groupJoinVideoA11y" : "calls.groupJoinA11y", { title: call.title })}
+              icon={video && !audioOnly ? "video" : "phone"} tone="accept" text={audioOnly ? t("calls.groupJoinAudio") : t("calls.groupJoin")} onClick={() => props.onAccept(true)} />
           </div>
           {video && !audioOnly ? (
             <button type="button" className="call-text-button" onClick={() => props.onAccept(false)} data-component="GroupCallScreen">
-              Join with camera off
+              {t("calls.groupJoinCameraOff")}
             </button>
           ) : null}
         </section>
@@ -163,10 +164,10 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
   const people = g.participants.length ? g.participants : [];
   return (
     <section className={["call-screen", "group-call", ended ? "ended" : ""].filter(Boolean).join(" ")} role="dialog" aria-modal="true"
-      aria-label={`Group call in ${call.title}`} data-component="GroupCallScreen">
+      aria-label={t("notifications.callingGroupOnly", { group: call.title })} data-component="GroupCallScreen">
       <header className="call-top">
         {!ended ? (
-          <button type="button" className="call-minimize" onClick={props.onMinimize} aria-label="Minimise call" data-component="GroupCallScreen">
+          <button type="button" className="call-minimize" onClick={props.onMinimize} aria-label={t("calls.a11yMinimize")} data-component="GroupCallScreen">
             <CallIcon name="minimize" size={26} />
           </button>
         ) : <span />}
@@ -175,14 +176,14 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
         </p>
         {!ended && call.code ? (
           <div className="call-menu-wrap">
-            <button ref={more} type="button" className="call-minimize call-more" aria-label="Call options" aria-haspopup="menu" aria-expanded={menu}
+            <button ref={more} type="button" className="call-minimize call-more" aria-label={t("calls.a11yOptions")} aria-haspopup="menu" aria-expanded={menu}
               onClick={() => setMenu((open) => !open)} data-component="GroupCallScreen">
               <CallIcon name="more" size={24} />
             </button>
             {menu ? (
-              <div className="call-menu" role="menu" aria-label="Call options" data-component="GroupCallScreen">
+              <div className="call-menu" role="menu" aria-label={t("calls.a11yOptions")} data-component="GroupCallScreen">
                 <button ref={menuItem} type="button" role="menuitem" data-component="GroupCallScreen" onClick={() => { setMenu(false); setVerify(true); }}>
-                  <CallIcon name="lock" size={18} /> Verify encryption
+                  <CallIcon name="lock" size={18} /> {t("calls.verifyEncryption")}
                 </button>
               </div>
             ) : null}
@@ -197,10 +198,10 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
         </div>
       </div>
       {active && call.relayed ? (
-        <p className="call-relay"><CallIcon name="relay" size={16} /> Relayed for people you haven’t met · your IP address is hidden from them</p>
+        <p className="call-relay"><CallIcon name="relay" size={16} /> {t("calls.groupRelayed")}</p>
       ) : null}
       {!ended ? (
-        <ul className="group-grid" data-count={people.length} aria-label="People in the call">
+        <ul className="group-grid" data-count={people.length} aria-label={t("calls.groupParticipants")}>
           {people.map((p) => <Tile key={p.id} person={p} avatar={props.avatarOf(p.personId)} facing={call.facing} />)}
         </ul>
       ) : (
@@ -208,35 +209,35 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
       )}
       {verify && call.code && !ended ? (
         <div className="call-code call-verify compact" role="group" aria-label={codeLabel(call.code)} data-component="GroupCallScreen">
-          <p className="call-verify-title" aria-hidden="true">Verify encryption</p>
+          <p className="call-verify-title" aria-hidden="true">{t("calls.verifyEncryption")}</p>
           <p className="call-code-text" data-encryption={call.postQuantum ? "post-quantum" : "classical"}>{encryptionSentence("call", call.postQuantum)}</p>
           <p className="call-code-emoji" aria-hidden="true">{call.code.emoji.map((e, i) => <span key={i}>{e}</span>)}</p>
-          <p className="call-code-text">Everyone in the call sees the same four. Compare them with the others: if they match, nobody else can listen in.</p>
+          <p className="call-code-text">{t("calls.groupCompare")}</p>
           <button ref={done} type="button" className="call-text-button" onClick={() => { setVerify(false); more.current?.focus(); }} data-component="GroupCallScreen">
-            Done
+            {t("common.done")}
           </button>
         </div>
       ) : null}
       {!ended && (audioOnly || seatNote) ? (
         <p className="call-note group-seat-note" role="status">
-          {audioOnly ? "You’re in with audio. " : ""}Up to {g.videoSeats} people can share video in a group call.
+          {t(audioOnly ? "calls.groupVideoSeatsAudio" : "calls.groupVideoSeats", { count: g.videoSeats })}
         </p>
       ) : null}
       <div className="call-controls">
         {ended ? (
-          <button type="button" className="call-round neutral" onClick={props.onDismiss} aria-label="Close" data-component="GroupCallScreen">
+          <button type="button" className="call-round neutral" onClick={props.onDismiss} aria-label={t("common.close")} data-component="GroupCallScreen">
             <span className="call-close-x" aria-hidden="true">×</span>
-            <span>Close</span>
+            <span>{t("common.close")}</span>
           </button>
         ) : (
           <>
-            <RoundButton label={call.muted ? "Unmute" : "Mute"} icon={call.muted ? "micOff" : "mic"} tone={call.muted ? "on" : undefined}
-              pressed={call.muted} text={call.muted ? "Unmute" : "Mute"} onClick={props.onToggleMute} />
-            <RoundButton label={call.camera ? "Turn camera off" : cameraAvailable ? "Turn camera on" : "Camera unavailable: video is full"}
-              icon={call.camera ? "video" : "videoOff"} tone={call.camera ? undefined : "on"} pressed={call.camera} text="Camera"
+            <RoundButton label={call.muted ? t("calls.unmute") : t("calls.mute")} icon={call.muted ? "micOff" : "mic"} tone={call.muted ? "on" : undefined}
+              pressed={call.muted} text={call.muted ? t("calls.unmute") : t("calls.mute")} onClick={props.onToggleMute} />
+            <RoundButton label={call.camera ? t("calls.a11yCameraOff") : cameraAvailable ? t("calls.a11yCameraOn") : t("calls.groupCameraUnavailable")}
+              icon={call.camera ? "video" : "videoOff"} tone={call.camera ? undefined : "on"} pressed={call.camera} text={t("calls.camera")}
               onClick={() => { if (call.camera || cameraAvailable) props.onToggleCamera(); else setSeatNote(true); }} />
-            {call.camera && call.canSwitch ? <RoundButton label="Switch camera" icon="flip" text="Flip" onClick={props.onSwitchCamera} /> : null}
-            <RoundButton buttonRef={hangup} label="Leave call" icon="hangup" tone="decline" text="Leave" onClick={props.onHangUp} />
+            {call.camera && call.canSwitch ? <RoundButton label={t("calls.a11ySwitchCamera")} icon="flip" text={t("calls.flip")} onClick={props.onSwitchCamera} /> : null}
+            <RoundButton buttonRef={hangup} label={t("calls.groupLeaveA11y")} icon="hangup" tone="decline" text={t("calls.groupLeave")} onClick={props.onHangUp} />
           </>
         )}
       </div>

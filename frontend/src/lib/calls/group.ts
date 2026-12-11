@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 /**
  * Group calls for accounts (docs/specs/calls.md "Group calls"): a peer-to-peer **mesh**. Every
  * device in the call has one WebRTC connection to every other device; the server only rings,
@@ -805,14 +806,14 @@ export function createGroupCalls(deps: GroupDeps) {
           const record = await deps.core<GroupCallRecord>("call_join", { call_id: s.id, participant: s.me, media: "video" });
           await reconcile(s, record);
         } catch (error) {
-          if (String(error).includes("video_full")) deps.notify(`Video is full: up to ${s.view.group?.videoSeats ?? GROUP_SEATS.video} people can share video in a group call.`);
+          if (String(error).includes("video_full")) deps.notify(t("calls.groupCameraFull", { count: s.view.group?.videoSeats ?? GROUP_SEATS.video }));
           return;
         }
         if (!s.seat) return;
       }
       const track = await cameraTrack(s.view.facing);
       if (!track) {
-        deps.notify("SocialHub needs your camera for video. Allow it in your browser’s settings.");
+        deps.notify(t("calls.cameraNeeded"));
         return;
       }
       s.camera?.stop();

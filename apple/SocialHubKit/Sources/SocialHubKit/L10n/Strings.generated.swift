@@ -887,14 +887,44 @@ extension L10n {
         public static var flip: String { L10n.string("calls.flip", "Flip") }
         /// {name} is calling the group
         public static func groupCaller(name: String) -> String { L10n.format("calls.groupCaller", "%1$@ is calling the group", [L10n.Arg.string(name)]) }
+        /// Video is full: up to {count, number} people can share video in a group call.
+        public static func groupCameraFull(count: Int) -> String { L10n.format("calls.groupCameraFull", "Video is full: up to %1$lld people can share video in a group call.", [L10n.Arg.int(count)]) }
+        /// Camera unavailable: video is full
+        public static var groupCameraUnavailable: String { L10n.string("calls.groupCameraUnavailable", "Camera unavailable: video is full") }
+        /// Everyone in the call sees the same four. Compare them with the others: if they match, nobody else can listen in.
+        public static var groupCompare: String { L10n.string("calls.groupCompare", "Everyone in the call sees the same four. Compare them with the others: if they match, nobody else can listen in.") }
+        /// Decline the call in {title}
+        public static func groupDecline(title: String) -> String { L10n.format("calls.groupDecline", "Decline the call in %1$@", [L10n.Arg.string(title)]) }
         /// Incoming group video call
         public static var groupIncomingVideo: String { L10n.string("calls.groupIncomingVideo", "Incoming group video call") }
         /// Incoming group voice call
         public static var groupIncomingVoice: String { L10n.string("calls.groupIncomingVoice", "Incoming group voice call") }
+        /// Join
+        public static var groupJoin: String { L10n.string("calls.groupJoin", "Join") }
+        /// Join the call in {title}
+        public static func groupJoinA11y(title: String) -> String { L10n.format("calls.groupJoinA11y", "Join the call in %1$@", [L10n.Arg.string(title)]) }
+        /// Join with audio
+        public static var groupJoinAudio: String { L10n.string("calls.groupJoinAudio", "Join with audio") }
+        /// Join the call in {title} with audio
+        public static func groupJoinAudioA11y(title: String) -> String { L10n.format("calls.groupJoinAudioA11y", "Join the call in %1$@ with audio", [L10n.Arg.string(title)]) }
+        /// Join with camera off
+        public static var groupJoinCameraOff: String { L10n.string("calls.groupJoinCameraOff", "Join with camera off") }
+        /// {count, plural, one {Join the {media} in {title}, # person in it} other {Join the {media} in {title}, # people in it}}
+        public static func groupJoinPillA11y(count: Int, media: String, title: String) -> String { L10n.plural("calls.groupJoinPillA11y", count: count, english: L10n.Forms(one: "Join the %2$@ in %3$@, %1$lld person in it", other: "Join the %2$@ in %3$@, %1$lld people in it"), [L10n.Arg.int(count), L10n.Arg.string(media), L10n.Arg.string(title)], countIndex: 0) }
+        /// Join the video call in {title}
+        public static func groupJoinVideoA11y(title: String) -> String { L10n.format("calls.groupJoinVideoA11y", "Join the video call in %1$@", [L10n.Arg.string(title)]) }
         /// Joining…
         public static var groupJoining: String { L10n.string("calls.groupJoining", "Joining…") }
         /// Just you
         public static var groupJustYou: String { L10n.string("calls.groupJustYou", "Just you") }
+        /// {encryption} group video call
+        public static func groupKindVideoEncrypted(encryption: String) -> String { L10n.format("calls.groupKindVideoEncrypted", "%1$@ group video call", [L10n.Arg.string(encryption)]) }
+        /// {encryption} group voice call
+        public static func groupKindVoiceEncrypted(encryption: String) -> String { L10n.format("calls.groupKindVoiceEncrypted", "%1$@ group voice call", [L10n.Arg.string(encryption)]) }
+        /// Leave
+        public static var groupLeave: String { L10n.string("calls.groupLeave", "Leave") }
+        /// Leave call
+        public static var groupLeaveA11y: String { L10n.string("calls.groupLeaveA11y", "Leave call") }
         /// {title} · busy
         public static func groupLineBusy(title: String) -> String { L10n.format("calls.groupLineBusy", "%1$@ · busy", [L10n.Arg.string(title)]) }
         /// {title} cancelled
@@ -911,14 +941,40 @@ extension L10n {
         public static func groupLineMissed(kind: String) -> String { L10n.format("calls.groupLineMissed", "Missed %1$@", [L10n.Arg.string(kind)]) }
         /// {title} started
         public static func groupLineStarted(title: String) -> String { L10n.format("calls.groupLineStarted", "%1$@ started", [L10n.Arg.string(title)]) }
+        /// {names} are in the call
+        public static func groupListInCall(names: String) -> String { L10n.format("calls.groupListInCall", "%1$@ are in the call", [L10n.Arg.string(names)]) }
+        /// {first}, {second} and {count, number} others are in the call
+        public static func groupMoreInCall(first: String, second: String, count: Int) -> String { L10n.format("calls.groupMoreInCall", "%1$@, %2$@ and %3$lld others are in the call", [L10n.Arg.string(first), L10n.Arg.string(second), L10n.Arg.int(count)]) }
+        /// muted
+        public static var groupMuted: String { L10n.string("calls.groupMuted", "muted") }
+        /// Not now
+        public static var groupNotNow: String { L10n.string("calls.groupNotNow", "Not now") }
+        /// {name} is in the call
+        public static func groupOneInCall(name: String) -> String { L10n.format("calls.groupOneInCall", "%1$@ is in the call", [L10n.Arg.string(name)]) }
+        /// People in the call
+        public static var groupParticipants: String { L10n.string("calls.groupParticipants", "People in the call") }
         /// {count, plural, one {# person} other {# people}}
         public static func groupPeople(count: Int) -> String { L10n.plural("calls.groupPeople", count: count, english: L10n.Forms(one: "%1$lld person", other: "%1$lld people"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Reconnecting…
+        public static var groupReconnecting: String { L10n.string("calls.groupReconnecting", "Reconnecting…") }
+        /// Relayed for people you haven’t met · your IP address is hidden from them
+        public static var groupRelayed: String { L10n.string("calls.groupRelayed", "Relayed for people you haven’t met · your IP address is hidden from them") }
         /// Ringing the group…
         public static var groupRinging: String { L10n.string("calls.groupRinging", "Ringing the group…") }
+        /// You
+        public static var groupSelf: String { L10n.string("calls.groupSelf", "You") }
+        /// speaking
+        public static var groupSpeaking: String { L10n.string("calls.groupSpeaking", "speaking") }
         /// Video is full · join with audio
         public static var groupVideoFull: String { L10n.string("calls.groupVideoFull", "Video is full · join with audio") }
         /// group video call
         public static var groupVideoKind: String { L10n.string("calls.groupVideoKind", "group video call") }
+        /// Up to {count, number} people can share video in a group call.
+        public static func groupVideoSeats(count: Int) -> String { L10n.format("calls.groupVideoSeats", "Up to %1$lld people can share video in a group call.", [L10n.Arg.int(count)]) }
+        /// You’re in with audio. Up to {count, number} people can share video in a group call.
+        public static func groupVideoSeatsAudio(count: Int) -> String { L10n.format("calls.groupVideoSeatsAudio", "You’re in with audio. Up to %1$lld people can share video in a group call.", [L10n.Arg.int(count)]) }
+        /// The video is full: up to {count, number} people can share video in a group call. You can join with audio.
+        public static func groupVideoSeatsFull(count: Int) -> String { L10n.format("calls.groupVideoSeatsFull", "The video is full: up to %1$lld people can share video in a group call. You can join with audio.", [L10n.Arg.int(count)]) }
         /// Group video call
         public static var groupVideoTitle: String { L10n.string("calls.groupVideoTitle", "Group video call") }
         /// group voice call

@@ -7721,6 +7721,74 @@
         }
       }
     },
+    "calls.groupCameraFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video is full: up to %1$lld people can share video in a group call."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Videoplätze sind belegt. Bis zu %1$lld Leute können in einem Gruppenanruf Video teilen."
+          }
+        }
+      }
+    },
+    "calls.groupCameraUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera unavailable: video is full"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera nicht verfügbar. Alle Videoplätze sind belegt."
+          }
+        }
+      }
+    },
+    "calls.groupCompare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone in the call sees the same four. Compare them with the others: if they match, nobody else can listen in."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle im Anruf sehen dieselben vier Symbole. Vergleiche sie mit den anderen. Wenn sie übereinstimmen, kann niemand sonst mithören."
+          }
+        }
+      }
+    },
+    "calls.groupDecline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline the call in %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anruf in %1$@ ablehnen"
+          }
+        }
+      }
+    },
     "calls.groupIncomingVideo": {
       "extractionState": "manual",
       "localizations": {
@@ -7755,6 +7823,169 @@
         }
       }
     },
+    "calls.groupJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitreten"
+          }
+        }
+      }
+    },
+    "calls.groupJoinA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join the call in %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anruf in %1$@ beitreten"
+          }
+        }
+      }
+    },
+    "calls.groupJoinAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join with audio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Audio beitreten"
+          }
+        }
+      }
+    },
+    "calls.groupJoinAudioA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join the call in %1$@ with audio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anruf in %1$@ mit Audio beitreten"
+          }
+        }
+      }
+    },
+    "calls.groupJoinCameraOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join with camera off"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Kamera beitreten"
+          }
+        }
+      }
+    },
+    "calls.groupJoinPillA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Join the %2$@ in %3$@, %arg person in it"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Join the %2$@ in %3$@, %arg people in it"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ in %3$@ beitreten, %arg Person ist dabei"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ in %3$@ beitreten, %arg Leute sind dabei"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "calls.groupJoinVideoA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join the video call in %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videoanruf in %1$@ beitreten"
+          }
+        }
+      }
+    },
     "calls.groupJoining": {
       "extractionState": "manual",
       "localizations": {
@@ -7785,6 +8016,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nur du"
+          }
+        }
+      }
+    },
+    "calls.groupKindVideoEncrypted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ group video call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen-Videoanruf · %1$@"
+          }
+        }
+      }
+    },
+    "calls.groupKindVoiceEncrypted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ group voice call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen-Sprachanruf · %1$@"
+          }
+        }
+      }
+    },
+    "calls.groupLeave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlassen"
+          }
+        }
+      }
+    },
+    "calls.groupLeaveA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anruf verlassen"
           }
         }
       }
@@ -7925,6 +8224,108 @@
         }
       }
     },
+    "calls.groupListInCall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ are in the call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sind im Anruf"
+          }
+        }
+      }
+    },
+    "calls.groupMoreInCall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ and %3$lld others are in the call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ und %3$lld weitere sind im Anruf"
+          }
+        }
+      }
+    },
+    "calls.groupMuted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "muted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "stummgeschaltet"
+          }
+        }
+      }
+    },
+    "calls.groupNotNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt nicht"
+          }
+        }
+      }
+    },
+    "calls.groupOneInCall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is in the call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ist im Anruf"
+          }
+        }
+      }
+    },
+    "calls.groupParticipants": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People in the call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute im Anruf"
+          }
+        }
+      }
+    },
     "calls.groupPeople": {
       "extractionState": "manual",
       "localizations": {
@@ -7966,6 +8367,40 @@
         }
       }
     },
+    "calls.groupReconnecting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung wird wiederhergestellt …"
+          }
+        }
+      }
+    },
+    "calls.groupRelayed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relayed for people you haven’t met · your IP address is hidden from them"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitergeleitet für Leute, die du noch nicht getroffen hast · Deine IP-Adresse bleibt für sie verborgen"
+          }
+        }
+      }
+    },
     "calls.groupRinging": {
       "extractionState": "manual",
       "localizations": {
@@ -7979,6 +8414,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Gruppe wird angerufen …"
+          }
+        }
+      }
+    },
+    "calls.groupSelf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du"
+          }
+        }
+      }
+    },
+    "calls.groupSpeaking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "speaking"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "spricht"
           }
         }
       }
@@ -8013,6 +8482,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gruppen-Videoanruf"
+          }
+        }
+      }
+    },
+    "calls.groupVideoSeats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %1$lld people can share video in a group call."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zu %1$lld Leute können in einem Gruppenanruf Video teilen."
+          }
+        }
+      }
+    },
+    "calls.groupVideoSeatsAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re in with audio. Up to %1$lld people can share video in a group call."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist mit Audio dabei. Bis zu %1$lld Leute können in einem Gruppenanruf Video teilen."
+          }
+        }
+      }
+    },
+    "calls.groupVideoSeatsFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video is full: up to %1$lld people can share video in a group call. You can join with audio."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Videoplätze sind belegt. Bis zu %1$lld Leute können in einem Gruppenanruf Video teilen. Du kannst mit Audio beitreten."
           }
         }
       }
