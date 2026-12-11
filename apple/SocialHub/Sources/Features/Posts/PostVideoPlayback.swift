@@ -43,6 +43,7 @@ final class PostVideoPlayback {
     var inPiP = false
     var failed = false
     var time = 0.0
+    var currentTime: Double { playing ? player.currentTime().seconds : time }
     var duration = 0.0
     var aspectRatio: CGFloat?
     private(set) var subtitleWords: [SpokenWord] = []

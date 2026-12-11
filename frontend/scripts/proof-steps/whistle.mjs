@@ -16,7 +16,7 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   await page.waitForTimeout(1200);
   await checkpoint("offer");
   await page.getByRole("button", { name: "Transcribe here" }).click();
-  caption("Once: the 17 MB model downloads from our server and is cached; nothing leaves the device");
+  caption("The browser downloads and caches the 17 MB speech model.");
   await page.getByText("Rough transcript").waitFor({ timeout: 180_000 });
   caption("The rough transcript, marked; the app replaces it with its own");
   await page.waitForTimeout(1500);
@@ -38,6 +38,8 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   const playVideo = page.getByRole("button", { name: "Play video" });
   const pauseVideo = page.getByRole("button", { name: "Pause video" });
   if (await pauseVideo.isVisible()) await pauseVideo.click();
+  const unmute = page.getByRole("button", { name: "Unmute video" });
+  if (await unmute.isVisible()) await unmute.click();
   await page.getByLabel("Video progress").fill("0");
   const postAudio = await armAudio(".viewer-media video");
   await playVideo.click();

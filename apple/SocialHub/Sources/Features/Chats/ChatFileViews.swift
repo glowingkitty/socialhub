@@ -269,9 +269,12 @@ struct VoiceMessageView: View {
             let trimmed = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
             let words = store.words(message.id, index)
             let ranges = playing ? SpokenWord.alignedRanges(in: trimmed, words: words) : nil
-            let active = ranges == nil ? nil : words.firstIndex { $0.start <= time && time < $0.end }
             VStack(alignment: .leading, spacing: 4) {
-                Text(highlighted(trimmed, range: active.flatMap { ranges?[$0] }))
+                TimelineView(.animation(paused: ranges == nil)) { _ in
+                    let current = player?.currentTime ?? time
+                    let active = ranges == nil ? nil : words.firstIndex { $0.start <= current && current < $0.end }
+                    Text(highlighted(trimmed, range: active.flatMap { ranges?[$0] }))
+                }
                     .font(.lexend(13.6)).foregroundStyle(theme.ink)
                     .lineLimit(showAll || ranges != nil ? nil : 2).truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)

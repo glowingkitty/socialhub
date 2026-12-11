@@ -803,20 +803,25 @@ struct PostMediaViewer: View {
 
     private var audioSubtitles: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if playback.subtitlesShown, let index = playback.subtitleWords.firstIndex(where: { $0.end > playback.time }) {
-                let start = (index / 6) * 6
-                let line = playback.subtitleWords.dropFirst(start).prefix(6)
-                let caption = line.enumerated().reduce(into: AttributedString()) { caption, entry in
-                    if entry.offset > 0 { caption += AttributedString(" ") }
-                    var word = AttributedString(entry.element.text.trimmingCharacters(in: .whitespacesAndNewlines))
-                    if playback.playing, start + entry.offset == index, entry.element.start <= playback.time {
-                        word.backgroundColor = Color.white.opacity(0.3)
+            if playback.subtitlesShown {
+                TimelineView(.animation(paused: !playback.playing)) { _ in
+                    let current = playback.currentTime
+                    if let index = playback.subtitleWords.firstIndex(where: { $0.end > current }) {
+                        let start = (index / 6) * 6
+                        let line = playback.subtitleWords.dropFirst(start).prefix(6)
+                        let caption = line.enumerated().reduce(into: AttributedString()) { caption, entry in
+                            if entry.offset > 0 { caption += AttributedString(" ") }
+                            var word = AttributedString(entry.element.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                            if playback.playing, start + entry.offset == index, entry.element.start <= current {
+                                word.backgroundColor = Color.white.opacity(0.3)
+                            }
+                            caption += word
+                        }
+                        Text(caption)
+                            .font(.lexend(13))
+                            .accessibilityIdentifier("post-spoken-subtitles")
                     }
-                    caption += word
                 }
-                Text(caption)
-                    .font(.lexend(13))
-                    .accessibilityIdentifier("post-spoken-subtitles")
             }
             HStack(spacing: 6) {
                 if let status = playback.subtitleStatus {

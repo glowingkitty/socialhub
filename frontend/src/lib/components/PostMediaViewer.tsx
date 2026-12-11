@@ -11,6 +11,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
@@ -508,7 +509,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         </aside>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
-          {clip && !draft ? <PostAudioCaption key={clip} clip={clip} time={sessionTime.time} playing={playing} hidden={captionOpen} /> : null}
+          {clip && !draft ? <PostAudioCaption key={clip} clip={clip} player={video} time={sessionTime.time} playing={playing} hidden={captionOpen} /> : null}
           {clip && (
             <div className="viewer-playback" inert={captionOpen} aria-hidden={captionOpen}>
               {error && <p role="status" className="play-error">{error}</p>}
@@ -608,10 +609,24 @@ function Chevron({ up = false }: { up?: boolean }) {
 }
 
 /** Captions generated from the audio already available to this viewer. */
-function PostAudioCaption({ clip, time, playing, hidden }: { clip: string; time: number; playing: boolean; hidden: boolean }) {
+function PostAudioCaption({ clip, player, time, playing, hidden }: {
+  clip: string; player: RefObject<HTMLVideoElement | null>; time: number; playing: boolean; hidden: boolean;
+}) {
   const [words, setWords] = useState<TranscriptWord[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "missing" | "failed">("idle");
   const [shown, setShown] = useState(false);
+  const [playingTime, setPlayingTime] = useState(0);
+
+  useEffect(() => {
+    if (!shown || !playing || hidden) return;
+    let frame = 0;
+    const update = () => {
+      if (player.current) setPlayingTime(player.current.currentTime);
+      frame = requestAnimationFrame(update);
+    };
+    update();
+    return () => cancelAnimationFrame(frame);
+  }, [shown, playing, hidden, player]);
 
   async function toggle() {
     if (words.length) { setShown(!shown); return; }
@@ -628,14 +643,14 @@ function PostAudioCaption({ clip, time, playing, hidden }: { clip: string; time:
     }
   }
 
-  const next = words.findIndex((word) => word.end > time);
-  const index = next === -1 ? words.length - 1 : next;
+  const currentTime = playing ? playingTime : time;
+  const index = words.findIndex((word) => word.end > currentTime);
   const lineStart = Math.floor(index / 6) * 6;
   return <div className="viewer-audio-captions" hidden={hidden}>
-    {shown && next >= 0 ? <p aria-label="Spoken words">
+    {shown && index >= 0 ? <p aria-label="Spoken words">
       {words.slice(lineStart, lineStart + 6).map((word, i) => <span key={lineStart + i}>
         {i === 0 ? "" : " "}
-        {playing && lineStart + i === index && word.start <= time ? <mark>{word.word}</mark> : word.word}
+        {playing && lineStart + i === index && word.start <= currentTime ? <mark>{word.word}</mark> : word.word}
       </span>)}
     </p> : null}
     <button type="button" className="viewer-post-link" disabled={status === "loading"}
