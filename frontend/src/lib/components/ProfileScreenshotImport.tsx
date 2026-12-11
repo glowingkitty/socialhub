@@ -15,6 +15,8 @@ interface Props {
   onboarding?: boolean;
 }
 
+const PLATFORM_NAMES = { instagram: "Instagram", tiktok: "TikTok" } as const;
+
 export default function ProfileScreenshotImport({ onBack, onClose, onboarding }: Props) {
   useStore();
   const title = useRef<HTMLHeadingElement>(null);
@@ -154,7 +156,7 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
               aria-pressed={platform === option} disabled={saving} onClick={() => {
                 setPlatform(option);
                 setOwnerId("");
-              }}>{option === "instagram" ? "Instagram" : "TikTok"}</button>{/* i18n-ignore: brand names */}
+              }}>{PLATFORM_NAMES[option]}</button>
           ))}
         </div>
         <input ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
