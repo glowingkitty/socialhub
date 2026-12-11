@@ -8,6 +8,18 @@ public enum DesertAntPhotoNetwork {
     public static let host = "events.desertant.com"
     private static let models = ["face": "v1.0.0", "moderator": "v1.1.0", "voz": "v0.5.0"]
 
+    /// Also identify the pinned SDK's licence packet when a debug environment
+    /// points it at another host. The request still has to pass the real allowlist.
+    public static func handles(_ request: URLRequest) -> Bool {
+        if request.url?.host == host { return true }
+        guard request.httpMethod == "POST", let url = request.url,
+              ["license", "activate"].contains(url.lastPathComponent),
+              let body = request.httpBody, body.count <= 2048,
+              let data = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+              let model = data["model"] as? String, models[model] != nil else { return false }
+        return data["sdk"] != nil || data["license"] != nil
+    }
+
     /// Validate the vendor's exact licence envelope. The photo and the inference result are
     /// never arguments to this policy.
     public static func licenseRequest(_ request: URLRequest, app: String, platform: String,

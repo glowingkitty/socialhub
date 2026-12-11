@@ -55,7 +55,7 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             XCTAssertEqual(element(app, "profile-image-picker-private").value as? String, "empty")
             XCTAssertTrue(text(app, containing: "Private photo").exists)
             XCTAssertTrue(app.buttons["Choose a private photo"].isEnabled)
-            XCTAssertTrue(text(app, containing: "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.").exists)
+            XCTAssertTrue(text(app, containing: "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.").exists)
             XCTAssertFalse(text(app, containing: "A clear photo of you").exists, "the intro is for the signup step only")
         }
         picker("publicEmpty") { app in

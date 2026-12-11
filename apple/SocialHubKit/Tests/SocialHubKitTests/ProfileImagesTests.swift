@@ -178,7 +178,7 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(ProfileImageCopy.title(.public), "Public photo")
         XCTAssertEqual(ProfileImageCopy.removeAccessibility(.private), "Remove private photo")
         XCTAssertEqual(ProfileImageCopy.chooseAccessibility(.public), "Choose a public photo")
-        XCTAssertEqual(ProfileImageCopy.note(.private), "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.")
+        XCTAssertEqual(ProfileImageCopy.note(.private), "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.")
         XCTAssertEqual(ProfileImageCopy.note(.public), "Checked once when you upload it. Anyone can see it.")
         // Step 1 asks for the private name with the private photo (web ProfilePhotosStep.tsx).
         XCTAssertEqual(ProfileImageCopy.stepTitle(.private), "Introduce yourself")

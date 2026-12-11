@@ -35,6 +35,10 @@ final class ProfilePhotoConfirmationTests: XCTestCase {
         }
         let forwarded = try XCTUnwrap(permitted(request))
         XCTAssertNil(forwarded.value(forHTTPHeaderField: "X-Photo"))
+        var offHost = request
+        offHost.url = URL(string: "https://third-party.example/api/v1/license")
+        XCTAssertTrue(DesertAntPhotoNetwork.handles(offHost))
+        XCTAssertNil(permitted(offHost))
         fields["photo"] = "private-content-canary"
         request.httpBody = try JSONSerialization.data(withJSONObject: fields)
         XCTAssertNil(permitted(request))

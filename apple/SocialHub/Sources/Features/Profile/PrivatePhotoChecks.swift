@@ -12,7 +12,7 @@ final class DesertAntPhotoLicenseProtocol: URLProtocol, @unchecked Sendable {
     private var transfer: Task<Void, Never>?
 
     override class func canInit(with request: URLRequest) -> Bool {
-        request.url?.host == DesertAntPhotoNetwork.host && property(forKey: handled, in: request) == nil
+        property(forKey: handled, in: request) == nil && DesertAntPhotoNetwork.handles(request)
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

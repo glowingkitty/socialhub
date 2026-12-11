@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { events, healthy, listen, preview } from '../helpers';
 
-const PRIVATE_NOTE = 'Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.';
+const PRIVATE_NOTE = 'Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.';
 const REJECTIONS: [string, string][] = [
   ['noFace', 'We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.'],
   ['aiGenerated', 'AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.'],
