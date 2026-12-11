@@ -47,7 +47,8 @@ fn sizes(bg: [u8; 3], fg: [u8; 3]) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
 fn set(c: &mut Sdk, kind: &str, p: &(Vec<u8>, Vec<u8>, Vec<u8>)) -> Value {
     // Private pictures go through the on-device check (digests and encrypted objects only).
     if kind == "private" {
-        c.set_private_profile_image_checked(&p.0, &p.1, &p.2).unwrap()
+        c.set_private_profile_image_checked(&p.0, &p.1, &p.2)
+            .unwrap()
     } else {
         c.set_profile_image_sizes(kind, &p.0, &p.1, &p.2).unwrap()
     }
