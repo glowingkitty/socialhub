@@ -339,7 +339,9 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, Footer: View>: View
             Text(copy.accept)
                 .font(.lexend(12, .semibold))
                 .foregroundStyle(theme.success)
-                .fixedSize()
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: RequestCardsStyle.buttonSize + RequestCardsStyle.gap)
                 .alignmentGuide(.bottom) { $0[.top] - 6 }
                 .accessibilityHidden(true)
         }

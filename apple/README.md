@@ -3480,11 +3480,11 @@ UI cases are listed under "Written but unrun".
 
 ## Pending web changes
 
-- Localization. The German Appearance page uses a select on the web and choice buttons in
-  SwiftUI. This is a parity defect. Align the controls and confirm the German appearance state
-  in the iPhone and iPad simulators and on macOS. The Foundation kit compiles locally.
-  Review the remaining untranslated SwiftUI screens, the Watch layouts, and fallback phrases
-  in notification and error paths before promoting the branch.
+- Localization. Compared the German Appearance web references with SwiftUI’s choice layout.
+  Both use wrap-capable choice buttons. Confirm the named German state in the iPhone and iPad
+  simulators and on macOS. Some SwiftUI and kit copy still uses English and needs translation
+  before parity is complete. Watch and notification extension layout and presentation also
+  need native verification. The Foundation kit compiles locally.
 
 - Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
   and system file and permission pickers are allowed platform differences. Verify the native
