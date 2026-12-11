@@ -21,7 +21,7 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   }, speech);
   await page.reload();
   const composer = page.locator("[data-post-composer]");
-  const withVideo = process.env.SOCIALHUB_PROOF_POST_VIDEO === "1";
+  const withVideo = process.argv.includes("post-audio-video");
   if (withVideo) {
     await composer.locator("input[type=file][multiple]").setInputFiles({
       name: "workshop.mp4", mimeType: "video/mp4",
