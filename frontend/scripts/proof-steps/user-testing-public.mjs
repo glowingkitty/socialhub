@@ -15,8 +15,8 @@ export default async function (page, { checkpoint, caption }) {
   await page.keyboard.press("Enter");
   const pin = page.getByRole("region", { name: "Map of posts" }).locator(".focused-post-marker");
   await expect(pin).toBeInViewport();
-  await page.locator("[data-component=SectionOverview]").evaluate(async (node) => {
-    await Promise.allSettled(node.getAnimations({ subtree: true }).map(animation => animation.finished));
+  await page.locator(".map-wrap[data-component=SectionOverview]").evaluate(async (node) => {
+    await Promise.allSettled(node.getAnimations({ subtree: true }).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
   });
   await checkpoint("public-pin");
   caption("Open the map from the post location and find its pin.");
