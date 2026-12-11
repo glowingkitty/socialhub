@@ -240,11 +240,8 @@ fn legacy_rows_and_offline_devices_keep_the_ordinary_expiry() {
     );
     assert_eq!(on_server(&s, &late), 1, "the offline phone still needs it");
     // Legacy reads keep working for a device that missed everything.
-    assert!(
-        ok(&mut ari, "chat_messages", json!({"id":chat,"archive":true}))["messages"]
-            .as_array()
-            .is_some()
-    );
+    let archive = ok(&mut ari, "chat_messages", json!({"id":chat,"archive":true}));
+    assert!(archive.is_array(), "{archive}");
 }
 
 #[test]

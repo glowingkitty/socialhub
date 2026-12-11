@@ -11,6 +11,7 @@ ALTER TABLE chat_send_log ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
 UPDATE chat_send_log l SET destination_id = m.destination_id, expires_at = m.expires_at
 FROM chat_messages m WHERE m.id = l.id;
 UPDATE chat_send_log SET expires_at = created_at + interval '30 days' WHERE expires_at IS NULL;
+ALTER TABLE chat_send_log ALTER COLUMN expires_at SET DEFAULT now() + interval '30 days';
 ALTER TABLE chat_send_log ALTER COLUMN expires_at SET NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_chat_send_log_conversation_sequence
     ON chat_send_log (conversation_id, sequence);
