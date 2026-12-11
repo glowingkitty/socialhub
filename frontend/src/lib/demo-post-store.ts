@@ -1,11 +1,14 @@
 import { packPostMedia, unpackPostMedia, type StoredPostMedia } from "./stored-post-media";
 import type { PreparedPostMedia } from "./demo-post-media";
+import type { PostAudioTranscript, PreparedPostAudio } from "./post-audio";
 import type { Post } from "./types";
 import { changed } from "./store";
 
 interface LocalPost {
   post: Post;
   media: PreparedPostMedia[];
+  audio?: PreparedPostAudio;
+  scheduledAt?: string;
 }
 
 /**
@@ -37,6 +40,31 @@ export interface DocumentAttachment {
 const DB_NAME = "socialhub-ui-demo-posts";
 const STORE = "posts";
 const mediaByPost = new Map<string, PostMediaView[]>();
+export interface PostAudioView {
+  duration: number;
+  transcript: PostAudioTranscript;
+  source: () => Promise<string>;
+}
+const audioByPost = new Map<string, PostAudioView & { revoke: () => void }>();
+
+function registerAudio(id: string, duration: number, transcript: PostAudioTranscript, load: () => Promise<Blob>) {
+  let url: string | undefined;
+  let pending: Promise<string> | undefined;
+  let active = true;
+  audioByPost.get(id)?.revoke();
+  audioByPost.set(id, {
+    duration, transcript,
+    source: () => pending ??= load().then((blob) => {
+      if (!active) throw new Error("post_removed");
+      return url = URL.createObjectURL(blob);
+    }).catch((error) => { pending = undefined; throw error; }),
+    revoke: () => { active = false; if (url) URL.revokeObjectURL(url); },
+  });
+}
+
+export function postAudio(id: string): PostAudioView | undefined {
+  return audioByPost.get(id);
+}
 let pending: Promise<unknown> = Promise.resolve();
 
 function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
@@ -62,7 +90,8 @@ function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) =
   return result;
 }
 
-function register({ post, media }: LocalPost) {
+function register({ post, media, audio }: LocalPost) {
+  if (audio && !audioByPost.has(post.id)) registerAudio(post.id, audio.duration, audio.transcript, async () => audio.file);
   mediaByPost.set(post.id, media.map(({ kind, file, thumbnail, feed, poster, width, height, duration, document }) => {
     const source = URL.createObjectURL(file);
     return {
@@ -88,7 +117,7 @@ function revoke(view: PostMediaView) {
 }
 
 /** A media item of a real post as the core describes it (keys stay in the core). */
-export interface RemoteMediaItem { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean; document?: Omit<DocumentAttachment, "download"> | null }
+export interface RemoteMediaItem { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean; duration?: number; transcript?: PostAudioTranscript; document?: Omit<DocumentAttachment, "download"> | null }
 export type RemoteMediaPart = "thumb" | "feed" | "poster" | "full" | "document";
 const remoteLoading = new Set<string>();
 const remoteFull = new Map<string, { items: RemoteMediaItem[]; load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>; loading?: Promise<void> }>();
@@ -112,6 +141,10 @@ async function measure(blob: Blob) {
 export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>,
   publicVideo?: (index: number) => string) {
   if (!items.length || mediaByPost.has(postId) || remoteLoading.has(postId)) return;
+  const audio = items.find((item) => item.mime === "audio/wav");
+  if (audio) registerAudio(postId, audio.duration ?? 0, audio.transcript ?? { text: "" },
+    async () => new Blob([await load(audio.index, "full")], { type: audio.mime }));
+  items = items.filter((item) => !item.mime.startsWith("audio/"));
   remoteLoading.add(postId);
   remoteFull.set(postId, { items, load });
   void (async () => {
@@ -173,6 +206,11 @@ export function loadFullMedia(postId: string): Promise<void> {
 
 /** Forget a real post's media (deleted post or signed out). */
 export function forgetRemoteMedia(postId?: string) {
+  for (const [id, audio] of audioByPost) {
+    if (postId && id !== postId) continue;
+    audio.revoke();
+    audioByPost.delete(id);
+  }
   for (const [id, media] of mediaByPost) {
     if (postId && id !== postId) continue;
     media.forEach(revoke);
@@ -223,26 +261,50 @@ export function showFixtureMedia(postId: string, views: PostMediaView[]) {
   mediaByPost.set(postId, views);
 }
 
-export async function loadLocalPosts() {
-  const records = await transact<{ post: Post; media: StoredPostMedia[] }[]>("readonly", (store) => store.getAll());
-  for (const record of records) register({ ...record, media: record.media.map(unpackPostMedia) });
-  return records.map(({ post }) => post);
+type StoredLocalPost = Omit<LocalPost, "media" | "audio"> & {
+  media: StoredPostMedia[];
+  audio?: Omit<PreparedPostAudio, "file"> & { bytes: ArrayBuffer };
+};
+function unpackLocalPost(record: StoredLocalPost): LocalPost {
+  const { audio, ...rest } = record;
+  return { ...rest, media: record.media.map(unpackPostMedia),
+    audio: audio && { id: audio.id, kind: audio.kind, duration: audio.duration, transcript: audio.transcript,
+      file: new Blob([audio.bytes], { type: "audio/wav" }) },
+  };
 }
 
-export async function storeLocalPost(post: Post, media: PreparedPostMedia[]) {
-  const record = { post, media };
-  try {
-    await transact("readwrite", (store) => store.add(record, post.id));
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "QuotaExceededError") throw error;
-    const packed = await Promise.all(media.map(packPostMedia));
-    await transact("readwrite", (store) => store.add({ post, media: packed }, post.id));
+export async function loadLocalPosts() {
+  const records = await transact<StoredLocalPost[]>("readonly", (store) => store.getAll());
+  const posts = records.filter(({ scheduledAt }) => !scheduledAt || Date.parse(scheduledAt) <= Date.now());
+  for (const record of posts) {
+    if (!mediaByPost.has(record.post.id)) register(unpackLocalPost(record));
   }
-  register(record);
+  return posts.map(({ post }) => post);
+}
+
+export async function storeLocalPost(post: Post, media: PreparedPostMedia[], audio?: PreparedPostAudio, scheduledAt?: string) {
+  const packed = await Promise.all(media.map(packPostMedia));
+  const clip = audio && { id: audio.id, kind: audio.kind, duration: audio.duration, transcript: audio.transcript,
+    bytes: await audio.file.arrayBuffer() };
+  await transact("readwrite", (store) => store.add({ post, media: packed, audio: clip, scheduledAt }, post.id));
+  if (!scheduledAt) register({ post, media, audio });
+}
+
+export async function editLocalSchedule(id: string, changes?: { text: string; due_at: string }) {
+  await transact("readwrite", (store) => {
+    const read = store.get(id);
+    read.onsuccess = () => {
+      const row = read.result as StoredLocalPost | undefined;
+      if (!row?.scheduledAt || Date.parse(row.scheduledAt) <= Date.now()) return;
+      if (!changes) store.delete(id);
+      else store.put({ ...row, scheduledAt: changes.due_at,
+        post: { ...row.post, text: changes.text, createdAt: changes.due_at } }, id);
+    };
+    return read;
+  });
 }
 
 export async function clearLocalPosts() {
   await transact("readwrite", (store) => store.clear());
-  for (const media of mediaByPost.values()) media.forEach(revoke);
-  mediaByPost.clear();
+  forgetRemoteMedia();
 }

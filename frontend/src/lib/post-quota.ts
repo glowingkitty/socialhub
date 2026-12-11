@@ -24,7 +24,7 @@ export interface PostQuota {
 }
 /** What a draft would use. */
 export type QuotaCost = Partial<Record<QuotaName, number>>;
-interface DraftMedia { kind: "image" | "video"; duration?: number }
+interface DraftMedia { kind: "image" | "video" | "audio"; duration?: number }
 
 export const QUOTA_NAMES: QuotaName[] = ["public_posts", "public_media", "private_posts", "private_media", "videos", "video_minutes", "upload_bytes"];
 const PAID_PLAN_NAMES = { plus: "Plus", pro: "Pro", max: "Max" } as const;

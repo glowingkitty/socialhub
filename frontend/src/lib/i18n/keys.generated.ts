@@ -1185,6 +1185,12 @@ export interface MessageParams {
   "composer.audienceEveryone": undefined;
   "composer.audienceMetShort": undefined;
   "composer.audiencePeopleMet": undefined;
+  "composer.audioMicrophoneError": undefined;
+  "composer.audioPlaybackError": undefined;
+  "composer.audioRecordingError": undefined;
+  "composer.audioTranscribing": undefined;
+  "composer.audioTranscript": undefined;
+  "composer.audioTranscriptError": undefined;
   "composer.backgroundFailed": undefined;
   "composer.backgroundShared": undefined;
   "composer.backgroundTaskTitle": undefined;
@@ -1240,11 +1246,13 @@ export interface MessageParams {
   "composer.findingCity": undefined;
   "composer.held": undefined;
   "composer.imageUnreadable": undefined;
+  "composer.includeAudio": undefined;
   "composer.justCity": undefined;
   "composer.justCityNamed": { "city": string | number };
   "composer.labelYourPost": undefined;
   "composer.linksRoom": undefined;
   "composer.localUnsupported": undefined;
+  "composer.loudMode": undefined;
   "composer.mediaFlagged": { "count": number; "category": string | number };
   "composer.mediaFlaggedFix": { "count": number };
   "composer.namingPlace": undefined;
@@ -1255,6 +1263,7 @@ export interface MessageParams {
   "composer.paidExplain": undefined;
   "composer.paidQuestion": undefined;
   "composer.paidYes": undefined;
+  "composer.pauseAudio": undefined;
   "composer.photoAspect169": undefined;
   "composer.photoAspect45": undefined;
   "composer.photoAspectFree": undefined;
@@ -1303,7 +1312,9 @@ export interface MessageParams {
   "composer.pinHint": undefined;
   "composer.pinnedSpot": undefined;
   "composer.placeholder": undefined;
+  "composer.playAudio": undefined;
   "composer.post": undefined;
+  "composer.postAudio": undefined;
   "composer.posting": undefined;
   "composer.prepareError": undefined;
   "composer.preparing": undefined;
@@ -1311,6 +1322,7 @@ export interface MessageParams {
   "composer.preparingVideo": undefined;
   "composer.previewError": undefined;
   "composer.previewUnavailable": undefined;
+  "composer.publicAudio": undefined;
   "composer.publicDocumentTypes": undefined;
   "composer.publicPaused": { "date": string | number };
   "composer.publicPausedDetails": { "date": string | number };
@@ -1332,7 +1344,9 @@ export interface MessageParams {
   "composer.quotaToday": undefined;
   "composer.quotaTomorrow": undefined;
   "composer.quotaVideoUnits": { "units": number };
+  "composer.recordAudio": undefined;
   "composer.referenceProject": undefined;
+  "composer.removeAudio": undefined;
   "composer.removeFlaggedImage": undefined;
   "composer.removeFlaggedVideo": undefined;
   "composer.removeProject": { "name": string | number };
@@ -1343,6 +1357,8 @@ export interface MessageParams {
   "composer.restrictionUntil": { "date": string | number };
   "composer.shared": undefined;
   "composer.sharedPaid": undefined;
+  "composer.startAudio": undefined;
+  "composer.stopAudio": undefined;
   "composer.svgError": undefined;
   "composer.svgFromFiles": undefined;
   "composer.textFlagged": { "category": string | number };

@@ -105,7 +105,7 @@ fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
             post["media"] = json!(media
                 .iter()
                 .enumerate()
-                .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null(),"document": document_descriptor(m)}))
+                .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null(),"document": document_descriptor(m),"duration":m["duration"],"transcript":m["transcript"]}))
                 .collect::<Vec<_>>());
             if let Some(body) = post.get_mut("body") {
                 body["media"] = Value::Null;
@@ -1981,6 +1981,15 @@ impl<T: Transport + Clone> Session<T> {
             // Stepwise upload with progress: `media_begin` (bytes = the processed file) returns
             // a handle and the chunk count; `media_upload_part` sends the next chunks and
             // reports `{done, total, complete}`; it resumes where the server left off.
+            "post_audio_begin" => {
+                let data = bytes.context("missing_bytes")?;
+                let manifest = self.authed(|c| c.prepare_post_audio(data))?;
+                let handle = socialhub_client_core::uid();
+                let out = json!({"handle":handle,"chunks":manifest["chunk_count"]});
+                self.pending_media.insert(handle.clone(), manifest);
+                self.pending_bytes.insert(handle, data.to_vec());
+                out
+            }
             "media_begin" => {
                 // `chat` (a conversation id): chat media, members only, expiring with chat media;
                 // with `file: true` a voice message or any file (`chat_file`, up to 100 MB).
@@ -2262,6 +2271,10 @@ impl<T: Transport + Clone> Session<T> {
                     let h = h.as_str().context("unknown_media")?;
                     let mut manifest = self.pending_media.get(h).cloned().context("unknown_media")?;
                     socialhub_client_core::media::attach_drawing(&mut manifest, &args["drawings"][index])?;
+                    if manifest["mime"] == "audio/wav" {
+                        let transcript = &args["audio_transcript"];
+                        socialhub_client_core::media::attach_post_transcript(&mut manifest, transcript)?;
+                    }
                     media.push(manifest);
                 }
                 let r = self.authed(|c| {

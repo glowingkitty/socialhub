@@ -1280,6 +1280,12 @@ impl<T: Transport> Client<T> {
             media::validate_manifest(m)?;
             ensure!(m["scope"] == "post", "invalid_media_scope");
         }
+        let audio = media.iter().filter(|m| m["mime"] == "audio/wav").count();
+        ensure!(audio <= 1, "invalid_post_audio");
+        ensure!(
+            audio == 0 || audience != "public",
+            "public_post_audio_unavailable"
+        );
         let id = uid();
         let parent_record = match parent {
             Some(p) => Some(self.get(&format!("/posts/{p}"))?),

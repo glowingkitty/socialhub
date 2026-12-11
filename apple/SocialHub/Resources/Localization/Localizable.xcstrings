@@ -20995,6 +20995,108 @@
       },
       "comment": "Audience choice in the composer: people the author has met in person"
     },
+    "composer.audioMicrophoneError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t start recording. Check microphone access and try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme konnte nicht gestartet werden. Prüfe den Mikrofonzugriff und versuche es erneut."
+          }
+        }
+      }
+    },
+    "composer.audioPlaybackError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t play the audio clip. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Audioclip konnte nicht abgespielt werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "composer.audioRecordingError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the recording. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme konnte nicht gespeichert werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "composer.audioTranscribing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing on this device…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auf diesem Gerät transkribiert…"
+          }
+        }
+      }
+    },
+    "composer.audioTranscript": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkript"
+          }
+        }
+      }
+    },
+    "composer.audioTranscriptError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No transcript was generated. You can enter it below."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wurde kein Transkript erstellt. Du kannst es unten eingeben."
+          }
+        }
+      }
+    },
     "composer.backgroundFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -21942,6 +22044,23 @@
         }
       }
     },
+    "composer.includeAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include audio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio hinzufügen"
+          }
+        }
+      }
+    },
     "composer.justCity": {
       "extractionState": "manual",
       "localizations": {
@@ -22023,6 +22142,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wähle eine JPEG-, PNG-, WebP-, GIF-, HEIC-, MP4-, WebM- oder MOV-Datei."
+          }
+        }
+      }
+    },
+    "composer.loudMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loud mode"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lautmodus"
           }
         }
       }
@@ -22324,6 +22460,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ja, Label hinzufügen"
+          }
+        }
+      }
+    },
+    "composer.pauseAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip anhalten"
           }
         }
       }
@@ -23158,6 +23311,23 @@
         }
       }
     },
+    "composer.playAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip abspielen"
+          }
+        }
+      }
+    },
     "composer.post": {
       "extractionState": "manual",
       "localizations": {
@@ -23175,6 +23345,23 @@
         }
       },
       "comment": "Button (verb): publish the post"
+    },
+    "composer.postAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip"
+          }
+        }
+      }
     },
     "composer.posting": {
       "extractionState": "manual",
@@ -23291,6 +23478,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Foto- und Videovorschauen sind hier nicht verfügbar."
+          }
+        }
+      }
+    },
+    "composer.publicAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off Include audio to post the transcript to Everyone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deaktiviere Audio hinzufügen, um das Transkript mit allen zu teilen."
           }
         }
       }
@@ -23743,6 +23947,23 @@
         }
       }
     },
+    "composer.recordAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip aufnehmen"
+          }
+        }
+      }
+    },
     "composer.referenceProject": {
       "extractionState": "manual",
       "localizations": {
@@ -23756,6 +23977,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projekt verlinken"
+          }
+        }
+      }
+    },
+    "composer.removeAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip entfernen"
           }
         }
       }
@@ -23930,6 +24168,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beitrag mit dem Label „Bezahlte Partnerschaft“ geteilt."
+          }
+        }
+      }
+    },
+    "composer.startAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start recording"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme starten"
+          }
+        }
+      }
+    },
+    "composer.stopAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop recording"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme beenden"
           }
         }
       }

@@ -72,6 +72,60 @@ pub fn media_mime(head: &[u8]) -> Result<&'static str> {
     anyhow::bail!("unsupported_media_type")
 }
 
+/// Maximum duration of a post clip, in 16 kHz mono samples.
+const POST_AUDIO_SAMPLES: usize = 180 * 16_000;
+
+/// Validate the canonical metadata-free PCM layout before it can enter the post media pipeline.
+pub fn post_audio_duration(bytes: &[u8]) -> Result<f64> {
+    let len = bytes.len();
+    ensure!(
+        (46..=44 + POST_AUDIO_SAMPLES * 2).contains(&len)
+            && len % 2 == 0
+            && &bytes[..4] == b"RIFF"
+            && bytes[4..8] == (len as u32 - 8).to_le_bytes()
+            && &bytes[8..16] == b"WAVEfmt "
+            && bytes[16..36] == [16, 0, 0, 0, 1, 0, 1, 0, 128, 62, 0, 0, 0, 125, 0, 0, 2, 0, 16, 0]
+            && &bytes[36..40] == b"data"
+            && bytes[40..44] == (len as u32 - 44).to_le_bytes(),
+        "invalid_post_audio"
+    );
+    Ok((len - 44) as f64 / 32_000.0)
+}
+
+/// Keep the author's editable transcript with the same encrypted clip as its timing data.
+pub fn attach_post_transcript(manifest: &mut Value, transcript: &Value) -> Result<()> {
+    let duration = manifest["duration"]
+        .as_f64()
+        .context("invalid_post_audio")?;
+    let text = transcript["text"].as_str().context("invalid_post_audio")?;
+    ensure!(
+        text.chars().count() <= crate::MAX_POST_TEXT && transcript.to_string().len() <= 128 * 1024,
+        "invalid_post_audio"
+    );
+    let lang = transcript["lang"]
+        .as_str()
+        .filter(|value| value.len() <= 32);
+    let mut previous = 0.0;
+    let words = transcript["words"].as_array().filter(|words| {
+        words.len() <= crate::MAX_POST_TEXT
+            && words.iter().all(|word| {
+                let Some((start, end)) = word["start"].as_f64().zip(word["end"].as_f64()) else {
+                    return false;
+                };
+                let valid = start >= previous
+                    && end > start
+                    && end <= duration + 0.1
+                    && word["word"]
+                        .as_str()
+                        .is_some_and(|s| !s.is_empty() && s.len() <= 256);
+                previous = start;
+                valid
+            })
+    });
+    manifest["transcript"] = json!({"text": text, "lang": lang, "words": words});
+    Ok(())
+}
+
 /// Chat files and voice messages (`chat_file`) may be any type; the rest must be a photo or video.
 fn sniff(scope: &str, head: &[u8]) -> Result<&'static str> {
     match media_mime(head) {
@@ -328,6 +382,19 @@ impl<T: Transport> Client<T> {
         filename: Option<&str>,
     ) -> Result<Value> {
         self.prepare_media_with_mime(source, scope, chat, filename, None)
+    }
+
+    pub fn prepare_post_audio(&mut self, data: &[u8]) -> Result<Value> {
+        let duration = post_audio_duration(data)?;
+        let mut media = self.prepare_media_with_mime(
+            &mut MemorySource(data),
+            "post",
+            None,
+            None,
+            Some("audio/wav"),
+        )?;
+        media["duration"] = json!(duration);
+        Ok(media)
     }
 
     fn prepare_media_with_mime(

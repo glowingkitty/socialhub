@@ -216,5 +216,21 @@
   "removeProject": "Projekt {name} entfernen",
   "yourProjects": "Deine Projekte",
   "chooseDocumentOrSvg": "Wähle ein Dokument oder ein SVG-Bild.",
-  "publicDocumentTypes": "Für öffentliche Beiträge sind PDF, makrofreie Office-Dateien (DOCX, XLSX, PPTX) sowie Text- und CSV-Dateien erlaubt."
+  "publicDocumentTypes": "Für öffentliche Beiträge sind PDF, makrofreie Office-Dateien (DOCX, XLSX, PPTX) sowie Text- und CSV-Dateien erlaubt.",
+  "recordAudio": "Audioclip aufnehmen",
+  "startAudio": "Aufnahme starten",
+  "stopAudio": "Aufnahme beenden",
+  "audioTranscribing": "Wird auf diesem Gerät transkribiert…",
+  "audioRecordingError": "Die Aufnahme konnte nicht gespeichert werden. Versuche es erneut.",
+  "audioMicrophoneError": "Die Aufnahme konnte nicht gestartet werden. Prüfe den Mikrofonzugriff und versuche es erneut.",
+  "audioTranscriptError": "Es wurde kein Transkript erstellt. Du kannst es unten eingeben.",
+  "includeAudio": "Audio hinzufügen",
+  "audioTranscript": "Transkript",
+  "removeAudio": "Audioclip entfernen",
+  "publicAudio": "Deaktiviere Audio hinzufügen, um das Transkript mit allen zu teilen.",
+  "postAudio": "Audioclip",
+  "playAudio": "Audioclip abspielen",
+  "pauseAudio": "Audioclip anhalten",
+  "loudMode": "Lautmodus",
+  "audioPlaybackError": "Der Audioclip konnte nicht abgespielt werden. Versuche es erneut."
 }

@@ -1,3 +1,5 @@
+import PostAudioPlayer from "./PostAudioPlayer";
+import { postAudio } from "#lib/demo-post-store";
 import { gatheringLink, postGatherings, projectMentionsInPost, resolveGathering } from "#lib/post-gatherings";
 import { openPanel } from "#lib/panels";
 import MentionCard from "./MentionCard";
@@ -74,6 +76,8 @@ export default function PostCard(props: Props) {
     .filter((mention) => !gatherings.links.some((target) => target.kind === "project" && target.id === mention.id))];
   const attachments = postMedia(post);
   const first = attachments[0];
+  const clip = postAudio(post.id);
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const isVideo = first?.kind === "video" || !!post.video;
   // Cards show the feed size; the thumb underneath is the blur-up while it loads.
   const image = first ? first.feed || first.thumbnail : post.image;
@@ -338,6 +342,7 @@ export default function PostCard(props: Props) {
           </div>
         ) : null}
         {/* Only the author: where this public post was cross-posted through Buffer. */}
+        {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay={!props.sharedLink} covered={fullscreenRef.current !== null} onPlaying={setAudioPlaying} />}
         <p
           className={["post-text"].filter(Boolean).join(" ")}
           data-component="PostCard"
@@ -388,7 +393,7 @@ export default function PostCard(props: Props) {
               style={first ? { aspectRatio: `${first.width} / ${first.height}`, ...(first.feed !== first.thumbnail ? { backgroundImage: `url("${first.thumbnail}")`, backgroundSize: "cover" } : {}) } : undefined}
               data-component="PostCard"
             />
-            {isVideo && !videoPlaceholderVisible && <FeedVideo post={post} enabled={fullscreenRef.current === null} />}
+            {isVideo && !videoPlaceholderVisible && <FeedVideo post={post} enabled={fullscreenRef.current === null} voicePlaying={audioPlaying} />}
             {isVideo && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
             <MediaBadges ai={ai}>
               {first?.duration !== undefined ? <span className="post-attachment-badge">{mediaDuration(first.duration)}</span> : null}

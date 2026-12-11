@@ -2388,6 +2388,18 @@ extension L10n {
         public static var audienceMetShort: String { L10n.string("composer.audienceMetShort", "Met") }
         /// People I’ve met
         public static var audiencePeopleMet: String { L10n.string("composer.audiencePeopleMet", "People I’ve met") }
+        /// Couldn’t start recording. Check microphone access and try again.
+        public static var audioMicrophoneError: String { L10n.string("composer.audioMicrophoneError", "Couldn’t start recording. Check microphone access and try again.") }
+        /// Couldn’t play the audio clip. Try again.
+        public static var audioPlaybackError: String { L10n.string("composer.audioPlaybackError", "Couldn’t play the audio clip. Try again.") }
+        /// Couldn’t save the recording. Try again.
+        public static var audioRecordingError: String { L10n.string("composer.audioRecordingError", "Couldn’t save the recording. Try again.") }
+        /// Transcribing on this device…
+        public static var audioTranscribing: String { L10n.string("composer.audioTranscribing", "Transcribing on this device…") }
+        /// Transcript
+        public static var audioTranscript: String { L10n.string("composer.audioTranscript", "Transcript") }
+        /// No transcript was generated. You can enter it below.
+        public static var audioTranscriptError: String { L10n.string("composer.audioTranscriptError", "No transcript was generated. You can enter it below.") }
         /// Your post couldn’t be shared.
         public static var backgroundFailed: String { L10n.string("composer.backgroundFailed", "Your post couldn’t be shared.") }
         /// Your post is shared.
@@ -2498,6 +2510,8 @@ extension L10n {
         public static var held: String { L10n.string("composer.held", "Your post is waiting for review. Only you can see it until then.") }
         /// This image couldn’t be opened on this device.
         public static var imageUnreadable: String { L10n.string("composer.imageUnreadable", "This image couldn’t be opened on this device.") }
+        /// Include audio
+        public static var includeAudio: String { L10n.string("composer.includeAudio", "Include audio") }
         /// Just the city
         public static var justCity: String { L10n.string("composer.justCity", "Just the city") }
         /// Just the city · {city}
@@ -2508,6 +2522,8 @@ extension L10n {
         public static var linksRoom: String { L10n.string("composer.linksRoom", "Shorten your post to leave room for its links.") }
         /// Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file.
         public static var localUnsupported: String { L10n.string("composer.localUnsupported", "Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file.") }
+        /// Loud mode
+        public static var loudMode: String { L10n.string("composer.loudMode", "Loud mode") }
         /// {count, plural, one {The marked image breaks the community guidelines: {category}.} other {The marked images break the community guidelines: {category}.}}
         public static func mediaFlagged(count: Int, category: String) -> String { L10n.plural("composer.mediaFlagged", count: count, english: L10n.Forms(one: "The marked image breaks the community guidelines: %2$@.", other: "The marked images break the community guidelines: %2$@."), [L10n.Arg.int(count), L10n.Arg.string(category)], countIndex: 0) }
         /// {count, plural, one {Remove it to post.} other {Remove them to post.}}
@@ -2528,6 +2544,8 @@ extension L10n {
         public static var paidQuestion: String { L10n.string("composer.paidQuestion", "Is this a paid partnership or ad?") }
         /// Yes, add the label
         public static var paidYes: String { L10n.string("composer.paidYes", "Yes, add the label") }
+        /// Pause audio clip
+        public static var pauseAudio: String { L10n.string("composer.pauseAudio", "Pause audio clip") }
         /// 16:9
         public static var photoAspect169: String { L10n.string("composer.photoAspect169", "16:9") }
         /// 4:5
@@ -2624,8 +2642,12 @@ extension L10n {
         public static var pinnedSpot: String { L10n.string("composer.pinnedSpot", "Pinned spot") }
         /// What’s on your mind?
         public static var placeholder: String { L10n.string("composer.placeholder", "What’s on your mind?") }
+        /// Play audio clip
+        public static var playAudio: String { L10n.string("composer.playAudio", "Play audio clip") }
         /// Post
         public static var post: String { L10n.string("composer.post", "Post") }
+        /// Audio clip
+        public static var postAudio: String { L10n.string("composer.postAudio", "Audio clip") }
         /// Posting…
         public static var posting: String { L10n.string("composer.posting", "Posting…") }
         /// Couldn’t prepare that file.
@@ -2640,6 +2662,8 @@ extension L10n {
         public static var previewError: String { L10n.string("composer.previewError", "Couldn’t create a media preview.") }
         /// Photos and video previews aren’t available here.
         public static var previewUnavailable: String { L10n.string("composer.previewUnavailable", "Photos and video previews aren’t available here.") }
+        /// Turn off Include audio to post the transcript to Everyone.
+        public static var publicAudio: String { L10n.string("composer.publicAudio", "Turn off Include audio to post the transcript to Everyone.") }
         /// Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files.
         public static var publicDocumentTypes: String { L10n.string("composer.publicDocumentTypes", "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files.") }
         /// Public posting is paused for your account. You can post publicly again on {date}.
@@ -2682,8 +2706,12 @@ extension L10n {
         public static var quotaTomorrow: String { L10n.string("composer.quotaTomorrow", "tomorrow") }
         ///  (a video counts as {units, number})
         public static func quotaVideoUnits(units: Int) -> String { L10n.format("composer.quotaVideoUnits", " (a video counts as %1$lld)", [L10n.Arg.int(units)]) }
+        /// Record audio clip
+        public static var recordAudio: String { L10n.string("composer.recordAudio", "Record audio clip") }
         /// Reference a project
         public static var referenceProject: String { L10n.string("composer.referenceProject", "Reference a project") }
+        /// Remove audio clip
+        public static var removeAudio: String { L10n.string("composer.removeAudio", "Remove audio clip") }
         /// Remove this image
         public static var removeFlaggedImage: String { L10n.string("composer.removeFlaggedImage", "Remove this image") }
         /// Remove this video
@@ -2704,6 +2732,10 @@ extension L10n {
         public static var shared: String { L10n.string("composer.shared", "Post shared.") }
         /// Post shared with the Paid partnership label.
         public static var sharedPaid: String { L10n.string("composer.sharedPaid", "Post shared with the Paid partnership label.") }
+        /// Start recording
+        public static var startAudio: String { L10n.string("composer.startAudio", "Start recording") }
+        /// Stop recording
+        public static var stopAudio: String { L10n.string("composer.stopAudio", "Stop recording") }
         /// This SVG couldn’t be opened.
         public static var svgError: String { L10n.string("composer.svgError", "This SVG couldn’t be opened.") }
         /// SVG from Files

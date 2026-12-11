@@ -1,0 +1,19 @@
+.post-audio {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.625rem 0.875rem;
+}
+
+.post-audio .cf-voice {
+  gap: 0.75rem;
+}
+
+.posts-loud-mode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.posts-loud-mode[aria-pressed="true"] {
+  color: var(--color-accent);
+}

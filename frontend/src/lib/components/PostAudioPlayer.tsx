@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type PostAudioView } from "#lib/demo-post-store";
+import { mediaDuration } from "#lib/demo-post-media";
+import { t } from "#lib/i18n";
+import { Transcript } from "./ChatFiles";
+import "./ChatFiles.css";
+import "./PostAudioPlayer.css";
+
+let loud = false;
+let current: HTMLAudioElement | undefined;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const getLoud = () => loud;
+
+export function PostsLoudMode() {
+  const enabled = useSyncExternalStore(subscribe, getLoud);
+  return <button type="button" className="button outline posts-loud-mode" aria-label={t("composer.loudMode")}
+    title={t("composer.loudMode")} aria-pressed={enabled} onClick={() => {
+      loud = !loud;
+      listeners.forEach((listener) => listener());
+    }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 9h4l5-4v14l-5-4H3z" />
+      {enabled ? <path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /> : <path d="m16 10 5 5m0-5-5 5" />}
+    </svg></button>;
+}
+
+interface Props {
+  clip: PostAudioView;
+  allowAutoplay?: boolean;
+  covered?: boolean;
+  onPlaying: (playing: boolean) => void;
+}
+
+export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlaying }: Props) {
+  const root = useRef<HTMLDivElement>(null);
+  const player = useRef<HTMLAudioElement>(null);
+  const attempt = useRef(0);
+  const automatic = useRef(false);
+  const [visible, setVisible] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [time, setTime] = useState(0);
+  const [error, setError] = useState(false);
+  const enabled = useSyncExternalStore(subscribe, getLoud);
+
+  function stop() {
+    attempt.current++;
+    player.current?.pause();
+    setWaiting(false);
+  }
+
+  async function play(auto: boolean) {
+    const audio = player.current;
+    if (!audio || (auto && current && !current.paused)) return;
+    const run = ++attempt.current;
+    automatic.current = auto;
+    setError(false);
+    setWaiting(true);
+    try {
+      if (!audio.src) audio.src = await clip.source();
+      if (attempt.current !== run || player.current !== audio) return;
+      if (auto && current && !current.paused) return;
+      if (current !== audio) current?.pause();
+      current = audio;
+      await audio.play();
+      if (attempt.current !== run) audio.pause();
+    } catch (error) {
+      if (attempt.current === run && (!auto || !(error instanceof DOMException && error.name === "NotAllowedError"))) setError(true);
+    } finally {
+      if (attempt.current === run) setWaiting(false);
+    }
+  }
+
+  useEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    let inView = false;
+    const update = () => setVisible(inView && document.visibilityState === "visible");
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = !!entry?.isIntersecting;
+      update();
+    }, { rootMargin: "-15% 0px -15% 0px", threshold: 0 });
+    observer.observe(node);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const audio = player.current;
+    return () => {
+      attempt.current++;
+      audio?.pause();
+      if (current === audio) current = undefined;
+    };
+  }, [clip]);
+
+  useEffect(() => {
+    if (covered || !visible) stop();
+    else if (allowAutoplay && enabled) void play(true);
+    else if (automatic.current) stop();
+  }, [allowAutoplay, enabled, visible, clip, covered]);
+
+  return <div ref={root} className="post-audio" data-component="PostAudioPlayer">
+    <div className="cf-voice">
+      <button type="button" className="cf-play" disabled={waiting}
+        aria-label={t(playing ? "composer.pauseAudio" : "composer.playAudio")}
+        onClick={() => { if (playing) stop(); else void play(false); }}>
+        {playing ? "❚❚" : "▶"}
+      </button>
+      <span>{t("composer.postAudio")} · {mediaDuration(playing ? time : clip.duration)}</span>
+    </div>
+    <audio ref={player} preload="none" onPlaying={() => { setPlaying(true); onPlaying(true); }}
+      onPause={() => { setPlaying(false); onPlaying(false); }}
+      onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+      onEnded={() => { setPlaying(false); onPlaying(false); if (current === player.current) current = undefined; }} />
+    {clip.transcript.text && <Transcript text={clip.transcript.text} lang={clip.transcript.lang}
+      timings={clip.transcript.words} time={playing ? time : undefined} />}
+    {error && <p role="status">{t("composer.audioPlaybackError")}</p>}
+  </div>;
+}
