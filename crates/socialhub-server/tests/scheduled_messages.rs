@@ -192,6 +192,7 @@ fn direct_chat_reset_defers_and_refreshes_the_schedule() {
     bob.publish_device().unwrap();
     let chat = alice.create_chat(&[id(&bob.account)]).unwrap();
     let schedule = queue(&mut alice, &chat, "Private at delivery");
+    bob.sync_chat(&chat).unwrap();
     alice.recover_chat(&chat).unwrap();
     due(&s, &schedule, 3);
 
