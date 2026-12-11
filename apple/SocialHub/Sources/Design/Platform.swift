@@ -26,7 +26,8 @@ extension View {
 
     func onPeoplePinch(_ changed: @escaping (CGFloat) -> Void) -> some View {
 #if os(iOS)
-        simultaneousGesture(ContentPinchGesture(finished: changed))
+        // The UIKit recognizer allows simultaneous recognition through its delegate.
+        gesture(ContentPinchGesture(finished: changed))
 #else
         simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { changed($0.magnification) })
 #endif
