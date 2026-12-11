@@ -154,6 +154,7 @@ final class PostComposerModel {
     @ObservationIgnored private var processing: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var draftReady = false
+    @ObservationIgnored private var usesShareReference = false
     /// Each attachment's original photo and saved edit, kept in memory until the post is sent.
     @ObservationIgnored private var originals: [String: PhotoEditOrigin] = [:]
     private var photoPositions: [String: GeoPoint] = [:]
@@ -263,9 +264,11 @@ final class PostComposerModel {
         uploads.syncAi(media.filter { !sendable($0.id) }.map(\.id), publicDraft: false)
     }
 
-    func connect(_ app: AppModel) {
+    func connect(_ app: AppModel, shareReference: String? = nil) {
         guard self.app == nil else { return activate() }
         self.app = app
+        usesShareReference = shareReference != nil
+        if let shareReference { text = shareReference }
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-SHUITest"), let index = arguments.firstIndex(of: "-SHComposerPreview"),
            arguments.indices.contains(index + 1) {
@@ -284,6 +287,7 @@ final class PostComposerModel {
         guard live, !activated, let app else { return }
         activated = true
         Task { await loadStanding() }
+        guard !usesShareReference else { return }
         let announce = Self.firstDraftLoad
         Self.firstDraftLoad = false
         if let draft = app.postDraft.load(), text.isEmpty, media.isEmpty {
@@ -403,10 +407,13 @@ final class PostComposerModel {
     /// Abandon the draft: cancel and delete its uploads, forget the stored copy and its files.
     func discardDraft() {
         let ids = media.map(\.id)
-        if live { app?.guest.live?.uploads.discardAll() }
+        if live, let uploads = app?.guest.live?.uploads {
+            if usesShareReference { for id in ids { uploads.discard(id) } }
+            else { uploads.discardAll() }
+        }
         reset()
         if !isPreview {
-            app?.postDraft.forget()
+            if !usesShareReference { app?.postDraft.forget() }
             app?.postDraft.remove(ids)
         }
     }
@@ -854,7 +861,7 @@ final class PostComposerModel {
         reset()
         held = wasHeld
         saveTask?.cancel()
-        app.postDraft.forget()
+        if !usesShareReference { app.postDraft.forget() }
         app.postDraft.remove(media.map(\.id))
         onPublished(!media.isEmpty)
         if live { app.postingBackground.finish(shared: true) }

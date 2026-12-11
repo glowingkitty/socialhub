@@ -336,6 +336,7 @@ extension AppModel {
         postDraft.clear()
         postDraftDiscarded += 1
         authorPosts = [:]
+        referencedPosts = [:]
         postMenu = nil
         postDialog = nil
         // A post opened by share link and its author were for this visit only.
@@ -470,6 +471,7 @@ struct PostMenuLayer: View {
 /// Post menus, dialogs and legal pages for cards shown in a cover (the map's posts dialog):
 /// the shell's layers sit under the cover, so the cover shows its own while it is open.
 struct PostActionsHost: ViewModifier {
+    var onPostHidden: (String) -> Void = { _ in }
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
 
@@ -481,7 +483,7 @@ struct PostActionsHost: ViewModifier {
             .overlay {
                 ZStack {
                     if let dialog = model.postDialog {
-                        PostDialogLayer(dialog: dialog).id(dialog.id).transition(.opacity)
+                        PostDialogLayer(dialog: dialog, onPostHidden: onPostHidden).id(dialog.id).transition(.opacity)
                     }
                     if let doc = model.guest.legalDoc {
                         LegalDocumentView(doc: doc, section: model.guest.legalSection, open: { model.guest.openLegal($0) }, close: {
@@ -559,6 +561,7 @@ enum LegalLinkRun {
 struct PostDialogLayer: View {
     @Environment(AppModel.self) private var model
     let dialog: PostDialog
+    var onPostHidden: (String) -> Void = { _ in }
 
     var body: some View {
         let close = { model.postDialog = nil }
@@ -574,6 +577,7 @@ struct PostDialogLayer: View {
                             onClose: { gone, block in
                                 close()
                                 model.finishReport(id, parent: nil, gone: gone, block: block ? post.authorId : nil)
+                                if gone || block { onPostHidden(id) }
                             })
             }
         case .reportComment(let postId, let comment):

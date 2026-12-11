@@ -8,6 +8,16 @@
 // (`crosspostSummary`), BufferSettings.tsx, CrosspostStatus.tsx.
 import Foundation
 
+public struct PublicCrosspostLink: Codable, Hashable, Sendable {
+    public var service: String
+    public var url: String
+
+    public init(service: String, url: String) {
+        self.service = service
+        self.url = url
+    }
+}
+
 /// One Buffer channel (a connected Instagram, Mastodon, … profile).
 public struct BufferChannel: Codable, Hashable, Identifiable, Sendable {
     public var id: String

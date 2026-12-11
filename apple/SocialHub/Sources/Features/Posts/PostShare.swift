@@ -11,6 +11,29 @@ struct SharedPostLink {
         origin.appending(path: "p", directoryHint: .isDirectory).appending(component: postID, directoryHint: .notDirectory)
     }
 
+    static func gathering(kind: String, id: String) -> URL {
+        var components = URLComponents(url: origin, resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "panel", value: "\(kind):\(id)")]
+        if kind != "project" { components.fragment = "\(kind)s" }
+        return components.url!
+    }
+
+    static func gathering(from url: URL) -> (kind: String, id: String)? {
+        guard url.scheme == origin.scheme, url.host == origin.host,
+              let panel = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "panel" })?.value
+        else { return nil }
+        let parts = panel.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2, ["event", "space", "project"].contains(parts[0]), !parts[1].isEmpty else { return nil }
+        return (parts[0], parts[1])
+    }
+
+    static func reference(in text: String) -> (text: String, url: URL)? {
+        let parts = text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\n")
+        guard let last = parts.last, let url = URL(string: last.trimmingCharacters(in: .whitespaces)),
+              (url.fragment == nil && postID(from: url) != nil) || gathering(from: url) != nil else { return nil }
+        return (parts.dropLast().joined(separator: "\n"), url)
+    }
+
     static func postID(from url: URL) -> String? {
         let components = url.pathComponents
         guard url.scheme == "https", url.host == origin.host, components.count == 3,
@@ -28,12 +51,9 @@ struct SharedPostLink {
 struct PostShare: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @Environment(\.shellMetrics) private var metrics
     let post: Post
-
-    @State private var selected: Set<String> = []
+    var qrSize: CGFloat = 132
     @State private var copyStatus = ""
-    @State private var confirmation = ""
     @State private var qr: CGImage?
     /// The link shown (with its key for met and close-friends posts; in memory only).
     @State private var link = ""
@@ -49,39 +69,26 @@ struct PostShare: View {
     private var shown: String { encrypted ? link : SharedPostLink.url(for: postID).absoluteString }
 
     var body: some View {
-        let chats = ChatMessages.recipients(model.state.conversations)
+        let reference = SharedPostLink.url(for: postID)
+        let chats = model.recentShareChats(audience: ItemAudience(rawValue: post.audience) ?? .met,
+                                           authorId: post.authorId, own: own)
         VStack(alignment: .leading, spacing: 8) {
             Text("Share post").font(.lexend(14, .bold)).accessibilityAddTraits(.isHeader)
             if canLink, !shown.isEmpty { linkRow(shown) }
             if canLink, encrypted, link.isEmpty { createCard }
             if warning, !link.isEmpty { warningCard }
             if own, encrypted, post.sharedByLink == true || !link.isEmpty { activeRow }
-            if !canLink {
-                Text(ShareLinkCopy.onlyAuthor)
-                    .font(.lexend(14.4)).foregroundStyle(theme.muted).lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("post-share-only-author")
-            }
+            if !encrypted && !model.guest.active { SharePublishActions(link: reference) }
             if !chats.isEmpty {
-                Text("Recent contacts and groups").font(.lexend(14, .bold))
-                ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: 4) {
-                        ForEach(chats) { chat in recipient(chat) }
-                    }
-                    .padding(2)
-                    .padding(.bottom, 3)
-                }
-                .scrollIndicators(.hidden)
-                HStack {
-                    Text(confirmation).font(.lexend(13)).accessibilityIdentifier("post-share-confirmation")
-                    Spacer()
-                    Button { send(to: chats) } label: { actionLabel("Send") }
-                        .buttonStyle(.pressable)
-                        .disabled(selected.isEmpty)
-                        .opacity(selected.isEmpty ? 0.5 : 1)
-                        .accessibilityIdentifier("post-share-send")
-                }
-                .padding(.leading, metrics.wide ? 0 : 30)
+                RecentShareChats(chats: chats, link: reference)
+            } else if !own && post.audience == "met" {
+                Text("Only people you and the author have both met can receive this post in chat. No eligible recent chats are available.")
+                    .font(.lexend(14.4)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("post-share-no-mutuals")
+            } else if !canLink {
+                Text(ShareLinkCopy.onlyAuthor)
+                    .font(.lexend(14.4)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("post-share-only-author")
             }
         }
         .foregroundStyle(theme.ink)
@@ -106,13 +113,10 @@ struct PostShare: View {
     }
 
     private func linkRow(_ url: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 ScrollView(.horizontal) {
-                    Text(url)
-                        .textSelection(.enabled)
-                        .font(.lexend(16))
-                        .fixedSize()
+                    Text(url).textSelection(.enabled).font(.lexend(16)).fixedSize()
                 }
                 .scrollIndicators(.hidden)
                 .padding(.horizontal, 8)
@@ -122,35 +126,29 @@ struct PostShare: View {
                 .accessibilityLabel("Post link")
                 .accessibilityValue(url)
                 .accessibilityIdentifier("post-share-link")
-                Button {
-                    copyStatus = Pasteboard.copy(url) ? "Copied" : "Couldn’t copy"
-                } label: {
-                    actionLabel(copyStatus.isEmpty ? "Copy" : copyStatus)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("post-share-copy")
-                if let shareURL = URL(string: url) {
-                    ShareLink(item: shareURL) {
-                        actionLabel("Share via…")
-                    }
+                HStack(spacing: 6) {
+                    Button {
+                        copyStatus = Pasteboard.copy(url) ? "Copied" : "Couldn’t copy"
+                    } label: { actionLabel(copyStatus.isEmpty ? "Copy" : copyStatus) }
                     .buttonStyle(.pressable)
-                    .accessibilityIdentifier("post-share-system")
+                    .accessibilityIdentifier("post-share-copy")
+                    if let shareURL = URL(string: url) {
+                        ShareLink(item: shareURL) { actionLabel("Share via…") }
+                            .buttonStyle(.pressable)
+                            .accessibilityIdentifier("post-share-system")
+                    }
                 }
             }
-            Group {
+            ZStack {
+                RoundedRectangle(cornerRadius: 4).fill(.white)
                 if let qr {
                     Image(qr, scale: 1, label: Text("QR code for this post"))
-                        .interpolation(.none)
-                        .resizable()
-                        .frame(width: 156, height: 156)
-                        .padding(20)
+                        .interpolation(.none).resizable().scaledToFit()
+                        .padding(qrSize * 0.1)
                         .accessibilityIdentifier("post-share-qr")
-                } else {
-                    Color.clear.frame(width: 196, height: 196)
                 }
             }
-            .background(.white, in: RoundedRectangle(cornerRadius: 4))
-            .frame(maxWidth: .infinity)
+            .frame(width: qrSize, height: qrSize)
         }
     }
 
@@ -261,8 +259,39 @@ struct PostShare: View {
             .background(theme.accentSoft, in: Capsule())
     }
 
+}
+
+struct RecentShareChats: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let chats: [Conversation]
+    let link: URL
+    @State private var selected: Set<String> = []
+    @State private var confirmation = ""
+    @State private var sending = false
+
+    var body: some View {
+        Text("Recent contacts and groups").font(.lexend(14, .bold))
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 4) {
+                ForEach(chats) { chat in recipient(chat) }
+            }
+            .padding(2)
+            .padding(.bottom, 3)
+        }
+        .scrollIndicators(.hidden)
+        HStack {
+            Text(confirmation).font(.lexend(13)).accessibilityIdentifier("post-share-confirmation")
+            Spacer()
+            ItemButton(title: sending ? "Sending…" : "Send", identifier: "post-share-send") {
+                Task { await send() }
+            }
+            .disabled(sending || selected.isEmpty)
+        }
+    }
+
     private func recipient(_ chat: Conversation) -> some View {
-        let group = chat.personIds.count > 1
+        let group = chat.group != nil || chat.personIds.count > 1
         let checked = selected.contains(chat.id)
         let person = model.chatPartner(chat)
         return Button {
@@ -302,13 +331,73 @@ struct PostShare: View {
         .accessibilityIdentifier("post-share-recipient-\(chat.id)")
     }
 
-    private func send(to chats: [Conversation]) {
+    private func send() async {
         let recipients = chats.filter { selected.contains($0.id) }
-        guard !recipients.isEmpty else { return }
-        // In-app chats get the post's address (no key): only people who can see the post open it.
-        model.sendSharedPost(SharedPostLink.url(for: postID), to: recipients.map(\.id))
-        let names = ListFormatter.localizedString(byJoining: recipients.map(\.title))
-        confirmation = "Sent to \(names)."
-        selected.removeAll()
+        guard !sending, !recipients.isEmpty else { return }
+        sending = true
+        let failed = await model.sendSharedReference(link, to: recipients.map(\.id))
+        selected = Set(failed)
+        let names = ListFormatter.localizedString(byJoining: recipients.filter { failed.isEmpty || failed.contains($0.id) }.map(\.title))
+        confirmation = failed.isEmpty ? "Sent to \(names)." : "Couldn’t send to \(names). Try again."
+        sending = false
+    }
+}
+
+struct SharePublishActions: View {
+    let link: URL
+    @State private var action: String?
+    @State private var composing = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ItemButton(title: "Repost", identifier: "share-repost") {
+                action = "Repost"
+                composing = true
+            }
+            ItemButton(title: "Quote", identifier: "share-quote") {
+                action = "Quote"
+                composing = true
+            }
+        }
+        .coverPresentation(isPresented: $composing) {
+            ItemComposerCard(label: action ?? "Repost", identifier: "share-compose", close: { composing = false }) {
+                ItemHeading(text: action ?? "Repost")
+                PostComposer(focusRequest: action == "Quote" ? 1 : 0,
+                             shareReference: (action == "Quote" ? "\n\n" : "") + link.absoluteString,
+                             onPublished: { _ in composing = false })
+            }
+        }
+    }
+}
+
+struct GatheringShareButton: View {
+    @Environment(AppModel.self) private var model
+    let kind: String
+    let id: String
+    var audience: ItemAudience = .everyone
+    var authorId: String?
+    var own = false
+    @State private var open = false
+
+    var body: some View {
+        ItemButton(title: "Share", identifier: "share-\(kind)") { open = true }
+            .coverPresentation(isPresented: $open) {
+                let link = SharedPostLink.gathering(kind: kind, id: id)
+                let chats = model.recentShareChats(audience: audience, authorId: authorId, own: own)
+                ItemComposerCard(label: "Share \(kind)", identifier: "share-\(kind)-panel", close: { open = false }) {
+                    ItemHeading(text: "Share \(kind)")
+                    if audience == .everyone {
+                        Text(link.absoluteString).font(.lexend(14)).textSelection(.enabled)
+                        if !model.guest.active { SharePublishActions(link: link) }
+                    }
+                    if !chats.isEmpty {
+                        RecentShareChats(chats: chats, link: link)
+                    } else if audience == .met && !own {
+                        Text("Only people you and the author have both met can receive this in chat.").font(.lexend(14))
+                    } else if audience != .everyone {
+                        Text("No recent chats are eligible for this audience.").font(.lexend(14))
+                    }
+                }
+            }
     }
 }

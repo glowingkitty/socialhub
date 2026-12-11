@@ -8,6 +8,27 @@
 import SwiftUI
 import SocialHubKit
 
+struct PublicCrosspostLinks: View {
+    @Environment(\.theme) private var theme
+    let links: [PublicCrosspostLink]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Also posted on").font(.lexend(14, .semibold))
+            ForEach(links.indices, id: \.self) { index in
+                let link = links[index]
+                if let url = URL(string: link.url), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+                    Link(Crosspost.serviceName(link.service), destination: url)
+                        .font(.lexend(14)).foregroundStyle(theme.accent)
+                }
+            }
+        }
+        .padding(.horizontal, 19)
+        .padding(.top, 8)
+        .accessibilityIdentifier("public-crosspost-links")
+    }
+}
+
 /// The small original badge per service (web `.service-badge`, 28 pt).
 struct ServiceBadge: View {
     @Environment(\.theme) private var theme
