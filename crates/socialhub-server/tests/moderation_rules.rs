@@ -8,7 +8,7 @@
 //! moderation provider is the deterministic mock.
 mod common;
 use common::*;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use socialhub_server::moderation::mock_calls;
 
 fn system() -> System {
@@ -88,12 +88,10 @@ fn a_reported_private_post_gets_an_answer_a_strike_and_a_statement_of_reasons() 
     assert_eq!(st["automated"], true);
     assert_eq!(st["category"], "threat");
     assert_eq!(st["appeal"]["route"], format!("/posts/{threat}/appeal"));
-    assert!(
-        st["guideline"]
-            .as_str()
-            .unwrap()
-            .starts_with("/legal/guidelines#")
-    );
+    assert!(st["guideline"]
+        .as_str()
+        .unwrap()
+        .starts_with("/legal/guidelines#"));
     let own = alice.get(&format!("/posts/{threat}")).unwrap();
     assert_eq!(own["status"], "restricted");
     assert_eq!(own["moderation"]["statement"]["decision"], "removed");
@@ -455,11 +453,9 @@ fn human_review_requests_and_appeals_go_to_the_admin_queue() {
         .unwrap();
     assert!(reviewed["review_requested_at"].is_string());
     assert_eq!(reviewed["category"], "hate");
-    assert!(
-        queue
-            .iter()
-            .any(|q| q["kind"] == "appeal" && q["id"] == appeal["id"])
-    );
+    assert!(queue
+        .iter()
+        .any(|q| q["kind"] == "appeal" && q["id"] == appeal["id"]));
     s.runtime
         .block_on(socialhub_server::reports::decide(
             &s.state,
@@ -698,8 +694,12 @@ fn post_edit_history_opens_signed_revisions_for_their_original_audience() {
     let (mut alice, mut bob, _, _) = circle(&s);
     let mut stranger = s.user("stranger", true);
     let post = id(&alice.post("Meet for tea.", "met", None).unwrap());
-    alice.edit_post(&post, &json!({"text":"Meet for tea!"})).unwrap();
-    alice.edit_post(&post, &json!({"text":"Meet for coffee."})).unwrap();
+    alice
+        .edit_post(&post, &json!({"text":"Meet for tea!"}))
+        .unwrap();
+    alice
+        .edit_post(&post, &json!({"text":"Meet for coffee."}))
+        .unwrap();
 
     let versions = bob.post_edit_history(&post).unwrap();
     assert_eq!(versions["versions"][0]["text"], "Meet for tea!");
@@ -708,15 +708,31 @@ fn post_edit_history_opens_signed_revisions_for_their_original_audience() {
     fail(stranger.post_edit_history(&post), "404");
 
     alice.change_post_audience(&post, "public").unwrap();
-    assert_eq!(stranger.post_edit_history(&post).unwrap()["versions"], json!([]));
-    alice.edit_post(&post, &json!({"text":"Meet for coffee!"})).unwrap();
+    assert_eq!(
+        stranger.post_edit_history(&post).unwrap()["versions"],
+        json!([])
+    );
+    alice
+        .edit_post(&post, &json!({"text":"Meet for coffee!"}))
+        .unwrap();
     let history = stranger.post_edit_history(&post).unwrap();
     assert_eq!(s.client().post_edit_history(&post).unwrap(), history);
     assert_eq!(history["versions"].as_array().unwrap().len(), 1);
     assert_eq!(history["versions"][0]["text"], "Meet for coffee.");
-    assert_eq!(bob.post_edit_history(&post).unwrap()["versions"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        bob.post_edit_history(&post).unwrap()["versions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
 
     alice.delete_post(&post).unwrap();
     fail(bob.post_edit_history(&post), "404");
-    assert_eq!(s.count(&format!("SELECT count(*) FROM post_edit_history WHERE post_id='{post}'")), 0);
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM post_edit_history WHERE post_id='{post}'"
+        )),
+        0
+    );
 }

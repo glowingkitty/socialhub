@@ -92,7 +92,12 @@ pub struct Session<T: Transport + Clone> {
 /// the manifests in `store`.
 fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
     for group in ["posts", "pinned_posts"] {
-        for post in page.get_mut(group).and_then(Value::as_array_mut).into_iter().flatten() {
+        for post in page
+            .get_mut(group)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
             let Some(media) = post["media"].as_array().cloned() else {
                 continue;
             };

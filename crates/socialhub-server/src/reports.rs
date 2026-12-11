@@ -45,14 +45,14 @@ use crate::{
     state::AppState,
 };
 use axum::{
-    Json, Router,
     extract::{Path, State},
     http::HeaderMap,
     routing::{get, post, put},
+    Json, Router,
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use sqlx::PgConnection;
 
 pub const REASONS: [&str; 15] = [
@@ -469,7 +469,9 @@ async fn create(
             if hide {
                 hide_post(&mut c, &a.id, &d.target_id).await?;
             }
-            return Ok(Json(receipt(&mut c, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?));
+            return Ok(Json(
+                receipt(&mut c, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?,
+            ));
         }
         p
     };
@@ -580,7 +582,8 @@ async fn create(
                 hide_post(&mut tx, &a.id, &d.target_id).await?;
             }
             if let Some(existing) = existing {
-                let result = receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
+                let result =
+                    receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
                 tx.commit().await?;
                 return Ok(Json(result));
             }
@@ -643,7 +646,8 @@ async fn create(
             hide_post(&mut tx, &a.id, &d.target_id).await?;
         }
         if let Some(existing) = existing {
-            let result = receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
+            let result =
+                receipt(&mut tx, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?;
             tx.commit().await?;
             return Ok(Json(result));
         }
