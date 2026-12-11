@@ -6,12 +6,14 @@ export default async function (page, { device, caption, checkpoint }) {
   caption("The catalog opens with typography and the active palette.");
   await checkpoint("foundations-light");
   await page.getByLabel("Appearance").selectOption("dark");
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".design-header .button")).backgroundColor === "rgb(246, 177, 142)");
   caption("Dark appearance updates the catalog and its specimens.");
   await checkpoint("foundations-dark");
   await page.getByRole("button", { name: "Edit locally" }).click();
   await page.getByLabel("Token", { exact: true }).selectOption("accent");
   await page.getByLabel("New CSS value").fill("#8ec9fd");
   await page.getByRole("button", { name: "Apply preview" }).click();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".design-editor .button.primary")).backgroundColor === "rgb(142, 201, 253)");
   assert.match(await page.getByLabel("Change list").inputValue(), /Terracotta, dark.*--accent.*#8ec9fd/);
   caption("An accent override updates the preview and the copyable change list.");
   if (device === "phone") await page.getByLabel("Change list").scrollIntoViewIfNeeded();

@@ -153,7 +153,7 @@ export default function Catalog({ title, defaultPalette, initialTheme = "light",
               </select>
             </label>
             <label>Token
-              <select value={token.id} onChange={(e) => selectToken(e.target.value)}>
+              <select aria-label="Token" value={token.id} onChange={(e) => selectToken(e.target.value)}>
                 {tokens.map(({ id }) => <option key={id} value={id}>--{id}</option>)}
               </select>
             </label>
