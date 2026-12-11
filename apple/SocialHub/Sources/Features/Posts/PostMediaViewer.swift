@@ -775,6 +775,7 @@ struct PostMediaViewer: View {
     private func footer(_ item: Post, height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if playback.active {
+                if draft == nil, !captionOpen { audioSubtitles }
                 playbackControls
             }
             if playback.failed {
@@ -797,6 +798,48 @@ struct PostMediaViewer: View {
             LinearGradient(colors: [captionOpen ? .black.opacity(0.93) : .black.opacity(0.62), .black.opacity(0.94)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private var audioSubtitles: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if playback.subtitlesShown {
+                TimelineView(.animation(paused: !playback.playing)) { _ in
+                    let current = playback.currentTime
+                    if let index = playback.subtitleWords.firstIndex(where: { $0.end > current }) {
+                        let start = (index / 6) * 6
+                        let line = playback.subtitleWords.dropFirst(start).prefix(6)
+                        let caption = line.enumerated().reduce(into: AttributedString()) { caption, entry in
+                            if entry.offset > 0 { caption += AttributedString(" ") }
+                            var word = AttributedString(entry.element.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                            if playback.playing, start + entry.offset == index, entry.element.start <= current {
+                                word.backgroundColor = Color.white.opacity(0.3)
+                            }
+                            caption += word
+                        }
+                        Text(caption)
+                            .font(.lexend(13))
+                            .accessibilityIdentifier("post-spoken-subtitles")
+                    }
+                }
+            }
+            HStack(spacing: 6) {
+                if let status = playback.subtitleStatus {
+                    Text(status).font(.lexend(13))
+                }
+                Spacer(minLength: 0)
+                Button {
+                    playback.toggleSubtitles()
+                } label: {
+                    Text(playback.preparingSubtitles ? "Transcribing audio…" : playback.subtitlesShown ? "Hide subtitles" : "Show subtitles")
+                        .font(.lexend(13, .semibold)).foregroundStyle(theme.ink)
+                        .padding(.horizontal, 13).frame(minHeight: 42)
+                        .background(theme.surface, in: Capsule())
+                }
+                .buttonStyle(.pressable)
+                .disabled(playback.preparingSubtitles)
+                .accessibilityIdentifier("post-subtitle-toggle")
+            }
         }
     }
 

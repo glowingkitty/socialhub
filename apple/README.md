@@ -217,6 +217,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   and the iPad; bringing history by code; the chat list banner with `-SHHistorySetupDue`; the
   media cap chips). Compiled on Linux (`swift build --build-tests`); the Linux runner still crashes
   in test discovery, so not run.
+
+- Spoken words during playback. `ChatFilesLogicTests.testSpokenWordRangesPreserveSpacingAndRejectDifferentText`
+  covers alignment against the displayed text. `TranscriptionUITests.testTimedTranscriptFollowsVoicePlayback`
+  and `PostMediaViewerUITests.testVideoOffersOnDeviceSubtitles` capture the chat and post playback controls.
+
 - **Combined People and map layers (11 December).** `PeopleTests` checks private ordering, one card per
   met contact, current-city eligibility, and layer migration. The iPhone/iPad and Mac collection UI
   tests name the combined grid, full map, and current-city-off states to match the web references.
@@ -3487,6 +3492,13 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Spoken words during playback. Chat transcripts follow the player when the local engine supplies
+  timing for the displayed words. The fullscreen post player generates subtitles on request.
+  The web uses Whistle, and Apple uses the installed Voz or WhisperKit engine. Availability and
+  recognized words can differ, especially on browsers without a cached model for old chat transcripts.
+  Compare matched real audio on Apple simulators after the batched build. This remains a parity
+  defect until the same test clip produces matching subtitle behavior.
 
 - Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
   and system file and permission pickers are allowed platform differences. Verify the native
