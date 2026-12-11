@@ -35,7 +35,8 @@ extension AppModel {
     }
 
     func markChatRead(_ id: String) {
-        guard conversation(id)?.unread ?? 0 > 0 else { return }
+        guard let chat = conversation(id), chat.unread > 0 else { return }
+        readAloudUnread[id] = ReadAloud.unreadIDs(chat)
         state.markRead(id)
     }
 

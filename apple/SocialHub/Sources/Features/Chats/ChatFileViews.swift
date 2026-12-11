@@ -331,6 +331,7 @@ struct VoiceMessageView: View {
     }
 
     private func start() {
+        ReadAloudPlayer.shared.stop()
         playback.playing(slot)
         finish.done = { [slot, model, chat] in
             playing = false

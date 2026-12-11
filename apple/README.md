@@ -205,6 +205,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Native read aloud. `ReadAloudTests` covers the unread boundary, expired text and long messages.
+  `ReadAloudUITests.testSpeakMessagePromptsForTheOptionalModel` covers the consent screen.
+  The native-only speaker and model storage controls have no web counterpart by owner decision.
+
+
 - Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md). Kit `HistoryLogicTests.swift`:
   `HistoryCopyTests` (web wording, platform names, errors, key confirmation, lines, the core's
   JSON, the `socialhub-history-setup` prompt and `newDeviceOps`), `DemoHistoryTests` (backup key
