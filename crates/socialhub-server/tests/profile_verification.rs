@@ -199,7 +199,7 @@ fn the_badge_ends_when_the_private_image_changes_is_removed_or_expires() {
 fn sizes(shade: u8) -> [Vec<u8>; 3] {
     [
         picture(160, 160, shade),
-        picture(640, 640, shade),
+        picture(1024, 1024, shade),
         picture(2048, 2048, shade),
     ]
 }

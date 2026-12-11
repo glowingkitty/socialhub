@@ -193,9 +193,11 @@ struct CardAvatar: View {
     let person: Person
     var body: some View {
         if ProfileImageStore.isPath(person.avatar) {
-            // A real account's picture fills most of the card: its medium size
+            // A real account's picture fills most of the card: its medium size (≈1024 px, for
+            // the iPad's and Mac's ≈420 pt tiles at 2×), decoded at the drawn size ×2.04
             // (docs/specs/profile-images.md "Sizes"; web ProfileCard useAvatarSrc).
-            SizedProfileImageFill(live: model?.guest.live, person: person.id, shown: person.avatar, size: .medium)
+            SizedProfileImageFill(live: model?.guest.live, person: person.id, shown: person.avatar, size: .medium,
+                                  sharpness: 1 / 0.49)
         } else {
             PersonPhotoFill(person: person, sharpness: 1 / 0.49)
         }

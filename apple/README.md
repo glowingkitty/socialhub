@@ -4126,3 +4126,33 @@ re-check interval and foreground threshold (web: window focus). Allowed differen
 web's fill is an SVG pulse with a spinner arc, Apple's the theme's strong surface breathing with a
 system `ProgressView` (platform convention), "app becomes active" instead of window focus.
 Remaining difference: the Watch shows no own background (it has no profile header).
+
+
+
+## Sharp People grid pictures, upload limits and pinch to open (7 Dec 2026)
+
+Owner report: other people's pictures were blocky in the People grid (iPad, three per row). Two
+causes: the portrait-style card drew the picture scaled ×2.04 from a frame half its size, and
+`ProfileImageFill` decoded it at that frame's size (fixed: `sharpness`, `CardAvatar` passes
+1 / 0.49); and the medium size (≈640 px) was below the ≈840 device px of an iPad or Mac tile.
+Medium is now ≈1024 px (`ProfileImageSize.medium.edge`, web `PROFILE_PICTURE_EDGES`), the
+background card ≈1024 px high (`ProfileBackgrounds.cardEdge`, web `BACKGROUND_CARD_EDGE`).
+Existing pictures get the 1024 medium silently: public ones by the server worker, the private one
+by the owner's device in the shared core (Apple gets it through UniFFI with no UI code). Existing
+backgrounds keep their ≈640 card until replaced (see below). The image check refuses variants
+over 4096 px and the server decodes with limits (docs/specs/profile-images.md "Upload limits").
+
+Pinch: a pinch-out on the profile circle or the header background opens it like a tap
+(`ProfileHeaderView` `.onPinchOpen`: iPhone/iPad pinch, Mac trackpad magnify), and the full-screen
+picture starts at the pinch's zoom (`FullscreenProfilePicture`, `ViewerZoom.takeOpening`; web
+`data-pinch-open`, `ProfileZoomImage`). Kit tests: `ProfileImagesTests` (edges, an iPad tile stays
+medium), `ProfileCropTests`, `ProfileBackgroundsTests`. Written but unrun: no new XCUITest; the
+pinch is covered on the web by `tests/flows/pinch-navigation.spec.ts`.
+
+Parity pass against the web: same sizes, same size per place, same pinch and tap targets, same
+viewer. Remaining differences:
+- Allowed (platform conventions): the Mac opens on a trackpad magnify gesture, the web on Ctrl +
+  wheel / trackpad pinch and Safari gesture events.
+- Defect / follow-up (both platforms alike): existing backgrounds' card variant is not
+  regenerated (the public one could be on the server, the private one only on the owner's device);
+  they keep ≈640 px until replaced.

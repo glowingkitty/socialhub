@@ -56,10 +56,14 @@ struct ProfileImageFill: View {
     @Environment(\.displayScale) private var displayScale
     let path: String
     var contentMode: ContentMode = .fill
+    /// How much larger than its frame the picture is drawn (a `scaleEffect` around it), so it is
+    /// decoded at its drawn size: the People card's portrait rests at ×2.04 (1 / 0.49). Without it
+    /// the card decoded at half its drawn size and looked blocky (owner report, 7 Dec 2026).
+    var sharpness: CGFloat = 1
 
     var body: some View {
         GeometryReader { proxy in
-            let pixels = Int((max(proxy.size.width, proxy.size.height) * displayScale).rounded(.up))
+            let pixels = Int((max(proxy.size.width, proxy.size.height) * displayScale * max(1, sharpness)).rounded(.up))
             if ProfileImageStore.isLoading(path) {
                 PrivateMediaLoadingFill()
             } else if let image = ProfileImageCache.image(path, pixels: max(1, pixels), cropped: true) {
@@ -85,12 +89,14 @@ struct SizedProfileImageFill: View {
     let shown: String
     let size: ProfileImageSize
     var contentMode: ContentMode = .fill
+    /// See `ProfileImageFill.sharpness`.
+    var sharpness: CGFloat = 1
     @State private var loaded: [String: String] = [:]
 
     private var key: String { "\(person)|\(shown)|\(size.rawValue)" }
 
     var body: some View {
-        ProfileImageFill(path: loaded[key] ?? shown, contentMode: contentMode)
+        ProfileImageFill(path: loaded[key] ?? shown, contentMode: contentMode, sharpness: sharpness)
             .task(id: key) {
                 guard let live, size != .small, ProfileImageStore.isPath(shown),
                       let path = await live.profileImagePath(person: person, shown: shown, size: size) else { return }

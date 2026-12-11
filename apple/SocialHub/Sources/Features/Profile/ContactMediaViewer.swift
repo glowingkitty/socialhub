@@ -159,7 +159,9 @@ struct FullscreenProfilePicture<Picture: View>: View {
     var hasPicture = true
     @ViewBuilder var picture: (Bool) -> Picture
 
-    @State private var scale: CGFloat = 1
+    /// Opened by a pinch on the profile circle or background: its zoom carries on (ViewerZoom,
+    /// like posts and chats; web ProfileZoomImage `takePinchOpen`).
+    @State private var scale: CGFloat = CGFloat(ViewerZoom.takeOpening() ?? 1)
     @State private var position: CGSize = .zero
     @GestureState private var pinch: CGFloat = 1
     @GestureState private var movement: CGSize = .zero

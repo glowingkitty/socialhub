@@ -252,7 +252,8 @@ public enum ProfileImagePickerState: Equatable, Sendable {
 
 /// The three sizes of a profile picture (docs/specs/profile-images.md "Sizes"; web
 /// lib/profile-picture-sizes.ts): small ≈160 px (post authors, People and chat list rows, chat
-/// headers), medium ≈640 px (the profile circle, People cards, picker circles), large ≈2048 px
+/// headers), medium ≈1024 px (People cards up to ≈420 pt at 2× on iPad and Mac, the profile circle,
+/// picker circles; ≈640 px before 7 Dec 2026, backfilled by the core and server), large ≈2048 px
 /// (full screen). Small and medium by the short edge, large by the long edge; never upscaled.
 /// Pictures saved before 5 Dec 2026 have two sizes; the core maps small → their ≈480 px thumb
 /// and medium/large → their ≈1280 px large one.
@@ -262,7 +263,7 @@ public enum ProfileImageSize: String, CaseIterable, Sendable {
     public var edge: Int {
         switch self {
         case .small: 160
-        case .medium: 640
+        case .medium: 1024
         case .large: 2048
         }
     }
@@ -276,7 +277,7 @@ public enum ProfileImageSize: String, CaseIterable, Sendable {
     }
 
     /// The size an avatar drawn `points` wide needs on a screen of `scale` (retina aware):
-    /// up to 160 device pixels small, up to 640 medium, else large (web `avatarSizeFor`).
+    /// up to 160 device pixels small, up to 1024 medium, else large (web `avatarSizeFor`).
     public static func forAvatar(points: Double, scale: Double) -> ProfileImageSize {
         let pixels = points * scale
         return pixels <= Double(ProfileImageSize.small.edge) ? .small

@@ -156,3 +156,34 @@ test("pinching inward fits twice as many People cards in each row", async ({ pag
   await expect(page.locator(".people-overview")).toHaveAttribute("data-people-density", "regular");
   await expect(page.getByRole("region", { name: "Profile details" })).toHaveCount(0);
 });
+
+test("pinching the profile circle or the background opens them full screen like a tap", async ({ page }) => {
+  // Marco, 7 Dec 2026: a pinch on the profile picture circle opens it exactly like a tap, and
+  // the background opens the same way by tap and by pinch, zoomed (docs/specs/profile-images.md).
+  const pinch = await pincher(page);
+  await page.goto("/#people");
+  await page.locator(".people-grid .profile-card").first().click();
+  const details = page.getByRole("region", { name: "Profile details" });
+  for (const [control, label] of [
+    [".portrait-edit", "Profile picture"],
+    [".header-bg-edit", "Profile background"],
+  ]) {
+    const opener = details.locator(control);
+    await expect(opener).toHaveAttribute("data-pinch-open");
+    await pinch(opener, true);
+    const viewer = page.getByRole("dialog", { name: label });
+    await expect(viewer).toBeVisible();
+    await viewer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(viewer).toHaveCount(0);
+    // The same viewer by tap.
+    await opener.click();
+    await expect(viewer).toBeVisible();
+    await viewer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(viewer).toHaveCount(0);
+  }
+  // A trackpad pinch (Ctrl + wheel in Chromium) opens it too.
+  await details.locator(".portrait-edit").evaluate((el) => {
+    for (let i = 0; i < 3; i++) el.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -40, ctrlKey: true }));
+  });
+  await expect(page.getByRole("dialog", { name: "Profile picture" })).toBeVisible();
+});

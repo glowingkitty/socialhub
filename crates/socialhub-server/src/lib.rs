@@ -22,6 +22,7 @@ pub mod error;
 pub mod gatherings;
 pub mod group_links;
 pub mod http;
+pub mod image_limits;
 pub mod interests;
 pub mod invite_links;
 pub mod key_release;
