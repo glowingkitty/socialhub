@@ -12,6 +12,12 @@ import XCTest
 final class ModerationTests: XCTestCase {
     private let utc = TimeZone(identifier: "UTC")!
 
+    func testEditRejectionExplainsTheRule() {
+        XCTAssertEqual(EditCopy.failure(CoreError("post_edit_window_expired")), "Posts can only be edited for 12 hours.")
+        XCTAssertEqual(EditCopy.failure(CoreError("post_edit_engagement_locked")), "Editing closes after 5 likes or 3 comments.")
+        XCTAssertEqual(EditCopy.failure(CoreError("post_edit_changes_meaning")), "Public edits must keep the original meaning.")
+    }
+
     // MARK: Demo check
 
     func testDemoCheckFindsTheFixedPhrasesPerCategory() {

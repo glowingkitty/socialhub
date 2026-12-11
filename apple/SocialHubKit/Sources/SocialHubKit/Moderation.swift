@@ -374,7 +374,10 @@ public enum EditCopy {
 
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
-        if raw.contains("moderation_unavailable") || raw.contains("503") { return "Your edit couldn’t be checked right now. Nothing changed. Try again later." }
+        if raw.contains("post_edit_window_expired") { return "Posts can only be edited for 12 hours." }
+        if raw.contains("post_edit_engagement_locked") { return "Editing closes after 5 likes or 3 comments." }
+        if raw.contains("post_edit_changes_meaning") { return "Public edits must keep the original meaning." }
+        if raw.contains("moderation_unavailable") || raw.contains("post_edit_meaning_unavailable") || raw.contains("503") { return "Your edit couldn’t be checked right now. Nothing changed. Try again later." }
         if raw.contains("rate_limited") || raw.contains("429") { return "You’re editing a lot right now. Try again in a few minutes." }
         if raw.contains("account_suspended") { return "Your account is suspended, so you can’t edit posts right now." }
         return "Couldn’t save your edit. Try again."

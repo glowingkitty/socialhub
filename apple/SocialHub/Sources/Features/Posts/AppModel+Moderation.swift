@@ -206,6 +206,7 @@ extension AppModel {
             if result.applied { notify(EditCopy.updated) }
             return result
         }
+        if let rejection = moderationPreviewEditRejection(id) { throw rejection }
         guard let post = postById(id) else { throw CoreError("not_found") }
         let next = text ?? post.text
         if post.audience == "public" {

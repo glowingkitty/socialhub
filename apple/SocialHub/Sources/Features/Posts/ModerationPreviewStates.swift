@@ -22,6 +22,18 @@ import Foundation
 import SocialHubKit
 
 extension AppModel {
+    func moderationPreviewEditRejection(_ id: String) -> CoreError? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("-SHUITest"), let flag = arguments.firstIndex(of: "-SHModerationPreview"),
+              arguments.indices.contains(flag + 1), arguments[flag + 1] == id else { return nil }
+        switch id {
+        case "expired": return CoreError("post_edit_window_expired")
+        case "engagementLocked": return CoreError("post_edit_engagement_locked")
+        case "meaningChanged": return CoreError("post_edit_changes_meaning")
+        default: return nil
+        }
+    }
+
     func applyModerationPreview(_ variant: String) {
         let now = Date()
         let me = state.me.id
@@ -51,6 +63,13 @@ extension AppModel {
             return copy
         }
         switch variant {
+        case "expired", "engagementLocked", "meaningChanged":
+            let isPublic = variant == "meaningChanged"
+            var editing = post(variant, author: me, audience: isPublic ? "public" : "met", text: "Meet for tea on Saturday.")
+            editing.location = isPublic
+                ? PostLocation(precision: "city", label: "Porto", latitude: 41.15, longitude: -8.61)
+                : PostLocation(precision: "city", label: "Berlin", latitude: 52.52, longitude: 13.41)
+            state.posts.insert(editing, at: 0)
         case "flows":
             let spam = post("seed-spam", author: "lena", audience: "public", text: "Limited offer: buy now and get free followers today.")
             let own = post("seed-own", author: me, audience: "public", text: "Sardines with lemon tonight.", comments: [

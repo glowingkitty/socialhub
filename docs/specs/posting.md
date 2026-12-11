@@ -412,25 +412,30 @@ cards first, newest pin first, and show each post once. The general feed stays c
 
 ## Editing
 
-Authors can edit any of their posts and comments (owner decision, 30 Nov 2026): the text and the
-location (comments: text only). Media stay as they are; an edit may remove media but not add new
-ones. An edit is a new version of the same post: the core signs it like a new post body, with a
-`revision` counter (1, 2, …) in the signed header, and the post shows an "edited" mark
-(`edited_at`). Likes and comments stay.
+Authors can change the text or location of their posts. Comments are editable text.
+A published edit keeps the post id, likes and comments. The core signs a new body and
+increments the revision. The card shows the edit time.
 
-- **Public**: the edit goes through the full public check (text, media, AI labels) **before** it
-  is shown. Blocked, it never appears: the previous version stays, the author gets the reason, a
-  statement of reasons and a strike, as for a new public post. Held for a person, it is not applied
-  either (the previous version stays). When the check cannot run nothing changes
-  (`503 moderation_unavailable`). While the check runs (a second or two) the post is briefly not
-  shown to others.
-- **Met and close friends**: not scanned. The new body is sealed with the post's existing
-  content key, so share links keep working and show the new version. A report always judges the
-  current version.
+- Met-only and public root posts can be edited for 12 hours from publication. Editing closes
+  permanently once a post has five likes or three published comments, including nested replies.
+  The migration initializes the cutoff for existing posts from the engagement it can still count.
+- Public edits keep the original intent and meaning. Jev compares the current and proposed
+  text and location before publication. A material change is rejected. Public edit attachments
+  stay unchanged. An unanswered comparison leaves the current post in place. The normal
+  public safety check follows the meaning check, with the usual statement and appeal if blocked.
+- Met and close-friends edits reuse the existing content key. Reports always judge the current
+  revision. Existing private share links continue opening the latest version.
 
-`PUT /posts/{id}` takes the same signed request as `POST /posts` (same id, audience, parent and
-root; `revision` one higher) and answers `{id, status, applied, revision, moderation?}`. Client
-core `edit_post(id, {text?, location?, paid_partnership?})`; web-core op `post_edit`.
+The post menu shows **Edit history** on edited posts. Versions saved since archiving began are
+listed newest first, with their original text and place. A viewer must be able to read the
+current post and each version's original audience. The client verifies the original signature
+and decrypts an encrypted version with the existing audience key. Permanent deletion cascades
+to history, and the account export includes the signed records.
+
+`PUT /posts/{id}` takes the same signed body as `POST /posts` with the same id, audience,
+parent and root, and the next revision. It answers `{id, status, applied, revision, moderation?}`.
+The shared client core exposes `edit_post` and `post_edit_history`. Web and Apple use the matching
+`post_edit` and `post_edit_history` operations.
 
 ## Comments
 

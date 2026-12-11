@@ -317,6 +317,28 @@ final class ModerationUITests: SocialHubUITestCase {
         }
     }
 
+    func testEditDialogExplainsCutoffsAndChangesInMeaning() {
+        for (variant, message) in [
+            ("expired", "Posts can only be edited for 12 hours."),
+            ("engagementLocked", "Editing closes after 5 likes or 3 comments."),
+            ("meaningChanged", "Public edits must keep the original meaning."),
+        ] {
+            let app = seeded(variant)
+            openMenu(app, post: variant, item: "edit")
+            let field = element(app, "post-edit-text")
+            waitFor(field)
+            field.tap()
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Meet for tea on Saturday.".count))
+            field.typeText("Meet for tea on Sunday.")
+            app.buttons["post-edit-save"].tap()
+            let error = element(app, "post-edit-error")
+            waitFor(error)
+            XCTAssertEqual(error.label, message)
+            snapshot(app, "\(device)-light-post-edit-dialog-\(variant)")
+            app.terminate()
+        }
+    }
+
     // MARK: Comments
 
     func testCommentsDeleteLinksAndTheCheck() {
