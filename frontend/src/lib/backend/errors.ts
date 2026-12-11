@@ -52,6 +52,7 @@ const FRIENDLY: Record<string, PlainMessageKey> = {
   invalid_phone: "errors.invalidPhone",
   invalid_email: "errors.invalidEmail",
   message_rate_limited: "errors.messageRateLimited",
+  community_message_limit: "errors.messageRateLimited",
   connection_rate_limited: "errors.connectionRateLimited",
   daily_connection_limit: "errors.dailyConnectionLimit",
   qr_rate_limited: "errors.qrRateLimited",
