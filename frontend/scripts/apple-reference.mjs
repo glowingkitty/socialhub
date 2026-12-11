@@ -310,6 +310,10 @@ export const STATES = [
   // Events and projects (docs/specs/events-projects.md): composer, online nudge, external link,
   // invited audience, RSVP on the event page, project composer and a created project.
   { id: "events-add", hash: "events", fresh: true, click: ".add-fab", measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-times", ".item-where", ".item-audience", ".item-audience-option"] },
+  { id: "event-cover-drawing", hash: "events", fresh: true, devices: composerDevices, click: ".add-fab",
+    steps: [{ upload: ".item-media-field input[type=file]", generatedPost: true, waitFor: ".item-media-edit" },
+      { click: 'role=button[name="Edit photo"]', waitFor: ".drawing-surface" }],
+    measure: [".photo-editor", ".drawing-surface", ".drawing-tools"] },
   { id: "event-composer-online", hash: "events", fresh: true, click: ".add-fab", steps: [{ click: 'role=radio[name="Online"]' }, { scroll: ".item-nudge" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-nudge", ".item-nudge strong", ".item-nudge p", ".item-nudge .button"] },
   { id: "event-composer-external", hash: "events", fresh: true, click: ".add-fab", steps: [{ click: 'role=checkbox[name="This event is on an external platform"]' }, { scroll: ".item-audience" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-check", ".item-hint"] },
   { id: "event-composer-similar", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Crafting night", waitFor: ".item-similar" }], measure: ["dialog.item-composer", ".item-similar", ".item-similar > strong", ".item-similar > small", ".item-similar li > button", ".item-similar img", ".item-similar > .button"] },
