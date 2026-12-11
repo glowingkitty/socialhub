@@ -708,12 +708,7 @@ impl<T: Transport> Client<T> {
         let original = self.get(&format!("/posts/{id}"))?;
         let old_date = crate::text(&original["scheduled_at"])?;
         ensure!(original["status"] == "scheduled", "scheduled_post_changed");
-        let date = chrono::DateTime::parse_from_rfc3339(at)?.with_timezone(&chrono::Utc);
-        let now = chrono::Utc::now();
-        ensure!(
-            date > now && date <= now + chrono::Duration::days(30),
-            "invalid_schedule_date"
-        );
+        chrono::DateTime::parse_from_rfc3339(at).context("invalid_schedule_date")?;
         let targets = if original["header"]["visibility"] == "public" {
             self.reset_scheduled_crossposts(id)?
         } else {
