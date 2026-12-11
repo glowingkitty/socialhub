@@ -11,7 +11,7 @@ import { open as openFile, readFile, stat } from 'node:fs/promises';
 import { mockPlaces } from '../contact-helpers';
 import { documentFiles, svgFile } from '../fixtures/document-attachments.mjs';
 import { proofCaptions } from './proof';
-import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signUp, type Account } from './backend';
+import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signedIn, signUp, type Account } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
@@ -125,7 +125,9 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     // A group: Bob records, Alice plays.
     await page.goto('/#chats');
     await opened(page);
-    // The account is restored once its chats are listed (the chooser offers groups to accounts).
+    // The list shows its cached rows before the core has reopened the account (39745d41), and
+    // the app remounts once it has: wait for the account (the chooser offers groups to accounts).
+    await signedIn(page, alice);
     await expect(page.getByRole('button', { name: new RegExp(`^Open conversation with ${bob.username}`) }).first()).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click({ timeout: 30_000 });

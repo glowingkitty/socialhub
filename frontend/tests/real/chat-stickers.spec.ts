@@ -4,7 +4,7 @@
  * recipient both show it as a sticker, in a one-to-one chat and in a group.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { account, cliDevice, openAccount, signUp, type Account } from './backend';
+import { account, cliDevice, openAccount, signedIn, signUp, type Account } from './backend';
 
 async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   const sending = await openAccount(sender);
@@ -53,6 +53,9 @@ test('stickers reach the recipient as stickers, one-to-one and in a group', asyn
     await expect(log(bobPage).getByRole('img', { name: 'Sticker: Hi!' })).toBeVisible({ timeout: 30_000 });
 
     await page.goto('/#chats');
+    // Cached rows show before the core has reopened the account (39745d41), and the app remounts
+    // once it has: wait for the account before opening the chooser.
+    await signedIn(page, a);
     await expect(page.getByRole('button', { name: new RegExp(`^Open conversation with ${b.username}`) }).first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click();
