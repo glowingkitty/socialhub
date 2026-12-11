@@ -5,8 +5,9 @@ import { openCropSource, prepareContactImageCrop, type CropSource } from "#lib/d
 import { CENTER, type CropShape } from "#lib/profile-crop";
 import ProfileCropEditor from "./ProfileCropEditor";
 import "./ContactImageCrop.css";
+import { t } from "#lib/i18n";
 
-export default function ContactImageCrop({ file, shape, label = "Crop contact photo", onCancel, onSave }: {
+export default function ContactImageCrop({ file, shape, label = t("addContact.cropContactPhoto"), onCancel, onSave }: {
   file: File;
   shape: CropShape;
   label?: string;
@@ -39,20 +40,20 @@ export default function ContactImageCrop({ file, shape, label = "Crop contact ph
       const photo = await prepareContactImageCrop(source, shape, point, strokes);
       if (active.current) await onSave(photo);
     } catch {
-      if (active.current) setError("Couldn’t save the picture. Try again.");
+      if (active.current) setError(t("addContact.pictureSaveFailed"));
     } finally {
       if (active.current) setSaving(false);
     }
   }
 
-  return <Modal aria-label="Crop photo" className="contact-image-crop" onClose={() => { if (!saving) onCancel(); }}>
-    <h2>Crop photo</h2>
+  return <Modal aria-label={t("addContact.cropPhoto")} className="contact-image-crop" onClose={() => { if (!saving) onCancel(); }}>
+    <h2>{t("addContact.cropPhoto")}</h2>
     {source ? <ProfileCropEditor src={source.preview} shape={shape} point={point} onChange={setPoint}
-      annotation={{ strokes, onChange: setStrokes }} disabled={saving} label={label} alt="Selected photo" /> : error ? null : <p role="status">Preparing photo…</p>}
+      annotation={{ strokes, onChange: setStrokes }} disabled={saving} label={label} alt={t("addContact.selectedPhoto")} /> : error ? null : <p role="status">{t("addContact.preparingPhoto")}</p>}
     {error ? <p role="alert">{error}</p> : null}
     <div className="contact-image-crop-actions">
-      <button type="button" className="button outline" onClick={onCancel} disabled={saving}>Cancel</button>
-      <button type="button" className="button primary" onClick={() => void save()} disabled={!source || saving}>Use this photo</button>
+      <button type="button" className="button outline" onClick={onCancel} disabled={saving}>{t("common.cancel")}</button>
+      <button type="button" className="button primary" onClick={() => void save()} disabled={!source || saving}>{t("addContact.useThisPhoto")}</button>
     </div>
   </Modal>;
 }

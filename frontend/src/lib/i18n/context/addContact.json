@@ -31,5 +31,9 @@
   "a11yShared": "VoiceOver value of a contact method the person shared",
   "fallbackName": "Stands in for a contact without a name in 'Back to {name}'",
   "photoCapture": "Two lines on the contact photo circle",
-  "scanInstructionOr": "Apple: followed by the search field"
+  "scanInstructionOr": "Apple: followed by the search field",
+  "mediaTheirPhoto": "Tab: the photo the person uses on their own profile (vs. the photo you saved)",
+  "whereDidYouMeet": "Asked right after connecting by QR; addressing you and the other person",
+  "skip": "Button: skip sharing the meeting place",
+  "connect": "Sheet title while opening a scanned QR connection"
 }
