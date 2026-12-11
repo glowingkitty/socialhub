@@ -146,6 +146,7 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
     if (pointers.current.size < 2) pinch.current = null;
     const current = active.current;
     if (current?.id !== event.pointerId) return;
+    if (save) add(position(event));
     if (save && tools.eraser && current.erased.size) tools.commit(strokes.filter((_, i) => !current.erased.has(i)));
     if (save && !tools.eraser && current.points.length) {
       const box = stage.current!.getBoundingClientRect();

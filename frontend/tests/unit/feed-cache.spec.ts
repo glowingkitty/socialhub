@@ -5,7 +5,7 @@ test.beforeEach(async () => { await clearFeed(); });
 
 test('duplicate card requests share the download and get independent buffers', async () => {
   let downloads = 0;
-  const load = cachedMediaLoader('p1', async () => {
+  const load = cachedMediaLoader('p1', "public-0", () => true, async () => {
     downloads += 1;
     return Uint8Array.of(1, 2, 3).buffer;
   });
@@ -18,14 +18,14 @@ test('duplicate card requests share the download and get independent buffers', a
 
 test('feed media evicts older bytes and rejects results from before a clear', async () => {
   const size = 5 * 1024 * 1024;
-  for (const id of ['p1', 'p2', 'p3']) {
-    await cachedMediaLoader(id, async () => new ArrayBuffer(size))(0, 'thumb');
+  for (const id of ['p1', 'p2', 'p3', 'p4', 'p5']) {
+    await cachedMediaLoader(id, "public-0", () => true, async () => new ArrayBuffer(size))(0, 'thumb');
   }
-  const posts = ['p1', 'p2', 'p3'].map((id) => ({ id }));
-  expect(Object.keys(makeFeedSnapshot('account', posts, [], []).media)).toEqual(['p2/0/thumb', 'p3/0/thumb']);
+  const posts = ['p1', 'p2', 'p3', 'p4', 'p5'].map((id) => ({ id }));
+  expect(Object.keys(makeFeedSnapshot('account', posts, [], []).media)).toEqual(['p5/public-0/0/thumb', 'p4/public-0/0/thumb', 'p3/public-0/0/thumb', 'p2/public-0/0/thumb']);
 
   let finishDownload!: (value: ArrayBuffer) => void;
-  const pending = cachedMediaLoader('p1', () => new Promise((resolve) => { finishDownload = resolve; }))(0, 'thumb');
+  const pending = cachedMediaLoader('p1', "public-0", () => true, () => new Promise((resolve) => { finishDownload = resolve; }))(0, 'thumb');
   await clearFeed();
   finishDownload(new ArrayBuffer(1));
   await pending;

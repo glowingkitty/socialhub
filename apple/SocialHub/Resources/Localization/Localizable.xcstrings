@@ -1111,6 +1111,57 @@
         }
       }
     },
+    "addContact.addressBook": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device contacts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerätekontakte"
+          }
+        }
+      }
+    },
+    "addContact.addressBookChoose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose vCard"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vCard auswählen"
+          }
+        }
+      }
+    },
+    "addContact.addressBookHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a vCard exported from your contacts app."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importiere eine vCard aus deiner Kontakte-App."
+          }
+        }
+      }
+    },
     "addContact.alreadyAdded": {
       "extractionState": "manual",
       "localizations": {
@@ -59092,7 +59143,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invite to SocialHub"
+            "value": "Invite"
           }
         },
         "de": {
@@ -65207,6 +65258,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wird gelöscht…"
+          }
+        }
+      }
+    },
+    "posts.details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post details"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitragsdetails"
           }
         }
       }

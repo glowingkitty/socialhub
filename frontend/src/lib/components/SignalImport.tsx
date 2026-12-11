@@ -1,3 +1,5 @@
+import { readAddressBook } from "#lib/signal-import/address-book";
+import PersonIcon from "./PersonIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { siInstagram } from "simple-icons";
 import { createImportWorker } from "#lib/signal-import/worker";
@@ -54,10 +56,12 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
   const pendingDrop = useRef(0);
   const file = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
-  const [source, setSource] = useState(initialSource);
+  const [source, setSource] = useState<ImportSource | "address-book" | undefined>(initialSource);
+  const addressBookFile = useRef<HTMLInputElement>(null);
   const [screenshot, setScreenshot] = useState(false);
   const signal = source === "signal";
-  const sourceName = signal ? "Signal" : "Telegram";
+  const addressBook = source === "address-book";
+  const sourceName = addressBook ? t("addContact.addressBook") : signal ? "Signal" : "Telegram";
   const filename = signal ? "main.jsonl" : "result.json";
   const [country, setCountry] = useState("");
   const [result, setResult] = useState(initialResult);
@@ -102,7 +106,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
 
   function start(chosenFile: File | undefined, bundled = false) {
     reset();
-    if (!chosenFile || !source) {
+    if (!chosenFile || !source || source === "address-book") {
       setError(signal ? t("addContact.importChooseSignalFile") : t("addContact.importChooseTelegramFile"));
       return;
     }
@@ -183,6 +187,11 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
         <>
           <p className="contact-import-lead">{t("addContact.importPickSource")}</p>
           <div className="signal-sources">
+            <button type="button" onClick={() => setSource("address-book")}>
+              <PersonIcon />
+              <span><strong>{t("addContact.addressBook")}</strong><small>{t("addContact.addressBookHelp")}</small></span>
+              <span className="contact-import-chevron" aria-hidden="true">›</span>
+            </button>
             <button type="button" aria-label="Signal" onClick={() => setSource("signal")}>{/* i18n-ignore: brand name */}
               <PlatformIcon platform="signal" />
               <span><strong>Signal</strong><small>{t("addContact.importSignalSource")}</small></span>{/* i18n-ignore: brand name */}
@@ -289,6 +298,26 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
         <div className="signal-progress">
           <label>{t("addContact.readingExport", { source: sourceName })} <progress value={progress} max={1} /></label>
           <button type="button" onClick={reset}>{t("common.cancel")}</button>
+        </div>
+      ) : addressBook ? (
+        <div className="contact-import-guide">
+          <button type="button" onClick={() => { reset(); setSource(undefined); }}>{t("common.back")}</button>
+          <p>{t("addContact.addressBookHelp")}</p>
+          <input ref={addressBookFile} hidden type="file" accept=".vcf,.vcard,text/vcard" onChange={async (event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (!file) return;
+            reset();
+            try {
+              if (file.size > 5 * 1024 * 1024) throw new Error();
+              const contacts = readAddressBook(await file.text());
+              if (!contacts.length) throw new Error();
+              setResult({ contacts, counts: { contacts: contacts.length, noPhone: 0, invalidPhone: 0, missingName: 0 } });
+            } catch {
+              setError(t("addContact.importReadFailed"));
+            }
+          }} />
+          <button type="button" className="button primary" onClick={() => addressBookFile.current?.click()}>{t("addContact.addressBookChoose")}</button>
         </div>
       ) : (
         <>

@@ -1,6 +1,7 @@
+import { watchScrollActivity } from "#lib/scroll-activity";
 import { floating } from "#lib/floating";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
+import { ViewChromeContext } from "#lib/view-chrome";
 import Icon from "./Icon";
 import "./ViewControls.css";
 import { t } from "#lib/i18n";
@@ -17,7 +18,7 @@ interface Props {
   onGrid?: () => void;
   initiallyCollapsed?: boolean;
   restoreOnly?: boolean;
-  sectionCollapse?: { collapsed: boolean; collapse: () => void };
+  sectionCollapse?: { collapsed: boolean; collapse: () => void; restore: () => void };
 }
 
 export default function ViewControls({
@@ -36,7 +37,8 @@ export default function ViewControls({
   const canCollapse = mapVisible || (restoreOnly && chrome?.canHide);
   const collapsed = canCollapse && !blocked && (sectionCollapse?.collapsed ?? (collapsedFor === filterId));
   const collapseSection = sectionCollapse?.collapse;
-  const tracking = canCollapse && !collapsed && !inert && !filter?.open && !blocked;
+  const restoreSection = sectionCollapse?.restore;
+  const tracking = canCollapse && !restoreOnly && !inert && !filter?.open && !blocked;
 
   useEffect(() => {
     if (previousScope.current === filterId) return;
@@ -45,61 +47,17 @@ export default function ViewControls({
   }, [filterId]);
 
   useEffect(() => { if (blocked) setCollapsedFor(""); }, [blocked]);
-  const locallyCollapsed = collapsed && !sectionCollapse;
-  // `initiallyCollapsed` (previews) starts collapsed even at the top; it reopens on the next scroll
-  // to the top or a tap, like a collapse made by scrolling.
-  const startCollapsed = useRef(initiallyCollapsed);
-  useEffect(() => {
-    if (!locallyCollapsed) return;
-    const pane = handle.current?.closest<HTMLElement>(".context-pane");
-    const target = pane ?? window;
-    const check = () => {
-      if ((pane?.scrollTop ?? window.scrollY) <= 1) setCollapsedFor("");
-    };
-    target.addEventListener("scroll", check, { passive: true });
-    if (!startCollapsed.current) check();
-    startCollapsed.current = false;
-    return () => target.removeEventListener("scroll", check);
-  }, [locallyCollapsed]);
-
   useLayoutEffect(() => {
     if (!tracking) return;
     const pane = handle.current?.closest<HTMLElement>(".context-pane");
-    const scrollTarget = pane ?? window;
-    const offset = () => pane?.scrollTop ?? window.scrollY;
-    let lastOffset = offset();
-    let baseline = lastOffset;
-    let intentUntil = 0;
-    function intent(event: Event) {
-      const target = event.target;
-      if (innerWidth <= 260 || !(target instanceof Element) || hasBlockingSurface()) return;
-      if (pane ? !pane.contains(target) : target.closest(".context-pane")) return;
-      if (event instanceof WheelEvent && (!event.deltaY || event.ctrlKey || event.metaKey)) return;
-      if (event instanceof KeyboardEvent && (
-        !["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key) ||
-        target.closest("input, textarea, select, [contenteditable]") ||
-        (event.key === " " && target.closest("button, a"))
-      )) return;
-      if (performance.now() > intentUntil) baseline = lastOffset;
-      intentUntil = performance.now() + 450;
-    }
-    function scroll() {
-      lastOffset = offset();
-      if (performance.now() > intentUntil || lastOffset - baseline < 16 || hasBlockingSurface()) return;
+    return watchScrollActivity(pane ?? window, () => {
       if (collapseSection) collapseSection();
       else {
         setCollapsedFor(filterId);
         hideChrome?.();
       }
-    }
-    const inputEvents = ["wheel", "touchmove", "keydown"];
-    for (const name of inputEvents) document.addEventListener(name, intent, { capture: true, passive: true });
-    scrollTarget.addEventListener("scroll", scroll, { passive: true });
-    return () => {
-      for (const name of inputEvents) document.removeEventListener(name, intent, true);
-      scrollTarget.removeEventListener("scroll", scroll);
-    };
-  }, [collapseSection, filterId, hideChrome, tracking]);
+    }, restoreSection ?? (() => setCollapsedFor("")));
+  }, [collapseSection, restoreSection, filterId, hideChrome, tracking]);
 
   return (
     <>

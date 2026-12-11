@@ -74,9 +74,18 @@
   color: var(--ink);
   box-shadow: var(--shadow);
 }
-.composer-tools > .composer-camera { display: none; }
-.composer-tools > .composer-camera[data-available] { display: inline-flex; }
-@media (pointer: coarse) { .composer-tools > .composer-camera { display: inline-flex; } }
+.composer-tools > .composer-camera { display: inline-flex; }
+.composer-tools > .composer-more { position: relative; }
+.composer-tools > .composer-more[data-extra-attached]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 .composer-camera-preview video { max-width: 100%; max-height: 240px; border-radius: 12px; margin-bottom: 8px; }
 .composer-media-list {
   display: flex;

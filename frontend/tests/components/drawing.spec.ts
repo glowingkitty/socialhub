@@ -85,3 +85,30 @@ test("an uploaded SVG can be annotated as a raster photo in chat", async ({ page
   await expect(editor).toHaveCount(0);
   await expect(composer.getByRole("img", { name: "Photo preview" })).toBeVisible();
 });
+
+test("shape correction snaps a near-closed circle after a rectangle", async ({ page }) => {
+  await page.goto("/dev/preview/SketchEditor?chrome=0");
+  const board = page.getByRole("group", { name: "Drawing canvas" });
+  await expect(board).toBeVisible();
+  const box = (await board.boundingBox())!;
+  const left = box.x + box.width * 0.1;
+  const top = box.y + box.height * 0.2;
+  await page.mouse.move(left, top);
+  await page.mouse.down();
+  for (const [x, y] of [[85, 0], [85, 55], [0, 55], [0, 0]]) {
+    await page.mouse.move(left + x, top + y, { steps: 6 });
+  }
+  await page.mouse.up();
+  const center = box.x + box.width * 0.7;
+  await page.mouse.move(center + 30, top + 55);
+  await page.mouse.down();
+  for (let i = 1; i <= 30; i++) {
+    const angle = i * (2 * Math.PI - 0.32) / 30;
+    await page.mouse.move(center + 30 * Math.cos(angle), top + 55 + 29 * Math.sin(angle));
+  }
+  await page.mouse.up();
+  const lines = board.locator("polyline");
+  await expect(lines).toHaveCount(2);
+  await expect(lines.first()).toHaveAttribute("points", /^(\S+ ){4}\S+$/);
+  await expect(lines.last()).toHaveAttribute("points", /^(\S+ ){72}\S+$/);
+});

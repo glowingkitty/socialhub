@@ -1,3 +1,5 @@
+import ActionsMenu from "./ActionsMenu";
+import { watchScrollActivity } from "#lib/scroll-activity";
 import { communityPlaceId } from "#lib/community-places";
 import { congressEvents } from "#lib/conference-schedule";
 import ConnectionScanSheet from "./ConnectionScanSheet";
@@ -429,6 +431,7 @@ export default function AppShell({
     goto(url.pathname + url.search + url.hash, { reset: false });
   }
 
+  const [peopleAdd, setPeopleAdd] = useState<{ x: number; y: number; opener: HTMLElement }>();
   const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section) &&
     !(section === "posts" && panel?.kind === "profile");
   const hasItems = !!guestAccount && (section === "people" || section === "posts" || section === "events" || section === "spaces")
@@ -450,25 +453,13 @@ export default function AppShell({
   // An open chat never hides its bars while scrolling (Marco, 29 Nov 2026: the header, the field
   // and the tab bar stay); People, Posts, Events, Spaces and profiles keep the scroll-hide.
   const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && panel?.kind !== "chat" && !(state.desktop && panel);
-  const blocked = state.blockingSurface || state.menuOpen || state.searchOpen || state.adding ||
+  const blocked = state.blockingSurface || state.menuOpen || state.searchOpen || state.adding || !!peopleAdd ||
     section === "add_contact" || panel?.kind === "share";
   const chromeHidden = canHideChrome && !blocked && state.chromeHidden;
   const restoreChrome = useCallback(() => {
     state.chromeHidden = false;
     state.sectionControlsCollapsed = false;
   }, [state]);
-  const anyHidden = state.chromeHidden || state.sectionControlsCollapsed;
-  useEffect(() => {
-    if (!anyHidden) return;
-    const pane = covered ? document.getElementById("context-pane") : null;
-    const target = pane ?? window;
-    const check = () => {
-      if ((pane?.scrollTop ?? window.scrollY) <= 1) restoreChrome();
-    };
-    target.addEventListener("scroll", check, { passive: true });
-    check();
-    return () => target.removeEventListener("scroll", check);
-  }, [anyHidden, covered, restoreChrome]);
   const hideChrome = useCallback(() => {
     if (canHideChrome && !blocked && !hasBlockingSurface()) state.chromeHidden = true;
   }, [blocked, canHideChrome, state]);
@@ -586,30 +577,11 @@ export default function AppShell({
       pane.removeEventListener("touchstart", stop);
     };
   }, [panelKey, panelScroll]);
-  // Phones: scrolling a detail screen hides the bars until its pane returns to the top.
   useEffect(() => {
-    if (!covered || !panel || panel.kind === "share") return;
+    if (!covered || !canHideChrome || blocked) return;
     const pane = document.getElementById("context-pane");
-    if (!pane) return;
-    let baseline = pane.scrollTop;
-    let intentUntil = 0;
-    const intent = (event: Event) => {
-      if (!(event.target instanceof Node) || !pane.contains(event.target)) return;
-      if (performance.now() > intentUntil) baseline = pane.scrollTop;
-      intentUntil = performance.now() + 450;
-    };
-    const scroll = () => {
-      if (pane.scrollTop <= 1 || performance.now() > intentUntil || pane.scrollTop - baseline < 16) return;
-      hideChrome();
-    };
-    const inputs = ["wheel", "touchmove", "keydown"] as const;
-    for (const name of inputs) document.addEventListener(name, intent, { capture: true, passive: true });
-    pane.addEventListener("scroll", scroll, { passive: true });
-    return () => {
-      for (const name of inputs) document.removeEventListener(name, intent, true);
-      pane.removeEventListener("scroll", scroll);
-    };
-  }, [covered, panel?.kind, panel && "id" in panel ? panel.id : null, hideChrome]);
+    if (pane) return watchScrollActivity(pane, hideChrome, restoreChrome);
+  }, [covered, canHideChrome, blocked, panelKey, hideChrome, restoreChrome]);
   useLayoutEffect(restoreChrome, [section, panel?.kind, panel && "id" in panel ? panel.id : null, blocked, canHideChrome, restoreChrome]);
   useEffect(() => {
     const update = () => {
@@ -630,12 +602,16 @@ export default function AppShell({
     };
   }, [state]);
 
-  function add() {
+  function add(event: React.MouseEvent<HTMLButtonElement>) {
     if (guestAccount && section !== "people" && section !== "chats") {
       guestAccount("signup");
       return;
     }
-    if (section === "people") goto(sectionHref("add_contact", { preservePanel: false }));
+    if (section === "people") {
+      const opener = event.currentTarget;
+      const rect = opener.getBoundingClientRect();
+      setPeopleAdd({ x: rect.right, y: rect.top, opener });
+    }
     else if (section === "posts")
       goto(sectionHref("posts", { query: { compose: "1" } }));
     else if (section === "chats")
@@ -1265,7 +1241,7 @@ export default function AppShell({
           mapVisible={mapVisible}
           mapOn={mapVisible && mapOn}
           gridOn={gridOn}
-          sectionCollapse={{ collapsed: state.sectionControlsCollapsed, collapse: collapseSectionControls }}
+          sectionCollapse={{ collapsed: state.sectionControlsCollapsed, collapse: collapseSectionControls, restore: restoreChrome }}
           inert={covered}
           search={ui.search}
           onMap={() => setMapView(section, !mapOn)}
@@ -1290,10 +1266,22 @@ export default function AppShell({
           inert={!fabVisible || covered}
           tabIndex={fabVisible ? undefined : -1}
           onClick={add}
+          aria-haspopup={section === "people" ? "menu" : undefined}
+          aria-expanded={section === "people" ? !!peopleAdd : undefined}
           className={["sc-appshell", "add-fab", fabVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
         >
-          {"+"}
+          <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+            <path d="M15 5v20M5 15h20" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+          </svg>
         </button>
+        {peopleAdd && <ActionsMenu label={t("a11y.addContact")} anchor={peopleAdd} opener={peopleAdd.opener}
+          onClose={() => setPeopleAdd(undefined)}
+          actions={[
+            { id: "add", label: t("a11y.addContact"), run: () => void goto(sectionHref("add_contact", { preservePanel: false })) },
+            { id: "import", label: t("addContact.importContacts"), run: () => void goto(sectionHref("add_contact", {
+              preservePanel: false, query: { import: "contacts", from: "people" },
+            })) },
+          ]} />}
         <NotificationBanners />
         {notificationAsk.card ? (
           <NotificationAskCard kind={notificationAsk.card.kind} title={notificationAsk.card.title} body={notificationAsk.card.body}

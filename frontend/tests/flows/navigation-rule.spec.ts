@@ -67,6 +67,7 @@ test('add contact is a full-screen task: Close on the scanner, Back and Close on
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 600 });
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
   // One navigation control: "‹ People" at the top left, no Close.
   const leave = page.getByRole('button', { name: 'Back to people' });
   await expect(leave).toBeInViewport({ ratio: 1 });

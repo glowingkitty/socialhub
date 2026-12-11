@@ -367,8 +367,6 @@ export default function PeoplePage({
             }
           >
             <h1 className="sc-peoplepage sr-only">{t("people.title")}</h1>
-            {!inAddContact && <a className="button outline people-import-link"
-              href={sectionHref("add_contact", { preservePanel: false, query: { import: "contacts", from: "people" } })}>{t("addContact.addYourPeople")}</a>}
             {/* "These people say you've met" (docs/specs/invite-links.md): one card at a time. */}
             {/* "Wants to message you" (docs/specs/message-requests.md): its own stack, first. */}
             {!guestPreview ? <MessageRequestCards /> : null}

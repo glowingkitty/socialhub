@@ -15,14 +15,14 @@ export const AUDIENCE_ICON: Record<AudienceKind, "globe" | "people" | "star"> = 
 
 export const isAudienceKind = (value: string): value is AudienceKind => value in AUDIENCE_ICON;
 
-export default function AudienceIcon({ kind, size = 18, className }: { kind: AudienceKind; size?: number; className?: string }) {
+export default function AudienceIcon({ kind, size = 18, className, external }: { kind: AudienceKind; size?: number; className?: string; external?: boolean }) {
   const common = {
     width: size, height: size, viewBox: "0 0 18 18", "aria-hidden": true as const, fill: "none", stroke: "currentColor",
     strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const,
     className: ["audience-icon", className].filter(Boolean).join(" "), "data-audience-icon": AUDIENCE_ICON[kind],
   };
   if (kind === "public") return (
-    <svg {...common}><circle cx="9" cy="9" r="7" /><path d="M2 9h14M9 2c2 2.2 2.8 4.5 2.8 7S11 13.8 9 16C7 13.8 6.2 11.5 6.2 9S7 4.2 9 2Z" /></svg>
+    <svg {...common}><circle cx="9" cy="9" r="7" /><path d="M2 9h14M9 2c2 2.2 2.8 4.5 2.8 7S11 13.8 9 16C7 13.8 6.2 11.5 6.2 9S7 4.2 9 2Z" />{external && <g><circle cx="14" cy="14" r="3.5" fill="var(--surface)" /><path d="M12.5 14h3m-1.5-1.5v3" strokeWidth="1.2" /></g>}</svg>
   );
   if (kind === "met") return (
     <svg {...common}>

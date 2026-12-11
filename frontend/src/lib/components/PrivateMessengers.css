@@ -7,6 +7,10 @@
 }
 .messenger-heading[data-component="PrivateMessengers"] {
   margin: 0;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--accent-soft, var(--surface-strong));
+  color: var(--ink);
   font-size: 1.125rem;
   font-weight: 650;
   text-align: center;

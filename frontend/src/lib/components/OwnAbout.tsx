@@ -141,7 +141,7 @@ export default function OwnAbout({ account, nameEditor }: Props) {
 
       <OwnStory api={api} everyone={everyone} />
 
-      <section className="own-about-group sc-profilepage panel stack" aria-label={t("story.nameHeading")} data-component="OwnAbout">
+      <section className="own-about-group sc-profilepage panel stack" aria-label={t("story.nameHeading")} data-about-name data-component="OwnAbout">
         <h2>{t("story.nameHeading")}</h2>
         {everyone ? (
           <AboutField key="name-public" label={t("story.namePublicLabel")} hideLabel testId="name-public" maxLength={40}

@@ -136,6 +136,12 @@ extension L10n {
         public static var addAnother: String { L10n.string("addContact.addAnother", "Add another contact") }
         /// Add your people
         public static var addYourPeople: String { L10n.string("addContact.addYourPeople", "Add your people") }
+        /// Device contacts
+        public static var addressBook: String { L10n.string("addContact.addressBook", "Device contacts") }
+        /// Choose vCard
+        public static var addressBookChoose: String { L10n.string("addContact.addressBookChoose", "Choose vCard") }
+        /// Import a vCard exported from your contacts app.
+        public static var addressBookHelp: String { L10n.string("addContact.addressBookHelp", "Import a vCard exported from your contacts app.") }
         /// Already added
         public static var alreadyAdded: String { L10n.string("addContact.alreadyAdded", "Already added") }
         /// This {platform} account is already linked.
@@ -6683,8 +6689,8 @@ extension L10n {
         public static var invite: String { L10n.string("people.invite", "Invite") }
         /// Invite {name} to SocialHub to see their posts and the events you both went to
         public static func inviteToSee(name: String) -> String { L10n.format("people.inviteToSee", "Invite %1$@ to SocialHub to see their posts and the events you both went to", [L10n.Arg.string(name)]) }
-        /// Invite to SocialHub
-        public static var inviteToSocialHub: String { L10n.string("people.inviteToSocialHub", "Invite to SocialHub") }
+        /// Invite
+        public static var inviteToSocialHub: String { L10n.string("people.inviteToSocialHub", "Invite") }
         /// Keep current address
         public static var keepAddress: String { L10n.string("people.keepAddress", "Keep current address") }
         /// Keep contact
@@ -7362,6 +7368,8 @@ extension L10n {
         public static var deletePostTitle: String { L10n.string("posts.deletePostTitle", "Delete this post?") }
         /// Deleting…
         public static var deleting: String { L10n.string("posts.deleting", "Deleting…") }
+        /// Post details
+        public static var details: String { L10n.string("posts.details", "Post details") }
         /// Dismiss
         public static var dismiss: String { L10n.string("posts.dismiss", "Dismiss") }
         /// Download attachments

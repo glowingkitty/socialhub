@@ -730,11 +730,21 @@ let feedRows: CorePost[] | undefined;
 let eventRows: CoreItemView[] = [];
 let spaceRows: SpaceRow[] = [];
 /** Post and event media: from this device first (offline), and what the core decrypts is kept for the next save. */
-const feedMediaLoader = (id: string) => cachedMediaLoader(id, async (index, part) => {
-  const bytes = await core<ArrayBuffer>("post_media", { post: id, index, part });
-  saveFeedSoon();
-  return bytes;
-});
+let feedOpening: Promise<void> | undefined;
+const feedMediaLoader = (id: string, version: string, items: NonNullable<CorePost["media"]>) =>
+  cachedMediaLoader(id, version, (index) => items.some((item) => item.index === index && item.mime.startsWith("image/") && !item.document),
+    async (index, part) => {
+      const bytes = await core<ArrayBuffer>("post_media", { post: id, index, part });
+      saveFeedSoon();
+      return bytes;
+    });
+function loadFeedMedia(id: string, version: string, items: NonNullable<CorePost["media"]>) {
+  const load = feedMediaLoader(id, version, items);
+  return async (...args: Parameters<typeof load>) => {
+    await feedOpening;
+    return load(...args);
+  };
+}
 function saveFeedSoon() {
   scheduleFeedSave(async () => {
     const account = session.status?.account?.id;
@@ -794,7 +804,7 @@ function toPost(p: CorePost): Post | null {
   if (p.body_access !== "available" || typeof p.text !== "string") return null;
   // People you blocked (lib/blocks.ts) are left out everywhere.
   if (isBlocked(personId(p.author_id))) return null;
-  if (p.media?.length) registerRemoteMedia(p.id, p.media, feedMediaLoader(p.id));
+  if (p.media?.length) registerRemoteMedia(p.id, p.media, loadFeedMedia(p.id, `${p.visibility ?? "private"}-${p.audience_kind ?? "met"}-${p.revision ?? 0}`, p.media));
   const status = p.status && STATUSES.has(p.status) && p.status !== "published" ? p.status as PostStatus : undefined;
   const authorId = rememberPerson({ id: p.author_id, username: p.author, signing_public_key: p.author_key });
   const location: PostLocation | undefined = p.location
@@ -841,7 +851,7 @@ function dropReported(id: string, parent?: string) {
 }
 /** The category each reported item was reported with (to hide it later with the same answer). */
 function registerItemMedia(view: CoreItemView) {
-  if (view.media?.length) registerRemoteMedia(view.id, view.media, feedMediaLoader(view.id));
+  if (view.media?.length) registerRemoteMedia(view.id, view.media, loadFeedMedia(view.id, JSON.stringify(view.media), view.media));
 }
 type SpaceRow = {
   id: string; title: string; category: string; description: string; address: string | null;
@@ -3101,7 +3111,7 @@ function checkCachedAccount(started: Started) {
     dropCachedRows();
     void clearChatList();
   }
-  if (opened) void restoreFeedCache(opened);
+  if (opened) feedOpening = restoreFeedCache(opened).catch(() => undefined);
 }
 
 /** Small JPEGs of pictures already decrypted on this device (object URLs), by URL. */

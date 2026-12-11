@@ -1,0 +1,63 @@
+import { expect } from "@playwright/test";
+
+export default async function (page, { caption, checkpoint }) {
+  const view = page.url();
+  if (view.includes("/dev/preview/PostComposer")) {
+    const tools = page.getByRole("group", { name: "Post attachments and audience" });
+    await expect(tools.getByRole("button")).toHaveCount(5);
+    caption("The composer has four tools and a separate Post button.");
+    await tools.getByRole("button", { name: "More", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Reference a project" })).toBeVisible();
+    await checkpoint("composer-more");
+    await page.getByRole("menuitem", { name: "Add sketch", exact: true }).click();
+    const board = page.getByRole("group", { name: "Drawing canvas" });
+    await expect(board).toBeVisible();
+    const box = await board.boundingBox();
+    const left = box.x + box.width * 0.1;
+    const top = box.y + box.height * 0.2;
+    await page.mouse.move(left, top);
+    await page.mouse.down();
+    for (const [x, y] of [[85, 0], [85, 55], [0, 55], [0, 0]]) {
+      await page.mouse.move(left + x, top + y, { steps: 6 });
+    }
+    await page.mouse.up();
+    const center = box.x + box.width * 0.7;
+    await page.mouse.move(center + 30, top + 55);
+    await page.mouse.down();
+    for (let i = 1; i <= 30; i++) {
+      const angle = i * (2 * Math.PI - 0.32) / 30;
+      await page.mouse.move(center + 30 * Math.cos(angle), top + 55 + 29 * Math.sin(angle));
+    }
+    await page.mouse.up();
+    await expect(board.locator("polyline").last()).toHaveAttribute("points", /^(\S+ ){72}\S+$/);
+    caption("The second stroke snaps into a circle after the rectangle.");
+    await checkpoint("both-shapes-corrected");
+    return;
+  }
+  if (view.includes("/dev/preview/PostMediaViewer")) {
+    const viewer = page.getByRole("dialog").first();
+    const share = viewer.getByRole("button", { name: "Share", exact: true });
+    await expect(share).toHaveText("");
+    await share.click();
+    await viewer.getByRole("button", { name: "QR code for this post" }).click();
+    await expect(page.locator("dialog.post-qr-fullscreen")).toBeVisible();
+    caption("The icon-only Share button reveals a QR code that opens full screen.");
+    await checkpoint("fullscreen-qr");
+    await page.locator("dialog.post-qr-fullscreen").getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("dialog.post-qr-fullscreen")).toHaveCount(0);
+    caption("A second tap closes the fullscreen code.");
+    return;
+  }
+  const add = page.getByRole("button", { name: "Add contact", exact: true });
+  await add.click();
+  const importItem = page.getByRole("menuitem", { name: "Import contacts", exact: true });
+  await expect(importItem).toBeVisible();
+  caption("The People plus menu includes Import contacts.");
+  await checkpoint("people-plus-menu");
+  await importItem.click();
+  for (const name of ["Device contacts", "Signal", "Telegram", "Profile screenshot"]) {
+    await expect(page.getByRole("button", { name: new RegExp(name, "i") })).toBeVisible();
+  }
+  caption("The import picker offers device contacts, Signal, Telegram and profile screenshots.");
+  await checkpoint("import-sources");
+}

@@ -74,6 +74,7 @@ test('Use here moves the device both ways without losing a write in flight', asy
   // A contact is being saved in the first tab while the second takes over.
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   const entry = page.getByRole('region', { name: 'Enter a contact' });
   await entry.getByLabel('Name', { exact: true }).fill('Robin Lee');

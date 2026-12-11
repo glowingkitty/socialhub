@@ -65,6 +65,9 @@ export interface MessageParams {
   "addContact.addAccount": { "platform": string | number; "account": string | number };
   "addContact.addAnother": undefined;
   "addContact.addYourPeople": undefined;
+  "addContact.addressBook": undefined;
+  "addContact.addressBookChoose": undefined;
+  "addContact.addressBookHelp": undefined;
   "addContact.alreadyAdded": undefined;
   "addContact.alreadyLinked": { "platform": string | number };
   "addContact.alreadySavedAs": { "name": string | number };
@@ -3674,6 +3677,7 @@ export interface MessageParams {
   "posts.deletePostError": undefined;
   "posts.deletePostTitle": undefined;
   "posts.deleting": undefined;
+  "posts.details": undefined;
   "posts.dismiss": undefined;
   "posts.downloadAttachments": undefined;
   "posts.downloadDocument": undefined;

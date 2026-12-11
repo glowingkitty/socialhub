@@ -15,6 +15,7 @@ async function slowDrag(page, from, to, steps = 40) {
 
 export default async function steps(page, { device, width, height, caption, checkpoint }) {
   await page.getByRole("button", { name: "Add contact", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add contact", exact: true }).click();
   await page.getByRole("button", { name: "Add a contact manually" }).waitFor();
   caption("The plus opens the scanner: one back button, no photo or QR buttons");
   await pause(page, 1400);

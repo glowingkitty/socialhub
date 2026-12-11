@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 
 test("imports Signal contacts offline into the normal contacts store", async ({ page, context }) => {
   await page.goto("/#people");
-  await page.getByRole("link", { name: "Add your people", exact: true }).click();
+  await page.getByRole("button", { name: "Add contact", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
   await page.getByRole("button", { name: "Signal", exact: true }).click();
   await expect(page.getByText(/Processed only on this device/)).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();
@@ -45,7 +46,8 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
   context.off("request", recordRequest);
   await context.setOffline(false);
   await page.getByRole("button", { name: "Done", exact: true }).click();
-  await page.getByRole("link", { name: "Add your people", exact: true }).click();
+  await page.getByRole("button", { name: "Add contact", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
   await page.getByRole("button", { name: "Signal", exact: true }).click();
   await page.waitForLoadState("networkidle");
   context.on("request", recordRequest);

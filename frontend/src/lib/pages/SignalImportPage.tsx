@@ -48,6 +48,7 @@ function contactIndex(countryCode: number) {
   function plan(contact: ImportContact) {
     const matches = contact.phones.map((phone) => owners.get(phoneKey(phone, countryCode)));
     const matched = matches.filter((owner): owner is SavedContact => !!owner);
+    if ("addressBook" in contact) return { existing: matched.length > 0, conflict: matches.includes(null), updates: [] };
     const signal = "signalLinks" in contact;
     const platform = signal ? "signal" : "telegram";
     const links = signal ? contact.signalLinks : contact.telegramLinks;
@@ -110,14 +111,15 @@ async function save(contacts: ImportContact[], countryCode: number): Promise<Imp
       }
     } else {
       const signal = "signalLinks" in contact;
+      const telegram = "telegramLinks" in contact;
       const date = signal ? signalDate(contact.lastContact) : "";
       const saved = await local.contacts.importLocal({
         ...emptyDraft(),
         name: contact.name,
-        importSource: signal ? "signal" : "telegram",
+        importSource: signal ? "signal" : telegram ? "telegram" : undefined,
         phone: contact.phones[0],
         notes: date ? t("addContact.importNote", { date }) : "",
-        accounts: accountsFor(signal ? contact.signalLinks : contact.telegramLinks),
+        accounts: accountsFor(signal ? contact.signalLinks : telegram ? contact.telegramLinks : []),
       });
       index.insert(saved);
       created++;

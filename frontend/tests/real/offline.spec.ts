@@ -26,6 +26,7 @@ async function connectByQr(owner: Page, friend: Page, friendName: string) {
   await opened(friend);
   await showToCamera(friend, png);
   await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await friend.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
   await acceptProfileSheet(friend, friendName);
   await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
   await showToCamera(friend, null);

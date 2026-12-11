@@ -164,3 +164,7 @@
   font-size: 0.75rem;
   text-align: center;
 }
+
+.own-about-group[data-about-name][data-component="OwnAbout"] {
+  background: var(--accent-soft, var(--surface-strong));
+}

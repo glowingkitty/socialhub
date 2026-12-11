@@ -15,7 +15,7 @@
   "messageOn": "Message {name} on {platform}",
   "noMessenger": "No messenger or phone number saved",
   "noMessengerForContact": "No messenger or phone number saved for this contact.",
-  "inviteToSocialHub": "Invite to SocialHub",
+  "inviteToSocialHub": "Invite",
   "a11yInviteName": "Invite {name} to SocialHub",
   "nowCloseFriend": "{name} is now a close friend.",
   "nowMet": "{name} is now a person you’ve met.",

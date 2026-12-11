@@ -7,7 +7,7 @@ import MentionPicker from "./MentionPicker";
 import { isDocumentFile } from "#lib/chat-files";
 import { isPublicDocumentName, preparePostDocument, publicDocumentError } from "#lib/document-preview";
 import { rasterAttachment } from "#lib/svg-attachments";
-import { UploadIcon } from "./ImageUpload";
+import ActionsMenu from "./ActionsMenu";
 import { withDrawing } from "#lib/drawing";
 import SketchEditor from "./SketchEditor";
 import { EditorIconSvg } from "./PhotoEditorIcons";
@@ -811,12 +811,14 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     state.picker = "";
   }
 
-  function attach(files: File[]) {
+  const [more, setMore] = useState<{ x: number; y: number; opener: HTMLElement }>();
+
+  function attach(files: File[], fromCamera = false) {
     if (!files.length || state.preparing.length || state.publishing || suspended) return;
-    processing.current = prepare(files).finally(() => { processing.current = null; });
+    processing.current = prepare(files, fromCamera).finally(() => { processing.current = null; });
   }
 
-  async function prepare(files: File[]) {
+  async function prepare(files: File[], fromCamera: boolean) {
     state.error = "";
     state.held = false;
     const errors = new Set<string>();
@@ -858,7 +860,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         await hashItem(prepared);
         if (!mounted.current || controller.signal.aborted) continue;
         if (gps) photoPositions.current.set(prepared.id, gps);
-        state.media = [...state.media, prepared];
+        state.media = [...state.media, { ...prepared, fromCamera }];
         // Upload in the background right away (real backend); the demo keeps media local.
         if (sendable(prepared.id)) uploads?.add(prepared);
       } catch (error) {
@@ -883,7 +885,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   function chooseFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = "";
-    attach(files);
+    attach(files, event.currentTarget === camera.current);
   }
 
   function removeMedia(mediaId: string) {
@@ -1179,22 +1181,12 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
         <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
-        <button type="button" aria-label={t("composer.a11yAddMedia")} title={t("composer.a11yAddMedia")} disabled={working || suspended}
-          aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><UploadIcon /></button>
         <button type="button" className="composer-camera" data-available={hasCamera || undefined}
           aria-label={t("composer.a11yTakePhoto")} title={t("composer.a11yTakePhoto")} disabled={working || suspended} aria-expanded={state.picker === "camera"}
           onClick={() => {
             if (matchMedia("(pointer: coarse)").matches) camera.current?.click();
             else state.picker = state.picker === "camera" ? "" : "camera";
           }}><Icon name="camera" width={20} height={20} /></button>
-        <button type="button" aria-label={t("composer.a11yAddSketch")} title={t("composer.a11yAddSketch")}
-          disabled={working || suspended || state.media.length >= MAX_POST_IMAGES || state.media.some(({ kind }) => kind === "video")}
-          onClick={() => setSketch(true)}><EditorIconSvg name="draw" size={20} /></button>
-        <button type="button" aria-label={t("composer.referenceProject")} title={t("composer.referenceProject")} disabled={locked}
-          aria-expanded={choosingProject} onClick={() => {
-            setChoosingProject(!choosingProject);
-            if (!choosingProject) void backend().projects?.of("me").catch(() => undefined);
-          }}><MentionIcon kind="project" /></button>
         <button type="button" aria-label={t("composer.a11yAddLocation")} title={t("composer.a11yAddLocation")} aria-controls={state.picker === "location" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><Icon name="spaces" width={18} height={20} /></button>
@@ -1204,12 +1196,29 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
           <AudienceIcon kind={state.audience} /><span className="composer-audience-label">{audienceLabel}</span>
         </button>
+        <button type="button" className="composer-more" aria-label={t("common.more")} aria-haspopup="menu" aria-expanded={!!more}
+          data-extra-attached={!!project || state.media.some((item) => !item.fromCamera) || undefined} disabled={locked}
+          onClick={(event) => {
+            const opener = event.currentTarget;
+            const rect = opener.getBoundingClientRect();
+            setMore({ x: rect.right, y: rect.bottom, opener });
+          }}><Icon name="more" width={20} height={20} /></button>
         <button type="submit" className="button primary composer-submit" data-posting={state.publishing || undefined}
           aria-label={state.publishing ? t("composer.posting") : undefined}
           disabled={!hasDraft || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           <span className="composer-post-label">{t("composer.post")}</span>{state.publishing && <span className="composer-posting-label">{t("composer.posting")}</span>}
         </button>
       </div>
+      {more && <ActionsMenu label={t("common.more")} anchor={more} opener={more.opener} onClose={() => setMore(undefined)}
+        actions={[
+          ...(!working ? [{ id: "media", label: t("composer.a11yAddMedia"), run: () => input.current?.click() }] : []),
+          ...(!working && state.media.length < MAX_POST_IMAGES && !state.media.some(({ kind }) => kind === "video")
+            ? [{ id: "sketch", label: t("composer.a11yAddSketch"), run: () => setSketch(true) }] : []),
+          { id: "project", label: t("composer.referenceProject"), run: () => {
+            setChoosingProject(true);
+            void backend().projects?.of("me").catch(() => undefined);
+          } },
+        ]} />}
       {bar && <div className="composer-posting">
         <div className="composer-bar composer-bar-large" role="progressbar" aria-label={t("composer.a11yPostingProgress")}
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar.value} aria-valuetext={bar.label}>
@@ -1220,7 +1229,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); attach([file]); }} />}
       {state.picker === "camera" && <CameraPreview onClose={() => { state.picker = ""; }} onPhoto={(photo) => {
         state.picker = "";
-        attach([photo]);
+        attach([photo], true);
       }} />}
       {state.picker === "audience" && <Modal id={id + "-picker"} className="report-dialog composer-audience-sheet"
         aria-label={t("composer.chooseAudience")} data-component="ReportDialog" onClose={() => { state.picker = ""; }}

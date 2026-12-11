@@ -18,6 +18,7 @@ for (const { app, platform, qr, url, label } of profiles) {
       await mockPlaces(page);
       await page.goto('/#people');
       await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
       const form = page.getByRole('region', { name: 'Enter a contact' });
       await expect(form.getByRole('button', { name: `${app} linked: ${label}` })).toBeVisible({ timeout: 15_000 });
       await form.getByLabel('Name', { exact: true }).fill('Robin Example');

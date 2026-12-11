@@ -87,6 +87,7 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await opened(b);
     await showToCamera(b, bytes);
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
+    await b.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
     await acceptProfileSheet(b, scannerName);
     await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible({ timeout: 30_000 });
     const addPlace = b.getByRole('button', { name: /Add where you met/ });

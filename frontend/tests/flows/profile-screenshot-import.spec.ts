@@ -12,7 +12,8 @@ test("reads and crops a synthetic profile locally and saves it without a meeting
       externalRequests.push(request.url());
     }
   });
-  await page.getByRole("link", { name: "Add your people", exact: true }).click();
+  await page.getByRole("button", { name: "Add contact", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
   await page.getByRole("button", { name: "Profile screenshot", exact: true }).click();
   const flow = page.locator(".screenshot-import");
   await flow.locator('input[type="file"]').setInputFiles({ name: "profile.png", mimeType: "image/png", buffer: screenshot });

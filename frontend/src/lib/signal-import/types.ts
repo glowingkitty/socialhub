@@ -13,7 +13,13 @@ export interface TelegramContact {
   telegramLinks: string[];
 }
 
-export type ImportContact = SignalContact | TelegramContact;
+export interface AddressBookContact {
+  name: string;
+  phones: string[];
+  addressBook: true;
+}
+
+export type ImportContact = SignalContact | TelegramContact | AddressBookContact;
 export interface ImportOutcome {
   created: number;
   updated: number;
@@ -32,7 +38,7 @@ export type ImportResult = {
     contacts: number;
   };
 } | {
-  contacts: TelegramContact[];
+  contacts: (TelegramContact | AddressBookContact)[];
   counts: {
     contacts: number;
     noPhone: number;

@@ -58,6 +58,7 @@ test('the plus opens the scanner directly, on laptops too', async ({ page }) => 
   await stubCamera(page);
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Click to scan QR code' })).toHaveCount(0);
   await expect.poll(() => cameraCalls(page)).toBe(1);
   // Scanning from a photo and showing your own QR are not part of this flow (Share has your QR).
@@ -85,6 +86,7 @@ test('laptop: opening add contact moves the People cards with the profile transi
   // 9e169ed2) put it below the fold, so bring the first card into view first.
   await firstCard.scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
   const card = page.locator(`.contact-people [data-person-id="${first}"]`);
   const motion = await card.evaluate((element) => {
     const animation = element.getAnimations()[0];

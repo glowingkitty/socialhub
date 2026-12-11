@@ -199,6 +199,7 @@ test.describe('reduced motion', () => {
     await page.locator('.context-pane').getByRole('button', { name: /^Back to/ }).first().click();
     await expect(page.locator('.context-pane')).toHaveCount(0);
     await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
     const surface = desktop(page) ? '.contact-panel' : '.add-page';
     await expect(page.locator(surface)).toBeVisible();
     const transforms = await page.evaluate(() =>

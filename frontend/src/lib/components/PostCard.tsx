@@ -31,8 +31,7 @@ import ActionsMenu from "./ActionsMenu";
 import PostEditDialog from "./PostEditDialog";
 import PostEditHistory from "./PostEditHistory";
 import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
-import CrosspostStatus, { CrosspostLinks } from "./CrosspostStatus";
-import { crosspostResults } from "#lib/crosspost";
+import PostDetails, { hasExternalPosts } from "./PostDetails";
 import PostAudienceDialog, { audienceChangeResult } from "./PostAudienceDialog";
 import { postAuthorName } from "#lib/display-name";
 import { downloadLabel, downloadPostMedia } from "#lib/post-download";
@@ -89,7 +88,7 @@ export default function PostCard(props: Props) {
   const count = useRef<HTMLSpanElement>(null);
   const [liking, setLiking] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
-  const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines" | "audience" | "stop" | "edit" | "history">("");
+  const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines" | "details" | "audience" | "stop" | "edit" | "history">("");
   const [answering, setAnswering] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const shared = !!props.sharedLink;
@@ -108,6 +107,7 @@ export default function PostCard(props: Props) {
     else fullscreenRef.current = index;
   };
   const own = !shared && post.authorId === demo.me.id;
+  const external = hasExternalPosts(post, own);
   const posts = backend().posts;
   // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
   const dummy = !!props.dummy || !!post.dummy;
@@ -269,10 +269,9 @@ export default function PostCard(props: Props) {
             // own tap target, never part of the name's tap area.
             <span className="post-own-icons" data-component="PostCard">
               <button type="button" className="post-audience-icon" data-audience={post.audience} data-post-action="audience"
-                aria-label={posts.changeAudience ? t("posts.a11yAudienceChange", { audience: t(AUDIENCE_LABEL[post.audience]) }) : t(AUDIENCE_LABEL[post.audience])}
-                title={t(AUDIENCE_LABEL[post.audience])} data-component="PostCard"
-                onClick={posts.changeAudience ? () => setDialog("audience") : undefined}>
-                <AudienceIcon kind={post.audience} />
+                aria-label={t("posts.details")} title={t(AUDIENCE_LABEL[post.audience])} data-component="PostCard"
+                onClick={() => setDialog("details")}>
+                <AudienceIcon kind={post.audience} external={external} />
               </button>
               {post.sharedByLink && post.audience !== "public" ? (
                 <button type="button" className="post-link-icon" data-shared-by-link data-post-action="link"
@@ -282,8 +281,11 @@ export default function PostCard(props: Props) {
                 </button>
               ) : null}
             </span>
-          ) : !shared ? <span className="post-audience-icon" data-audience={post.audience} role="img"
-            aria-label={t(AUDIENCE_LABEL[post.audience])} title={t(AUDIENCE_LABEL[post.audience])}><AudienceIcon kind={post.audience} /></span> : null}
+          ) : !shared ? <button type="button" className="post-audience-icon" data-audience={post.audience} data-post-action="audience"
+                aria-label={t("posts.details")} title={t(AUDIENCE_LABEL[post.audience])} data-component="PostCard"
+                onClick={() => setDialog("details")}>
+                <AudienceIcon kind={post.audience} external={external} />
+              </button> : null}
           </div>
           {post.paidPartnership ? <p className="post-paid-label" data-paid-partnership data-component="PostCard">{t("posts.paidLabel")}</p> : null}
           {post.location && !shared ? (
@@ -336,9 +338,6 @@ export default function PostCard(props: Props) {
           </div>
         ) : null}
         {/* Only the author: where this public post was cross-posted through Buffer. */}
-        {own && post.audience === "public" && (crosspostResults[post.id] ?? post.crossposts)?.length
-          ? <CrosspostStatus postId={post.id} rows={post.crossposts ?? []} />
-          : post.crosspostLinks ? <CrosspostLinks links={post.crosspostLinks} /> : null}
         <p
           className={["post-text"].filter(Boolean).join(" ")}
           data-component="PostCard"
@@ -508,6 +507,8 @@ export default function PostCard(props: Props) {
           </div>
         </Modal>
       ) : null}
+      {dialog === "details" && <PostDetails post={post} own={own && !asPublic} onClose={() => setDialog("")}
+        onChange={own && !asPublic && posts.changeAudience ? () => setDialog("audience") : undefined} />}
       {dialog === "audience" ? (
         <PostAudienceDialog post={post} onClose={() => setDialog("")}
           onChange={async (audience) => {

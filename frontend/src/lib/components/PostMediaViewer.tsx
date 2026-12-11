@@ -1,3 +1,4 @@
+import PostDetails, { hasExternalPosts } from "./PostDetails";
 import { postGatherings } from "#lib/post-gatherings";
 import { savePostFile } from "#lib/post-download";
 import { formatBytes } from "#lib/chat-files";
@@ -217,6 +218,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   const drawerOpen = panel !== null;
   const [options, setOptions] = useState<{ x: number; y: number; opener: HTMLElement }>();
   const [report, setReport] = useState(false);
+  const [details, setDetails] = useState(false);
   const own = post.authorId === demo.me.id;
   // The comments drawer stays mounted while it slides out (owner, 29 Nov 2026: ease in and out).
   const [drawerShown, setDrawerShown] = useState<typeof panel>(null);
@@ -450,7 +452,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
       />
     </>);
   } else {
-    media = (
+    media = attachment || post.image || post.video ? (
       <img
         src={attachment ? (attachment.kind === "image" && attachment.source) || attachment.feed || attachment.thumbnail : (post.video
           ? videoPlaceholder(`post/${post.id}`, shape)
@@ -462,7 +464,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         draggable={false}
         onLoad={({ currentTarget }) => gesture.setMediaSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
       />
-    );
+    ) : null;
   }
 
   return (
@@ -482,6 +484,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
           {neighbors.next && <img className="viewer-neighbor next" src={neighbors.next} alt="" aria-hidden="true" draggable={false} />}
         </div>
       </div>
+      {details && <PostDetails post={post} own={own} onClose={() => setDetails(false)} />}
       <div className="viewer-chrome" data-hidden={focused || undefined} inert={focused} aria-hidden={focused}>
         <button className="viewer-close" type="button" aria-label={t("posts.a11yCloseFullscreen")} onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
@@ -504,7 +507,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
             <Icon name="comment" /><small>{post.comments.length}</small>
           </button>
           {!dummy && (!post.status || post.status === "published") && <button type="button" aria-label={t("posts.share")} aria-expanded={panel === "share"} onClick={() => toggleDrawer("share")}>
-            <Icon name="share" /><small>{t("posts.share")}</small>
+            <Icon name="share" />
           </button>}
           {!dummy && !own && !!backend().posts.report && !guestPublic && <button type="button" aria-label={t("posts.a11yPostOptions")} aria-haspopup="menu" aria-expanded={!!options}
             onClick={({ currentTarget }) => {
@@ -593,8 +596,11 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
                 <span>
                   <strong><Highlight text={postAuthorName(author, post, false, post.authorId === demo.me.id)} query={query} /></strong>
-                  <small>{created === undefined ? post.time : formatPostTime(created, now)} · <AudienceIcon kind={post.audience} size={14} /></small>
+                  <small>{created === undefined ? post.time : formatPostTime(created, now)}</small>
                 </span>
+              </button>
+              <button type="button" className="viewer-post-link" aria-label={t("posts.details")} onClick={() => setDetails(true)}>
+                <AudienceIcon kind={post.audience} size={18} external={hasExternalPosts(post, own)} />
               </button>
               {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>{t("posts.viewPost")}</button>}
             </div>

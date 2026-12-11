@@ -47,7 +47,7 @@ export function correctShape(points: InkPoint[]): InkPoint[] {
     return [start, to];
   }
 
-  if (gap < size * 0.24 && Math.min(w, h) > 16 && length > size * 2.2 && length < size * 3.6) {
+  if (gap < size * 0.24 && Math.min(w, h) > 16 && length > size * 1.8 && length < size * 3.6) {
     const cx = x + w / 2, cy = y + h / 2;
     const ring = Array.from({ length: 72 }, (_, i) => {
       const t = i * Math.PI / 36;

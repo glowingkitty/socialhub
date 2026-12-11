@@ -1,3 +1,4 @@
+import Modal from "#lib/Modal";
 import { useEffect, useId, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { demo, personById } from "#lib/demo";
@@ -111,10 +112,15 @@ export default function PostShare({ post, own, publicVisitor }: Props) {
 }
 
 function ShareLink({ url, copyStatus, onCopy, onShareError }: { url: string; copyStatus: string; onCopy: () => void; onShareError: () => void }) {
+  const [expanded, setExpanded] = useState(false);
   const qr = useMemo(() => QRCode.create(url, { errorCorrectionLevel: "M" }).modules, [url]);
   const dimension = qr.size + 8;
   const path = useMemo(() => Array.from(qr.data, (filled, index) => filled
     ? `M${index % qr.size + 4} ${Math.floor(index / qr.size) + 4}h1v1h-1z` : "").join(""), [qr]);
+  const code = (<svg aria-hidden="true" viewBox={`0 0 ${dimension} ${dimension}`} shapeRendering="crispEdges">
+        <rect width={dimension} height={dimension} fill="#fff" />
+        <path d={path} fill="#000" />
+      </svg>);
   const shareData = { url };
   const canShare = typeof navigator.share === "function" && (navigator.canShare?.(shareData) ?? true);
   return (
@@ -129,10 +135,11 @@ function ShareLink({ url, copyStatus, onCopy, onShareError }: { url: string; cop
         }}>{t("posts.shareVia")}</button>}
       </div>
       <span className={copyStatus === "copied" ? "sr-only" : "post-share-status"} role="status">{copyStatus === "copied" ? t("posts.copied") : copyStatus}</span>
-      <svg className="post-share-qr" role="img" aria-label={t("posts.a11yQr")} viewBox={`0 0 ${dimension} ${dimension}`} shapeRendering="crispEdges">
-        <rect width={dimension} height={dimension} fill="#fff" />
-        <path d={path} fill="#000" />
-      </svg>
+      <button type="button" className="post-share-qr" aria-label={t("posts.a11yQr")} aria-haspopup="dialog"
+        onClick={() => setExpanded(true)}>{code}</button>
+      {expanded && <Modal className="post-qr-fullscreen" aria-label={t("posts.a11yQr")} onClose={() => setExpanded(false)}>
+        <button type="button" aria-label={t("common.close")} onClick={() => setExpanded(false)}>{code}</button>
+      </Modal>}
     </div>
   );
 }

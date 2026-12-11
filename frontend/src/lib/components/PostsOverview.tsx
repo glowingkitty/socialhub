@@ -18,7 +18,6 @@ import type { MapPin } from "#lib/people-map";
 import PostCard, { feedImageSrc } from "./PostCard";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
 import PostMediaViewer from "./PostMediaViewer";
-import PostSheet from "./PostSheet";
 import { LatestOwnGrid, LatestOwnRow } from "./LatestOwnPost";
 import SectionOverview from "./SectionOverview";
 import SectionList from "./SectionList";
@@ -106,8 +105,6 @@ export default function PostsOverview({
   const [initialAttachment, setInitialAttachment] = useState(0);
   const [highlight, setHighlight] = useState(false);
   const [showPinned, setShowPinned] = useState(false);
-  // A text-only own post opened from the compact row: on its own, with its comments.
-  const [ownOpen, setOwnOpen] = useState<string | null>(null);
   const pageSize = Math.max(1, paging?.pageSize ?? 10);
   const [limit, setLimit] = useState(pageSize);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -243,10 +240,9 @@ export default function PostsOverview({
     setReveal(first);
   }
 
-  // Own posts swipe among themselves; the others' posts among theirs.
-  const ownViewed = grid ? ownMedia : pinned && hasPostMedia(pinned) ? [pinned] : [];
-  const media = !mediaId ? [] : ownViewed.some((item) => item.id === mediaId) ? ownViewed : shownPosts.filter(hasPostMedia);
-  const ownOpenPost = ownOpen ? pinned?.id === ownOpen ? pinned : undefined : undefined;
+  // Match feed order across the latest own row and the groups that follow it.
+  const ownViewed = grid ? ownMedia : pinned ? [pinned] : [];
+  const media = [...ownViewed, ...ordered];
   const mediaIndex = media.findIndex((item) => item.id === mediaId);
   const post = media[mediaIndex];
   // Closing the viewer leaves the list on the post last viewed; past the last one, on what follows
@@ -362,7 +358,7 @@ export default function PostsOverview({
           </div>
         ) : undefined}
         onAuthor={onAuthor}
-        onOpen={() => hasPostMedia(pinned) ? setMediaId(pinned.id) : setOwnOpen(pinned.id)} /> : null}
+        onOpen={() => setMediaId(pinned.id)} /> : null}
       {grid ? <LatestOwnGrid posts={ownMedia} dummy={dummy} onOpen={(item) => setMediaId(item.id)} /> : null}
       {notice}
       {aiHidden > 0 ? (
@@ -397,13 +393,6 @@ export default function PostsOverview({
         </SectionList>
       </div>
       {!endsAtBreak ? moreButton : null}
-      {ownOpenPost ? (
-        <PostSheet label={t("posts.yourLatestPost")} onClose={() => setOwnOpen(null)}>
-          <div data-own-post-open={ownOpenPost.id}>
-            <PostCard post={ownOpenPost} query={query} onAuthor={(id) => { setOwnOpen(null); onAuthor(id); }} startsWithComments />
-          </div>
-        </PostSheet>
-      ) : null}
       {post ? (
         <PostMediaViewer
           post={post}

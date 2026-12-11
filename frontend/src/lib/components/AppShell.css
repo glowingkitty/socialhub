@@ -142,6 +142,9 @@
 }
 
 .add-fab.sc-appshell {
+  display: grid;
+  place-items: center;
+  padding: 0;
   position: fixed;
   bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
   inset-inline-end: 12px;

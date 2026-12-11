@@ -5,7 +5,7 @@ export default async function signalImport(page, { caption }) {
   await expect(page.getByRole("link", { name: "Import instead" })).toBeVisible();
   caption("Open Add contact and choose the Import instead link.");
   await page.waitForTimeout(950);
-  await page.getByRole("link", { name: "Import instead" }).click();
+  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
   await page.getByRole("button", { name: "Signal", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Import from Signal" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();

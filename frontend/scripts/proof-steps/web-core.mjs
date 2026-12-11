@@ -44,6 +44,7 @@ export default async function (page, { device }) {
   await pause(page, 1200);
 
   await page.getByRole("button", { name: "Add contact", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add contact", exact: true }).click();
   await pause(page);
   await page.getByRole("button", { name: "Add a contact manually" }).click();
   const contact = page.getByRole("region", { name: "Enter a contact" });

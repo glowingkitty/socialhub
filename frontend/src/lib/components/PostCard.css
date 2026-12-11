@@ -506,3 +506,8 @@ header[data-component="PostCard"]:has(.post-options) {
 }
 
 .post-gathering-cards { display: grid; gap: .4rem; }
+
+.profile-posts-content .post-text[data-component="PostCard"] {
+  margin-block-start: 0;
+  padding-block-start: 3px;
+}

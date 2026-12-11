@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 
 export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("button", { name: "Add contact", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add contact", exact: true }).click();
   await page.getByRole("button", { name: "Add a contact manually" }).click();
   const form = page.getByRole("region", { name: "Enter a contact" });
   const photo = Buffer.from(await page.evaluate(async () => {

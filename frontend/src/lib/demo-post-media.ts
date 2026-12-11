@@ -36,6 +36,7 @@ export interface PreparedPostMedia {
   /** Videos: still frames (JPEG) so a public video can be checked without decoding video. */
   keyframes?: Blob[];
   drawing?: DrawingVectors;
+  fromCamera?: boolean;
 }
 
 import { isSvgFile, svgImageSource } from "./svg-attachments";
