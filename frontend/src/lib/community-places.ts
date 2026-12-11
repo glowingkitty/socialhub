@@ -6,10 +6,15 @@ export function communityPlaces(community: SpaceItem): CommunityPlace[] {
   const address = community.address.trim();
   if (!address) return [];
   return [{
-    id: address.toLocaleLowerCase().replace(/\s+/g, " "),
+    id: communityPlaceId(address, community.city),
     address,
     city: community.city,
     latitude: community.latitude,
     longitude: community.longitude,
   }];
+}
+
+export function communityPlaceId(address: string, city = "") {
+  const clean = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  return `${clean(city)}\n${clean(address)}`;
 }

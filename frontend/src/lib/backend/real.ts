@@ -706,6 +706,7 @@ type SpaceRow = {
   id: string; title: string; category: string; description: string; address: string | null;
   hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
   listing_source?: ListingSource | null; website?: string | null;
+  meeting_places?: { id: string; address: string; city: string | null; latitude: number | null; longitude: number | null }[];
 };
 function toSpace(space: SpaceRow): SpaceItem {
   return {
@@ -716,6 +717,9 @@ function toSpace(space: SpaceRow): SpaceItem {
     interests: fromWire({ ids: space.interests }),
     listingSource: space.listing_source ?? undefined,
     website: space.website ?? undefined,
+    meetingPlaces: space.meeting_places?.map(({ id, address, city, latitude, longitude }) => ({
+      id, address, city: city ?? undefined, latitude: latitude ?? undefined, longitude: longitude ?? undefined,
+    })),
   };
 }
 

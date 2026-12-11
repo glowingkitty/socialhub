@@ -1,3 +1,7 @@
+import { demo } from "#lib/demo";
+import { itemProjects } from "#lib/gatherings";
+import { postMedia } from "#lib/demo-post-store";
+import { pictureSrc } from "#lib/media";
 import { mentionDetail } from "#lib/chat-mentions";
 import type { MessageMention } from "#lib/types";
 import MentionIcon from "./MentionIcon";
@@ -16,8 +20,13 @@ interface Props {
  */
 export default function MentionCard({ mention, onOpen }: Props) {
   const noun = mention.kind === "space" ? "community" : mention.kind;
+  const item = mention.kind === "project"
+    ? itemProjects.get(mention.id) ?? demo.projects.find(({ id }) => id === mention.id)
+    : (mention.kind === "event" ? demo.events : demo.spaces).find(({ id }) => id === mention.id);
+  const localCover = item && postMedia(item)[0];
+  const cover = localCover?.thumbnail || (item?.image ? pictureSrc(`${mention.kind}/${mention.id}`, item.image) : undefined);
   const contents = <>
-    <span className="mention-card-mark" data-component="MentionCard"><MentionIcon kind={mention.kind} /></span>
+    <span className="mention-card-mark" data-component="MentionCard">{cover ? <img src={cover} alt="" loading="lazy" /> : <MentionIcon kind={mention.kind} />}</span>
     <span className="mention-card-text" data-component="MentionCard">
       <span className="mention-card-name" dir="auto">{mention.name}</span>
       <span className="mention-card-detail" dir="auto">{mentionDetail(mention)}</span>

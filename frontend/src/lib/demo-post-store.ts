@@ -181,7 +181,7 @@ export async function postMediaFiles(postId: string): Promise<{ kind: PostMediaV
   return out;
 }
 
-export function postMedia(post: Post): readonly PostMediaView[] {
+export function postMedia(post: Pick<Post, "id">): readonly PostMediaView[] {
   return mediaByPost.get(post.id) ?? [];
 }
 

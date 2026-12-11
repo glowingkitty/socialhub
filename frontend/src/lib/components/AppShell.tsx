@@ -1,3 +1,4 @@
+import { communityPlaceId } from "#lib/community-places";
 import { congressEvents } from "#lib/conference-schedule";
 import ConnectionScanSheet from "./ConnectionScanSheet";
 import { sectionHasItems } from "#lib/section-items";
@@ -175,6 +176,7 @@ export default function AppShell({
     newHours: "",
     newInterests: [] as OwnInterest[],
     savingNew: false,
+    newMeetingPlaces: "",
     newLocation: REAL_BACKEND ? "" : "xHain Hack & Makespace",
     desktop: true,
     chromeHidden: false,
@@ -627,6 +629,7 @@ export default function AppShell({
   function saveNew(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!state.newTitle.trim()) return;
+    const meetingPlaces = [...new Set(state.newMeetingPlaces.split("\n").map((address) => address.trim()).filter(Boolean))].slice(0, 9);
     if (REAL_BACKEND) {
       if (state.savingNew) return;
       const data = backend();
@@ -635,11 +638,12 @@ export default function AppShell({
       const description = state.newDescription.trim();
       const interests = state.newInterests.map((item) => item.key);
       const create = async () => {
-        await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests });
+        await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests, meeting_places: meetingPlaces.map((address) => ({ address })) });
         state.adding = false;
         state.newTitle = "";
         state.newDescription = "";
         state.newLocation = "";
+        state.newMeetingPlaces = "";
         state.newExternalUrl = "";
         state.newCity = "";
         state.newCategory = "";
@@ -680,6 +684,9 @@ export default function AppShell({
         hostId: demo.me.id,
         title: state.newTitle.trim(),
         address: state.newLocation,
+        meetingPlaces: [...new Set([state.newLocation.trim(), ...meetingPlaces])].filter(Boolean).map((address) => ({
+          id: communityPlaceId(address, state.newCity.trim()), address, city: state.newCity.trim() || undefined,
+        })),
         visitors: [],
         interests: state.newInterests.map((item) => item.key),
         description:
@@ -691,6 +698,7 @@ export default function AppShell({
     state.adding = false;
     state.newTitle = "";
     state.newInterests = [];
+    state.newMeetingPlaces = "";
     notify(
       section === "events"
         ? "Your event has been added to the demo."
@@ -1501,6 +1509,12 @@ export default function AppShell({
                 />
               </label>
               ) : null}
+              {section === "spaces" && (
+                <label>Other meeting places (optional)
+                  <textarea rows={2} placeholder="One address per line" maxLength={2700} value={state.newMeetingPlaces}
+                    onChange={(event) => { state.newMeetingPlaces = event.currentTarget.value; }} />
+                </label>
+              )}
               {section === "events" ? (
                 <>
                   <label className={["sc-appshell"].filter(Boolean).join(" ")}>
