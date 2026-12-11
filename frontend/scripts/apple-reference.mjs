@@ -1637,6 +1637,7 @@ STATES.push(
   { id: "detail-event-tabbar", hash: "events", fresh: true, click: ".gathering",
     measure: [".context-pane .back", ".nav-position", ".bottom-nav a"] },
   { id: "detail-profile-tabbar", hash: "people", fresh: true, click: lena,
+    devices: ["iphone", "ipad", "ipad-landscape", "mac"],
     measure: [".context-pane .back-wrap", ".nav-position", ".bottom-nav a"] },
 );
 // Sticker library (29 Nov 2026, docs/specs/stickers.md; native ChatsUITests/StickerPacksUITests,
