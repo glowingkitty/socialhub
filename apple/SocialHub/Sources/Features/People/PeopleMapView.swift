@@ -33,7 +33,7 @@ struct PeopleMapView: View {
 
     private var validPins: [PeopleMapPin] { pins.filter { CLLocationCoordinate2DIsValid($0.point.mapCoordinate) } }
     private var shown: [PeopleMapPin] { validPins.filter(layers.allows) }
-    private var pinKey: String { validPins.map { "\($0.id):\($0.latitude):\($0.longitude)" }.sorted().joined(separator: "|") }
+    private var pinKey: String { shown.map { "\($0.id):\($0.latitude):\($0.longitude)" }.sorted().joined(separator: "|") }
 
     var body: some View {
         // The outer reader keeps the safe area (for the legend under the top bar); the map fills it all.
@@ -88,7 +88,7 @@ struct PeopleMapView: View {
             .overlay(alignment: size.width >= 760 ? .top : .topLeading) {
                 PeopleMapLegend(kinds: PeopleMapLayers.kinds(pins), layers: $layers)
                     .padding(.top, safeTop + TopBar.height + 4)
-                    .padding(.leading, size.width >= 760 ? 0 : 12)
+                    .padding(.horizontal, size.width >= 760 ? 0 : 12)
             }
             .onChange(of: layers) { _, next in
                 if let stored = next.stored { UserDefaults.standard.set(stored, forKey: PeopleMapLayers.storageKey) }
@@ -231,7 +231,7 @@ struct PeopleMapView: View {
         let width = Double(size.width), height = Double(size.height)
         aspect = height / width
         let city = center.flatMap { CLLocationCoordinate2DIsValid($0.mapCoordinate) ? $0 : nil }
-        let focus = PeopleDirectory.initialPins(validPins, center: city)
+        let focus = PeopleDirectory.initialPins(shown, center: city)
         let next: MKCoordinateRegion
         if focus.count > 1 {
             let lats = focus.map(\.latitude), lons = focus.map(\.longitude)
@@ -555,10 +555,15 @@ struct PeopleMapLegend: View {
 
     var body: some View {
         if kinds.home || kinds.met || kinds.current {
-            HStack(spacing: 6) {
-                if kinds.home { toggle("Home", on: layers.home, id: "map-layer-home") { layers.home.toggle() } icon: { HomeLegendIcon() } }
-                if kinds.current { toggle("Current city", on: layers.current, id: "map-layer-current") { layers.current.toggle() } icon: { CurrentCityIcon() } }
-                if kinds.met { toggle("Where we met", on: layers.met, id: "map-layer-met") { layers.met.toggle() } icon: { MetLegendIcon() } }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { toggles(compact: false) }
+                    .fixedSize(horizontal: true, vertical: false)
+                HStack(spacing: 4) { toggles(compact: true) }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 4) { toggles(compact: true, includeMeeting: false) }
+                    meetingToggle(compact: true)
+                }
             }
             .padding(4)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.page.opacity(0.92)))
@@ -569,17 +574,35 @@ struct PeopleMapLegend: View {
         }
     }
 
-    private func toggle<Icon: View>(_ title: String, on: Bool, id: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
+    @ViewBuilder
+    private func toggles(compact: Bool, includeMeeting: Bool = true) -> some View {
+        if kinds.home {
+            toggle("Home", on: layers.home, id: "map-layer-home", compact: compact) { layers.home.toggle() } icon: { HomeLegendIcon() }
+        }
+        if kinds.current {
+            toggle("Current city", on: layers.current, id: "map-layer-current", compact: compact) { layers.current.toggle() } icon: { CurrentCityIcon() }
+        }
+        if includeMeeting { meetingToggle(compact: compact) }
+    }
+
+    @ViewBuilder
+    private func meetingToggle(compact: Bool) -> some View {
+        if kinds.met {
+            toggle("Where we met", on: layers.met, id: "map-layer-met", compact: compact) { layers.met.toggle() } icon: { MetLegendIcon() }
+        }
+    }
+
+    private func toggle<Icon: View>(_ title: String, on: Bool, id: String, compact: Bool, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: compact ? 4 : 6) {
                 icon()
                     .frame(width: 24, height: 24)
                     .background(Circle().fill(theme.page))
                     .shadow(color: Color.black.opacity(0.25), radius: 1.5, x: 0, y: 1)
                     .opacity(on ? 1 : 0.5)
-                Text(title).font(.lexend(13.6, .semibold)).foregroundStyle(on ? theme.ink : theme.muted)
+                Text(title).font(.lexend(compact ? 12.8 : 13.6, .semibold)).foregroundStyle(on ? theme.ink : theme.muted)
             }
-            .padding(.leading, 8).padding(.trailing, 12)
+            .padding(.leading, compact ? 5 : 8).padding(.trailing, compact ? 7 : 12)
             .frame(minHeight: 40)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? theme.surface : Color.clear))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)

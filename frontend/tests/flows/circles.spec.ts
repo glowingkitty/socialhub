@@ -14,7 +14,7 @@ test('People circles preserve seeded order through filters, profile interactions
  await page.getByRole('button',{name:'Search and filter',exact:true}).click();
  await page.getByRole('tab',{name:'Close friends',exact:true}).click();
  // The filter narrows the combined section to close friends.
- await expect(page.locator('.section-group')).toHaveCount(4);
+ await expect(page.locator('.section-group')).toHaveCount(1);
  expect(await page.locator('.section-group').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')))).toEqual(['connections']);
  await page.getByRole('tab',{name:'Nearby',exact:true}).click();expect(await personOrder(page)).toEqual(initial);
  await page.getByRole('button',{name:'Show results',exact:true}).click();

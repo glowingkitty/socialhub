@@ -352,7 +352,7 @@ export default function PeoplePage({
             mini={false}
             expanded={mapOn}
             onCollapse={() => setMapView("people", false)}
-            listLabel={view === "travel" ? "People for your upcoming visit" : "People by city"}
+            listLabel={view === "travel" ? "People for your upcoming visit" : "People list"}
             listClassName="sc-peoplepage page-content people-list section-card-width"
             map={
               <div className="map osm" data-component="SectionMap">
