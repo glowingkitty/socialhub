@@ -267,11 +267,11 @@ while IFS= read -r tree; do
     # A retry can rebuild its own intermediates. Keep the resolved packages, simulator
     # framework, logs and recordings so this doesn't repeat downloads or lose evidence.
     run="${SOCIALHUB_CURRENT_RUN_DIR:-}"
-    if [[ "${SOCIALHUB_RECLAIM_RETRY_PRODUCTS:-}" == 1 && -d "$run" && ! -L "$run" &&
+    if [[ "${SOCIALHUB_RECLAIM_RETRY_PRODUCTS:-}" == 1 && -d "$run" && ! -L "$run" && ! -L "$tree/apple/build" &&
           "$(dirname "$run")" == "$tree/apple/build" && "$run" != "$tree/apple/build/core" ]] &&
         (( $(free_kb) < minimum_gb * 1048576 )); then
       for products in "$run/rust" "$run/dd/Build" "$run/dd/ModuleCache.noindex"; do
-        if [[ -d "$products" && ! -L "$products" ]] &&
+        if [[ -d "$products" && ! -L "$products" && ! -L "$(dirname "$products")" ]] &&
             git -C "$tree" check-ignore -q -- "${products#"$tree"/}" 2>/dev/null; then
           remove "$products" "intermediate products of the requesting retry"
         fi
