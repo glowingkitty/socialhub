@@ -20,6 +20,7 @@ export { VideoCanceled } from "./post-video";
 export interface PreparedPostMedia {
   id: string;
   kind: "image" | "video";
+  document?: { filename: string; file: Blob; pages?: number };
   /** Photos: the full variant (2560 px). Videos: the processed MP4. */
   file: Blob;
   /** Grid size (480 px): photo, or the video's poster. */
@@ -38,7 +39,7 @@ export interface PreparedPostMedia {
 
 import { isSvgFile, svgImageSource } from "./svg-attachments";
 
-export const POST_MEDIA_ACCEPT = "image/svg+xml,.svg,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.m4v";
+export const POST_MEDIA_ACCEPT = ".pdf,.doc,.docx,.docm,.xls,.xlsx,.xlsm,.xlsb,.csv,.tsv,.txt,.md,.markdown,.ppt,.pptx,.pptm,.odt,.ods,.odp,.rtf,image/svg+xml,.svg,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.m4v";
 
 function dimensions(width: number, height: number, maxEdge: number) {
   const scale = Math.min(1, maxEdge / Math.max(width, height));

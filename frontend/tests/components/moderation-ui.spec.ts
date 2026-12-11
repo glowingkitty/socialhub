@@ -23,6 +23,16 @@ test('report sheet: picking a category sends the report and shows the answer wit
   expect(await events(page)).toEqual(['report:violence', 'human-review', 'hide', 'close:gone']);
 });
 
+test('a report receipt opens with the original timestamp and follow-up actions', async ({ page }) => {
+  await page.goto('/dev/preview/ReportSheet?variant=receipt&chrome=0');
+  const sheet = page.getByRole('dialog', { name: 'Report post' });
+  await expect(sheet.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeVisible();
+  await expect(sheet.locator('time')).toHaveAttribute('datetime', '2026-12-10T12:15:00Z');
+  await expect(sheet.locator('.report-sheet-category')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Hide this post' })).toBeEnabled();
+  await expect(sheet.getByRole('button', { name: 'Block Rowan' })).toBeEnabled();
+});
+
 test('report sheet answers: removed, a person looks at it, and the stored answer', async ({ page }) => {
   await preview(page, 'ReportSheet', 'removes');
   const sheet = page.getByRole('dialog', { name: 'Report post' });

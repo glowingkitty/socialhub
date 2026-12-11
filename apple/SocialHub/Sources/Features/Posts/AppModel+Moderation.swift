@@ -121,6 +121,11 @@ extension AppModel {
         return answer
     }
 
+    func postReportReceipt(_ post: Post) async throws -> ReportAnswer? {
+        if moderatesLive(post.id), let live = guest.live { return try await live.postReportReceipt(post.id) }
+        return demoModeration.receipt(id: post.id, revision: post.revision)
+    }
+
     func requestHumanReview(_ reportId: String, postId: String) async throws {
         if moderatesLive(postId), let live = guest.live {
             try await live.requestHumanReview(reportId)
@@ -247,6 +252,25 @@ extension AppModel {
         if let index = state.posts.firstIndex(where: { $0.id == id }) { change(&state.posts[index]) }
         for key in authorPosts.keys {
             if let index = authorPosts[key]?.firstIndex(where: { $0.id == id }) { change(&authorPosts[key]![index]) }
+        }
+    }
+
+    func toggleProfilePin(_ id: String) {
+        guard let post = postById(id), isOwnPost(post) else { return }
+        let pinned = post.profilePinnedAt == nil
+        Task { @MainActor in
+            do {
+                let timestamp: Date?
+                if moderatesLive(id), let live = guest.live {
+                    timestamp = try await live.setProfilePin(id, pinned: pinned)
+                } else {
+                    timestamp = pinned ? Date() : nil
+                }
+                updatePost(id) { $0.profilePinnedAt = timestamp }
+                notify(timestamp == nil ? "Unpinned from your profile." : "Pinned to your profile.")
+            } catch {
+                notify("Couldn’t update your profile pin. Try again.")
+            }
         }
     }
 

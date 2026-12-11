@@ -35,7 +35,7 @@ import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureVerification } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
-import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer, ReportCategory } from "./types";
+import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project, SpaceItem } from "../types";
@@ -675,7 +675,7 @@ const verification: NonNullable<Backend["verification"]> = {
     return fromCoreVerification(await core<CoreVerification>("verification_status"));
   },
 };
-type FeedPage = { posts: CorePost[]; next_cursor: number | null };
+type FeedPage = { posts: CorePost[]; pinned_posts?: CorePost[]; next_cursor: number | null };
 
 async function publicCatalog<T>(path: string): Promise<T> {
   const response = await fetch(`${API_URL}/public/${path}`);
@@ -784,6 +784,7 @@ function toPost(p: CorePost): Post | null {
     ...(p.crosspost_links?.length ? { crosspostLinks: p.crosspost_links } : {}),
     ...(p.revision ? { revision: p.revision } : {}),
     ...(p.edited_at ? { editedAt: p.edited_at } : {}),
+    ...(p.profile_pinned_at ? { profilePinnedAt: p.profile_pinned_at } : {}),
     ...(p.paid_partnership ? { paidPartnership: true } : {}),
   };
 }
@@ -798,7 +799,6 @@ function dropReported(id: string, parent?: string) {
   }
 }
 /** The category each reported item was reported with (to hide it later with the same answer). */
-const reportedAs = new Map<string, ReportCategory>();
 function registerItemMedia(view: CoreItemView) {
   if (view.media?.length) registerRemoteMedia(view.id, view.media, feedMediaLoader(view.id));
 }
@@ -2021,9 +2021,11 @@ const realBackend: Backend = {
       if (comment.authorId === "me" || comment.authorId === session.status?.account?.id) await core("post_delete", { id: comment.id });
       else await core("comment_delete", { post: post.id, id: comment.id });
     },
+    postReportReceipt({ id }) {
+      return core<CoreReportAnswer | null>("post_report_receipt", { id });
+    },
     async reportPost(target, category, hide = false) {
       const answer = await core<CoreReportAnswer>("report", { kind: "post", id: target.id, category, hide });
-      reportedAs.set(target.id, category);
       if (hide) dropReported(target.id, target.parent);
       return answer;
     },
@@ -2031,10 +2033,7 @@ const realBackend: Backend = {
       await core("report_human_review", { id: reportId, note: note ?? "" });
     },
     async hide({ id }) {
-      // Reporting the same version again returns the stored answer (no new check, no strike)
-      // and hides it for this account.
-      // The list drops it when the report sheet closes (PostCard, PostComments).
-      await core("report", { kind: "post", id, category: reportedAs.get(id) ?? "other", hide: true });
+      await core("post_hide", { id });
     },
     async edit(post, changes) {
       const args: Record<string, unknown> = { id: post.id };
@@ -2149,6 +2148,13 @@ const realBackend: Backend = {
       if (authorId && authorId !== "me") rememberIdentityKey(authorId, view.author_key);
       return { post, author: sharedAuthor(view.author, authorId), authorId, sourceId: view.id };
     },
+    async setProfilePin(id, pinned) {
+      const result = await core<{ profile_pinned_at: string | null }>("post_profile_pin", { id, pinned });
+      for (const post of demo.posts) {
+        if (post.id === id) post.profilePinnedAt = result.profile_pinned_at ?? undefined;
+      }
+      return result.profile_pinned_at;
+    },
     async authorPosts(personId) {
       const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
       if (!author) return [];
@@ -2166,7 +2172,8 @@ const realBackend: Backend = {
         });
       }
       const page = await core<FeedPage>("author_page", { id: author, limit: 50 });
-      return page.posts.map(toPost).filter((post): post is Post => !!post);
+      const posts = new Map([...page.posts, ...(page.pinned_posts ?? [])].map((post) => [post.id, post]));
+      return [...posts.values()].map(toPost).filter((post): post is Post => !!post);
     },
   },
   events: {

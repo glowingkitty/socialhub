@@ -5,7 +5,7 @@
  * break the guidelines", or "a person will look at it"). Either way it offers Hide, Block the
  * author and Request human review. Native: ReportSheet.swift.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PostSheet from "./PostSheet";
 import type { ReportAnswer, ReportCategory } from "#lib/backend/types";
 import { categoryLabel } from "./StatementOfReasons";
@@ -41,12 +41,14 @@ interface Props extends ReportSheetActions {
   onClose: (gone: boolean) => void;
   /** Previews: start with this answer. */
   answer?: ReportAnswer;
+  lookup?: () => Promise<ReportAnswer | null>;
 }
 
-type Step = { at: "choose" } | { at: "checking"; category: ReportCategory } | { at: "answer"; answer: ReportAnswer } | { at: "error"; category: ReportCategory; message: string };
+type Step = { at: "choose" | "loading" | "lookup-error" } | { at: "checking"; category: ReportCategory } | { at: "answer"; answer: ReportAnswer } | { at: "error"; category: ReportCategory; message: string };
 
-export default function ReportSheet({ noun, encrypted, authorName, onClose, report, humanReview, hide, block, answer: initial }: Props) {
-  const [step, setStep] = useState<Step>(initial ? { at: "answer", answer: initial } : { at: "choose" });
+export default function ReportSheet({ noun, encrypted, authorName, onClose, report, humanReview, hide, block, answer: initial, lookup }: Props) {
+  const [step, setStep] = useState<Step>(initial ? { at: "answer", answer: initial } : { at: lookup ? "loading" : "choose" });
+  const [lookupAttempt, setLookupAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
@@ -56,6 +58,17 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
   const heading = useRef<HTMLHeadingElement>(null);
   const gone = hidden || blocked || (step.at === "answer" && step.answer.result === "removed");
   const Noun = noun === "post" ? "Post" : "Comment";
+
+  useEffect(() => {
+    if (!lookup || initial) return;
+    let active = true;
+    void lookup().then((answer) => {
+      if (active) setStep(answer ? { at: "answer", answer } : { at: "choose" });
+    }).catch(() => {
+      if (active) setStep({ at: "lookup-error" });
+    });
+    return () => { active = false; };
+  }, [initial, lookup, lookupAttempt]);
 
   async function choose(category: ReportCategory) {
     setStep({ at: "checking", category });
@@ -70,6 +83,9 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
   }
 
   const result = step.at === "answer" ? step.answer : null;
+  const reportedAt = result?.reported_at ? new Date(result.reported_at) : undefined;
+  const reportedTime = reportedAt && Number.isFinite(reportedAt.getTime())
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(reportedAt) : undefined;
   const title = !result ? `Report ${noun}`
     : result.result === "removed" ? "Removed — it breaks the community guidelines"
     : result.result === "allowed" ? `This ${noun} doesn’t break the community guidelines`
@@ -79,13 +95,21 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
     <PostSheet label={`Report ${noun}`} closeLabel="Close" onClose={() => onClose(gone)}>
       <div className="report-sheet" data-component="ReportSheet" data-step={step.at} data-result={result?.result}>
         <h2 ref={heading} tabIndex={-1}>{title}</h2>
+        {step.at === "loading" ? <p role="status">Looking up reports…</p> : null}
+        {step.at === "lookup-error" ? <>
+          <p role="alert">Couldn’t load the report. Try again.</p>
+          <button type="button" className="button" onClick={() => {
+            setStep({ at: "loading" });
+            setLookupAttempt((count) => count + 1);
+          }}>Try again</button>
+        </> : null}
         {step.at === "choose" || step.at === "checking" || step.at === "error" ? <>
           <p className="report-sheet-hint" id="report-sheet-hint">What’s wrong with this {noun}? Tap one to send the report.</p>
           <ul className="report-sheet-categories" aria-describedby="report-sheet-hint" aria-busy={step.at === "checking" || undefined}>
             {REPORT_CATEGORIES.map(([value, label]) => (
               <li key={value}>
                 <button type="button" className="report-sheet-category" data-category={value}
-                  disabled={step.at === "checking"} aria-pressed={step.at !== "choose" && step.category === value}
+                  disabled={step.at === "checking"} aria-pressed={(step.at === "checking" || step.at === "error") && step.category === value}
                   onClick={() => void choose(value)}>{label}</button>
               </li>
             ))}
@@ -103,7 +127,8 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
             {result.result === "removed" ? <p>{`Thanks for reporting. It’s hidden for everyone now${result.category ? ` (${categoryLabel(result.category).toLowerCase()})` : ""}.`}</p>
               : result.result === "allowed" ? <p>Thanks for reporting. We checked it and it stays up.</p>
               : <p>Thanks for reporting. It stays up while a person decides.</p>}
-            {result.stored ? <p className="report-sheet-stored">This {noun} was checked before. This is the same answer.</p> : null}
+            {reportedTime ? <p>Reported <time dateTime={result.reported_at}>{reportedTime}</time></p> : null}
+            {result.stored && !reportedTime ? <p className="report-sheet-stored">This {noun} was checked before. This is the same answer.</p> : null}
           </div>
           <div className="report-sheet-actions" role="group" aria-label="What you can do">
             {result.result !== "removed" ? (

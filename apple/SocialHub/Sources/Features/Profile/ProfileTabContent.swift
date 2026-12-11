@@ -73,7 +73,11 @@ struct ProfileTabContent: View {
         let ai = AiMediaFilter.split(matching, hide: model.hideAiMedia && destination == nil)
         let filtered = ai.kept
         let focus = model.postMapFocus?.forScope(listScope)
-        let visibleItems = views.postsGrid ? filtered.filter(PostsMediaGrid.hasMedia) : filtered
+        let profilePins = (views.postsMap || destination != nil ? [] : filtered.filter { $0.profilePinnedAt != nil })
+            .sorted { ($0.profilePinnedAt ?? .distantPast) > ($1.profilePinnedAt ?? .distantPast) }
+        let pinnedIDs = Set(profilePins.map(\.id))
+        let chronological = filtered.filter { !pinnedIDs.contains($0.id) }
+        let visibleItems = views.postsGrid ? chronological.filter(PostsMediaGrid.hasMedia) : chronological
         let groups = views.postsSort == .newest
             ? ListGrouper.groupByNewest(visibleItems, dateOf: { $0.createdAt ?? ListGrouper.postDate($0.time) })
             : ListGrouper.flatList(visibleItems)
@@ -84,6 +88,18 @@ struct ProfileTabContent: View {
         } else if pinned != nil {
             SharedVisitPostView(place: .profile, personId: person.id)
                 .padding(.bottom, 12)
+        }
+        if !profilePins.isEmpty {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Pinned posts")
+                    .font(.lexend(14, .semibold))
+                    .foregroundStyle(theme.muted)
+                    .accessibilityAddTraits(.isHeader)
+                PostFeed(posts: profilePins)
+            }
+            .padding(.bottom, 20)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("profile-pinned-posts")
         }
         ZStack(alignment: .topLeading) {
             if hidden != nil && items.isEmpty {
@@ -109,7 +125,9 @@ struct ProfileTabContent: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if ai.hidden > 0 { AiHiddenNote(count: ai.hidden) }
                     if groups.isEmpty {
-                        emptyLine(views.postsGrid ? "No media posts match your filters." : "No posts match your search and filters.")
+                        if profilePins.isEmpty {
+                            emptyLine(views.postsGrid ? "No media posts match your filters." : "No posts match your search and filters.")
+                        }
                     } else {
                         ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
                             PostsGroupContent(heading: entry.element.heading, posts: entry.element.items, first: entry.offset == 0,

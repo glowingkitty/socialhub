@@ -9,8 +9,8 @@ stored it durably, or until the ordinary 30-day window (shorter for
 [handover](../handovers/2026-12-11-device-owned-chat-history.md).
 
 Code: server `crates/socialhub-server/src/relay.rs` (deliveries, acknowledgements, early deletion,
-chunked blobs, cloud backup, transfers), migration `0067_device_owned_history.sql`, the send log
-(`0066`); core `crates/socialhub-client-core/src/chat_history.rs` and `chat_backup.rs`; bridge ops
+chunked blobs, cloud backup, transfers), migration `0069_device_owned_history.sql`, the send log
+(`0068`); core `crates/socialhub-client-core/src/chat_history.rs` and `chat_backup.rs`; bridge ops
 in `crates/socialhub-web-core/src/lib.rs` (`relay_ack*`, `chat_backup_*`, `history_transfer_*`);
 web Settings → Backups `ChatHistorySettings.tsx`, `HistorySetup.tsx`, `HistoryBanner.tsx`, `core.worker.ts`
 (`afterCommit`); Apple `LiveHistory.swift`, `ChatHistorySettingsView.swift`,
@@ -30,7 +30,7 @@ web Settings → Backups `ChatHistorySettings.tsx`, `HistorySetup.tsx`, `History
 - **Device-scoped reads (phase 2).** With early deletion on, `GET /chats/{id}/messages` serves an
   application packet only to the devices in its snapshot, archive grant or not: a device added later
   gets older history only from an approved transfer or a backup. Rows without a snapshot (written
-  before `0067`) keep the legacy reads until their ordinary expiry.
+  before `0069`) keep the legacy reads until their ordinary expiry.
 - **Acknowledgement.** `POST /chats/deliveries/ack {messages}` is bound to the session's pinned MLS
   device (`login_sessions.device_id → account_devices.mls_device_id`); ids not addressed to it are
   ignored, repeats are harmless. Reads (`GET /chats/{id}/messages`) filter welcomes to the session's
@@ -45,13 +45,13 @@ web Settings → Backups `ChatHistorySettings.tsx`, `HistorySetup.tsx`, `History
 - **Ciphertext-free metadata.** Chat visibility after a deletion, the clear cutoff and reply
   reminders read `chat_send_log` (id, chat, sender, kind, sequence, destination, request digest,
   created and ordinary expiry), never `chat_messages`, so ending a packet early changes none of
-  them. Send retries and daily quotas already use it (`0066`).
+  them. Send retries and daily quotas already use it (`0068`).
 
 ## Migration (non-destructive)
 
 1. **Phase 1, now (default).** Snapshots and acknowledgements are collected; nothing is deleted
    early; legacy reads (`GET …/messages`, archive grants, `history`) keep working. Rows written
-   before `0067` (or by an old binary) have no snapshot and keep their ordinary expiry.
+   before `0069` (or by an old binary) have no snapshot and keep their ordinary expiry.
 2. **Phase 2 (`SOCIALHUB_CHAT_RELAY_EARLY_DELETE=true`).** The worker ends a packet (sets
    `expires_at` to now; the regular expiry deletes it, so **legal holds apply unchanged** and held
    rows stay out of reads) when, ten minutes after it was accepted:
@@ -121,7 +121,7 @@ opens the same choices:
   keeps, newest first, up to 100 MiB each, until the cap (`chat_backup_media_put`, then
   `chat_backup_upload {with_media}`); only kept, untimed, not view-limited messages qualify. A
   browser keeps photo previews only and adds none: its backups keep the current set. The current
-  backup lists its media (`chat_backups.media_blob_ids`, `0068`); media a new backup no longer uses is
+  backup lists its media (`chat_backups.media_blob_ids`, `0070`); media a new backup no longer uses is
   retired after the new pointer is published and the worker never collects listed media. After a
   cloud restore Apple fetches `GET /me/chat-backup/media` and stores each item opened with the
   same key (`chat_backup_media_get`), only for a message that came back. The backup file stays

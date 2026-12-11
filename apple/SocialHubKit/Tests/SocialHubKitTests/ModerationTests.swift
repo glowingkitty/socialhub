@@ -54,6 +54,11 @@ final class ModerationTests: XCTestCase {
         XCTAssertTrue(again.stored)
         XCTAssertEqual(again.category, "harassment")
         // An edited version is checked fresh.
+        XCTAssertEqual(again.id, first.id)
+        XCTAssertNotNil(first.reportedAt)
+        XCTAssertEqual(store.receipt(id: "drawing", revision: 0)?.reportedAt, first.reportedAt)
+        XCTAssertNil(store.receipt(id: "drawing", revision: 1))
+
         let edited = store.report(id: "drawing", text: "Make something", revision: 1, category: .other, reportId: "r3")
         XCTAssertFalse(edited.stored)
         XCTAssertEqual(edited.result, .review)

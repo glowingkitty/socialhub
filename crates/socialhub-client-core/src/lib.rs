@@ -2246,6 +2246,7 @@ impl<T: Transport> Client<T> {
         );
         for item in &items {
             check_chat_media(chat_id, item)?;
+            check_document_send_size(item)?;
         }
         let mut body = json!({"text":caption,"media":items});
         let retirement = if let Some(policy) = expiry {
@@ -2780,6 +2781,21 @@ fn transcript_ok(v: &Value) -> bool {
 }
 /// A chat media item names this conversation's media and gives a plausible size. Photos and
 /// videos (`chat` objects with sizes) or a voice message / any file (`chat_file`, one object).
+fn check_document_send_size(item: &Value) -> Result<()> {
+    use crate::media_meta::files::{is_document, MAX_DOCUMENT_BYTES};
+    ensure!(
+        item["kind"] != "file"
+            || item["file"]["size"].as_u64().unwrap_or_default() <= MAX_DOCUMENT_BYTES
+            || !is_document(
+                item["filename"].as_str().unwrap_or_default(),
+                item["mime"].as_str().unwrap_or_default(),
+                &[],
+            ),
+        "413: document_too_large"
+    );
+    Ok(())
+}
+
 fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
     let file = &item["file"];
     crate::media::validate_manifest(file)?;
@@ -2957,9 +2973,16 @@ mod tests {
     fn imports_and_later_edits_stay_out_of_the_sync_queue() {
         let mut c = unlocked();
         let imported = c
-            .contact_import_form(None, &json!({"name":"Private person","phone":"+12025550101"}), None)
+            .contact_import_form(
+                None,
+                &json!({"name":"Private person","phone":"+12025550101"}),
+                None,
+            )
             .unwrap();
-        assert_eq!(c.contact_show(&imported).unwrap()["relationship"], "contact");
+        assert_eq!(
+            c.contact_show(&imported).unwrap()["relationship"],
+            "contact"
+        );
         assert_eq!(c.contacts_pending(), 0);
 
         let existing = c
@@ -2967,8 +2990,13 @@ mod tests {
             .unwrap();
         c.contact_import_form(Some(&existing), &json!({"phone":"+12025550102"}), None)
             .unwrap();
-        c.contact_save_form(Some(&existing), &json!({"notes":"Private edit"}), None, false)
-            .unwrap();
+        c.contact_save_form(
+            Some(&existing),
+            &json!({"notes":"Private edit"}),
+            None,
+            false,
+        )
+        .unwrap();
         assert_eq!(c.contact_show(&existing).unwrap()["phone"], "+12025550102");
         assert_eq!(c.contact_show(&existing).unwrap()["notes"], "Private edit");
         let pending = c.contacts()["pending"].to_string();

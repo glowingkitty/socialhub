@@ -47,7 +47,8 @@ export async function postDownloadFiles(post: Post): Promise<{ name: string; blo
   const files = await postMediaFiles(post.id);
   if (!files.length) throw new Error("media_not_found");
   const when = stamp(post);
-  return Promise.all(files.map(async ({ kind, blob }, index) => {
+  return Promise.all(files.map(async ({ kind, blob, filename }, index) => {
+    if (filename) return { name: filename, blob };
     const type = await typeOf(blob, kind);
     const typed = blob.type === type ? blob : new Blob([blob], { type });
     const number = files.length > 1 ? ` ${index + 1}` : "";
@@ -55,7 +56,7 @@ export async function postDownloadFiles(post: Post): Promise<{ name: string; blo
   }));
 }
 
-function save(blob: Blob, name: string) {
+export function savePostFile(blob: Blob, name: string) {
   const href = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = href;
@@ -69,7 +70,7 @@ function save(blob: Blob, name: string) {
 /** Save the post's photos and videos: one file, or one ZIP with a file per item. */
 export async function downloadPostMedia(post: Post) {
   const files = await postDownloadFiles(post);
-  if (files.length === 1) return save(files[0].blob, files[0].name);
+  if (files.length === 1) return savePostFile(files[0].blob, files[0].name);
   const zip = await buildZip(files.map(({ name, blob }) => ({ path: name, data: blob })));
-  save(new Blob([zip], { type: "application/zip" }), `SocialHub post ${stamp(post)}.zip`);
+  savePostFile(new Blob([zip], { type: "application/zip" }), `SocialHub post ${stamp(post)}.zip`);
 }

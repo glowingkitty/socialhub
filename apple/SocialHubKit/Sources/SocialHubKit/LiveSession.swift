@@ -265,7 +265,6 @@ public final class LiveSession {
     @ObservationIgnored var feedRevision = 0
     /// The category each reported post or comment was reported with (to hide it later with the
     /// same, stored answer; LiveModeration.swift).
-    @ObservationIgnored var reportedAs: [String: ReportCategory] = [:]
     /// Media descriptors per post id (`{index, mime, size, preview, feed, poster}`; the keys stay in the core).
     public internal(set) var postMediaItems: [String: [LivePostMedia]] = [:]
     /// Upcoming events this account may see (LiveItems.swift); nil until loaded and for guests.
@@ -1516,7 +1515,8 @@ public final class LiveSession {
         for item in attachments {
             try Task.checkCancellation()
             try ChatFilesLogic.check(item)
-            let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true)], bytes: item.data)
+            let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true),
+                                                        "filename": .string(item.filename), "mime": .string(item.mime)], bytes: item.data)
             guard let handle = begun["handle"].text else { throw CoreError("unknown_media") }
             handles.append(handle)
             if let thumbnail = item.thumbnail {

@@ -128,6 +128,7 @@ pub(crate) fn seal_public_drawings(
     author: &Value,
     post: &str,
 ) -> Result<()> {
+    // `get_mut`, not `body["media"]`: indexing would add `"media": null` to text-only posts.
     for item in body
         .get_mut("media")
         .and_then(Value::as_array_mut)
@@ -160,6 +161,7 @@ pub(crate) fn open_public_drawings(
     author: &Value,
     post: &str,
 ) {
+    // `get_mut`, not `body["media"]`: indexing would add `"media": null` to text-only posts.
     for item in body
         .get_mut("media")
         .and_then(Value::as_array_mut)
@@ -217,6 +219,23 @@ pub fn validate_manifest(m: &Value) -> Result<()> {
             "invalid_media_manifest"
         );
     }
+    if !m["document"].is_null() {
+        let document = &m["document"];
+        ensure!(
+            m["scope"] == "post"
+                && m["mime"] == "image/jpeg"
+                && document["scope"] == "post"
+                && document["document"].is_null()
+                && document["size"].as_u64().is_some_and(
+                    |size| size > 0 && size <= crate::media_meta::files::MAX_DOCUMENT_BYTES
+                )
+                && document["filename"]
+                    .as_str()
+                    .is_some_and(valid_document_filename),
+            "invalid_document_attachment"
+        );
+        validate_manifest(document)?;
+    }
     // Photo variants (feed size; a video's full-size poster), each its own encrypted object.
     for (field, max) in [("feed", MAX_FEED), ("poster", MAX_POSTER)] {
         if !m[field].is_null() {
@@ -229,13 +248,22 @@ pub fn validate_manifest(m: &Value) -> Result<()> {
     }
     Ok(())
 }
+pub fn valid_document_filename(name: &str) -> bool {
+    !name.is_empty()
+        && name.chars().count() <= 120
+        && !name.starts_with('.')
+        && !name
+            .chars()
+            .any(|c| c.is_control() || ['/', '\\', ':', '"'].contains(&c))
+}
+
 /// Every object id a manifest makes readable (the file and its preview).
 pub fn object_ids(m: &Value) -> Vec<String> {
     let mut ids = vec![];
     if let Some(id) = m["object_id"].as_str() {
         ids.push(id.to_owned());
     }
-    for field in ["preview", "feed", "poster"] {
+    for field in ["preview", "feed", "poster", "document"] {
         if let Some(id) = m[field]["object_id"].as_str() {
             ids.push(id.to_owned());
         }
@@ -299,6 +327,21 @@ impl<T: Transport> Client<T> {
         chat: Option<&str>,
         filename: Option<&str>,
     ) -> Result<Value> {
+        self.prepare_media_with_mime(source, scope, chat, filename, None)
+    }
+
+    fn prepare_media_with_mime(
+        &mut self,
+        source: &mut dyn ChunkSource,
+        scope: &str,
+        chat: Option<&str>,
+        filename: Option<&str>,
+        mime_override: Option<&str>,
+    ) -> Result<Value> {
+        let identify = |head: &[u8]| match mime_override {
+            Some(mime) => Ok(mime),
+            None => sniff(scope, head),
+        };
         // Guests receive media but cannot send any (the server refuses the upload too).
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(
@@ -323,7 +366,7 @@ impl<T: Transport> Client<T> {
             source.read_chunk(index, &mut buf)?;
             hash.update(&buf);
             if index == 0 {
-                let mime = sniff(scope, &buf)?;
+                let mime = identify(&buf)?;
                 // Analysis hook: a future check of private media would run here, *before*
                 // encryption. It is intentionally unset; see docs/specs/media.md.
                 if let Some(check) = self.media_check {
@@ -332,7 +375,7 @@ impl<T: Transport> Client<T> {
             }
         }
         source.read_chunk(0, &mut buf)?;
-        let mime = sniff(scope, &buf)?;
+        let mime = identify(&buf)?;
         let object_id = crate::uid();
         Ok(json!({
             "v": 1, "kind": "media", "object_id": object_id,
@@ -490,6 +533,47 @@ impl<T: Transport> Client<T> {
             .map(|o| o.values().map(|v| v["manifest"].clone()).collect())
             .unwrap_or_default()
     }
+    pub fn add_post_document(
+        &mut self,
+        manifest: &mut Value,
+        filename: &str,
+        bytes: &[u8],
+    ) -> Result<()> {
+        ensure!(
+            manifest["scope"] == "post" && manifest["mime"] == "image/jpeg",
+            "invalid_document_attachment"
+        );
+        ensure!(valid_document_filename(filename), "invalid_filename");
+        let document = self.upload_post_document(filename, bytes)?;
+        if let Some(id) = manifest["document"]["object_id"].as_str() {
+            if document["object_id"] != id {
+                self.discard_media(&manifest["document"])?;
+            }
+        }
+        manifest["document"] = document;
+        Ok(())
+    }
+
+    fn upload_post_document(&mut self, name: &str, bytes: &[u8]) -> Result<Value> {
+        use crate::media_meta::files::{is_document, public_document_mime, MAX_DOCUMENT_BYTES};
+        ensure!(
+            !bytes.is_empty() && bytes.len() as u64 <= MAX_DOCUMENT_BYTES,
+            "413: document_too_large"
+        );
+        ensure!(is_document(name, "", bytes), "unsupported_document");
+        let mime = public_document_mime(name, bytes).unwrap_or("application/octet-stream");
+        let clean = crate::media_meta::clean_file(bytes).bytes;
+        ensure!(
+            clean.len() as u64 <= MAX_DOCUMENT_BYTES,
+            "413: document_too_large"
+        );
+        let mut source = MemorySource(&clean);
+        let document =
+            self.prepare_media_with_mime(&mut source, "post", None, Some(name), Some(mime))?;
+        self.upload_media(&document, &mut source)?;
+        Ok(document)
+    }
+
     /// Attach an encrypted preview (thumbnail/poster frame made by the platform) to a manifest.
     pub fn add_preview(&mut self, manifest: &mut Value, preview: &[u8]) -> Result<()> {
         ensure!(
@@ -637,6 +721,23 @@ impl<T: Transport> Client<T> {
                 out[field] = copy(self, &manifest[field])?;
             }
         }
+        if let Some(filename) = manifest["document"]["filename"].as_str() {
+            let mut bytes = Vec::new();
+            self.download_media(
+                &manifest["document"],
+                &mut |b| {
+                    bytes.extend_from_slice(b);
+                    Ok(())
+                },
+                &mut NoCache,
+            )?;
+            let mut document = self.upload_post_document(filename, &bytes)?;
+            if manifest["document"]["pages"].is_u64() {
+                document["pages"] = manifest["document"]["pages"].clone();
+            }
+            uploaded.push(document.clone());
+            out["document"] = document;
+        }
         for (key, value) in manifest.as_object().into_iter().flatten() {
             // Display metadata (dimensions, duration, alt text…) carries over unchanged.
             if !out.as_object().is_some_and(|o| o.contains_key(key)) && key != "keyframes" {
@@ -654,6 +755,7 @@ impl<T: Transport> Client<T> {
         let mut manifest = manifest.clone();
         if let Some(fields) = manifest.as_object_mut() {
             fields.remove("drawing");
+            fields.remove("document");
         }
         self.post_json("/media/ai-check", json!({ "manifest": manifest }))
     }

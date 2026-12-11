@@ -786,15 +786,25 @@ pub(crate) async fn public_media(
     post: &str,
     manifest: &Value,
     range: Option<&header::HeaderValue>,
+    attachment: bool,
 ) -> Result<Response> {
-    let mime = match manifest["mime"].as_str() {
-        Some(
-            mime @ ("image/jpeg" | "image/png" | "image/webp" | "image/gif" | "image/avif"
-            | "video/mp4" | "video/webm" | "video/quicktime"),
-        ) => mime,
-        _ => return Err(ApiError::unavailable()),
+    let mime = if attachment {
+        "application/octet-stream"
+    } else {
+        match manifest["mime"].as_str() {
+            Some(
+                mime @ ("image/jpeg" | "image/png" | "image/webp" | "image/gif" | "image/avif"
+                | "video/mp4" | "video/webm" | "video/quicktime"),
+            ) => mime,
+            _ => return Err(ApiError::unavailable()),
+        }
     };
-    let (id, size, key) = disclosed_key(manifest, MAX_PLAINTEXT as u64)?;
+    let max = if attachment {
+        socialhub_media_meta::files::MAX_DOCUMENT_BYTES
+    } else {
+        MAX_PLAINTEXT as u64
+    };
+    let (id, size, key) = disclosed_key(manifest, max)?;
     if size == 0 {
         return Err(ApiError::unavailable());
     }
@@ -855,6 +865,24 @@ pub(crate) async fn public_media(
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CACHE_CONTROL, "private, no-store")
         .header("x-content-type-options", "nosniff");
+    if attachment {
+        let name: String = manifest["filename"]
+            .as_str()
+            .unwrap_or("document")
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || [' ', '.', '-', '_'].contains(&c) {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        response = response.header(
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{name}\""),
+        );
+    }
     if range.is_some() {
         response = response
             .status(StatusCode::PARTIAL_CONTENT)
