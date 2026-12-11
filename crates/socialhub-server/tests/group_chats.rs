@@ -734,7 +734,7 @@ fn group_read_receipts_are_on_or_off_for_everyone() {
 #[test]
 fn community_channels_keep_the_community_id_and_private_membership() {
     let s = system();
-    let mut alice = s.user_adapter("alice", false, "openmls");
+    let mut alice = s.user_adapter("alice", true, "openmls");
     alice.publish_device().unwrap();
     let mut bob = member(&s, "bobby", "openmls", &mut alice);
     let community = socialhub_client_core::uid();
