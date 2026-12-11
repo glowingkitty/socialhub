@@ -530,6 +530,9 @@ export interface MessageParams {
   "calls.needMetTapMet": undefined;
   "calls.outgoing": undefined;
   "calls.pillSharing": undefined;
+  "calls.recentsNote": undefined;
+  "calls.recentsToggleIpad": undefined;
+  "calls.recentsToggleIphone": undefined;
   "calls.relayGroup": undefined;
   "calls.relayNote": undefined;
   "calls.relayToggle": undefined;

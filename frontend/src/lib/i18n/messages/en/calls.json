@@ -190,5 +190,8 @@
   "groupOneInCall": "{name} is in the call",
   "groupListInCall": "{names} are in the call",
   "groupMoreInCall": "{first}, {second} and {count, number} others are in the call",
-  "cameraNeededApple": "SocialHub needs your camera for video. Allow it in Settings."
+  "cameraNeededApple": "SocialHub needs your camera for video. Allow it in Settings.",
+  "recentsToggleIphone": "Show calls in iPhone Recents",
+  "recentsToggleIpad": "Show calls in iPad Recents",
+  "recentsNote": "Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices."
 }

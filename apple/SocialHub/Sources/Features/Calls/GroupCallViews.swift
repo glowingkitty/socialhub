@@ -133,6 +133,18 @@ struct GroupCallScreenView: View {
         let audioOnly = call.media == .video && me != nil && !(me?.video ?? false) && !cameraAvailable
         return ZStack {
             theme.page.ignoresSafeArea()
+            #if os(iOS)
+            // Picture in Picture for a group video call: the first other camera that is on, else
+            // the group's name (CallPictureInPicture.swift).
+            if !call.demo, active, call.media == .video {
+                let shown = group.participants.first { !$0.isSelf && $0.camera }
+                CallPiPSource(track: shown.flatMap { media?.remoteCameraTrack($0.id) }, name: shown?.name ?? call.title,
+                              fill: true, engine: calls as? CallEngine)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            #endif
             VStack(spacing: 12) {
                 HStack {
                     if !ended {

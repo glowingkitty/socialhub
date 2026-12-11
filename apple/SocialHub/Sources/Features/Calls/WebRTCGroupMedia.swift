@@ -138,6 +138,7 @@ final class WebRTCGroupMedia: NSObject, GroupCallMedia {
         await stopCamera()
         let source = factory.videoSource()
         cameraCapturer = LKRTCCameraVideoCapturer(delegate: source)
+        WebRTCCallMedia.enableBackgroundCamera(cameraCapturer)
         guard await startCapture(device) else { return false }
         cameraDevice = device
         localCameraTrack = factory.videoTrack(with: source, trackId: "camera")

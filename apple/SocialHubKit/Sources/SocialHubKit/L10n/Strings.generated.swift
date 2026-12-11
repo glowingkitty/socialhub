@@ -1069,6 +1069,12 @@ extension L10n {
         public static var outgoing: String { L10n.string("calls.outgoing", "Outgoing") }
         /// Sharing
         public static var pillSharing: String { L10n.string("calls.pillSharing", "Sharing") }
+        /// Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices.
+        public static var recentsNote: String { L10n.string("calls.recentsNote", "Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices.") }
+        /// Show calls in iPad Recents
+        public static var recentsToggleIpad: String { L10n.string("calls.recentsToggleIpad", "Show calls in iPad Recents") }
+        /// Show calls in iPhone Recents
+        public static var recentsToggleIphone: String { L10n.string("calls.recentsToggleIphone", "Show calls in iPhone Recents") }
         /// Calls
         public static var relayGroup: String { L10n.string("calls.relayGroup", "Calls") }
         /// Calls with people you haven’t met in person always go through SocialHub’s relay, so neither of you learns the other’s IP address. Turn this on to relay every call. Relayed calls stay end-to-end encrypted; the relay only passes on scrambled audio.

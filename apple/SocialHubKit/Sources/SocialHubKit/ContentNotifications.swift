@@ -77,6 +77,9 @@ public struct NotificationPayload: Equatable, Sendable {
     /// Grouped likes: the likes since the last push (1 when missing).
     public var count: Int
     public var sealed: String?
+    /// A VoIP push's ids sealed by the server to this device (`"r"`: `{"v":1,"k","m","g"}`), so
+    /// Apple sees only the call id; `applyRouting` fills `chat`, `media` and `group` once opened.
+    public var routing: String?
 
     public init(kind: String, chat: String? = nil, post: String? = nil, call: String? = nil, comment: String? = nil,
                 group: Bool = false, media: String? = nil, count: Int = 1, sealed: String? = nil, person: String? = nil) {
@@ -102,6 +105,16 @@ public struct NotificationPayload: Equatable, Sendable {
         media = fields["media"].text ?? fields["m"].text
         count = max(1, fields["count"].int ?? 1)
         sealed = fields["sealed"].text ?? fields["s"].text
+        routing = fields["r"].text
+    }
+
+    /// Takes the chat, media and group flag from the opened `"r"` routing; anything that isn't
+    /// a version 1 routing object leaves the payload as it is.
+    public mutating func applyRouting(_ opened: Data?) {
+        guard let opened, let json = try? JSONDecoder().decode(JSONValue.self, from: opened), json["v"].int == 1 else { return }
+        if let chat = json["k"].text { self.chat = chat }
+        if let media = json["m"].text { self.media = media }
+        if let g = json["g"].int { group = g == 1 }
     }
 
     /// From `UNNotificationContent.userInfo` / `PKPushPayload.dictionaryPayload`.

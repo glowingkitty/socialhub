@@ -265,6 +265,10 @@ struct DemoMenu: View {
                 SpotlightSettingView()
                 #endif
                 CallRelaySettingView()
+                #if os(iOS)
+                // iPhone and iPad: calls in the Phone app's Recents (CallKit), off by default.
+                CallRecentsSettingView()
+                #endif
                 // Silent rejects can be undone here (docs/specs/invite-links.md).
                 RejectedRequestsView()
                 // Blocked people (chat info → Block, requests, reports): Unblock never reconnects.

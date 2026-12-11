@@ -175,4 +175,29 @@ final class CallsUITests: SocialHubUITestCase {
         relay.tap()
         XCTAssertTrue(relay.isSelected)
     }
+
+    /// iPhone and iPad (CallKit): "Show calls in iPhone Recents" is off by default and says iOS
+    /// syncs Recents to iCloud. Mac: not shown.
+    func testCallsInRecentsSetting() {
+        let app = launch(section: "people")
+        app.buttons["open-menu"].tap()
+        let privacy = app.buttons["settings-group-privacy"]
+        waitFor(privacy)
+        privacy.tap()
+        let recents = app.buttons["calls-in-recents"]
+        #if os(iOS)
+        waitFor(recents)
+        XCTAssertFalse(recents.isSelected, "off by default, like Signal")
+        XCTAssertTrue(recents.label.hasPrefix("Show calls in iP"))
+        XCTAssertTrue(app.staticTexts["calls-in-recents-note"].label.contains("iCloud"))
+        snapshot(app, "settings-calls-in-recents-light")
+        recents.tap()
+        XCTAssertTrue(recents.isSelected)
+        recents.tap()
+        XCTAssertFalse(recents.isSelected)
+        #else
+        waitFor(app.buttons["call-always-relay"])
+        XCTAssertFalse(recents.exists)
+        #endif
+    }
 }

@@ -190,5 +190,8 @@
   "groupOneInCall": "{name} ist im Anruf",
   "groupListInCall": "{names} sind im Anruf",
   "groupMoreInCall": "{first}, {second} und {count, number} weitere sind im Anruf",
-  "cameraNeededApple": "Erlaube SocialHub in den Einstellungen den Kamerazugriff für Videoanrufe."
+  "cameraNeededApple": "Erlaube SocialHub in den Einstellungen den Kamerazugriff für Videoanrufe.",
+  "recentsToggleIphone": "Anrufe in der iPhone-Anrufliste zeigen",
+  "recentsToggleIpad": "Anrufe in der iPad-Anrufliste zeigen",
+  "recentsNote": "Aus: SocialHub-Anrufe bleiben aus der Anrufliste dieses Geräts heraus. An: Sie erscheinen in der Anrufliste, du kannst von dort zurückrufen, und iOS synchronisiert diese Liste über iCloud mit deinen anderen Apple-Geräten."
 }

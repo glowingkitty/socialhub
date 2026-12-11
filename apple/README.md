@@ -205,6 +205,19 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- CallKit, Recents and Picture in Picture (11 Dec 2026, docs/specs/calls.md "The system call
+  screen"). Kit: `CallsTests.testVideoCallCameraScreenAndTheOtherSidesMedia` (PiP keeps the camera
+  in the background, pauses it when PiP ends), `testTheSystemCallScreenHearsAboutInAppMute`,
+  `ContentNotificationsTests.testPayloadsAndThreads` (the server-sealed `"r"` routing); compiled on
+  Linux (`swift build --build-tests`). UI: `CallsUITests.testCallsInRecentsSetting` (off by
+  default, iCloud note, toggles; not on the Mac; screenshot `<device>-light-settings-calls-in-recents`).
+  The system screen, lock-screen answer, AirPods/CarPlay/Watch, hold and swap with a phone call,
+  Recents call-back and Picture in Picture (camera kept, tap to return) need a real iPhone or iPad
+  (the Simulator covers only part of CallKit and no VoIP pushes); Marco checks them on his device. Parity:
+  web unchanged; the system call screen, the Recents setting and PiP are iPhone/iPad-only
+  (CallKit/AVKit, allowed: OS-owned flows and platform conventions); the Mac keeps its in-app call
+  window. No new web state, so no `apple-reference.mjs` entry.
+
 - Scheduled messages and posts. `ScheduleTests` covers the 30-day window, late/waiting status and
   scheduled post outcomes. `ScheduleUITests` covers hold-to-schedule, schedule list, edit and
   cancel for chats and posts, with named `message-schedule-date`, `message-schedule-list` and

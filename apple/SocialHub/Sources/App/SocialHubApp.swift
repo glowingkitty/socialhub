@@ -32,6 +32,9 @@
 //
 // Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
 import SwiftUI
+#if os(iOS)
+import Intents
+#endif
 import SocialHubKit
 #if os(iOS)
 import CoreSpotlight
@@ -227,6 +230,12 @@ struct RootView: View {
                     return
                 }
                 if await model.loadSpotlightDestination(identifier, live: live) { spotlightResult = nil }
+            }
+            // Calling back a SocialHub call from Recents (Settings: "Show calls in iPhone Recents").
+            .onContinueUserActivity("INStartCallIntent") { activity in
+                guard let intent = activity.interaction?.intent as? INStartCallIntent,
+                      let handle = intent.contacts?.first?.personHandle?.value else { return }
+                CallKitController.shared.startFromRecents(handle: handle, video: intent.callCapability == .videoCall)
             }
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
                 guard model.spotlightEnabled, !model.appLock.settings.enabled,

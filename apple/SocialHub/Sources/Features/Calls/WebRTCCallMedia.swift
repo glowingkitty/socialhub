@@ -251,6 +251,7 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         guard allowed, let device = device(facing) else { return false }
         let source = Self.factory.videoSource()
         cameraCapturer = LKRTCCameraVideoCapturer(delegate: source)
+        Self.enableBackgroundCamera(cameraCapturer)
         guard await startCapture(device) else { return false }
         cameraDevice = device
         let track = Self.factory.videoTrack(with: source, trackId: "camera")
@@ -259,6 +260,27 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         onEvent?(.tracks)
         return true
     }
+    /// Picture in Picture (CallPictureInPicture.swift): the camera may keep filming while the app
+    /// is in the background. iOS 18+ allows it for apps with the `voip` background mode (no
+    /// entitlement needed); elsewhere the engine pauses the camera in the background as before.
+    static let backgroundCameraSupported: Bool = {
+        #if os(iOS)
+        AVCaptureSession().isMultitaskingCameraAccessSupported
+        #else
+        false
+        #endif
+    }()
+
+    static func enableBackgroundCamera(_ capturer: LKRTCCameraVideoCapturer?) {
+        #if os(iOS)
+        guard backgroundCameraSupported, let session = capturer?.captureSession,
+              session.isMultitaskingCameraAccessSupported else { return }
+        session.beginConfiguration()
+        session.isMultitaskingCameraAccessEnabled = true
+        session.commitConfiguration()
+        #endif
+    }
+
     private func stopCamera() async {
         if let capturer = cameraCapturer {
             await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in capturer.stopCapture { done.resume() } }

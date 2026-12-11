@@ -108,6 +108,8 @@ final class AppModel: DemoStateHolder {
     var calls: (any CallSurface)?
     /// Settings → Privacy and security: "Always relay calls to hide my IP address".
     var alwaysRelayCalls = false
+    /// Settings → Privacy and security (iPhone and iPad): calls in the Phone app's Recents (off).
+    var callsInRecents = false
 
     /// The visible bottom-bar section or full-screen route (add contact, own profile).
     private(set) var section: AppSection = .people
