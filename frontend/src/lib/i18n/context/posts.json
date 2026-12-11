@@ -55,5 +55,9 @@
   "a11yExpanded": "Accessibility value (state)",
   "a11yCollapsed": "Accessibility value (state)",
   "a11yLikes": "Accessibility value of the like button",
-  "a11yCommentCount": "Accessibility value of the comments button"
+  "a11yCommentCount": "Accessibility value of the comments button",
+  "linkWarning": "<strong> is bold; keep the tags",
+  "linkWarningLead": "Apple: bold first part of linkWarning",
+  "linkWarningRest": "Apple: rest of linkWarning after the bold part (starts with a comma)",
+  "copyFailedShort": "Apple: short label on the copy button after a failure"
 }

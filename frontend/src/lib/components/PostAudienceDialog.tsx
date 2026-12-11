@@ -4,28 +4,29 @@ import Modal from "#lib/Modal";
 import type { Post } from "#lib/types";
 import type { PublishResult } from "#lib/backend/types";
 import "./ReportDialog.css";
+import { t } from "#lib/i18n";
+import type { PlainKey } from "#lib/moderation-copy";
 
 type Audience = Post["audience"];
 
-export const AUDIENCE_CHOICES: [Audience, string, string][] = [
-  ["public", "Public", "Anyone can see it, also without an account."],
-  ["met", "People you’ve met", "End-to-end encrypted for the people you’ve met."],
-  ["close", "Close friends", "End-to-end encrypted for your close friends only."],
+export const AUDIENCE_CHOICES: [Audience, PlainKey, PlainKey][] = [
+  ["public", "posts.audiencePublic", "posts.audiencePublicHint"],
+  ["met", "posts.audienceMet", "posts.audienceMetHint"],
+  ["close", "posts.audienceClose", "posts.audienceCloseHint"],
 ];
 
 /** What the author is told before changing who can see a post. */
 export function audienceChangeNote(from: Audience, to: Audience): string {
-  const seen = "People who could see it before may already have seen it or kept a copy.";
-  if (to === "public") return `${seen} Once it’s public, anyone can see it, also without an account.`;
-  if (from === "public") return `${seen} From now on only ${to === "close" ? "your close friends" : "the people you’ve met"} can see it; the public copy is removed.`;
-  return `${seen} From now on only ${to === "close" ? "your close friends" : "the people you’ve met"} can see it.`;
+  if (to === "public") return t("posts.audienceNoteToPublic");
+  if (from === "public") return t(to === "close" ? "posts.audienceNotePublicToClose" : "posts.audienceNotePublicToMet");
+  return t(to === "close" ? "posts.audienceNoteToClose" : "posts.audienceNoteToMet");
 }
 
 /** The sentence after a change (or why it didn’t happen). */
 export function audienceChangeResult(result: PublishResult, to: Audience): string {
-  if (result.status === "blocked") return `It stays as it was: ${result.reason ?? "it breaks the community guidelines."}`;
-  if (result.status === "held" || result.status === "pending_moderation") return "It’s public once a person has reviewed it. Until then only you can see it.";
-  return to === "public" ? "Your post is public now." : to === "close" ? "Only your close friends can see your post now." : "Only people you’ve met can see your post now.";
+  if (result.status === "blocked") return result.reason != null ? t("posts.audienceBlockedReason", { reason: result.reason }) : t("posts.audienceBlocked");
+  if (result.status === "held" || result.status === "pending_moderation") return t("posts.audienceHeld");
+  return t(to === "public" ? "posts.audienceNowPublic" : to === "close" ? "posts.audienceNowClose" : "posts.audienceNowMet");
 }
 
 interface Props {
@@ -41,7 +42,7 @@ export default function PostAudienceDialog({ post, onChange, onClose }: Props) {
   const [error, setError] = useState("");
   const changed = choice !== post.audience;
   return (
-    <Modal className="report-dialog" aria-label="Who can see this post" onClose={onClose} data-component="ReportDialog">
+    <Modal className="report-dialog" aria-label={t("posts.audienceDialogLabel")} onClose={onClose} data-component="ReportDialog">
       <form method="dialog" data-component="PostAudienceDialog" onSubmit={async (event) => {
         event.preventDefault();
         if (!changed || saving) return;
@@ -52,27 +53,27 @@ export default function PostAudienceDialog({ post, onChange, onClose }: Props) {
           onClose();
         } catch (failure) {
           const message = (failure as Error)?.message ?? "";
-          setError(message.includes("503") ? "The check isn’t available right now. Try again in a few minutes."
-            : message.includes("429") ? "You changed posts often recently. Try again later."
-              : message.includes("quota") ? "You’ve reached this month’s public posts." : "Couldn’t change who can see it. Try again.");
+          setError(t(message.includes("503") ? "posts.audienceErrorUnavailable"
+            : message.includes("429") ? "posts.audienceErrorRate"
+              : message.includes("quota") ? "posts.audienceErrorQuota" : "posts.audienceErrorGeneric"));
           setSaving(false);
         }
       }}>
-        <h2>Who can see this post?</h2>
+        <h2>{t("posts.audienceDialogTitle")}</h2>
         <fieldset>
-          <legend className="sr-only">Audience</legend>
+          <legend className="sr-only">{t("posts.audienceLegend")}</legend>
           {AUDIENCE_CHOICES.map(([value, label, hint]) => (
             <label key={value} className="report-reason audience-choice">
               <input type="radio" name="audience" value={value} checked={choice === value} onChange={() => setChoice(value)} />
-              <span><strong><AudienceIcon kind={value} size={16} /> {label}</strong><br /><small>{hint}</small></span>
+              <span><strong><AudienceIcon kind={value} size={16} /> {t(label)}</strong><br /><small>{t(hint)}</small></span>
             </label>
           ))}
         </fieldset>
         {changed ? <p className="report-disclosure" role="note">{audienceChangeNote(post.audience, choice)}</p> : null}
         {error && <p className="report-error" role="alert">{error}</p>}
         <div className="report-actions">
-          <button type="button" className="button" onClick={onClose} disabled={saving}>Cancel</button>
-          <button type="submit" className="button primary" disabled={!changed || saving}>{saving ? (choice === "public" ? "Checking…" : "Saving…") : "Change"}</button>
+          <button type="button" className="button" onClick={onClose} disabled={saving}>{t("common.cancel")}</button>
+          <button type="submit" className="button primary" disabled={!changed || saving}>{t(saving ? (choice === "public" ? "posts.checking" : "posts.saving") : "posts.change")}</button>
         </div>
       </form>
     </Modal>
