@@ -58,7 +58,7 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   // others can send its address only to chats with people both have met (c31b912f).
   const link = new URL('/p/craft-night', baseURL).href;
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
-  await expect(panel.getByRole('img', { name: 'QR code for this post' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'QR code for this post' })).toHaveCount(0);
   await comments.click();
   await expect(panel).toHaveCount(0);
   await expect(commentPanel).toBeVisible();

@@ -36,6 +36,10 @@ export default async function (page, { caption, checkpoint }) {
     await expect(board.locator("polyline").last()).toHaveAttribute("points", /^(\S+ ){72}\S+$/);
     caption("The second stroke snaps into a circle after the rectangle.");
     await checkpoint("both-shapes-corrected");
+    await page.getByRole("button", { name: "Add sketch", exact: true }).click();
+    await expect(tools.getByRole("button", { name: "More", exact: true })).toHaveAttribute("data-extra-attached", "true");
+    caption("The More button gains a dot after the sketch is attached.");
+    await checkpoint("composer-attachment-dot");
     return;
   }
   if (view.includes("/dev/preview/PostMediaViewer")) {

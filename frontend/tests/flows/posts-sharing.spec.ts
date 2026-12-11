@@ -84,7 +84,7 @@ test('only the author shares an encrypted post by link; the viewer sees it plain
   await expect(warning).toHaveCount(0);
   const link = await field.inputValue();
   expect(link).toMatch(new RegExp(`^${new URL('/s/', baseURL).href}[A-Za-z0-9_-]{16,64}#k=.+`));
-  const [decoded] = await readBarcodes(await panel.getByRole('img', { name: 'QR code for this post' }).screenshot(), { formats: ['QRCode'] });
+  const [decoded] = await readBarcodes(await panel.getByRole('button', { name: 'QR code for this post' }).screenshot(), { formats: ['QRCode'] });
   expect(decoded?.text).toBe(link);
   await expect(pin.locator('[data-shared-by-link]')).toBeVisible();
   await expect(panel.locator('[data-share-active]')).toBeVisible();
