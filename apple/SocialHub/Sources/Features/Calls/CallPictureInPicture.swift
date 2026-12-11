@@ -76,7 +76,7 @@ final class PiPFrameRenderer: NSObject, LKRTCVideoRenderer, @unchecked Sendable 
         let width = i420.width, height = i420.height
         guard width > 0, height > 0 else { return nil }
         lock.lock()
-        if pool == nil || poolSize != (width, height) {
+        if pool == nil || poolSize.width != width || poolSize.height != height {
             let attributes: [String: Any] = [
                 kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
                 kCVPixelBufferWidthKey as String: width,
