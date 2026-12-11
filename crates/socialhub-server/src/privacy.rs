@@ -1103,11 +1103,30 @@ pub async fn purge_posts(c: &mut PgConnection, roots: &[String]) -> Result<u64> 
         .execute(&mut *c)
         .await?;
     // One statement: replies go with their parents (foreign keys are checked at its end).
-    Ok(sqlx::query("DELETE FROM posts WHERE id=ANY($1)")
+    let removed = sqlx::query("DELETE FROM posts WHERE id=ANY($1)")
         .bind(&ids)
         .execute(&mut *c)
         .await?
-        .rows_affected())
+        .rows_affected();
+    // A scheduled private post has a dedicated epoch. It is not shared with future posts.
+    let epochs: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM audience_epochs e WHERE frozen_for=ANY($1)
+           AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.epoch_id=e.id)",
+    )
+    .bind(&ids)
+    .fetch_all(&mut *c)
+    .await?;
+    if !epochs.is_empty() {
+        sqlx::query("DELETE FROM audience_grants WHERE epoch_id=ANY($1)")
+            .bind(&epochs)
+            .execute(&mut *c)
+            .await?;
+        sqlx::query("DELETE FROM audience_epochs WHERE id=ANY($1)")
+            .bind(&epochs)
+            .execute(&mut *c)
+            .await?;
+    }
+    Ok(removed)
 }
 
 /// Whether a post has a report that is not decided yet (it is then kept, hidden, until the

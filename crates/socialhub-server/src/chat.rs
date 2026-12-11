@@ -24,8 +24,11 @@ use sha2::{Digest, Sha256};
 use sqlx::{FromRow, PgConnection, Row};
 use std::collections::{BTreeMap, HashSet};
 
+pub(crate) mod scheduling;
+
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(scheduling::router())
         .route("/devices/{device_id}/key-package", put(package_write))
         .route("/people/{account_id}/key-packages", get(packages))
         .route(
@@ -143,6 +146,7 @@ pub(crate) struct Conversation {
     /// Groups: the name and photo, sealed with the current epoch's archive key (never plaintext).
     info: Option<Value>,
     info_version: i32,
+    messages_per_minute: Option<i16>,
 }
 impl Conversation {
     fn group(&self) -> bool {
@@ -879,14 +883,7 @@ async fn clear_through(
     Ok(())
 }
 
-async fn chat_send(
-    State(s): State<AppState>,
-    ip: ClientIp,
-    Path(id): Path<String>,
-    h: HeaderMap,
-    ApiJson(d): ApiJson<ChatWrite>,
-) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+fn validate_chat_write(d: &ChatWrite) -> Result<()> {
     d.packet.validate()?;
     if d.expected_sequence < 0 || d.grants.len() > 100 {
         return Err(ApiError::invalid("invalid_request"));
@@ -900,8 +897,15 @@ async fn chat_send(
     {
         return Err(ApiError::invalid("invalid_expiry"));
     }
-    let mut tx = s.pool.begin().await?;
-    let mut c = member(&mut tx, &id, &a.id, true).await?;
+    Ok(())
+}
+
+fn validate_chat_packet<'a>(
+    s: &AppState,
+    a: &Account,
+    chat: &str,
+    d: &'a ChatWrite,
+) -> Result<&'a str> {
     let m = &d.packet.message;
     if !exact(
         m,
@@ -921,7 +925,7 @@ async fn chat_send(
         ],
     ) || m["v"] != 1
         || m["purpose"] != "chat-message"
-        || m["conversation_id"] != c.id
+        || m["conversation_id"] != chat
         || m["sender_id"] != a.id
         || !matches!(
             m["kind"].as_str(),
@@ -937,9 +941,166 @@ async fn chat_send(
     opaque_id(string(m, "sender_device_id")?)?;
     verify(&a.signing_public_key, m, &d.packet.signature)?;
     // Guests get a small cap so files cannot travel inline (they cannot upload attachments).
-    if binary(&m["mls_message"], None)?.len() > s.settings.limits.message_bytes(&a) {
+    if binary(&m["mls_message"], None)?.len() > s.settings.limits.message_bytes(a) {
         return Err(ApiError::new(413, "message_too_large"));
     }
+    Ok(message_id)
+}
+
+async fn chat_members(conn: &mut PgConnection, chat: &str) -> Result<HashSet<String>> {
+    Ok(sqlx::query_scalar::<_, String>(
+        "SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active",
+    )
+    .bind(chat)
+    .fetch_all(conn)
+    .await?
+    .into_iter()
+    .collect())
+}
+
+async fn chat_hidden(
+    conn: &mut PgConnection,
+    c: &Conversation,
+    sender: &str,
+    members: &HashSet<String>,
+    application: bool,
+) -> Result<bool> {
+    // Blocks in 1:1 chats (docs/specs/message-requests.md "Block"): the blocker can't message
+    // the person they blocked; the blocked person's messages are stored for their own devices
+    // only (`destination_id` = sender) and the send looks like any other.
+    let mut hidden = false;
+    if !c.group() && application {
+        for other in members.iter().filter(|id| id.as_str() != sender) {
+            if crate::message_requests::blocked_by(&mut *conn, sender, other).await? {
+                return Err(ApiError::new(403, "blocked"));
+            }
+            hidden |= crate::message_requests::blocked_by(&mut *conn, other, sender).await?;
+        }
+    }
+    Ok(hidden)
+}
+
+async fn check_daily_message_limit(
+    conn: &mut PgConnection,
+    a: &Account,
+    now: DateTime<Utc>,
+) -> Result<()> {
+    sqlx::query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE")
+        .bind(&a.id)
+        .fetch_one(&mut *conn)
+        .await?;
+    let used:i64=sqlx::query_scalar("SELECT count(*) FROM chat_send_log WHERE sender_id=$1 AND kind='application' AND created_at >= $2").bind(&a.id).bind(now.date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *conn).await?;
+    let allowance = match crate::limits::Plan::from_column(&a.plan) {
+        crate::limits::Plan::Free => 50,
+        crate::limits::Plan::Plus => 500,
+        crate::limits::Plan::Pro | crate::limits::Plan::Max => 1500,
+    };
+    if used >= allowance {
+        return Err(ApiError::new(429, "daily_message_limit"));
+    }
+    Ok(())
+}
+
+struct PacketDelivery<'a> {
+    sender: &'a str,
+    sender_device: Option<(String, &'static str)>,
+    members: HashSet<String>,
+    hidden: bool,
+    scheduled: bool,
+    message_id: &'a str,
+    request_hash: String,
+    created: DateTime<Utc>,
+}
+
+async fn group_message_limited(
+    conn: &mut PgConnection,
+    c: &Conversation,
+    sender: &str,
+    now: DateTime<Utc>,
+) -> Result<bool> {
+    let Some(limit) = c.messages_per_minute.filter(|_| c.group()) else {
+        return Ok(false);
+    };
+    let used: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM chat_send_log WHERE conversation_id=$1 AND sender_id=$2
+          AND kind='application' AND created_at>$3",
+    )
+    .bind(&c.id)
+    .bind(sender)
+    .bind(now - Duration::minutes(1))
+    .fetch_one(conn)
+    .await?;
+    Ok(used >= i64::from(limit))
+}
+
+async fn store_chat_packet(
+    conn: &mut PgConnection,
+    c: &Conversation,
+    d: &ChatWrite,
+    delivery: PacketDelivery<'_>,
+) -> Result<()> {
+    let PacketDelivery {
+        sender,
+        sender_device,
+        members,
+        hidden,
+        scheduled,
+        message_id,
+        request_hash,
+        created,
+    } = delivery;
+    let m = &d.packet.message;
+    sqlx::query("UPDATE conversations SET sequence=$1,epoch_id=$2,info=$3 WHERE id=$4")
+        .bind(c.sequence)
+        .bind(&c.epoch_id)
+        .bind(&c.info)
+        .bind(&c.id)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("INSERT INTO chat_messages(id,conversation_id,sequence,sender_id,kind,epoch_id,destination_id,packet,request_hash,created_at,expires_at,scheduled) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)")
+        .bind(message_id).bind(&c.id).bind(c.sequence).bind(sender).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(sender) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+d.expires_in.map_or(Duration::days(30), Duration::seconds)).bind(scheduled).execute(&mut *conn).await?;
+    // Who should store this packet (docs/specs/chat-history.md "Relay"): a welcome goes to one
+    // device, a message to someone who blocked the sender only to the sender's own devices.
+    let recipients: Vec<String> = if m["kind"] == "welcome" {
+        vec![string(m, "destination_id")?.to_owned()]
+    } else if hidden {
+        vec![sender.to_owned()]
+    } else {
+        members.iter().cloned().collect()
+    };
+    crate::relay::snapshot(
+        &mut *conn,
+        message_id,
+        &recipients,
+        (m["kind"] == "welcome")
+            .then(|| m["destination_device_id"].as_str())
+            .flatten(),
+        sender_device
+            .as_ref()
+            .filter(|(device, _)| m["sender_device_id"] == device.as_str())
+            .map(|(device, class)| (sender, device.as_str(), *class)),
+    )
+    .await?;
+    sqlx::query("INSERT INTO outbox(topic,object_id) VALUES('chat.message',$1)")
+        .bind(message_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
+async fn chat_send(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    Path(id): Path<String>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<ChatWrite>,
+) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    validate_chat_write(&d)?;
+    let mut tx = s.pool.begin().await?;
+    let mut c = member(&mut tx, &id, &a.id, true).await?;
+    let message_id = validate_chat_packet(&s, &a, &c.id, &d)?;
+    let m = &d.packet.message;
     let request_hash = digest(&serde_json::to_value(&d).expect("message JSON"));
     let old: Option<(String, i32, String, DateTime<Utc>)> =
         sqlx::query_as("SELECT id,sequence,request_hash,created_at FROM chat_send_log WHERE id=$1")
@@ -970,26 +1131,8 @@ async fn chat_send(
         )
         .await?;
     }
-    let mut members: HashSet<String> = sqlx::query_scalar::<_, String>(
-        "SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active",
-    )
-    .bind(&c.id)
-    .fetch_all(&mut *tx)
-    .await?
-    .into_iter()
-    .collect();
-    // Blocks in 1:1 chats (docs/specs/message-requests.md "Block"): the blocker can't message
-    // the person they blocked; the blocked person's messages are stored for their own devices
-    // only (`destination_id` = sender) and the send looks like any other.
-    let mut hidden = false;
-    if !c.group() && m["kind"] == "application" {
-        for other in members.iter().filter(|id| **id != a.id) {
-            if crate::message_requests::blocked_by(&mut tx, &a.id, other).await? {
-                return Err(ApiError::new(403, "blocked"));
-            }
-            hidden |= crate::message_requests::blocked_by(&mut tx, other, &a.id).await?;
-        }
-    }
+    let mut members = chat_members(&mut tx, &c.id).await?;
+    let hidden = chat_hidden(&mut tx, &c, &a.id, &members, m["kind"] == "application").await?;
     let add = d.add_member.as_deref().filter(|v| !v.is_empty());
     let remove = d.remove_member.as_deref().filter(|v| !v.is_empty());
     let is_admin = admin(&mut tx, &c.id, &a.id).await?;
@@ -1136,18 +1279,9 @@ async fn chat_send(
         return Err(ApiError::invalid("unexpected_grants"));
     }
     if m["kind"] == "application" {
-        sqlx::query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE")
-            .bind(&a.id)
-            .fetch_one(&mut *tx)
-            .await?;
-        let used:i64=sqlx::query_scalar("SELECT count(*) FROM chat_send_log WHERE sender_id=$1 AND kind='application' AND created_at >= $2").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
-        let allowance = match crate::limits::Plan::from_column(&a.plan) {
-            crate::limits::Plan::Free => 50,
-            crate::limits::Plan::Plus => 500,
-            crate::limits::Plan::Pro | crate::limits::Plan::Max => 1500,
-        };
-        if used >= allowance {
-            return Err(ApiError::new(429, "daily_message_limit"));
+        check_daily_message_limit(&mut tx, &a, Utc::now()).await?;
+        if group_message_limited(&mut tx, &c, &a.id, Utc::now()).await? {
+            return Err(ApiError::new(429, "message_rate_limited"));
         }
         if m["epoch_id"] != json!(c.epoch_id) || m["archive"].is_null() {
             return Err(ApiError::new(409, "stale_archive_epoch"));
@@ -1197,42 +1331,23 @@ async fn chat_send(
             clear_through(&mut tx, &c.id, hint, c.sequence).await?;
         }
     }
-    sqlx::query("UPDATE conversations SET sequence=$1,epoch_id=$2,info=$3 WHERE id=$4")
-        .bind(c.sequence)
-        .bind(&c.epoch_id)
-        .bind(&c.info)
-        .bind(&c.id)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("INSERT INTO chat_messages(id,conversation_id,sequence,sender_id,kind,epoch_id,destination_id,packet,request_hash,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
-        .bind(message_id).bind(&c.id).bind(c.sequence).bind(&a.id).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(a.id.as_str()) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+d.expires_in.map_or(Duration::days(30), Duration::seconds)).execute(&mut *tx).await?;
-    // Who should store this packet (docs/specs/chat-history.md "Relay"): a welcome goes to one
-    // device, a message to someone who blocked the sender only to the sender's own devices.
-    let recipients: Vec<String> = if m["kind"] == "welcome" {
-        vec![string(m, "destination_id")?.to_owned()]
-    } else if hidden {
-        vec![a.id.clone()]
-    } else {
-        members.iter().cloned().collect()
-    };
     let sender_device = crate::relay::session_device(&s, &h, &a).await?;
-    crate::relay::snapshot(
+    store_chat_packet(
         &mut tx,
-        message_id,
-        &recipients,
-        (m["kind"] == "welcome")
-            .then(|| m["destination_device_id"].as_str())
-            .flatten(),
-        sender_device
-            .as_ref()
-            .filter(|(device, _)| m["sender_device_id"] == device.as_str())
-            .map(|(device, class)| (a.id.as_str(), device.as_str(), *class)),
+        &c,
+        &d,
+        PacketDelivery {
+            sender: &a.id,
+            sender_device,
+            members,
+            hidden,
+            scheduled: false,
+            message_id,
+            request_hash,
+            created,
+        },
     )
     .await?;
-    sqlx::query("INSERT INTO outbox(topic,object_id) VALUES('chat.message',$1)")
-        .bind(message_id)
-        .execute(&mut *tx)
-        .await?;
     tx.commit().await?;
     // Content notifications: application messages only, never one a recipient blocked.
     if let (Some(previews), Some("application"), false) =
@@ -1519,7 +1634,7 @@ async fn chat_messages(
             }
         }
         let sender = person(&mut conn, &row.get::<String, _>("sender_id")).await?;
-        out.push(json!({"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":packet,"sender":public(&sender)}));
+        out.push(json!({"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":packet,"sender":public(&sender),"scheduled":row.get::<bool,_>("scheduled")}));
     }
     // The sealed receipts of the chat's current members (one per device; opened on devices only).
     let receipts: Vec<(String, String, String, Value, DateTime<Utc>)> = sqlx::query_as(

@@ -1,13 +1,11 @@
 # Scheduled messages and posts
 
-Status on 11 December 2026: implementation is waiting on the delivery policy for changed chat epochs.
+## Approved delivery policy
 
-## Decision needed
-
-Should 1:1 and group schedules both wait for a sender device to refresh the ciphertext when their
-encryption epoch changes? Recommended: release unchanged-epoch messages on time with the sender
-offline. For a changed epoch, try a silent wake on native Apple. On web, retry when the sender's
-browser next syncs. Record a sender-only “Sent late” note when a deferred message is delivered.
+Marco confirmed on 11 December 2026 that these rules apply to both direct and group chats.
+The relay releases an unchanged-epoch packet while the sender is offline. When the epoch
+changes, it waits for fresh ciphertext. Native Apple uses a best-effort silent wake; browsers
+retry on the next sync or open. The sender sees “Sent late” after a deferred delivery.
 
 - Both chat kinds use MLS and the same current-epoch check in
   [chat.rs](../../crates/socialhub-server/src/chat.rs). Device enrollment or a reset can change the
@@ -35,7 +33,7 @@ browser next syncs. Record a sender-only “Sent late” note when a deferred me
   Treat pending checks and provider outages as incomplete. Only submit to Buffer after all
   required moderation checks and any paid-partnership confirmation pass.
 - The multi-account Buffer changes are in commits `b7f905e4` and `1bef3387` on
-  `feat/spotlight-buffer-beta`, outside the inspected main revision. Build scheduling on that
+  `feat/spotlight-buffer-beta`, now on main. Build scheduling on that
   account and channel model. Buffer supports `customScheduled` with `dueAt`. Use the selected
   account's transient key for each request. Retain the returned job ID and state for edit,
   reschedule and cancel, and handle per-channel failures and ambiguous responses.

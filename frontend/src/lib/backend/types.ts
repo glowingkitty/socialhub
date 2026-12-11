@@ -403,7 +403,7 @@ export interface PublishResult {
   id: string;
   /** `needs_paid_promotion_answer`: a public post that looks like paid promotion waits for the
    *  author's yes or no (`setPaidPartnership`); a nudge, never a block. */
-  status?: PostStatus | "published" | "needs_paid_promotion_answer";
+  status?: PostStatus | "published" | "scheduled" | "needs_paid_promotion_answer";
   reason?: string;
   moderation?: PostModeration;
 }
@@ -445,9 +445,11 @@ export interface MediaUploads {
 /** The upload-time AI check of one item; a failure shows nothing (posting checks again). */
 export type MediaAiCheck = { phase: "checking" } | { phase: "done"; ai: boolean } | { phase: "failed" };
 export interface PostsBackend {
+  schedules?: () => Promise<import("../scheduled-messages").MessageSchedules>;
+  scheduleBuffer?: (id: string, channels: string[]) => Promise<boolean>;
   get?(id: string): Promise<import("../types").Post | null>;
   refresh?: () => Promise<void>;
-  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; paidPartnership?: boolean },
+  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; paidPartnership?: boolean; scheduleAt?: string },
     progress?: (progress: PublishProgress) => void): Promise<PublishResult | string | undefined>;
   /**
    * Report a post or comment by category and get the answer at once (picking the category is
@@ -547,6 +549,7 @@ export interface MessageRequestsBackend {
   declined(): Promise<import("../social").MessageRequest[]>;
 }
 export interface Backend {
+  messageSchedules?: (chat: string) => import("../scheduled-messages").MessageSchedules;
   mode: BackendMode;
   /** The public People directory (accounts; guests and visitors use the public endpoint). */
   directory?: {

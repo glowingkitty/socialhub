@@ -171,6 +171,24 @@ impl<T: Transport> Client<T> {
         peers: &[Value],
         members: &BTreeSet<String>,
     ) -> Result<Value> {
+        let (body, key, epoch) =
+            self.prepare_audience_epoch(kind, old, previous, peers, members, None)?;
+        self.post_json("/audiences", body)?;
+        let id = text(&epoch["id"])?;
+        self.state["audience_pq"][id] = json!(epoch["manifest"]["message"]["pq"] == true);
+        self.audience_cache.insert(id.to_owned(), key);
+        Ok(epoch)
+    }
+
+    pub(crate) fn prepare_audience_epoch(
+        &mut self,
+        kind: &str,
+        old: u64,
+        previous: Option<&Value>,
+        peers: &[Value],
+        members: &BTreeSet<String>,
+        frozen_for: Option<&str>,
+    ) -> Result<(Value, Value, Value)> {
         let id = uid();
         let key = crypto(json!({}), "random_key")?["key"].clone();
         let owner = crypto(
@@ -178,6 +196,7 @@ impl<T: Transport> Client<T> {
             "seal",
         )?;
         let check = key_check(&id, &key)?;
+        let version = if frozen_for.is_some() { old } else { old + 1 };
         let chain = match previous {
             Some(p) => {
                 let prev_key = self.own_epoch_key(p)?;
@@ -191,10 +210,13 @@ impl<T: Transport> Client<T> {
         };
         let mut manifest = purpose(
             "audience-epoch",
-            json!({"owner_id":self.account["id"],"epoch_id":id,"kind":kind,"version":old+1,"owner_envelope":owner,"key_check":check}),
+            json!({"owner_id":self.account["id"],"epoch_id":id,"kind":kind,"version":version,"owner_envelope":owner,"key_check":check}),
         );
         if let Some(c) = &chain {
             manifest["previous"] = c.clone();
+        }
+        if let Some(post) = frozen_for {
+            manifest["frozen_for"] = json!(post);
         }
         self.ensure_links(peers)?;
         let mut packets: Vec<Value> = Vec::with_capacity(peers.len());
@@ -229,12 +251,9 @@ impl<T: Transport> Client<T> {
         if let Some(c) = chain {
             body["previous"] = c;
         }
-        self.post_json("/audiences", body)?;
-        self.state["audience_pq"][&id] = json!(all_pq);
-        self.audience_cache.insert(id.clone(), key);
-        Ok(
-            json!({"id":id,"kind":kind,"version":old+1,"owner_envelope":owner,"manifest":self.packet(manifest,false)?}),
-        )
+        let epoch = json!({"id":id,"kind":kind,"version":version,"owner_envelope":owner,
+                          "manifest":{"message":manifest,"signature":body["signature"]}});
+        Ok((body, key, epoch))
     }
 
     /// Make sure every connection in `peers` has a usable link key: one exists, and it is

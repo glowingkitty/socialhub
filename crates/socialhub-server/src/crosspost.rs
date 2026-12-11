@@ -72,6 +72,10 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{id}/crossposts", get(list).put(plan))
         .route("/posts/{id}/crossposts/send", post(send))
         .route("/posts/{id}/crossposts/send-direct", post(send))
+        .route(
+            "/posts/{id}/crossposts/cancel-schedule",
+            post(cancel_scheduled),
+        )
         .route("/crossposts/pending", get(pending))
 }
 
@@ -457,17 +461,18 @@ pub async fn rows(c: &mut PgConnection, post: &str, author: &str) -> Result<Vec<
 struct Post {
     status: String,
     payload: Value,
+    scheduled_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 /// One of the author's own public root posts (never a met or close-friends post).
 async fn own_public_post(s: &AppState, id: &str, author: &str) -> Result<Post> {
     opaque_id(id)?;
-    let row: Option<(String, String, String, Option<String>, String, Value)> = sqlx::query_as(
-        "SELECT author_id, visibility, status, parent_id, kind, payload::jsonb FROM posts WHERE id=$1",
+    let row: Option<(String, String, String, Option<String>, String, Value, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
+        "SELECT author_id, visibility, status, parent_id, kind, payload::jsonb, scheduled_at FROM posts WHERE id=$1",
     )
     .bind(id)
     .fetch_optional(&s.pool)
     .await?;
-    let Some((owner, visibility, status, parent, kind, payload)) = row else {
+    let Some((owner, visibility, status, parent, kind, payload, scheduled_at)) = row else {
         return Err(ApiError::unavailable());
     };
     if owner != author {
@@ -477,7 +482,11 @@ async fn own_public_post(s: &AppState, id: &str, author: &str) -> Result<Post> {
         // Cross-posting would make private content public.
         return Err(ApiError::new(409, "crosspost_public_only"));
     }
-    Ok(Post { status, payload })
+    Ok(Post {
+        status,
+        payload,
+        scheduled_at,
+    })
 }
 
 async fn list(
@@ -529,7 +538,8 @@ async fn plan(
     if ["removed", "restricted", "blocked"].contains(&post.status.as_str()) {
         return Err(ApiError::new(409, "crosspost_post_unavailable"));
     }
-    if !["now", "queue"].contains(&body.mode.as_str())
+    if !["now", "queue", "schedule"].contains(&body.mode.as_str())
+        || (body.mode == "schedule") != post.scheduled_at.is_some()
         || body.targets.is_empty()
         || body.targets.len() > MAX_TARGETS
         || body.targets.iter().any(|t| {
@@ -543,6 +553,14 @@ async fn plan(
         return Err(ApiError::invalid("invalid_crosspost"));
     }
     let mut tx = s.pool.begin().await?;
+    let locked: Option<bool> =
+        sqlx::query_scalar("SELECT scheduled_at IS NOT NULL FROM posts WHERE id=$1 FOR UPDATE")
+            .bind(&id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if locked != Some(body.mode == "schedule") {
+        return Err(ApiError::new(409, "crosspost_post_unavailable"));
+    }
     for t in &body.targets {
         let label = if t.label.trim().is_empty() {
             t.service.clone()
@@ -658,7 +676,13 @@ async fn send(
         return Err(ApiError::invalid("invalid_crosspost"));
     }
     let mut c = s.pool.acquire().await?;
-    if post.status != "published" {
+    let scheduled = post
+        .scheduled_at
+        .filter(|at| *at > s.now() && post.status == "scheduled");
+    if scheduled.is_some() && body.provider != Provider::Buffer {
+        return Err(ApiError::new(409, "crosspost_destination_now_only"));
+    }
+    if post.status != "published" && scheduled.is_none() {
         // Held for review or waiting for the paid-partnership answer: the rows stay pending
         // and the author's device sends them once the post is published.
         if ["removed", "restricted", "blocked"].contains(&post.status.as_str()) {
@@ -711,12 +735,23 @@ async fn send(
         .await?;
     }
     // Claim the rows, so two devices never send the same post twice.
+    let mut claim = s.pool.begin().await?;
+    let current = sqlx::query_as::<_, (String, Option<chrono::DateTime<chrono::Utc>>)>(
+        "SELECT status, scheduled_at FROM posts WHERE id=$1 FOR UPDATE",
+    )
+    .bind(&id)
+    .fetch_optional(&mut *claim)
+    .await?;
+    if current != Some((post.status.clone(), post.scheduled_at)) {
+        return Err(ApiError::new(409, "crosspost_post_unavailable"));
+    }
     let claimed: Vec<Row> = sqlx::query_as(&format!(
         "UPDATE crossposts SET status='sending', attempts=attempts+1, message=NULL, updated_at=now()
          WHERE post_id=$1 AND author_id=$2
            AND (status='pending' OR (status='failed' AND NOT $4)
-                OR ($5 = 'buffer' AND status='sending' AND updated_at < now() - interval '10 minutes'))
+                OR ($5 = 'buffer' AND NOT $6 AND status='sending' AND updated_at < now() - interval '10 minutes'))
            AND (cardinality($3::text[]) = 0 OR channel_id = ANY($3::text[]))
+           AND (mode='schedule')=$6
            AND CASE WHEN $5 = 'buffer' THEN service NOT IN ('discord','telegram') ELSE service = $5 END
          RETURNING {COLUMNS}"
     ))
@@ -725,8 +760,10 @@ async fn send(
     .bind(&only)
     .bind(body.pending_only)
     .bind(body.provider.service())
-    .fetch_all(&mut *c)
+    .bind(scheduled.is_some())
+    .fetch_all(&mut *claim)
     .await?;
+    claim.commit().await?;
     if claimed.is_empty() {
         return Ok(Json(
             json!({"crossposts": rows(&mut c, &id, &account.id).await?}),
@@ -774,7 +811,7 @@ async fn send(
                 for row in &claimed {
                     let outcome = match &assets[&row.organization_id] {
                         Err(message) => Outcome::failed(message.clone()),
-                        Ok(ids) => create_post(buffer, row, &text, ids).await,
+                        Ok(ids) => create_post(buffer, row, &text, ids, scheduled).await,
                     };
                     results.insert(row.channel_id.clone(), outcome);
                 }
@@ -803,6 +840,77 @@ async fn send(
     ))
 }
 
+/// Cancel the queued jobs for one connected account using its transient key.
+async fn cancel_scheduled(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(body): ApiJson<Send>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &headers).await?;
+    if body.provider != Provider::Buffer
+        || body.channels.is_empty()
+        || body.channels.len() > MAX_TARGETS
+    {
+        return Err(ApiError::invalid("invalid_crosspost"));
+    }
+    opaque_id(&id)?;
+    let buffer = Buffer::new(&s, key(&body.buffer_key)?)?;
+    let mut tx = s.pool.begin().await?;
+    let at: Option<chrono::DateTime<chrono::Utc>> = sqlx::query_scalar(
+        "SELECT scheduled_at FROM posts WHERE id=$1 AND author_id=$2 AND scheduled_at IS NOT NULL
+            FOR UPDATE",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if at.is_none_or(|at| at <= s.now()) {
+        return Err(ApiError::new(409, "scheduled_post_changed"));
+    }
+    let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
+        "SELECT channel_id,status,remote_id FROM crossposts
+           WHERE post_id=$1 AND mode='schedule' AND channel_id=ANY($2) ORDER BY channel_id",
+    )
+    .bind(&id)
+    .bind(&body.channels)
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut failed = false;
+    for (channel, status, remote) in rows {
+        if status == "sending" || status == "sent" {
+            failed = true;
+            continue;
+        }
+        let Some(remote) = remote else {
+            continue;
+        };
+        let response = tokio::time::timeout(
+            Duration::from_secs(8),
+            buffer.graphql(
+                "mutation DeletePost($input: DeletePostInput!) { deletePost(input: $input) { __typename ... on DeletePostSuccess { id } } }",
+                json!({"input":{"id":remote}}),
+            ),
+        ).await;
+        let cancelled = matches!(response, Ok(Ok(response))
+            if response["deletePost"]["id"] == remote ||
+               response["deletePost"]["__typename"] == "NotFoundError");
+        if !cancelled {
+            failed = true;
+            continue;
+        }
+        sqlx::query(
+            "UPDATE crossposts SET status='pending',remote_id=NULL,remote_url=NULL,due_at=NULL,message=NULL
+             WHERE post_id=$1 AND channel_id=$2",
+        ).bind(&id).bind(channel).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    if failed {
+        return Err(ApiError::new(409, "scheduled_post_has_buffer_jobs"));
+    }
+    Ok(Json(json!({"cancelled":true})))
+}
+
 struct Outcome {
     status: &'static str,
     message: Option<String>,
@@ -825,7 +933,13 @@ impl Outcome {
 const CREATE_POST: &str = "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status dueAt externalLink error { message } } } ... on MutationError { message } } }";
 
 /// Create one Buffer post for one channel.
-async fn create_post(buffer: &Buffer, row: &Row, text: &str, assets: &[(bool, String)]) -> Outcome {
+async fn create_post(
+    buffer: &Buffer,
+    row: &Row,
+    text: &str,
+    assets: &[(bool, String)],
+    scheduled: Option<chrono::DateTime<chrono::Utc>>,
+) -> Outcome {
     let has_video = assets.iter().any(|(video, _)| *video);
     let mut input = json!({
         "text": text,
@@ -834,6 +948,10 @@ async fn create_post(buffer: &Buffer, row: &Row, text: &str, assets: &[(bool, St
         "mode": if row.mode == "now" { "shareNow" } else { "addToQueue" },
         "assets": assets.iter().map(|(video, id)| if *video { json!({"video": {"id": id}}) } else { json!({"image": {"id": id}}) }).collect::<Vec<_>>(),
     });
+    if let Some(at) = scheduled {
+        input["mode"] = json!("customScheduled");
+        input["dueAt"] = json!(at);
+    }
     match row.service.as_str() {
         "instagram" => {
             input["metadata"] = json!({"instagram": {"type": if has_video { "reel" } else { "post" }, "shouldShareToFeed": true}})
@@ -843,6 +961,15 @@ async fn create_post(buffer: &Buffer, row: &Row, text: &str, assets: &[(bool, St
     }
     let data = match buffer.graphql(CREATE_POST, json!({"input": input})).await {
         Ok(data) => data,
+        Err(error) if scheduled.is_some() && error.status.is_server_error() => {
+            return Outcome {
+                status: "sending",
+                message: Some("Check Buffer before trying again.".into()),
+                remote_id: None,
+                url: None,
+                due_at: scheduled,
+            };
+        }
         Err(error) => return Outcome::failed(failure_text(&error)),
     };
     let result = &data["createPost"];

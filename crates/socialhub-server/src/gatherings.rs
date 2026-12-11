@@ -1008,7 +1008,7 @@ pub(crate) async fn after_check(state: &AppState, id: &str, next: &str) -> Resul
             .fetch_optional(&mut *tx)
             .await?;
     if let Some((kind, true)) = row {
-        if next == "published" {
+        if next == "published" || next == "scheduled" {
             sqlx::query("UPDATE posts SET previous=NULL WHERE id=$1")
                 .bind(id)
                 .execute(&mut *tx)

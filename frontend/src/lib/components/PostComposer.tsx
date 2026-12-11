@@ -12,7 +12,7 @@ import { withDrawing } from "#lib/drawing";
 import SketchEditor from "./SketchEditor";
 import { EditorIconSvg } from "./PhotoEditorIcons";
 import { flushSync } from "react-dom";
-import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import "./ReportDialog.css";
@@ -91,6 +91,10 @@ export interface ComposerPreview {
   /** Buffer connected (crosspost-preview.ts): "Also post to…" with its picker. */
   crosspost?: { api: CrosspostBackend; view: BufferView; picker?: boolean };
 }
+
+import MessageSchedule from "./MessageSchedule";
+import { demoPostSchedules, type MessageSchedules } from "#lib/scheduled-messages";
+import { useScheduleHold } from "#lib/use-schedule-hold";
 
 interface Props {
   onPublished?: (hasAttachments: boolean) => void;
@@ -362,7 +366,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     /** The flagged text and why (highlighted until it changes). */
     flaggedText: (preview?.flaggedText !== undefined ? { text: preview.flaggedText, category: preview.blocked?.category ?? "", reason: preview.blocked?.reason ?? "" } : null) as { text: string; category: string; reason: string } | null,
     /** A public post that looks like paid promotion waits for the author's yes or no (a nudge). */
-    paidQuestion: (preview?.paidQuestion ? { id: "" } : null) as { id: string } | null,
+    paidQuestion: (preview?.paidQuestion ? { id: "" } : null) as { id: string; scheduleAt?: string; targets?: string[] } | null,
     answeringPaid: false,
     /** The rejected post's id (its statement of reasons can be appealed). */
     blockedId: "",
@@ -708,6 +712,17 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       if (question.id) {
         const result = await backend().posts.setPaidPartnership!(question.id, paid);
         if (!mounted.current) return;
+        if (question.scheduleAt) {
+          if (result.status !== "scheduled") { state.error = t("schedule.postNotApproved"); return; }
+          const targets = question.targets ?? [];
+          const buffer = targets.filter((id) => !crossChannels.some((channel) => channel.id === id && isDirect(channel.service)));
+          if (targets.length && (buffer.length !== targets.length || (buffer.length > 0 &&
+              !await postBackend.scheduleBuffer?.(question.id, buffer).catch(() => false)))) {
+            notify(t("schedule.bufferFailed"));
+          }
+          finished(t("schedule.postScheduled"), hadMedia);
+          return;
+        }
         if (result.status && result.status !== "published") state.held = true;
         markPostPublished(question.id);
         // Published now: send the cross-posts that waited for the answer.
@@ -942,8 +957,37 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     return t("composer.errorShare");
   }
 
-  async function publish(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const [scheduleView, setScheduleView] = useState<"new" | "list" | null>(null);
+  const [liveSchedules, setLiveSchedules] = useState<MessageSchedules>();
+  const postBackend = backend().posts;
+  const schedules = REAL_BACKEND ? liveSchedules : demoPostSchedules();
+  const canSchedule = !preview && hasDraft && !state.publishing && !state.paidQuestion && !guestAccount && !suspended;
+
+  async function loadSchedules() {
+    if (REAL_BACKEND && postBackend.schedules) setLiveSchedules(await postBackend.schedules());
+  }
+
+  useEffect(() => {
+    if (scheduleView) void loadSchedules().catch(() => {});
+  }, [scheduleView]);
+
+  const holdToSchedule = useScheduleHold(canSchedule, () => setScheduleView("new"));
+
+  const displayedSchedules: MessageSchedules = {
+    items: schedules?.items ?? [],
+    async save(changes) {
+      if (!schedules) throw new Error("scheduled_post_unavailable");
+      await schedules.save(changes);
+      await loadSchedules();
+    },
+    async cancel(id) {
+      if (!schedules) throw new Error("scheduled_post_unavailable");
+      await schedules.cancel(id);
+      await loadSchedules();
+    },
+  };
+
+  async function publish(scheduleAt?: string) {
     if (!hasDraft || state.publishing || state.locating || suspended || state.paidQuestion || [...state.text].length > POST_TEXT_LIMIT) return;
     if (overQuota || flaggedMedia || textFlagged) return;
     if (state.audience === "public" && paused) {
@@ -994,13 +1038,17 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       if (REAL_BACKEND || preview?.publishResult) {
         const result = preview?.publishResult
           ? await new Promise<PublishResult>((resolve) => setTimeout(() => resolve(preview.publishResult!), 150))
-          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media },
+          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media, scheduleAt },
             (progress) => { if (mounted.current) state.posting = progress; });
         const outcome: PublishResult = typeof result === "object" ? result : { id: result ?? "", status: "published" };
         if (!mounted.current) return;
         if (outcome.status === "needs_paid_promotion_answer") {
           // Looks like paid promotion: one quick question, then it is published as checked.
-          state.paidQuestion = { id: outcome.id };
+          state.paidQuestion = { id: outcome.id, scheduleAt, targets };
+          if (scheduleAt) {
+            setScheduleView(null);
+            return true;
+          }
           // Buffer waits for the answer (the cross-posts stay pending until it is published).
           startCross(outcome.id, targets);
           return;
@@ -1014,12 +1062,26 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           await flagItems(outcome.moderation, text, media);
           return;
         }
+        if (scheduleAt) {
+          if (outcome.status !== "scheduled") return false;
+          const buffer = targets.filter((id) => !crossChannels.some((channel) => channel.id === id && isDirect(channel.service)));
+          if (targets.length && (buffer.length !== targets.length || (buffer.length > 0 &&
+              !await postBackend.scheduleBuffer?.(outcome.id, buffer).catch(() => false)))) {
+            notify(t("schedule.bufferFailed"));
+          }
+          await loadSchedules();
+          shared = t("schedule.postScheduled");
+        } else {
         if (outcome.status && outcome.status !== "published") {
           state.held = true;
           shared = "";
         }
         if (outcome.id) markPostPublished(outcome.id);
         if (outcome.id) startCross(outcome.id, targets);
+        }
+      } else if (scheduleAt) {
+        await demoPostSchedules().save({ text, due_at: scheduleAt });
+        shared = t("schedule.postScheduled");
       } else {
         // The demo's stand-in for the check's paid-promotion hint (public drafts only).
         if (state.audience === "public" && looksLikePaidPromotion(text)) {
@@ -1030,6 +1092,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       }
       if (!mounted.current) return;
       finished(shared, media.length > 0);
+      return true;
     } catch (error) {
       if (!mounted.current) return;
       if (/account_suspended|public_posting_paused/.test(String((error as Error)?.message))) void loadStanding();
@@ -1074,7 +1137,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
 
   return (<>
-    <form ref={form} aria-label={t("composer.a11yCreatePost")} data-post-composer className="post-composer" onSubmit={publish}
+    <form ref={form} aria-label={t("composer.a11yCreatePost")} data-post-composer className="post-composer" onSubmit={(event) => { event.preventDefault(); void publish(); }}
       aria-busy={state.publishing || undefined} data-suspended={suspended || undefined}
       data-dragging={state.dragging || undefined} data-expanded={expanded || undefined}
       onBlur={(event) => {
@@ -1203,7 +1266,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             const rect = opener.getBoundingClientRect();
             setMore({ x: rect.right, y: rect.bottom, opener });
           }}><Icon name="more" width={20} height={20} /></button>
-        <button type="submit" className="button primary composer-submit" data-posting={state.publishing || undefined}
+        {!preview && <button type="button" className="composer-schedule-clock post-schedule-clock"
+          aria-label={t("schedule.posts")} onClick={() => setScheduleView("list")} />}
+        <button type="submit" {...holdToSchedule} className="button primary composer-submit" data-posting={state.publishing || undefined}
           aria-label={state.publishing ? t("composer.posting") : undefined}
           disabled={!hasDraft || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           <span className="composer-post-label">{t("composer.post")}</span>{state.publishing && <span className="composer-posting-label">{t("composer.posting")}</span>}
@@ -1337,6 +1402,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       {state.locating && <p className="composer-status" role="status">{state.locating}</p>}
       {state.error && <p className="composer-status" role="alert">{state.error}</p>}
     </form>
+    {scheduleView && <MessageSchedule kind="post" compose={scheduleView === "new"} canCompose={canSchedule}
+      schedules={displayedSchedules} onCompose={async (at) => {
+        if (!await publish(at)) throw new Error("scheduled_post_not_approved");
+      }} onClose={() => setScheduleView(null)} />}
     {viewing >= 0 && state.media.length > 0 && <ComposerMediaPreview media={state.media} index={viewing} applying={applying}
       original={(mediaId) => originals.current.get(mediaId) ?? (() => {
         const item = state.media.find(({ id }) => id === mediaId);

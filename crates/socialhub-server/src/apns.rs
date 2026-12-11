@@ -232,7 +232,14 @@ async fn send_one(
         .header("authorization", format!("bearer {jwt}"))
         .header("apns-topic", push.topic)
         .header("apns-push-type", push.push_type)
-        .header("apns-priority", "10")
+        .header(
+            "apns-priority",
+            if push.push_type == "background" {
+                "5"
+            } else {
+                "10"
+            },
+        )
         .header("content-type", "application/json");
     if let Some(e) = push.expiration {
         request = request.header("apns-expiration", e);

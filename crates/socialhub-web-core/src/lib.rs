@@ -1476,6 +1476,10 @@ impl<T: Transport + Clone> Session<T> {
                 let _ = self.authed(|c| c.reminder_after_reply(&id));
                 sent
             }
+            "scheduled_messages" => self.authed(|c| c.scheduled_messages(args["chat_id"].as_str()))?,
+            "message_schedule_prepare" => self.authed(|c| c.prepare_message_schedule(args))?,
+            "message_schedule_commit" => self.authed(|c| c.commit_message_schedule(arg(args, "id")?))?,
+            "message_schedule_cancel" => self.authed(|c| c.cancel_message_schedule(arg(args, "id")?))?,
             "chat_cancel_send" => {
                 let cancelled = self.client.cancel_chat_send(arg(args, "id")?, arg(args, "message")?)?;
                 json!({"cancelled":cancelled})
@@ -2269,7 +2273,7 @@ impl<T: Transport + Clone> Session<T> {
                     if let Some(paid) = paid {
                         payload["paid_partnership"] = json!(paid);
                     }
-                    c.post_payload_counted(payload.clone(), &audience, parent, video_minutes)
+                    c.post_payload_with_schedule(payload.clone(), &audience, parent, video_minutes, args["schedule_at"].as_str())
                 })?;
                 for h in args["media"].as_array().into_iter().flatten() {
                     if let Some(h) = h.as_str() {
@@ -2279,6 +2283,9 @@ impl<T: Transport + Clone> Session<T> {
                 self.client.persist()?;
                 r
             }
+            "scheduled_posts" => self.authed(|c| c.scheduled_posts())?,
+            "post_reschedule" => self.authed(|c| c.update_scheduled_post(arg(args, "id")?, arg(args, "scheduled_at")?, args["text"].as_str()))?,
+            "post_schedule_cancel" => self.authed(|c| c.cancel_scheduled_post(arg(args, "id")?))?,
             "post_delete" => {
                 let id = arg(args, "id")?;
                 let r = self.authed(|c| c.delete_post(id))?;

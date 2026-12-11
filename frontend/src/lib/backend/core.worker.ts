@@ -402,6 +402,11 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
  */
 async function afterCommit(op: string, result: unknown): Promise<unknown> {
   if (!core) return result;
+  if (op === "message_schedule_prepare") {
+    const { id } = result as { id: string };
+    result = JSON.parse(core.call("message_schedule_commit", JSON.stringify({ id })));
+    await commit();
+  }
   if (op === "history_transfer_import" && (result as { status?: string } | null)?.status === "imported") {
     try {
       result = JSON.parse(core.call("history_transfer_complete", "{}"));

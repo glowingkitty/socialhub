@@ -405,13 +405,13 @@ pub async fn moderate_post_nudged(
     id: &str,
     nudge: bool,
 ) -> Result<(String, Value)> {
-    let row: Option<(String, Value, bool, String, String, String)> = sqlx::query_as(
-        "SELECT status,payload,parent_id IS NOT NULL,kind,visibility,author_id FROM posts WHERE id=$1",
+    let row: Option<(String, Value, bool, String, String, String, bool)> = sqlx::query_as(
+        "SELECT status,payload,parent_id IS NOT NULL,kind,visibility,author_id,scheduled_at IS NOT NULL FROM posts WHERE id=$1",
     )
     .bind(id)
     .fetch_optional(&state.pool)
     .await?;
-    let Some((status, stored_payload, comment, kind, visibility, author)) = row else {
+    let Some((status, stored_payload, comment, kind, visibility, author, scheduled)) = row else {
         return Err(crate::error::ApiError::unavailable());
     };
     // Public comments have their own, stricter spam rules (no self-promotion).
@@ -459,7 +459,11 @@ pub async fn moderate_post_nudged(
         && payload["media"]
             .as_array()
             .is_some_and(|items| !items.is_empty());
-    let beta = state.settings.beta_media_exception() && !comment && kind == "post" && public_media;
+    let beta = !scheduled
+        && state.settings.beta_media_exception()
+        && !comment
+        && kind == "post"
+        && public_media;
     if public_media
         && collected
             .as_ref()
@@ -548,7 +552,20 @@ pub async fn moderate_post_nudged(
                 beta,
             )
             .await;
-            let explicit_by = if beta {
+            let scheduled_explicit = if scheduled && public_media {
+                match jev_explicit(state, &ai_items).await {
+                    Some(explicit) => explicit,
+                    None => return still_pending(state, id, "jev_unavailable").await,
+                }
+            } else {
+                false
+            };
+            if scheduled && pass.deferred.is_some() {
+                return still_pending(state, id, "sightengine_unavailable").await;
+            }
+            let explicit_by = if scheduled_explicit {
+                Some("jev")
+            } else if beta {
                 beta_explicit.then_some("jev")
             } else if !pass.explicit_items.is_empty() {
                 Some("sightengine")
@@ -633,6 +650,7 @@ pub async fn moderate_post_nudged(
         return Ok(("blocked".into(), value));
     }
     let mut next = match v.outcome {
+        Outcome::Allow if scheduled => "scheduled",
         Outcome::Allow => "published",
         _ => "held",
     };
@@ -851,7 +869,7 @@ pub async fn retry_pending(state: &AppState) -> Result<usize> {
     // Only posts whose back-off has passed (`next_attempt_at`), so a failing provider is not
     // called every few seconds; one post's error never stops the others or the maintenance run.
     let ids: Vec<String> = sqlx::query_scalar(
-        "SELECT id FROM posts WHERE status='pending_moderation' AND created_at<now()-interval '30 seconds'
+        "SELECT id FROM posts WHERE status='pending_moderation' AND scheduled_at IS NULL AND created_at<now()-interval '30 seconds'
            AND (($1 AND kind='post' AND parent_id IS NULL AND visibility='public' AND moderation->>'cause'='csam_unavailable')
              OR moderation->>'next_attempt_at' IS NULL OR (moderation->>'next_attempt_at')::timestamptz<=now())
          ORDER BY sequence LIMIT 20",

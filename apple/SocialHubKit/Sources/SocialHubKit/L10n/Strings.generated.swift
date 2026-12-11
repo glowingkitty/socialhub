@@ -8975,6 +8975,61 @@ extension L10n {
         public static var viaQr: String { L10n.string("requests.viaQr", "Scanned your code") }
     }
 
+    public enum Schedule {
+        /// Schedule
+        public static var action: String { L10n.string("schedule.action", "Schedule") }
+        /// The SocialHub post is scheduled. Check Buffer for destinations that couldn’t be scheduled.
+        public static var bufferFailed: String { L10n.string("schedule.bufferFailed", "The SocialHub post is scheduled. Check Buffer for destinations that couldn’t be scheduled.") }
+        /// Manage this schedule in Buffer before editing or cancelling it here.
+        public static var bufferManage: String { L10n.string("schedule.bufferManage", "Manage this schedule in Buffer before editing or cancelling it here.") }
+        /// Cancel schedule
+        public static var cancel: String { L10n.string("schedule.cancel", "Cancel schedule") }
+        /// Couldn’t cancel the schedule.
+        public static var cancelError: String { L10n.string("schedule.cancelError", "Couldn’t cancel the schedule.") }
+        /// Confirm cancellation
+        public static var confirmCancel: String { L10n.string("schedule.confirmCancel", "Confirm cancellation") }
+        /// Choose a date and time within the next 30 days.
+        public static var dateRange: String { L10n.string("schedule.dateRange", "Choose a date and time within the next 30 days.") }
+        /// Date and time
+        public static var dateTime: String { L10n.string("schedule.dateTime", "Date and time") }
+        /// Edit schedule
+        public static var edit: String { L10n.string("schedule.edit", "Edit schedule") }
+        /// No scheduled messages.
+        public static var emptyMessages: String { L10n.string("schedule.emptyMessages", "No scheduled messages.") }
+        /// No scheduled posts.
+        public static var emptyPosts: String { L10n.string("schedule.emptyPosts", "No scheduled posts.") }
+        /// Couldn’t send
+        public static var failed: String { L10n.string("schedule.failed", "Couldn’t send") }
+        /// Press and hold Send to schedule a message.
+        public static var holdHint: String { L10n.string("schedule.holdHint", "Press and hold Send to schedule a message.") }
+        /// Keep schedule
+        public static var keep: String { L10n.string("schedule.keep", "Keep schedule") }
+        /// Sent late
+        public static var late: String { L10n.string("schedule.late", "Sent late") }
+        /// Message
+        public static var message: String { L10n.string("schedule.message", "Message") }
+        /// Scheduled messages
+        public static var messages: String { L10n.string("schedule.messages", "Scheduled messages") }
+        /// Schedule message
+        public static var newMessage: String { L10n.string("schedule.newMessage", "Schedule message") }
+        /// Schedule post
+        public static var newPost: String { L10n.string("schedule.newPost", "Schedule post") }
+        /// The post hasn’t passed the safety checks yet.
+        public static var postNotApproved: String { L10n.string("schedule.postNotApproved", "The post hasn’t passed the safety checks yet.") }
+        /// Post scheduled.
+        public static var postScheduled: String { L10n.string("schedule.postScheduled", "Post scheduled.") }
+        /// Post text
+        public static var postText: String { L10n.string("schedule.postText", "Post text") }
+        /// Scheduled posts
+        public static var posts: String { L10n.string("schedule.posts", "Scheduled posts") }
+        /// Scheduling limit reached.
+        public static var rateLimited: String { L10n.string("schedule.rateLimited", "Scheduling limit reached.") }
+        /// Couldn’t save the schedule.
+        public static var saveError: String { L10n.string("schedule.saveError", "Couldn’t save the schedule.") }
+        /// Waiting for the sender to sync
+        public static var waiting: String { L10n.string("schedule.waiting", "Waiting for the sender to sync") }
+    }
+
     public enum Settings {
         /// Delete {kind} from {chat}, {size}
         public static func a11yDeleteStoredFile(kind: String, chat: String, size: String) -> String { L10n.format("settings.a11yDeleteStoredFile", "Delete %1$@ from %2$@, %3$@", [L10n.Arg.string(kind), L10n.Arg.string(chat), L10n.Arg.string(size)]) }

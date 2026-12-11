@@ -81,6 +81,9 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "post-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "post" }, measure: [".message-schedule", ".message-schedule input"] },
+  { id: "message-schedule-list", path: "/dev/preview/MessageSchedule", query: { chrome: "0" }, measure: [".message-schedule", ".message-schedule-actions"] },
+  { id: "message-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "date" }, measure: [".message-schedule", ".message-schedule input"] },
   { id: "profile-photo-question", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0" } },
   { id: "profile-photo-owner-not-confirmed", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-not-confirmed" } },
   { id: "profile-photo-owner-attested", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-attested" } },

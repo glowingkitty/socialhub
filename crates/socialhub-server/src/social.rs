@@ -32,7 +32,7 @@ impl SignedPacket {
         json!({"message":self.message,"signature":self.signature})
     }
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct EpochCreate {
     id: String,
@@ -58,6 +58,10 @@ struct EpochCreate {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct PostCreate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    schedule_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    schedule_audience: Option<EpochCreate>,
     header: Value,
     signature: String,
     notice_signature: String,
@@ -193,6 +197,7 @@ pub(crate) struct Connection {
 }
 #[derive(FromRow)]
 pub(crate) struct Epoch {
+    frozen_for: Option<String>,
     pub(crate) id: String,
     pub(crate) owner_id: String,
     pub(crate) kind: String,
@@ -207,6 +212,7 @@ impl Epoch {
 }
 #[derive(FromRow)]
 pub(crate) struct Post {
+    pub(crate) scheduled_at: Option<chrono::DateTime<chrono::Utc>>,
     pub(crate) id: String,
     pub(crate) sequence: i64,
     pub(crate) author_id: String,
@@ -282,8 +288,11 @@ fn timestamp(d: chrono::DateTime<chrono::Utc>) -> String {
 pub(crate) fn notice(h: &Value) -> Value {
     json!({"v":1,"purpose":"reply-notice","post_id":h["post_id"],"author_id":h["author_id"],"parent_id":h["parent_id"],"root_id":h["root_id"],"header_digest":digest(h)})
 }
+pub(crate) mod scheduling;
+
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(scheduling::router())
         .route("/connections/request", post(request))
         .route("/connections/requests", get(requests))
         .route("/connections/{id}/accept", post(accept))
@@ -335,7 +344,7 @@ pub(crate) async fn account(c: &mut PgConnection, id: &str, lock: bool) -> Resul
 }
 pub(crate) async fn latest(c: &mut PgConnection, id: &str, kind: &str) -> Result<Option<Epoch>> {
     Ok(sqlx::query_as(
-        "SELECT * FROM audience_epochs WHERE owner_id=$1 AND kind=$2 ORDER BY version DESC LIMIT 1",
+        "SELECT * FROM audience_epochs WHERE owner_id=$1 AND kind=$2 AND frozen_for IS NULL ORDER BY version DESC LIMIT 1",
     )
     .bind(id)
     .bind(kind)
@@ -504,6 +513,9 @@ pub(crate) async fn projection(
             }
         }
         if p.author_id == reader {
+            if let Some(at) = p.scheduled_at {
+                view["scheduled_at"] = json!(at);
+            }
             // Only the author learns a public post's moderation state and reason.
             view["status"] = json!(p.status);
             if let Some(m) = &p.moderation {
@@ -1165,6 +1177,7 @@ struct OwnQuery {
     /// Omit per-epoch recipient lists and return only the grants still missing.
     #[serde(default)]
     compact: bool,
+    snapshot: Option<String>,
 }
 async fn own(
     State(s): State<AppState>,
@@ -1174,8 +1187,9 @@ async fn own(
     let a = current(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     let rows: Vec<Epoch> =
-        sqlx::query_as("SELECT * FROM audience_epochs WHERE owner_id=$1 ORDER BY version")
+        sqlx::query_as("SELECT * FROM audience_epochs WHERE owner_id=$1 AND (($2::text IS NULL AND frozen_for IS NULL) OR id=$2) ORDER BY version")
             .bind(&a.id)
+            .bind(&q.snapshot)
             .fetch_all(&mut *c)
             .await?;
     let mut out = vec![];
@@ -1187,9 +1201,9 @@ async fn own(
         out.push(v);
     }
     let mut body = json!({"epochs":out,"minimum_versions":{"met":a.met_min_version,"close":a.close_min_version}});
-    if q.compact {
+    if q.compact && q.snapshot.is_none() {
         // Eligible (connection, epoch) pairs without a grant: what a newly met person needs.
-        let missing: Vec<(String, String)> = sqlx::query_as("SELECT e.id, c.peer_id FROM audience_epochs e JOIN connections c ON c.owner_id=e.owner_id AND c.active AND ((e.kind='met' AND e.version>=c.min_met_version) OR (e.kind='close' AND e.version>=c.min_close_version)) WHERE e.owner_id=$1 AND NOT EXISTS (SELECT 1 FROM audience_grants g WHERE g.epoch_id=e.id AND g.recipient_id=c.peer_id)")
+        let missing: Vec<(String, String)> = sqlx::query_as("SELECT e.id, c.peer_id FROM audience_epochs e JOIN connections c ON c.owner_id=e.owner_id AND c.active AND ((e.kind='met' AND e.version>=c.min_met_version) OR (e.kind='close' AND e.version>=c.min_close_version)) WHERE e.owner_id=$1 AND e.frozen_for IS NULL AND NOT EXISTS (SELECT 1 FROM audience_grants g WHERE g.epoch_id=e.id AND g.recipient_id=c.peer_id)")
             .bind(&a.id)
             .fetch_all(&mut *c)
             .await?;
@@ -1241,6 +1255,19 @@ async fn epoch_create(
     ApiJson(d): ApiJson<EpochCreate>,
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    let a = account(&mut tx, &a.id, true).await?;
+    let epoch = store_epoch(&mut tx, &a, d, None).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"id":epoch.id,"version":epoch.version})))
+}
+
+async fn store_epoch(
+    tx: &mut PgConnection,
+    a: &Account,
+    d: EpochCreate,
+    frozen_for: Option<&str>,
+) -> Result<Epoch> {
     if !["met", "close"].contains(&d.kind.as_str())
         || d.expected_version < 0
         // One audience version carries a grant per met contact; 10,000 ≈ 24 MB of hybrid packets.
@@ -1249,18 +1276,27 @@ async fn epoch_create(
     {
         return Err(ApiError::invalid("invalid_request"));
     }
-    let mut tx = s.pool.begin().await?;
-    let a = account(&mut tx, &a.id, true).await?;
     opaque_id(&d.id)?;
     envelope(&d.owner_envelope, false)?;
-    let version = latest(&mut tx, &a.id, &d.kind)
+    let version = latest(tx, &a.id, &d.kind)
         .await?
         .map(|e| e.version)
         .unwrap_or(0);
     if version != d.expected_version {
         return Err(ApiError::new(409, "stale_audience_version"));
     }
-    let mut manifest = json!({"purpose":"audience-epoch","owner_id":a.id,"epoch_id":d.id,"kind":d.kind,"version":version+1,"owner_envelope":d.owner_envelope});
+    if frozen_for.is_some() && (version == 0 || d.previous.is_some()) {
+        return Err(ApiError::invalid("invalid_schedule_audience"));
+    }
+    let version = if frozen_for.is_some() {
+        version
+    } else {
+        version + 1
+    };
+    let mut manifest = json!({"purpose":"audience-epoch","owner_id":a.id,"epoch_id":d.id,"kind":d.kind,"version":version,"owner_envelope":d.owner_envelope});
+    if let Some(post) = frozen_for {
+        manifest["frozen_for"] = json!(post);
+    }
     match &d.key_check {
         Some(k) if k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit()) => {
             manifest["key_check"] = json!(k)
@@ -1276,7 +1312,7 @@ async fn epoch_create(
         }
         manifest["previous"] = previous.clone();
     }
-    let links = links_of(&mut tx, &a.id, d.grants.iter()).await?;
+    let links = links_of(tx, &a.id, d.grants.iter()).await?;
     if d.pq == Some(true) {
         if d.grants.iter().any(|p| !grant_pq(p, &links)) {
             return Err(ApiError::invalid("pq_flag_mismatch"));
@@ -1288,11 +1324,12 @@ async fn epoch_create(
         id: d.id,
         owner_id: a.id.clone(),
         kind: d.kind,
-        version: version + 1,
+        version,
+        frozen_for: frozen_for.map(str::to_owned),
         owner_envelope: d.owner_envelope,
         signed_manifest: json!({"message":manifest,"signature":d.signature}),
     };
-    sqlx::query("INSERT INTO audience_epochs(id,owner_id,kind,version,owner_envelope,signed_manifest)VALUES($1,$2,$3,$4,$5,$6)").bind(&e.id).bind(&e.owner_id).bind(&e.kind).bind(e.version).bind(&e.owner_envelope).bind(&e.signed_manifest).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO audience_epochs(id,owner_id,kind,version,owner_envelope,signed_manifest,frozen_for)VALUES($1,$2,$3,$4,$5,$6,$7)").bind(&e.id).bind(&e.owner_id).bind(&e.kind).bind(e.version).bind(&e.owner_envelope).bind(&e.signed_manifest).bind(frozen_for).execute(&mut *tx).await?;
     // Thousands of grants: one connection query, checks in memory, one bulk insert.
     let connections: HashMap<String, Connection> =
         sqlx::query_as::<_, Connection>("SELECT * FROM connections WHERE owner_id=$1")
@@ -1306,8 +1343,8 @@ async fn epoch_create(
     let mut ids = Vec::with_capacity(d.grants.len());
     let mut packets = Vec::with_capacity(d.grants.len());
     for p in &d.grants {
-        let id = grant_recipient(&a, &e, p)?;
-        authorize_grant(&a, &e, p, connections.get(&id), &links)?;
+        let id = grant_recipient(a, &e, p)?;
+        authorize_grant(a, &e, p, connections.get(&id), &links)?;
         if !granted.insert(id.clone()) {
             return Err(ApiError::invalid("duplicate_recipient"));
         }
@@ -1322,7 +1359,7 @@ async fn epoch_create(
             .execute(&mut *tx)
             .await?;
     }
-    let required: HashSet<_> = peers(&mut tx, &a.id, &e.kind)
+    let required: HashSet<_> = peers(tx, &a.id, &e.kind)
         .await?
         .into_iter()
         .map(|c| c.peer_id)
@@ -1330,8 +1367,7 @@ async fn epoch_create(
     if granted != required {
         return Err(ApiError::new(409, "incomplete_audience_grants"));
     }
-    tx.commit().await?;
-    Ok(Json(json!({"id":e.id,"version":e.version})))
+    Ok(e)
 }
 async fn grant_add(
     State(s): State<AppState>,
@@ -1345,7 +1381,7 @@ async fn grant_add(
     account(&mut tx, &a.id, true).await?;
     let e = epoch(&mut tx, &id)
         .await?
-        .filter(|e| e.owner_id == a.id)
+        .filter(|e| e.owner_id == a.id && e.frozen_for.is_none())
         .ok_or_else(ApiError::unavailable)?;
     let recipient = validate_grant(&mut tx, &a, &e, &d).await?;
     let existing: Option<Value> = sqlx::query_scalar(
@@ -1401,7 +1437,7 @@ async fn grants_batch(
     let mut tx = s.pool.begin().await?;
     let a = account(&mut tx, &a.id, true).await?;
     let epochs: HashMap<String, Epoch> = sqlx::query_as::<_, Epoch>(
-        "SELECT * FROM audience_epochs WHERE id=ANY($1) AND owner_id=$2",
+        "SELECT * FROM audience_epochs WHERE id=ANY($1) AND owner_id=$2 AND frozen_for IS NULL",
     )
     .bind(&epoch_ids)
     .bind(&a.id)
@@ -1566,7 +1602,7 @@ async fn post_create(
     State(s): State<AppState>,
     ip: ClientIp,
     h: HeaderMap,
-    ApiJson(d): ApiJson<PostCreate>,
+    ApiJson(mut d): ApiJson<PostCreate>,
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     // Posting is free for every signed-up account for now (owner decision 28 Nov 2026); guests
@@ -1578,7 +1614,13 @@ async fn post_create(
     if !d.header.is_object() || !d.payload.is_object() {
         return Err(ApiError::invalid("invalid_request"));
     }
+    if d.schedule_at.is_none() && d.schedule_audience.is_some() {
+        return Err(ApiError::invalid("invalid_schedule_audience"));
+    }
     if !d.header["parent_id"].is_null() {
+        if d.schedule_at.is_some() {
+            return Err(ApiError::invalid("invalid_scheduled_post"));
+        }
         crate::notifications::check_previews(d.previews.as_ref())?;
         return comment_create(s, ip, a, d).await;
     }
@@ -1608,7 +1650,52 @@ async fn post_create(
     if h["root_id"] != id {
         return Err(ApiError::invalid("wrong_root"));
     }
-    let status = if h["visibility"] == "private" && h["epoch_id"].is_null() {
+    let request_hash =
+        digest(&serde_json::to_value(&d).map_err(|_| ApiError::invalid("invalid_request"))?);
+    if let Some(p) = fetch_post(&mut tx, id).await? {
+        if p.request_hash != request_hash {
+            return Err(ApiError::new(409, "idempotency_conflict"));
+        }
+        let status = if p.status == "awaiting_paid_answer" {
+            "needs_paid_promotion_answer"
+        } else {
+            &p.status
+        };
+        return Ok(Json(
+            json!({"id":p.id,"status":status,"created_at":timestamp(p.created_at),"scheduled_at":p.scheduled_at}),
+        ));
+    }
+    if let Some(at) = d.schedule_at {
+        let now = s.now();
+        if kind != "post" || at <= now || at > now + chrono::Duration::days(30) {
+            return Err(ApiError::invalid("invalid_schedule_date"));
+        }
+        let (recent, pending): (i64, i64) = sqlx::query_as(
+            "SELECT count(*) FILTER (WHERE first_scheduled_at>$2),
+                    count(*) FILTER (WHERE scheduled_at IS NOT NULL AND status <> 'deleted')
+             FROM posts WHERE author_id=$1 AND first_scheduled_at IS NOT NULL",
+        )
+        .bind(&a.id)
+        .bind(now - chrono::Duration::days(1))
+        .fetch_one(&mut *tx)
+        .await?;
+        if recent >= 3 || pending >= 10 {
+            return Err(ApiError::new(429, "scheduled_post_limit"));
+        }
+    }
+    let status = if h["visibility"] == "private" && d.schedule_at.is_some() {
+        let snapshot = d
+            .schedule_audience
+            .take()
+            .ok_or_else(|| ApiError::invalid("invalid_schedule_audience"))?;
+        if h["epoch_id"] != snapshot.id || !d.invites.is_empty() {
+            return Err(ApiError::invalid("invalid_schedule_audience"));
+        }
+        store_epoch(&mut tx, &a, snapshot, Some(id)).await?;
+        envelope(&d.payload, false)?;
+        envelope(&wrapped, false)?;
+        "scheduled"
+    } else if h["visibility"] == "private" && h["epoch_id"].is_null() {
         // Invited connections only (events): the author keeps the key sealed to themself.
         if kind != "event" {
             return Err(ApiError::new(403, "wrong_audience"));
@@ -1636,7 +1723,7 @@ async fn post_create(
             "pending_moderation"
         }
     } else {
-        if !h["epoch_id"].is_null() || !wrapped.is_null() {
+        if !h["epoch_id"].is_null() || !wrapped.is_null() || d.schedule_audience.is_some() {
             return Err(ApiError::invalid("invalid_public_post"));
         }
         let o = d
@@ -1661,7 +1748,11 @@ async fn post_create(
         crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
         if s.settings.allow_development_fixtures && s.settings.moderation.provider == "none" {
             // Development fixtures without a moderation provider stay unchecked fixtures.
-            "development_fixture"
+            if d.schedule_at.is_some() {
+                "scheduled"
+            } else {
+                "development_fixture"
+            }
         } else {
             "pending_moderation"
         }
@@ -1679,16 +1770,6 @@ async fn post_create(
     if d.paid_partnership.is_some() && (h["visibility"] != "public" || kind != "post") {
         // A met or close-friends post keeps the label inside its encrypted body.
         return Err(ApiError::invalid("paid_partnership_in_body"));
-    }
-    let request_hash =
-        digest(&serde_json::to_value(&d).map_err(|_| ApiError::invalid("invalid_request"))?);
-    if let Some(p) = fetch_post(&mut tx, id).await? {
-        if p.request_hash != request_hash {
-            return Err(ApiError::new(409, "idempotency_conflict"));
-        }
-        return Ok(Json(
-            json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
-        ));
     }
     // Monthly and daily quotas of the account's plan; rolled back with the transaction if the
     // post fails later.
@@ -1713,7 +1794,7 @@ async fn post_create(
     if !d.media_refs.is_empty() {
         crate::media::attach_to_post(&mut tx, &a.id, id, &d.media_refs).await?;
     }
-    let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash,kind)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)RETURNING *").bind(id).bind(&a.id).bind(h["parent_id"].as_str()).bind(string(h,"root_id")?).bind(h["epoch_id"].as_str()).bind(string(h,"visibility")?).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).bind(kind).fetch_one(&mut *tx).await?;
+    let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash,kind,scheduled_at,first_scheduled_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,CASE WHEN $15::timestamptz IS NOT NULL THEN now() END)RETURNING *").bind(id).bind(&a.id).bind(h["parent_id"].as_str()).bind(string(h,"root_id")?).bind(h["epoch_id"].as_str()).bind(string(h,"visibility")?).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).bind(kind).bind(d.schedule_at).fetch_one(&mut *tx).await?;
     if kind != "post" {
         crate::gatherings::after_write(&mut tx, &p, &d.invites, false).await?;
         crate::gatherings::store_settings(&mut tx, &p, &settings).await?;
@@ -1725,10 +1806,12 @@ async fn post_create(
             .execute(&mut *tx)
             .await?;
     }
-    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
+    if d.schedule_at.is_none() {
+        sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     if p.status == "pending_moderation" {
         // Checked before anyone else can see it; an unavailable checker leaves it pending. A
@@ -1736,11 +1819,11 @@ async fn post_create(
         let (status, moderation) =
             crate::moderation_flow::moderate_post_nudged(&s, &p.id, kind == "post").await?;
         return Ok(Json(
-            json!({"id":p.id,"status":status,"moderation":moderation,"created_at":timestamp(p.created_at)}),
+            json!({"id":p.id,"status":status,"moderation":moderation,"created_at":timestamp(p.created_at),"scheduled_at":p.scheduled_at}),
         ));
     }
     Ok(Json(
-        json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
+        json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at),"scheduled_at":p.scheduled_at}),
     ))
 }
 async fn post_get(
@@ -1894,7 +1977,7 @@ async fn replies(
 /// moderation state), and published posts of connections, followees (feed) or one author
 /// (profile page), each only with a body the reader is entitled to. Hidden posts are left out.
 const ROOTS: &str = "SELECT p.* FROM posts p WHERE p.parent_id IS NULL
-    AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','restricted','removed','awaiting_paid_answer')))
+    AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.scheduled_at IS NULL AND p.status IN('pending_moderation','held','restricted','removed','awaiting_paid_answer')))
     AND ($4::text IS NOT NULL OR p.author_id=$1 OR p.author_id IN(SELECT peer_id FROM connections WHERE owner_id=$1 AND active) OR p.author_id IN(SELECT peer_id FROM follow_edges WHERE owner_key=$5))
     AND ($4::text IS NULL OR p.author_id=$4)
     AND (p.author_id=$1 OR p.visibility='public' OR p.id IN(SELECT post_id FROM post_invites WHERE recipient_id=$1) OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND e.version>=c.min_close_version))))
@@ -2072,6 +2155,9 @@ async fn post_delete(
     if author != a.id {
         return Err(ApiError::unavailable());
     }
+    if status != "published" && scheduling::has_buffer_jobs(&mut tx, &id).await? {
+        return Err(ApiError::new(409, "scheduled_post_has_buffer_jobs"));
+    }
     remove_post(&mut tx, &id, &status).await?;
     tx.commit().await?;
     let _ = crate::privacy::drain_objects(&s, 200).await;
@@ -2168,7 +2254,7 @@ async fn paid_partnership_set(
         moderation
             .as_ref()
             .and_then(|m| m["then"].as_str())
-            .filter(|t| ["published", "held"].contains(t))
+            .filter(|t| ["published", "held", "scheduled"].contains(t))
             .unwrap_or("held")
             .to_owned()
     } else {
@@ -2419,13 +2505,17 @@ async fn post_edit(
     if old.author_id != a.id || old.kind != "post" || old.status == "deleted" {
         return Err(ApiError::unavailable());
     }
-    if !published(&old) {
+    let scheduled = old.status == "scheduled" && old.scheduled_at.is_some_and(|at| at > s.now());
+    if !published(&old) && !scheduled {
         // Pending, held, restricted or removed posts are not edited (appeal a removal instead).
         return Err(ApiError::new(409, "post_not_editable"));
     }
+    if scheduled && scheduling::has_buffer_jobs(&mut tx, &id).await? {
+        return Err(ApiError::new(409, "scheduled_post_has_buffer_jobs"));
+    }
     let public = old.visibility == "public";
     let expired = chrono::Utc::now() >= old.created_at + chrono::Duration::hours(12);
-    if old.parent_id.is_none() && (expired || old.engagement_edit_locked) {
+    if !scheduled && old.parent_id.is_none() && (expired || old.engagement_edit_locked) {
         let met = !public
             && sqlx::query_scalar::<_, bool>(
                 "SELECT EXISTS(SELECT 1 FROM audience_epochs WHERE id=$1 AND kind='met')",
@@ -2501,8 +2591,10 @@ async fn post_edit(
         if d.payload["media"] != old.payload["media"] {
             return Err(ApiError::new(409, "post_edit_changes_meaning"));
         }
-        crate::moderation::check_edit_meaning(&s.settings.moderation, &old.payload, &d.payload)
-            .await?;
+        if !scheduled {
+            crate::moderation::check_edit_meaning(&s.settings.moderation, &old.payload, &d.payload)
+                .await?;
+        }
     }
     let stale: Vec<String> = old_refs
         .iter()
@@ -2557,7 +2649,7 @@ async fn post_edit(
     if checked {
         let (next, moderation) = crate::moderation_flow::moderate_post(&s, &id).await?;
         match next.as_str() {
-            "published" => {}
+            "published" | "scheduled" => {}
             // The previous version is back already (strikes.rs), with a strike.
             "blocked" => {
                 return Ok(Json(
@@ -2591,7 +2683,7 @@ async fn post_edit(
             .await?;
         crate::media::purge(&s, &stale).await?;
         return Ok(Json(
-            json!({"id":id,"status":"published","applied":true,"revision":revision,"moderation":moderation}),
+            json!({"id":id,"status":next,"applied":true,"revision":revision,"moderation":moderation}),
         ));
     }
     crate::media::purge(&s, &stale).await?;
@@ -2825,7 +2917,7 @@ async fn author_epochs(
     if !["met", "close"].contains(&q.kind.as_str()) {
         return Err(ApiError::invalid("invalid_audience"));
     }
-    let rows: Vec<(String, i32, Value, Value)> = sqlx::query_as("SELECT e.id,e.version,e.signed_manifest,g.packet FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id AND g.recipient_id=$2 JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$2 AND c.active WHERE e.owner_id=$1 AND e.kind=$3 AND e.version>=(CASE WHEN e.kind='met' THEN c.min_met_version ELSE c.min_close_version END) ORDER BY e.version DESC LIMIT 200")
+    let rows: Vec<(String, i32, Value, Value)> = sqlx::query_as("SELECT e.id,e.version,e.signed_manifest,g.packet FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id AND g.recipient_id=$2 JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$2 AND c.active WHERE e.owner_id=$1 AND e.kind=$3 AND e.frozen_for IS NULL AND e.version>=(CASE WHEN e.kind='met' THEN c.min_met_version ELSE c.min_close_version END) ORDER BY e.version DESC LIMIT 200")
         .bind(&author)
         .bind(&a.id)
         .bind(&q.kind)

@@ -4,6 +4,8 @@ use serde_json::{json, Value};
 use sqlx::Row;
 
 pub async fn maintain(state: &AppState) -> Result<Value> {
+    let scheduled_posts = crate::social::scheduling::release_due(state).await?;
+    let scheduled_messages = crate::chat::scheduling::release_due(state).await?;
     let mut tx = state.pool.begin().await?;
     let notifications = sqlx::query(
         "SELECT id, topic, object_id FROM outbox WHERE delivered_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED",
@@ -217,6 +219,6 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let picture_sizes =
         crate::profile_image_backfill::run(state, crate::profile_image_backfill::BATCH).await?;
     Ok(
-        json!({"calls": calls, "likes": likes, "picture_sizes": picture_sizes, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "ai_rechecked": ai_rechecked, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests, "swept_test_accounts": swept_test_accounts}),
+        json!({"scheduled_messages": scheduled_messages, "scheduled_posts": scheduled_posts, "calls": calls, "likes": likes, "picture_sizes": picture_sizes, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "ai_rechecked": ai_rechecked, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests, "swept_test_accounts": swept_test_accounts}),
     )
 }

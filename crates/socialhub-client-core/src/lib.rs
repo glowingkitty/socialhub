@@ -40,6 +40,7 @@ pub mod meeting_places;
 pub mod mentions;
 pub mod message_requests;
 pub mod notifications;
+mod scheduled_messages;
 /// Metadata removal and the AI marker for photos and videos (`socialhub-media-meta`).
 pub use socialhub_media_meta as media_meta;
 #[cfg(feature = "native")]
@@ -1136,10 +1137,10 @@ impl<T: Transport> Client<T> {
             return Ok(k.clone());
         }
         if self.account["id"] == author_id {
-            let response = self.query("/audiences/own", "compact", "true")?;
+            let response = self.query("/audiences/own", "snapshot", epoch_id)?;
             let epoch = array(&response["epochs"])?
-                .iter()
-                .find(|e| e["id"] == epoch_id)
+                .first()
+                .filter(|e| e["id"] == epoch_id)
                 .context("audience_key_unavailable")?;
             return self.own_epoch_key(epoch);
         }
@@ -1221,6 +1222,17 @@ impl<T: Transport> Client<T> {
         parent: Option<&str>,
         video_minutes: Option<u64>,
     ) -> Result<Value> {
+        self.post_payload_with_schedule(payload, audience, parent, video_minutes, None)
+    }
+
+    pub fn post_payload_with_schedule(
+        &mut self,
+        payload: Value,
+        audience: &str,
+        parent: Option<&str>,
+        video_minutes: Option<u64>,
+        schedule_at: Option<&str>,
+    ) -> Result<Value> {
         ensure!(
             payload["text"].is_string()
                 && payload.as_object().is_some_and(|o| o.keys().all(|k| [
@@ -1235,6 +1247,7 @@ impl<T: Transport> Client<T> {
             "invalid_post"
         );
         if let Some(p) = parent {
+            ensure!(schedule_at.is_none(), "invalid_scheduled_post");
             return self.comment(payload, p);
         }
         // 2,200 characters per post (owner decision, 29 Nov 2026); the server checks public text,
@@ -1272,7 +1285,41 @@ impl<T: Transport> Client<T> {
         } else {
             None
         };
-        let mut request = self.signed_post(&id, parent, &root, &payload, epoch.as_ref())?;
+        let mut request = if let (Some(_), Some(epoch)) = (schedule_at, &epoch) {
+            let peers = self.connections_synced()?;
+            let members = if audience == "close" {
+                self.close_friends()?
+            } else {
+                Default::default()
+            };
+            let (snapshot, key, frozen) = self.prepare_audience_epoch(
+                audience,
+                number(&epoch["version"])?,
+                None,
+                &peers,
+                &members,
+                Some(&id),
+            )?;
+            let mut request = self.seal_post(
+                &id,
+                None,
+                &root,
+                &payload,
+                Some(Seal {
+                    epoch_id: frozen["id"].clone(),
+                    epoch_key: key,
+                    content_key: None,
+                }),
+                0,
+            )?;
+            request["schedule_audience"] = snapshot;
+            request
+        } else {
+            self.signed_post(&id, parent, &root, &payload, epoch.as_ref())?
+        };
+        if let Some(at) = schedule_at {
+            request["schedule_at"] = json!(at);
+        }
         if let Some(paid) = paid {
             request["paid_partnership"] = paid;
         }
@@ -2026,6 +2073,14 @@ impl<T: Transport> Client<T> {
                 verify_packet(&sender, packet)?;
                 ensure!(m["conversation_id"] == chat_id, "wrong_conversation");
                 if m["sender_id"] == self.account["id"] && m["sender_device_id"] == self.device_id {
+                    if item["scheduled"] == true && m["kind"] == "application" {
+                        // This device spent the generation when it scheduled the message.
+                        let body = self.archived_body(chat_id, m)?;
+                        self.remember_message(chat_id, json!({"id":m["message_id"],"sequence":item["sequence"],
+                            "sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],
+                            "created_at":item["created_at"],"body":body}))?;
+                        self.note_stored(&item["id"]);
+                    }
                     continue;
                 }
                 if m["kind"] == "welcome" && m["destination_device_id"] != self.device_id {
@@ -2461,15 +2516,29 @@ impl<T: Transport> Client<T> {
             );
         }
         self.remember_chat_roles(chat_id, &info);
+        let id = chosen.unwrap_or_else(uid);
+        let (request, next_state) =
+            self.prepare_chat_application(chat_id, &id, &info, &mut body, hints)?;
+        self.publish_transition(chat_id, request, next_state, None, Some(body))
+    }
+
+    fn prepare_chat_application(
+        &mut self,
+        chat_id: &str,
+        id: &str,
+        info: &Value,
+        body: &mut Value,
+        hints: Value,
+    ) -> Result<(Value, Value)> {
         // Disappearing messages: the timer goes into the encrypted body and, as a retention
         // hint, next to the packet (docs/specs/disappearing-messages.md).
-        let expires_in = self.apply_timer(chat_id, &mut body)?;
+        let expires_in = self.apply_timer(chat_id, body)?;
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
         let result = self.mls(
             "send",
             Some(&state),
-            json!({"plaintext":encoded(canonical(&body)?)}),
+            json!({"plaintext":encoded(canonical(body)?)}),
         )?;
         // The server's guest cap (docs/specs/rate-limits.md); refuse before anything is queued.
         if self.is_anonymous() {
@@ -2478,14 +2547,13 @@ impl<T: Transport> Client<T> {
                 "413: message_too_large"
             );
         }
-        let id = chosen.unwrap_or_else(uid);
         let context = purpose(
             "chat-archive-message",
             json!({"conversation_id":chat_id,"message_id":id,"epoch_id":info["epoch_id"],"sender_id":self.account["id"]}),
         );
         let key = self.archive_key(chat_id, text(&info["epoch_id"])?)?;
         let archive = crypto(
-            json!({"key":key,"plaintext":encoded(canonical(&body)?),"context":context}),
+            json!({"key":key,"plaintext":encoded(canonical(body)?),"context":context}),
             "seal",
         )?;
         let mut packet = self.chat_message(
@@ -2510,10 +2578,10 @@ impl<T: Transport> Client<T> {
         }
         // Content notifications: a preview sealed to each recipient device; messages that
         // should not notify (controls, group events, call records) carry none.
-        if let Some(previews) = self.message_previews(chat_id, &info, &body) {
+        if let Some(previews) = self.message_previews(chat_id, info, body) {
             request["previews"] = previews;
         }
-        self.publish_transition(chat_id, request, result["state"].clone(), None, Some(body))
+        Ok((request, result["state"].clone()))
     }
     pub fn history(&mut self, chat_id: &str) -> Result<Value> {
         let mut after = 0;

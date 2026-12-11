@@ -31,6 +31,10 @@ import { circleContext } from "#lib/circles";
 import { knownCity } from "#lib/places";
 import { insertMention, mentionCandidates, mentionQuery, mentionsInText, type MentionCandidate } from "#lib/chat-mentions";
 
+import MessageSchedule from "./MessageSchedule";
+import { useScheduleHold } from "#lib/use-schedule-hold";
+import type { MessageSchedules } from "#lib/scheduled-messages";
+
 // The emoji/sticker panel loads with its first opening, not with every chat.
 const EmojiPanel = lazy(() => import("./EmojiPanel"));
 
@@ -39,6 +43,8 @@ interface Props {
   onSend: (text: string, preview?: LinkPreview, mentions?: MessageMention[]) => void | Promise<void>;
   /** Typing "@" opens the space and event picker (chats; not message requests). */
   mentions?: boolean;
+  schedules?: MessageSchedules;
+  scheduleReplyTo?: string;
   /** Tapping a sticker in the panel sends it as its own message. */
   /**
    * Photos and videos (several at once) and other files; the draft is the caption. `prepared`
@@ -227,6 +233,42 @@ export default function MessageComposer(props: Props) {
   const holding = !!hold && voices.live?.chatId === voiceChatId;
   const hasContent = !!draftRef.current.trim() || !!attachmentRef.current || attachments.length > 0 || voice?.phase === "preview"
     || (!hold && (voice?.phase === "recording" || voice?.phase === "paused"));
+
+  const [scheduleView, setScheduleView] = useState<"new" | "list" | null>(null);
+  const [scheduleHint, setScheduleHint] = useState(false);
+  const canSchedule = !!props.schedules && !!draftRef.current.trim() && !disabled
+    && !attachments.length && !attachmentRef.current && !voice && !mediaDraft;
+  const hasScheduled = props.schedules?.items.some((item) => item.status !== "sent") ?? false;
+  const hintKey = "socialhub.schedule-hint-seen";
+  const holdToSchedule = useScheduleHold(canSchedule, () => {
+    setScheduleHint(false);
+    setScheduleView("new");
+  });
+  useEffect(() => {
+    if (!canSchedule || scheduleView) return;
+    try {
+      if (localStorage.getItem(hintKey)) return;
+    } catch { return; }
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState !== "visible") return;
+      localStorage.setItem(hintKey, "1");
+      setScheduleHint(true);
+    }, 8_000 + Math.random() * 30_000);
+    return () => { window.clearTimeout(timer); };
+  }, [canSchedule, scheduleView]);
+
+  async function scheduleDraft(dueAt: string) {
+    if (!canSchedule || !props.schedules) return;
+    const text = draftRef.current.trim();
+    await props.schedules.save({
+      text, due_at: dueAt, reply_to: props.scheduleReplyTo,
+      mentions: props.mentions ? mentionsInText(text, chosenMentions.current) : undefined,
+    });
+    draftRef.current = "";
+    chosenMentions.current = [];
+    setMention(null);
+    linkRequest.current?.abort();
+  }
 
   // ---- voice messages (recorded at app level: voice-session.ts; the gesture: voice-hold.ts) ----
   /** Keyboard and assistive technology: the microphone starts a hands-free (locked) recording. */
@@ -845,9 +887,21 @@ export default function MessageComposer(props: Props) {
             </button>
           ) : null}
         </div>
+        {(hasScheduled || canSchedule) && <button type="button" className="composer-schedule-clock"
+          data-has-scheduled={hasScheduled || undefined} aria-label={t("schedule.messages")}
+          onClick={() => { setScheduleHint(false); setScheduleView("list"); }} />}
         <div className="send-slot" data-component="MessageComposer">
+          {scheduleHint && canSchedule && !scheduleView && <button type="button" className="composer-schedule-hint"
+            onClick={() => setScheduleHint(false)}>{t("schedule.holdHint")}</button>}
           <button
             ref={sendRef}
+            {...holdToSchedule}
+            onKeyDown={(event) => {
+              if (canSchedule && event.shiftKey && event.key === "F10") {
+                event.preventDefault();
+                setScheduleView("new");
+              }
+            }}
             type="submit"
             aria-hidden={!hasContent || undefined}
             inert={!hasContent || undefined}
@@ -860,6 +914,9 @@ export default function MessageComposer(props: Props) {
           </button>
         </div>
       </form>
+      {props.schedules && scheduleView && <MessageSchedule
+        schedules={props.schedules} compose={scheduleView === "new"} canCompose={canSchedule}
+        onCompose={scheduleDraft} onClose={() => setScheduleView(null)} />}
       {panelMountedRef.current ? (
         <div
           className="panel-reveal"

@@ -655,3 +655,83 @@ fn valid_token(token: &str) -> Result<()> {
     );
     Ok(())
 }
+
+impl<T: Transport> Client<T> {
+    pub fn scheduled_posts(&mut self) -> Result<Value> {
+        let listing = self.get("/scheduled-posts")?;
+        let mut items = Vec::new();
+        for row in crate::array(&listing["items"])? {
+            let opened = self.read_post(row)?;
+            items.push(json!({
+                "id":row["id"], "scheduled_at":row["scheduled_at"],
+                "status":row["status"], "text":opened["body"]["text"], "revision":row["revision"],
+            }));
+        }
+        Ok(json!({"items":items}))
+    }
+
+    pub fn cancel_scheduled_post(&mut self, id: &str) -> Result<Value> {
+        let original = self.get(&format!("/posts/{id}"))?;
+        ensure!(
+            !original["scheduled_at"].is_null(),
+            "scheduled_post_changed"
+        );
+        if original["header"]["visibility"] == "public" {
+            self.reset_scheduled_crossposts(id)?;
+        }
+        self.call(
+            "DELETE",
+            &format!("/scheduled-posts/{id}"),
+            None,
+            BTreeMap::new(),
+        )
+    }
+
+    pub fn update_scheduled_post(
+        &mut self,
+        id: &str,
+        at: &str,
+        content: Option<&str>,
+    ) -> Result<Value> {
+        let original = self.get(&format!("/posts/{id}"))?;
+        let old_date = crate::text(&original["scheduled_at"])?;
+        let targets = if original["header"]["visibility"] == "public" {
+            self.reset_scheduled_crossposts(id)?
+        } else {
+            vec![]
+        };
+        let update = (|| {
+            if let Some(text) = content {
+                let edit = self.edit_post(id, &json!({"text":text}))?;
+                ensure!(edit["applied"] == true, "scheduled_post_not_approved");
+            }
+            if old_date != at {
+                self.reschedule_post(id, at)?;
+            }
+            Ok(json!({"id":id,"status":"scheduled"}))
+        })();
+        if !targets.is_empty() {
+            // If moderation rejected the edit, recreate the old schedule from the retained post.
+            // If the date change failed, the server supplies its authoritative date for the job.
+            let result = self.crosspost(id, &targets, "schedule")?;
+            ensure!(
+                targets.iter().all(|id| result["crossposts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|row| row["channel_id"] == *id && row["status"] == "queued")),
+                "scheduled_buffer_incomplete"
+            );
+        }
+        update
+    }
+
+    pub fn reschedule_post(&mut self, id: &str, at: &str) -> Result<Value> {
+        self.call(
+            "PUT",
+            &format!("/scheduled-posts/{id}"),
+            Some(json!({"scheduled_at":at})),
+            BTreeMap::new(),
+        )
+    }
+}

@@ -919,7 +919,7 @@ async function saveItem(kind: "event" | "project", { body, audience, invitees, m
   const result = await core<{ id: string; status?: string; moderation?: PostModeration }>(id ? "item_update" : "item_create",
     { kind, item: body, audience, invitees: invited, media: refs, ...(id ? { id } : {}) });
   uploads.consumed(fresh.map(({ id: mediaId }) => mediaId));
-  const status = (result.status as PostStatus | undefined) ?? "published";
+  const status = (result.status as PublishResult["status"]) ?? "published";
   if (status === "blocked") for (const item of fresh) uploads.add(item);
   if (id) forgetRemoteMedia(id);
   return { id: result.id, status, reason: result.moderation?.reason, moderation: result.moderation };
@@ -1829,6 +1829,7 @@ export async function syncNow() {
     if (Date.now() - lastReminderPull >= REMINDER_PULL_MS) {
       lastReminderPull = Date.now();
       void refreshReminders().catch(() => {});
+      void refreshScheduledMessages().catch(() => {});
       void refreshChats().catch(() => {});
       // "We've met in person" from a link chat waits for them to confirm: pick up the new
       // connection so the chat's top goes away (link-chats.ts).
@@ -1977,7 +1978,41 @@ const reminders: RemindersBackend = {
   setNotificationSettings: (settings) => core<NotificationSwitches>("notification_settings_set", settings),
 };
 
+let scheduledMessages: import("../scheduled-messages").ScheduledMessage[] = [];
+let scheduleRefresh: Promise<void> | undefined;
+
+function refreshScheduledMessages(): Promise<void> {
+  const load = () => core<{ items: typeof scheduledMessages }>("scheduled_messages");
+  scheduleRefresh ??= (async () => {
+    const listing = await load();
+    for (const item of listing.items) {
+      if (item.status !== "waiting_for_sender" || !item.body) continue;
+      await core("message_schedule_prepare", { id: item.id, chat_id: item.chat_id, revision: item.revision })
+        .catch(() => undefined);
+    }
+    const items = listing.items.some((item) => item.status === "waiting_for_sender") ? (await load()).items : listing.items;
+    if (JSON.stringify(items) !== JSON.stringify(scheduledMessages)) {
+      scheduledMessages = items;
+      changed();
+    }
+  })().finally(() => { scheduleRefresh = undefined; });
+  return scheduleRefresh;
+}
+
 const realBackend: Backend = {
+  messageSchedules: (chat) => ({
+    items: scheduledMessages.filter((item) => item.chat_id === chat),
+    async save(args) {
+      await core("message_schedule_prepare", { ...args, chat_id: chat });
+      await scheduleRefresh?.catch(() => {});
+      await refreshScheduledMessages();
+    },
+    async cancel(id) {
+      await core("message_schedule_cancel", { id });
+      await scheduleRefresh?.catch(() => {});
+      await refreshScheduledMessages();
+    },
+  }),
   mode: "real",
   reminders,
   get savedWhere() { return session.phase === "signed_in" ? "to your account" : "in this browser"; },
@@ -2141,17 +2176,37 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in") return null;
       return core<PostQuota>("post_quota");
     },
-    async publish({ text, audience, location, media, paidPartnership }, progress) {
+    async schedules() {
+      const result = await core<{ items: { id: string; scheduled_at: string; status: string; text?: string; revision?: number }[] }>("scheduled_posts");
+      return {
+        items: result.items.map((row) => ({
+          id: row.id, chat_id: "", due_at: row.scheduled_at, revision: row.revision ?? 0,
+          status: row.status === "scheduled" ? "scheduled" : "failed",
+          body: row.text == null ? undefined : { text: row.text },
+        })),
+        async save({ id, text, due_at }) {
+          const original = result.items.find((row) => row.id === id);
+          if (!id || !original) throw new Error("scheduled_post_changed");
+          await core("post_reschedule", { id, scheduled_at: due_at, ...(text !== original.text ? { text } : {}) });
+        },
+        async cancel(id) { await core("post_schedule_cancel", { id }); },
+      };
+    },
+    async scheduleBuffer(id, channels) {
+      const result = await core<CrosspostResult>("crosspost", { post_id: id, channels, mode: "schedule" });
+      return channels.every((channel) => result.crossposts?.some((job) => job.channel_id === channel && job.status === "queued"));
+    },
+    async publish({ text, audience, location, media, paidPartnership, scheduleAt }, progress) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
       const items = media ?? [];
       // Usually uploaded already while the post was written; otherwise this starts or resumes them.
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress, audience === "public");
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: items.map((item) => item.drawing && JSON.stringify(item.drawing)), video_minutes: videoMinutes(items), ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: items.map((item) => item.drawing && JSON.stringify(item.drawing)), video_minutes: videoMinutes(items), schedule_at: scheduleAt, ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
-      const status = (result.status as PostStatus | undefined) ?? "published";
+      const status = (result.status as PublishResult["status"]) ?? "published";
       if (status === "blocked") {
         // Not stored as a post: the draft stays in the composer, so upload its media again.
         for (const item of items) uploads.add(item);
@@ -2940,6 +2995,7 @@ export function startRealBackend() {
 }
 
 function resetStores() {
+  scheduledMessages = [];
   feedRows = undefined;
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
   demo.conversations = [];
@@ -2963,6 +3019,7 @@ async function initializeRealBackend() {
   onReconnect(() => {
     if (session.phase !== "signed_in") return;
     void pollSocial().catch(() => {});
+    void refreshScheduledMessages().catch(() => {});
     void refreshFeed().catch(() => {});
     void realBackend.spaces?.refresh().catch(() => {});
   });

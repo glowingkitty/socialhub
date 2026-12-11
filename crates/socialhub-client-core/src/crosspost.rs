@@ -836,7 +836,10 @@ impl<T: Transport> Client<T> {
             !channel_ids.is_empty() && channel_ids.len() <= MAX_TARGETS,
             "invalid_crosspost"
         );
-        ensure!(MODES.contains(&mode), "invalid_crosspost");
+        ensure!(
+            MODES.contains(&mode) || mode == "schedule",
+            "invalid_crosspost"
+        );
         let setting = self.buffer_setting()?;
         ensure!(!accounts(&setting).is_empty(), "buffer_not_connected");
         let channels = channels(&setting);
@@ -972,6 +975,49 @@ impl<T: Transport> Client<T> {
             }
         }
         Ok(json!({"sent": sent, "results": results}))
+    }
+
+    pub fn reset_scheduled_crossposts(&mut self, post_id: &str) -> Result<Vec<String>> {
+        let listing = self.crossposts(post_id)?;
+        let ids: Vec<String> = listing["crossposts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|row| row["mode"] == "schedule")
+            .filter_map(|row| row["channel_id"].as_str().map(str::to_owned))
+            .collect();
+        if ids.is_empty() {
+            return Ok(ids);
+        }
+        let setting = self.buffer_setting()?;
+        let channels = channels(&setting);
+        let mut covered = Vec::new();
+        for account in accounts(&setting)
+            .iter()
+            .filter(|account| provider(account) == "buffer")
+        {
+            let selected: Vec<&str> = channels
+                .iter()
+                .filter(|channel| channel["account_id"] == account["id"])
+                .filter_map(|channel| channel["id"].as_str())
+                .filter(|id| ids.iter().any(|selected| selected == id))
+                .collect();
+            if selected.is_empty() {
+                continue;
+            }
+            let key = account["api_key"]
+                .as_str()
+                .context("buffer_not_connected")?;
+            self.with_key(
+                key,
+                "POST",
+                &format!("/posts/{post_id}/crossposts/cancel-schedule"),
+                json!({"channels":selected}),
+            )?;
+            covered.extend(selected);
+        }
+        ensure!(covered.len() == ids.len(), "scheduled_post_has_buffer_jobs");
+        Ok(ids)
     }
 
     /// The author's cross-posts of one post.

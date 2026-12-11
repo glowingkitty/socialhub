@@ -137,6 +137,15 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
             {"id":"c_pin","name":"pins","displayName":"Pins","service":"pinterest","type":"profile","avatar":"","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":{}}
         ]}}).to_string());
     }
+    if query.contains("deletePost") {
+        return (
+            "200 OK",
+            json!({"data":{"deletePost":{
+                "__typename":"DeletePostSuccess", "id":body["variables"]["input"]["id"]
+            }}})
+            .to_string(),
+        );
+    }
     if query.contains("GetPost") {
         return ("200 OK", json!({"data":{"post":{
             "id":body["variables"]["id"],"status":"error","error":{"message":"The destination refused this video."}
@@ -161,13 +170,13 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
         if channel == "c_sky" && earlier == 1 {
             return ("200 OK", json!({"data":{"createPost":{"message": format!("Bluesky refused the post ({KEY})")}}}).to_string());
         }
-        let queued = input["mode"] == "addToQueue";
+        let queued = input["mode"] == "addToQueue" || input["mode"] == "customScheduled";
         return (
             "200 OK",
             json!({"data":{"createPost":{"post":{
                 "id": format!("bp_{channel}_{earlier}"),
                 "status": if queued { "scheduled" } else { "sending" },
-                "dueAt": if queued { json!("2026-12-06T09:00:00.000Z") } else { Value::Null },
+                "dueAt": if input["mode"] == "customScheduled" { input["dueAt"].clone() } else if queued { json!("2026-12-06T09:00:00.000Z") } else { Value::Null },
                 "externalLink": null
             }}}})
             .to_string(),
@@ -525,4 +534,52 @@ fn instagram_video_uses_a_reel_and_tracks_delivery_after_upload() {
     assert_eq!(sent[0]["assets"], json!([{"video":{"id":"asset1"}}]));
     assert_eq!(sent[0]["metadata"]["instagram"]["type"], "reel");
     assert_eq!(sent[0]["schedulingType"], "notification");
+}
+
+#[test]
+fn scheduled_crossposts_use_the_due_time_and_each_device_held_account_key() {
+    let mock = BufferApi::start();
+    let s = system(&mock);
+    let mut alice = s.user("alice", false);
+    alice.buffer_connect(KEY).unwrap();
+    alice.buffer_connect(STUDIO_KEY).unwrap();
+    let at = (chrono::Utc::now() + chrono::Duration::days(1)).to_rfc3339();
+    let result = alice
+        .post_payload_with_schedule(
+            json!({"text":"A post for tomorrow"}),
+            "public",
+            None,
+            None,
+            Some(&at),
+        )
+        .unwrap();
+    assert_eq!(result["status"], "scheduled");
+    let id = result["id"].as_str().unwrap();
+    let channels = ["c_masto".to_owned(), "c_studio".to_owned()];
+    let crossposts = alice.crosspost(id, &channels, "schedule").unwrap();
+    assert_eq!(crossposts["crossposts"].as_array().unwrap().len(), 2);
+    let posts = mock.posts();
+    assert_eq!(posts.len(), 2);
+    for post in posts {
+        assert_eq!(post["mode"], "customScheduled");
+        assert_eq!(
+            chrono::DateTime::parse_from_rfc3339(post["dueAt"].as_str().unwrap())
+                .unwrap()
+                .timestamp(),
+            chrono::DateTime::parse_from_rfc3339(&at)
+                .unwrap()
+                .timestamp(),
+        );
+    }
+    let stored = s
+        .json("SELECT jsonb_agg(to_jsonb(c)) FROM crossposts c")
+        .to_string();
+    assert!(!stored.contains(KEY) && !stored.contains(STUDIO_KEY));
+    alice.cancel_scheduled_post(id).unwrap();
+    let cancelled = mock
+        .seen("/")
+        .into_iter()
+        .filter(|request| String::from_utf8_lossy(&request.body).contains("deletePost"))
+        .count();
+    assert_eq!(cancelled, 2);
 }

@@ -1,3 +1,4 @@
+import { demoSchedules } from "#lib/scheduled-messages";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
 import { chatMeetingLine, chatMetAt } from "#lib/chat-met";
@@ -1437,7 +1438,9 @@ export default function ChatsPage({
                         (error) => notify(friendlyError(error, t("chats.unblockError"))));
                     }}>{t("chats.unblock")}</button>
                   </div>
-                ) : <MessageComposer mentions onSend={(text, preview, mentions) =>
+                ) : <MessageComposer mentions
+                  schedules={remoteChats ? backend().messageSchedules?.(selected.id) : demoSchedules(selected.id)}
+                  onSend={(text, preview, mentions) =>
                   remoteChats ? sendRemote(text, undefined, preview, mentions) : send(text, undefined, preview, mentions)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
