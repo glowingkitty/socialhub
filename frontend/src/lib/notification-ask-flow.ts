@@ -6,10 +6,6 @@
  */
 import { observable } from "./store";
 import { t, type MessageKey, type MessageParams } from "#lib/i18n";
-
-/** Keys of messages without placeholders. */
-type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
-
 import {
   askPermissionState,
   banner,
@@ -23,6 +19,9 @@ import {
 } from "./notification-ask";
 import { allowNotifications } from "./chat-reminders";
 import { refreshPermission } from "./web-push";
+
+/** Keys of messages without placeholders. */
+type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
 
 const ASK_TITLES: Record<Exclude<AskMoment, "message">, PlainKey> = {
   post: "notifications.askTitlePost",

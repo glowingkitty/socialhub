@@ -28,7 +28,7 @@ enum NotificationKeychain {
         return group
     }
 
-    private static func query(group: String?, service: String = service, account: String = account) -> [String: Any] {
+    private static func query(group: String?, service: String = NotificationKeychain.service, account: String = NotificationKeychain.account) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -79,7 +79,7 @@ enum NotificationKeychain {
         SecItemDelete(item as CFDictionary)
         item[kSecValueData as String] = Data(code.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        _ = SecItemAdd(item as CFDictionary, nil)
     }
 
     /// The extension: the app's UI language, nil before the app stored one (then the system's).
