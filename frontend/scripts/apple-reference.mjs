@@ -81,6 +81,14 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "people-combined", hash: "people", fresh: true, devices: composerDevices,
+    steps: [{ scroll: '[data-group="connections"] .group-title' }],
+    measure: ['[data-group="connections"] .group-title', '.people-grid', '.profile-card'] },
+  { id: "people-combined-map", hash: "people", fresh: true, devices: composerDevices, click: ".map-fab",
+    measure: [".people-map", ".people-map-legend", "[data-badge=current]"] },
+  { id: "people-current-city-hidden", hash: "people", fresh: true, devices: composerDevices,
+    click: [".map-fab", 'role=button[name="Current city"]'],
+    measure: [".people-map", ".people-map-legend"] },
   { id: "people-bars-top-restored", hash: "people", fresh: true, devices: ["iphone", "ipad"],
     steps: [{ wheel: ".people-grid .profile-card", deltaY: 220, waitFor: ".app-shell[data-chrome-hidden]" },
       { top: ".app-shell", waitFor: ".app-shell:not([data-chrome-hidden])" }],
@@ -178,6 +186,12 @@ export const STATES = [
   { id: "call-locked", path: "/dev/preview/ChatCallButton", query: { chrome: "0", variant: "notMetLink" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".chat-call", waitFor: ".chat-call-hint.shown" }],
     measure: [".chat-call", ".chat-call-hint.shown"] },
+  // Group calls (docs/specs/calls.md "Group calls"): the grid, video seats, the incoming sheet and
+  // the full-video note. Apple: GroupCallViews.swift (`group-call-screen`, `group-call-incoming`);
+  // UI test GroupCallsUITests (group-call-active / -video / -incoming).
+  ...[["active", "active"], ["video", "video"], ["six", "six"], ["incoming", "incoming"], ["incoming-video-full", "incomingVideoFull"], ["audio-only", "audioOnly"]].map(([name, variant]) => ({
+    id: `group-call-${name}`, path: "/dev/preview/GroupCallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".group-grid", ".group-tile", ".call-controls", ".group-incoming-who", ".group-incoming-full", ".group-seat-note"] })),
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,

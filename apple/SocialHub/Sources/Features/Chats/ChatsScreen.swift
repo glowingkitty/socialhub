@@ -211,7 +211,7 @@ struct ChatsScreen: View {
             menuShown: menuChat == chat.id
         ) {
             ChatListItem(conversation: chat, partner: model.chatPartner(chat),
-                         selected: model.topRoute == .chat(chat.id), large: large, muted: muted, inCall: model.calls?.inChat(chat.id) ?? false) {
+                         selected: model.topRoute == .chat(chat.id), large: large, muted: muted, inCall: model.calls?.callRunning(in: chat.id) ?? false) {
                 // While a row is open or the menu shows, a tap only closes them.
                 if openRow != nil { closeOpenRow(); return }
                 if menuChat != nil { return }

@@ -32,8 +32,9 @@ import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
 import CallTranscript from "#lib/components/CallTranscript";
 
-import { callInChat, calls, startCall } from "#lib/calls/state";
+import { callInChat, callRunningIn, calls, joinCall, joinableCall, startCall } from "#lib/calls/state";
 import { callLockedReason } from "#lib/calls/met";
+import JoinCallButton from "#lib/components/JoinCallButton";
 import { CallHeaderControl } from "#lib/components/CallPill";
 import { scrollEdges } from "#lib/scrollEdges";
 import { sectionHref } from "#lib/navigation";
@@ -301,7 +302,7 @@ export default function ChatsPage({
           pinned={!!conversation.pinned}
           muted={isMuted(conversation, now)}
           unanswered={isUnanswered(conversation)}
-          inCall={callInChat(conversation.id)}
+          inCall={callRunningIn(conversation.id)}
           onOpen={() => select(conversation.id)}
         ></ChatListItem>
         {conversation.reminder ? (
@@ -1191,13 +1192,17 @@ export default function ChatsPage({
                     <CallIcon name="more" size={22} />
                   </button>
                 )}
-                {!isGroup(selected) && !isRequestChat(selected) && !isBlocked(selected.personIds[0]) ? (
+                {/* Group chats call the whole group (mesh, up to 6; docs/specs/calls.md "Group calls"). */}
+                {!isRequestChat(selected) && (isGroup(selected) ? !selected.group?.pending : !isBlocked(selected.personIds[0])) ? (
                   calls.minimized && callInChat(selected.id) ? (
                     <CallHeaderControl call={calls.current!} />
+                  ) : isGroup(selected) && joinableCall(selected.id) ? (
+                    <JoinCallButton call={joinableCall(selected.id)!} title={selected.title}
+                      onJoin={(media) => void joinCall(selected!.id, media)} />
                   ) : (
                     <ChatCallButton name={selected.title}
                       disabled={!!calls.current && calls.current.phase !== "ended"}
-                      lockedReason={callLockedReason(selected)}
+                      lockedReason={isGroup(selected) ? undefined : callLockedReason(selected)}
                       onCall={(media) => void startCall(selected!.id, media)} />
                   )
                 ) : null}
@@ -1295,7 +1300,7 @@ export default function ChatsPage({
                     const person = hasAuthor ? personById(message.authorId) : undefined;
                     const author = person?.id === message.authorId ? person : undefined;
                     return message.call ? (
-                    <CallLine key={message.id} message={message} />
+                    <CallLine key={message.id} message={message} by={author?.name} />
                   ) : message.system ? (
                     <p key={message.id} className="sc-chatspage system-line" data-system={message.system.type}>
                       {systemText(message.system, message.authorId)}

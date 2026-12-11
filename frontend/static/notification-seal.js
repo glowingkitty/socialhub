@@ -162,6 +162,27 @@
     const who = (preview && preview.from) || known || "";
     const chat = typeof p.chat === "string" ? p.chat : null;
     const call = typeof p.id === "string" ? p.id : null;
+    // Group calls (docs/specs/calls.md "Group calls"): "Lena is calling Climbing crew".
+    if (p.group === true) {
+      const group = (preview && preview.group) || known || "";
+      const from = (preview && preview.from) || "";
+      if (kind === "missed") {
+        return {
+          title: group ? `Missed group ${label} in ${group}` : `Missed group ${label}`,
+          body: "Tap to open the chat.",
+          tag: `call-missed-${call}`,
+          data: { chat },
+        };
+      }
+      return {
+        title: from && group ? `${from} is calling ${group}` : group ? `Group call in ${group}` : "Incoming group call",
+        body: `End-to-end encrypted group ${label}. Open SocialHub to join.`,
+        tag: `call-${call}`,
+        requireInteraction: true,
+        renotify: true,
+        data: { chat, call },
+      };
+    }
     if (kind === "missed") {
       return {
         title: who ? `Missed ${label} from ${who}` : "Missed call",

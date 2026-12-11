@@ -45,7 +45,7 @@ function useNow(fixed: number | undefined, running: boolean) {
   return fixed ?? now;
 }
 
-function RoundButton({ label, icon, onClick, tone, pressed, buttonRef, text }: {
+export function RoundButton({ label, icon, onClick, tone, pressed, buttonRef, text }: {
   label: string; icon: Parameters<typeof CallIcon>[0]["name"]; onClick(): void; tone?: "decline" | "accept" | "on";
   pressed?: boolean; buttonRef?: React.Ref<HTMLButtonElement>; text: string;
 }) {

@@ -148,16 +148,16 @@ async function onCallPush(call) {
   const title = chat && local && local.chats && local.chats[chat] ? local.chats[chat].title : "";
   // The caller's name sealed to this browser, else the chat's name from the snapshot.
   const preview = await openSealed(call.sealed);
-  const shown = format(missed ? "missed" : "call", { id, chat, media: video ? "video" : "voice" }, preview, title);
+  const shown = format(missed ? "missed" : "call", { id, chat, media: video ? "video" : "voice", group: call.group === true }, preview, title);
   if (missed) {
     const ringing = await self.registration.getNotifications({ tag: `call-${id}` });
     ringing.forEach((n) => n.close());
     await show(shown);
     return;
   }
-  // Answer / Decline right on the notification where the browser supports actions.
+  // Answer (Join for a group call) / Decline right on the notification where the browser can.
   const actions = typeof Notification !== "undefined" && (Notification.maxActions || 0) >= 2
-    ? [{ action: "answer", title: "Answer" }, { action: "decline", title: "Decline" }]
+    ? [{ action: "answer", title: call.group === true ? "Join" : "Answer" }, { action: "decline", title: "Decline" }]
     : undefined;
   await show(shown, actions);
 }

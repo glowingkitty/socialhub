@@ -83,7 +83,7 @@ test('map pins: only addresses you saved or close friends shared, never the home
   expect(marco.closeFriend && marco.homeAddress).toBeTruthy();
   expect(christopher.homeAddress && !christopher.closeFriend).toBeTruthy();
   expect(amina.homeAddress).toBeUndefined();
-  const pins = mapPins([...contacts.map(contactPerson), marco, christopher, amina, marco], contacts, { home: true, met: false });
+  const pins = mapPins([...contacts.map(contactPerson), marco, christopher, amina, marco], contacts, { home: true, met: false, current: false });
   expect(pins.map((pin) => [pin.id, pin.source])).toEqual([
     [`${CONTACT_PREFIX}a`, 'contact'],
     ['marco', 'close-friend'],
@@ -128,9 +128,9 @@ test('where-we-met pins: handshake badge, one per person you met, date kept, lay
   expect(met[1].met).toEqual({ name: 'Neighbourhood Garden', date: lena.meetingPlace!.date });
   // A home pin and a met pin for the same person never share an id.
   expect(new Set(pins.map((pin) => pin.id)).size).toBe(pins.length);
-  expect(mapPins([lena, marco], [], { home: false, met: true }).every((pin) => pin.badge === 'met')).toBe(true);
-  expect(mapPins([lena, marco], [], { home: true, met: false }).every((pin) => pin.badge === 'home')).toBe(true);
-  expect(mapPins([lena, marco], [], { home: false, met: false })).toEqual([]);
+  expect(mapPins([lena, marco], [], { home: false, met: true, current: false }).every((pin) => pin.badge === 'met')).toBe(true);
+  expect(mapPins([lena, marco], [], { home: true, met: false, current: false }).every((pin) => pin.badge === 'home')).toBe(true);
+  expect(mapPins([lena, marco], [], { home: false, met: false, current: false })).toEqual([]);
   // Your own linked private record wins over the profile's place.
   const linked = contact({ id: 'g', accounts: [{ platform: 'link', kind: PROFILE_LINK, raw: 'lena', id: 'x' } as never], meetingPlace: { name: 'Bookshop', latitude: 52.49, longitude: 13.42, source: 'search' } });
   expect(meetingPlaceOf(lena, [linked])?.name).toBe('Bookshop');
@@ -145,4 +145,18 @@ test('first view fits the people around the current city', () => {
   expect(initialPins([berlin, potsdam, lisbon], knownCity('Berlin'))).toEqual([berlin, potsdam]);
   expect(initialPins([lisbon], knownCity('Berlin'))).toEqual([lisbon]);
   expect(initialPins([berlin, lisbon], undefined)).toEqual([berlin, lisbon]);
+});
+
+test('current city pins require an explicit city from a connection and respect their layer', () => {
+  const marco = people.find((person) => person.id === 'marco')!;
+  const saved = contact({ homeCities: ['Berlin, Germany'] });
+  const candidates = [
+    marco,
+    { ...marco, id: 'following', connected: false, following: true },
+    { ...marco, id: 'unknown', currentCity: null, homeCity: 'Berlin' },
+    contactPerson(saved),
+  ];
+  const pins = mapPins(candidates, [saved], { home: false, met: false, current: true });
+  expect(pins).toEqual([expect.objectContaining({ id: 'marco#current', personId: 'marco', badge: 'current', place: 'Berlin', ...knownCity('Berlin') })]);
+  expect(mapPins([marco], [], { home: true, met: true, current: false }).map(({ badge }) => badge)).toEqual(['home', 'met']);
 });

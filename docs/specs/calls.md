@@ -7,9 +7,9 @@ for the App ID capabilities; the relay needs the host firewall opened, docs/spec
 Status: owner decision of 29 Nov 2026 (voice call): end-to-end encrypted calls in three phases,
 (1) one-to-one voice, (2) one-to-one video, (3) group calls. Phase 1 (voice) shipped on 30 Nov
 2026. Expansion the same day (Marco, voice call): **one-to-one video, screen sharing, the started
-and ended history lines and the running-call indicators** (this spec). Group calls stay planned
-for the 6 December reminder in [docs/plans/calls-video-groups.md](../plans/calls-video-groups.md);
-wherever this spec mentions groups, that is the design, not implemented.
+and ended history lines and the running-call indicators** (this spec). **Group calls** (Marco,
+6 Dec 2026): a peer-to-peer mesh, up to 3 people with video and up to 6 in a call, see
+"Group calls" below; a server-routed mode (SFU) is evaluated on 14 Dec 2026 and not built.
 
 Code: `crates/socialhub-crypto/src/calls.rs` (key derivation, frame format reference, SAS),
 `crates/socialhub-client-core/src/calls.rs` (call ops: start, encrypted signalling, keys, history
@@ -20,8 +20,10 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
 
 ## What people can do
 
-- **Call buttons** in a one-to-one chat's header: voice (phone) and video (camera). Phase 3 adds
-  them to group chats.
+- **Call buttons** in a chat's header, one-to-one and group chats alike: tap for voice, press and
+  hold for video. In a group chat it calls the whole group; while a group call runs that you're
+  not in, the button becomes a green **Join** pill ("Join the voice call in Climbing crew, 3
+  people in it").
 - **Calling**: a full-screen call view with the person's avatar and name, "Calling…", then
   "Ringing…" once one of their devices has the call, then the running time. Controls: mute,
   camera on/off (any call: a voice call turns into video with the camera button), switch camera
@@ -113,8 +115,11 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
 - **Rate limits** (`limits.rs` `calls`): accounts 6/min, 60/h, 200/day; guests 3/min, 20/h,
   60/day; guest traffic per IP 20/min, 120/h, 300/day. A caller has at most one ringing call at
   a time (`409 call_in_progress`); a call rings for at most 45 s.
-- **Group calls (phase 3)**: up to 8 people with video, up to 16 audio-only (`limits.rs`
-  `group_call_video`, `group_call_audio`).
+- **Group calls** (Marco, 6 Dec 2026): **every member of the group** may start or join one; there
+  is no per-pair "met in person" check (one-to-one calls stay restricted to connections). Up to
+  **3 people with video** and **6 in a call** (`CallLimits` `group_video`, `group_audio`); the
+  server keeps the seats. Removed members and people outside the group are refused; group
+  signals are rate limited (600/min per call and account). Guests are not members of groups.
 - One device per person answers; the person's other devices stop ringing ("Answered on another
   device").
 
@@ -229,13 +234,76 @@ both devices keep receiving audio and video packets with application API request
   met face to face, direct calls sound better and cost nothing; the setting turns relaying on
   for everyone. Non-met connections are always relayed regardless of the setting.
 
-### Groups (phase 3): LiveKit SFU
+### Group calls: a peer-to-peer mesh (Marco, 6 Dec 2026)
 
-Self-hosted LiveKit server (Apache 2.0) in the staging compose project; the SocialHub server
-mints LiveKit access tokens (room = call id, identity = `P`, short-lived) for members only;
-LiveKit sees ciphertext frames (its E2EE mode with our per-participant keys from the group's
-epoch), room membership and timing. Web uses `livekit-client` (Apache 2.0) with a custom key
-provider fed from the core; Apple uses the LiveKit Swift SDK (Apache 2.0).
+Every device in a group call has one WebRTC connection to every other device; the server rings,
+keeps the seats and relays sealed signals, and **never carries media** (no media server).
+
+- **Seats.** `POST /calls` with the group's chat starts a group call (`kind: "group"`, migration
+  `0065_group_calls.sql`, table `call_participants`); `POST /calls/{id}/join` `{participant,
+  media}` takes a seat and is the heartbeat (every 10 s; a device unseen for 40 s is dropped);
+  `POST /calls/{id}/leave` gives it back and says whether this was the last one out. Up to **3
+  video seats** (a device with a video seat sends and receives video, so it encodes at most two
+  video streams) and **6 participants**. A full call answers `409 call_full`; a video join while
+  the video seats are taken answers `409 video_full` with `audio_available`, and the app offers
+  **Join with audio**. One seat per account: joining on another device moves it there
+  ("Answered on another device" on the first). Only one group call runs per group at a time
+  (`409 group_call_running`, the app joins it instead).
+- **Who offers.** For each pair, the device with the smaller participant id. A newcomer sends
+  `join` to everyone; each device already in the call answers with an `offer` (smaller id) or
+  `hello` (then the newcomer offers). Offers, answers, candidates and `media` (muted, camera) are
+  addressed to one account (`to_account`) and one participant (`to`); every signal is still sealed
+  with the call key, so the server sees only who talks to whom. `leave` goes to everyone.
+- **Media per connection**: two transceivers (audio, camera; VP8 only), the frame encryption on
+  every sender and receiver: each device encrypts with its own key `P`, each receiver decrypts
+  with the key of the one device on the other end. Video goes to a device only while both hold a
+  video seat and the camera is on (`replaceTrack`, no renegotiation).
+- **Relay.** Each connection relays (TURN only) unless the two members have met in person (the
+  server lists them in `direct`) and "Always relay calls" is off; the call view says "Relayed for
+  people you haven't met · your IP address is hidden from them".
+- **Security code.** Each device uses one DTLS certificate for all its connections; the code is
+  derived from every connected participant's fingerprint, sorted (`call_keys` with
+  `fingerprints`), so **everyone in the call sees the same four** and compares them with the
+  others.
+- **Encryption label.** Calls use the group's suite: a hybrid (post-quantum) group says
+  "Post-quantum end-to-end encrypted", a group still on the classical suite (some member's device
+  not updated) says "End-to-end encrypted". One-to-one calls still need the hybrid suite.
+- **Epochs.** A call is bound to the group's MLS epoch at its start (`epoch_changed` if it moved
+  while starting). Members added later cannot join a call from an older epoch (they hold no key
+  for it); a removed member is dropped from the seats at once and gets no key for a new epoch.
+- **Adaptive video** (`group-levels.ts`, Apple `GroupVideoLevels`, same numbers): capture
+  640×360 at 24 fps; per connection 360p/450 kbit/s/24 fps → 240p/250/20 → 180p/140/15 →
+  120p/70/10, chosen every 4 s from the uplink shared by the video streams this device sends, a
+  CPU the encoder reports as limiting, device pressure (web: Compute Pressure; Apple: thermal
+  state) and a low battery (web: Battery API under 20 % and not charging; Apple: Low Power Mode or
+  the battery under 20 % unplugged). The worst wins.
+- **Ringing and notifications.** Starting rings every other member (web push, VoIP push with
+  `"g": 1`, the poll): "Lena is calling Climbing crew" / "End-to-end encrypted group voice call.
+  Open SocialHub to join." A member who is already in a call isn't rung. The sheet shows who is
+  in the call, **Join**, **Join with camera off** (video calls) or **Join with audio** (video
+  full). If nobody joins within the ring time plus 15 s the starter leaves ("Nobody joined") and
+  members get "Missed group voice call in Climbing crew".
+- **History lines.** The starter's device writes "Group voice call started" once someone is
+  connected; the last device out writes "Group voice call · 12 min" (or "Missed group voice
+  call"), as ordinary end-to-end encrypted messages with `call.group: true`. Lines of calls you
+  didn't start name who started them ("Lena · 14:05"). Alone for 3 minutes after the others left,
+  a device leaves by itself.
+- **Not in group calls (yet)**: screen sharing, call transcription, and the guest daily minutes
+  (guests are not group members).
+
+### Server-routed mode (later; not built)
+
+Marco evaluates a server-routed mode (an SFU such as LiveKit, Apache 2.0) on 14 Dec 2026 as the
+possible default for one-to-one and group calls, with the mesh kept as an optional privacy
+preference. The switch point is the server's **`transport`** field: `CallSettings.group_transport`
+(`crates/socialhub-server/src/calls.rs`, today always `"mesh"`) is returned with every group call.
+A later `"sfu"` transport gets its own client module next to the mesh (web
+`frontend/src/lib/calls/group.ts`, Apple `GroupCalls.swift`) with the same surface (start, join,
+leave, camera, mute) and the same per-participant frame keys, picked by that field; the server would
+mint short-lived access tokens (room = call id, identity = `P`) for members only, and the SFU would
+see only ciphertext frames, room membership and timing. A user preference "Calls peer to peer only"
+would keep `mesh`. With an SFU, each device sends one stream (simulcast) whatever the size, so the
+limits could grow (for example 8 with video, 16 audio only).
 
 ### Incoming calls when the app is not open
 
@@ -329,6 +397,15 @@ tests written but not run on the Mac):
 - Demo flows: voice with the header control, the top pill and the list indicator; video; voice
   → video; incoming video with the remote screen zoom; stacked lines; iPhone (WebKit): no Share
   button, the note instead.
+- Group calls: `crates/socialhub-server/tests/group_calls.rs` (seats 3/6, `video_full` and
+  `call_full`, one seat per account, addressed signals, outsiders and removed members, stale
+  devices, missed and completed lines, a classical group's `post_quantum: false`);
+  `frontend/tests/real/group-calls.spec.ts` (three browsers, a relayed mesh, two connections per
+  device, every received frame opens only with its sender's key, the same code for all three,
+  leave and the last-out line, no SDP or candidates in any request);
+  `frontend/tests/flows/group-calls.spec.ts` (demo: members joining, video seats, incoming sheet,
+  Join button); `frontend/tests/unit/group-call-levels.spec.ts` and `notification-seal.spec.ts`;
+  Apple `GroupCallsTests` (kit) and `GroupCallsUITests` (written, not run on the Mac).
 
 ## Apple
 
@@ -345,6 +422,12 @@ tests written but not run on the Mac):
   `CallViews` (call screen, video, zoomable shared screen, incoming sheet, header buttons and
   compact control, top pill, list indicator, history line, relay setting), `AppModel+Calls`. UI
   test `CallsUITests.swift`.
+- Group calls: kit `GroupCalls.swift` (the mesh engine as a `CallEngine` extension, the web's
+  `group.ts` step for step; `DemoGroupCalls`; models, texts, `GroupVideoLevels`; tests
+  `GroupCallsTests.swift`), app `WebRTCGroupMedia.swift` (one connection per other device, two
+  transceivers, one certificate, the shared microphone and a 640×360 camera, per-connection
+  encoder levels, stats) and `GroupCallViews.swift` (grid, incoming sheet, Join button); CallKit
+  reports joins as connected at once. UI test `GroupCallsUITests.swift`.
 - macOS: no CallKit or VoIP push (Apple supports neither for this on the Mac); the app rings
   while it runs, like the web page.
 - iOS screen sharing (assessed 30 Nov 2026): possible only with a ReplayKit **Broadcast Upload
@@ -371,3 +454,9 @@ tests written but not run on the Mac):
 - Hold: iOS uses CallKit's hold for interruptions by other calls; browsers have no such signal.
 - Demo video: the web demo draws generated canvases; the Apple demo draws the same idea with
   SwiftUI gradients and initials (no camera or media files on either).
+- Group calls, device signals for the video level: the web reads Compute Pressure ("cpu") and the
+  Battery API where the browser has them; Apple reads the thermal state, Low Power Mode and (iOS)
+  the battery level. The rule and the levels are the same.
+- Group calls, incoming: iOS shows CallKit's system screen with the group's name (Join is
+  CallKit's answer); the web and macOS show the in-app sheet with the faces, Join with camera off
+  and Join with audio. Opening the app from CallKit shows the same in-app call view.

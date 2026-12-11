@@ -84,4 +84,10 @@ test('notification texts match the spec (both apps)', () => {
   expect(f('missed', { id: 'x', chat: 'c1', media: 'voice' }, anna).title).toBe('Missed voice call from Anna');
   expect(f('missed', { id: 'x', chat: 'c1', media: 'video' }, null, 'Ben').title).toBe('Missed video call from Ben');
   expect(f('missed', { id: 'x', chat: 'c1', media: 'video' }, null).title).toBe('Missed call');
+  // Group calls name the caller and the group (docs/specs/calls.md "Group calls").
+  const crew = { ...anna, group: 'Climbing crew' };
+  expect(f('call', { id: 'x', chat: 'c1', media: 'voice', group: true }, crew)).toMatchObject({ title: 'Anna is calling Climbing crew', body: 'End-to-end encrypted group voice call. Open SocialHub to join.' });
+  expect(f('call', { id: 'x', chat: 'c1', media: 'video', group: true }, null, 'Climbing crew').title).toBe('Group call in Climbing crew');
+  expect(f('call', { id: 'x', chat: 'c1', media: 'video', group: true }, null).title).toBe('Incoming group call');
+  expect(f('missed', { id: 'x', chat: 'c1', media: 'video', group: true }, crew).title).toBe('Missed group video call in Climbing crew');
 });

@@ -6,8 +6,9 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
-- Chat history stays on your devices (update all your devices): Settings > Backups. Save an encrypted backup file (its key is shown once) or turn on cloud backup. Signed in on a new device? Chats offers "Bring your chat history": approve on your other device when the codes match. Media: "Keep media up to" 10 GB, oldest leaves first.
+- Chat history stays on your devices (update all your devices): Settings > Backups. Save an encrypted backup file (its key is shown once) or turn on cloud backup (photos and files optional, 1 GB). New device? Chats offers "Bring your chat history": approve on your other device if the codes match. Media: "Keep media up to" 10 GB, oldest leaves first.
 - Chat media: Settings > Storage & data sets auto-download by type and network, lists each chat’s space and largest files, and deletes files from this device. Open downloaded files offline. For older files, use "Request from your other device".
+- Group calls (new): call a group (hold: video), others Join; 3 with video, 6 per call; same emoji for all.
 - Meeting someone by QR (fixed; update both phones, open the app once): right after the scan you see their photo and name with "Connecting...", then their profile with private name, photo, background and About me for people met; their met posts appear seconds later, also for a guest. Never "Someone ...". Where we met: either side sets or edits it; the latest shows on both. An old connection that showed "Someone" fixes itself on app open.
 - Ways to reach me (fixed; always at the top of About me, + even when empty): with your account add Signal as your username link (signal.me/#eu/...), username (name.01) or number; also WhatsApp, Telegram, Instagram, Bluesky, Mastodon, phone, email, a link. A wrong value says why.
 - Posts: a person's picture or name on a post (or yours in "Your latest post") opens their profile on Posts; the photo opens the post. Also on Watch.

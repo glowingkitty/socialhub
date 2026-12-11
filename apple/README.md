@@ -212,11 +212,17 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   second look), `LiveHistoryTests` (ops and arguments, the prompt after a log in, no
   `history_requests`/`history_export`), `HistoryCommitOrderTests` (import → commit → complete →
   commit → ack → commit; nothing to ack; a failed ack stays pending; the backup file's time is
-  committed first) and `MediaCacheCapTests`. UI: `ChatHistoryUITests` (settings with key, cloud
+  committed first), `HistoryBackupMediaTests` (newest first until the cap, one per item, the
+  item limit, status and demo) and `MediaCacheCapTests`. UI: `ChatHistoryUITests` (settings with key, cloud
   and the iPad; bringing history by code; the chat list banner with `-SHHistorySetupDue`; the
   media cap chips). Compiled on Linux (`swift build --build-tests`); the Linux runner still crashes
   in test discovery, so not run.
-
+- **Combined People and map layers (11 December).** `PeopleTests` checks private ordering, one card per
+  met contact, current-city eligibility, and layer migration. The iPhone/iPad and Mac collection UI
+  tests name the combined grid, full map, and current-city-off states to match the web references.
+  The source parity pass covers the section title and order, pin badges, and layer switches.
+  Apple Maps tiles are the allowed platform difference from OpenStreetMap. Simulator screenshots
+  and macOS UI execution are pending.
 - Contact import. `SignalImportUITests` covers the People entry, the synthetic Contacts review,
   duplicate detection, and the profile screenshot chooser. `ProfileScreenshotTests` covers
   suggestion parsing and the relationship state before and after a meeting. Named captures include
@@ -443,6 +449,24 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   and Apple; differences allowed (haptics none here; the web hint is a CSS tooltip, Apple an overlay).
 - Chat files lose their metadata (6 Dec 2026, docs/specs/chat-files.md "Metadata"): no Swift
   change, since Apple sends files through the same core `media_begin` (`file: true`) as the web.
+- Group calls, peer-to-peer mesh (7 Dec 2026, docs/specs/calls.md "Group calls", mirrors web
+  `group-calls.spec.ts` (flows and real backend) and `group-call-levels.spec.ts`). New: kit
+  `GroupCallsTests` (texts, levels 360p→120p from uplink/CPU/heat/battery, lines, notifications;
+  start announces `join`, offers to larger ids and says hello to smaller ones, relay for members
+  not met, same code from sorted fingerprints, "started" and last-out "completed" lines, leave;
+  the incoming sheet with video full joins audio only, the camera needs a video seat; `call_full`;
+  the one-to-one engine never answers busy for a group call; the demo); UI `GroupCallsUITests`
+  (members join, verify, mute on your tile, minimise, leave and the two lines; three video seats;
+  the incoming sheet with Join with camera off, Decline and the header's Join button; screenshots
+  `group-call-active`, `-video`, `-incoming`, `-join` in light and dark matching the web states
+  `group-call-*` in `frontend/scripts/apple-reference.mjs`). Kit and kit tests compiled on Linux
+  (`swift build --build-tests`); app files (`WebRTCGroupMedia.swift`, `GroupCallViews.swift`, the
+  call, chat and CallKit changes) and the UI test syntax-checked (`swiftc -parse`) only: the app
+  compiles first on the Mac at the next batched TestFlight build. No Apple tests on the Mac.
+  Parity: same states, texts, seats, signals and frame keys as the web (Apple and web devices meet
+  in one mesh); allowed differences only (docs/specs/calls.md "Web and Apple differences": device
+  signals for the video level, CallKit's incoming screen on iOS, SF Symbols, demo video drawn in
+  SwiftUI). The Watch has no group calls (it starts one-to-one calls on the phone only).
 
 - Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
   web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
