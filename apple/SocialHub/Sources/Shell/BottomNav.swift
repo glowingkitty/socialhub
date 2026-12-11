@@ -67,6 +67,7 @@ struct BottomNav: View {
             }
         }
         .padding(DesignTokens.navInset)
+        .padding(.horizontal, widthLimit == Self.splitWidth ? 1 : 0)
         .frame(maxWidth: widthLimit)
         .frame(height: Self.height)
         .background(Capsule().fill(theme.navBg).background(.ultraThinMaterial, in: Capsule()))
