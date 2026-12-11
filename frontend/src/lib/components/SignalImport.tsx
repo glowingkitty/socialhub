@@ -47,7 +47,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
   const validCode = !code || /^\+?[1-9][0-9]{0,2}$/.test(code);
   const countryCode = code && validCode ? Number(code) : 0;
   const phase = saved ? "done" : result ? "review" : progress !== undefined ? "loading" : source ?? "sources";
-  useEffect(() => { title.current?.focus(); }, [phase]);
+  useEffect(() => { title.current?.focus({ preventScroll: true }); }, [phase, screenshot]);
   const matchContact = (contact: ImportContact) => match(contact, countryCode);
 
   function stop() {

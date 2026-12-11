@@ -1,5 +1,7 @@
+import type { BrowserContext } from "@playwright/test";
+
 /** Synthetic social profile used by the local OCR proof. The screenshot has no network assets. */
-export async function syntheticProfile(context) {
+export async function syntheticProfile(context: BrowserContext) {
   const page = await context.newPage();
   await page.setViewportSize({ width: 390, height: 844 });
   try {

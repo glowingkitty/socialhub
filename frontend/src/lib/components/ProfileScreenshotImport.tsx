@@ -16,6 +16,7 @@ interface Props {
 
 export default function ProfileScreenshotImport({ onBack, onClose, onboarding }: Props) {
   useStore();
+  const title = useRef<HTMLHeadingElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const resources = useRef<{ image: ImageBitmap; preview: string }>(null);
   const pending = useRef<AbortController>(null);
@@ -41,6 +42,7 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
   }
 
   useEffect(() => release, []);
+  useEffect(() => { title.current?.focus({ preventScroll: true }); }, [picture, working, saved]);
 
   const cleanedHandle = profileHandle(handle);
   const account = cleanedHandle ? parseContactLink(profileLink(platform, cleanedHandle)) : null;
@@ -139,21 +141,21 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
   return (
     <section className="signal-import contact-import screenshot-import" aria-labelledby="signal-import-title">
       <header>
-        <h1 id="signal-import-title">{saved ? "Import complete" : picture && !working ? "Review profile" : "Import a profile screenshot"}</h1>
+        <h1 id="signal-import-title" ref={title} tabIndex={-1}>{saved ? "Import complete" : picture && !working ? "Review profile" : "Import a profile screenshot"}</h1>
         <button type="button" disabled={saving} onClick={onClose}>{saved ? "Done" : onboarding ? "Skip for now" : "Close"}</button>
       </header>
       {saved ? <p className="contact-import-success" role="status">Contact {saved}.</p> : <>
         <p className="contact-import-lead">Choose a screenshot of a profile page. Text and photos are processed on this device.</p>
-        <label className="screenshot-platform">
-          Profile app
-          <select value={platform} disabled={saving} onChange={(event) => {
-            setPlatform(event.currentTarget.value === "tiktok" ? "tiktok" : "instagram");
-            setOwnerId("");
-          }}>
-            <option value="instagram">Instagram</option>
-            <option value="tiktok">TikTok</option>
-          </select>
-        </label>
+        <div className="screenshot-platform" role="group" aria-label="Profile app">
+          <span>Profile app</span>
+          {(["instagram", "tiktok"] as const).map((option) => (
+            <button type="button" key={option} className={platform === option ? "signal-primary" : ""}
+              aria-pressed={platform === option} disabled={saving} onClick={() => {
+                setPlatform(option);
+                setOwnerId("");
+              }}>{option === "instagram" ? "Instagram" : "TikTok"}</button>
+          ))}
+        </div>
         <input ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
@@ -179,7 +181,8 @@ export default function ProfileScreenshotImport({ onBack, onClose, onboarding }:
             <summary>Profile photo</summary>
             {!owner?.photoId ? <>
               <p>Click or tap to center the crop on the profile photo.</p>
-              <button type="button" className="screenshot-crop" aria-label="Select photo crop" onClick={(event) => {
+              <button type="button" className="screenshot-crop" aria-label="Select photo crop"
+                style={{ width: `min(100%, 22rem, ${360 * picture.width / picture.height}px)` }} onClick={(event) => {
                 const rect = event.currentTarget.getBoundingClientRect();
                 const x = event.detail ? (event.clientX - rect.x) * picture.width / rect.width : picture.width / 2;
                 const y = event.detail ? (event.clientY - rect.y) * picture.height / rect.height : picture.height * .25;

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { syntheticProfile } from "../../scripts/proof-steps/profile-screenshot-fixture.mjs";
+import { syntheticProfile } from "../../scripts/proof-steps/profile-screenshot-fixture";
 
 test("reads and crops a synthetic profile locally and saves it without a meeting", async ({ page, context }) => {
   const screenshot = await syntheticProfile(context);

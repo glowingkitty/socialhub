@@ -1,4 +1,4 @@
-.screenshot-platform { max-width: 16rem; }
+.screenshot-platform { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; font-size: .9rem; }
 .screenshot-picker { justify-self: start; }
 .screenshot-review, .screenshot-photo[open], .screenshot-crop-controls { display: grid; gap: .85rem; }
 .screenshot-review details, .screenshot-matches {
@@ -21,7 +21,6 @@
   position: relative;
   justify-self: start;
   display: block;
-  width: min(100%, 22rem);
   border: 0;
   padding: 0;
   overflow: hidden;

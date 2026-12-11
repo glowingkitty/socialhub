@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { syntheticProfile } from "./profile-screenshot-fixture.mjs";
+import { syntheticProfile } from "./profile-screenshot-fixture.ts";
 
 export default async function (page, { checkpoint, caption }) {
   // Seed the existing contact with the same name through the actual Signal import.
