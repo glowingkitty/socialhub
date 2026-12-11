@@ -11,6 +11,7 @@ import { AudienceBadge } from "./EventDetailParts";
 import { canViewPost } from "#lib/circles";
 import { avatarSrc, pictureSrc } from "#lib/media";
 import { useStore } from "#lib/store";
+import { t, useLanguage } from "#lib/i18n";
 import GatheringShare from "./GatheringShare";
 import GatheringCard from "./GatheringCard";
 import Icon from "./Icon";
@@ -24,6 +25,7 @@ interface Props {
 
 export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   useStore();
+  useLanguage();
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -61,9 +63,9 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
 
   return (
     <article className="project-detail" data-component="ProjectDetail">
-      <button className="back project-breadcrumb" aria-label="Back to Projects" onClick={onBack}>
+      <button className="back project-breadcrumb" aria-label={t("events.backToProjects")} onClick={onBack}>
         <Icon name="memberBack" width={11} height={20} />
-        Projects
+        {t("events.projects")}
       </button>
       {project ? (
         <div className="project-detail-content">
@@ -71,7 +73,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             {media.length ? (
               <span className="event-cover">
                 {media[0].kind === "video"
-                  ? <video className="project-hero" src={media[0].source || undefined} poster={media[0].feed} controls playsInline aria-label="Project video" />
+                  ? <video className="project-hero" src={media[0].source || undefined} poster={media[0].feed} controls playsInline aria-label={t("events.projectVideo")} />
                   : <img className="project-hero" src={media[0].feed} alt="" />}
                 <MediaBadges ai={project.ai} />
               </span>
@@ -82,18 +84,18 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
               project.following = !project.following;
               saveDemo();
             }}>
-              {project.following ? "Following project" : "Follow project"}
+              {project.following ? t("events.followingProject") : t("events.followProject")}
             </button>)}
           </header>
           <GatheringShare kind="project" id={project.id} audience={project.audience} authorId={project.ownerId} own={project.own || project.ownerId === demo.me.id} />
           <p className="project-description">{project.description}</p>
           {media.length > 1 ? (
-            <ul className="project-media" aria-label="Photos and videos">
-              {media.slice(1).map((view, index) => <li key={index}><img src={view.thumbnail} alt={view.kind === "video" ? "Video" : "Photo"} /></li>)}
+            <ul className="project-media" aria-label={t("events.photosAndVideos")}>
+              {media.slice(1).map((view, index) => <li key={index}><img src={view.thumbnail} alt={view.kind === "video" ? t("events.video") : t("events.photo")} /></li>)}
             </ul>
           ) : null}
           {project.links?.length ? (
-            <ul className="project-links" aria-label="Links">
+            <ul className="project-links" aria-label={t("events.links")}>
               {project.links.map((link) => (
                 <li key={link.url}><a href={link.url} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer">{link.label || new URL(link.url).hostname.replace(/^www\./, "")} ↗</a></li>
               ))}
@@ -103,20 +105,20 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             <div className="event-action-row">
               {project.own ? (
                 <>
-                  <button className="button outline" onClick={() => setEditing(true)}>Edit project</button>
-                  <button className="button outline danger" onClick={() => setConfirming(true)}>Delete project</button>
+                  <button className="button outline" onClick={() => setEditing(true)}>{t("events.editProject")}</button>
+                  <button className="button outline danger" onClick={() => setConfirming(true)}>{t("events.deleteProject")}</button>
                 </>
-              ) : <button className="button outline" onClick={() => setReporting(true)}>Report project</button>}
+              ) : <button className="button outline" onClick={() => setReporting(true)}>{t("events.reportProject")}</button>}
             </div>
           ) : null}
           {confirming ? (
-            <div className="event-confirm" role="alertdialog" aria-label="Delete this project?">
-              <p>Delete this project? Its photos and videos are deleted too.</p>
-              <button className="button" onClick={() => setConfirming(false)}>Keep it</button>
+            <div className="event-confirm" role="alertdialog" aria-label={t("events.deleteProjectTitle")}>
+              <p>{t("events.deleteProjectBody")}</p>
+              <button className="button" onClick={() => setConfirming(false)}>{t("events.keepIt")}</button>
               <button className="button primary danger" onClick={() => {
                 setConfirming(false);
-                void backend().projects!.remove(project.id).then(() => { notify("Project deleted."); onBack(); }).catch((error) => notify(itemError(error)));
-              }}>Delete</button>
+                void backend().projects!.remove(project.id).then(() => { notify(t("events.projectDeleted")); onBack(); }).catch((error) => notify(itemError(error)));
+              }}>{t("common.delete")}</button>
             </div>
           ) : null}
           {editing ? <ProjectComposer project={project} onClose={() => setEditing(false)} onSaved={() => {
@@ -126,17 +128,17 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             <ReportDialog kind="post" noun="project" encrypted={project.audience !== "public"} onClose={() => setReporting(false)}
               onSend={async (reason, note) => {
                 await backend().projects!.report?.(project.id, reason, note);
-                notify("Thanks. The project is hidden for you and a person will look at it.");
+                notify(t("events.reportProjectThanks"));
                 onBack();
               }} />
           ) : null}
           {!real && space && (
             <button className="project-space" onClick={() => onOpen("space", space.id)}>
-              Explore the project’s space
+              {t("events.exploreSpace")}
             </button>
           )}
           {!real ? <><section>
-            <h2>People making together</h2>
+            <h2>{t("events.peopleMaking")}</h2>
             <div className="project-members">
               {project.memberIds.map((id) => {
                 const member = personById(id);
@@ -150,25 +152,25 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             </div>
           </section>
           <section className="project-related">
-            <h2>Related posts</h2>
+            <h2>{t("events.relatedPosts")}</h2>
             {posts.map(({ post, author }) => (
               <button key={post.id} className="project-post" onClick={() => onOpen("post", post.id)}>
                 <strong>{author.name}</strong>
                 <span>{post.text}</span>
               </button>
             ))}
-            {!posts.length && <p>No related posts to show yet.</p>}
+            {!posts.length && <p>{t("events.noRelatedPosts")}</p>}
           </section>
           <section className="project-related">
-            <h2>Related events</h2>
+            <h2>{t("events.relatedEvents")}</h2>
             {events.map((event) => (
               <GatheringCard key={event.id} kind="event" item={event} onOpen={() => onOpen("event", event.id)} />
             ))}
-            {!events.length && <p>No related events to show yet.</p>}
+            {!events.length && <p>{t("events.noRelatedEvents")}</p>}
           </section></> : null}
         </div>
-      ) : lookup === "loading" ? <p className="project-detail-content" role="status">Loading the project…</p>
-        : <p className="project-detail-content">{backend().projects?.get ? "This project isn’t available. It may have been deleted, or it isn’t shared with you." : "This project is no longer in the demo."}</p>}
+      ) : lookup === "loading" ? <p className="project-detail-content" role="status">{t("events.projectLoading")}</p>
+        : <p className="project-detail-content">{backend().projects?.get ? t("events.projectUnavailable") : t("events.projectNotInDemo")}</p>}
     </article>
   );
 }

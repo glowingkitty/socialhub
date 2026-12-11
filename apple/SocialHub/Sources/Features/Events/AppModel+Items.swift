@@ -20,8 +20,8 @@ enum ItemSheet: Equatable, Identifiable {
         switch self {
         case .event(let e): "event-\(e?.id ?? "new")"
         case .project(let p): "project-\(p?.id ?? "new")"
-        case .report(let kind, let id, _): "report-\(kind)-\(id)"
-        case .signup(let e): "signup-\(e.id)"
+        case .report(let kind, let id, _): "report-\(kind)-\(id)" // i18n-ignore: id
+        case .signup(let e): "signup-\(e.id)" // i18n-ignore: id
         }
     }
 }

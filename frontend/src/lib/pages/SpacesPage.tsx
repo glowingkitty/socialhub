@@ -11,6 +11,7 @@ import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
 import CommunityListingSource from "#lib/components/CommunityListingSource";
+import { t, useLanguage } from "#lib/i18n";
 import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests";
 import {
   Fragment,
@@ -62,9 +63,11 @@ export default function SpacesPage({
   inShell = false,
   panel = false,
   onClose,
-  backLabel = "Spaces",
+  backLabel,
 }: Props) {
   useStore();
+  useLanguage();
+  backLabel ??= t("common.spaces");
   const sample = !!useGuestAccount();
   // The live catalog is public. Filler is only used in demo mode.
   const allItems = REAL_BACKEND ? demo.spaces.filter(space => space.live === true) : withFiller(demo.spaces, fillerSpaces);
@@ -148,7 +151,7 @@ export default function SpacesPage({
         {selected ? (
           <>
             {!panel && <aside
-              aria-label={"Spaces nearby"}
+              aria-label={t("spaces.nearby")}
               className={["sc-spacespage", "detail-rail"]
                 .filter(Boolean)
                 .join(" ")}
@@ -195,7 +198,7 @@ export default function SpacesPage({
               </div>
               <button
                 onClick={() => select("")}
-                aria-label={`Back to ${backLabel}`}
+                aria-label={t("events.backTo", { label: backLabel })}
                 className={["sc-spacespage", "back"].filter(Boolean).join(" ")}
               >
                 <Icon name={"memberBack"} width={14} height={24}></Icon>
@@ -242,7 +245,7 @@ export default function SpacesPage({
                           href={sectionHref("people", {
                             query: { person: id, panel: `profile:${id}` },
                           })}
-                          aria-label={`View ${personById(id).name}'s profile`}
+                          aria-label={t("events.viewProfile", { name: personById(id).name })}
                           onClick={(e) => {
                             if (panel) {
                               e.preventDefault();
@@ -267,9 +270,9 @@ export default function SpacesPage({
                       className={["sc-spacespage"].filter(Boolean).join(" ")}
                     >
                       {selected.visitors.length ? (
-                        <>{`${personById(selected.visitors[0]).name.split(" ")[0]}${selected.visitors.length > 1 ? ` and ${selected.visitors.length - 1} ${selected.visitors.length === 2 ? "other" : "others"}` : ""} ${selected.visitors.length === 1 ? "was here" : "were here"}`}</>
+                        <>{selected.visitors.length > 1 ? t("spaces.visitorsMore", { name: personById(selected.visitors[0]).name.split(" ")[0], count: selected.visitors.length - 1 }) : t("spaces.visitorsOne", { name: personById(selected.visitors[0]).name.split(" ")[0] })}</>
                       ) : (
-                        <>{"Make this your next place"}</>
+                        <>{t("spaces.nextPlace")}</>
                       )}
                     </span>
                   </div>
@@ -285,7 +288,7 @@ export default function SpacesPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {"website"}
+                      {t("spaces.website")}
                     </button> : null}
                     <button
                       onClick={() =>
@@ -298,7 +301,7 @@ export default function SpacesPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {"navigate"}
+                      {t("spaces.navigate")}
                     </button>
                     <button
                       aria-pressed={selected.saved}
@@ -316,7 +319,7 @@ export default function SpacesPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {selected.saved ? "Saved" : "Save"}
+                      {selected.saved ? t("spaces.saved") : t("spaces.save")}
                     </button>
                   </div>
                   {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
@@ -329,7 +332,7 @@ export default function SpacesPage({
                           .filter(Boolean)
                           .join(" ")}
                       >
-                        {REAL_BACKEND ? "No website is available for this space." : "No website is provided for this sample space."}
+                        {REAL_BACKEND ? t("spaces.noWebsite") : t("spaces.noWebsiteSample")}
                       </p>
                     </>
                   ) : null}
@@ -355,7 +358,7 @@ export default function SpacesPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {"Come say hello"}
+                      {t("spaces.comeSayHello")}
                     </span>
                     <h2 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                       <Highlight text={selected.category} query={query} />
@@ -389,7 +392,7 @@ export default function SpacesPage({
                     ></CommunityMap>
                   </div>
                   <h3 className={["sc-spacespage"].filter(Boolean).join(" ")}>
-                    {"Familiar faces"}
+                    {t("spaces.familiarFaces")}
                   </h3>
                   <div
                     className={["sc-spacespage", "people"]
@@ -437,7 +440,7 @@ export default function SpacesPage({
                             .filter(Boolean)
                             .join(" ")}
                         >
-                          {"No familiar visits recorded yet."}
+                          {t("spaces.noFamiliarVisits")}
                         </p>
                       </>
                     )}
@@ -452,7 +455,7 @@ export default function SpacesPage({
               section="spaces"
               expanded={mapExpanded}
               onCollapse={() => setMapView("spaces", false)}
-              listLabel="Community spaces"
+              listLabel={t("spaces.communitySpaces")}
               listClassName="sc-spacespage list section-card-width"
               map={(
                 <CommunityMap
@@ -470,11 +473,11 @@ export default function SpacesPage({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Spaces"}
+                {t("common.spaces")}
               </h1>
               <FilterPanel section="spaces" count={items.length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
                   <div
-                    aria-label={"Filter spaces"}
+                    aria-label={t("spaces.filterSpaces")}
                     className={["sc-spacespage", "filters"]
                       .filter(Boolean)
                       .join(" ")}
@@ -489,7 +492,7 @@ export default function SpacesPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {"All spaces"}
+                      {t("spaces.allSpaces")}
                     </button>
                     <button
                       aria-pressed={state.filter === "saved"}
@@ -501,7 +504,7 @@ export default function SpacesPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {"Saved"}
+                      {t("spaces.filterSaved")}
                     </button>
                   </div>
                   <InterestFilter options={interestOptions(allItems.map((item) => item.interests), mine)} selected={state.interests}

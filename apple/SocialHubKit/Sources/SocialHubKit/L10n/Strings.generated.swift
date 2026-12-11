@@ -6017,6 +6017,191 @@ extension L10n {
         public static var weMetHere: String { L10n.string("people.weMetHere", "We met here") }
     }
 
+    public enum Places {
+        /// Around you
+        public static var aroundYou: String { L10n.string("places.aroundYou", "Around you") }
+        /// Choose month
+        public static var chooseMonth: String { L10n.string("places.chooseMonth", "Choose month") }
+        /// Close filters
+        public static var closeFilters: String { L10n.string("places.closeFilters", "Close filters") }
+        /// {count, plural, one {# event here. Zoom in} other {# events here. Zoom in}}
+        public static func clusterEvents(count: Int) -> String { L10n.plural("places.clusterEvents", count: count, english: L10n.Forms(one: "%1$lld event here. Zoom in", other: "%1$lld events here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# event} other {# events}}
+        public static func clusterEventsTitle(count: Int) -> String { L10n.plural("places.clusterEventsTitle", count: count, english: L10n.Forms(one: "%1$lld event", other: "%1$lld events"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# person here. Zoom in} other {# people here. Zoom in}}
+        public static func clusterPeople(count: Int) -> String { L10n.plural("places.clusterPeople", count: count, english: L10n.Forms(one: "%1$lld person here. Zoom in", other: "%1$lld people here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# post here. Zoom in} other {# posts here. Zoom in}}
+        public static func clusterPosts(count: Int) -> String { L10n.plural("places.clusterPosts", count: count, english: L10n.Forms(one: "%1$lld post here. Zoom in", other: "%1$lld posts here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# space here. Zoom in} other {# spaces here. Zoom in}}
+        public static func clusterSpaces(count: Int) -> String { L10n.plural("places.clusterSpaces", count: count, english: L10n.Forms(one: "%1$lld space here. Zoom in", other: "%1$lld spaces here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# space} other {# spaces}}
+        public static func clusterSpacesTitle(count: Int) -> String { L10n.plural("places.clusterSpacesTitle", count: count, english: L10n.Forms(one: "%1$lld space", other: "%1$lld spaces"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Community listing
+        public static var communityListing: String { L10n.string("places.communityListing", "Community listing") }
+        /// Date and time
+        public static var dateAndTime: String { L10n.string("places.dateAndTime", "Date and time") }
+        /// Event · ended {span} ago
+        public static func gatheringEndedAgo(span: String) -> String { L10n.format("places.gatheringEndedAgo", "Event · ended %1$@ ago", [L10n.Arg.string(span)]) }
+        /// Event · just ended
+        public static var gatheringJustEnded: String { L10n.string("places.gatheringJustEnded", "Event · just ended") }
+        /// Event · now
+        public static var gatheringNow: String { L10n.string("places.gatheringNow", "Event · now") }
+        /// Space
+        public static var gatheringSpace: String { L10n.string("places.gatheringSpace", "Space") }
+        /// Space · {kind}
+        public static func gatheringSpaceKind(kind: String) -> String { L10n.format("places.gatheringSpaceKind", "Space · %1$@", [L10n.Arg.string(kind)]) }
+        /// Event · starts in {span}
+        public static func gatheringStartsIn(span: String) -> String { L10n.format("places.gatheringStartsIn", "Event · starts in %1$@", [L10n.Arg.string(span)]) }
+        /// Here
+        public static var here: String { L10n.string("places.here", "Here") }
+        /// Home address
+        public static var homeAddress: String { L10n.string("places.homeAddress", "Home address") }
+        /// Place
+        public static var kindPlace: String { L10n.string("places.kindPlace", "Place") }
+        /// Home
+        public static var legendHome: String { L10n.string("places.legendHome", "Home") }
+        /// Where we met
+        public static var legendMet: String { L10n.string("places.legendMet", "Where we met") }
+        /// Data: {sources}
+        public static func listingData(sources: String) -> String { L10n.format("places.listingData", "Data: %1$@", [L10n.Arg.string(sources)]) }
+        /// Finding where you are…
+        public static var locating: String { L10n.string("places.locating", "Finding where you are…") }
+        /// Finding where you are
+        public static var locatingA11y: String { L10n.string("places.locatingA11y", "Finding where you are") }
+        /// The map couldn’t be shown.
+        public static var mapFailed: String { L10n.string("places.mapFailed", "The map couldn’t be shown.") }
+        /// Map of {label}
+        public static func mapOf(label: String) -> String { L10n.format("places.mapOf", "Map of %1$@", [L10n.Arg.string(label)]) }
+        /// Map of the surrounding area
+        public static var mapOfArea: String { L10n.string("places.mapOfArea", "Map of the surrounding area") }
+        /// Map of events
+        public static var mapOfEvents: String { L10n.string("places.mapOfEvents", "Map of events") }
+        /// Map of the location
+        public static var mapOfLocation: String { L10n.string("places.mapOfLocation", "Map of the location") }
+        /// Map of the meeting place
+        public static var mapOfMeetingPlace: String { L10n.string("places.mapOfMeetingPlace", "Map of the meeting place") }
+        /// Map of people
+        public static var mapOfPeople: String { L10n.string("places.mapOfPeople", "Map of people") }
+        /// Map of community spaces
+        public static var mapOfSpaces: String { L10n.string("places.mapOfSpaces", "Map of community spaces") }
+        /// Map pins
+        public static var mapPins: String { L10n.string("places.mapPins", "Map pins") }
+        /// Meeting place
+        public static var meetingPlace: String { L10n.string("places.meetingPlace", "Meeting place") }
+        /// Add where you met
+        public static var metAdd: String { L10n.string("places.metAdd", "Add where you met") }
+        /// You met at {place}
+        public static func metAt(place: String) -> String { L10n.format("places.metAt", "You met at %1$@", [L10n.Arg.string(place)]) }
+        /// You met at {place} · {when}
+        public static func metAtWhen(place: String, when: String) -> String { L10n.format("places.metAtWhen", "You met at %1$@ · %2$@", [L10n.Arg.string(place), L10n.Arg.string(when)]) }
+        /// Search for the place you met, or tap the map to set the pin.
+        public static var metHint: String { L10n.string("places.metHint", "Search for the place you met, or tap the map to set the pin.") }
+        /// Map: tap to set where you met, or drag the pin
+        public static var metMap: String { L10n.string("places.metMap", "Map: tap to set where you met, or drag the pin") }
+        /// Search for the place you met
+        public static var metSearch: String { L10n.string("places.metSearch", "Search for the place you met") }
+        /// Where did you meet?
+        public static var metTitle: String { L10n.string("places.metTitle", "Where did you meet?") }
+        /// Month
+        public static var month: String { L10n.string("places.month", "Month") }
+        /// Nearby places
+        public static var nearby: String { L10n.string("places.nearby", "Nearby places") }
+        /// Nearby places couldn't load. Search for the place, or keep this spot.
+        public static var nearbyFailed: String { L10n.string("places.nearbyFailed", "Nearby places couldn't load. Search for the place, or keep this spot.") }
+        /// Looking for places nearby…
+        public static var nearbyLoading: String { L10n.string("places.nearbyLoading", "Looking for places nearby…") }
+        /// No named places nearby. Keep this spot or search for the place.
+        public static var nearbyNone: String { L10n.string("places.nearbyNone", "No named places nearby. Keep this spot or search for the place.") }
+        /// Open in Maps
+        public static var openInMaps: String { L10n.string("places.openInMaps", "Open in Maps") }
+        /// Open {title} in Maps
+        public static func openInMapsTitle(title: String) -> String { L10n.format("places.openInMapsTitle", "Open %1$@ in Maps", [L10n.Arg.string(title)]) }
+        /// People nearby
+        public static var peopleNearby: String { L10n.string("places.peopleNearby", "People nearby") }
+        /// Your latest post: {name}
+        public static func pinLatestPost(name: String) -> String { L10n.format("places.pinLatestPost", "Your latest post: %1$@", [L10n.Arg.string(name)]) }
+        /// {name} · where you met
+        public static func pinWhereMet(name: String) -> String { L10n.format("places.pinWhereMet", "%1$@ · where you met", [L10n.Arg.string(name)]) }
+        /// {name}, where you met
+        public static func pinWhereMetA11y(name: String) -> String { L10n.format("places.pinWhereMetA11y", "%1$@, where you met", [L10n.Arg.string(name)]) }
+        /// Pinned place
+        public static var pinned: String { L10n.string("places.pinned", "Pinned place") }
+        /// Find places near me
+        public static var postAdd: String { L10n.string("places.postAdd", "Find places near me") }
+        /// Search for a place, or tap the map to set the pin.
+        public static var postHint: String { L10n.string("places.postHint", "Search for a place, or tap the map to set the pin.") }
+        /// Map: tap to set the post's place, or drag the pin
+        public static var postMap: String { L10n.string("places.postMap", "Map: tap to set the post's place, or drag the pin") }
+        /// Post place
+        public static var postPlace: String { L10n.string("places.postPlace", "Post place") }
+        /// Search for a place
+        public static var postSearch: String { L10n.string("places.postSearch", "Search for a place") }
+        /// Where is this post from?
+        public static var postTitle: String { L10n.string("places.postTitle", "Where is this post from?") }
+        /// Choose date precision
+        public static var precisionChoose: String { L10n.string("places.precisionChoose", "Choose date precision") }
+        /// Month and year
+        public static var precisionMonth: String { L10n.string("places.precisionMonth", "Month and year") }
+        /// Year only
+        public static var precisionYear: String { L10n.string("places.precisionYear", "Year only") }
+        /// Previously used
+        public static var previouslyUsed: String { L10n.string("places.previouslyUsed", "Previously used") }
+        /// Recommended
+        public static var recommended: String { L10n.string("places.recommended", "Recommended") }
+        /// Remove place
+        public static var remove: String { L10n.string("places.remove", "Remove place") }
+        /// Reset filters
+        public static var resetFilters: String { L10n.string("places.resetFilters", "Reset filters") }
+        /// Search another place
+        public static var searchAnother: String { L10n.string("places.searchAnother", "Search another place") }
+        /// Searching…
+        public static var searching: String { L10n.string("places.searching", "Searching…") }
+        /// See events
+        public static var seeEvents: String { L10n.string("places.seeEvents", "See events") }
+        /// See people
+        public static var seePeople: String { L10n.string("places.seePeople", "See people") }
+        /// See spaces
+        public static var seeSpaces: String { L10n.string("places.seeSpaces", "See spaces") }
+        /// Selected place
+        public static var selected: String { L10n.string("places.selected", "Selected place") }
+        /// Show results
+        public static var showResults: String { L10n.string("places.showResults", "Show results") }
+        /// Sort
+        public static var sort: String { L10n.string("places.sort", "Sort") }
+        /// Source {name}
+        public static func sourceName(name: String) -> String { L10n.format("places.sourceName", "Source %1$@", [L10n.Arg.string(name)]) }
+        /// {count, plural, other {# h}}
+        public static func spanHours(count: Int) -> String { L10n.plural("places.spanHours", count: count, english: L10n.Forms(other: "%1$lld h"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, other {# min}}
+        public static func spanMinutes(count: Int) -> String { L10n.plural("places.spanMinutes", count: count, english: L10n.Forms(other: "%1$lld min"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Place suggestions
+        public static var suggestions: String { L10n.string("places.suggestions", "Place suggestions") }
+        /// Use two fingers to move the map
+        public static var twoFingers: String { L10n.string("places.twoFingers", "Use two fingers to move the map") }
+        /// Used before
+        public static var usedBefore: String { L10n.string("places.usedBefore", "Used before") }
+        /// View {title} on events map
+        public static func viewOnEventsMap(title: String) -> String { L10n.format("places.viewOnEventsMap", "View %1$@ on events map", [L10n.Arg.string(title)]) }
+        /// View {title} on spaces map
+        public static func viewOnSpacesMap(title: String) -> String { L10n.format("places.viewOnSpacesMap", "View %1$@ on spaces map", [L10n.Arg.string(title)]) }
+        /// View profile
+        public static var viewProfile: String { L10n.string("places.viewProfile", "View profile") }
+        /// Website
+        public static var website: String { L10n.string("places.website", "Website") }
+        /// When you met
+        public static var whenMet: String { L10n.string("places.whenMet", "When you met") }
+        /// Where you met
+        public static var whereMet: String { L10n.string("places.whereMet", "Where you met") }
+        /// Where you met {name}
+        public static func whereMetName(name: String) -> String { L10n.format("places.whereMetName", "Where you met %1$@", [L10n.Arg.string(name)]) }
+        /// Year
+        public static var year: String { L10n.string("places.year", "Year") }
+        /// Zoom in
+        public static var zoomIn: String { L10n.string("places.zoomIn", "Zoom in") }
+        /// Zoom out
+        public static var zoomOut: String { L10n.string("places.zoomOut", "Zoom out") }
+    }
+
     public enum Posts {
         /// Actual size
         public static var a11yActualSize: String { L10n.string("posts.a11yActualSize", "Actual size") }

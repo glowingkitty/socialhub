@@ -14,6 +14,7 @@ import { API_URL } from "#lib/backend/mode";
 import { postMedia } from "#lib/demo-post-store";
 import MediaBadges from "./MediaBadges";
 import type { Post } from "#lib/types";
+import { t } from "#lib/i18n";
 interface Props {
   kind: "event" | "space";
   item: EventItem | SpaceItem;
@@ -49,7 +50,7 @@ export default function GatheringCard(props: Props) {
       <button
         data-pinch-open
         onClick={onOpen}
-        aria-label={`View ${item.title}${props.dummy ? ", dummy entry" : ""}`}
+        aria-label={props.dummy ? t("events.viewDummy", { title: item.title }) : t("events.viewTitle", { title: item.title })}
         className={[
           "gathering card",
           compact ? "compact" : "",
@@ -66,14 +67,14 @@ export default function GatheringCard(props: Props) {
           <img
             key={source}
             src={source ?? picturePlaceholder(assetKey)}
-            alt={showSnapshot ? isEvent(item) && item.body?.place?.visibility === "attendees" ? "Map of the surrounding area" : "Map of the location" : ""}
+            alt={showSnapshot ? isEvent(item) && item.body?.place?.visibility === "attendees" ? t("places.mapOfArea") : t("places.mapOfLocation") : ""}
             className={showSnapshot ? "thumbnail gathering-map-image" : "thumbnail"}
             loading="lazy"
             decoding="async"
             onError={() => { if (source) setFailedSources((failed) => [...failed, source]); }}
             data-component="GatheringCard"
           />
-          {showSnapshot ? <span className="gathering-map-credit">© OpenStreetMap</span> : null}
+          {showSnapshot ? <span className="gathering-map-credit">{/* i18n-ignore: map attribution */}© OpenStreetMap</span> : null}
           {isEvent(item) && item.ai && cover && source === cover ? <MediaBadges ai compact /> : null}
           {isEvent(item) && item.going ? (
             <>
@@ -81,7 +82,7 @@ export default function GatheringCard(props: Props) {
                 className={["status"].filter(Boolean).join(" ")}
                 data-component="GatheringCard"
               >
-                Going
+                {t("events.statusGoing")}
               </span>
             </>
           ) : (
@@ -93,7 +94,7 @@ export default function GatheringCard(props: Props) {
                     className={["status"].filter(Boolean).join(" ")}
                     data-component="GatheringCard"
                   >
-                    Saved
+                    {t("spaces.saved")}
                   </span>
                 </>
               ) : null}
@@ -131,7 +132,7 @@ export default function GatheringCard(props: Props) {
             data-component="GatheringCard"
           >
             {item.listingSource ? (
-              <span className="friend-label" data-component="GatheringCard">Community listing</span>
+              <span className="friend-label" data-component="GatheringCard">{t("places.communityListing")}</span>
             ) : familiar.length ? (
               <>
                 <span
@@ -151,7 +152,7 @@ export default function GatheringCard(props: Props) {
                 <span
                   className={["friend-label"].filter(Boolean).join(" ")}
                   data-component="GatheringCard"
-                >{`${familiar[0].name.split(" ")[0]} ${kind === "event" ? "is going" : "was here"}`}</span>
+                >{kind === "event" ? t("events.familiarGoingOne", { name: familiar[0].name.split(" ")[0] }) : t("spaces.visitorsOne", { name: familiar[0].name.split(" ")[0] })}</span>
               </>
             ) : (
               <>
@@ -162,9 +163,9 @@ export default function GatheringCard(props: Props) {
                 >
                   {kind === "event"
                     ? isEvent(item) && item.going
-                      ? "You’re going"
-                      : "Be the first to go"
-                    : "Make this your next place"}
+                      ? t("events.youreGoing")
+                      : t("events.beFirst")
+                    : t("spaces.nextPlace")}
                 </span>
               </>
             )}

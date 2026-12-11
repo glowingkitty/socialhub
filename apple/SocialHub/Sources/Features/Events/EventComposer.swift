@@ -59,17 +59,17 @@ struct EventComposer: View {
     private var zone: String { (editing ? event?.body?.timezone : nil) ?? TimeZone.current.identifier }
 
     var body: some View {
-        ItemComposerCard(label: editing ? "Edit event" : "Create event", identifier: "event-composer", close: close) {
-            ItemHeading(text: editing ? "Edit event" : ItemCopy.createHeading)
-            ItemTextField(label: "Event name", identifier: "event-title", text: $title)
+        ItemComposerCard(label: editing ? L10n.Events.editEvent : L10n.Events.createEvent, identifier: "event-composer", close: close) {
+            ItemHeading(text: editing ? L10n.Events.editEvent : ItemCopy.createHeading)
+            ItemTextField(label: L10n.Events.fieldName, identifier: "event-title", text: $title)
             if !editing && !dismissed && !similar.isEmpty { similarField }
-            ItemTextField(label: "Description", identifier: "event-description", text: $text, limit: 4000, multiline: true)
+            ItemTextField(label: L10n.Events.fieldDescription, identifier: "event-description", text: $text, limit: 4000, multiline: true)
             when
-            ItemMediaField(label: "Add a cover photo or video", max: 1, entries: $media, busy: $busy)
+            ItemMediaField(label: L10n.Events.addCover, max: 1, entries: $media, busy: $busy)
             where_
             ItemCheck(label: ItemCopy.externalCheck, checked: external, identifier: "event-external") { external.toggle() }
             if external {
-                ItemTextField(label: "Link to the event page", identifier: "event-external-url", text: $externalUrl, limit: 2000, url: true)
+                ItemTextField(label: L10n.Events.externalPageLink, identifier: "event-external-url", text: $externalUrl, limit: 2000, url: true)
                 ItemHint(text: ItemCopy.externalHint)
             }
             interestsField
@@ -113,7 +113,7 @@ struct EventComposer: View {
                 ForEach(similar) { item in
                     Button { pick(item) } label: { similarRow(item) }
                         .buttonStyle(.pressableFlat)
-                        .accessibilityLabel("Open \(item.title)")
+                        .accessibilityLabel(L10n.Events.openTitle(title: item.title))
                         .accessibilityIdentifier("event-similar-\(item.id)")
                 }
             }
@@ -129,13 +129,13 @@ struct EventComposer: View {
 
     private func similarRow(_ item: EventItem) -> some View {
         let card = model.gatheringCard(item)
-        let place = item.body?.online != nil ? "Online" : [item.venue, item.address].filter { !$0.isEmpty }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
+        let place = item.body?.online != nil ? L10n.Events.online : [item.venue, item.address].filter { !$0.isEmpty }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
         return HStack(spacing: 10) {
             Group {
                 if let cover = card.cover {
                     LocalPostImage(attachment: cover, thumbnail: true)
                 } else if !item.image.isEmpty {
-                    WebPhoto(path: item.image, placeholderKey: "event/\(item.id)")
+                    WebPhoto(path: item.image, placeholderKey: "event/\(item.id)") // i18n-ignore: no words (ids, values or translated parts)
                 } else {
                     theme.surfaceSoft
                 }
@@ -166,14 +166,14 @@ struct EventComposer: View {
 
     private var when: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ItemLegend(text: "When")
+            ItemLegend(text: L10n.Events.when)
             HStack(spacing: 12) {
-                dateRow("Start date", $start, .date, id: "event-start-date")
-                dateRow("Start time", $start, .hourAndMinute, id: "event-start-time")
+                dateRow(L10n.Events.startDate, $start, .date, id: "event-start-date")
+                dateRow(L10n.Events.startTime, $start, .hourAndMinute, id: "event-start-time")
             }
             HStack(spacing: 12) {
-                dateRow("End date", $end, .date, id: "event-end-date")
-                dateRow("End time", $end, .hourAndMinute, id: "event-end-time")
+                dateRow(L10n.Events.endDate, $end, .date, id: "event-end-date")
+                dateRow(L10n.Events.endTime, $end, .hourAndMinute, id: "event-end-time")
             }
             ItemHint(text: ItemDates.zoneHint(zone), identifier: "event-zone")
         }
@@ -196,22 +196,22 @@ struct EventComposer: View {
 
     private var where_: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ItemLegend(text: "Where")
+            ItemLegend(text: L10n.Events.`where`)
             HStack(spacing: 18) {
-                ItemRadio(label: "At an address", selected: !online, identifier: "event-where-address") { online = false }
+                ItemRadio(label: L10n.Events.atAddress, selected: !online, identifier: "event-where-address") { online = false }
                     .fixedSize()
-                ItemRadio(label: "Online", selected: online, identifier: "event-where-online") { online = true }
+                ItemRadio(label: L10n.Events.online, selected: online, identifier: "event-where-online") { online = true }
                     .fixedSize()
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Where")
+            .accessibilityLabel(L10n.Events.`where`)
             if online {
                 nudge
-                ItemTextField(label: "Link to join online", identifier: "event-online-url", text: $onlineUrl, limit: 2000, url: true)
+                ItemTextField(label: L10n.Events.onlineLink, identifier: "event-online-url", text: $onlineUrl, limit: 2000, url: true)
             } else {
                 HStack(alignment: .bottom, spacing: 10) {
-                    ItemTextField(label: "Address", identifier: "event-address", text: $address, limit: 300)
-                    ItemButton(title: searching ? "Searching…" : "Find on the map", kind: .outline, identifier: "event-find") { find() }
+                    ItemTextField(label: L10n.Events.address, identifier: "event-address", text: $address, limit: 300)
+                    ItemButton(title: searching ? L10n.Events.searching : L10n.Events.findOnMap, kind: .outline, identifier: "event-find") { find() }
                         .disabled(searching || address.trimmingCharacters(in: .whitespaces).count < 3)
                         .opacity(address.trimmingCharacters(in: .whitespaces).count < 3 ? 0.5 : 1)
                 }
@@ -237,7 +237,7 @@ struct EventComposer: View {
                             }
                         }
                         .accessibilityElement(children: .contain)
-                        .accessibilityLabel("Places found")
+                        .accessibilityLabel(L10n.Events.placesFound)
                     }
                 }
             }
@@ -274,7 +274,7 @@ struct EventComposer: View {
             ForEach(Array(questions.enumerated()), id: \.element.id) { entry in
                 let index = entry.offset
                 VStack(alignment: .leading, spacing: 4) {
-                    ItemTextField(label: "Question \(index + 1)", identifier: "event-question-\(index)",
+                    ItemTextField(label: L10n.Events.questionNumber(number: index + 1), identifier: "event-question-\(index)",
                                   text: Binding(get: { questions[safe: index]?.text ?? "" },
                                                 set: { if questions.indices.contains(index) { questions[index].text = $0 } }),
                                   limit: ItemCopy.maxQuestion)
@@ -284,10 +284,10 @@ struct EventComposer: View {
                         }
                         .fixedSize()
                         Spacer(minLength: 0)
-                        ItemButton(title: "Remove", kind: .plain, identifier: "event-question-remove-\(index)") {
+                        ItemButton(title: L10n.Common.remove, kind: .plain, identifier: "event-question-remove-\(index)") {
                             if questions.indices.contains(index) { questions.remove(at: index) }
                         }
-                        .accessibilityLabel("Remove question \(index + 1)")
+                        .accessibilityLabel(L10n.Events.removeQuestion(number: index + 1))
                     }
                 }
             }
@@ -320,17 +320,17 @@ struct EventComposer: View {
     /// Curated interest tags, at most five (web EventComposer/ProjectComposer "Interests (optional)").
     private var interestsField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ItemLegend(text: "Interests (optional)")
+            ItemLegend(text: L10n.Events.interestsOptional)
             InterestPickerView(value: $interests, gathering: true)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Interests (optional)")
+        .accessibilityLabel(L10n.Events.interestsOptional)
         .accessibilityIdentifier("item-interests")
     }
 
     private var audienceField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ItemLegend(text: "Who can see it")
+            ItemLegend(text: L10n.Events.whoCanSee)
             ForEach(ItemCopy.eventAudiences, id: \.audience) { option in
                 ItemRadio(label: option.label, hint: option.hint, audience: AudienceKind(item: option.audience),
                           selected: audience == option.audience,
@@ -353,16 +353,23 @@ struct EventComposer: View {
                 }
                 .padding(.leading, 30)
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Invite")
+                .accessibilityLabel(L10n.Events.invite)
                 .accessibilityIdentifier("event-invitees")
             }
+        }
+    }
+
+    /// A message whose tagged part (`<link>…</link>`) is underlined; the whole text is tappable.
+    static func linkUnderlined(_ message: String) -> Text {
+        L10n.segments(message).reduce(Text(verbatim: "")) { text, segment in
+            segment.tag == nil ? text + Text(verbatim: segment.text) : text + Text(verbatim: segment.text).underline()
         }
     }
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 12) {
             if audience == .everyone {
-                (Text("Public events are checked against the ") + Text("community guidelines").underline() + Text("."))
+                Self.linkUnderlined(L10n.Events.publicChecked)
                     .font(.lexend(12.8)).foregroundStyle(theme.muted)
                     .onTapGesture { model.guest.legalDoc = .guidelines }
                     .accessibilityAddTraits(.isLink)
@@ -372,9 +379,9 @@ struct EventComposer: View {
             }
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                ItemButton(title: "Cancel", kind: .plain, identifier: "event-cancel", action: close)
+                ItemButton(title: L10n.Common.cancel, kind: .plain, identifier: "event-cancel", action: close)
                     .disabled(saving)
-                ItemButton(title: saving ? "Saving…" : editing ? "Save changes" : "Create event", kind: .primary, identifier: "event-save") { submit() }
+                ItemButton(title: saving ? L10n.Events.saving : editing ? L10n.Events.saveChanges : L10n.Events.createEvent, kind: .primary, identifier: "event-save") { submit() }
                     .disabled(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty)
                     .opacity(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
             }
@@ -387,7 +394,7 @@ struct EventComposer: View {
         guard !loaded else { return }
         loaded = true
         let body = event?.body
-        title = body?.title ?? event?.title ?? (PreviewFlag.similar ? "Crafting night" : "")
+        title = body?.title ?? event?.title ?? (PreviewFlag.similar ? "Crafting night" : "") // i18n-ignore: preview fixture title
         text = body?.text ?? event?.description ?? ""
         interests = (body?.interests ?? event?.interests ?? []).map { OwnInterest(key: $0, visibility: .public) }
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
@@ -425,7 +432,7 @@ struct EventComposer: View {
 
     private func choose(_ place: MeetingPlace, label: String) {
         settingAddress = true
-        if let street = place.address, !street.isEmpty, place.name != street { address = "\(place.name), \(street)" } else { address = label }
+        if let street = place.address, !street.isEmpty, place.name != street { address = "\(place.name), \(street)" } else { address = label } // i18n-ignore: no words (ids, values or translated parts)
         if let lat = place.latitude, let lon = place.longitude {
             point = EventPlace(address: address, label: place.name.isEmpty ? nil : String(place.name.prefix(120)),
                                latE6: Int((lat * 1e6).rounded()), lonE6: Int((lon * 1e6).rounded()))

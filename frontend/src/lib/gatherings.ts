@@ -6,6 +6,8 @@
  * Production logic (encryption, signatures, validation, calendar files for real events) lives
  * in the shared Rust core; the fixture path below only keeps the demo usable without a server.
  */
+import { language, t, type MessageKey, type MessageParams } from "./i18n";
+import { locale } from "./i18n/format";
 import { demo, saveDemo } from "./demo";
 import { showFixtureMedia, forgetRemoteMedia, type PostMediaView } from "./demo-post-store";
 import type { PreparedPostMedia } from "./demo-post-media";
@@ -15,62 +17,49 @@ import type { AddressVisibility, EventArea, EventBody, EventItem, ItemAudience, 
 
 // ---- wording (the Apple app uses the same copy) ---------------------------------------------
 
-export const EVENT_AUDIENCES: [ItemAudience, string, string][] = [
-  ["public", "Everyone", "Public: anyone can find it, also on the map."],
-  ["met", "People you’ve met", "End-to-end encrypted: only people you’ve met in person."],
-  ["close", "Close friends", "End-to-end encrypted: only your close friends."],
-  ["invited", "Only people I invite", "End-to-end encrypted: only the people you pick."],
+/** A message key without placeholders (data tables of keys; `t(key)` needs no values). */
+export type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
+/** Audience choices: value, label key, hint key (`t()` them when rendering). */
+export const EVENT_AUDIENCES: [ItemAudience, PlainKey, PlainKey][] = [
+  ["public", "events.audienceEveryone", "events.audiencePublicHint"],
+  ["met", "events.audienceMet", "events.audienceMetHint"],
+  ["close", "events.audienceClose", "events.audienceCloseHint"],
+  ["invited", "events.audienceInvited", "events.audienceInvitedHint"],
 ];
 export const PROJECT_AUDIENCES = EVENT_AUDIENCES.filter(([value]) => value !== "invited");
-export const AUDIENCE_BADGE: Record<ItemAudience, string> = {
-  public: "Public",
-  met: "People you’ve met",
-  close: "Close friends",
-  invited: "Invited only",
+export const AUDIENCE_BADGE: Record<ItemAudience, PlainKey> = {
+  public: "events.badgePublic",
+  met: "events.audienceMet",
+  close: "events.audienceClose",
+  invited: "events.badgeInvited",
 };
-export const ONLINE_NUDGE_TITLE = "Events work noticeably better in person";
-export const ONLINE_NUDGE =
-  "People who meet face to face get to know each other far better. Could this happen somewhere you can all meet? If it really has to be online, add the link people use to join.";
-export const EXTERNAL_HINT = "Add the link to the event page. SocialHub never opens or copies that page: you enter the details here yourself.";
 export const RSVP_LABELS = {
-  join: "Join event", leave: "Going · Leave event", interested: "Interested", notGoing: "Not going",
-  ask: "Ask to join", pending: "Waiting for the host · Withdraw", declined: "The host declined your sign-up.",
-};
+  join: "events.rsvpJoin", leave: "events.rsvpLeave", interested: "events.rsvpInterested", notGoing: "events.rsvpNotGoing",
+  ask: "events.rsvpAsk", pending: "events.rsvpPending", declined: "events.rsvpDeclined",
+} as const satisfies Record<string, PlainKey>;
 export const NOTICE_TEXT: Record<ItemNotice["kind"], (title: string) => string> = {
-  invited: (title) => `You’re invited to ${title}.`,
-  changed: (title) => `${title} has changed. Check the time and place.`,
-  cancelled: (title) => `${title} was cancelled.`,
-  signup: (title) => `Someone asked to join ${title}.`,
-  accepted: (title) => `You’re in! The host accepted your sign-up for ${title}.`,
-  declined: (title) => `The host declined your sign-up for ${title}.`,
+  invited: (title) => t("events.noticeInvited", { title }),
+  changed: (title) => t("events.noticeChanged", { title }),
+  cancelled: (title) => t("events.noticeCancelled", { title }),
+  signup: (title) => t("events.noticeSignup", { title }),
+  accepted: (title) => t("events.noticeAccepted", { title }),
+  declined: (title) => t("events.noticeDeclined", { title }),
 };
 
 // ---- address and sign-ups (docs/specs/events-projects.md "Address and sign-ups") --------------
 
 /** The area circle's radius (the server's `AREA_RADIUS_M`). */
 export const AREA_RADIUS_M = 500;
-export const ADDRESS_CHOICE_LEGEND = "Who sees the address";
-export const ADDRESS_CHOICES: [AddressVisibility, string, string][] = [
-  ["attendees", "Only people who sign up", "Everyone else sees an area of about 500 m on the map, not the exact place."],
-  ["everyone", "Show it to everyone", "Anyone who can see the event sees the address."],
+/** Who sees the address: value, label key, hint key. */
+export const ADDRESS_CHOICES: [AddressVisibility, PlainKey, PlainKey][] = [
+  ["attendees", "events.addressAttendees", "events.addressAttendeesHint"],
+  ["everyone", "events.addressEveryone", "events.addressEveryoneHint"],
 ];
-export const ADDRESS_PRIVATE_HINT = "Only the people who can see this event see the address.";
-export const ADDRESS_HIDDEN = "The exact address is shown to people who sign up.";
-export const ADDRESS_PENDING = "You’ll see the exact address once the host accepts your sign-up.";
-export const ADDRESS_AREA = "Somewhere in this area";
-export const SIGNUP_LEGEND = "Sign-ups";
-export const APPROVAL_LABEL = "Approve each sign-up";
-export const APPROVAL_HINT = "People who sign up wait until you accept them.";
-export const QUESTIONS_LABEL = "Questions for people who sign up (optional)";
-export const QUESTIONS_HINT = "Only you see the answers. They’re deleted 30 days after the event.";
-export const ADD_QUESTION = "Add a question";
-export const REQUIRED_LABEL = "Required";
-export const SIGNUP_FORM_HINT = "Only the host sees your answers.";
 export const MAX_QUESTIONS = 10;
 export const MAX_QUESTION = 200;
 export const MAX_ANSWER = 1000;
-export const HOST_LIST_HINT = "Only you as the host see this list and the answers.";
-export const APPROVAL_TEXT: Record<SignupApproval, string> = { pending: "Waiting for you", accepted: "Accepted", declined: "Declined" };
+export const APPROVAL_TEXT: Record<SignupApproval, PlainKey> = { pending: "events.approvalPending", accepted: "events.approvalAccepted", declined: "events.approvalDeclined" };
 
 /** An event's sign-up questions (empty when it has no form). */
 export const questionsOf = (event: Pick<EventItem, "body">): SignupQuestion[] => event.body?.signup?.questions ?? [];
@@ -93,40 +82,40 @@ export function checkAnswers(questions: SignupQuestion[], answers: Record<string
   return null;
 }
 
-const ITEM_ERRORS: [RegExp, string][] = [
-  [/address_required/, "Add the address where you’ll meet. Events are about meeting in person."],
-  [/online_link_required/, "Add the link people use to join online (starting with https://)."],
-  [/invalid_event_place/, "Choose either an address or an online link."],
-  [/invalid_event_time/, "Check the times: the event has to end after it starts, and it can’t be over already."],
-  [/invalid_external_link|invalid_link/, "Links have to start with https://."],
-  [/title_required/, "Give it a title."],
-  [/invites_required/, "Choose at least one person to invite."],
-  [/invite_not_connected/, "You can only invite people you’re connected with."],
-  [/audience_change_not_allowed/, "Who can see it can’t be changed after it was created. Delete it and create it again."],
-  [/event_rate_limited/, "You’ve created a lot of events recently. Try again later. Your draft is still here."],
-  [/project_rate_limited/, "You’ve created a lot of projects recently. Try again later. Your draft is still here."],
-  [/item_edit_rate_limited/, "You’ve made a lot of changes recently. Try again in a few minutes."],
-  [/rsvp_rate_limited/, "That was a lot of answers at once. Try again in a moment."],
-  [/public_posting_paused/, "Public posting is paused for your account. Choose People you’ve met or Close friends, or try later. Your draft is still here."],
-  [/account_suspended/, "Your account is suspended, so you can’t create anything right now."],
-  [/account_required/, "Create an account to create events and projects or to answer invitations."],
-  [/event_over/, "This event is already over."],
-  [/item_not_editable/, "This can’t be changed while it’s being checked. Try again in a moment."],
-  [/too_many_media/, "Events have one cover photo or video."],
-  [/host_only/, "Only the host sees who is coming."],
-  [/answers_required/, "Answer the required questions."],
-  [/answer_too_long/, "Answers can be at most 1,000 characters."],
-  [/signup_declined/, "The host declined your sign-up for this event."],
-  [/address_choice_public_only/, "Only public events can hide the address."],
-  [/question_required|invalid_signup/, "Each question needs some text."],
-  [/too_many_questions/, "An event can have at most 10 questions."],
-  [/no_signup/, "This sign-up is no longer there."],
-  [/transport_failed/, "The server can’t be reached. Check your connection."],
+const ITEM_ERRORS: [RegExp, PlainKey][] = [
+  [/address_required/, "events.errorAddressRequired"],
+  [/online_link_required/, "events.errorOnlineLinkRequired"],
+  [/invalid_event_place/, "events.errorInvalidPlace"],
+  [/invalid_event_time/, "events.errorInvalidTime"],
+  [/invalid_external_link|invalid_link/, "events.errorInvalidLink"],
+  [/title_required/, "events.errorTitleRequired"],
+  [/invites_required/, "events.errorInvitesRequired"],
+  [/invite_not_connected/, "events.errorInviteNotConnected"],
+  [/audience_change_not_allowed/, "events.errorAudienceChange"],
+  [/event_rate_limited/, "events.errorEventRateLimited"],
+  [/project_rate_limited/, "events.errorProjectRateLimited"],
+  [/item_edit_rate_limited/, "events.errorEditRateLimited"],
+  [/rsvp_rate_limited/, "events.errorRsvpRateLimited"],
+  [/public_posting_paused/, "events.errorPublicPaused"],
+  [/account_suspended/, "events.errorSuspended"],
+  [/account_required/, "events.errorAccountRequired"],
+  [/event_over/, "events.errorEventOver"],
+  [/item_not_editable/, "events.errorNotEditable"],
+  [/too_many_media/, "events.errorTooManyMedia"],
+  [/host_only/, "events.errorHostOnly"],
+  [/answers_required/, "events.errorAnswersRequired"],
+  [/answer_too_long/, "events.errorAnswerTooLong"],
+  [/signup_declined/, "events.errorSignupDeclined"],
+  [/address_choice_public_only/, "events.errorAddressChoicePublic"],
+  [/question_required|invalid_signup/, "events.errorQuestionRequired"],
+  [/too_many_questions/, "events.errorTooManyQuestions"],
+  [/no_signup/, "events.errorNoSignup"],
+  [/transport_failed/, "events.errorTransport"],
 ];
-export function itemError(error: unknown, fallback = "Something went wrong. Try again."): string {
+export function itemError(error: unknown, fallback?: string): string {
   const message = error instanceof Error ? error.message : String(error);
-  for (const [pattern, text] of ITEM_ERRORS) if (pattern.test(message)) return text;
-  return fallback;
+  for (const [pattern, key] of ITEM_ERRORS) if (pattern.test(message)) return t(key);
+  return fallback ?? t("events.errorGeneric");
 }
 
 // ---- dates ------------------------------------------------------------------------------------
@@ -153,11 +142,13 @@ export function fromRfc3339(value: string | undefined): { date: string; time: st
   if (Number.isNaN(d.getTime())) return { date: "", time: "" };
   return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
 }
+/** English keeps its day-month order ("Sat 14 Dec", "19:00"); other languages use their own. */
+const dateLocale = () => (language() === "en" ? "en-GB" : locale());
 export function eventDateLabel(startsAt: string) {
-  return new Date(startsAt).toLocaleDateString("en-GB", { weekday: "short", month: "short", day: "numeric" });
+  return new Date(startsAt).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric" });
 }
 export function eventTimeLabel(startsAt: string, endsAt: string) {
-  const time = (value: string) => new Date(value).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const time = (value: string) => new Date(value).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
   const sameDay = new Date(startsAt).toDateString() === new Date(endsAt).toDateString();
   return sameDay ? `${time(startsAt)}–${time(endsAt)}` : `${time(startsAt)} – ${eventDateLabel(endsAt)} ${time(endsAt)}`;
 }
@@ -171,7 +162,7 @@ export function linkHost(url: string): string | null {
     return null;
   }
 }
-export const externalLabel = (host: string | null) => host ? `Tickets / details on ${host}` : "Tickets / details";
+export const externalLabel = (host: string | null) => host ? t("events.externalLinkOn", { host }) : t("events.externalLink");
 export const validHttps = (url: string) => /^https:\/\/[^\s]{3,}$/.test(url.trim()) && url.length <= 2000;
 
 // ---- core views → UI items ---------------------------------------------------------------------

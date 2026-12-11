@@ -20,16 +20,16 @@ struct ProjectDetailScreen: View {
     enum Lookup { case idle, loading, missing }
 
     var body: some View {
-        GatheringDetailPage(identifier: "project-detail", breadcrumb: "Projects") {
+        GatheringDetailPage(identifier: "project-detail", breadcrumb: L10n.Events.projects) {
             if let project = model.project(projectId) {
                 detail(project)
                     .frame(maxWidth: 700)
             } else if lookup == .loading {
-                GatheringMissing(text: "Loading the project…")
+                GatheringMissing(text: L10n.Events.projectLoading)
             } else {
                 GatheringMissing(text: model.liveItems != nil
-                    ? "This project isn’t available. It may have been deleted, or it isn’t shared with you."
-                    : "This project is no longer in the demo.")
+                    ? L10n.Events.projectUnavailable
+                    : L10n.Events.projectNotInDemo)
             }
         }
         .task(id: projectId) {
@@ -53,7 +53,7 @@ struct ProjectDetailScreen: View {
                     }
                     .accessibilityIdentifier("project-cover")
                 } else if !project.image.isEmpty {
-                    GatheringHero(image: project.image, title: project.title, placeholderKey: "project/\(project.id)")
+                    GatheringHero(image: project.image, title: project.title, placeholderKey: "project/\(project.id)") // i18n-ignore: no words (ids, values or translated parts)
                 }
                 Text(project.title)
                     .font(.lexend(24, .bold))
@@ -78,34 +78,34 @@ struct ProjectDetailScreen: View {
                             LocalPostImage(attachment: item, thumbnail: true)
                                 .frame(width: 110, height: 110)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .accessibilityLabel(item.isVideo ? "Video" : "Photo")
+                                .accessibilityLabel(item.isVideo ? L10n.Events.video : L10n.Events.photo)
                         }
                     }
                 }
                 .scrollIndicators(.hidden)
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Photos and videos")
+                .accessibilityLabel(L10n.Events.photosAndVideos)
             }
             if let links = project.links, !links.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(links, id: \.url) { link in
                         if let url = URL(string: link.url) {
                             Link(destination: url) {
-                                Text("\(link.label ?? ItemLinks.host(link.url) ?? link.url) \u{2197}\u{FE0E}")
+                                Text(verbatim: "\(link.label ?? ItemLinks.host(link.url) ?? link.url) \u{2197}\u{FE0E}") // i18n-ignore: link text people wrote
                                     .font(.lexend(16, .bold)).underline().foregroundStyle(theme.accent)
                             }
                         }
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Links")
+                .accessibilityLabel(L10n.Events.links)
                 .accessibilityIdentifier("project-links")
             }
             if real { actions(project) }
             if !real {
             if model.space(project.spaceId) != nil {
                 Button { open(.space(project.spaceId)) } label: {
-                    Text("Explore the project’s space")
+                    Text(L10n.Events.exploreSpace)
                         .font(.lexend(16, .bold))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
@@ -114,8 +114,8 @@ struct ProjectDetailScreen: View {
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("project-space")
             }
-            FamiliarPeople(title: "People making together", personIds: project.memberIds,
-                           empty: "No project members yet.")
+            FamiliarPeople(title: L10n.Events.peopleMaking, personIds: project.memberIds,
+                           empty: L10n.Events.noMembers)
             relatedPosts(project.postIds ?? [])
             relatedEvents(project.eventIds ?? [])
             }
@@ -127,10 +127,10 @@ struct ProjectDetailScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 if project.own == true {
-                    ItemButton(title: "Edit project", identifier: "project-edit") { model.itemSheet = .project(project) }
-                    ItemButton(title: "Delete project", kind: .danger, identifier: "project-delete") { confirming = true }
+                    ItemButton(title: L10n.Events.editProject, identifier: "project-edit") { model.itemSheet = .project(project) }
+                    ItemButton(title: L10n.Events.deleteProject, kind: .danger, identifier: "project-delete") { confirming = true }
                 } else {
-                    ItemButton(title: "Report project", identifier: "project-report") {
+                    ItemButton(title: L10n.Events.reportProject, identifier: "project-report") {
                         model.itemSheet = .report(kind: "project", id: project.id, encrypted: project.audience != .everyone)
                     }
                 }
@@ -139,14 +139,14 @@ struct ProjectDetailScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(ItemCopy.deleteProjectQuestion).font(.lexend(15))
                     HStack(spacing: 10) {
-                        ItemButton(title: "Keep it", kind: .plain, identifier: "project-delete-keep") { confirming = false }
-                        ItemButton(title: "Delete", kind: .danger, identifier: "project-delete-confirm") { delete(project) }
+                        ItemButton(title: L10n.Events.keepIt, kind: .plain, identifier: "project-delete-keep") { confirming = false }
+                        ItemButton(title: L10n.Common.delete, kind: .danger, identifier: "project-delete-confirm") { delete(project) }
                     }
                 }
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Delete this project?")
+                .accessibilityLabel(L10n.Events.deleteProjectTitle)
                 .accessibilityIdentifier("project-delete-dialog")
             }
         }
@@ -157,7 +157,7 @@ struct ProjectDetailScreen: View {
         Task {
             do {
                 try await model.deleteProject(project.id)
-                model.notify("Project deleted.")
+                model.notify(L10n.Events.projectDeleted)
                 animate(reduced, Motion.page(reduced:)) { model.pop() }
             } catch {
                 model.notify(ItemCopy.error(error))
@@ -171,7 +171,7 @@ struct ProjectDetailScreen: View {
                 model.state.projects[index].following = !following
             }
         } label: {
-            Text(following ? "Following project" : "Follow project")
+            Text(following ? L10n.Events.followingProject : L10n.Events.followProject)
                 .font(.lexend(16, .bold))
                 .foregroundStyle(following ? theme.inverse : theme.accent)
                 .frame(maxWidth: 250, minHeight: 60)
@@ -188,9 +188,9 @@ struct ProjectDetailScreen: View {
             return PostCircles.canViewPost(post, author: author, own: author.id == model.state.me.id)
         }
         return VStack(alignment: .leading, spacing: 12) {
-            heading("Related posts")
+            heading(L10n.Events.relatedPosts)
             if posts.isEmpty {
-                emptyText("No related posts to show yet.")
+                emptyText(L10n.Events.noRelatedPosts)
             }
             ForEach(posts) { post in
                 Button { open(.post(post.id)) } label: {
@@ -215,16 +215,16 @@ struct ProjectDetailScreen: View {
     private func relatedEvents(_ ids: [String]) -> some View {
         let events = ids.compactMap { model.event($0) }
         return VStack(alignment: .leading, spacing: 12) {
-            heading("Related events")
+            heading(L10n.Events.relatedEvents)
             if events.isEmpty {
-                emptyText("No related events to show yet.")
+                emptyText(L10n.Events.noRelatedEvents)
             }
             ForEach(events) { event in
                 Button { open(.event(event.id)) } label: {
                     GatheringCard(card: model.gatheringCard(event))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("View \(event.title)")
+                .accessibilityLabel(L10n.Events.viewTitle(title: event.title))
                 .onPinchOpen { open(.event(event.id)) }
                 .accessibilityIdentifier("project-event-\(event.id)")
             }

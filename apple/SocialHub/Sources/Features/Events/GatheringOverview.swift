@@ -201,10 +201,10 @@ private struct GatheringGroupList: View {
         var rows: [Row] = []
         let size = max(columns, 1)
         for (index, group) in groups.enumerated() {
-            if let heading = group.heading { rows.append(.heading("heading:\(group.id)", heading, index: index)) }
+            if let heading = group.heading { rows.append(.heading("heading:\(group.id)", heading, index: index)) } // i18n-ignore: no words (ids, values or translated parts)
             for start in stride(from: 0, to: group.cards.count, by: size) {
                 let slice = Array(group.cards[start..<min(start + size, group.cards.count)])
-                rows.append(.cards("row:\(group.id):\(slice[0].id)", slice, last: start + size >= group.cards.count))
+                rows.append(.cards("row:\(group.id):\(slice[0].id)", slice, last: start + size >= group.cards.count)) // i18n-ignore: no words (ids, values or translated parts)
             }
         }
         return rows
@@ -250,8 +250,8 @@ private struct GatheringGroupList: View {
         }
         .buttonStyle(.pressable)
         .onPinchOpen { onSelect(card.id) }
-        .accessibilityLabel("View \(card.title)")
-        .accessibilityHint("\(card.line1), \(card.line2). \(card.label)")
+        .accessibilityLabel(L10n.Events.viewTitle(title: card.title))
+        .accessibilityHint("\(card.line1), \(card.line2). \(card.label)") // i18n-ignore: card fields (translated or content)
         .accessibilityIdentifier("\(card.kind.rawValue)-\(card.id)")
     }
 
@@ -301,6 +301,10 @@ struct GatheringFilterPanel: View {
     let onClose: () -> Void
 
     private var name: String { section.rawValue }
+    private var isEvents: Bool { section == .events }
+    private var filterTitle: String { isEvents ? L10n.Events.filterEvents : L10n.Spaces.filterSpaces }
+    private var searchLabel: String { isEvents ? L10n.Events.searchEvents : L10n.Spaces.searchSpaces }
+    private var searchPrompt: String { isEvents ? L10n.Events.searchEventsPrompt : L10n.Spaces.searchSpacesPrompt }
     private var listSection: ListSection { section == .events ? .events : .spaces }
 
     var body: some View {
@@ -335,7 +339,7 @@ struct GatheringFilterPanel: View {
     private var panelContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 10) {
-                Text("Filter \(name)").font(.lexend(17.6, .bold)).foregroundStyle(theme.ink)
+                Text(filterTitle).font(.lexend(17.6, .bold)).foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button(action: close) {
@@ -344,12 +348,12 @@ struct GatheringFilterPanel: View {
                         .background(Circle().fill(theme.surfaceSoft))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Close filters")
+                .accessibilityLabel(L10n.Places.closeFilters)
                 .accessibilityIdentifier("close-filter")
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Search \(name)").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
-                TextField("", text: $searchText, prompt: Text("Search \(name)…").foregroundStyle(theme.muted))
+                Text(searchLabel).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+                TextField("", text: $searchText, prompt: Text(searchPrompt).foregroundStyle(theme.muted))
                     .font(.lexend(16))
                     .foregroundStyle(theme.ink)
                     #if os(iOS)
@@ -359,11 +363,11 @@ struct GatheringFilterPanel: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                    .accessibilityLabel("Search \(name)")
+                    .accessibilityLabel(searchLabel)
                     .accessibilityIdentifier("\(name)-search")
             }
             VStack(alignment: .leading, spacing: 10) {
-                Text("Sort").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+                Text(L10n.Places.sort).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
                 FlowLayout(spacing: 8) {
                     ForEach(Sorts.options(for: listSection), id: \.id) { option in
                         chip(option.label, on: sort == option.id, identifier: "sort-\(option.id.rawValue)") { sort = option.id }
@@ -379,11 +383,11 @@ struct GatheringFilterPanel: View {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Filter \(name)")
+            .accessibilityLabel(filterTitle)
             InterestFilterGroup(options: interestOptions, selected: interests, mine: model.myInterestKeys)
             HStack(spacing: 10) {
                 Button(action: reset) {
-                    Text("Reset filters").font(.lexend(12.8, .medium)).foregroundStyle(theme.ink)
+                    Text(L10n.Places.resetFilters).font(.lexend(12.8, .medium)).foregroundStyle(theme.ink)
                         .padding(.horizontal, 14).frame(minHeight: 44)
                         .background(Capsule().fill(theme.page))
                         .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
@@ -392,7 +396,7 @@ struct GatheringFilterPanel: View {
                 .accessibilityIdentifier("reset-filter")
                 Spacer(minLength: 0)
                 Button(action: close) {
-                    Text("Show results").font(.lexend(12.8, .medium)).foregroundStyle(theme.inverse)
+                    Text(L10n.Places.showResults).font(.lexend(12.8, .medium)).foregroundStyle(theme.inverse)
                         .padding(.horizontal, 14).frame(minHeight: 44)
                         .background(Capsule().fill(theme.accent))
                 }
@@ -404,7 +408,7 @@ struct GatheringFilterPanel: View {
         }
         .padding(20)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Filter \(name)")
+        .accessibilityLabel(filterTitle)
         .accessibilityIdentifier("filter-panel")
     }
 

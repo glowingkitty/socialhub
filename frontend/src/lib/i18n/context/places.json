@@ -1,0 +1,21 @@
+{
+  "spanMinutes": "Short duration inside 'starts in …' / 'ended … ago'",
+  "spanHours": "Short duration in hours inside 'starts in …' / 'ended … ago'",
+  "gatheringSpace": "Place picker: the suggested place is a space",
+  "gatheringSpaceKind": "{kind} is the space's own category, e.g. hackerspace",
+  "gatheringStartsIn": "{span} is e.g. '40 min' or '2 h'",
+  "metAt": "{place} is the meeting place's name",
+  "metAtWhen": "{when} is a formatted date or 'last week'",
+  "usedBefore": "A place you picked before",
+  "here": "Name for your current position when no named place is near",
+  "communityListing": "An event or space listed from open directories, without a creator account",
+  "sourceName": "{name} is the directory the listing comes from",
+  "listingData": "{sources} is a list of data sources with their licences, e.g. © OpenStreetMap contributors (ODbL)",
+  "mapOf": "{label} is a place name",
+  "clusterPeople": "Map cluster, screen readers only",
+  "clusterPosts": "Map cluster, screen readers only",
+  "legendHome": "Map legend: home address pins",
+  "legendMet": "Map legend: where-you-met pins",
+  "previouslyUsed": "A place you picked before (Apple wording)",
+  "kindPlace": "Kind of a nearby map place when the map gives none"
+}

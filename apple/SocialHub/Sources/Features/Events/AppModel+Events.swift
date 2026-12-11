@@ -102,13 +102,13 @@ extension AppModel {
         guard let index = state.events.firstIndex(where: { $0.id == id }) else { return }
         state.events[index].going.toggle()
         Haptics.like()
-        notify(state.events[index].going ? "You’re going! Added to your events." : "You’re no longer marked as going.")
+        notify(state.events[index].going ? L10n.Events.rsvpNoticeGoing : L10n.Events.rsvpNoticeLeave)
     }
 
     func toggleSaved(_ id: String) {
         if guest.isLive {
             guard let live = guest.live, live.isSignedIn, let space = space(id) else {
-                notify("Sign in to save a community space."); return
+                notify(L10n.Spaces.signInToSave); return
             }
             Task {
                 do {
@@ -121,7 +121,7 @@ extension AppModel {
         guard let index = state.spaces.firstIndex(where: { $0.id == id }) else { return }
         state.spaces[index].saved.toggle()
         Haptics.like()
-        notify(state.spaces[index].saved ? "Space saved." : "Space removed from saved.")
+        notify(state.spaces[index].saved ? L10n.Spaces.spaceSaved : L10n.Spaces.spaceUnsaved)
     }
 
     /// "Add event": a copy of the first event, you are going. Returns false without a name.
@@ -133,7 +133,7 @@ extension AppModel {
         event.host = nil
         event.hostId = state.me.id
         state.events.insert(event, at: 0)
-        notify("Your event has been added to the demo.")
+        notify(L10n.Events.addedToDemo)
         // The `event` moment for notification permission (docs/specs/notification-permission.md).
         NotificationAskFlow.shared.moment(.event)
         return true
@@ -160,7 +160,7 @@ extension AppModel {
         space.host = nil
         space.hostId = state.me.id
         state.spaces.insert(space, at: 0)
-        notify("Your space has been added to the demo.")
+        notify(L10n.Spaces.addedToDemo)
         return true
     }
 

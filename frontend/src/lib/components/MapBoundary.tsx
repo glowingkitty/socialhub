@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import "./MapBoundary.css";
+import { t } from "#lib/i18n";
 
 interface Props {
   children: ReactNode;
@@ -31,9 +32,9 @@ export default class MapBoundary extends Component<Props, State> {
     if (!this.state.failed) return this.props.children;
     return (
       <div className="map-error" role="status" data-component="MapBoundary">
-        <p>The map couldn’t be shown.</p>
+        <p>{t("places.mapFailed")}</p>
         <button type="button" className="button" onClick={() => this.setState({ failed: false })}>
-          Try again
+          {t("common.retry")}
         </button>
       </div>
     );

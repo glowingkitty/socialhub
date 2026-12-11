@@ -4,21 +4,22 @@
 // Apple counterpart: apple/SocialHub/Sources/Features/Common/CommunityListingSource.swift
 import type { ListingSource } from "#lib/types";
 import { listingAttribution } from "#lib/listing-attribution";
+import { t } from "#lib/i18n";
 import "./EventDetailParts.css";
 
 export default function CommunityListingSource({ source, website }: { source: ListingSource; website?: string }) {
   const credit = listingAttribution(source);
   return (
     <div className="event-links" data-component="CommunityListingSource">
-      <small className="event-muted">Community listing</small>
+      <small className="event-muted">{t("places.communityListing")}</small>
       {website ? (
         <a className="button outline" href={website} target="_blank" rel="noopener noreferrer nofollow"
-          referrerPolicy="no-referrer" aria-label="Website">
-          Website ↗
+          referrerPolicy="no-referrer" aria-label={t("places.website")}>
+          {t("places.website")} ↗
         </a>
       ) : null}
       <a className="button outline" href={source.url} target="_blank" rel="noopener noreferrer nofollow"
-        referrerPolicy="no-referrer" aria-label={`Source ${source.name}`}>
+        referrerPolicy="no-referrer" aria-label={t("places.sourceName", { name: source.name })}>
         {source.name} ↗
       </a>
       {credit ? <small className="event-muted listing-attribution">{credit}</small> : null}

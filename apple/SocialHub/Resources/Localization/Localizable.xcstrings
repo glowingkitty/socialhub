@@ -25647,7 +25647,8 @@
             "value": "Angenommen"
           }
         }
-      }
+      },
+      "comment": "A sign-up's state"
     },
     "events.approvalDeclined": {
       "extractionState": "manual",
@@ -25664,7 +25665,8 @@
             "value": "Abgelehnt"
           }
         }
-      }
+      },
+      "comment": "A sign-up's state"
     },
     "events.approvalHint": {
       "extractionState": "manual",
@@ -25715,7 +25717,8 @@
             "value": "Wartet auf dich"
           }
         }
-      }
+      },
+      "comment": "Host's list: this sign-up waits for the host's decision"
     },
     "events.askedHost": {
       "extractionState": "manual",
@@ -25800,7 +25803,8 @@
             "value": "Alle"
           }
         }
-      }
+      },
+      "comment": "Audience choice: anyone can see the event or project"
     },
     "events.audienceFixed": {
       "extractionState": "manual",
@@ -25868,7 +25872,8 @@
             "value": "Leute, die du getroffen hast"
           }
         }
-      }
+      },
+      "comment": "Audience: people you have met in person"
     },
     "events.audienceMetHint": {
       "extractionState": "manual",
@@ -25919,7 +25924,8 @@
             "value": "Zurück zu %1$@"
           }
         }
-      }
+      },
+      "comment": "{label} is a section or page name, e.g. Events"
     },
     "events.backToProjects": {
       "extractionState": "manual",
@@ -25970,7 +25976,8 @@
             "value": "Öffentlich"
           }
         }
-      }
+      },
+      "comment": "Badge: the event or project is public"
     },
     "events.beFirst": {
       "extractionState": "manual",
@@ -26089,7 +26096,8 @@
             "value": "Event erstellen"
           }
         }
-      }
+      },
+      "comment": "Button and dialog title"
     },
     "events.createProject": {
       "extractionState": "manual",
@@ -26922,7 +26930,8 @@
             "value": "Dieses Event wurde nicht veröffentlicht: %1$@"
           }
         }
-      }
+      },
+      "comment": "{reason} is the moderation reason from the server"
     },
     "events.eventCreated": {
       "extractionState": "manual",
@@ -27126,7 +27135,8 @@
             "value": "Tickets / Details auf %1$@"
           }
         }
-      }
+      },
+      "comment": "{host} is a website name such as lu.ma"
     },
     "events.externalNote": {
       "extractionState": "manual",
@@ -27238,7 +27248,8 @@
             "value": "%1$@ ist dabei"
           }
         }
-      }
+      },
+      "comment": "{name} is a first name"
     },
     "events.fieldDate": {
       "extractionState": "manual",
@@ -27357,7 +27368,8 @@
             "value": "Dabei"
           }
         }
-      }
+      },
+      "comment": "Filter: events I'm going to"
     },
     "events.findOnMap": {
       "extractionState": "manual",
@@ -27561,7 +27573,8 @@
             "value": "Bezeichnung"
           }
         }
-      }
+      },
+      "comment": "Text shown for a link"
     },
     "events.linkNumber": {
       "extractionState": "manual",
@@ -27867,7 +27880,8 @@
             "value": "Ausblenden: %1$@"
           }
         }
-      }
+      },
+      "comment": "{notice} is the notice text"
     },
     "events.noticeInvited": {
       "extractionState": "manual",
@@ -27884,7 +27898,8 @@
             "value": "Du bist zu %1$@ eingeladen."
           }
         }
-      }
+      },
+      "comment": "{title} is the event title"
     },
     "events.noticeSignup": {
       "extractionState": "manual",
@@ -27918,7 +27933,8 @@
             "value": "Ein Event"
           }
         }
-      }
+      },
+      "comment": "Fallback title in an event notice when the title is unknown"
     },
     "events.noticeView": {
       "extractionState": "manual",
@@ -27986,7 +28002,8 @@
             "value": "Online"
           }
         }
-      }
+      },
+      "comment": "The event happens online (not at an address)"
     },
     "events.onlineEvent": {
       "extractionState": "manual",
@@ -28071,7 +28088,8 @@
             "value": "%1$@ öffnen"
           }
         }
-      }
+      },
+      "comment": "{title} is an event or place name"
     },
     "events.peopleMaking": {
       "extractionState": "manual",
@@ -28616,7 +28634,8 @@
             "value": "%1$@ (optional)"
           }
         }
-      }
+      },
+      "comment": "{question} is the host's sign-up question"
     },
     "events.questionPlaceholder": {
       "extractionState": "manual",
@@ -28650,7 +28669,8 @@
             "value": "%1$@ (Pflicht)"
           }
         }
-      }
+      },
+      "comment": "{question} is the host's sign-up question"
     },
     "events.questionsHint": {
       "extractionState": "manual",
@@ -28837,7 +28857,8 @@
             "value": "Pflicht"
           }
         }
-      }
+      },
+      "comment": "Checkbox: this sign-up question must be answered"
     },
     "events.rsvpAsk": {
       "extractionState": "manual",
@@ -28905,7 +28926,8 @@
             "value": "Teilnehmen"
           }
         }
-      }
+      },
+      "comment": "RSVP button"
     },
     "events.rsvpLeave": {
       "extractionState": "manual",
@@ -28922,7 +28944,8 @@
             "value": "Dabei · Absagen"
           }
         }
-      }
+      },
+      "comment": "RSVP button when already going; tapping leaves"
     },
     "events.rsvpNotGoing": {
       "extractionState": "manual",
@@ -29024,7 +29047,8 @@
             "value": "Wartet auf Gastgeber · Zurückziehen"
           }
         }
-      }
+      },
+      "comment": "RSVP button while the host has not decided; tapping withdraws the sign-up"
     },
     "events.rsvpSummary": {
       "extractionState": "manual",
@@ -29308,7 +29332,8 @@
             "value": "Anmelden"
           }
         }
-      }
+      },
+      "comment": "Button: sign up for an event (not create an account)"
     },
     "events.signupFor": {
       "extractionState": "manual",
@@ -29495,7 +29520,8 @@
             "value": "Dabei"
           }
         }
-      }
+      },
+      "comment": "Host's list: this person is going"
     },
     "events.timesAreIn": {
       "extractionState": "manual",
@@ -29512,7 +29538,8 @@
             "value": "Zeiten in %1$@."
           }
         }
-      }
+      },
+      "comment": "{zone} is a time zone name such as Europe/Berlin"
     },
     "events.unavailableBody": {
       "extractionState": "manual",
@@ -53032,6 +53059,1740 @@
       },
       "comment": "Row label on a contact's profile: the place where you and this contact met in person"
     },
+    "places.aroundYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Around you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In deiner Nähe"
+          }
+        }
+      }
+    },
+    "places.chooseMonth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose month"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monat wählen"
+          }
+        }
+      }
+    },
+    "places.closeFilters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close filters"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter schließen"
+          }
+        }
+      }
+    },
+    "places.clusterEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld event here. Zoom in"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld events here. Zoom in"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Event hier. Heranzoomen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Events hier. Heranzoomen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "places.clusterEventsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld event"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld events"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Event"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Events"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "places.clusterPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld person here. Zoom in"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld people here. Zoom in"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Person hier. Heranzoomen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Leute hier. Heranzoomen"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Map cluster, screen readers only"
+    },
+    "places.clusterPosts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld post here. Zoom in"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld posts here. Zoom in"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Beitrag hier. Heranzoomen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Beiträge hier. Heranzoomen"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Map cluster, screen readers only"
+    },
+    "places.clusterSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld space here. Zoom in"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld spaces here. Zoom in"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Space hier. Heranzoomen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Spaces hier. Heranzoomen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "places.clusterSpacesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld space"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld spaces"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Space"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Spaces"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "places.communityListing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community listing"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community-Eintrag"
+          }
+        }
+      },
+      "comment": "An event or space listed from open directories, without a creator account"
+    },
+    "places.dateAndTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date and time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum und Uhrzeit"
+          }
+        }
+      }
+    },
+    "places.gatheringEndedAgo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event · ended %1$@ ago"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event · vor %1$@ zu Ende"
+          }
+        }
+      }
+    },
+    "places.gatheringJustEnded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event · just ended"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event · gerade zu Ende"
+          }
+        }
+      }
+    },
+    "places.gatheringNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event · now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event · jetzt"
+          }
+        }
+      }
+    },
+    "places.gatheringSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        }
+      },
+      "comment": "Place picker: the suggested place is a space"
+    },
+    "places.gatheringSpaceKind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space · %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space · %1$@"
+          }
+        }
+      },
+      "comment": "{kind} is the space's own category, e.g. hackerspace"
+    },
+    "places.gatheringStartsIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event · starts in %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event · beginnt in %1$@"
+          }
+        }
+      },
+      "comment": "{span} is e.g. '40 min' or '2 h'"
+    },
+    "places.here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier"
+          }
+        }
+      },
+      "comment": "Name for your current position when no named place is near"
+    },
+    "places.homeAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home address"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wohnadresse"
+          }
+        }
+      }
+    },
+    "places.kindPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort"
+          }
+        }
+      },
+      "comment": "Kind of a nearby map place when the map gives none"
+    },
+    "places.legendHome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuhause"
+          }
+        }
+      },
+      "comment": "Map legend: home address pins"
+    },
+    "places.legendMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where we met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo wir uns getroffen haben"
+          }
+        }
+      },
+      "comment": "Map legend: where-you-met pins"
+    },
+    "places.listingData": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daten: %1$@"
+          }
+        }
+      },
+      "comment": "{sources} is a list of data sources with their licences, e.g. © OpenStreetMap contributors (ODbL)"
+    },
+    "places.locating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding where you are…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Standort wird gesucht …"
+          }
+        }
+      }
+    },
+    "places.locatingA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding where you are"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Standort wird gesucht"
+          }
+        }
+      }
+    },
+    "places.mapFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The map couldn’t be shown."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Karte konnte nicht angezeigt werden."
+          }
+        }
+      }
+    },
+    "places.mapOf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte von %1$@"
+          }
+        }
+      },
+      "comment": "{label} is a place name"
+    },
+    "places.mapOfArea": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of the surrounding area"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte der Umgebung"
+          }
+        }
+      }
+    },
+    "places.mapOfEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte der Events"
+          }
+        }
+      }
+    },
+    "places.mapOfLocation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of the location"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte des Orts"
+          }
+        }
+      }
+    },
+    "places.mapOfMeetingPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of the meeting place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte des Treffpunkts"
+          }
+        }
+      }
+    },
+    "places.mapOfPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte der Leute"
+          }
+        }
+      }
+    },
+    "places.mapOfSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of community spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte der Community-Spaces"
+          }
+        }
+      }
+    },
+    "places.mapPins": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map pins"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kartenmarkierungen"
+          }
+        }
+      }
+    },
+    "places.meetingPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treffpunkt"
+          }
+        }
+      }
+    },
+    "places.metAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add where you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort des Treffens hinzufügen"
+          }
+        }
+      }
+    },
+    "places.metAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You met at %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr habt euch bei %1$@ getroffen"
+          }
+        }
+      },
+      "comment": "{place} is the meeting place's name"
+    },
+    "places.metAtWhen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You met at %1$@ · %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr habt euch bei %1$@ getroffen · %2$@"
+          }
+        }
+      },
+      "comment": "{when} is a formatted date or 'last week'"
+    },
+    "places.metHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for the place you met, or tap the map to set the pin."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Such den Ort, an dem ihr euch getroffen habt, oder tipp auf die Karte, um die Stecknadel zu setzen."
+          }
+        }
+      }
+    },
+    "places.metMap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map: tap to set where you met, or drag the pin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte: Tippe, um den Treffpunkt zu setzen, oder zieh die Stecknadel"
+          }
+        }
+      }
+    },
+    "places.metSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for the place you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort suchen, an dem ihr euch getroffen habt"
+          }
+        }
+      }
+    },
+    "places.metTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where did you meet?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo habt ihr euch getroffen?"
+          }
+        }
+      }
+    },
+    "places.month": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monat"
+          }
+        }
+      }
+    },
+    "places.nearby": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nearby places"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orte in der Nähe"
+          }
+        }
+      }
+    },
+    "places.nearbyFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nearby places couldn't load. Search for the place, or keep this spot."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orte in der Nähe konnten nicht geladen werden. Such den Ort oder behalte diese Stelle."
+          }
+        }
+      }
+    },
+    "places.nearbyLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for places nearby…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche Orte in der Nähe …"
+          }
+        }
+      }
+    },
+    "places.nearbyNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No named places nearby. Keep this spot or search for the place."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine benannten Orte in der Nähe. Behalte diese Stelle oder such den Ort."
+          }
+        }
+      }
+    },
+    "places.openInMaps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Maps"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Karten öffnen"
+          }
+        }
+      }
+    },
+    "places.openInMapsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %1$@ in Maps"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ in Karten öffnen"
+          }
+        }
+      }
+    },
+    "places.peopleNearby": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People nearby"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute in der Nähe"
+          }
+        }
+      }
+    },
+    "places.pinLatestPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your latest post: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein neuester Beitrag: %1$@"
+          }
+        }
+      }
+    },
+    "places.pinWhereMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · where you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · wo ihr euch getroffen habt"
+          }
+        }
+      }
+    },
+    "places.pinWhereMetA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, where you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, wo ihr euch getroffen habt"
+          }
+        }
+      }
+    },
+    "places.pinned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinned place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markierter Ort"
+          }
+        }
+      }
+    },
+    "places.postAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find places near me"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orte in meiner Nähe finden"
+          }
+        }
+      }
+    },
+    "places.postHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for a place, or tap the map to set the pin."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Such einen Ort oder tipp auf die Karte, um die Stecknadel zu setzen."
+          }
+        }
+      }
+    },
+    "places.postMap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map: tap to set the post's place, or drag the pin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte: Tippe, um den Ort des Beitrags zu setzen, oder zieh die Stecknadel"
+          }
+        }
+      }
+    },
+    "places.postPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort des Beitrags"
+          }
+        }
+      }
+    },
+    "places.postSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for a place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort suchen"
+          }
+        }
+      }
+    },
+    "places.postTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where is this post from?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo ist dieser Beitrag entstanden?"
+          }
+        }
+      }
+    },
+    "places.precisionChoose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose date precision"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genauigkeit wählen"
+          }
+        }
+      }
+    },
+    "places.precisionMonth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month and year"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monat und Jahr"
+          }
+        }
+      }
+    },
+    "places.precisionYear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year only"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Jahr"
+          }
+        }
+      }
+    },
+    "places.previouslyUsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previously used"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Früher verwendet"
+          }
+        }
+      },
+      "comment": "A place you picked before (Apple wording)"
+    },
+    "places.recommended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empfohlen"
+          }
+        }
+      }
+    },
+    "places.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort entfernen"
+          }
+        }
+      }
+    },
+    "places.resetFilters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset filters"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter zurücksetzen"
+          }
+        }
+      }
+    },
+    "places.searchAnother": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search another place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anderen Ort suchen"
+          }
+        }
+      }
+    },
+    "places.searching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searching…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche …"
+          }
+        }
+      }
+    },
+    "places.seeEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events ansehen"
+          }
+        }
+      }
+    },
+    "places.seePeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute ansehen"
+          }
+        }
+      }
+    },
+    "places.seeSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spaces ansehen"
+          }
+        }
+      }
+    },
+    "places.selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausgewählter Ort"
+          }
+        }
+      }
+    },
+    "places.showResults": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show results"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ergebnisse zeigen"
+          }
+        }
+      }
+    },
+    "places.sort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortieren"
+          }
+        }
+      }
+    },
+    "places.sourceName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelle %1$@"
+          }
+        }
+      },
+      "comment": "{name} is the directory the listing comes from"
+    },
+    "places.spanHours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld h"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Std."
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Short duration in hours inside 'starts in …' / 'ended … ago'"
+    },
+    "places.spanMinutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld min"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Min."
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Short duration inside 'starts in …' / 'ended … ago'"
+    },
+    "places.suggestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place suggestions"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ortsvorschläge"
+          }
+        }
+      }
+    },
+    "places.twoFingers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use two fingers to move the map"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschiebe die Karte mit zwei Fingern"
+          }
+        }
+      }
+    },
+    "places.usedBefore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used before"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schon verwendet"
+          }
+        }
+      },
+      "comment": "A place you picked before"
+    },
+    "places.viewOnEventsMap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View %1$@ on events map"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ auf der Event-Karte ansehen"
+          }
+        }
+      }
+    },
+    "places.viewOnSpacesMap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View %1$@ on spaces map"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ auf der Space-Karte ansehen"
+          }
+        }
+      }
+    },
+    "places.viewProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil ansehen"
+          }
+        }
+      }
+    },
+    "places.website": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website"
+          }
+        }
+      }
+    },
+    "places.whenMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wann ihr euch getroffen habt"
+          }
+        }
+      }
+    },
+    "places.whereMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo ihr euch getroffen habt"
+          }
+        }
+      }
+    },
+    "places.whereMetName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where you met %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo du %1$@ getroffen hast"
+          }
+        }
+      }
+    },
+    "places.year": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jahr"
+          }
+        }
+      }
+    },
+    "places.zoomIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom in"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergrößern"
+          }
+        }
+      }
+    },
+    "places.zoomOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom out"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verkleinern"
+          }
+        }
+      }
+    },
     "posts.a11yActualSize": {
       "extractionState": "manual",
       "localizations": {
@@ -74545,7 +76306,8 @@
             "value": "Gespeichert"
           }
         }
-      }
+      },
+      "comment": "Filter: saved spaces"
     },
     "spaces.filterSpaces": {
       "extractionState": "manual",
@@ -74596,7 +76358,8 @@
             "value": "Route"
           }
         }
-      }
+      },
+      "comment": "Round action button: scroll to the map/location (shown lowercase in English)"
     },
     "spaces.nearby": {
       "extractionState": "manual",
@@ -74698,7 +76461,8 @@
             "value": "Speichern"
           }
         }
-      }
+      },
+      "comment": "Button: save this space to your list"
     },
     "spaces.saved": {
       "extractionState": "manual",
@@ -74715,7 +76479,8 @@
             "value": "Gespeichert"
           }
         }
-      }
+      },
+      "comment": "State of the save button"
     },
     "spaces.searchSpaces": {
       "extractionState": "manual",
@@ -74912,7 +76677,8 @@
             "value": "%1$@ war hier"
           }
         }
-      }
+      },
+      "comment": "{name} is a first name"
     },
     "spaces.website": {
       "extractionState": "manual",
@@ -74929,7 +76695,8 @@
             "value": "Website"
           }
         }
-      }
+      },
+      "comment": "Round action button (shown lowercase in English)"
     },
     "stickers.a11yBackToPacks": {
       "extractionState": "manual",
