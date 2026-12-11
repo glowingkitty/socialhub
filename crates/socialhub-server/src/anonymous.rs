@@ -103,7 +103,7 @@ async fn registration_challenge(
         .await?;
     let (saved, used): (Value, bool) = sqlx::query_as("SELECT payload,used FROM challenges WHERE id=$1 AND account_id IS NULL AND expires_at > now()")
         .bind(&keys.id)
-        .fetch_optional(&mut *tx)
+    .fetch_optional(&mut *tx)
         .await?
         .ok_or_else(ApiError::unavailable)?;
     if used || saved["identity"] != identity || saved["platform"] != keys.platform {
@@ -259,7 +259,7 @@ async fn upgrade(
     let mut tx = s.pool.begin().await?;
     let actor = sqlx::query_as::<_, Account>(
         "UPDATE accounts SET email=$2,username=$3,bundle=$4,revision=revision+1,
-                pq_identity=coalesce(pq_identity,$5),share_met_history=true,password_verifier=$6
+                pq_identity=coalesce(pq_identity,$5),share_met_history=true,password_verifier=$6,contact_discovery=$7
          WHERE id=$1 AND email IS NULL RETURNING *",
     )
     .bind(&device.id)
@@ -274,6 +274,7 @@ async fn upgrade(
             .map(crate::login::verifier)
             .transpose()?,
     )
+    .bind(d_signup.contact_discovery.unwrap_or(false))
     .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| ApiError::new(409, "already_has_account"))?;

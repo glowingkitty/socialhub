@@ -17,6 +17,7 @@ pub mod chat_backup;
 pub mod chat_clear;
 pub mod chat_history;
 pub mod chat_messages;
+pub mod contact_discovery;
 pub mod contact_form;
 pub mod contact_model;
 pub mod contact_sync;
@@ -632,10 +633,26 @@ impl<T: Transport> Client<T> {
         verification_id: &str,
         code: &str,
     ) -> Result<Value> {
+        self.signup_with_contact_discovery(email, username, password, verification_id, code, false)
+    }
+
+    pub fn signup_with_contact_discovery(
+        &mut self,
+        email: &str,
+        username: &str,
+        password: &str,
+        verification_id: &str,
+        code: &str,
+        contact_discovery: bool,
+    ) -> Result<Value> {
         recovery::check_password(password)?;
         let bundle = self.create_bundle(password, None)?;
         let proof = self.password_proof.take();
-        let result=self.post_json("/auth/signup",json!({"email":email,"username":username,"verification_id":verification_id,"code":code,"bundle":bundle,"password_verifier":proof}))?;
+        let mut body = json!({"email":email,"username":username,"verification_id":verification_id,"code":code,"bundle":bundle,"password_verifier":proof});
+        if contact_discovery {
+            body["contact_discovery"] = json!(true);
+        }
+        let result = self.post_json("/auth/signup", body)?;
         self.accept_login(&result, email)
     }
     /// Send a one-time code to the address (signup, or a new device's key material).

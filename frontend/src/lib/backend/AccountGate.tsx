@@ -13,6 +13,7 @@ import { ContactImportFlow } from "../pages/SignalImportPage";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
 import ProfileBackgroundsEditor from "../components/ProfileBackgroundsEditor";
 import ProfileInterestsStep from "../components/ProfileInterestsStep";
+import ContactDiscoveryConsent from "../components/ContactDiscoveryConsent";
 import { privateNameProblem } from "../components/PrivateNameField";
 import { backend } from ".";
 import { useProfileImagePicker, type ProfileImageKind } from "../profile-images";
@@ -293,6 +294,7 @@ function SignUp() {
   const [code, setCode] = useState("");
   const [username, setUsername] = useState(localProfile.username);
   const [password, setPassword] = useState("");
+  const [contactDiscovery, setContactDiscovery] = useState(false);
   const check = useUsernameCheck(verification ? username : "");
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -323,7 +325,7 @@ function SignUp() {
           return;
         }
       }
-      const status = await core<CoreStatus>("signup", { email: email.trim(), username, password, verification_id: verification, code: code.trim() });
+      const status = await core<CoreStatus>("signup", { email: email.trim(), username, password, verification_id: verification, code: code.trim(), contact_discovery: contactDiscovery });
       if (!status.anonymous) signupPhotos.step = nextSignupStep("account");
       adoptStatus(status);
       setLocalUsername(username);
@@ -339,10 +341,11 @@ function SignUp() {
           <p className="ag-note">{t("onboarding.signupChooseUsername")}</p>
           <UsernameField value={username} onChange={setUsername} check={check} />
           <Field label={t("onboarding.password")} type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <ContactDiscoveryConsent initialEnabled={contactDiscovery} onChange={setContactDiscovery} disabled={busy} />
         </>
       ) : null}
       {verification ? <button type="button" className="button outline" disabled={busy}
-        onClick={() => { setVerification(""); setCode(""); setError(""); }}>{t("onboarding.changeEmail")}</button> : null}
+        onClick={() => { setVerification(""); setCode(""); setContactDiscovery(false); setError(""); }}>{t("onboarding.changeEmail")}</button> : null}
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
       <button className="button primary" disabled={busy}>{verification ? t("onboarding.createAccount") : t("onboarding.sendCode")}</button>
     </form>

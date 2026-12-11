@@ -81,6 +81,12 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "contact-discovery-consent-off", path: "/dev/preview/ContactDiscoveryConsent", query: { chrome: "0" },
+    devices: composerDevices, explicit: true, measure: [".contact-discovery-toggle", ".contact-discovery-note"] },
+  { id: "contact-discovery-consent-on", path: "/dev/preview/ContactDiscoveryConsent", query: { chrome: "0", variant: "enabled" },
+    devices: composerDevices, explicit: true, measure: [".contact-discovery-toggle", ".contact-discovery-note"] },
+  { id: "contact-discovery-match", path: "/dev/preview/ContactDiscoveryMatch", query: { chrome: "0" },
+    devices: composerDevices, explicit: true, measure: [".contact-discovery-match", ".contact-discovery-match .button"] },
   { id: "profile-photo-question", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0" } },
   { id: "profile-photo-owner-not-confirmed", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-not-confirmed" } },
   { id: "profile-photo-owner-attested", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-attested" } },

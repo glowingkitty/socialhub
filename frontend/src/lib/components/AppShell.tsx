@@ -84,6 +84,7 @@ import { ChatPhotoProtectionSetting } from "./ChatPhotoProtection";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
+import ContactDiscoverySettings from "./ContactDiscoverySettings";
 import SecuritySettings from "./SecuritySettings";
 import ProfileLinkSettings from "./ProfileLinkSettings";
 import InviteSheet from "./InviteSheet";
@@ -911,6 +912,7 @@ export default function AppShell({
                     <ProfileLinkSettings />
                     <MessageRequestSettings />
                     <ReadReceiptSettings />
+                    {signedIn ? <ContactDiscoverySettings /> : null}
                   </>,
                 },
                 {
