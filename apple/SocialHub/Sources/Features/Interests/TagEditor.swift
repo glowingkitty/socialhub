@@ -25,6 +25,7 @@ struct TagEditor: View {
                         }
                         .buttonStyle(.pressable)
                         .accessibilityLabel("Remove tag \(Interests.label(key))")
+                        .accessibilityIdentifier("item-tag-\(key)")
                     }
                 }
             }
