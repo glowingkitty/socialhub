@@ -1,6 +1,7 @@
 // Native-only on-device inference using the same pinned Supertonic 3 graphs as OpenMates.
 import Foundation
 import NaturalLanguage
+import SocialHubKit
 @preconcurrency import OnnxRuntimeBindings
 
 actor ReadAloudRuntime {
@@ -12,6 +13,9 @@ actor ReadAloudRuntime {
     func synthesize(_ text: String, from folder: URL) throws -> Data {
         try Task.checkCancellation()
         if directory != folder || engine == nil {
+            let start = Date()
+            let before = Diagnostics.residentBytes()
+            let bytes = Diagnostics.fileTotals(folder).1
             let env = try ORTEnv(loggingLevel: .error)
             let newEngine = try ST3loadTextToSpeech(folder.appendingPathComponent("onnx").path, false, env)
             let newStyle = try ST3loadVoiceStyle([folder.appendingPathComponent("voice_styles/F1.json").path], verbose: false)
@@ -19,6 +23,7 @@ actor ReadAloudRuntime {
             engine = newEngine
             style = newStyle
             directory = folder
+            Diagnostics.modelLoaded(id: 7, version: 3, bytes: bytes, backend: 4, start: start, residentBefore: before)
         }
         guard let engine, let style else { throw ReadAloudModel.ModelError.unavailable }
         let language = NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue ?? "na"

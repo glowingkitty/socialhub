@@ -63,9 +63,7 @@ actor VozEngine {
             let start = Date()
             let before = Diagnostics.residentBytes()
             let model = try Voz(modelDirectory: folder)
-            let after = Diagnostics.residentBytes()
-            Diagnostics.record(.model, [3, 500, UInt64(VozAssets.totalBytes), 3,
-                UInt64(max(0, Date().timeIntervalSince(start) * 1000)), after > before ? after - before : 0, 2])
+            Diagnostics.modelLoaded(id: 3, version: 500, bytes: UInt64(VozAssets.totalBytes), backend: 3, start: start, residentBefore: before)
             return model
         }
         loading = task
@@ -122,9 +120,7 @@ struct WhisperSpeech: SpeechModel {
         let start = Date()
         let before = Diagnostics.residentBytes()
         let pipe = try await WhisperKit(config)
-        let after = Diagnostics.residentBytes()
-        Diagnostics.record(.model, [4, 1, UInt64(TranscriptionLogic.modelBytes), 3,
-            UInt64(max(0, Date().timeIntervalSince(start) * 1000)), after > before ? after - before : 0, 2])
+        Diagnostics.modelLoaded(id: 4, version: 1, bytes: UInt64(TranscriptionLogic.modelBytes), backend: 3, start: start, residentBefore: before)
         let results = try await pipe.transcribe(audioPath: audio.path,
                                                 decodeOptions: DecodingOptions(task: .transcribe, language: nil, detectLanguage: true, wordTimestamps: true))
         let text = results.map(\.text).joined(separator: " ")

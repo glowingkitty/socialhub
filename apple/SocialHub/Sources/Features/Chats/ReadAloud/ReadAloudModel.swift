@@ -1,6 +1,7 @@
 // Native-only speech model download. Inference has no access to this HTTP session.
 import CryptoKit
 import Foundation
+import SocialHubKit
 
 private final class SpeechAssetTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let report: @Sendable (Int64) -> Void
@@ -110,6 +111,7 @@ struct ReadAloudModel: Sendable {
         try Task.checkCancellation()
         if manager.fileExists(atPath: directory.path) { try manager.removeItem(at: directory) }
         try manager.moveItem(at: staging, to: directory)
+        Diagnostics.record(.model, [7, 3, UInt64(catalog.estimatedSizeBytes), 4, 0, 0, 1])
         return directory
     }
 

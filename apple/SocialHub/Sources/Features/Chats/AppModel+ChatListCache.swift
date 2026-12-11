@@ -60,6 +60,7 @@ extension AppModel {
                 self.chatListSaved = snapshot
                 self.cachedChatAccount = snapshot.account
             } catch {
+                Diagnostics.record(.console, [2])
                 Self.chatListLog.error("chat list cache not saved: \(String(describing: error), privacy: .public)") // i18n-ignore: OSLog diagnostic
             }
         }

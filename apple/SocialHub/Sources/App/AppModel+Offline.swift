@@ -148,6 +148,7 @@ extension AppModel {
                 try Self.feedVault.save(snapshot.encoded())
                 self.feedCacheSaved = snapshot
             } catch {
+                Diagnostics.record(.console, [2])
                 Self.offlineLog.error("feed cache not saved: \(String(describing: error), privacy: .public)") // i18n-ignore: log
             }
         }

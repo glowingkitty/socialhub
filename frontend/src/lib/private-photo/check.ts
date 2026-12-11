@@ -1,3 +1,4 @@
+import { events, record } from "#lib/diagnostics/log";
 export type FaceBox = { x0: number; y0: number; x1: number; y1: number };
 export type PhotoAction = "profile" | "face" | "moderate";
 type PhotoReply = { id: number; result: "passed" | "image_no_face" | "image_explicit" | "image_check_unavailable"; box?: FaceBox };
@@ -18,7 +19,8 @@ function analyze(photo: Blob, action: PhotoAction, timeout = 60_000): Promise<Ph
   return new Promise((resolve) => {
     if (!worker) {
       worker = new Worker(new URL("./check.worker.ts", import.meta.url), { type: "module" });
-      worker.onmessage = ({ data }: MessageEvent<PhotoReply>) => {
+      worker.onmessage = ({ data }: MessageEvent<PhotoReply | { type: "diagnostics"; metrics: number[] }>) => {
+        if ("metrics" in data) { record(events.model, ...data.metrics); return; }
         pending.get(data.id)?.(data);
       };
       worker.onerror = resetWorker;

@@ -125,9 +125,14 @@ actor PrivatePhotoChecks {
         let work = moderatorLoading ?? Task {
             _ = DesertAntSetup.configured
             let folder = try await files(model: "moderator", revision: "v1.1.0", entries: Self.moderation)
+            let bytes = Diagnostics.fileTotals(folder).1
+            Diagnostics.record(.model, [6, 1100, bytes, 3, 0, 0, 1])
+            let start = Date()
+            let before = Diagnostics.residentBytes()
             let moderator = Moderator(directory: folder.path)
             guard moderator.isDownloaded() else { throw URLError(.cannotDecodeContentData) }
             try await moderator.download()
+            Diagnostics.modelLoaded(id: 6, version: 1100, bytes: bytes, backend: 3, start: start, residentBefore: before)
             return moderator
         }
         moderatorLoading = work
@@ -146,9 +151,14 @@ actor PrivatePhotoChecks {
         let work = faceLoading ?? Task {
             _ = DesertAntSetup.configured
             let folder = try await files(model: "face", revision: "v1.0.0", entries: Self.faceFiles)
+            let bytes = Diagnostics.fileTotals(folder).1
+            Diagnostics.record(.model, [5, 1000, bytes, 3, 0, 0, 1])
+            let start = Date()
+            let before = Diagnostics.residentBytes()
             let detector = FaceDetector(directory: folder.path)
             guard detector.isDownloaded() else { throw URLError(.cannotDecodeContentData) }
             try await detector.download()
+            Diagnostics.modelLoaded(id: 5, version: 1000, bytes: bytes, backend: 3, start: start, residentBefore: before)
             return detector
         }
         faceLoading = work

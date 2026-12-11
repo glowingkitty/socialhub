@@ -107,7 +107,14 @@ export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBu
       if (NEW_DEVICE_OPS.has(op) && (value as { signed_in?: boolean } | null)?.signed_in) historySetupDue();
       resolve(value as T);
     };
-    waiting.set(id, { resolve: done, reject, dispatch });
+    const failed = (error: Error) => {
+      const stage = op === "contacts_sync" || op === "contact_invites_sync" ? 1 :
+        op === "chat_sync" || op === "chat_history" || op === "relay_pull" ? 2 :
+        op === "peer_cards_sync" || op === "profile_shared_sync" ? 3 : 0;
+      if (stage !== 0 && !dispatch?.signal?.aborted) record(events.sync, stage);
+      reject(error);
+    };
+    waiting.set(id, { resolve: done, reject: failed, dispatch });
     worker!.postMessage({ id, op, args, bytes, cancellable: !!(dispatch?.signal || dispatch?.onStart), apiUrl: API_URL, testAccount: TEST_ACCOUNT }, bytes ? [bytes] : []);
   });
 }
@@ -1849,7 +1856,6 @@ export async function syncNow() {
     session.lastSync = new Date().toISOString();
     if (r.pulled || r.pushed || r.pending !== session.pending) await refreshContacts();
   } catch (error) {
-    record(events.sync, 1);
     session.error = String((error as Error).message ?? error);
   } finally {
     syncing = false;

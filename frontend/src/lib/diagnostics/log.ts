@@ -4,6 +4,7 @@ export type Retention = typeof retentionOptions[number];
 export type LogEntry = readonly [number, number, ...number[]];
 
 const preference = "socialhub-diagnostics-retention";
+const clearedAt = "socialhub-diagnostics-cleared";
 const database = "socialhub-diagnostics";
 const maxEntries = 16_000; // Even at maximum field widths, the wire representation stays below 2 MiB.
 const fieldCounts = [0, 4, 2, 1, 3, 1, 2, 4, 4, 3, 3, 2, 7, 3, 6, 3, 3, 4];
@@ -50,9 +51,25 @@ function open() {
   });
 }
 
-function cutoff() { return Date.now() - retention() * 60_000; }
+function cutoff() {
+  const age = Date.now() - retention() * 60_000;
+  try {
+    const deleted = Number(localStorage.getItem(clearedAt) ?? 0);
+    return Number.isSafeInteger(deleted) ? Math.max(age, deleted + 1) : age;
+  }
+  catch { return age; }
+}
+
+let environment: number[] = [];
+let applicationBuild: number[] = [];
+function recordEnvironment() {
+  if (environment.length) record(events.environment, ...environment);
+  if (applicationBuild.length) record(events.build, ...applicationBuild);
+}
 
 function persist(clear = false) {
+  const keepAfter = cutoff();
+  entries = entries.filter((entry) => entry[0] >= keepAfter);
   const batch = pending;
   pending = [];
   const operation = writes.then(async () => {
@@ -62,10 +79,11 @@ function persist(clear = false) {
       const store = tx.objectStore("events");
       if (clear || retention() === 0) store.clear();
       else {
-        const expired = store.index("time").getAllKeys(IDBKeyRange.upperBound(cutoff(), true));
+        const keepAfter = cutoff();
+        const expired = store.index("time").getAllKeys(IDBKeyRange.upperBound(keepAfter, true));
         expired.onsuccess = () => {
           for (const key of expired.result) store.delete(key);
-          for (const entry of batch) if (entry[0] >= cutoff()) store.add({ time: entry[0], entry });
+          for (const entry of batch) if (entry[0] >= keepAfter) store.add({ time: entry[0], entry });
           const count = store.count();
           count.onsuccess = () => {
             let excess = count.result - maxEntries;
@@ -92,7 +110,7 @@ export function record(kind: number, ...values: number[]) {
   if (!entry) return;
   entries.push(entry);
   pending.push(entry);
-  if (entries.length > maxEntries) entries.splice(0, entries.length - maxEntries);
+  if (entries.length > maxEntries) entries.splice(0, 128);
   if (pending.length > maxEntries) pending.splice(0, pending.length - maxEntries);
   if (timer === undefined) timer = setTimeout(() => { timer = undefined; void persist().catch(() => {}); }, 500);
 }
@@ -100,13 +118,14 @@ export function record(kind: number, ...values: number[]) {
 export async function deleteLogs() {
   entries = [];
   pending = [];
+  try { localStorage.setItem(clearedAt, String(Date.now())); } catch { /* IndexedDB can still be cleared. */ }
   await persist(true);
 }
 
 export async function setRetention(value: Retention) {
   localStorage.setItem(preference, String(value));
-  entries = value ? entries.filter((entry) => entry[0] >= cutoff()) : [];
-  await persist(value === 0);
+  if (value === 0) await deleteLogs();
+  else await persist();
 }
 
 export async function logs(): Promise<LogEntry[]> {
@@ -120,8 +139,12 @@ export async function logs(): Promise<LogEntry[]> {
       request.onerror = () => reject(request.error);
     });
     if (!retention()) return [];
-    return saved.map((row) => redact((row as { entry?: unknown } | null)?.entry)).filter((entry): entry is LogEntry => !!entry && entry[0] >= cutoff());
-  } catch { return entries.filter((entry) => entry[0] >= cutoff()); }
+    const keepAfter = cutoff();
+    return saved.map((row) => redact((row as { entry?: unknown } | null)?.entry)).filter((entry): entry is LogEntry => !!entry && entry[0] >= keepAfter);
+  } catch {
+    const keepAfter = cutoff();
+    return entries.filter((entry) => entry[0] >= keepAfter);
+  }
 }
 
 const routes = ["account", "auth", "calls", "chat", "contacts", "devices", "diagnostic-reports",
@@ -135,6 +158,11 @@ export function requestFields(url: string, origin: string, status: number, milli
     endpoint = routes.indexOf(parsed.pathname.replace(/^\/api(?=\/)/, "").split("/")[1]) + 1;
   } catch { return; }
   return [endpoint, status, Math.round(milliseconds)];
+}
+
+export function recordRTC(pair: RTCIceCandidatePairStats, candidate?: string) {
+  record(events.rtc, Math.round((pair.currentRoundTripTime ?? 0) * 1000),
+    pair.bytesSent ?? 0, pair.bytesReceived ?? 0, ["host", "srflx", "prflx", "relay"].indexOf(candidate ?? "") + 1);
 }
 
 export function valueBytes(value: unknown, seen = new WeakSet<object>()): number {
@@ -161,6 +189,7 @@ function storageTotals(storage: Storage): [number, number] {
 
 export async function collectStorage() {
   if (!retention()) return;
+  recordEnvironment();
   await Promise.allSettled([
     (async () => {
       const estimate = await navigator.storage?.estimate();
@@ -232,6 +261,11 @@ export function startDiagnostics(apiOrigin: string, version: string, build: stri
   }
   window.addEventListener("storage", (event) => {
     if (event.key === preference && !retention()) { entries = []; pending = []; }
+    if (event.key === clearedAt) {
+      const keepAfter = cutoff();
+      entries = entries.filter((entry) => entry[0] >= keepAfter);
+      pending = pending.filter((entry) => entry[0] >= keepAfter);
+    }
   });
   addEventListener("pagehide", () => { void persist().catch(() => {}); });
   setInterval(() => { if (retention()) void persist().catch(() => {}); }, 30_000);
@@ -243,9 +277,10 @@ export function startDiagnostics(apiOrigin: string, version: string, build: stri
     /(?:Firefox|FxiOS)\//.test(agent) ? 3 : browser ? 4 : 0;
   const os = /Android/.test(agent) ? 1 : /iPhone|iPad/.test(agent) ? 2 : /Macintosh/.test(agent) ? 3 :
     /Windows/.test(agent) ? 4 : /Linux/.test(agent) ? 5 : 0;
-  record(events.environment, family, Number(browser?.[1] ?? 0), os, Number(system?.[1] ?? 0));
+  environment = [family, Number(browser?.[1] ?? 0), os, Number(system?.[1] ?? 0)];
   const [major, minor, patch] = version.split(".").map(Number);
-  record(events.build, major, minor, patch, /^[0-9a-f]{12,}$/i.test(build) ? parseInt(build.slice(0, 12), 16) : 0);
+  applicationBuild = [major, minor, patch, /^[0-9a-f]{12,}$/i.test(build) ? parseInt(build.slice(0, 12), 16) : 0];
+  recordEnvironment();
   online();
   const fetchRequest = window.fetch.bind(window);
   window.fetch = async (input, init) => {

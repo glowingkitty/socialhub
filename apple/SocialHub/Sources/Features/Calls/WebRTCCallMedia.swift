@@ -353,9 +353,7 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         let rtt = (pair.values["currentRoundTripTime"] as? NSNumber)?.doubleValue ?? 0
         let sent = (pair.values["bytesSent"] as? NSNumber)?.uint64Value ?? 0
         let received = (pair.values["bytesReceived"] as? NSNumber)?.uint64Value ?? 0
-        let transport = ["host", "srflx", "prflx", "relay"].firstIndex(of: type ?? "").map { UInt64($0 + 1) } ?? 0
-        let milliseconds = rtt.isFinite && rtt >= 0 && rtt < 300 ? UInt64((rtt * 1000).rounded()) : 0
-        Diagnostics.record(.rtc, [milliseconds, sent, received, transport])
+        Diagnostics.recordRTC(rtt: rtt, sent: sent, received: received, candidate: type)
         return (pair.values["availableOutgoingBitrate"] as? NSNumber)?.doubleValue
     }
     var localDescription: String? { pc?.localDescription?.sdp }
