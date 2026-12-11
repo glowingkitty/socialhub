@@ -6,26 +6,34 @@ use voprf::{BlindedElement, EvaluationElement, Proof, Ristretto255, VoprfClient,
 
 pub type Digest32 = [u8; 32];
 
-pub struct BlindedHandle(VoprfClient<Ristretto255>);
+pub struct BlindedHandle {
+    state: VoprfClient<Ristretto255>,
+    input: zeroize::Zeroizing<Vec<u8>>,
+}
 pub struct DiscoveryKey(VoprfServer<Ristretto255>);
 
 impl BlindedHandle {
     pub fn new(input: &[u8]) -> Result<(Self, [u8; 32])> {
         let blind = VoprfClient::<Ristretto255>::blind(input, &mut OsRng)?;
-        Ok((Self(blind.state), blind.message.serialize().into()))
+        Ok((
+            Self {
+                state: blind.state,
+                input: zeroize::Zeroizing::new(input.to_vec()),
+            },
+            blind.message.serialize().into(),
+        ))
     }
 
-    pub fn finish(
-        self,
-        input: &[u8],
-        evaluation: &[u8],
-        proof: &[u8],
-        public_key: &[u8],
-    ) -> Result<Digest32> {
+    pub fn finish(self, evaluation: &[u8], proof: &[u8], public_key: &[u8]) -> Result<Digest32> {
         let point = EvaluationElement::deserialize(evaluation)?;
         let proof = Proof::deserialize(proof)?;
         let key = <Ristretto255 as voprf::Group>::deserialize_elem(public_key)?;
-        Ok(digest(&self.0.finalize(input, &point, &proof, key)?))
+        Ok(digest(&self.state.finalize(
+            &self.input,
+            &point,
+            &proof,
+            key,
+        )?))
     }
 }
 
@@ -80,14 +88,14 @@ mod tests {
         assert_ne!(blinded, expected);
         assert_eq!(
             client
-                .finish(input, &evaluated, &proof, &server.public_key())
+                .finish(&evaluated, &proof, &server.public_key())
                 .unwrap(),
             expected
         );
         let (client, blinded) = BlindedHandle::new(input).unwrap();
         let (evaluated, proof) = server.evaluate_blind(&blinded).unwrap();
         assert!(client
-            .finish(input, &evaluated, &proof, &other.public_key())
+            .finish(&evaluated, &proof, &other.public_key())
             .is_err());
     }
 }

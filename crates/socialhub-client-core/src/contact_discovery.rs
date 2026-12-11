@@ -1,11 +1,111 @@
 //! Device-only matching against a pluggable bucket retrieval protocol.
-use crate::{Client, Transport};
-use anyhow::{ensure, Result};
+use crate::{decoded, encoded, Client, Transport};
+use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
-use socialhub_crypto::contact_discovery::Digest32;
+use socialhub_crypto::contact_discovery::{BlindedHandle, Digest32};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl<T: Transport> Client<T> {
+    /// Compute keyed digests locally after sending randomized VOPRF points. The pinned key
+    /// belongs to the active registry epoch and must come from trusted client configuration.
+    pub fn evaluate_discovery_handles(
+        &mut self,
+        inputs: &[&str],
+        pinned_key: &[u8; 32],
+    ) -> Result<Vec<Digest32>> {
+        ensure!((1..=64).contains(&inputs.len()), "invalid_discovery_batch");
+        let blinds = inputs
+            .iter()
+            .map(|input| BlindedHandle::new(input.as_bytes()))
+            .collect::<Result<Vec<_>>>()?;
+        let blinded: Vec<_> = blinds.iter().map(|(_, point)| encoded(point)).collect();
+        let reply = self.post_json("/contact-discovery/evaluate", json!({ "blinded": blinded }))?;
+        let reply = reply.as_array().context("invalid_discovery_evaluation")?;
+        ensure!(reply.len() == inputs.len(), "invalid_discovery_evaluation");
+        blinds
+            .into_iter()
+            .zip(reply)
+            .map(|((blind, _), evaluation)| {
+                blind.finish(
+                    &decoded(&evaluation["point"])?,
+                    &decoded(&evaluation["proof"])?,
+                    pinned_key,
+                )
+            })
+            .collect()
+    }
+
+    /// Scan canonical handles without forwarding local IDs or complete digests to the transport.
+    /// Use the same trusted key and bucket geometry for the full check.
+    pub fn discover_contacts<L: BucketLookup>(
+        &mut self,
+        contacts: impl IntoIterator<Item = (String, String)>,
+        pinned_key: &[u8; 32],
+        prefix_bits: u8,
+        lookup: &mut L,
+    ) -> Result<Vec<ContactMatch<L::Connect>>> {
+        ensure!((1..=16).contains(&prefix_bits), "invalid_discovery_prefix");
+        let mut handles = BTreeMap::<_, BTreeSet<_>>::new();
+        for (id, canonical) in contacts {
+            handles.entry(canonical).or_default().insert(id);
+        }
+        let handles: Vec<_> = handles.into_iter().collect();
+        let mut digests = Vec::new();
+        for batch in handles.chunks(64) {
+            let inputs: Vec<_> = batch.iter().map(|(input, _)| input.as_str()).collect();
+            for ((_, ids), digest) in batch
+                .iter()
+                .zip(self.evaluate_discovery_handles(&inputs, pinned_key)?)
+            {
+                digests.extend(ids.iter().map(|id| (id.clone(), digest)));
+            }
+        }
+        match_contacts(lookup, prefix_bits, digests)
+    }
+
+    /// Initial and weekly checks use the device's encrypted journal. Import can mark a check
+    /// due while offline. A successful scan is recorded only after the caller handles the result.
+    pub fn contact_discovery_due(&self) -> bool {
+        const WEEK_MS: u64 = 7 * 24 * 60 * 60 * 1000;
+        let now = (self.wall_clock)();
+        let state = &self.state["contact_discovery"];
+        state["import_pending"] == true
+            || state["last_checked_ms"]
+                .as_u64()
+                .is_none_or(|last| now < last || now - last >= WEEK_MS)
+    }
+
+    pub fn complete_contact_discovery_check(&mut self) -> Result<()> {
+        self.state["contact_discovery"] = json!({ "last_checked_ms": (self.wall_clock)() });
+        self.persist()
+    }
+
+    /// The API contact projection is produced by the local journal. Discard its names, notes,
+    /// links and other fields before computing any lookup request.
+    pub fn saved_discovery_handles(&mut self) -> Result<Vec<(String, String)>> {
+        let local = self.contacts_list()?;
+        let mut handles = Vec::new();
+        for row in local.as_array().context("invalid_contacts")? {
+            let id = crate::text(&row["id"])?;
+            if let Some(phone) = row["phone"].as_str().and_then(phone_input) {
+                handles.push((id.to_owned(), phone));
+            }
+            for account in row["accounts"].as_array().into_iter().flatten() {
+                if let Some(phone) = account["phone"].as_str().and_then(phone_input) {
+                    handles.push((id.to_owned(), phone));
+                }
+                if let (Some(platform), Some(handle)) =
+                    (account["platform"].as_str(), account["handle"].as_str())
+                {
+                    if let Some(username) = username_input(platform, handle) {
+                        handles.push((id.to_owned(), username));
+                    }
+                }
+            }
+        }
+        Ok(handles)
+    }
+
     pub fn contact_discovery_settings(&mut self) -> Result<Value> {
         self.get("/settings/contact-discovery")
     }
@@ -32,31 +132,19 @@ pub fn phone_input(raw: &str) -> Option<String> {
             _ => return None,
         }
     }
-    ((2..=15).contains(&digits.len()) && !digits.starts_with('0'))
-        .then(|| format!("socialhub/contact-handle/v1\0phone\0+{digits}"))
+    if digits.starts_with('0') {
+        return None;
+    }
+    crate::links::digits_to_phone(&digits)
+        .map(|phone| format!("socialhub/contact-handle/v1\0phone\0{phone}"))
 }
 
 pub fn username_input(platform: &str, raw: &str) -> Option<String> {
     let value = raw.trim().strip_prefix('@').unwrap_or(raw.trim());
     let valid = match platform {
-        "instagram" => {
-            (1..=30).contains(&value.len())
-                && value
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.'))
-        }
-        "telegram" => {
-            (1..=32).contains(&value.len())
-                && value
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'_')
-        }
-        "signal" => value.split_once('.').is_some_and(|(name, suffix)| {
-            (3..=32).contains(&name.len())
-                && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-                && (2..=9).contains(&suffix.len())
-                && suffix.bytes().all(|b| b.is_ascii_digit())
-        }),
+        "instagram" => crate::links::instagram_username(value),
+        "telegram" => crate::links::telegram_username(value),
+        "signal" => crate::links::signal_username(value),
         _ => false,
     };
     valid.then(|| {

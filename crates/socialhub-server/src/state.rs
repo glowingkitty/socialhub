@@ -38,6 +38,8 @@ pub struct Settings {
     /// followers (`SOCIALHUB_IDENTIFIER_KEY`, from Vault; at least 32 characters). Without it a
     /// database copy could be matched against known emails or ids by hashing them.
     pub identifier_key: Option<String>,
+    /// Hex-encoded 32-byte VOPRF seed. The evaluator is unavailable when unset.
+    pub contact_discovery_seed: Option<String>,
     /// Product name used in emails; the final name is not chosen yet.
     pub product_name: String,
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
@@ -111,6 +113,7 @@ impl Default for Settings {
             signup_cap: None,
             authenticator_key: None,
             identifier_key: None,
+            contact_discovery_seed: None,
             product_name: "SocialHub".into(),
             web_url: None,
             anonymous_pow_bits: 18,
@@ -151,7 +154,11 @@ impl Settings {
                     )),
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
                     // Empty means unset (the staging compose file passes them through).
-                    "signup_cap" | "signup_email_domain" if v.trim().is_empty() => continue,
+                    "signup_cap" | "signup_email_domain" | "contact_discovery_seed"
+                        if v.trim().is_empty() =>
+                    {
+                        continue
+                    }
                     "signup_cap" => serde_json::from_str(&v)?,
                     "limits" | "moderation" | "ai_detection" | "csam" | "calls"
                         if v.trim().is_empty() =>
@@ -301,12 +308,14 @@ pub struct AppState {
     pub settings: Settings,
     pub objects: ObjectStore,
     pub cache: redis::Client,
+    pub(crate) discovery_key:
+        Option<std::sync::Arc<socialhub_crypto::contact_discovery::DiscoveryKey>>,
     /// In-process counters: the fallback rate limiter used while Dragonfly fails, and the guest
     /// proof-of-work spike level (limits.rs).
     pub local: std::sync::Arc<crate::limits::Local>,
 }
 impl AppState {
-    pub async fn connect(settings: Settings) -> anyhow::Result<Self> {
+    pub async fn connect(mut settings: Settings) -> anyhow::Result<Self> {
         settings.validate()?;
         crate::security::set_identifier_key(settings.identifier_key.as_deref());
         let pool = PgPoolOptions::new()
@@ -315,12 +324,24 @@ impl AppState {
             .await?;
         let objects = ObjectStore::new(&settings)?;
         let cache = redis::Client::open(settings.redis_url.as_str())?;
+        let discovery_key = settings
+            .contact_discovery_seed
+            .take()
+            .map(|seed| {
+                let mut bytes = [0; 32];
+                hex::decode_to_slice(seed, &mut bytes)
+                    .map_err(|_| anyhow::anyhow!("invalid contact discovery seed"))?;
+                socialhub_crypto::contact_discovery::DiscoveryKey::from_seed(&bytes)
+                    .map(std::sync::Arc::new)
+            })
+            .transpose()?;
         Ok(Self {
             clock_offset: Default::default(),
             pool,
             settings,
             objects,
             cache,
+            discovery_key,
             local: Default::default(),
         })
     }
@@ -402,6 +423,9 @@ pub struct Account {
     pub discovery_listed: bool,
     /// Accepts message requests from people they haven't met.
     pub message_requests_open: bool,
+    #[sqlx(default)]
+    #[serde(skip_serializing)]
+    pub contact_discovery: bool,
     /// Made by this project's own test/check automation (migration 0039): never shown to real
     /// people in public discovery.
     pub synthetic: bool,
