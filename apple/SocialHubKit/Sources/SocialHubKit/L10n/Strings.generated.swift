@@ -7727,6 +7727,16 @@ extension L10n {
         public static var consequenceMessages: String { L10n.string("privacy.consequenceMessages", "<b>Messages you already sent stay on the devices of the people who received them.</b> Connected people see “deleted account”.") }
         /// We keep only what the law or abuse prevention requires (see the Privacy Policy). This cannot be undone.
         public static var consequenceRetention: String { L10n.string("privacy.consequenceRetention", "We keep only what the law or abuse prevention requires (see the Privacy Policy). This cannot be undone.") }
+        /// Connect
+        public static var contactDiscoveryConnect: String { L10n.string("privacy.contactDiscoveryConnect", "Connect") }
+        /// Couldn’t open the connection. Try again.
+        public static var contactDiscoveryConnectFailed: String { L10n.string("privacy.contactDiscoveryConnectFailed", "Couldn’t open the connection. Try again.") }
+        /// {name} is now on SocialHub
+        public static func contactDiscoveryJoined(name: String) -> String { L10n.format("privacy.contactDiscoveryJoined", "%1$@ is now on SocialHub", [L10n.Arg.string(name)]) }
+        /// People who already saved your handle or number can find you once you verify it. This is off by default.
+        public static var contactDiscoveryNote: String { L10n.string("privacy.contactDiscoveryNote", "People who already saved your handle or number can find you once you verify it. This is off by default.") }
+        /// Let people who have my handle/number find me
+        public static var contactDiscoveryToggle: String { L10n.string("privacy.contactDiscoveryToggle", "Let people who have my handle/number find me") }
         /// Delete account
         public static var deleteAccount: String { L10n.string("privacy.deleteAccount", "Delete account") }
         /// Delete your account

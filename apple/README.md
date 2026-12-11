@@ -216,6 +216,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   cover the repeated shape snap, compact toolbar, People menu, feed continuation,
   and fullscreen QR. The Foundation-only kit builds on Linux. Simulator and
   TestFlight verification are pending.
+- Saved-contact discovery. The kit tests account consent on signup and the settings call.
+  `ContactDiscoveryUITests` covers the default-off toggle and a synthetic match with a retriable
+  Connect error. Screenshot states match `contact-discovery-consent-off`,
+  `contact-discovery-consent-on`, and `contact-discovery-match` in the web reference script.
 
 - Community chat navigation uses the same community ID, grouped channel order, unread total, and
   search on web and Apple. `ChatsTests.testCommunityRowsKeepChannelsTogetherInListOrder` and
@@ -3653,6 +3657,11 @@ display available transcripts and currently have no voice transcription engine.
   platform differences. The People and composer menus use the button position to
   place their options. Confirming iPhone, iPad and Mac runtime parity and measuring
   Watch launch on the simulator are pending. Composer audio clips remain with the post-audio follow-up.
+- Saved-contact discovery has matching signup and Privacy controls on web and Apple. Both use the
+  shared Rust preference API and match a synthetic result in the component preview. The simulator
+  comparison and TestFlight build are pending. The live match notice, background schedule and
+  Connect action on both apps need verified enrollment and live registry and app integration.
+  No platform-specific behavior is expected for the current consent or match controls.
 
 - Localization. The `settings-language-german` web references and SwiftUI Appearance source use
   wrap-capable choice buttons. Confirm the named German state in the iPhone and iPad simulators

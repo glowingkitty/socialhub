@@ -275,6 +275,7 @@ struct DemoMenu: View {
                 MessageRequestSettingsView()
                 // Read receipts default (docs/specs/chat-receipts.md).
                 ReadReceiptSettingsView()
+                if signedIn { ContactDiscoverySettingsView() }
             }
         case .security:
             // Devices, password and passkeys, recovery key, alerts, app lock

@@ -3,7 +3,8 @@
 //
 //   node frontend/scripts/proof-capture.mjs --name chat-swipe --hash chats \
 //        [--steps frontend/scripts/proof-steps/chat-swipe.mjs] [--base http://127.0.0.1:5187/] \
-//        [--devices phone,laptop] [--theme light|dark] [--browser chromium|webkit] [--fake-camera]
+//        [--path /dev/preview/Component?chrome=0] [--devices phone,laptop] [--theme light|dark]
+//        [--browser chromium|webkit] [--fake-camera]
 //
 // Writes test-results/discord-proof/<name>/<name>-<device>.png (final state) and
 // <name>-<device>.mp4 (the whole interaction, H.264), and prints them as --attach arguments for
@@ -25,6 +26,7 @@ const option = (name, fallback) => {
 const name = option("name");
 if (!name || !/^[a-z0-9-]+$/.test(name)) throw new Error("--name <kebab-case> is required");
 const base = option("base", "http://127.0.0.1:5187/");
+const pagePath = option("path");
 const hash = option("hash", "people");
 const theme = option("theme", "light");
 const stepsPath = option("steps");
@@ -72,7 +74,7 @@ try {
     const started = performance.now();
     const captions = [];
     const caption = (text) => captions.push({ text, ms: performance.now() - started });
-    const url = new URL(base);
+    const url = pagePath ? new URL(pagePath, base) : new URL(base);
     url.searchParams.set("theme", theme);
     url.hash = hash;
     await page.goto(url.href);

@@ -472,11 +472,12 @@ impl<T: Transport + Clone> Session<T> {
                 let password = arg(args, "password")?;
                 let verification_id = arg(args, "verification_id")?;
                 let code = arg(args, "code")?;
+                let contact_discovery = args["contact_discovery"].as_bool().unwrap_or(false);
                 if self.client.is_anonymous() {
                     ensure!(!self.client.token.is_null(), "guest_signup_not_prepared");
                     if let Err(error) =
                         self.client
-                            .upgrade_anonymous(email, username, verification_id, code)
+                            .upgrade_with_contact_discovery(email, username, verification_id, code, contact_discovery)
                     {
                         // If the request committed but the response was lost, the already
                         // persisted password wrapper lets this device recover the same master.
@@ -487,18 +488,19 @@ impl<T: Transport + Clone> Session<T> {
                             if !error.to_string().starts_with("401:") {
                                 return Err(error);
                             }
-                            self.client.upgrade_anonymous(
+                            self.client.upgrade_with_contact_discovery(
                                 email,
                                 username,
                                 verification_id,
                                 code,
+                                contact_discovery,
                             )?;
                         }
                     }
                 } else {
                     self.fresh()?;
                     self.client
-                        .signup(email, username, password, verification_id, code)?;
+                        .signup_with_contact_discovery(email, username, password, verification_id, code, contact_discovery)?;
                 }
                 self.finish_device()?
             }
@@ -942,6 +944,11 @@ impl<T: Transport + Clone> Session<T> {
                     }
                 }
                 self.authed(|c| c.set_public_profile(body.clone()))?
+            }
+            "contact_discovery_settings" => self.authed(|c| c.contact_discovery_settings())?,
+            "contact_discovery_set" => {
+                let enabled = args["enabled"].as_bool().context("invalid_setting")?;
+                self.authed(|c| c.set_contact_discovery(enabled))?
             }
             "discovery_settings" => self.authed(|c| c.discovery_settings())?,
             "discovery_settings_set" => {

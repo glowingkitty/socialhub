@@ -248,7 +248,7 @@ fn bearer(h: &HeaderMap) -> Option<String> {
 }
 
 /// The device of the request's session, if it has one.
-async fn session_device(s: &AppState, h: &HeaderMap) -> Result<Option<String>> {
+pub(crate) async fn session_device(s: &AppState, h: &HeaderMap) -> Result<Option<String>> {
     let Some(token) = bearer(h) else {
         return Ok(None);
     };

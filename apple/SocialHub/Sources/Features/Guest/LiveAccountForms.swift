@@ -99,6 +99,7 @@ struct LiveSignupForm: View {
     @State private var username = ""
     @State private var password = ""
     @State private var check: UsernameCheck?
+    @State private var contactDiscovery = false
     @State private var busy = false
     @State private var error = ""
 
@@ -114,12 +115,14 @@ struct LiveSignupForm: View {
                     TextLink(title: L10n.Onboarding.changeEmailShort) {
                         verification = ""
                         code = ""
+                        contactDiscovery = false
                         error = ""
                     }
                 }
                 .disabled(busy)
                 SignupUsernameField(name: $username, check: $check)
                 AccountField(label: L10n.Onboarding.password, text: $password, secure: true, identifier: "signup-password", kind: .newPassword)
+                ContactDiscoveryConsent(enabled: contactDiscovery, disabled: busy) { contactDiscovery = $0 }
             }
             AccountError(text: error)
             ProfileButton(title: verification.isEmpty ? L10n.Onboarding.sendCode : L10n.Onboarding.createAccount, kind: .primary,
@@ -164,7 +167,7 @@ struct LiveSignupForm: View {
                     code = ""
                 } else {
                     try await live.signUp(email: address, username: username,
-                                          password: password, verificationId: verification, code: code)
+                                          password: password, verificationId: verification, code: code, contactDiscovery: contactDiscovery)
                     model.notify(L10n.Onboarding.accountReady)
                     done()
                 }

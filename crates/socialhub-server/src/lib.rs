@@ -15,6 +15,8 @@ mod chat_media_retirement;
 pub mod community_catalog;
 pub mod community_quorum;
 mod connection_codes;
+mod contact_buckets;
+mod contact_discovery;
 pub mod crosspost;
 pub mod csam;
 mod csam_video;
@@ -90,6 +92,8 @@ pub fn app(state: AppState) -> Router {
         .merge(connection_codes::router())
         .merge(invite_links::router())
         .merge(directory::router())
+        .merge(contact_discovery::router())
+        .merge(contact_buckets::router())
         .merge(profile_links::router())
         .merge(message_requests::router())
         .merge(private_profile::router())
