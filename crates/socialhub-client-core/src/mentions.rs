@@ -20,6 +20,7 @@ pub const MAX_DETAIL: usize = 80;
 pub enum MentionKind {
     Space,
     Event,
+    Project,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,6 +74,7 @@ pub fn attached_to(text: &str, value: &Value) -> Vec<Mention> {
         let kind = match item["kind"].as_str() {
             Some("space") => MentionKind::Space,
             Some("event") => MentionKind::Event,
+            Some("project") => MentionKind::Project,
             _ => continue,
         };
         let Some(id) = item["id"].as_str().filter(|id| valid_id(id)) else {

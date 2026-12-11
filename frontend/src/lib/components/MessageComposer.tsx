@@ -21,6 +21,8 @@ import { demo, notify } from "#lib/demo";
 import ChatMediaComposer from "./ChatMediaComposer";
 import ChatCamera, { cameraAvailability, type CameraAvailability } from "./ChatCamera";
 import ChatLinkCard from "./ChatLinkCard";
+import { congressEvents } from "#lib/conference-schedule";
+import { itemProjects } from "#lib/gatherings";
 import MentionPicker from "./MentionPicker";
 import MentionCard from "./MentionCard";
 import { backend } from "#lib/backend";
@@ -138,9 +140,9 @@ export default function MessageComposer(props: Props) {
   const chosenMentions = useRef<MessageMention[]>([]);
   const mentionListId = useId();
   const mentionResults = mention && props.mentions ? mentionCandidates(mention.query, {
-    spaces: demo.spaces, events: demo.events, meId: demo.me.id, here: knownCity(circleContext(demo.me).city),
+    spaces: demo.spaces, events: [...demo.events, ...congressEvents], projects: [...demo.projects, ...itemProjects.values()], meId: demo.me.id, here: knownCity(circleContext(demo.me).city),
   }) : null;
-  const mentionRows: MentionCandidate[] = mentionResults ? [...mentionResults.spaces, ...mentionResults.events] : [];
+  const mentionRows: MentionCandidate[] = mentionResults ? [...mentionResults.spaces, ...mentionResults.events, ...mentionResults.projects] : [];
   const mentionsLoaded = useRef(false);
   useEffect(() => {
     // The picker searches this device's lists; load them once if this session hasn't yet
@@ -149,6 +151,7 @@ export default function MessageComposer(props: Props) {
     mentionsLoaded.current = true;
     if (!demo.spaces.length) void backend().spaces?.refresh().catch(() => undefined);
     if (!demo.events.length) void backend().events?.refresh().catch(() => undefined);
+    void backend().projects?.of("me").catch(() => undefined);
   }, [mention]);
   function trackMention(field: HTMLTextAreaElement) {
     if (!props.mentions) return;
@@ -535,7 +538,7 @@ export default function MessageComposer(props: Props) {
   return (
     <div className="composer-wrap" data-component="MessageComposer" onKeyDown={wrapKeys}>
       {!disabled && mention && mentionResults && !voice && (
-        <MentionPicker id={mentionListId} query={mention.query} spaces={mentionResults.spaces} events={mentionResults.events}
+        <MentionPicker id={mentionListId} query={mention.query} spaces={mentionResults.spaces} events={mentionResults.events} projects={mentionResults.projects}
           active={Math.min(mentionActive, Math.max(0, mentionRows.length - 1))} onPick={pickMention} onHover={setMentionActive} />
       )}
       {!disabled && !mention && draftMentions.length > 0 && !voice && (

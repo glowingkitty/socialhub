@@ -15,7 +15,7 @@ interface Props {
  * "not available" when the reader can't see it.
  */
 export default function MentionCard({ mention, onOpen }: Props) {
-  const noun = mention.kind === "space" ? "space" : "event";
+  const noun = mention.kind === "space" ? "community" : mention.kind;
   const contents = <>
     <span className="mention-card-mark" data-component="MentionCard"><MentionIcon kind={mention.kind} /></span>
     <span className="mention-card-text" data-component="MentionCard">

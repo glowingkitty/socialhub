@@ -806,7 +806,7 @@ type ChatMessage = {
   sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
   /** Spaces and events named with "@" (core snapshot, snake_case). */
-  mentions?: { kind: "space" | "event"; id: string; name: string; starts_at?: string; area?: string }[] | null;
+  mentions?: { kind: "space" | "event" | "project"; id: string; name: string; starts_at?: string; area?: string }[] | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */

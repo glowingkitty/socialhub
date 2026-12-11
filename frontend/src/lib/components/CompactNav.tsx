@@ -83,7 +83,7 @@ export default function CompactNav(props: Props) {
                   <Icon name={item}></Icon>
                   <NavBadge section={item} />
                   <span data-component="CompactNav">
-                    {item[0].toUpperCase() + item.slice(1)}
+                    {item === "spaces" ? "Communities" : item[0].toUpperCase() + item.slice(1)}
                   </span>
                 </a>
               </Fragment>

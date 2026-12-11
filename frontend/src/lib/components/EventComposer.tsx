@@ -8,7 +8,6 @@ import { demo, notify } from "#lib/demo";
 import { searchPlaces } from "#lib/places";
 import { useStore } from "#lib/store";
 import type { AddressVisibility, EventBody, EventItem, EventSignup, ItemAudience, MeetingPlace, SignupQuestion } from "#lib/types";
-import type { OwnInterest } from "#lib/interests";
 import {
   ADDRESS_CHOICES, ADDRESS_CHOICE_LEGEND, ADDRESS_PRIVATE_HINT, ADD_QUESTION, APPROVAL_HINT, APPROVAL_LABEL, EVENT_AUDIENCES,
   EXTERNAL_HINT, MAX_QUESTION, MAX_QUESTIONS, ONLINE_NUDGE, ONLINE_NUDGE_TITLE, QUESTIONS_HINT, QUESTIONS_LABEL, REQUIRED_LABEL,
@@ -19,7 +18,7 @@ import { pictureSrc } from "#lib/media";
 import { postMedia } from "#lib/demo-post-store";
 import { SIMILAR_DEBOUNCE_MS, SIMILAR_DISMISS, SIMILAR_HEADING, SIMILAR_HINT, shouldSearchSimilar } from "#lib/similar-events";
 import type { Post } from "#lib/types";
-import InterestPicker from "./InterestPicker";
+import TagEditor, { useTags } from "./TagEditor";
 import ItemMediaField from "./ItemMediaField";
 import "./ItemComposer.css";
 
@@ -31,7 +30,7 @@ interface Props {
   /** "Is it one of these?": open an existing event instead (defaults to `onSaved`). */
   onOpenExisting?: (id: string) => void;
   /** Component previews: no saving, no address search. `similar`: suggestions to show. */
-  preview?: { online?: boolean; external?: boolean; audience?: ItemAudience; error?: string; similar?: EventItem[]; title?: string; signup?: EventSignup; addressFor?: AddressVisibility };
+  preview?: { step?: number; online?: boolean; external?: boolean; audience?: ItemAudience; error?: string; similar?: EventItem[]; title?: string; signup?: EventSignup; addressFor?: AddressVisibility };
 }
 
 const tomorrow = () => {
@@ -64,6 +63,7 @@ function similarCover(item: EventItem) {
 export default function EventComposer({ event, onClose, onSaved, onOpenExisting, preview }: Props) {
   useStore();
   const id = useId();
+  const [step, setStep] = useState(preview?.step ?? 0);
   const body = event?.body;
   const start = fromRfc3339(body?.starts_at ?? event?.startsAt);
   const end = fromRfc3339(body?.ends_at ?? event?.endsAt);
@@ -78,9 +78,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
   const [point, setPoint] = useState<{ lat_e6: number; lon_e6: number; label?: string } | null>(
     body?.place?.lat_e6 !== undefined && body.place.lon_e6 !== undefined ? { lat_e6: body.place.lat_e6, lon_e6: body.place.lon_e6, label: body.place.label } : null);
   const [found, setFound] = useState<MeetingPlace[] | null>(null);
-  // Curated interest tags (at most five): filters in Events and the shared-interest highlight.
-  const [interests, setInterests] = useState<OwnInterest[]>(() =>
-    (body?.interests ?? event?.interests ?? []).map((key) => ({ key, visibility: "public" as const })));
+  const tags = useTags(body?.interests ?? event?.interests ?? [], title, text);
   const [searching, setSearching] = useState(false);
   const [onlineUrl, setOnlineUrl] = useState(body?.online?.url ?? "");
   const [external, setExternal] = useState(preview?.external ?? !!(body?.external ?? event?.externalUrl));
@@ -148,7 +146,11 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (saving || busy || preview) return;
+    if (!editing && step < 2) {
+      if (title.trim()) setStep(step + 1);
+      return;
+    }
+    if (!title.trim() || saving || busy || preview) return;
     setError("");
     const starts_at = toRfc3339(startDate, startTime), ends_at = toRfc3339(endDate, endTime);
     if (!starts_at || !ends_at || !(new Date(ends_at) > new Date(starts_at))) return setError(itemError("invalid_event_time"));
@@ -163,7 +165,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
       ...(online ? { online: { url: onlineUrl.trim() } } : { place: { address: address.trim(), ...(point ?? {}), ...(audience === "public" ? { visibility: addressFor } : {}) } }),
       ...(approval || form.length ? { signup: { approval, questions: form } } : {}),
       ...(external ? { external: { url: externalUrl.trim() } } : {}),
-      ...(interests.length ? { interests: interests.map((item) => item.key) } : {}),
+      ...(tags.tags.length ? { interests: tags.tags } : {}),
     };
     if (draft.place && !draft.place.label) delete draft.place.label;
     setSaving(true);
@@ -192,12 +194,14 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
 
   const status = progressText(progress);
   return (
-    <Modal className="item-composer" aria-label={editing ? "Edit event" : "Create event"} onClose={onClose} data-component="EventComposer">
+    <Modal className={editing ? "item-composer" : "item-composer item-compose-sheet"} aria-label={editing ? "Edit event" : "Create event"} onClose={onClose} data-component="EventComposer">
       <form onSubmit={submit} aria-label={editing ? "Edit event" : "Create event"} noValidate>
         <header className="item-composer-header">
           <h2>{editing ? "Edit event" : "Make a plan. Invite your people."}</h2>
           <button type="button" className="item-composer-close" aria-label="Close" onClick={onClose}>×</button>
         </header>
+        {!editing && <progress className="item-compose-progress" aria-label="Creation progress" max={3} value={step + 1} />}
+        <div className="item-compose-step" hidden={!editing && step !== 0}>
         <label>Event name
           <input required maxLength={200} value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
         </label>
@@ -237,6 +241,8 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
           <label>End time<input type="time" required value={endTime} onChange={(e) => setEndTime(e.currentTarget.value)} /></label>
           <small className="item-hint">{`Times are in ${zone.replace(/_/g, " ")}.`}</small>
         </fieldset>
+        </div>
+        <div className="item-compose-step" hidden={!editing && step !== 1}>
         <ItemMediaField max={1} value={media} onChange={setMedia} itemId={event?.id} label="Add a cover photo or video" disabled={saving} preview={!!preview} onBusy={setBusy} />
         <fieldset className="item-where">
           <legend>Where</legend>
@@ -286,17 +292,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
                   </ul>
                 ) : <p className="item-hint">Nothing found. You can keep the address as typed.</p>
               ) : null}
-              {audience === "public" ? (
-                <div className="item-address-choice" role="radiogroup" aria-label={ADDRESS_CHOICE_LEGEND} data-testid="address-choice">
-                  <strong>{ADDRESS_CHOICE_LEGEND}</strong>
-                  {ADDRESS_CHOICES.map(([value, label, hint]) => (
-                    <label key={value} className="item-audience-option">
-                      <input type="radio" name={`${id}-address`} value={value} checked={addressFor === value} onChange={() => setAddressFor(value)} />
-                      <span><strong>{label}</strong><small>{hint}</small></span>
-                    </label>
-                  ))}
-                </div>
-              ) : <small className="item-hint">{ADDRESS_PRIVATE_HINT}</small>}
+
             </>
           )}
         </fieldset>
@@ -312,10 +308,20 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
             <small className="item-hint">{EXTERNAL_HINT}</small>
           </>
         ) : null}
-        <fieldset className="item-interests">
-          <legend>Interests (optional)</legend>
-          <InterestPicker mode="gathering" value={interests} onChange={setInterests} />
-        </fieldset>
+        <TagEditor {...tags} />
+        </div>
+        <div className="item-compose-step" hidden={!editing && step !== 2}>
+        {!online && (audience === "public" ? (
+                <div className="item-address-choice" role="radiogroup" aria-label={ADDRESS_CHOICE_LEGEND} data-testid="address-choice">
+                  <strong>{ADDRESS_CHOICE_LEGEND}</strong>
+                  {ADDRESS_CHOICES.map(([value, label, hint]) => (
+                    <label key={value} className="item-audience-option">
+                      <input type="radio" name={`${id}-address`} value={value} checked={addressFor === value} onChange={() => setAddressFor(value)} />
+                      <span><strong>{label}</strong><small>{hint}</small></span>
+                    </label>
+                  ))}
+                </div>
+              ) : <small className="item-hint">{ADDRESS_PRIVATE_HINT}</small>)}
         <fieldset className="item-signup" data-testid="signup-settings">
           <legend>{SIGNUP_LEGEND}</legend>
           <label className="item-check">
@@ -365,6 +371,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
             </div>
           ) : null}
         </fieldset>
+        </div>
         {status ? <p className="item-status" role="status">{status}</p> : null}
         {error ? <p className="item-field-error" role="alert">{error}</p> : null}
         <footer className="item-composer-actions">
@@ -373,9 +380,11 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
             {audience === "public" ? <a href="/legal/guidelines" onClick={(e) => { e.preventDefault(); setGuidelines(true); }}>community guidelines</a> : null}
             {audience === "public" ? "." : null}
           </small>
-          <button type="button" className="button" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="button" className="button" onClick={!editing && step > 0 ? () => { setError(""); setStep(step - 1); } : onClose} disabled={saving}>
+            {!editing && step > 0 ? "Back" : "Cancel"}
+          </button>
           <button type="submit" className="button primary" disabled={saving || busy || !title.trim()}>
-            {saving ? "Saving…" : editing ? "Save changes" : "Create event"}
+            {!editing && step < 2 ? "Continue" : saving ? "Saving…" : editing ? "Save changes" : "Create event"}
           </button>
         </footer>
       </form>

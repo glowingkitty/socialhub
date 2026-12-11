@@ -7,6 +7,7 @@ interface Props {
   query: string;
   spaces: MentionCandidate[];
   events: MentionCandidate[];
+  projects?: MentionCandidate[];
   /** Index into [...spaces, ...events] of the highlighted row (keyboard). */
   active: number;
   onPick: (candidate: MentionCandidate) => void;
@@ -17,17 +18,18 @@ interface Props {
  * The "@" picker above the chat composer (docs/specs/chat-mentions.md): spaces and events in two
  * sections, yours first. The field keeps focus; arrows move, Enter or Tab picks, Escape closes.
  */
-export default function MentionPicker({ id, query, spaces, events, active, onPick, onHover }: Props) {
+export default function MentionPicker({ id, query, spaces, events, projects = [], active, onPick, onHover }: Props) {
   const sections = [
-    { title: "Spaces", kind: "space" as const, items: spaces, offset: 0 },
+    { title: "Communities", kind: "space" as const, items: spaces, offset: 0 },
     { title: "Events", kind: "event" as const, items: events, offset: spaces.length },
+    { title: "Projects", kind: "project" as const, items: projects, offset: spaces.length + events.length },
   ];
-  const empty = !spaces.length && !events.length;
+  const empty = sections.every((section) => !section.items.length);
   return (
-    <div className="mention-picker" id={id} role="listbox" aria-label="Mention a space or event" data-component="MentionPicker">
+    <div className="mention-picker" id={id} role="listbox" aria-label="Mention a community, event or project" data-component="MentionPicker">
       {empty ? (
         <p className="mention-empty" role="status" data-component="MentionPicker">
-          {query.trim() ? `No spaces or events match “${query.trim()}”` : "No spaces or events yet"}
+          {query.trim() ? `No communities, events or projects match “${query.trim()}”` : "No communities, events or projects yet"}
         </p>
       ) : sections.map((section) => section.items.length ? (
         <div className="mention-section" role="group" aria-label={section.title} key={section.kind} data-component="MentionPicker">

@@ -49,6 +49,7 @@ export interface DraftViewerMedia {
 interface Props {
   dummy?: boolean;
   draft?: DraftViewerMedia;
+  initialAttachment?: number;
   post: Post;
   author?: Person;
   guestPublic?: boolean;
@@ -98,7 +99,7 @@ export default function PostMediaViewer(props: Props) {
   const direction = useRef(0);
   const scroll = useRef({ time: -Infinity, delta: 0, used: false }).current;
   const opener = useRef(document.activeElement);
-  const [selection, select] = useState({ postId: props.post.id, index: props.draft?.index ?? 0 });
+  const [selection, select] = useState({ postId: props.post.id, index: props.draft?.index ?? props.initialAttachment ?? 0 });
   // Hidden controls stay hidden while moving to the next or previous item, until a tap shows them.
   const [chromeHidden, setChromeHidden] = useState(false);
   const attachments = props.draft?.items ?? postMedia(props.post);

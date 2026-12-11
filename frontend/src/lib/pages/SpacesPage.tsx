@@ -1,3 +1,4 @@
+import { communityPlaces } from "#lib/community-places";
 import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -62,7 +63,7 @@ export default function SpacesPage({
   inShell = false,
   panel = false,
   onClose,
-  backLabel = "Spaces",
+  backLabel = "Communities",
 }: Props) {
   useStore();
   const sample = !!useGuestAccount();
@@ -148,7 +149,7 @@ export default function SpacesPage({
         {selected ? (
           <>
             {!panel && <aside
-              aria-label={"Spaces nearby"}
+              aria-label={"Communities nearby"}
               className={["sc-spacespage", "detail-rail"]
                 .filter(Boolean)
                 .join(" ")}
@@ -329,7 +330,7 @@ export default function SpacesPage({
                           .filter(Boolean)
                           .join(" ")}
                       >
-                        {REAL_BACKEND ? "No website is available for this space." : "No website is provided for this sample space."}
+                        {REAL_BACKEND ? "No website is available for this community." : "No website is provided for this sample community."}
                       </p>
                     </>
                   ) : null}
@@ -360,9 +361,18 @@ export default function SpacesPage({
                     <h2 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                       <Highlight text={selected.category} query={query} />
                     </h2>
-                    <p className={["sc-spacespage"].filter(Boolean).join(" ")}>
-                      <Highlight text={selected.address} query={query} />
-                    </p>
+                    {communityPlaces(selected).map((place) => {
+                      const sharing = allItems.filter((community) => community.id !== selected!.id
+                        && communityPlaces(community).some((other) => other.id === place.id));
+                      return <div key={place.id}>
+                        <p><Highlight text={place.address} query={query} /></p>
+                        {sharing.length > 0 && <div>
+                          <p>Also meets here</p>
+                          {sharing.map((community) => <button key={community.id} type="button" className="button outline"
+                            onClick={() => select(community.id)}>{community.title}</button>)}
+                        </div>}
+                      </div>;
+                    })}
                     {query.trim() && selected.city && matchesSearch(query, selected.city) && !matchesSearch(query, selected.address) ? (
                       <p><Highlight text={selected.city} query={query} /></p>
                     ) : null}
@@ -452,7 +462,7 @@ export default function SpacesPage({
               section="spaces"
               expanded={mapExpanded}
               onCollapse={() => setMapView("spaces", false)}
-              listLabel="Community spaces"
+              listLabel="Communities"
               listClassName="sc-spacespage list section-card-width"
               map={(
                 <CommunityMap
@@ -470,11 +480,11 @@ export default function SpacesPage({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Spaces"}
+                {"Communities"}
               </h1>
               <FilterPanel section="spaces" count={items.length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
                   <div
-                    aria-label={"Filter spaces"}
+                    aria-label={"Filter communities"}
                     className={["sc-spacespage", "filters"]
                       .filter(Boolean)
                       .join(" ")}
@@ -489,7 +499,7 @@ export default function SpacesPage({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      {"All spaces"}
+                      {"All communities"}
                     </button>
                     <button
                       aria-pressed={state.filter === "saved"}

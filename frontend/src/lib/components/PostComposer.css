@@ -248,3 +248,5 @@
 }
 .composer-restriction .statement { margin-top: 4px; }
 .composer-paid .composer-picker button { min-height: 44px; }
+
+.composer-tools button[aria-label="Reference a project"] svg { width: 1.25rem; height: 1.25rem; }

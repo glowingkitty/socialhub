@@ -47,7 +47,7 @@ export default function AroundYou({ people, events, spaces, dummy, onPerson, onE
       {events.length ? row("events", "Events nearby", "events", "See events", events.map((event) => (
         <div role="listitem" key={event.id} className="around-card gathering-item"><GatheringCard kind="event" item={event} compact dummy={dummy || event.dummy} onOpen={() => onEvent(event.id)} /></div>
       ))) : null}
-      {spaces.length ? row("spaces", "Spaces nearby", "spaces", "See spaces", spaces.map((space) => (
+      {spaces.length ? row("spaces", "Communities nearby", "spaces", "See communities", spaces.map((space) => (
         <div role="listitem" key={space.id} className="around-card gathering-item"><GatheringCard kind="space" item={space} compact dummy={dummy || space.dummy} onOpen={() => onSpace(space.id)} /></div>
       ))) : null}
     </section>

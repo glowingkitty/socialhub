@@ -1,3 +1,6 @@
+import { gatheringLink, postGatherings, resolveGathering } from "#lib/post-gatherings";
+import { openPanel } from "#lib/panels";
+import MentionCard from "./MentionCard";
 import { postReference } from "#lib/post-share-route";
 import PostReport from "./PostReport";
 import FeedVideo from "./FeedVideo";
@@ -6,7 +9,7 @@ import AudienceIcon from "./AudienceIcon";
 import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
 import { pendingMediaCount, postMedia } from "#lib/demo-post-store";
-import { aiDisclosure, postHasAi } from "#lib/post-ai";
+import { aiDisclosure, mediaIsAi, postHasAi } from "#lib/post-ai";
 import MediaBadges from "./MediaBadges";
 import { mediaDuration } from "#lib/demo-post-media";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
@@ -51,18 +54,19 @@ interface Props {
   /** Opened by share link: shown plainly, without audience, likes, comments or actions. */
   sharedLink?: boolean;
   onAuthor: (id: string) => void;
-  onMediaOpen?: () => void;
+  onMediaOpen?: (index: number) => void;
   startsWithComments?: boolean;
 }
 export default function PostCard(props: Props) {
   useStore();
   const { post, query, onAuthor, onMediaOpen, startsWithComments = false } = props;
-  const fullscreenRef = useLocalValue(false);
+  const fullscreenRef = useLocalValue<number | null>(null);
   const created = postCreatedAt(post);
   const now = usePostClock();
   const guest = !!useGuestAccount();
   const author = props.author ?? personById(post.authorId);
-  const reference = postReference(post.text, location.origin);
+  const gatherings = postGatherings(post.text);
+  const reference = postReference(gatherings.text, location.origin);
   const attachments = postMedia(post);
   const first = attachments[0];
   const isVideo = first?.kind === "video" || !!post.video;
@@ -92,6 +96,11 @@ export default function PostCard(props: Props) {
   function openLocation() {
     showPostOnMap(post, listScope);
   }
+  const openMedia = (index: number) => {
+    if (shared) return;
+    if (onMediaOpen) onMediaOpen(index);
+    else fullscreenRef.current = index;
+  };
   const own = !shared && post.authorId === demo.me.id;
   const posts = backend().posts;
   // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
@@ -314,7 +323,7 @@ export default function PostCard(props: Props) {
           className={["post-text"].filter(Boolean).join(" ")}
           data-component="PostCard"
         >
-          <Highlight text={reference?.text ?? post.text} query={query} />
+          <Highlight text={reference?.text ?? gatherings.text} query={query} />
           {reference && <a className="post-reference" href={reference.url}>Open original</a>}
         </p>
         {pending ? (
@@ -322,11 +331,30 @@ export default function PostCard(props: Props) {
             <span className="post-media" data-component="PostCard" />
           </div>
         ) : null}
-        {image || isVideo ? (
+        {attachments.length > 1 ? (
+          <div className="post-attachments-grid" aria-label="Post photos and videos">
+            {attachments.map((item, index) => {
+              const video = item.kind === "video";
+              const generated = mediaIsAi(post, index);
+              return <MediaThumbnail
+                key={index}
+                aria-label={`Open ${video ? "video" : "photo"} ${index + 1} of ${attachments.length}`}
+                onOpen={() => openMedia(index)}
+                className="post-attachment-tile"
+              >
+                <img src={item.feed || item.thumbnail} alt="" loading="lazy" decoding="async" />
+                {video && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
+                <MediaBadges ai={generated}>
+                  {item.duration !== undefined && <span className="post-attachment-badge">{mediaDuration(item.duration)}</span>}
+                </MediaBadges>
+              </MediaThumbnail>;
+            })}
+          </div>
+        ) : image || isVideo ? (
           <MediaThumbnail
             aria-label={`${isVideo ? "Open video fullscreen" : "Open photo fullscreen"}${ai ? ", AI generated" : ""}`}
             // A post opened by share link shows its media in the card only (no viewer with actions).
-            onOpen={shared ? () => {} : onMediaOpen ?? (() => (fullscreenRef.current = true))}
+            onOpen={() => openMedia(0)}
             className="media-button"
             style={first ? { "--post-media-ratio": `${first.width} / ${first.height}` } as React.CSSProperties : undefined}
             data-component="PostCard"
@@ -341,11 +369,10 @@ export default function PostCard(props: Props) {
               style={first ? { aspectRatio: `${first.width} / ${first.height}`, ...(first.feed !== first.thumbnail ? { backgroundImage: `url("${first.thumbnail}")`, backgroundSize: "cover" } : {}) } : undefined}
               data-component="PostCard"
             />
-            {isVideo && !videoPlaceholderVisible && <FeedVideo post={post} enabled={!fullscreenRef.current} />}
+            {isVideo && !videoPlaceholderVisible && <FeedVideo post={post} enabled={fullscreenRef.current === null} />}
             {isVideo && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
             <MediaBadges ai={ai}>
               {first?.duration !== undefined ? <span className="post-attachment-badge">{mediaDuration(first.duration)}</span> : null}
-              {attachments.length > 1 ? <span className="post-attachment-badge">{attachments.length} photos</span> : null}
             </MediaBadges>
           </MediaThumbnail>
         ) : null}
@@ -355,6 +382,17 @@ export default function PostCard(props: Props) {
             <span title="This media is labelled as generated with AI." className="info" data-component="PostCard">?</span>
           </p>
         ) : null}
+        {!!gatherings.links.length && <div className="post-gathering-cards">
+          {gatherings.links.map((target) => {
+            const mention = resolveGathering(target);
+            const key = `${target.kind}:${target.id}`;
+            return mention && (!shared || post.audience === "public")
+              ? <MentionCard key={key} mention={mention} onOpen={() => void openPanel(target, { preserveParent: true })} />
+              : <a className="post-reference" key={key} href={gatheringLink(target.kind, target.id)}>
+                  Open {target.kind === "space" ? "community" : target.kind}
+                </a>;
+          })}
+        </div>}
         {shared ? null : <footer data-component="PostCard">
           <button
             aria-label={post.liked ? "Unlike post" : "Like post"}
@@ -459,15 +497,16 @@ export default function PostCard(props: Props) {
       ) : null}
       {dialog === "stop" ? <StopSharingDialog post={post} onClose={() => setDialog("")} /> : null}
       {dialog === "guidelines" ? <LegalDialog doc="guidelines" onClose={() => setDialog("")} /> : null}
-      {fullscreenRef.current ? (
+      {fullscreenRef.current !== null ? (
         <>
           <PostMediaViewer
             post={post}
+            initialAttachment={fullscreenRef.current}
             author={props.author}
             guestPublic={props.guestPublic}
             dummy={dummy}
             onAuthor={onAuthor}
-            onClose={() => (fullscreenRef.current = false)}
+            onClose={() => (fullscreenRef.current = null)}
           ></PostMediaViewer>
         </>
       ) : null}

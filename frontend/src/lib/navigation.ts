@@ -6,10 +6,12 @@ const isSection=(value:string):value is Section=>sections.includes(value as Sect
 export function currentSection(hash:string):Section {
  let value=hash.replace(/^#/,'');
  try{value=decodeURIComponent(value);}catch{return 'people';}
+ if(value==='communities')return 'spaces';
  return isSection(value)?value:'people';
 }
 export function sectionFromPath(path:string):Section|null {
  const value=path.replace(/^\/+|\/+$/g,'');
+ if(value==='communities')return 'spaces';
  return isSection(value)?value:null;
 }
 interface SectionLinkOptions {
@@ -33,5 +35,5 @@ export function sectionHref(section:Section,options:SectionLinkOptions={}):strin
   if(value==null)query.delete(key);else query.set(key,value);
  }
  const search=query.toString();
- return `${ownPostPath&&options.preservePanel!==false?source.pathname:'/'}${search?`?${search}`:''}#${section}`;
+ return `${ownPostPath&&options.preservePanel!==false?source.pathname:'/'}${search?`?${search}`:''}#${section==='spaces'?'communities':section}`;
 }

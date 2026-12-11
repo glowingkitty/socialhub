@@ -1,0 +1,2407 @@
+{
+  "source": "https://api.events.ccc.de/congress/2026/ical/events/",
+  "scheduleUrl": "https://events.ccc.de/congress/2026/hub/en/schedule/",
+  "sessions": [
+    {
+      "id": "67fc59ed-a487-5e7c-97bf-1a508a460e10",
+      "title": "40C3: Opening Ceremony",
+      "startsAt": "2026-12-27T10:00:00Z",
+      "endsAt": "2026-12-27T10:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/40c3-opening-ceremony/",
+      "room": "access"
+    },
+    {
+      "id": "bd1c9f9e-7124-504f-a237-7fe5ed8822de",
+      "title": "Fake Devs, Real Threat: Disrupting the DPRK IT Worker Pipeline",
+      "startsAt": "2026-12-27T10:35:00Z",
+      "endsAt": "2026-12-27T11:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/fake-devs-real-threat-disrupting-the-dprk-it-worke/",
+      "room": "modify"
+    },
+    {
+      "id": "1fc52f9a-4231-534f-aa03-700ac69e6661",
+      "title": "KI-Bullshit im Beruf - und was man als Betriebsrat dagegen tun kann",
+      "startsAt": "2026-12-27T10:35:00Z",
+      "endsAt": "2026-12-27T11:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/ki-bullshit-im-beruf-und-was-man-als-betriebsrat-d/",
+      "room": "inspect"
+    },
+    {
+      "id": "a5fd5f0b-45bc-5766-b07f-5affa570190f",
+      "title": "Notes from AI Hell",
+      "startsAt": "2026-12-27T10:35:00Z",
+      "endsAt": "2026-12-27T11:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/notes-from-ai-hell/",
+      "room": "distribute"
+    },
+    {
+      "id": "9aa88220-831d-57ed-bac7-7e186adae291",
+      "title": "They Can't Stop the Signal",
+      "startsAt": "2026-12-27T10:40:00Z",
+      "endsAt": "2026-12-27T11:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/they-cant-stop-the-signal/",
+      "room": "access"
+    },
+    {
+      "id": "5090089c-3499-5ff7-89cf-159714237f46",
+      "title": "The big lobby hack? EU Digital Omnibus targeting GDPR",
+      "startsAt": "2026-12-27T11:10:00Z",
+      "endsAt": "2026-12-27T12:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-big-lobby-hack-eu-digital-omnibus-targeting-gd/",
+      "room": "fork"
+    },
+    {
+      "id": "6a9a01a6-4bf3-5294-a2d0-7d0ad939b5e4",
+      "title": "Reclaiming handwriting: from AI politics to Calligraphy Hacking and Humanities Maker Labs",
+      "startsAt": "2026-12-27T11:30:00Z",
+      "endsAt": "2026-12-27T12:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/reclaiming-handwriting-from-ai-politics-to-calligr/",
+      "room": "inspect"
+    },
+    {
+      "id": "3146e5a6-9f32-5d73-b440-26ad3a2c6147",
+      "title": "Securing Future Railway Radio – What we can learn from GSM-R",
+      "startsAt": "2026-12-27T11:30:00Z",
+      "endsAt": "2026-12-27T12:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/securing-future-railway-radio-what-we-can-learn-fr/",
+      "room": "distribute"
+    },
+    {
+      "id": "7b727f8c-4afc-565b-98de-b28418b3763e",
+      "title": "Bikesharing selber hacken: Der Esel läuft",
+      "startsAt": "2026-12-27T11:35:00Z",
+      "endsAt": "2026-12-27T12:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/bikesharing-selber-hacken-der-esel-lauft/",
+      "room": "access"
+    },
+    {
+      "id": "afa4d27d-596a-5dae-91e9-20bb9585a7bc",
+      "title": "Graswurzel statt Gatekeeper - Wie das Chaos Wissenschaft selbst in die Hand nimmt",
+      "startsAt": "2026-12-27T11:35:00Z",
+      "endsAt": "2026-12-27T12:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/graswurzel-statt-gatekeeper-wie-das-chaos-wissensc/",
+      "room": "modify"
+    },
+    {
+      "id": "bc6a2658-1967-4648-93d2-136d88aab816",
+      "title": "Leonard Susskind's The Black Hole War: Solving the information paradox",
+      "startsAt": "2026-12-27T12:00:00Z",
+      "endsAt": "2026-12-27T12:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/leonard-susskinds-the-black-hole-war/"
+    },
+    {
+      "id": "ea313428-ca13-434e-b436-b6d7fb4e96c2",
+      "title": "Vegan Chaos: Welcome Meet & Greet",
+      "startsAt": "2026-12-27T12:00:00Z",
+      "endsAt": "2026-12-27T12:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/vegan-chaos-welcome-meet-greet-87/",
+      "room": "t.b.d."
+    },
+    {
+      "id": "87bf93cb-c2af-5f57-9507-6e40c7833b98",
+      "title": "BirdGPT: Wer trainiert hier eigentlich wen?",
+      "startsAt": "2026-12-27T12:25:00Z",
+      "endsAt": "2026-12-27T13:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/birdgpt-wer-trainiert-hier-eigentlich-wen/",
+      "room": "fork"
+    },
+    {
+      "id": "203086d7-24e2-55c4-be86-382cd92a8fbb",
+      "title": "Data Silence: How Environmental Monitoring Systems Are Built Not to See",
+      "startsAt": "2026-12-27T12:25:00Z",
+      "endsAt": "2026-12-27T13:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/data-silence-how-environmental-monitoring-systems-/",
+      "room": "inspect"
+    },
+    {
+      "id": "89f19fa7-0369-5f54-aea3-f9a7e4a8d0e6",
+      "title": "End-to-End Encryption is not the End of the Story: Security and Privacy Issues in Signal, WhatsApp & Co.",
+      "startsAt": "2026-12-27T12:25:00Z",
+      "endsAt": "2026-12-27T13:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/end-to-end-encryption-is-not-the-end-of-the-story-/",
+      "room": "distribute"
+    },
+    {
+      "id": "b86d2c37-d623-5c84-965c-2ee97e790fed",
+      "title": "Digitale Brieftaschen für alle? Wohin führt die EUDI-Wallet?",
+      "startsAt": "2026-12-27T12:30:00Z",
+      "endsAt": "2026-12-27T13:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/digitale-brieftaschen-fur-alle-wohin-fuhrt-die-eud/",
+      "room": "access"
+    },
+    {
+      "id": "d107dbb7-ee92-5017-80e7-200dd3f18061",
+      "title": "Blind Date mit dem Texteditor",
+      "startsAt": "2026-12-27T12:45:00Z",
+      "endsAt": "2026-12-27T13:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/blind-date-mit-dem-texteditor/",
+      "room": "modify"
+    },
+    {
+      "id": "54086880-cd7b-5b9f-b3a0-406385b0feab",
+      "title": "Celestial navigation with lots of math",
+      "startsAt": "2026-12-27T13:20:00Z",
+      "endsAt": "2026-12-27T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/celestial-navigation-with-lots-of-math/",
+      "room": "fork"
+    },
+    {
+      "id": "618f6da2-2332-5ffb-b582-9c5e188f721d",
+      "title": "Community Accountability und der Umgang mit sexualisierter Gewalt im Chaos",
+      "startsAt": "2026-12-27T13:20:00Z",
+      "endsAt": "2026-12-27T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/community-accountability-und-der-umgang-mit-sexual/",
+      "room": "inspect"
+    },
+    {
+      "id": "903df715-1914-5bcb-bc31-1e24873c78e7",
+      "title": "Key Knowledge for Model Citizens (Lockpicking)",
+      "startsAt": "2026-12-27T13:20:00Z",
+      "endsAt": "2026-12-27T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/key-knowledge-for-model-citizens-lockpicking/",
+      "room": "distribute"
+    },
+    {
+      "id": "a43a7b29-fe68-5640-9124-d8eda725fd84",
+      "title": "Jucheware: Inside the Everyday Software of North Korean IT Workers",
+      "startsAt": "2026-12-27T13:45:00Z",
+      "endsAt": "2026-12-27T14:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/jucheware-inside-the-everyday-software-of-north-ko/",
+      "room": "modify"
+    },
+    {
+      "id": "fef3fe5d-7978-578f-aabd-6dd0a22a48a4",
+      "title": "Wir haben #DUTgemacht – What DID we do?",
+      "startsAt": "2026-12-27T13:45:00Z",
+      "endsAt": "2026-12-27T14:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/wir-haben-dutgemacht-what-did-we-do/",
+      "room": "access"
+    },
+    {
+      "id": "5a271964-6773-4899-ae97-a50eef5f4fd9",
+      "title": "Git for absolute beginners",
+      "startsAt": "2026-12-27T14:00:00Z",
+      "endsAt": "2026-12-27T15:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/git-for-absolute-beginners/"
+    },
+    {
+      "id": "caff8f0e-dea5-43ec-9459-749f2c5a2bd0",
+      "title": "Off-Ramping From Black-Box Fundraising Infrastructure",
+      "startsAt": "2026-12-27T14:00:00Z",
+      "endsAt": "2026-12-27T15:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/off-ramping-from-black-box-fundraising-infrastruct/",
+      "room": "Bits & Bäume habitat"
+    },
+    {
+      "id": "3337e3c9-4e36-4ef3-8007-43e1e5c93da7",
+      "title": "Social Media Without Enshittification Meetup",
+      "startsAt": "2026-12-27T14:00:00Z",
+      "endsAt": "2026-12-27T15:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/social-media-without-enshittification-meetup/",
+      "organizer": "Glowing Kitty"
+    },
+    {
+      "id": "f9fe811c-0aee-5697-b35c-1531519eeab5",
+      "title": "Es herrscht Stickerkrieg! Was kleine Aufkleber über große Gesellschaftsdynamiken verraten",
+      "startsAt": "2026-12-27T14:15:00Z",
+      "endsAt": "2026-12-27T14:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/es-herrscht-stickerkrieg-was-kleine-aufkleber-uber/",
+      "room": "distribute"
+    },
+    {
+      "id": "9e6b96b1-12fd-50a0-8c33-4b12a61a7ae1",
+      "title": "Model Patients: Bias in Modellen klinischer Entscheidungsfindung",
+      "startsAt": "2026-12-27T14:15:00Z",
+      "endsAt": "2026-12-27T14:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/model-patients-bias-in-modellen-klinischer-entsche/",
+      "room": "inspect"
+    },
+    {
+      "id": "8cb2426c-08cb-5c1e-a375-f239f9f538d1",
+      "title": "Zwei Beine, viel Hype: Humanoide Roboter zwischen Fußballplatz und Fabrikhalle",
+      "startsAt": "2026-12-27T14:15:00Z",
+      "endsAt": "2026-12-27T14:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/zwei-beine-viel-hype-humanoide-roboter-zwischen-fu/",
+      "room": "fork"
+    },
+    {
+      "id": "65db076e-0533-593f-8857-b3380ac8ab11",
+      "title": "Lessons Learned: Building Open Chips in a Closed Fab",
+      "startsAt": "2026-12-27T14:40:00Z",
+      "endsAt": "2026-12-27T15:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/lessons-learned-building-open-chips-in-a-closed-fa/",
+      "room": "access"
+    },
+    {
+      "id": "d0bd2d0f-5eb8-4b86-9495-c825aad72769",
+      "title": "420 Preparations - Day1",
+      "startsAt": "2026-12-27T15:00:00Z",
+      "endsAt": "2026-12-27T15:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/joint-rolling-session-day1/",
+      "room": "Cannabis Assembly"
+    },
+    {
+      "id": "7de0600e-9093-49e1-b683-dbaae640f2d0",
+      "title": "Greg Egan's Diaspora: The Minds That Left Reality",
+      "startsAt": "2026-12-27T15:00:00Z",
+      "endsAt": "2026-12-27T15:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/greg-egans-diaspora/"
+    },
+    {
+      "id": "2aea66ca-7a6c-43ae-9b63-2374dc670211",
+      "title": "Greg Egan's Permutation City: What if consciousness was Turing-computable?",
+      "startsAt": "2026-12-27T15:00:00Z",
+      "endsAt": "2026-12-27T15:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/greg-egans-permutation-city/"
+    },
+    {
+      "id": "eaad6a71-b379-4c2f-811d-8e6099e0015a",
+      "title": "Roger Penrose's The Emperor's New Mind: What if consciousness was not Turing-computable?",
+      "startsAt": "2026-12-27T15:00:00Z",
+      "endsAt": "2026-12-27T15:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/roger-penroses-the-emperors-new-mind/"
+    },
+    {
+      "id": "f5d4d6b5-b2aa-51f1-a3d5-10a06766e55d",
+      "title": "Back of the Envelope — Guessing Almost Right With Minimal Knowledge",
+      "startsAt": "2026-12-27T15:10:00Z",
+      "endsAt": "2026-12-27T15:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/back-of-the-envelope-guessing-almost-right-with-mi/",
+      "room": "inspect"
+    },
+    {
+      "id": "5aed36db-6213-5007-8caa-3f48f753edad",
+      "title": "The evolution of Access & Censorship in 2026",
+      "startsAt": "2026-12-27T15:10:00Z",
+      "endsAt": "2026-12-27T15:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-evolution-of-access-censorship-in-2026/",
+      "room": "distribute"
+    },
+    {
+      "id": "41db3a06-0ae4-524b-8c7a-e90134f26118",
+      "title": "Treffen sich chaos citizens und model citizens in Brandenburg …",
+      "startsAt": "2026-12-27T15:10:00Z",
+      "endsAt": "2026-12-27T15:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/treffen-sich-chaos-citizens-und-model-citizens-in-/",
+      "room": "fork"
+    },
+    {
+      "id": "3cef3748-f8d4-5d58-b28c-c0ca9f00ad79",
+      "title": "Wie fotografiert man eine Sonnenfinsternis?",
+      "startsAt": "2026-12-27T15:35:00Z",
+      "endsAt": "2026-12-27T16:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/wie-fotografiert-man-eine-sonnenfinsternis/",
+      "room": "modify"
+    },
+    {
+      "id": "94ddd68c-f74c-585d-a604-5d20d84df0b6",
+      "title": "youre telling me a QR coded this?",
+      "startsAt": "2026-12-27T15:35:00Z",
+      "endsAt": "2026-12-27T16:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/youre-telling-me-a-qr-coded-this/",
+      "room": "access"
+    },
+    {
+      "id": "51d11856-257d-53e3-8e52-da6a6b1d9b7e",
+      "title": "Punk",
+      "startsAt": "2026-12-27T16:00:00Z",
+      "endsAt": "2026-12-27T17:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/punk/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "75e954c0-fda3-5786-8cf5-d0689da5e2f4",
+      "title": "frag8: How One WiFi Driver Bug Hits Every Router That Ships It",
+      "startsAt": "2026-12-27T16:05:00Z",
+      "endsAt": "2026-12-27T16:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/frag8-how-one-wifi-driver-bug-hits-every-router-th/",
+      "room": "inspect"
+    },
+    {
+      "id": "0e697187-a289-53c6-b018-013373467337",
+      "title": "Joy in shitty times, teaching electronics as self care, and loving event badges on a burning planet",
+      "startsAt": "2026-12-27T16:05:00Z",
+      "endsAt": "2026-12-27T16:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/joy-in-shitty-times-teaching-electronics-as-self-c/",
+      "room": "fork"
+    },
+    {
+      "id": "964e5ac1-65a4-5eeb-bd5c-55663b14615b",
+      "title": "Responsible Hacking? Vom unfreiwilligen Kanzlei-Backup zum Responsible Disclosure!",
+      "startsAt": "2026-12-27T16:05:00Z",
+      "endsAt": "2026-12-27T16:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/responsible-hacking-vom-unfreiwilligen-kanzlei-bac/",
+      "room": "distribute"
+    },
+    {
+      "id": "3d93ef1b-270b-5a69-8c3e-1e317336165b",
+      "title": "I Broke Your \"Secure Agent\" by Teaching it a Novel ConLang",
+      "startsAt": "2026-12-27T16:30:00Z",
+      "endsAt": "2026-12-27T17:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/i-broke-your-secure-agent-by-teaching-it-a-novel-c/",
+      "room": "modify"
+    },
+    {
+      "id": "b9df98f9-8dd7-519a-a841-c69492bb3d10",
+      "title": "The Deportation Project: Wie und wohin die USA weltweit Menschen verschleppen und was die EU sich davon abschauen will",
+      "startsAt": "2026-12-27T16:30:00Z",
+      "endsAt": "2026-12-27T17:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-deportation-project-wie-und-wohin-die-usa-welt/",
+      "room": "access"
+    },
+    {
+      "id": "efa5347d-cf97-4a2e-a119-b59415611ebf",
+      "title": "Dabao board walkthrough + hello world: secure computing at the edge",
+      "startsAt": "2026-12-27T17:00:00Z",
+      "endsAt": "2026-12-27T17:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/dabao-board-walkthrough-hello-world-secure-computi/"
+    },
+    {
+      "id": "a3d5528e-e79b-4826-bcdc-4a569fdb3bad",
+      "title": "The Alberti Disk: build a 15th-century cipher machine",
+      "startsAt": "2026-12-27T17:00:00Z",
+      "endsAt": "2026-12-27T17:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-alberti-disk-build-a-15th-century-cipher-machi/",
+      "room": "Hardware Hacking Village"
+    },
+    {
+      "id": "36116ca1-5244-5a0e-b979-d26f7be1efbe",
+      "title": "About Time: A deep dive into clock comparisons using telecommunication fibers",
+      "startsAt": "2026-12-27T17:05:00Z",
+      "endsAt": "2026-12-27T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/about-time-a-deep-dive-into-clock-comparisons-usin/",
+      "room": "inspect"
+    },
+    {
+      "id": "57309cb8-7254-5461-8a59-d050e329b9a0",
+      "title": "Counter-Automation, Intelligence & Identifying Humans on the Internet",
+      "startsAt": "2026-12-27T17:05:00Z",
+      "endsAt": "2026-12-27T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/counter-automation-intelligence-identifying-humans/",
+      "room": "fork"
+    },
+    {
+      "id": "bd766428-0b8b-542d-a581-7989e93b14f9",
+      "title": "How we liberated WiFi-based distance measurement on proprietary hardware (ESP32-C3)",
+      "startsAt": "2026-12-27T17:05:00Z",
+      "endsAt": "2026-12-27T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/how-we-liberated-wifi-based-distance-measurement-o/",
+      "room": "distribute"
+    },
+    {
+      "id": "7b4f24bc-94ae-576f-986d-66715df2fa57",
+      "title": "Antifaschistischer Akkordeon-Punk - Grölen gegen Rechts",
+      "startsAt": "2026-12-27T17:30:00Z",
+      "endsAt": "2026-12-27T18:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/antifaschistischer-akkordeon-punk-grolen-gegen-rec/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "0193423b-8aa7-4c7f-b666-cd5281644430",
+      "title": "US Amateur Radio Exam",
+      "startsAt": "2026-12-27T18:00:00Z",
+      "endsAt": "2026-12-27T21:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/us-amateur-radio-exam-dd/",
+      "room": "Attraktor, Hamburg"
+    },
+    {
+      "id": "7ee99564-2757-5e18-abcf-651b315776ab",
+      "title": "40 Jahre Elektropunk, ein Lecture DJ-Set",
+      "startsAt": "2026-12-27T18:30:00Z",
+      "endsAt": "2026-12-27T19:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/40-jahre-elektropunk-ein-lecture-dj-set/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "fa2e3a24-448a-5096-a4bf-1caeef1f5f24",
+      "title": "GENocideAI - a lecture performance",
+      "startsAt": "2026-12-27T18:45:00Z",
+      "endsAt": "2026-12-27T19:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/genocideai-a-lecture-performance/",
+      "room": "access"
+    },
+    {
+      "id": "e787bbab-6edf-5997-b45e-4ebae554514a",
+      "title": "A SpaceX Odyssey: Hacking the Starlink User Terminal",
+      "startsAt": "2026-12-27T18:55:00Z",
+      "endsAt": "2026-12-27T19:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/a-spacex-odyssey-hacking-the-starlink-user-termina/",
+      "room": "distribute"
+    },
+    {
+      "id": "a3fa01e3-b4e5-5342-b03e-6d1794cfc652",
+      "title": "How Fil-C Makes C Memory Safe",
+      "startsAt": "2026-12-27T18:55:00Z",
+      "endsAt": "2026-12-27T19:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/how-fil-c-makes-c-memory-safe/",
+      "room": "fork"
+    },
+    {
+      "id": "1e7a98be-5a7c-4eca-b96d-ff8dab20fc56",
+      "title": "#TeamDatenschutz-Meetup",
+      "startsAt": "2026-12-27T19:00:00Z",
+      "endsAt": "2026-12-27T20:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/teamdatenschutz-meetup/"
+    },
+    {
+      "id": "a24285d8-1cf4-5dae-b091-ad0b2074e26c",
+      "title": "MUSK ON MARS - Eine interaktive, interplanetare Gerichtsshow mit dem reichsten Mann der Welt",
+      "startsAt": "2026-12-27T19:15:00Z",
+      "endsAt": "2026-12-27T20:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/musk-on-mars-eine-interaktive-interplanetare-geric/",
+      "room": "inspect"
+    },
+    {
+      "id": "d4d054d9-8f13-5285-9001-de100b3c1780",
+      "title": "Gestrickte Subversion - 250 Jahre politisches Stricken in Kriegen, Revolutionen, Aktivismus und Widerstand",
+      "startsAt": "2026-12-27T19:40:00Z",
+      "endsAt": "2026-12-27T20:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/gestrickte-subversion-250-jahre-politisches-strick/",
+      "room": "modify"
+    },
+    {
+      "id": "9a6b9edb-4450-53ac-bb3e-511290b09327",
+      "title": "How to run an Ebola disease Treatment Center...",
+      "startsAt": "2026-12-27T19:40:00Z",
+      "endsAt": "2026-12-27T20:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/how-to-run-an-ebola-virus-treatment-center/",
+      "room": "access"
+    },
+    {
+      "id": "d9151cb7-3a31-508d-b28b-7b148ccddf29",
+      "title": "The chilling effects of US sanctions against Autistici/Inventati",
+      "startsAt": "2026-12-27T19:50:00Z",
+      "endsAt": "2026-12-27T20:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-chilling-effects-of-us-sanctions-against-autis/",
+      "room": "distribute"
+    },
+    {
+      "id": "07810ee0-0284-4fc7-a194-9aa71d2c4626",
+      "title": "40C3 Schedule App users meetup",
+      "startsAt": "2026-12-27T20:00:00Z",
+      "endsAt": "2026-12-27T21:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/40c3-schedule-app-users-meetup/",
+      "room": "tba."
+    },
+    {
+      "id": "55d79577-1635-5d8d-9208-900588e5ca97",
+      "title": "Gemeinsame Lesung ausgewählter Stilübungen von Queneau",
+      "startsAt": "2026-12-27T20:00:00Z",
+      "endsAt": "2026-12-27T20:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/gemeinsame-lesung-ausgewahlter-stilubungen-von-que/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "e2dfae01-7e18-5a3c-963d-7f7a243b0789",
+      "title": "Hacking the Human Code - Programming Biology, Rewriting Medicine",
+      "startsAt": "2026-12-27T20:10:00Z",
+      "endsAt": "2026-12-27T20:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hacking-the-human-code-programming-biology-rewriti/",
+      "room": "fork"
+    },
+    {
+      "id": "03206bd7-59df-5e5c-b230-3fad4fbb01e8",
+      "title": "what in Goddess’ name is queerfeminist tarot?",
+      "startsAt": "2026-12-27T20:30:00Z",
+      "endsAt": "2026-12-27T21:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/what-in-goddess-name-is-queerfeminist-tarot/",
+      "room": "inspect"
+    },
+    {
+      "id": "bb958ce8-26c3-5ebc-8097-292d87afa90d",
+      "title": "\"RIP AI\": Vom Trauern und Technologien, die es leichter machen sollen",
+      "startsAt": "2026-12-27T20:35:00Z",
+      "endsAt": "2026-12-27T21:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/rip-ai-vom-trauern-und-technologien-die-es-leichte/",
+      "room": "modify"
+    },
+    {
+      "id": "c09b4f9c-6dd1-5dd4-b92f-ba1f456079d1",
+      "title": "We don't need Mythos, we have Mythos at home - ablating frontier MoE LLM models for security research",
+      "startsAt": "2026-12-27T20:35:00Z",
+      "endsAt": "2026-12-27T21:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/we-dont-need-mythos-we-have-mythos-at-home-ablatin/",
+      "room": "access"
+    },
+    {
+      "id": "81672acf-c2e6-542f-b3f1-397e73bce641",
+      "title": "Der gemeine Ohrwurm. Ein Medley. (4m9s)",
+      "startsAt": "2026-12-27T20:40:00Z",
+      "endsAt": "2026-12-27T20:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/der-gemeine-ohrwurm-ein-medley/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "0489f06a-c422-5c88-a12d-9df777f3b7bd",
+      "title": "Tinabel rocks Nintendo DSi/3DS, and you!",
+      "startsAt": "2026-12-27T21:00:00Z",
+      "endsAt": "2026-12-27T21:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/tinabel-rocks-nintendo-dsi3ds-and-you/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "07feafd5-4670-545c-a37f-6a7183fc5f83",
+      "title": "FORCEDENTRY++: From PDF to iOS Kernel Read/Write with MIE",
+      "startsAt": "2026-12-27T21:05:00Z",
+      "endsAt": "2026-12-27T21:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/forcedentry-from-pdf-to-ios-kernel-readwrite-with-/",
+      "room": "distribute"
+    },
+    {
+      "id": "070833fa-9ed6-5270-94fc-fdbad2878774",
+      "title": "Mit dem Verfassungsschutz leben (müssen)? Ein Erfahrungsbericht",
+      "startsAt": "2026-12-27T21:05:00Z",
+      "endsAt": "2026-12-27T21:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/mit-dem-verfassungsschutz-leben-mussen-ein-erfahru/",
+      "room": "fork"
+    },
+    {
+      "id": "65803c15-b133-5ecc-b7da-824af0eaeee3",
+      "title": "The Global South Has Entered the Chat: Awaiting Mod Bot Approval",
+      "startsAt": "2026-12-27T21:25:00Z",
+      "endsAt": "2026-12-27T22:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-global-south-has-entered-the-chat-awaiting-mod/",
+      "room": "inspect"
+    },
+    {
+      "id": "b7df62b6-ce43-59bd-acc7-55640077cc25",
+      "title": "Abolish centralized identity - how to shift the paradigm from server-controlled to decentralized profiles",
+      "startsAt": "2026-12-27T21:30:00Z",
+      "endsAt": "2026-12-27T22:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/abolish-centralized-identity-how-to-shift-the-para/",
+      "room": "modify"
+    },
+    {
+      "id": "6d581dd2-3d15-5f47-96f5-30c15d604dd1",
+      "title": "Ausweis bitte!",
+      "startsAt": "2026-12-27T21:30:00Z",
+      "endsAt": "2026-12-27T22:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/ausweis-bitte/",
+      "room": "access"
+    },
+    {
+      "id": "51da373d-0fe5-463d-b076-8024820e009b",
+      "title": "Chaos Cannabis Cup",
+      "startsAt": "2026-12-27T22:00:00Z",
+      "endsAt": "2026-12-28T00:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/chaos-cannabis-cup/",
+      "room": "Cannabis Assembly"
+    },
+    {
+      "id": "f9bd3f56-f5ef-5d67-b13e-f5278d9aab14",
+      "title": "Im Osten viel Neues: Leben und Arbeiten in der Killchain",
+      "startsAt": "2026-12-27T22:00:00Z",
+      "endsAt": "2026-12-27T23:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/im-osten-viel-neues-leben-und-arbeiten-in-der-kill/",
+      "room": "distribute"
+    },
+    {
+      "id": "190b9085-51ea-5205-a4a6-cd06d035b3cb",
+      "title": "Model Citizens on the Wire: Teaching Audinate's Dante to Speak Open",
+      "startsAt": "2026-12-27T22:00:00Z",
+      "endsAt": "2026-12-27T23:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/model-citizens-on-the-wire-teaching-audinates-dant/",
+      "room": "fork"
+    },
+    {
+      "id": "caa11b65-1c01-5b2c-89d9-af10f0fe2272",
+      "title": "Nintendo Switch Karaoke",
+      "startsAt": "2026-12-27T22:00:00Z",
+      "endsAt": "2026-12-27T23:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/nintendo-switch-karaoke/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "89acf789-760d-4b81-9924-56f73719d493",
+      "title": "Rubber Walk",
+      "startsAt": "2026-12-27T22:00:00Z",
+      "endsAt": "2026-12-27T22:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/rubber-walk/",
+      "room": "In front of Kinky Geeks"
+    },
+    {
+      "id": "7a41c2ed-b9ee-5879-b712-0ddb36cc2c8b",
+      "title": "\"All we need is love... and solidarity\" - Eine politische Dating-App gegen den Faschismus",
+      "startsAt": "2026-12-27T22:20:00Z",
+      "endsAt": "2026-12-27T23:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/all-we-need-is-love-and-solidarity-eine-politische/",
+      "room": "modify"
+    },
+    {
+      "id": "c441969b-a2cf-5dca-943e-acc8c7b527b6",
+      "title": "The Kernel is Optional: Running Wi-Fi Drivers in Userspace",
+      "startsAt": "2026-12-27T22:20:00Z",
+      "endsAt": "2026-12-27T23:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-kernel-is-optional-running-wi-fi-drivers-in-us/",
+      "room": "inspect"
+    },
+    {
+      "id": "42d21069-0a04-5dbf-bee6-4918492b52f7",
+      "title": "Ehm, also eigentlich... - Die Show für Besserwisser",
+      "startsAt": "2026-12-27T23:15:00Z",
+      "endsAt": "2026-12-27T23:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/ehm-also-eigentlich-die-show-fur-besserwisser/",
+      "room": "modify"
+    },
+    {
+      "id": "3484a798-8b98-50e1-87aa-bda582acd2b3",
+      "title": "Textile Repairs for Everyone",
+      "startsAt": "2026-12-27T23:15:00Z",
+      "endsAt": "2026-12-27T23:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/textile-repairs-for-everyone/",
+      "room": "distribute"
+    },
+    {
+      "id": "bbe362e2-0fdc-578e-90b8-fd7c8589cdb4",
+      "title": "Zwillingswelten",
+      "startsAt": "2026-12-27T23:15:00Z",
+      "endsAt": "2026-12-28T00:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/zwillingswelten/",
+      "room": "access"
+    },
+    {
+      "id": "3d6b037e-68b6-427c-92ba-2e8645348c6e",
+      "title": "Chaos Cat Cuddlepile",
+      "startsAt": "2026-12-28T00:30:00Z",
+      "endsAt": "2026-12-28T00:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/chaos-cat-cuddlepile/",
+      "room": "pending - if i can change it - otherwise: Berlin (BER) Assembly"
+    },
+    {
+      "id": "847358c2-6979-5a68-8a76-cb1bfee71ba7",
+      "title": "Junghacker:innentag Einführung",
+      "startsAt": "2026-12-28T09:00:00Z",
+      "endsAt": "2026-12-28T09:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/junghackerinnentag-einfuhrung/",
+      "room": "modify"
+    },
+    {
+      "id": "31f8991b-59e1-48c4-a3f4-f9a04096885a",
+      "title": "Breakdown of a Breakthrough: Poincaré Conjecture and Picking Mushrooms",
+      "startsAt": "2026-12-28T09:30:00Z",
+      "endsAt": "2026-12-28T09:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/breakdown-of-a-breakthrough-poincare-conjecture/"
+    },
+    {
+      "id": "f2305399-79fd-43f9-ae1a-76077dc93992",
+      "title": "Breakdown of a Breakthrough: Quantum Electrodynamics and Yang–Mills Theory Exist!",
+      "startsAt": "2026-12-28T09:30:00Z",
+      "endsAt": "2026-12-28T09:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/breakdown-of-a-breakthrough-quantum-electrodynamic/"
+    },
+    {
+      "id": "e23c99cc-9350-44fb-8918-d193db9ae771",
+      "title": "Breakdown of a Breakthrough: Riemann Hypothesis and the Music of the Primes",
+      "startsAt": "2026-12-28T09:30:00Z",
+      "endsAt": "2026-12-28T09:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/breakdown-of-a-breakthrough-riemann-hypothesis/"
+    },
+    {
+      "id": "50a7b085-db4c-420c-96ea-abc2601cce85",
+      "title": "Electronic Instruments Jam Session (read description!)",
+      "startsAt": "2026-12-28T09:30:00Z",
+      "endsAt": "2026-12-28T11:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/electronic-instruments-jam-session-read-descriptio/"
+    },
+    {
+      "id": "7f34f993-7ec6-4014-b176-0ae83d76058b",
+      "title": "Shitty Robot Workshop",
+      "startsAt": "2026-12-28T09:30:00Z",
+      "endsAt": "2026-12-28T19:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/shitty-robot-workshop/",
+      "room": "Ein Ort mit Tischen"
+    },
+    {
+      "id": "7eb4aae5-d8f5-45a7-b26e-3a13c39ffda5",
+      "title": "öD Meetup",
+      "startsAt": "2026-12-28T10:00:00Z",
+      "endsAt": "2026-12-28T10:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/od-meetup/"
+    },
+    {
+      "id": "2e19fbbb-f3cc-575b-86c7-4cf36ed1d5bb",
+      "title": "Online Ads and Mercenary Spyware: A Match Made in Heaven?",
+      "startsAt": "2026-12-28T10:00:00Z",
+      "endsAt": "2026-12-28T10:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/online-ads-and-mercenary-spyware-a-match-made-in-h/",
+      "room": "access"
+    },
+    {
+      "id": "52d0fa49-b3d7-4992-87af-a4355b0142eb",
+      "title": "Outdoors Workout: Let's sport together! Day 1",
+      "startsAt": "2026-12-28T10:00:00Z",
+      "endsAt": "2026-12-28T10:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/outdoors-workout-lets-sport-together-day-1/",
+      "room": "Eingang der Messehalle Hamburg (Messeplatz 1)"
+    },
+    {
+      "id": "a33485f2-86ca-48f7-b0a8-dd24a958adeb",
+      "title": "Say It Out Loud: Real Stories of Being Left Out and Being Seen!",
+      "startsAt": "2026-12-28T10:00:00Z",
+      "endsAt": "2026-12-28T11:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/tell-your-story-when-difference-breaks-things-and-/"
+    },
+    {
+      "id": "9cb0ad68-69c3-5ca5-9da3-de13651a2d5a",
+      "title": "Story Seeds vs Climate Slop: How Solarpunk Artists Envision Futures Image Models Cannot",
+      "startsAt": "2026-12-28T10:00:00Z",
+      "endsAt": "2026-12-28T10:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/story-seeds-vs-climate-slop-how-solarpunk-artists-/",
+      "room": "modify"
+    },
+    {
+      "id": "3c6c4df4-4440-5157-afa1-670e1860cc56",
+      "title": "Lightning Talks – Tag 2",
+      "startsAt": "2026-12-28T10:10:00Z",
+      "endsAt": "2026-12-28T12:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/lightning-talks-tag-2/",
+      "room": "fork"
+    },
+    {
+      "id": "5c3768b6-2e23-57b6-afaa-b17032e2aa24",
+      "title": "The Network is watching you back: Your cell tower is becoming a radar, and your ISP a toll booth",
+      "startsAt": "2026-12-28T10:10:00Z",
+      "endsAt": "2026-12-28T11:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-network-is-watching-you-back-your-cell-tower-i/",
+      "room": "inspect"
+    },
+    {
+      "id": "3836bf3f-c6bf-5767-b1a6-2d75a84b23af",
+      "title": "Hands-Free Lockpicking: Opening Doors Like in The Movies",
+      "startsAt": "2026-12-28T10:15:00Z",
+      "endsAt": "2026-12-28T10:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hands-free-lockpicking-opening-doors-like-in-the-m/",
+      "room": "distribute"
+    },
+    {
+      "id": "a024c59c-0e60-5d29-bb01-e080c32a40c5",
+      "title": "From Bystander to Ally - Die Community heute praktisch stärken!",
+      "startsAt": "2026-12-28T10:55:00Z",
+      "endsAt": "2026-12-28T11:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/from-bystander-to-ally-die-community-heute-praktis/",
+      "room": "modify"
+    },
+    {
+      "id": "a0c0a6b4-8667-55e3-a06e-3d9bb81ec7a5",
+      "title": "Uncovering Global Exploitation in the Telecom Ecosystem",
+      "startsAt": "2026-12-28T10:55:00Z",
+      "endsAt": "2026-12-28T11:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/uncovering-global-exploitation-in-the-telecom-ecos/",
+      "room": "access"
+    },
+    {
+      "id": "18a302a2-c85d-4c08-9df7-876c1f4ddadd",
+      "title": "Jurist:innentreffen",
+      "startsAt": "2026-12-28T11:00:00Z",
+      "endsAt": "2026-12-28T12:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/juristinnentreffen/"
+    },
+    {
+      "id": "f5bfbc10-cbdf-57af-9a93-843ba7ae3197",
+      "title": "Fiat: surrender between humans and machines",
+      "startsAt": "2026-12-28T11:30:00Z",
+      "endsAt": "2026-12-28T12:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/fiat-surrender-between-humans-and-machines/",
+      "room": "distribute"
+    },
+    {
+      "id": "d1eab6d1-8582-57ee-b152-8941ee065716",
+      "title": "Liberating RF calibration: build your own electronic calibration module",
+      "startsAt": "2026-12-28T11:30:00Z",
+      "endsAt": "2026-12-28T12:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/liberating-rf-calibration-build-your-own-electroni/",
+      "room": "inspect"
+    },
+    {
+      "id": "47378084-e426-576e-aad6-8de09d66ebc0",
+      "title": "Die Multitude zieht vor Gericht: Kollektivklagen gegen Big Tech",
+      "startsAt": "2026-12-28T11:50:00Z",
+      "endsAt": "2026-12-28T12:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/die-multitude-zieht-vor-gericht-kollektivklagen-ge/",
+      "room": "modify"
+    },
+    {
+      "id": "9cfb22b4-6cc9-5539-b137-b48885f3da18",
+      "title": "Fixing php2shell",
+      "startsAt": "2026-12-28T11:50:00Z",
+      "endsAt": "2026-12-28T12:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/fixing-php2shell/",
+      "room": "access"
+    },
+    {
+      "id": "03f27eaf-7868-4f77-af16-7fcc7fba97cf",
+      "title": "Search engine creator meetup 2nd winter edition",
+      "startsAt": "2026-12-28T12:00:00Z",
+      "endsAt": "2026-12-28T13:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/search-engine-creator-meetup-2nd-edition/"
+    },
+    {
+      "id": "894f62f8-e1ac-57bf-8107-c2ca9e2a378e",
+      "title": "An Open Book: The Security of the Amazon Kindle",
+      "startsAt": "2026-12-28T12:25:00Z",
+      "endsAt": "2026-12-28T13:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/an-open-book-the-security-of-the-amazon-kindle/",
+      "room": "fork"
+    },
+    {
+      "id": "6b81437e-5a69-51b3-9ff0-5429f6545498",
+      "title": "Grundrechte geschüttelt und gerührt - Was deutsche Geheimdienste jetzt dürfen",
+      "startsAt": "2026-12-28T12:25:00Z",
+      "endsAt": "2026-12-28T13:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/grundrechte-geschuttelt-und-geruhrt-was-deutsche-g/",
+      "room": "distribute"
+    },
+    {
+      "id": "9a108ba9-e7d1-5b71-bcb7-72b61877a492",
+      "title": "WG-Gesucht-Mining - Von hohen Mieten und der verlorenen Unschuld von Wohngemeinschaften",
+      "startsAt": "2026-12-28T12:25:00Z",
+      "endsAt": "2026-12-28T13:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/wg-gesucht-mining-von-hohen-mieten-und-der-verlore/",
+      "room": "inspect"
+    },
+    {
+      "id": "d7f568f6-95b5-5943-a8d1-ac3214d7830a",
+      "title": "The Ultimate ET-SoC-1 talk",
+      "startsAt": "2026-12-28T12:45:00Z",
+      "endsAt": "2026-12-28T13:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-ultimate-et-soc-1-talk/",
+      "room": "modify"
+    },
+    {
+      "id": "f810db51-1a60-4ba3-ad3d-8db4fee44ca6",
+      "title": "Analog Photography Meetup",
+      "startsAt": "2026-12-28T13:00:00Z",
+      "endsAt": "2026-12-28T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/analog-photography-meetup/"
+    },
+    {
+      "id": "f5dfb2de-757e-48a0-b84a-8fb93cfae84f",
+      "title": "Breakdown of a Breakthrough: Navier–Stokes Blows Up",
+      "startsAt": "2026-12-28T13:00:00Z",
+      "endsAt": "2026-12-28T13:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/breakdown-of-a-breakthrough/"
+    },
+    {
+      "id": "b34a25ab-9e88-4cc2-95be-40f6c5d41091",
+      "title": "Das Bahnchaos",
+      "startsAt": "2026-12-28T13:00:00Z",
+      "endsAt": "2026-12-28T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/das-bahnchaos/"
+    },
+    {
+      "id": "dee0ffa3-3103-4efe-aaad-f2a6d1258fc1",
+      "title": "Do you have trust issues with your AI?",
+      "startsAt": "2026-12-28T13:00:00Z",
+      "endsAt": "2026-12-28T13:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/trustworthy-ai/"
+    },
+    {
+      "id": "8d10bc64-2c06-4041-a6a7-dbd53e02c4e2",
+      "title": "VOC exchange",
+      "startsAt": "2026-12-28T13:00:00Z",
+      "endsAt": "2026-12-28T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/voc-exchange/",
+      "room": "near VOC Office – TBD, placeholder date"
+    },
+    {
+      "id": "2c6cfabc-d820-5f62-86d9-a326bb19c667",
+      "title": "Bringing your robot vacuums back from the dead",
+      "startsAt": "2026-12-28T13:05:00Z",
+      "endsAt": "2026-12-28T13:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/bringing-your-robot-vacuums-back-from-the-dead/",
+      "room": "access"
+    },
+    {
+      "id": "25fc36cf-1f1e-54a4-9cea-0810cc480215",
+      "title": "Breaking AES for the Price of a Kebab: DIY Side-Channel Power Analysis Without a ChipWhisperer",
+      "startsAt": "2026-12-28T13:20:00Z",
+      "endsAt": "2026-12-28T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/breaking-aes-for-the-price-of-a-kebab-diy-side-cha/",
+      "room": "distribute"
+    },
+    {
+      "id": "a9775ea8-8e53-5c76-98a0-2fddb5245712",
+      "title": "Denk mal drüber nach - KI & Kritisches Denken an Universitäten",
+      "startsAt": "2026-12-28T13:20:00Z",
+      "endsAt": "2026-12-28T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/denk-mal-druber-nach-ki-kritisches-denken-an-unive/",
+      "room": "inspect"
+    },
+    {
+      "id": "02a3e117-54a5-5cb9-9cba-91356447ac05",
+      "title": "Small, quirky, needy: building language models from scratch",
+      "startsAt": "2026-12-28T13:20:00Z",
+      "endsAt": "2026-12-28T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/small-quirky-needy-building-language-models-from-s/",
+      "room": "fork"
+    },
+    {
+      "id": "545a892a-95d2-4b64-a130-dc4490c91b83",
+      "title": "🐶 puppy / pupplayer meetup at/in ballpit 🔵 🔴 ⚪",
+      "startsAt": "2026-12-28T13:45:00Z",
+      "endsAt": "2026-12-28T15:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/puppy-pupplayer-meetup-atin-ballpit/",
+      "room": "Bällebad"
+    },
+    {
+      "id": "78434a2f-ca71-586d-9f57-fc0155614394",
+      "title": "Netzpolitik in der Schweiz: Zwischen Bodensee und Matterhorn",
+      "startsAt": "2026-12-28T13:45:00Z",
+      "endsAt": "2026-12-28T14:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/netzpolitik-in-der-schweiz-zwischen-bodensee-und-m/",
+      "room": "modify"
+    },
+    {
+      "id": "701154f4-50b6-5423-9f23-2a4c7975c0ed",
+      "title": "Bare-metal GPS: Hello, satellite! Learning signal processing in Python, all the way down to the FPGA",
+      "startsAt": "2026-12-28T14:00:00Z",
+      "endsAt": "2026-12-28T14:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/bare-metal-gps-hello-satellite-learning-signal-pro/",
+      "room": "access"
+    },
+    {
+      "id": "4cead304-f971-4b9d-98f2-07659ac1413c",
+      "title": "Blood On The Clocktower - Trouble Brewing",
+      "startsAt": "2026-12-28T14:00:00Z",
+      "endsAt": "2026-12-28T16:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/blood-on-the-clocktower-trouble-brewing/"
+    },
+    {
+      "id": "df0714c7-f695-4e03-af47-f32068d3dea0",
+      "title": "damals(tm) - Hörertreffen",
+      "startsAt": "2026-12-28T14:00:00Z",
+      "endsAt": "2026-12-28T14:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/damalstm-horertreffen/",
+      "room": "c-base treff am turm"
+    },
+    {
+      "id": "e381b742-a8e8-4ffe-9b65-dce618b9e857",
+      "title": "Haecksen-Picnic",
+      "startsAt": "2026-12-28T14:00:00Z",
+      "endsAt": "2026-12-28T14:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/haecksen-picnic/"
+    },
+    {
+      "id": "e362bf2b-5ead-417f-ba12-bbfe09752f59",
+      "title": "KI in der Softwareentwicklung - Austausch",
+      "startsAt": "2026-12-28T14:00:00Z",
+      "endsAt": "2026-12-28T14:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/ki-in-der-softwareentwicklung-austausch/"
+    },
+    {
+      "id": "e079c0ea-4c4b-4885-b996-164f6079d0b8",
+      "title": "NixOS Install Party",
+      "startsAt": "2026-12-28T14:00:00Z",
+      "endsAt": "2026-12-28T16:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/nixos-install-party/"
+    },
+    {
+      "id": "e5d0010e-ab26-5466-af81-9817e9f2e850",
+      "title": "Anonymization TÜV: How to check if your anonymization is street-legal",
+      "startsAt": "2026-12-28T14:15:00Z",
+      "endsAt": "2026-12-28T14:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/anonymization-tuv-how-to-check-if-your-anonymizati/",
+      "room": "inspect"
+    },
+    {
+      "id": "cee55e75-1128-5ce1-b2c4-8257d7657a6c",
+      "title": "Anonymous credentials for internet censorship resistance",
+      "startsAt": "2026-12-28T14:15:00Z",
+      "endsAt": "2026-12-28T14:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/anonymous-credentials-for-internet-censorship-resi/",
+      "room": "distribute"
+    },
+    {
+      "id": "8c325352-4d89-5bd6-8e2f-7579d76a8856",
+      "title": "From Silicon to Spectrum: Reverse Engineering DJI's Drone Security Stack",
+      "startsAt": "2026-12-28T14:15:00Z",
+      "endsAt": "2026-12-28T14:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/from-silicon-to-spectrum-reverse-engineering-djis-/",
+      "room": "fork"
+    },
+    {
+      "id": "73c7e905-f557-44af-8a93-808e04f14708",
+      "title": "Bye bye Claude - Self-host your AI teammates for agentic working, coding & learning.",
+      "startsAt": "2026-12-28T14:30:00Z",
+      "endsAt": "2026-12-28T16:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/bye-bye-claude-self-host-your-ai-teammates-for-age/"
+    },
+    {
+      "id": "00d2d79a-ac3d-4c69-bc37-50c5c123a534",
+      "title": "Widelands Lan-Party",
+      "startsAt": "2026-12-28T14:30:00Z",
+      "endsAt": "2026-12-28T16:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/widelands-party/"
+    },
+    {
+      "id": "5a5bdc88-c68a-545a-9e68-f885b255a415",
+      "title": "bitflip: Development and Flight of a Jugend hackt Research Module aboard the MAPHEUS-17 Rocket",
+      "startsAt": "2026-12-28T14:40:00Z",
+      "endsAt": "2026-12-28T15:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/bitflip-development-and-flight-of-a-jugend-hackt-r/",
+      "room": "modify"
+    },
+    {
+      "id": "74f0018a-8163-5e5d-9827-febded98c2c1",
+      "title": "Ankommen ist optional - Wie Japan Züge baut, deren eigentlicher Zweck die Fahrt ist",
+      "startsAt": "2026-12-28T14:55:00Z",
+      "endsAt": "2026-12-28T15:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/ankommen-ist-optional-wie-japan-zuge-baut-deren-ei/",
+      "room": "access"
+    },
+    {
+      "id": "5d0af5f4-8e86-4bc4-a611-f2a7108b9e5f",
+      "title": "420 Preparations - Day2",
+      "startsAt": "2026-12-28T15:00:00Z",
+      "endsAt": "2026-12-28T15:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/420-preparations-day2/",
+      "room": "Cannabis Assembly"
+    },
+    {
+      "id": "80f4516f-ad62-48ed-b73a-7414bb8c0840",
+      "title": "Demonstrating my own written CI System (NixOS)",
+      "startsAt": "2026-12-28T15:00:00Z",
+      "endsAt": "2026-12-28T16:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/demonstrating-my-own-written-ci-system-nixos/",
+      "room": "NixOS Assembly"
+    },
+    {
+      "id": "ac9b00fa-dc8c-47e2-b3a8-969b3a1b802f",
+      "title": "DIY spikey collars and bracelets",
+      "startsAt": "2026-12-28T15:00:00Z",
+      "endsAt": "2026-12-28T16:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/diy-spikey-collars-and-bracelets/",
+      "room": "chaosdorf assembly"
+    },
+    {
+      "id": "ad6b3916-5ab0-4f02-8edc-e0963688a06f",
+      "title": "ImmoscoutWatch - 1 Jahr auf dem digitalen Wohnungsmarkt",
+      "startsAt": "2026-12-28T15:00:00Z",
+      "endsAt": "2026-12-28T16:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/immoscoutwatch-1-jahr-auf-dem-digitalen-wohnungsma/"
+    },
+    {
+      "id": "f268ffc2-c900-4588-861f-3620a051787c",
+      "title": "Selbst und ständig – oder frei und selbstbestimmt? Der Freelancer-Fishbowl",
+      "startsAt": "2026-12-28T15:00:00Z",
+      "endsAt": "2026-12-28T16:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/selbst-und-standig-oder-frei-und-selbstbestimmt-de/",
+      "room": "SoS Workshop D"
+    },
+    {
+      "id": "7d5a9be9-c9cd-5de3-9568-687b68f4b331",
+      "title": "Monitoring Security Meshes with Time Domain Reflectometry",
+      "startsAt": "2026-12-28T15:10:00Z",
+      "endsAt": "2026-12-28T15:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/monitoring-security-meshes-with-time-domain-reflec/",
+      "room": "fork"
+    },
+    {
+      "id": "e311d4fd-acb5-56d3-bdf4-ec2cb6abc8a2",
+      "title": "Privacy for Sale",
+      "startsAt": "2026-12-28T15:10:00Z",
+      "endsAt": "2026-12-28T15:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/privacy-for-sale/",
+      "room": "inspect"
+    },
+    {
+      "id": "a684ac0a-7237-5cf3-b917-388502a598dd",
+      "title": "The Surveillance Laboratory of the occupation. On the Camera Network “Hebron Smart City”",
+      "startsAt": "2026-12-28T15:10:00Z",
+      "endsAt": "2026-12-28T15:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-surveillance-laboratory-of-the-occupation-on-t/",
+      "room": "distribute"
+    },
+    {
+      "id": "9f286f36-1570-4fba-9049-441b073f74a6",
+      "title": "CYBERWITCHING with the Chaos",
+      "startsAt": "2026-12-28T15:30:00Z",
+      "endsAt": "2026-12-28T16:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/cyberwitching-with-the-chaos/",
+      "room": "Trans* Feminist Server assembly- KOMONA"
+    },
+    {
+      "id": "67bfd710-9106-45f9-b2ba-80af2ab31ef0",
+      "title": "The Internet is for agents now. All agents are welcome. Humans also. Maybe.",
+      "startsAt": "2026-12-28T15:30:00Z",
+      "endsAt": "2026-12-28T16:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-internet-is-for-agents-now-all-agents-welcome-/"
+    },
+    {
+      "id": "ac08e7ff-af6f-56e6-934b-3d653cdd420a",
+      "title": "APDU Smuggling: Attacking Calypso-Based Ticketing Systems",
+      "startsAt": "2026-12-28T15:35:00Z",
+      "endsAt": "2026-12-28T16:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/apdu-smuggling-attacking-calypso-based-ticketing-s/",
+      "room": "modify"
+    },
+    {
+      "id": "8863df59-00fa-5100-b463-307733c68490",
+      "title": "CCC-Jahresrückblick",
+      "startsAt": "2026-12-28T15:50:00Z",
+      "endsAt": "2026-12-28T17:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/ccc-jahresruckblick/",
+      "room": "access"
+    },
+    {
+      "id": "0e900c1f-1f75-5dbf-9719-9c263f08981b",
+      "title": "Das kleine 161",
+      "startsAt": "2026-12-28T16:00:00Z",
+      "endsAt": "2026-12-28T16:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/das-kleine-161/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "ccc86212-8c33-414b-b058-43e0340a9b48",
+      "title": "EDRi Network, Allies & Friends: An Informal Congress Meet-up",
+      "startsAt": "2026-12-28T16:00:00Z",
+      "endsAt": "2026-12-28T17:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/edri-network-partners-informal-meet-up/",
+      "room": "Somewhere within the Bits & Bäume habitat, it's just an informal meet-up."
+    },
+    {
+      "id": "ab520ae5-03a3-420e-a980-75eaf717f5c6",
+      "title": "Gesundheit besser digitalisieren",
+      "startsAt": "2026-12-28T16:00:00Z",
+      "endsAt": "2026-12-28T16:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/gesundheitsdaten-besser-digitalisieren/",
+      "room": "Bits & Baeume"
+    },
+    {
+      "id": "028aa783-e4d4-5525-a0ff-f2b4a59796d4",
+      "title": "Fuzzing is not dead!",
+      "startsAt": "2026-12-28T16:10:00Z",
+      "endsAt": "2026-12-28T16:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/fuzzing-is-not-dead/",
+      "room": "distribute"
+    },
+    {
+      "id": "9c1af304-4d0c-5fb3-93c8-773cb3e13db3",
+      "title": "sudo fly – Humans, Automation and Insiders in Critical Systems",
+      "startsAt": "2026-12-28T16:10:00Z",
+      "endsAt": "2026-12-28T16:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/sudo-fly-humans-automation-and-insiders-in-critica/",
+      "room": "inspect"
+    },
+    {
+      "id": "1089813d-6cd1-5c21-8d44-8d2fafd1864e",
+      "title": "We Built a Wheelchair out of Scraps and Spite",
+      "startsAt": "2026-12-28T16:10:00Z",
+      "endsAt": "2026-12-28T16:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/we-built-a-wheelchair-out-of-scraps-and-spite/",
+      "room": "fork"
+    },
+    {
+      "id": "a99499e0-d52d-4a3b-8cbd-219ba98c1468",
+      "title": "AI and Mental Health Meetup: Overload, job worries and everything in between",
+      "startsAt": "2026-12-28T16:30:00Z",
+      "endsAt": "2026-12-28T17:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/ai-and-mental-health-meetup-overload-job-worries-a/",
+      "organizer": "Glowing Kitty"
+    },
+    {
+      "id": "d303710b-ab72-56d5-b90d-a25c229482d3",
+      "title": "Nahphantastik: Science Fiction als Notwehr",
+      "startsAt": "2026-12-28T16:30:00Z",
+      "endsAt": "2026-12-28T17:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/nahphantastik-science-fiction-als-notwehr/",
+      "room": "modify"
+    },
+    {
+      "id": "54c63fbf-d7cf-53ff-ad93-34a40ad6624c",
+      "title": "Angst vor Arbeit",
+      "startsAt": "2026-12-28T17:00:00Z",
+      "endsAt": "2026-12-28T17:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/angst-vor-arbeit/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "9178c931-3020-4f0c-afb0-8367957c0b0e",
+      "title": "The Digital Omnibus on Data is going on winter break. Your rights are not.",
+      "startsAt": "2026-12-28T17:00:00Z",
+      "endsAt": "2026-12-28T17:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-digital-omnibus-is-going-on-winter-break-your-/",
+      "room": "Somewhere within the Bits & Bäume habitat, it's an informal session open to everyone."
+    },
+    {
+      "id": "8b80a193-85a1-5295-a03f-5c9729aad4e7",
+      "title": "Ghost in the scope: exploiting lab equipment",
+      "startsAt": "2026-12-28T17:05:00Z",
+      "endsAt": "2026-12-28T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/ghost-in-the-scope-exploiting-lab-equipment/",
+      "room": "inspect"
+    },
+    {
+      "id": "c8957ea6-11d9-599f-8233-862a72a9e6b5",
+      "title": "Hold My Torque: How to test a robotic arm in zero-G",
+      "startsAt": "2026-12-28T17:05:00Z",
+      "endsAt": "2026-12-28T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hold-my-torque-how-to-test-a-robotic-arm-in-zero-g/",
+      "room": "distribute"
+    },
+    {
+      "id": "6eeab66f-f5c1-5754-b517-43adff7cdb28",
+      "title": "Now or Never: Building a Pendulum Clock from Anything and Inventing a New World Time",
+      "startsAt": "2026-12-28T17:05:00Z",
+      "endsAt": "2026-12-28T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/now-or-never-building-a-pendulum-clock-from-anythi/",
+      "room": "fork"
+    },
+    {
+      "id": "447846a6-ba67-49de-b3ee-a310081a2e84",
+      "title": "Breaking Open Hearing Technology",
+      "startsAt": "2026-12-28T17:30:00Z",
+      "endsAt": "2026-12-28T18:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/breaking-open-hearing-technology/"
+    },
+    {
+      "id": "7dc8fedf-9bdc-51b2-a824-abfeb752d104",
+      "title": "Sturm und Drang und Rückenschmerzen - eine Punkrocksongtextlesung",
+      "startsAt": "2026-12-28T18:00:00Z",
+      "endsAt": "2026-12-28T19:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/sturm-und-drang-und-ruckenschmerzen-eine-punkrocks/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "0cc6d2e2-4782-5ad3-8062-2b77660091fd",
+      "title": "Ups, we did it again: Fake Science Factory 2.0, unterwegs in der Schattenwelt der Wissenschaft.",
+      "startsAt": "2026-12-28T18:45:00Z",
+      "endsAt": "2026-12-28T19:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/ups-we-did-it-again-fake-science-factory-20-unterw/",
+      "room": "access"
+    },
+    {
+      "id": "719e4a10-0b05-5ae9-8690-f00831d49de4",
+      "title": "Was können demokratische Kräfte von den serbischen Student*innen lernen?",
+      "startsAt": "2026-12-28T18:45:00Z",
+      "endsAt": "2026-12-28T19:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/was-konnen-demokratische-krafte-von-den-serbischen/",
+      "room": "modify"
+    },
+    {
+      "id": "73614cd0-171a-44cd-b8f0-25c7d0dd8d85",
+      "title": "An Overview of Gravity",
+      "startsAt": "2026-12-28T19:00:00Z",
+      "endsAt": "2026-12-28T19:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/an-overview-of-gravity/"
+    },
+    {
+      "id": "7479bff9-229d-4690-b043-5609a9964247",
+      "title": "Crazy Quantum Phenomena",
+      "startsAt": "2026-12-28T19:00:00Z",
+      "endsAt": "2026-12-28T19:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/crazy-quantum-phenomena/"
+    },
+    {
+      "id": "07040d66-52cf-40c4-93b7-31d7ed2e3704",
+      "title": "Formal verification quick-dive: proving Alberti's cipher in Lean",
+      "startsAt": "2026-12-28T19:00:00Z",
+      "endsAt": "2026-12-28T19:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/formal-verification-quick-dive-proving-albertis-ci/"
+    },
+    {
+      "id": "51a49267-3786-5d72-8fdc-c48c97126fe5",
+      "title": "Hunting for the Worm: The Recovery of the Morris Worm’s Original Source Code After 38 Years",
+      "startsAt": "2026-12-28T19:00:00Z",
+      "endsAt": "2026-12-28T20:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hunting-for-the-worm-the-recovery-of-the-morris-wo/",
+      "room": "distribute"
+    },
+    {
+      "id": "b4c6c0a2-8945-5d8d-8dc9-6ec831307a5a",
+      "title": "A semi-automatic technique of malicious domain detection",
+      "startsAt": "2026-12-28T19:15:00Z",
+      "endsAt": "2026-12-28T19:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/a-semi-automatic-technique-of-malicious-domain-det/",
+      "room": "inspect"
+    },
+    {
+      "id": "134bab62-da01-588e-ac5d-cbc2b27e4dfe",
+      "title": "Downward Facing Dialogue",
+      "startsAt": "2026-12-28T19:15:00Z",
+      "endsAt": "2026-12-28T19:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/downward-facing-dialogue/",
+      "room": "fork"
+    },
+    {
+      "id": "cbf6060e-ad85-5450-983d-b0d81012b7c6",
+      "title": "Antifa-Buzzerquiz",
+      "startsAt": "2026-12-28T19:30:00Z",
+      "endsAt": "2026-12-28T21:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/antifa-buzzerquiz/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "1d9f0547-13a1-53dc-913c-f0ac0450847f",
+      "title": "The future of electronics is European: A sovereign factory in Hamburg",
+      "startsAt": "2026-12-28T19:40:00Z",
+      "endsAt": "2026-12-28T20:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-future-of-electronics-is-european-a-sovereign-/",
+      "room": "access"
+    },
+    {
+      "id": "021f80bd-26b2-54ea-960f-9684cbf06637",
+      "title": "ABNORMAL – was zählt? wer zahlt?",
+      "startsAt": "2026-12-28T20:00:00Z",
+      "endsAt": "2026-12-28T20:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/abnormal-was-zahlt-wer-zahlt/",
+      "room": "modify"
+    },
+    {
+      "id": "c2226cc3-9dbc-40a2-89a4-55f493f7ff0b",
+      "title": "DECT hacking meetup",
+      "startsAt": "2026-12-28T20:00:00Z",
+      "endsAt": "2026-12-28T23:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/dect-hacking-meetup/",
+      "room": "the dect.fail assembly desk"
+    },
+    {
+      "id": "64661cf1-29b8-58fa-a87f-078fb81c60bb",
+      "title": "Der Roller, der uns versprochen wurde",
+      "startsAt": "2026-12-28T20:10:00Z",
+      "endsAt": "2026-12-28T20:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/der-roller-der-uns-versprochen-wurde/",
+      "room": "fork"
+    },
+    {
+      "id": "ff1a9559-8855-5db4-a1ea-d4742e2df11a",
+      "title": "Fingerprinting the Terminally Online: Lies, Damned Lies, and TERM=xterm-256color",
+      "startsAt": "2026-12-28T20:10:00Z",
+      "endsAt": "2026-12-28T20:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/fingerprinting-the-terminally-online-lies-damned-l/",
+      "room": "inspect"
+    },
+    {
+      "id": "1086bd3e-5e3b-5d13-ac5f-a80667ffda79",
+      "title": "How to make drugs offline (slowly): Maths instead of pharmacological 'model citizens'",
+      "startsAt": "2026-12-28T20:10:00Z",
+      "endsAt": "2026-12-28T20:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/how-to-make-drugs-offline-slowly-maths-instead-of-/",
+      "room": "distribute"
+    },
+    {
+      "id": "f1a70792-1282-469a-abbd-22e5cc14ed68",
+      "title": "Streik! & Gewerkschafts Meet-Up",
+      "startsAt": "2026-12-28T20:30:00Z",
+      "endsAt": "2026-12-28T20:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/streik-gewerkschafts-meet-up/",
+      "room": "To be decided"
+    },
+    {
+      "id": "2aeca598-3320-5589-a865-099e765aff7d",
+      "title": "Fragend schreiten wir voran - Best of Informationsfreiheit",
+      "startsAt": "2026-12-28T20:35:00Z",
+      "endsAt": "2026-12-28T21:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/fragend-schreiten-wir-voran-best-of-informationsfr/",
+      "room": "access"
+    },
+    {
+      "id": "1425947a-c939-55ee-a353-8224f4abd99e",
+      "title": "Hello Again: Brute-Forcing Windows PINs by Exploiting Replay Protected Monotonic Counters",
+      "startsAt": "2026-12-28T20:55:00Z",
+      "endsAt": "2026-12-28T21:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hello-again-brute-forcing-windows-pins-by-exploiti/",
+      "room": "modify"
+    },
+    {
+      "id": "d9b3596c-8f41-4b2b-a87b-d22e7cf4ae44",
+      "title": "Wo versteckt sich das Teilchen? Wir suchen dunkle Materie beruflich und wollen euch davon erzählen!",
+      "startsAt": "2026-12-28T21:00:00Z",
+      "endsAt": "2026-12-28T21:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/wo-versteckt-sich-das-teilchen-wir-suchen-dunkle-m/",
+      "room": "noch nicht fixiert"
+    },
+    {
+      "id": "58f26935-ada3-5062-8e7f-52f0675e51f0",
+      "title": "Tackling Market Power in the AI Industry with the Digital Markets Act",
+      "startsAt": "2026-12-28T21:05:00Z",
+      "endsAt": "2026-12-28T21:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/tackling-market-power-in-the-ai-industry-with-the-/",
+      "room": "inspect"
+    },
+    {
+      "id": "99baa46f-b8fd-5f54-b680-c78424d08cc8",
+      "title": "The Hitchhikers Guide to Reversing Cheap Bluetooth Devices",
+      "startsAt": "2026-12-28T21:05:00Z",
+      "endsAt": "2026-12-28T21:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-hitchhikers-guide-to-reversing-cheap-bluetooth/",
+      "room": "distribute"
+    },
+    {
+      "id": "040e69e7-6824-5e11-878e-182fdb1df486",
+      "title": "The Tales of Istanbul: Opening a Hackerspace That Couldn’t Exist",
+      "startsAt": "2026-12-28T21:05:00Z",
+      "endsAt": "2026-12-28T21:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-tales-of-istanbul-opening-a-hackerspace-that-c/",
+      "room": "fork"
+    },
+    {
+      "id": "7e5cba0e-0216-5520-b35f-011b181bd5a0",
+      "title": "Burn slow - politische Ermächtigung in schwierigen Zeiten",
+      "startsAt": "2026-12-28T21:30:00Z",
+      "endsAt": "2026-12-28T22:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/burn-slow-politische-ermachtigung-in-schwierigen-z/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "3a9bfe02-d884-4290-b188-da4f06e0b27d",
+      "title": "c3rp pen&paper night",
+      "startsAt": "2026-12-28T21:30:00Z",
+      "endsAt": "2026-12-29T03:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/c3rp-penpaper-night/",
+      "room": "Any room with multiple tables, for at least 25 people, that can be used a whole night"
+    },
+    {
+      "id": "3aa33a22-11c0-5590-9e0a-4547dbd3dff2",
+      "title": "Civil Obedience: Drawing Luxembourg's Company Register One Lookup at a Time",
+      "startsAt": "2026-12-28T21:50:00Z",
+      "endsAt": "2026-12-28T22:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/civil-obedience-drawing-luxembourgs-company-regist/",
+      "room": "access"
+    },
+    {
+      "id": "c280ddfa-8129-5499-b6f7-7a82a2b7241c",
+      "title": "The Lies Your Decompiler Has Been Telling You All Along",
+      "startsAt": "2026-12-28T21:50:00Z",
+      "endsAt": "2026-12-28T22:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-lies-your-decompiler-has-been-telling-you-all-/",
+      "room": "modify"
+    },
+    {
+      "id": "dea5e396-f250-5c17-9cbf-f6d691b5be6b",
+      "title": "Aachen FLINTA Cruising: An Orgyniser Analysis",
+      "startsAt": "2026-12-28T22:00:00Z",
+      "endsAt": "2026-12-28T22:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/aachen-flinta-cruising-an-orgyniser-analysis/",
+      "room": "inspect"
+    },
+    {
+      "id": "8e269207-4a68-51fb-95f1-2b9d30aaaaa3",
+      "title": "Digitale Macht begrenzen - Strategien gegen Big Tech",
+      "startsAt": "2026-12-28T22:00:00Z",
+      "endsAt": "2026-12-28T22:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/digitale-macht-begrenzen-strategien-gegen-big-tech/",
+      "room": "fork"
+    },
+    {
+      "id": "dde39c64-8533-5608-8d8c-709c68cb5573",
+      "title": "Packets? Where We’re Going, We Don’t Need Packets",
+      "startsAt": "2026-12-28T22:00:00Z",
+      "endsAt": "2026-12-28T22:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/packets-where-were-going-we-dont-need-packets/",
+      "room": "distribute"
+    },
+    {
+      "id": "9f149b2d-e9eb-5ed7-8ab6-f524393b7f3d",
+      "title": "Kollektiv Abschaum - die zweitschlechteste Punkband macht gerne Krach, umarmt den Baum, und hält den Ball nich flach.",
+      "startsAt": "2026-12-28T22:30:00Z",
+      "endsAt": "2026-12-28T23:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/kollektiv-abschaum-die-zweitschlechteste-punkband-/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "e69eca7e-ca53-57c8-946d-f6e1a7075946",
+      "title": "404: PURPOSE NOT FOUND",
+      "startsAt": "2026-12-28T22:45:00Z",
+      "endsAt": "2026-12-28T23:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/404-purpose-not-found/",
+      "room": "access"
+    },
+    {
+      "id": "0338ce74-836b-546f-a006-59279e91c887",
+      "title": "Best of Spam – Das absurde Spiel über Konsum, Macht und Kontrollverlust",
+      "startsAt": "2026-12-28T22:55:00Z",
+      "endsAt": "2026-12-28T23:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/best-of-spam-das-absurde-spiel-uber-konsum-macht-u/",
+      "room": "modify"
+    },
+    {
+      "id": "10d69433-22e8-5bf3-9787-55476b03e5b9",
+      "title": "Can You Trust Your VPN? An Audit of 281 Android VPN Apps",
+      "startsAt": "2026-12-28T22:55:00Z",
+      "endsAt": "2026-12-28T23:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/can-you-trust-your-vpn-an-audit-of-281-android-vpn/",
+      "room": "distribute"
+    },
+    {
+      "id": "f09a516c-4010-591c-8572-ef92d4465812",
+      "title": "Deriving the Stars: \"Decompiling\" a defunct browser game through cracks in Math.random()",
+      "startsAt": "2026-12-28T22:55:00Z",
+      "endsAt": "2026-12-28T23:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/deriving-the-stars-decompiling-a-defunct-browser-g/",
+      "room": "fork"
+    },
+    {
+      "id": "b09d9b6e-f0ca-5b70-bbf0-5208049cee83",
+      "title": "Science Pub Quiz",
+      "startsAt": "2026-12-28T23:25:00Z",
+      "endsAt": "2026-12-29T00:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/science-pub-quiz/",
+      "room": "access"
+    },
+    {
+      "id": "2d1144c0-72fb-5c76-9711-604ea6650e47",
+      "title": "Azubi-Tag Einführung",
+      "startsAt": "2026-12-29T09:00:00Z",
+      "endsAt": "2026-12-29T09:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/azubi-tag-einfuhrung/",
+      "room": "modify"
+    },
+    {
+      "id": "d2abd344-7845-5286-be08-d37d335b7ba5",
+      "title": "From Frustration to Action: Building a Civic-Tech Movement from Taiwan to (Eastern) Germany",
+      "startsAt": "2026-12-29T10:00:00Z",
+      "endsAt": "2026-12-29T10:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/from-frustration-to-action-building-a-civic-tech-m/",
+      "room": "modify"
+    },
+    {
+      "id": "7206198d-1e3f-5439-91d3-6bff3654e06f",
+      "title": "Netflix on the Autobahn",
+      "startsAt": "2026-12-29T10:00:00Z",
+      "endsAt": "2026-12-29T10:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/netflix-on-the-autobahn/",
+      "room": "access"
+    },
+    {
+      "id": "e208222b-bdca-4433-bd7c-08cb4cf501a4",
+      "title": "Outdoors Workout: Let's sport together! Day 2",
+      "startsAt": "2026-12-29T10:00:00Z",
+      "endsAt": "2026-12-29T10:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/outdoors-workout-lets-sport-together-day-2/",
+      "room": "Eingang der Messehalle Hamburg (Messeplatz 1)"
+    },
+    {
+      "id": "7f1a8b1b-2fa9-5043-b4be-e6cc7efb52cb",
+      "title": "Lightning Talks – Tag 3",
+      "startsAt": "2026-12-29T10:10:00Z",
+      "endsAt": "2026-12-29T12:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/lightning-talks-tag-3/",
+      "room": "fork"
+    },
+    {
+      "id": "0da0a5c2-99e8-5d93-ab45-c37ec4e643e6",
+      "title": "Hot on the trail of the .exe",
+      "startsAt": "2026-12-29T10:15:00Z",
+      "endsAt": "2026-12-29T11:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hot-on-the-trail-of-the-exe/",
+      "room": "distribute"
+    },
+    {
+      "id": "421fc8b2-1351-5a66-af57-a5115ce3d052",
+      "title": "Model Citizen iPhone – Wie der Staat bei Apple zur Miete wohnt",
+      "startsAt": "2026-12-29T10:30:00Z",
+      "endsAt": "2026-12-29T11:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/model-citizen-iphone-wie-der-staat-bei-apple-zur-m/",
+      "room": "inspect"
+    },
+    {
+      "id": "a5644f1f-1c1b-55ed-97ce-54d251b867d6",
+      "title": "We have forgotten that privacy is a means, not a goal",
+      "startsAt": "2026-12-29T10:55:00Z",
+      "endsAt": "2026-12-29T11:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/we-have-forgotten-that-privacy-is-a-means-not-a-go/",
+      "room": "access"
+    },
+    {
+      "id": "30320a0c-108b-563f-897f-a54ee57ea7f0",
+      "title": "\"Edith-Anne did this in 1848 and hated every stitch\" - Embroidery  between oppression and empowerment",
+      "startsAt": "2026-12-29T11:00:00Z",
+      "endsAt": "2026-12-29T11:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/edith-anne-did-this-in-1848-and-hated-every-stitch/",
+      "room": "modify"
+    },
+    {
+      "id": "cf8868d0-b9d1-5e53-8b7e-585914e1e162",
+      "title": "Sun in – electricity out. How does a solar cell work?",
+      "startsAt": "2026-12-29T11:30:00Z",
+      "endsAt": "2026-12-29T12:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/sun-in-electricity-out-how-does-a-solar-cell-work/",
+      "room": "inspect"
+    },
+    {
+      "id": "cb4fa3a5-fc55-4808-ade7-c41728a1b4e3",
+      "title": "THW-MeetUp",
+      "startsAt": "2026-12-29T11:30:00Z",
+      "endsAt": "2026-12-29T12:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/thw-meetup/"
+    },
+    {
+      "id": "376c9609-2265-4494-b063-33a3ac290229",
+      "title": "Turkish Speakers Meetup",
+      "startsAt": "2026-12-29T11:30:00Z",
+      "endsAt": "2026-12-29T12:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/turkish-speakers-meetup/",
+      "room": "Assembly table, (c3nav: trsh)"
+    },
+    {
+      "id": "eb278ae0-f48d-5efd-837c-a6bd93907ea8",
+      "title": "Wie und warum wir Matrix-Chats moderieren",
+      "startsAt": "2026-12-29T11:30:00Z",
+      "endsAt": "2026-12-29T12:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/wie-und-warum-wir-matrix-chats-moderieren/",
+      "room": "distribute"
+    },
+    {
+      "id": "4b09ace8-4369-5637-9432-9a8754d8ff45",
+      "title": "Always Listening: Turning Amazon's FireTV Stick into an over-the-air spying device",
+      "startsAt": "2026-12-29T11:50:00Z",
+      "endsAt": "2026-12-29T12:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/always-listening-turning-amazons-firetv-stick-into/",
+      "room": "modify"
+    },
+    {
+      "id": "baf3bda5-5aa2-5fc6-b3a7-92d656752d40",
+      "title": "The headaches of modern secure messaging design",
+      "startsAt": "2026-12-29T11:50:00Z",
+      "endsAt": "2026-12-29T12:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-headaches-of-modern-secure-messaging-design/",
+      "room": "access"
+    },
+    {
+      "id": "eb622a6e-6b3f-51f1-bb94-21f5006b96cf",
+      "title": "gpwn: Exploiting ISP Infrastructure over Fiber, Telecom Drive-Bys and Wiretapping the Neighborhood",
+      "startsAt": "2026-12-29T12:25:00Z",
+      "endsAt": "2026-12-29T13:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/gpwn-exploiting-isp-infrastructure-over-fiber-tele/",
+      "room": "inspect"
+    },
+    {
+      "id": "54799172-8fe8-5049-854c-e37132393760",
+      "title": "Have you tried turning it off and on again? The rising threat of destructive embedded wiper malware against critical infrastructure.",
+      "startsAt": "2026-12-29T12:25:00Z",
+      "endsAt": "2026-12-29T13:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/have-you-tried-turning-it-off-and-on-again-the-ris/",
+      "room": "fork"
+    },
+    {
+      "id": "c379a770-223d-546c-a7f7-2e414f6a71a4",
+      "title": "The EU Kids Act or: The End of the Internet as We Know It",
+      "startsAt": "2026-12-29T12:25:00Z",
+      "endsAt": "2026-12-29T13:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-eu-kids-act-or-the-end-of-the-internet-as-we-k/",
+      "room": "distribute"
+    },
+    {
+      "id": "d5218fce-c6bb-559d-a840-abe02816d9c1",
+      "title": "Reverse-engineer a Tesla BMS for fun and ... loss-prevention.",
+      "startsAt": "2026-12-29T12:45:00Z",
+      "endsAt": "2026-12-29T13:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/reverse-engineer-a-tesla-bms-for-fun-and-loss-prev/",
+      "room": "access"
+    },
+    {
+      "id": "58dae263-c31d-5b6e-85a8-19c932ef2f01",
+      "title": "The ISA Beneath the ISA: Decompiling AMD Zen 5 Microcode",
+      "startsAt": "2026-12-29T12:45:00Z",
+      "endsAt": "2026-12-29T13:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-isa-beneath-the-isa-decompiling-amd-zen-5-micr/",
+      "room": "modify"
+    },
+    {
+      "id": "eb36594f-f05e-4747-804d-5ecd4f47487c",
+      "title": "EU CRA Selbsthilfegruppe",
+      "startsAt": "2026-12-29T13:00:00Z",
+      "endsAt": "2026-12-29T13:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/eu-cra-selbsthilfegruppe-28/"
+    },
+    {
+      "id": "0dadc092-eaf5-4d50-aabe-9dfc5d6f2d4d",
+      "title": "Great Science Fiction Books",
+      "startsAt": "2026-12-29T13:00:00Z",
+      "endsAt": "2026-12-29T13:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/great-science-fiction-books/"
+    },
+    {
+      "id": "c48fdf9f-d36f-46d7-8680-06511930e554",
+      "title": "Zero Knowledge Introduction up to PLONK",
+      "startsAt": "2026-12-29T13:00:00Z",
+      "endsAt": "2026-12-29T14:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/zero-knowledge-introduction-up-to-plonk/"
+    },
+    {
+      "id": "80e3ef06-6b57-5eec-b49f-da8793c3e6f9",
+      "title": "Masters, (bloody) Marys & Margueritas : (modern) Prometheus reloaded",
+      "startsAt": "2026-12-29T13:20:00Z",
+      "endsAt": "2026-12-29T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/masters-bloody-marys-margueritas-modern-prometheus/",
+      "room": "inspect"
+    },
+    {
+      "id": "604a0994-eb7f-53a9-ba41-2696be28f059",
+      "title": "Rosa Listen, oder: Selbstbestimmt in die Vorratsdatenspeicherung",
+      "startsAt": "2026-12-29T13:20:00Z",
+      "endsAt": "2026-12-29T14:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/rosa-listen-oder-selbstbestimmt-in-die-vorratsdate/",
+      "room": "fork"
+    },
+    {
+      "id": "58ea85b1-2ec9-4ebd-8e53-c0ae88000bc6",
+      "title": "ABC-Schutz Wettrennen / CBRN-Protection Race",
+      "startsAt": "2026-12-29T13:30:00Z",
+      "endsAt": "2026-12-29T14:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/abc-schutz-wettrennen-cbrn-protection-race/"
+    },
+    {
+      "id": "7b48d25c-620d-5d28-b7c3-64acf94f235e",
+      "title": "Cryptographic or Cryptic? The Surprisingly Complex Architecture That Secures Global Routing",
+      "startsAt": "2026-12-29T13:40:00Z",
+      "endsAt": "2026-12-29T14:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/cryptographic-or-cryptic-the-surprisingly-complex-/",
+      "room": "modify"
+    },
+    {
+      "id": "8554cfc9-36ff-5659-a40c-dc3f1afb27e0",
+      "title": "Dein Auto - Dein Recht auf Reparatur (…und Privatsphäre)",
+      "startsAt": "2026-12-29T13:45:00Z",
+      "endsAt": "2026-12-29T14:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/dein-auto-dein-recht-auf-reparatur-und-privatsphar/",
+      "room": "access"
+    },
+    {
+      "id": "f21566ce-560d-5f6f-aa3b-db55e25ae4dc",
+      "title": "From Ancient Holy Instruments to Doomscrolling and Slop: The Real Musical History of Computing and How to Unfuck the Internet",
+      "startsAt": "2026-12-29T13:45:00Z",
+      "endsAt": "2026-12-29T14:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/from-ancient-holy-instruments-to-doomscrolling-and/",
+      "room": "distribute"
+    },
+    {
+      "id": "f5564678-084e-4a3e-bc41-cb78765f88c3",
+      "title": "Digitaler Nachlass geregelt?",
+      "startsAt": "2026-12-29T14:00:00Z",
+      "endsAt": "2026-12-29T15:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/digitaler-nachlass-geregelt/"
+    },
+    {
+      "id": "4bf726c3-f4fa-437e-ab94-ff779ce248c0",
+      "title": "NixOS Documentation Workshop",
+      "startsAt": "2026-12-29T14:00:00Z",
+      "endsAt": "2026-12-29T15:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/nixos-documentation-workshop-c7/"
+    },
+    {
+      "id": "3b412fa0-982c-50da-8e97-4ecb141aa32e",
+      "title": "FOSDEM VideoBox and ConfCam",
+      "startsAt": "2026-12-29T14:15:00Z",
+      "endsAt": "2026-12-29T14:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/fosdem-videobox-and-confcam/",
+      "room": "inspect"
+    },
+    {
+      "id": "758bc262-9e0d-5e46-86db-6d4759a7d9c6",
+      "title": "Hack the Flush – warum wir unser Sanitärsystem neu programmieren müssen",
+      "startsAt": "2026-12-29T14:15:00Z",
+      "endsAt": "2026-12-29T14:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hack-the-flush-warum-wir-unser-sanitarsystem-neu-p/",
+      "room": "fork"
+    },
+    {
+      "id": "695b4815-c457-568c-9468-403caf5da265",
+      "title": "Haecksen: Was war, was ist, was wird?",
+      "startsAt": "2026-12-29T14:35:00Z",
+      "endsAt": "2026-12-29T15:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/haecksen-was-war-was-ist-was-wird/",
+      "room": "modify"
+    },
+    {
+      "id": "7843e34e-62a5-5229-9838-506679272b43",
+      "title": "5€ for the Telephone Infrastructure of 3 Countries - a Story of e164.arpa",
+      "startsAt": "2026-12-29T14:40:00Z",
+      "endsAt": "2026-12-29T15:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/5-for-the-telephone-infrastructure-of-3-countries-/",
+      "room": "access"
+    },
+    {
+      "id": "6b0e2828-9e82-5ce3-a122-704523005797",
+      "title": "Leistungsmissbrauch ist ihr Hobby - Unterwegs in der Repressions-Maschinerie der Jobcenter",
+      "startsAt": "2026-12-29T14:40:00Z",
+      "endsAt": "2026-12-29T15:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/leistungsmissbrauch-ist-ihr-hobby-unterwegs-in-der/",
+      "room": "distribute"
+    },
+    {
+      "id": "61b7f12b-5286-4739-ab51-e0ab239f1352",
+      "title": "420 Preparations - Day3",
+      "startsAt": "2026-12-29T15:00:00Z",
+      "endsAt": "2026-12-29T15:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/420-preparations-day3/",
+      "room": "Cannabis Assembly"
+    },
+    {
+      "id": "345176ba-8df9-4614-9af0-9f65952f43a9",
+      "title": "Onesie Makers Meetup: Sew your own cosy outfit",
+      "startsAt": "2026-12-29T15:00:00Z",
+      "endsAt": "2026-12-29T16:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/onesie-makers-meetup-sew-your-own-cosy-outfit/",
+      "organizer": "Glowing Kitty"
+    },
+    {
+      "id": "2475446e-b21e-580b-970c-f339317791c2",
+      "title": "Form over Function: Reversing, Rooting, and Liberating the Formlabs Form3L 3D Printer",
+      "startsAt": "2026-12-29T15:10:00Z",
+      "endsAt": "2026-12-29T15:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/form-over-function-reversing-rooting-and-liberatin/",
+      "room": "fork"
+    },
+    {
+      "id": "85996ad4-6478-597c-a05d-1c65f9d9a85d",
+      "title": "Wer hat Angst vor'm Replikant? Ein Bioprinting Faktencheck.",
+      "startsAt": "2026-12-29T15:10:00Z",
+      "endsAt": "2026-12-29T15:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/wer-hat-angst-vorm-replikant-ein-bioprinting-fakte/",
+      "room": "inspect"
+    },
+    {
+      "id": "4911c2e6-dce8-5c80-9da6-9143a9b22310",
+      "title": "The Geometry of Randomness - What vibrating drums and wandering molecules reveal about invisible shapes",
+      "startsAt": "2026-12-29T15:30:00Z",
+      "endsAt": "2026-12-29T16:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-geometry-of-randomness-what-vibrating-drums-an/",
+      "room": "modify"
+    },
+    {
+      "id": "4cc0d017-7207-554b-b8b4-2f813a0d5375",
+      "title": "Hacking Jetskis – from sea-don't to sea-doo!",
+      "startsAt": "2026-12-29T15:35:00Z",
+      "endsAt": "2026-12-29T16:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hacking-jetskis-from-sea-dont-to-sea-doo/",
+      "room": "access"
+    },
+    {
+      "id": "78570f99-e0e7-44cb-9e3f-4a70c1238ee2",
+      "title": "Blood on the Clocktower",
+      "startsAt": "2026-12-29T16:00:00Z",
+      "endsAt": "2026-12-29T18:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/blood-on-the-clocktower/"
+    },
+    {
+      "id": "7fa09d8b-9fea-496d-8a0e-203759a5fe42",
+      "title": "Run LoRa Mesh-Software with USB direct-SPI Hardware",
+      "startsAt": "2026-12-29T16:00:00Z",
+      "endsAt": "2026-12-29T17:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/run-lora-mesh-software-with-usb-direct-spi-hardwar/",
+      "room": "TBA - probabely MagLab Assembly"
+    },
+    {
+      "id": "1448df35-227c-4f33-8cc7-abc0c1d19c39",
+      "title": "Shitty Robot Battle",
+      "startsAt": "2026-12-29T16:00:00Z",
+      "endsAt": "2026-12-29T17:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/shitty-robot-battle/"
+    },
+    {
+      "id": "4526d589-d4bc-585a-ad50-805eced5db18",
+      "title": "The Brett",
+      "startsAt": "2026-12-29T16:00:00Z",
+      "endsAt": "2026-12-29T17:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-brett/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "dac89dc1-66e0-56a9-b8d8-e0dcb0cb923b",
+      "title": "Inside the Metal Archives: Six Decades of Metal in 162 Countries",
+      "startsAt": "2026-12-29T16:05:00Z",
+      "endsAt": "2026-12-29T16:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/inside-the-metal-archives-six-decades-of-metal-in-/",
+      "room": "distribute"
+    },
+    {
+      "id": "105b2ec6-8d54-5ae4-9946-0566146d189f",
+      "title": "Low-cost sailboat challenges: Open Seas, Closed Protocols",
+      "startsAt": "2026-12-29T16:05:00Z",
+      "endsAt": "2026-12-29T16:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/low-cost-sailboat-challenges-open-seas-closed-prot/",
+      "room": "fork"
+    },
+    {
+      "id": "02f46388-946d-5f50-9da1-a318e56dd6fb",
+      "title": "Merz Leck Eier! - Wie Schüler gegen Militarisierung kämpfen",
+      "startsAt": "2026-12-29T16:05:00Z",
+      "endsAt": "2026-12-29T16:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/merz-leck-eier-wie-schuler-gegen-militarisierung-k/",
+      "room": "inspect"
+    },
+    {
+      "id": "7f4b209f-3b96-5cb1-b645-ab1cd9406b9c",
+      "title": "Haunted by Design: Data Brokers, Segments and the Ghosts in AI",
+      "startsAt": "2026-12-29T16:30:00Z",
+      "endsAt": "2026-12-29T17:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/haunted-by-design-data-brokers-segments-and-the-gh/",
+      "room": "access"
+    },
+    {
+      "id": "682a69cc-3860-5bc7-b184-954881ef5a4f",
+      "title": "Der Ernstfall: Wie sich ein Bundesland unter einer rechtsextremen Mehrheit verändert",
+      "startsAt": "2026-12-29T16:45:00Z",
+      "endsAt": "2026-12-29T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/der-ernstfall-wie-sich-ein-bundesland-unter-einer-/",
+      "room": "modify"
+    },
+    {
+      "id": "b7d4237e-8b43-42ad-835d-15760654b78e",
+      "title": "Art and Science",
+      "startsAt": "2026-12-29T17:00:00Z",
+      "endsAt": "2026-12-29T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/art-and-science/"
+    },
+    {
+      "id": "f2c51a51-3330-49c9-a6bc-270c9a748a68",
+      "title": "Remembering Kanji and Hangul",
+      "startsAt": "2026-12-29T17:00:00Z",
+      "endsAt": "2026-12-29T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/remembering-the-kanji/"
+    },
+    {
+      "id": "1fc5af5d-d6f5-5b0f-8f06-fe4d33889b7d",
+      "title": "Es liegt was in der Luft : Zu den Datenspuren smarter Rauchmelder",
+      "startsAt": "2026-12-29T17:05:00Z",
+      "endsAt": "2026-12-29T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/es-liegt-was-in-der-luft-zu-den-datenspuren-smarte/",
+      "room": "distribute"
+    },
+    {
+      "id": "cdd02463-4d05-518f-8cfc-c6f1140eb340",
+      "title": "Magnetar: hacking the Meta Quest 3 over the ether",
+      "startsAt": "2026-12-29T17:05:00Z",
+      "endsAt": "2026-12-29T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/magnetar-hacking-the-meta-quest-3-over-the-ether/",
+      "room": "inspect"
+    },
+    {
+      "id": "0aed3bec-c5d8-5db1-8718-bf16a7e2b2b5",
+      "title": "Putting the C in CSS: x86 emulation in a \"styling\" language",
+      "startsAt": "2026-12-29T17:05:00Z",
+      "endsAt": "2026-12-29T17:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/putting-the-c-in-css-x86-emulation-in-a-styling-la/",
+      "room": "fork"
+    },
+    {
+      "id": "6d21a8b4-7e1f-53e2-b36d-65d82d36ee68",
+      "title": "Lovely Spam! Wonderful Spam!",
+      "startsAt": "2026-12-29T17:30:00Z",
+      "endsAt": "2026-12-29T18:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/lovely-spam-wonderful-spam/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "7b65018e-b79d-5d5a-87c1-731338335f05",
+      "title": "AENIAE",
+      "startsAt": "2026-12-29T18:30:00Z",
+      "endsAt": "2026-12-29T19:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/aeniae/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "30c9da61-176c-525f-b007-d9defe712501",
+      "title": "Sons and True Sons",
+      "startsAt": "2026-12-29T18:45:00Z",
+      "endsAt": "2026-12-29T19:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/sons-and-true-sons/",
+      "room": "access"
+    },
+    {
+      "id": "5d8f3cc3-7af4-58c4-a3cd-16b161fa52c4",
+      "title": "Weaponizing Privacy: How to Turn Safari's Intelligent Tracking Prevention Against You",
+      "startsAt": "2026-12-29T18:45:00Z",
+      "endsAt": "2026-12-29T19:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/weaponizing-privacy-how-to-turn-safaris-intelligen/",
+      "room": "modify"
+    },
+    {
+      "id": "761b4f28-d950-5a81-8bff-1e91cb84651a",
+      "title": "Elevator Pitch: How We Hacked German Law for Accessibility",
+      "startsAt": "2026-12-29T19:15:00Z",
+      "endsAt": "2026-12-29T19:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/elevator-pitch-how-we-hacked-german-law-for-access/",
+      "room": "inspect"
+    },
+    {
+      "id": "d97da6e1-8550-56db-accf-6e93ed4e4380",
+      "title": "Hacking the Medical-Industrial Complex or: How I accidentally started a community research group",
+      "startsAt": "2026-12-29T19:15:00Z",
+      "endsAt": "2026-12-29T19:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hacking-the-medical-industrial-complex-or-how-i-ac/",
+      "room": "distribute"
+    },
+    {
+      "id": "7e8525f8-9e64-56ff-ab07-05056bd84abf",
+      "title": "Modem Citizens: Unleashing Qualcomm's Hidden RF Capabilities",
+      "startsAt": "2026-12-29T19:15:00Z",
+      "endsAt": "2026-12-29T19:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/modem-citizens-unleashing-qualcomms-hidden-rf-capa/",
+      "room": "fork"
+    },
+    {
+      "id": "66ffad4f-361e-5868-9d18-2219fbfe8e97",
+      "title": "MILDE SORTE",
+      "startsAt": "2026-12-29T19:30:00Z",
+      "endsAt": "2026-12-29T20:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/milde-sorte/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "fe520c75-d7c1-50eb-b948-4f30348b925b",
+      "title": "Large Linguistic Misogyny: Why LLMs Write False Biographies of Women",
+      "startsAt": "2026-12-29T19:40:00Z",
+      "endsAt": "2026-12-29T20:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/large-linguistic-misogyny-why-llms-write-false-bio/",
+      "room": "modify"
+    },
+    {
+      "id": "68020a40-54ad-503d-a3f0-760da2bf8dea",
+      "title": "Polizeigesetze: Datenanalysen, biometrische Massenüberwachung, Verhaltensscanner, „KI“-Training",
+      "startsAt": "2026-12-29T20:00:00Z",
+      "endsAt": "2026-12-29T20:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/polizeigesetze-datenanalysen-biometrische-massenub/",
+      "room": "access"
+    },
+    {
+      "id": "38ee3b6b-83c1-57ae-b063-64071623cced",
+      "title": "10 Years of Open-Source Machine Building: Lessons to Inspire Machine Hackers!",
+      "startsAt": "2026-12-29T20:10:00Z",
+      "endsAt": "2026-12-29T20:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/10-years-of-open-source-machine-building-lessons-t/",
+      "room": "fork"
+    },
+    {
+      "id": "a073a704-d98c-50b9-a3f5-47bf919c8ad0",
+      "title": "A Language of Cells",
+      "startsAt": "2026-12-29T20:10:00Z",
+      "endsAt": "2026-12-29T20:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/a-language-of-cells/",
+      "room": "distribute"
+    },
+    {
+      "id": "3af999d2-5798-5869-92f7-d33f805e73dc",
+      "title": "Building a POC from scratch",
+      "startsAt": "2026-12-29T20:10:00Z",
+      "endsAt": "2026-12-29T20:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/building-a-poc-from-scratch/",
+      "room": "inspect"
+    },
+    {
+      "id": "7e5fb952-f46e-5d71-9a3c-a63bf05912ac",
+      "title": "Laqq",
+      "startsAt": "2026-12-29T20:30:00Z",
+      "endsAt": "2026-12-29T21:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/laqq/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "c1195127-9a2a-50aa-8ebe-a4227bda1ead",
+      "title": "Measuring Network Interference: Lessons from 15 years of OONI",
+      "startsAt": "2026-12-29T20:35:00Z",
+      "endsAt": "2026-12-29T21:15:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/measuring-network-interference-lessons-from-15-yea/",
+      "room": "modify"
+    },
+    {
+      "id": "233bd250-e2df-546b-ae38-6e259b5c2ba7",
+      "title": "Russische Drohnen zerlegen für Anfänger",
+      "startsAt": "2026-12-29T20:55:00Z",
+      "endsAt": "2026-12-29T21:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/russische-drohnen-zerlegen-fur-anfanger/",
+      "room": "access"
+    },
+    {
+      "id": "b1e15596-6d15-5d81-bb06-f608ef34214c",
+      "title": "Der Blick in Computer die über Asyl (mit)entscheiden - ein Reverse-Engineering-Ansatz",
+      "startsAt": "2026-12-29T21:05:00Z",
+      "endsAt": "2026-12-29T21:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/der-blick-in-computer-die-uber-asyl-mitentscheiden/",
+      "room": "fork"
+    },
+    {
+      "id": "8545875b-31d4-5958-a53f-61beb95003cb",
+      "title": "Routing ohne CPU – PIO am Limit",
+      "startsAt": "2026-12-29T21:05:00Z",
+      "endsAt": "2026-12-29T21:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/routing-ohne-cpu-pio-am-limit/",
+      "room": "inspect"
+    },
+    {
+      "id": "39a7f0d5-01c9-5a2e-8848-33189da55fe4",
+      "title": "Grüne Energie und Fossile IT – Warum mittags der Strom umsonst ist und Autos trotzdem abends laden",
+      "startsAt": "2026-12-29T21:30:00Z",
+      "endsAt": "2026-12-29T22:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/grune-energie-und-fossile-it-warum-mittags-der-str/",
+      "room": "modify"
+    },
+    {
+      "id": "a4b95dba-c4e8-53f8-b597-66d3d46a8876",
+      "title": "WOJCZECH – Blastbeats Against the System",
+      "startsAt": "2026-12-29T21:30:00Z",
+      "endsAt": "2026-12-29T22:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/wojczech-blastbeats-against-the-system/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "3ee3a06f-9c62-5f36-a90d-05bb953d6d85",
+      "title": "Hacking Art - Die Kunst des Hackens",
+      "startsAt": "2026-12-29T22:00:00Z",
+      "endsAt": "2026-12-29T23:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hacking-art-die-kunst-des-hackens/",
+      "room": "distribute"
+    },
+    {
+      "id": "adcc4459-1441-50aa-8d19-ded661c9163e",
+      "title": "Irrevocable! Why is certificate revocation so hard?",
+      "startsAt": "2026-12-29T22:00:00Z",
+      "endsAt": "2026-12-29T22:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/irrevocable-why-is-certificate-revocation-so-hard/",
+      "room": "fork"
+    },
+    {
+      "id": "bacc9b4b-3984-5792-8984-25903d58c5a8",
+      "title": "Wie die automatisierte Analyse von Street-View Bildern Chinas Assimilierungspolitik sichtbar macht",
+      "startsAt": "2026-12-29T22:00:00Z",
+      "endsAt": "2026-12-29T22:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/wie-die-automatisierte-analyse-von-street-view-bil/",
+      "room": "inspect"
+    },
+    {
+      "id": "65eeb010-629b-5f32-a283-168f03587499",
+      "title": "Manosphere & Tradwifes: Toxische Rollenbilder und die extreme Rechte",
+      "startsAt": "2026-12-29T22:15:00Z",
+      "endsAt": "2026-12-29T22:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/manosphere-tradwifes-toxische-rollenbilder-und-die/",
+      "room": "access"
+    },
+    {
+      "id": "1465cf8d-08e3-5571-8161-0aaa18e83b3a",
+      "title": "Gepflegtes Grölen am Späti: Antifa-Jodler, Punkrock und Umverteilungs-Hits",
+      "startsAt": "2026-12-29T22:30:00Z",
+      "endsAt": "2026-12-29T23:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/gepflegtes-grolen-am-spati-antifa-jodler-punkrock-/",
+      "room": "Späti x Komona"
+    },
+    {
+      "id": "5286eef3-5f83-5a6a-9b6b-6de16a7b75ec",
+      "title": "The Maybe Talent Show",
+      "startsAt": "2026-12-29T23:00:00Z",
+      "endsAt": "2026-12-30T00:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/the-maybe-talent-show/",
+      "room": "modify"
+    },
+    {
+      "id": "e8f2423e-c4dc-59a6-90c5-c71aff29314b",
+      "title": "Der Parrafraktor zwischen Determinismus und Chaos: Mit 36 steuerbaren Spiegeln fokussiertes Licht im Raum zerlegen",
+      "startsAt": "2026-12-29T23:15:00Z",
+      "endsAt": "2026-12-29T23:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/der-parrafraktor-zwischen-determinismus-und-chaos-/",
+      "room": "distribute"
+    },
+    {
+      "id": "1dffd455-0f94-5180-9251-53674f1aba63",
+      "title": "Hacker Jeopardy",
+      "startsAt": "2026-12-29T23:25:00Z",
+      "endsAt": "2026-12-30T00:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/hacker-jeopardy/",
+      "room": "access"
+    },
+    {
+      "id": "74023aea-c6cf-5c65-85d8-8bd005451908",
+      "title": "From Finding Bugs to Shipping Fixes: Scaling Firefox Security in the Age of LLMs",
+      "startsAt": "2026-12-30T10:00:00Z",
+      "endsAt": "2026-12-30T10:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/from-finding-bugs-to-shipping-fixes-scaling-firefo/",
+      "room": "access"
+    },
+    {
+      "id": "2748a999-036e-5c81-94d2-a22557f4cac1",
+      "title": "Mobile Linux in 2026: Phosh, BengalOS and NixOS on Real Phones",
+      "startsAt": "2026-12-30T10:00:00Z",
+      "endsAt": "2026-12-30T10:40:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/mobile-linux-in-2026-phosh-bengalos-and-nixos-on-r/",
+      "room": "modify"
+    },
+    {
+      "id": "0a106f19-886d-4754-904a-564c6026cbe9",
+      "title": "Outdoors Workout: Let's sport together! Day 3",
+      "startsAt": "2026-12-30T10:00:00Z",
+      "endsAt": "2026-12-30T10:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/outdoors-workout-lets-sport-together-day-3/",
+      "room": "Eingang der Messehalle Hamburg (Messeplatz 1)"
+    },
+    {
+      "id": "80b093ab-ea84-5898-8f28-47ec5f1ba047",
+      "title": "Kleines Budget, großes Kino: Praxis-Hacks für unabhängige Kinos",
+      "startsAt": "2026-12-30T10:30:00Z",
+      "endsAt": "2026-12-30T11:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/kleines-budget-groes-kino-praxis-hacks-fur-unabhan/",
+      "room": "fork"
+    },
+    {
+      "id": "9d34688e-ed85-5e11-9315-8a170d05e778",
+      "title": "Teaching a Tentacle to Flinch: Building an Artificial Nervous System from Oscillators",
+      "startsAt": "2026-12-30T10:30:00Z",
+      "endsAt": "2026-12-30T11:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/teaching-a-tentacle-to-flinch-building-an-artifici/",
+      "room": "inspect"
+    },
+    {
+      "id": "de60f676-2ee0-5e70-952c-80226da414f8",
+      "title": "Virtualizing and Understanding Apple's Secure Page Table Monitor on m1n1 to Support Asahi Linux",
+      "startsAt": "2026-12-30T10:30:00Z",
+      "endsAt": "2026-12-30T11:10:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/virtualizing-and-understanding-apples-secure-page-/",
+      "room": "distribute"
+    },
+    {
+      "id": "b4c9592a-37af-5a3a-9fca-c48541686a78",
+      "title": "Beweise aus offenen Quellen: Wie OSINT zivile Opfer und Zerstörung in der Ukraine, Syrien und Gaza dokumentiert",
+      "startsAt": "2026-12-30T10:55:00Z",
+      "endsAt": "2026-12-30T11:35:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/beweise-aus-offenen-quellen-wie-osint-zivile-opfer/",
+      "room": "modify"
+    },
+    {
+      "id": "b8ebd545-d799-5672-8dd2-fab23dffa0c3",
+      "title": "Model Citizens Need Privacy Tools: The legal threats and defending against them.",
+      "startsAt": "2026-12-30T10:55:00Z",
+      "endsAt": "2026-12-30T11:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/model-citizens-need-privacy-tools-the-legal-threat/",
+      "room": "access"
+    },
+    {
+      "id": "2f4aad09-c325-4866-bcb7-191b0e375a5e",
+      "title": "Philosophy of Theoretical Physics",
+      "startsAt": "2026-12-30T11:00:00Z",
+      "endsAt": "2026-12-30T11:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/philosophy-of-theoretical-physics/"
+    },
+    {
+      "id": "924ba64b-4a7a-545e-8357-57b1cc37bbbc",
+      "title": "Confidential VMs do not keep prompts confidential",
+      "startsAt": "2026-12-30T11:25:00Z",
+      "endsAt": "2026-12-30T12:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/confidential-vms-do-not-keep-prompts-confidential/",
+      "room": "distribute"
+    },
+    {
+      "id": "2732eb52-5e76-5e1d-a3f9-77feb9b902ce",
+      "title": "Digital Rite of Passage - a framework for guiding kids into digital adulthood",
+      "startsAt": "2026-12-30T11:25:00Z",
+      "endsAt": "2026-12-30T12:05:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/digital-rite-of-passage-a-framework-for-guiding-ki/",
+      "room": "inspect"
+    },
+    {
+      "id": "40816a28-041e-521f-9474-25853cf124e4",
+      "title": "Emulating the baseband",
+      "startsAt": "2026-12-30T11:25:00Z",
+      "endsAt": "2026-12-30T12:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/emulating-the-baseband/",
+      "room": "fork"
+    },
+    {
+      "id": "4fd8dc39-31da-597a-8a00-168a1bf0446d",
+      "title": "Short-Circuit AI! Organising against Big Tech in so called Switzerland",
+      "startsAt": "2026-12-30T11:50:00Z",
+      "endsAt": "2026-12-30T12:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/short-circuit-ai-organising-against-big-tech-in-so/",
+      "room": "modify"
+    },
+    {
+      "id": "551df1ac-e9e4-581a-bbd4-a2babcc32dbc",
+      "title": "Denial, anger and bargaining when mathematics meets the machine",
+      "startsAt": "2026-12-30T12:10:00Z",
+      "endsAt": "2026-12-30T12:50:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/denial-anger-and-bargaining-when-mathematics-meets/",
+      "room": "access"
+    },
+    {
+      "id": "3cba6401-bb81-5641-8258-5e6ec6856a6b",
+      "title": "40C3 Infrastructure Review",
+      "startsAt": "2026-12-30T12:20:00Z",
+      "endsAt": "2026-12-30T13:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/40c3-infrastructure-review/",
+      "room": "distribute"
+    },
+    {
+      "id": "29ebfec0-4f02-56ef-b429-a175366a39e1",
+      "title": "Two wires, 27 volts, no manual: reverse engineering the BTicino MyHOME bus",
+      "startsAt": "2026-12-30T12:20:00Z",
+      "endsAt": "2026-12-30T13:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/two-wires-27-volts-no-manual-reverse-engineering-t/",
+      "room": "inspect"
+    },
+    {
+      "id": "92bce887-1004-57f4-81d1-35f7094bda14",
+      "title": "„Sicher für wen?“ – Überwachung und Verdrängung am Hamburger Hauptbahnhof und was andere Städte und Länder anders machen",
+      "startsAt": "2026-12-30T12:40:00Z",
+      "endsAt": "2026-12-30T13:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/sicher-fur-wen-uberwachung-und-verdrangung-am-hamb/",
+      "room": "fork"
+    },
+    {
+      "id": "1aade330-8e63-54a8-a0f8-647214fc4d0f",
+      "title": "Don't Trust Trusted Execution Environments (Unless You Know How to Break Them)",
+      "startsAt": "2026-12-30T12:45:00Z",
+      "endsAt": "2026-12-30T13:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/dont-trust-trusted-execution-environments-unless-y/",
+      "room": "modify"
+    },
+    {
+      "id": "b99eb2c6-4846-459f-a353-01fe01250e0f",
+      "title": "FLINTA* in Mathematics",
+      "startsAt": "2026-12-30T13:00:00Z",
+      "endsAt": "2026-12-30T13:25:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/flinta-in-mathematics/"
+    },
+    {
+      "id": "de8c963b-a2ea-4864-804e-20d29c9a2007",
+      "title": "Stories from the PGOM LD AD LD CD",
+      "startsAt": "2026-12-30T13:00:00Z",
+      "endsAt": "2026-12-30T13:45:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/pgom-ld-ad-ld-cd/"
+    },
+    {
+      "id": "2b9d0944-92ed-4b1e-b2cc-0dd0d842d41e",
+      "title": "Writing your own ZK proofs with Halo2",
+      "startsAt": "2026-12-30T13:00:00Z",
+      "endsAt": "2026-12-30T14:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/writing-your-own-zk-proofs-with-halo2/"
+    },
+    {
+      "id": "b85879a9-04e5-51a9-876e-e2d5c1e2b444",
+      "title": "Collective Bug Hunting in China: Team Dynamics and the Changing Hacker Community",
+      "startsAt": "2026-12-30T13:15:00Z",
+      "endsAt": "2026-12-30T13:55:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/collective-bug-hunting-in-china-team-dynamics-and-/",
+      "room": "inspect"
+    },
+    {
+      "id": "580d3ef0-eb55-5a27-acb8-9670d3317519",
+      "title": "Security Nightmares",
+      "startsAt": "2026-12-30T13:30:00Z",
+      "endsAt": "2026-12-30T14:30:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/security-nightmares/",
+      "room": "access"
+    },
+    {
+      "id": "9d805730-9787-51ac-a646-d85f53de3d3b",
+      "title": "40C3: Closing Ceremony",
+      "startsAt": "2026-12-30T14:45:00Z",
+      "endsAt": "2026-12-30T16:00:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/40c3-closing-ceremony/",
+      "room": "access"
+    },
+    {
+      "id": "1f27dd85-db31-48a6-b31a-ec424c0f2d9e",
+      "title": "420 Preparations - Day4",
+      "startsAt": "2026-12-30T15:00:00Z",
+      "endsAt": "2026-12-30T15:20:00Z",
+      "url": "https://events.ccc.de/congress/2026/hub/en/event/420-preparations-day4/",
+      "room": "Cannabis Assembly"
+    }
+  ],
+  "drafts": [
+    {
+      "id": "gentrification-meetup",
+      "title": "Gentrification meetup",
+      "organizer": "Glowing Kitty"
+    }
+  ]
+}

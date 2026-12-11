@@ -1,3 +1,4 @@
+import { congressEvents } from "#lib/conference-schedule";
 import ConnectionScanSheet from "./ConnectionScanSheet";
 import { sectionHasItems } from "#lib/section-items";
 import InterestPicker from "./InterestPicker";
@@ -279,7 +280,7 @@ export default function AppShell({
   const selectedPanel = panels.selected;
   const guestSampleProfile = selectedPanel?.kind === "profile" &&
     (samplePeople.some(({ id }) => id === selectedPanel.id) || isPopulationPersonId(selectedPanel.id));
-  const guestSampleEvent = selectedPanel?.kind === "event" && sampleEvents.some(({ id }) => id === selectedPanel.id);
+  const guestSampleEvent = selectedPanel?.kind === "event" && [...sampleEvents, ...congressEvents].some(({ id }) => id === selectedPanel.id);
   const guestSampleSpace = selectedPanel?.kind === "space" && sampleSpaces.some(({ id }) => id === selectedPanel.id);
   const guestPublicEvent = REAL_BACKEND && selectedPanel?.kind === "event" &&
     demo.events.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
@@ -644,7 +645,7 @@ export default function AppShell({
         state.newCategory = "";
         state.newHours = "";
         state.newInterests = [];
-        notify(isEvent ? "Event added." : "Space added.");
+        notify(isEvent ? "Event added." : "Community added.");
       };
       state.savingNew = true;
       void create().catch((error: Error) => notify(error.message)).finally(() => { state.savingNew = false; });
@@ -693,7 +694,7 @@ export default function AppShell({
     notify(
       section === "events"
         ? "Your event has been added to the demo."
-        : "Your space has been added to the demo.",
+        : "Your community has been added to the demo.",
     );
   }
 
@@ -1247,7 +1248,7 @@ export default function AppShell({
               : section === "events"
                 ? "Add event"
                 : section === "spaces"
-                  ? "Add space"
+                  ? "Add community"
                   : section === "chats"
                     ? "Start a new chat"
                     : "Add contact"
@@ -1454,7 +1455,7 @@ export default function AppShell({
       {state.adding ? (
         <>
           <Modal
-            aria-label={section === "events" ? "Add event" : "Add space"}
+            aria-label={section === "events" ? "Add event" : "Add community"}
             onClose={() => (state.adding = false)}
             className={["sc-appshell", "modal"].filter(Boolean).join(" ")}
           >
@@ -1555,7 +1556,7 @@ export default function AppShell({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {section === "events" ? "Add event" : "Add space"}
+                {section === "events" ? "Add event" : "Add community"}
               </button>
               <small className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {REAL_BACKEND ? "Visible to signed-in users." : "Added only to this browser demo."}

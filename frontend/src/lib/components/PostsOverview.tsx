@@ -101,6 +101,7 @@ export default function PostsOverview({
   const listId = useId();
   const listRoot = useRef<HTMLDivElement>(null);
   const [mediaId, setMediaId] = useState<string | null>(null);
+  const [initialAttachment, setInitialAttachment] = useState(0);
   const [highlight, setHighlight] = useState(false);
   const [showPinned, setShowPinned] = useState(false);
   // A text-only own post opened from the compact row: on its own, with its comments.
@@ -253,6 +254,7 @@ export default function PostsOverview({
     const id = mediaId;
     afterClose.current = "post";
     setMediaId(null);
+    setInitialAttachment(0);
     if (!id) return;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const root = listRoot.current;
@@ -311,7 +313,7 @@ export default function PostsOverview({
         data-post-highlight={(item.id === targetId && highlight) || item.id === ui.publishedPostId || undefined}>
         {shown ? (
           <PostCard key={item.id === targetId && targetComments ? "comments" : "post"}
-            post={item} query={query} dummy={dummy} author={publicAuthors?.get(item.authorId)} guestPublic={publicAuthors?.has(item.authorId)} onAuthor={onAuthor} onMediaOpen={() => setMediaId(item.id)}
+            post={item} query={query} dummy={dummy} author={publicAuthors?.get(item.authorId)} guestPublic={publicAuthors?.has(item.authorId)} onAuthor={onAuthor} onMediaOpen={(index) => { setInitialAttachment(index); setMediaId(item.id); }}
             startsWithComments={item.id === targetId && targetComments} />
         ) : measured ? null : <PostEstimate post={item} width={windowed.width()} />}
       </div>
@@ -403,6 +405,7 @@ export default function PostsOverview({
       {post ? (
         <PostMediaViewer
           post={post}
+          initialAttachment={initialAttachment}
           author={publicAuthors?.get(post.authorId)}
           guestPublic={publicAuthors?.has(post.authorId)}
           dummy={dummy || post.dummy}

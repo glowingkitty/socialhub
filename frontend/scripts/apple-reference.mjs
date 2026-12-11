@@ -81,6 +81,13 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "congress-schedule", hash: "events", query: { panel: "event:40c3" }, fresh: true,
+    devices: composerDevices, steps: [{ fill: ".event-schedule input", value: "onesie" }],
+    measure: [".event-schedule", ".event-schedule input", ".event-schedule li button"] },
+  { id: "congress-session", hash: "events", query: { panel: "event:40c3" }, fresh: true,
+    devices: composerDevices, steps: [{ fill: ".event-schedule input", value: "onesie" }, { click: ".event-schedule li button" }],
+    measure: [".detail h1", ".detail .venue", ".conference-back"] },
+
   { id: "people-bars-top-restored", hash: "people", fresh: true, devices: ["iphone", "ipad"],
     steps: [{ wheel: ".people-grid .profile-card", deltaY: 220, waitFor: ".app-shell[data-chrome-hidden]" },
       { top: ".app-shell", waitFor: ".app-shell:not([data-chrome-hidden])" }],
