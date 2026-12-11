@@ -63,12 +63,18 @@ test('auto-download switches start from the defaults and persist in this browser
   await expect(menu.getByRole('switch', { name: 'Photos on Wi-Fi' })).not.toBeChecked();
 });
 
-test('unknown sender: photos and videos stay blurred and a voice message waits until tapped', async ({ page }) => {
+test('unknown sender: photos stay covered, videos stay blurred, and voice waits for a tap', async ({ page }) => {
+  await page.route('**/private-photo/check.worker.ts*', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'self.onmessage = ({ data }) => self.postMessage({ id: data.id, result: "passed" });',
+  }));
   await openChat(page, 'spokeandsteel.cc');
   const media = bubble(page, 'short clip');
   await expect(media.locator('.cm-tile')).toHaveCount(2);
   await expect(media.locator('.cm-tile img')).toHaveCount(0);
-  await expect(media.locator('.cm-tile.waiting').first()).toHaveAttribute('style', /data:image\/jpeg/);
+  const tiles = media.locator('.cm-tile.waiting');
+  await expect(tiles.first()).not.toHaveAttribute('style', /data:image/);
+  await expect(tiles.nth(1)).toHaveAttribute('style', /data:image\/jpeg/);
   await expect(media.getByRole('button', { name: /^Tap to download photo 1 of 2/ })).toBeVisible();
   await expect(media.getByRole('button', { name: /^Tap to download video 2 of 2, 8\.0 MB/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Download voice message/ })).toBeVisible();

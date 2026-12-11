@@ -177,9 +177,10 @@ test('saved contact: same header and tab bar, About me first, Met / Close friend
   // The same three buttons as SocialHub people: Invite (instead of Follow), Message in the
   // middle and the Met / Close friend menu. No Follow or We've met.
   for (const name of ['Follow', 'Following', 'We’ve met', 'Request sent']) await expect(header.getByRole('button', { name, exact: true })).toHaveCount(0);
-  const headerInvite = header.getByRole('button', { name: 'Invite to SocialHub', exact: true });
+  const headerInvite = header.getByRole('button', { name: 'Invite', exact: true });
   const message = header.getByRole('button', { name: 'Message', exact: true });
   await labelled(headerInvite, 'Invite');
+  await expect(headerInvite).toHaveAttribute('title', 'Invite Robin to SocialHub');
   await labelled(message, 'Message');
   const [left, middle, right] = await Promise.all([headerInvite.boundingBox(), message.boundingBox(), header.getByRole('button', { name: 'Connection: Met' }).boundingBox()]);
   expect(left!.x + left!.width).toBeLessThanOrEqual(middle!.x + 1);
@@ -231,7 +232,7 @@ test('Telegram only: Message opens t.me, Invite opens the prefilled share link',
   await stubOpen(page);
   await page.goto('/?panel=contact:contact-robin#people');
   const header = page.getByRole('region', { name: 'Contact details' }).locator('.profile-header');
-  await header.getByRole('button', { name: 'Invite to SocialHub', exact: true }).click();
+  await header.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect.poll(() => inviteCalls(page)).toHaveLength(1);
   expect((await inviteCalls(page))[0]).toMatch(/^open https:\/\/t\.me\/share\/url\?url=https%3A%2F%2Fsocialhub\.example%2Finvite%2Fdemo&text=Hi%20Robin!/);
   await header.getByRole('button', { name: 'Message', exact: true }).click();

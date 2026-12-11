@@ -45,7 +45,7 @@ test('a photo previewed, cropped square and made black and white in the composer
   await expect(pin).toContainText('Edited on this device');
   // The posted photo, opened from the row in the full-screen viewer.
   const opened = await openLatestOwnPost(page);
-  const posted = await opened.locator('.stage img').evaluate(async (image: HTMLImageElement) => {
+  const posted = await opened.getByRole('img', { name: 'Photo shared with the post', exact: true }).evaluate(async (image: HTMLImageElement) => {
     await image.decode();
     const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
     const context = canvas.getContext('2d')!;

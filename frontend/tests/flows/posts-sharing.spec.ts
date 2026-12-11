@@ -9,13 +9,14 @@ test.use({ locale: 'en-US', timezoneId: 'UTC' });
 test('the author changes who can see a post in both directions and is told people may have seen it', async ({ page }) => {
   await page.goto('/#posts');
   const pin = await openLatestOwnPost(page);
-  // The author sees the audience as an icon of its own (not part of the name), which opens the picker.
+  // The author sees the audience as an icon of its own (not part of the name), which opens the details sheet.
   const audience = pin.locator('[data-post-action="audience"]');
   await expect(audience).toHaveAttribute('data-audience', 'met');
-  await expect(audience).toHaveAccessibleName('People you have met. Change who can see this');
+  await expect(audience).toHaveAccessibleName('Post details');
   await expect(audience.locator('[data-audience-icon="people"]')).toBeVisible();
   await expect(pin.locator('.author')).not.toContainText(/Met|Close friends|Public/);
   await audience.click();
+  await page.getByRole('dialog', { name: 'Post details' }).getByRole('button', { name: 'Change who can see this' }).click();
   const dialog = page.getByRole('dialog', { name: 'Who can see this post' });
   await expect(dialog.getByRole('radio', { name: /People you’ve met/ })).toBeChecked();
   await expect(dialog.getByRole('button', { name: 'Change', exact: true })).toBeDisabled();
@@ -29,7 +30,7 @@ test('the author changes who can see a post in both directions and is told peopl
 
   await pin.getByRole('button', { name: 'Post options' }).click();
   await page.getByRole('menuitem', { name: 'Change who can see this' }).click();
-  await dialog.getByRole('radio', { name: /Public/ }).check();
+  await dialog.getByRole('radio', { name: /Everyone/ }).check();
   await expect(dialog.getByRole('note')).toContainText('anyone can see it');
   await dialog.getByRole('button', { name: 'Change', exact: true }).click();
   await expect(audience).toHaveAttribute('data-audience', 'public');
@@ -49,7 +50,10 @@ test('other people see the audience; its icon matches the composer picker', asyn
   const other = page.locator('#main-content [data-post-id="craft-night"]');
   await expect(other).toBeVisible();
   await expect(other.locator('[data-audience=met] [data-audience-icon=people]')).toBeVisible();
-  await expect(other.locator('[data-post-action=audience]')).toHaveCount(0);
+  await other.getByRole('button', { name: 'Post details', exact: true }).click();
+  const details = page.getByRole('dialog', { name: 'Post details', exact: true });
+  await expect(details.getByRole('button', { name: 'Change who can see this' })).toHaveCount(0);
+  await details.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(other.getByText(/Close friends|People you have met|Public/)).toHaveCount(0);
   // One icon language: the composer picker and the post icons use the same icon per audience.
   const composer = page.getByRole('form', { name: 'Create a post' });
