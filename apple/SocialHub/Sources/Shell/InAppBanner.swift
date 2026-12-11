@@ -31,7 +31,7 @@ struct InAppBannerStack: View {
         .frame(maxWidth: .infinity, alignment: .top)
         .animation(reduced ? Motion.fade : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.28), value: list.map(\.id))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Notifications")
+        .accessibilityLabel(L10n.Notifications.a11yRegion)
         .accessibilityIdentifier("in-app-banners")
     }
 
@@ -89,7 +89,8 @@ struct InAppBannerItem: View {
                 .contentShape(RoundedRectangle(cornerRadius: 14))
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("\(banner.spokenLabel). Open")
+            .accessibilityLabel(banner.body.map { L10n.Notifications.a11yBannerOpenBody(kind: banner.kind.label, title: banner.title, body: $0) }
+                ?? L10n.Notifications.a11yBannerOpen(kind: banner.kind.label, title: banner.title))
             .accessibilityIdentifier("banner-open-\(banner.id)")
             Button(action: dismiss) {
                 Text("×").font(.lexendFixed(18)).foregroundStyle(theme.muted)
@@ -99,7 +100,7 @@ struct InAppBannerItem: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Dismiss notification")
+            .accessibilityLabel(L10n.Notifications.a11yDismiss)
             .accessibilityIdentifier("banner-dismiss-\(banner.id)")
         }
         .padding(.vertical, 6).padding(.leading, 8).padding(.trailing, 0)

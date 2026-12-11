@@ -52,19 +52,21 @@ final class AlertPushes: NSObject {
     @ObservationIgnored private var pendingTap: (payload: NotificationPayload, action: String)?
     /// UI tests never trigger the system permission alert.
     @ObservationIgnored private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest")
+    /// Follows the UI language (docs/i18n.md): the call actions' titles and the language the
+    /// Notification Service Extension words its texts in.
+    @ObservationIgnored private var languageObserver: NSObjectProtocol?
 
     /// At launch: become the notification delegate and ask the OS for a device token (no prompt;
     /// showing alerts needs the permission asked after sign-in or from settings).
     func start(_ model: AppModel) {
         self.model = model
         UNUserNotificationCenter.current().delegate = self
-        // The Mac's incoming-call alert: Answer and Decline (set by the Notification Service Extension).
-        UNUserNotificationCenter.current().setNotificationCategories([
-            UNNotificationCategory(identifier: NotificationPayload.callCategory, actions: [
-                UNNotificationAction(identifier: NotificationPayload.answerAction, title: "Answer", options: [.foreground]),
-                UNNotificationAction(identifier: NotificationPayload.declineAction, title: "Decline", options: [.destructive]),
-            ], intentIdentifiers: [], options: []),
-        ])
+        applyLanguage()
+        if languageObserver == nil {
+            languageObserver = NotificationCenter.default.addObserver(forName: L10n.didChange, object: nil, queue: .main) { _ in
+                Task { @MainActor in AlertPushes.shared.applyLanguage() }
+            }
+        }
         #if canImport(UIKit)
         UIApplication.shared.registerForRemoteNotifications()
         #elseif canImport(AppKit)
@@ -74,6 +76,18 @@ final class AlertPushes: NSObject {
             pendingTap = nil
             route(tap.payload, action: tap.action)
         }
+    }
+
+    /// The UI language for the extension (shared keychain) and the call actions in it.
+    private func applyLanguage() {
+        NotificationKeychain.saveLanguage(L10n.language)
+        // The Mac's incoming-call alert: Answer and Decline (set by the Notification Service Extension).
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: NotificationPayload.callCategory, actions: [
+                UNNotificationAction(identifier: NotificationPayload.answerAction, title: L10n.Notifications.callAnswer, options: [.foreground]),
+                UNNotificationAction(identifier: NotificationPayload.declineAction, title: L10n.Notifications.callDecline, options: [.destructive]),
+            ], intentIdentifiers: [], options: []),
+        ])
     }
 
     /// After permission was granted in context: register for remote notifications again (a new
@@ -141,15 +155,15 @@ final class AlertPushes: NSObject {
             let blocked = ChatReminders.shared.permission == .denied
             guard let live = model?.guest.live, live.isSignedIn else {
                 if blocked {
-                    test = .failed("Notifications are off for SocialHub on this device. Turn them on in the system settings.")
+                    test = .failed(L10n.Notifications.testOffDevice)
                     return
                 }
                 let content = UNMutableNotificationContent()
-                content.title = "Test notification"
-                content.body = "Notifications work on this device."
+                content.title = L10n.Notifications.testTitle
+                content.body = L10n.Notifications.testBodyDevice
                 content.userInfo = ["kind": "test"]
                 try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "socialhub-test", content: content, trigger: nil))
-                test = .done(lines: [PushTestLine(label: Self.here, status: "Shown here (without an account nothing is sent from the server).", ok: true)], note: nil)
+                test = .done(lines: [PushTestLine(label: Self.here, status: L10n.Notifications.testShownLocal, ok: true)], note: nil)
                 return
             }
             if token == nil {
@@ -165,11 +179,11 @@ final class AlertPushes: NSObject {
                 let result = try await live.sendTestPush(apnsToken: token)
                 let view = PushTest.describe(result, here: Self.here)
                 var notes = [view.note].compactMap { $0 }
-                if blocked { notes.append("Notifications are off for SocialHub on this device, so it gets none.") }
+                if blocked { notes.append(L10n.Notifications.testBlockedDevice) }
                 if token == nil {
-                    notes.append("This device isn’t registered for notifications\(registrationError.map { ": \($0)" } ?? " yet").")
+                    notes.append(registrationError.map { L10n.Notifications.testNotRegisteredReason(reason: $0) } ?? L10n.Notifications.testNotRegistered)
                 } else if let uploadError {
-                    notes.append("This device couldn’t register with the server: \(uploadError).")
+                    notes.append(L10n.Notifications.testUploadFailed(reason: uploadError))
                 }
                 test = .done(lines: view.lines, note: notes.isEmpty ? nil : notes.joined(separator: " "))
             } catch {
@@ -181,9 +195,9 @@ final class AlertPushes: NSObject {
     /// "This iPhone", "This iPad" or "This Mac".
     static var here: String {
         #if os(iOS)
-        UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone"
+        UIDevice.current.userInterfaceIdiom == .pad ? L10n.Notifications.thisIpad : L10n.Notifications.thisIphone
         #else
-        "This Mac"
+        L10n.Notifications.thisMac
         #endif
     }
 
@@ -308,9 +322,9 @@ extension AlertPushes {
             ringInApp()
         case .missedCall:
             guard !onScreen else { return }
-            let shown = text.isEmpty ? (NotificationTexts.generic(payload)?.title ?? "Missed call") : text
+            let shown = text.isEmpty ? (NotificationTexts.generic(payload)?.title ?? L10n.Notifications.callMissed) : text
             if let chat = payload.chat {
-                model.notify(shown, action: ToastAction(title: "Open") { model.openChat(chat) })
+                model.notify(shown, action: ToastAction(title: L10n.Notifications.open) { model.openChat(chat) })
             } else {
                 model.notify(shown)
             }
@@ -318,7 +332,7 @@ extension AlertPushes {
             guard let post = payload.post, model.topRoute != .post(post) else { return }
             let shown = text.isEmpty ? (NotificationTexts.generic(payload)?.title ?? "") : text
             guard !shown.isEmpty else { return }
-            model.notify(shown, action: ToastAction(title: "Open") { [weak self] in self?.openPost(post) })
+            model.notify(shown, action: ToastAction(title: L10n.Notifications.open) { [weak self] in self?.openPost(post) })
         default:
             break
         }
@@ -329,9 +343,9 @@ extension AlertPushes {
         guard let model else { return }
         if let live = model.guest.live { Task { await live.poll() } }
         let title = chat.flatMap { id in model.state.conversations.first { $0.id == id }?.title }
-        let text = title.map { "Someone asked to join \($0)" } ?? "Someone asked to join your group"
+        let text = title.map { L10n.Notifications.groupJoinToast(name: $0) } ?? L10n.Notifications.groupJoinToastUnnamed
         if let chat {
-            model.notify(text, action: ToastAction(title: "Open") { model.openChat(chat) })
+            model.notify(text, action: ToastAction(title: L10n.Notifications.open) { model.openChat(chat) })
         } else {
             model.notify(text)
         }
