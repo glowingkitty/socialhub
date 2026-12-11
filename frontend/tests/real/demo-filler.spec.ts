@@ -4,8 +4,9 @@ import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, opened, openAccount, signUp, signedIn, type Account } from './backend';
 
 // Demo filler (frontend/src/lib/demo-filler.ts) in the live build: guests and signed-in accounts
-// both see the marked sample people, posts, events and spaces, always after their real data,
-// and nothing done to a sample reaches the server.
+// both see the marked sample people and posts, always after their real data, and nothing done to
+// a sample reaches the server. Events and Spaces show the live public catalog only, without
+// samples (25e3762e, a30172fb: "The live catalog is public. Filler is only used in demo mode.").
 const peopleCards = (page: Page) => page.locator('.people-grid .profile-card');
 const postCards = (page: Page) => page.locator('.section-list article[data-component=PostCard]');
 const gatheringCards = (page: Page) => page.locator('.collection-card-list button[data-component=GatheringCard]');
@@ -35,6 +36,14 @@ async function realThenDummies(cards: Locator, real?: string) {
     expect(index).toBeGreaterThanOrEqual(0);
     expect(index).toBeLessThan(first);
   }
+}
+
+/** Events and Spaces in the live build: the real catalog only, no card marked "Dummy". */
+async function noSamples(cards: Locator, section: string, real?: string) {
+  if (real) await expect(cards.filter({ hasText: real }).first()).toBeVisible();
+  else await expect(cards.first().or(cards.page().getByText(`There are no ${section} yet.`, { exact: true }))).toBeVisible();
+  await settled(cards.page());
+  await expect(cards.locator('.dummy-label')).toHaveCount(0);
 }
 
 async function connections(page: Page) {
@@ -78,11 +87,11 @@ test('guests see the samples after the real public data', async ({ page }) => {
   await realThenDummies(postCards(page));
   for (const section of ['events', 'spaces']) {
     await page.goto(`/#${section}`);
-    await realThenDummies(gatheringCards(page));
+    await noSamples(gatheringCards(page), section);
   }
 });
 
-test('signed in: real people, posts, events and spaces first, then the samples; samples stay local', async ({ page, browser }, info) => {
+test('signed in: real people and posts first, then the samples; real events and spaces only; samples stay local', async ({ page, browser }, info) => {
   test.setTimeout(300_000);
   const alice = account('filler');
   const bob = account('friend');
@@ -119,7 +128,7 @@ test('signed in: real people, posts, events and spaces first, then the samples; 
     await settled(page);
     await page.screenshot({ path: info.outputPath('posts.png'), scale: 'css' });
 
-    // Events: Alice's own event, then the samples.
+    // Events: Alice's own event, no samples.
     const title = `Filler check walk ${Date.now().toString(36)}`;
     await go(page, '/#events', alice);
     await page.getByRole('button', { name: 'Add event', exact: true }).click();
@@ -139,9 +148,9 @@ test('signed in: real people, posts, events and spaces first, then the samples; 
     await form.getByRole('button', { name: 'Create event', exact: true }).click();
     await expect(form).toHaveCount(0);
     await go(page, '/#events', alice);
-    await realThenDummies(gatheringCards(page), title);
+    await noSamples(gatheringCards(page), 'events', title);
 
-    // Spaces: Alice's own space, then the samples.
+    // Spaces: Alice's own space, no samples.
     const spaceName = `Filler check workshop ${Date.now().toString(36)}`;
     await go(page, '/#spaces', alice);
     await page.getByRole('button', { name: 'Add community', exact: true }).click();
@@ -155,7 +164,7 @@ test('signed in: real people, posts, events and spaces first, then the samples; 
     await space.getByRole('button', { name: 'Add community' }).click();
     await expect(space).toHaveCount(0);
     await go(page, '/#spaces', alice);
-    await realThenDummies(gatheringCards(page), spaceName);
+    await noSamples(gatheringCards(page), 'spaces', spaceName);
 
     // Acting on samples: likes stay on this device, everything else is off with a hint, and no
     // request ever names a sample.
@@ -178,20 +187,6 @@ test('signed in: real people, posts, events and spaces first, then the samples; 
     await expect(sample.getByRole('button', { name: 'Post options' })).toHaveCount(0);
     await settled(page);
     await page.screenshot({ path: info.outputPath('sample-post.png'), scale: 'css' });
-
-    await go(page, '/#events', alice);
-    await gatheringCards(page).filter({ has: page.locator('.dummy-label') }).first().click();
-    sampleIds.push(await openedId(page, 'event'));
-    const event = page.getByRole('region', { name: 'Event details', exact: true });
-    await expect(event.getByRole('group', { name: 'Your answer' }).getByRole('button').first()).toBeDisabled();
-    await expect(event.getByRole('note')).toHaveText('Dummy event: answers are off.');
-    await expect(event.getByRole('button', { name: 'Report event' })).toHaveCount(0);
-
-    await go(page, '/#spaces', alice);
-    await gatheringCards(page).filter({ has: page.locator('.dummy-label') }).first().click();
-    sampleIds.push(await openedId(page, 'space'));
-    await expect(page.getByRole('button', { name: /^Saved?$/ })).toBeDisabled();
-    await expect(page.getByRole('note').filter({ hasText: 'Dummy space: saving is off.' })).toBeVisible();
 
     await go(page, '/#people', alice);
     await peopleCards(page).filter({ has: page.locator('.dummy-label') }).first().click();
