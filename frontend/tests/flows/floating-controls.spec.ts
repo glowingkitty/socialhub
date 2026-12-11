@@ -25,7 +25,8 @@ test('tab switching keeps the floating buttons mounted and steady', { tag: '@mot
   });
   for (const name of ['Posts', 'Events', 'Communities', 'People']) {
     await tab(page, name).click();
-    await expect(page.locator('.filter-fab')).toHaveAttribute('aria-controls', `filter-panel-${name.toLowerCase()}`);
+    // The Communities tab keeps the internal section id `spaces` (9d41556c relabelled it only).
+    await expect(page.locator('.filter-fab')).toHaveAttribute('aria-controls', `filter-panel-${name === 'Communities' ? 'spaces' : name.toLowerCase()}`);
     await page.waitForTimeout(450);
   }
   const samples = await page.evaluate(() => (window as unknown as { __fab: Record<string, number[]> }).__fab);
