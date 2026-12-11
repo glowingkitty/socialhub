@@ -231,6 +231,7 @@ pub(crate) struct Post {
     pub(crate) updated_at: Option<chrono::DateTime<chrono::Utc>>,
     /// When the current text was written by an edit (the "edited" mark); `None` if never edited.
     pub(crate) edited_at: Option<chrono::DateTime<chrono::Utc>>,
+    engagement_edit_locked: bool,
     pub(crate) profile_pinned_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Public posts: the paid partnership label (`None`: the author has not said).
     pub(crate) paid_partnership: Option<bool>,
@@ -1949,7 +1950,9 @@ async fn profile_pin(
     .fetch_optional(&s.pool)
     .await?;
     let timestamp = timestamp.ok_or_else(ApiError::unavailable)?;
-    Ok(Json(json!({"id":id,"profile_pinned_at":timestamp.map(self::timestamp)})))
+    Ok(Json(
+        json!({"id":id,"profile_pinned_at":timestamp.map(self::timestamp)}),
+    ))
 }
 
 pub(crate) async fn hidden(c: &mut PgConnection, reader: &str, post: &str) -> Result<bool> {
@@ -2321,7 +2324,7 @@ async fn post_edit(
     }
     let mut tx = s.pool.begin().await?;
     let a = account(&mut tx, &a.id, true).await?;
-    let old: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR UPDATE")
+    let old: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR NO KEY UPDATE")
         .bind(&id)
         .fetch_optional(&mut *tx)
         .await?
@@ -2334,6 +2337,24 @@ async fn post_edit(
         return Err(ApiError::new(409, "post_not_editable"));
     }
     let public = old.visibility == "public";
+    let expired = chrono::Utc::now() >= old.created_at + chrono::Duration::hours(12);
+    if old.parent_id.is_none() && (expired || old.engagement_edit_locked) {
+        let met = !public
+            && sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS(SELECT 1 FROM audience_epochs WHERE id=$1 AND kind='met')",
+            )
+            .bind(&old.epoch_id)
+            .fetch_one(&mut *tx)
+            .await?;
+        if public || met {
+            let code = if expired {
+                "post_edit_window_expired"
+            } else {
+                "post_edit_engagement_locked"
+            };
+            return Err(ApiError::new(409, code));
+        }
+    }
     crate::strikes::check_can_post(&s, &a, public).await?;
     let hd = &d.header;
     if !post_header_ok(hd, "post")

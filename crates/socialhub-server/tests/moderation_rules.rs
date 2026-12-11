@@ -8,7 +8,7 @@
 //! moderation provider is the deterministic mock.
 mod common;
 use common::*;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use socialhub_server::moderation::mock_calls;
 
 fn system() -> System {
@@ -88,12 +88,10 @@ fn a_reported_private_post_gets_an_answer_a_strike_and_a_statement_of_reasons() 
     assert_eq!(st["automated"], true);
     assert_eq!(st["category"], "threat");
     assert_eq!(st["appeal"]["route"], format!("/posts/{threat}/appeal"));
-    assert!(
-        st["guideline"]
-            .as_str()
-            .unwrap()
-            .starts_with("/legal/guidelines#")
-    );
+    assert!(st["guideline"]
+        .as_str()
+        .unwrap()
+        .starts_with("/legal/guidelines#"));
     let own = alice.get(&format!("/posts/{threat}")).unwrap();
     assert_eq!(own["status"], "restricted");
     assert_eq!(own["moderation"]["statement"]["decision"], "removed");
@@ -455,11 +453,9 @@ fn human_review_requests_and_appeals_go_to_the_admin_queue() {
         .unwrap();
     assert!(reviewed["review_requested_at"].is_string());
     assert_eq!(reviewed["category"], "hate");
-    assert!(
-        queue
-            .iter()
-            .any(|q| q["kind"] == "appeal" && q["id"] == appeal["id"])
-    );
+    assert!(queue
+        .iter()
+        .any(|q| q["kind"] == "appeal" && q["id"] == appeal["id"]));
     s.runtime
         .block_on(socialhub_server::reports::decide(
             &s.state,
@@ -615,5 +611,55 @@ fn paid_partnership_labels_and_the_promotion_nudge() {
             "SELECT count(*) FROM posts WHERE id='{private}' AND paid_partnership IS NOT NULL"
         )),
         0
+    );
+}
+
+#[test]
+fn post_edit_window_closes_after_twelve_hours_or_engagement() {
+    let s = system();
+    let (mut alice, mut bob, mut carol, mut dave) = circle(&s);
+    let expired = id(&alice.post("Let's get tea.", "met", None).unwrap());
+    s.sql(&format!(
+        "UPDATE posts SET created_at=now()-interval '12 hours' WHERE id='{expired}'"
+    ));
+    fail(
+        alice.edit_post(&expired, &json!({"text":"Let's get tea!"})),
+        "post_edit_window_expired",
+    );
+
+    let discussed = id(&alice.post("Tea for all?", "met", None).unwrap());
+    let first = id(&bob.post("Yes", "met", Some(&discussed)).unwrap());
+    carol.post("Yes", "met", Some(&discussed)).unwrap();
+    assert_eq!(
+        alice
+            .edit_post(&discussed, &json!({"text":"Tea for everybody?"}))
+            .unwrap()["applied"],
+        true,
+    );
+    dave.post("Yes", "met", Some(&first)).unwrap();
+    bob.delete_comment(&discussed, &first).unwrap();
+    fail(
+        alice.edit_post(&discussed, &json!({"text":"Tea for everyone?"})),
+        "post_edit_engagement_locked",
+    );
+
+    let popular = id(&alice.post("Coffee?", "public", None).unwrap());
+    let mut eve = s.user("eve", true);
+    for reader in [&mut bob, &mut carol, &mut dave, &mut eve] {
+        reader.like(&popular, true).unwrap();
+    }
+    eve.like(&popular, true).unwrap(); // Repeating a like does not increase the count.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id='{popular}' AND engagement_edit_locked"
+        )),
+        0,
+    );
+    let mut frank = s.user("frank", true);
+    frank.like(&popular, true).unwrap();
+    frank.like(&popular, false).unwrap();
+    fail(
+        alice.edit_post(&popular, &json!({"text":"Coffee!"})),
+        "post_edit_engagement_locked",
     );
 }
