@@ -30,7 +30,7 @@ test('the author changes who can see a post in both directions and is told peopl
 
   await pin.getByRole('button', { name: 'Post options' }).click();
   await page.getByRole('menuitem', { name: 'Change who can see this' }).click();
-  await dialog.getByRole('radio', { name: /Everyone/ }).check();
+  await dialog.getByRole('radio', { name: /^Public/ }).check();
   await expect(dialog.getByRole('note')).toContainText('anyone can see it');
   await dialog.getByRole('button', { name: 'Change', exact: true }).click();
   await expect(audience).toHaveAttribute('data-audience', 'public');

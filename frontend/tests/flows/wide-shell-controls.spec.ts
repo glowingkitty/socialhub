@@ -91,6 +91,7 @@ test.describe('wide shell controls', () => {
     await expect(menu).toBeVisible();
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(1);
 
+    await page.mouse.move(260, 450);
     await beginScrollGesture(page, 135);
     await expect(hidden(page)).toHaveCount(1);
     await endScrollGesture(page);
@@ -211,6 +212,7 @@ test('hidden bars recover after scrolling and resizing in both directions', asyn
     [2560, 1024], [1512, 982], [1200, 900], [900, 768], [768, 1024], [390, 844],
     [768, 1024], [900, 768], [1200, 900], [1512, 982], [2560, 1024],
   ]) {
+    await page.mouse.move(260, page.viewportSize()!.height / 2);
     await beginScrollGesture(page, 105);
     await expect(hidden(page)).toHaveCount(1);
     await page.setViewportSize({ width, height });

@@ -46,7 +46,7 @@ async function labelled(button: Locator, text: RegExp | string) {
 
 /** No close-friend highlighting anywhere: no star badge, no ring, no yellow. */
 async function noHighlight(page: Page) {
-  await expect(page.locator('.close-friend-badge, .close-friend-ring, .card-close-friend, .portrait-badge, .close-friend-toggle')).toHaveCount(0);
+  await expect(page.locator('.close-friend-badge, .close-friend-ring, .card-close-friend, .portrait-badge:not([data-edit-badge]), .close-friend-toggle')).toHaveCount(0);
 }
 
 test('SocialHub person you have met: wide Message and the connection menu, no Follow', async ({ page }) => {
