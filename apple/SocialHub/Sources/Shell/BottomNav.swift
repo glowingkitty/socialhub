@@ -21,7 +21,7 @@ struct BottomNav: View {
 
     private func tabWidth(_ item: AppSection) -> CGFloat? {
         guard widthLimit == Self.splitWidth else { return nil }
-        let usableWidth = Self.splitWidth - 2 * DesignTokens.navInset - 2
+        let usableWidth = Self.splitWidth - 2 * CGFloat(DesignTokens.navInset) - 2
         let regularWidth = usableWidth / 5.55
         return item == .spaces ? regularWidth * 1.55 : regularWidth
     }
