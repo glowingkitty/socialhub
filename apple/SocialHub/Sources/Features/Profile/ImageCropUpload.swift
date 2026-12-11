@@ -38,6 +38,7 @@ struct ImageCropUpload: ViewModifier {
     @State private var source: Data?
     @State private var preview: String?
     @State private var point = CropPoint.center
+    @State private var strokes: [InkStroke] = []
     @State private var error = ""
     @State private var saving = false
 
@@ -85,7 +86,7 @@ struct ImageCropUpload: ViewModifier {
                                 .accessibilityAddTraits(.isHeader)
                             if let preview {
                                 ProfileCropEditor(path: preview, shape: shape, point: $point,
-                                                  label: cropLabel, zoomLabel: "\(cropLabel) zoom", disabled: saving)
+                                                  label: cropLabel, zoomLabel: "\(cropLabel) zoom", disabled: saving, annotation: $strokes)
                             } else if error.isEmpty {
                                 ProgressView("Preparing photo…")
                             }
@@ -130,6 +131,7 @@ struct ImageCropUpload: ViewModifier {
         preview = nil
         source = nil
         point = .center
+        strokes = []
         error = ""
         picked = nil
     }
@@ -140,7 +142,7 @@ struct ImageCropUpload: ViewModifier {
         error = ""
         defer { saving = false }
         do {
-            let photo = try await ProfileImageProcessing.prepareContact(source, shape: shape, crop: point)
+            let photo = try await ProfileImageProcessing.prepareContact(source, shape: shape, crop: point, strokes: strokes)
             try await save(photo)
             showingCrop = false
         } catch {

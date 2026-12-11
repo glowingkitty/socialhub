@@ -523,6 +523,7 @@ public struct OwnProfileImage: Equatable, Sendable {
 public final class ProfileImagePickerModel {
     /// Prepares the three square sizes of the crop at `point` from the picture's bytes.
     public typealias Prepare = @Sendable (Data, CropPoint) async throws -> PreparedProfilePicture
+    public typealias PrepareAnnotated = @Sendable (Data, CropPoint, [InkStroke]) async throws -> PreparedProfilePicture
     /// Checks a chosen file before the editor opens (type and size); throws to refuse it.
     public typealias Validate = @Sendable (Data) async throws -> Void
 
@@ -530,6 +531,7 @@ public final class ProfileImagePickerModel {
     public private(set) var state: ProfileImagePickerState
     @ObservationIgnored private weak var backend: ProfileImageBackend?
     @ObservationIgnored private let prepare: Prepare
+    @ObservationIgnored private let prepareAnnotated: PrepareAnnotated?
     @ObservationIgnored private let validate: Validate
     /// The picture being cropped (in memory only; never uploaded).
     @ObservationIgnored private var source: Data?
@@ -539,10 +541,11 @@ public final class ProfileImagePickerModel {
     @ObservationIgnored private let store: ProfileImageStore
 
     public init(kind: ProfileImageKind, backend: ProfileImageBackend?, store: ProfileImageStore = .shared,
-                validate: @escaping Validate = { _ in }, prepare: @escaping Prepare) {
+                validate: @escaping Validate = { _ in }, prepare: @escaping Prepare, prepareAnnotated: PrepareAnnotated? = nil) {
         self.kind = kind
         self.backend = backend
         self.prepare = prepare
+        self.prepareAnnotated = prepareAnnotated
         self.validate = validate
         self.store = backend?.profileImageStore ?? store
         if let saved = backend?.currentProfileImage(kind) {
@@ -590,14 +593,18 @@ public final class ProfileImagePickerModel {
 
     /// "Use this photo" / "Save position": prepare the square crop (only those pixels), then
     /// check and save it. "Try again" (no crop): send the prepared one again.
-    public func save(_ point: CropPoint? = nil) async {
+    public func save(_ point: CropPoint? = nil, strokes: [InkStroke] = []) async {
         guard let backend else { return }
         if case .cropping(let preview, let current, _) = state {
             guard let source else { return }
             let at = (point ?? current).cleaned
             state = .checking(preview: preview)
             do {
-                prepared = try await prepare(source, at)
+                if kind == .public, !strokes.isEmpty, let prepareAnnotated {
+                    prepared = try await prepareAnnotated(source, at, strokes)
+                } else {
+                    prepared = try await prepare(source, at)
+                }
             } catch {
                 state = .rejected(preview: nil, reason: .invalid)
                 return

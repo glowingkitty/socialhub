@@ -246,6 +246,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   differences are MapKit tiles, the native share sheet, and platform navigation and sizing.
   Simulator screenshots and the TestFlight app build remain pending.
 
+- Drawing. `DrawingTests` covers the local shape recognizer and vector serialization.
+  `DrawingUITests` covers two post sketches, chat sketch entry, public photo and background
+  annotation, contact and gathering photo editors, and the crop-only private profile photo. `ChatMediaUITests` exercises the shared
+  Draw tab. Named screenshots are `post-sketch-editor`, `chat-sketch-editor`,
+  `chat-media-drawing`, `public-profile-drawing`, `profile-background-drawing`, `contact-crop-drawing`,
+  and `event-cover-drawing`.
+  These match the states registered in `frontend/scripts/apple-reference.mjs`.
 
 - Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
   and `LiveCatalogUITests.testEventScrollFootprint` / `testSpaceScrollFootprint`.
@@ -3451,6 +3458,11 @@ UI cases are listed under "Written but unrun".
   `landscape-chat-pane-across-tabs`, `post-composer-scrolled`, and `people-map` when the Mac
   is reachable. The original iOS map exception and new-user login failure still need a native
   reproduction. The SocialHub voice-call report and its reproduction remain outstanding.
+- Drawing parity. Shared tools, local shape snapping, gesture zoom, the post and chat attachment
+  paths, and the profile photo eligibility rules were checked against the web states. Apple Pencil
+  and system photo pickers are native input differences. The Apple views and Pencil input still
+  need runtime confirmation from the batched build and simulator proof. Persisted vectors support
+  future editing; this change adds no editor for already published attachments.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.

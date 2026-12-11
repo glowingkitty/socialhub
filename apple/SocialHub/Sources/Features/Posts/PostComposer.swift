@@ -119,6 +119,7 @@ struct PostComposer: View {
 
     @State private var composer = PostComposerModel()
     @State private var choosePhotos = false
+    @State private var sketch = false
     @State private var chooseSVG = false
     @State private var chooseAttachment = false
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
@@ -270,6 +271,12 @@ struct PostComposer: View {
             .environment(model)
             .environment(\.theme, theme)
             .environment(\.reducedMotion, reduced)
+        }
+        .coverPresentation(isPresented: $sketch) {
+            SketchEditorView(onCancel: { sketch = false }) { image, vectors in
+                sketch = false
+                composer.attach([.drawnPhoto(image, vectors)])
+            }
         }
         .fileImporter(isPresented: $chooseSVG, allowedContentTypes: [.svg]) { result in
             guard case .success(let url) = result else { return }
@@ -659,6 +666,11 @@ struct PostComposer: View {
                     .accessibilityLabel("Take a photo or video")
                     .accessibilityIdentifier("post-camera")
             }
+            Button { textFocused = false; sketch = true } label: { chip(icon: "pencil", active: false) }
+                .buttonStyle(.pressable)
+                .disabled(composer.working || composer.suspended || composer.media.count >= PostMediaLimits.maxImages || composer.media.contains(where: \.isVideo))
+                .accessibilityLabel("Add a sketch")
+                .accessibilityIdentifier("post-add-sketch")
             Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
                 .buttonStyle(.pressable)
                 .disabled(composer.locked)

@@ -27,6 +27,10 @@ struct ProfileCropEditor: View {
     let label: String
     let zoomLabel: String
     var disabled = false
+    var annotation: Binding<[InkStroke]>? = nil
+    @State private var drawing = false
+    @State private var tools = DrawingToolsState()
+    private var drawingEnabled: Bool { drawing && annotation != nil && !disabled }
     @State private var dragStart: CropPoint?
     @State private var pinchStart: CropPoint?
 
@@ -35,8 +39,26 @@ struct ProfileCropEditor: View {
     var body: some View {
         VStack(spacing: 8) {
             stage
-            ZoomSlider(value: Binding(get: { point.zoom }, set: { point = CropPoint(x: point.x, y: point.y, zoom: $0).cleaned }),
+            if annotation != nil {
+                Button {
+                    tools.resetHistory()
+                    drawing.toggle()
+                } label: {
+                    Label("Draw", systemImage: "pencil")
+                        .font(.lexend(14, .medium)).padding(.horizontal, 12).frame(height: 44)
+                        .background(theme.surfaceStrong, in: Capsule())
+                }
+                .buttonStyle(.pressable)
+                .disabled(disabled || image == nil)
+                .accessibilityAddTraits(drawingEnabled ? .isSelected : [])
+                .accessibilityIdentifier("profile-draw")
+            }
+            if drawingEnabled, let image {
+                DrawingToolbar(tools: $tools, strokes: projected(image))
+            } else {
+                ZoomSlider(value: Binding(get: { point.zoom }, set: { point = CropPoint(x: point.x, y: point.y, zoom: $0).cleaned }),
                        label: zoomLabel, disabled: disabled, identifier: "profile-crop-zoom-\(shape.rawValue)")
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("profile-crop-editor-\(shape.rawValue)")
@@ -60,25 +82,45 @@ struct ProfileCropEditor: View {
                                 .resizable()
                                 .frame(width: layout.image.width, height: layout.image.height)
                                 .offset(x: frame.x + layout.image.x, y: frame.y + layout.image.y)
+                            if annotation != nil {
+                                let strokes = projected(image)
+                                Group {
+                                    if drawingEnabled {
+                                        DrawingCanvas(strokes: strokes, tools: $tools, zoomable: true) {
+                                            Image(decorative: image, scale: 1).resizable()
+                                                .frame(width: layout.image.width, height: layout.image.height)
+                                                .position(x: layout.image.x + layout.image.width / 2,
+                                                          y: layout.image.y + layout.image.height / 2)
+                                        }
+                                    } else {
+                                        Canvas { context, size in
+                                            context.withCGContext { DrawingRendering.paint($0, strokes: strokes.wrappedValue, size: size) }
+                                        }.allowsHitTesting(false)
+                                    }
+                                }
+                                .frame(width: frame.width, height: frame.height)
+                                .clipped()
+                                .offset(x: frame.x, y: frame.y)
+                            }
                         }
                         overlay(frame: frame)
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                     .contentShape(Rectangle())
-                    .gesture(drag(frame: frame), including: disabled ? .none : .all)
-                    .simultaneousGesture(pinch, including: disabled ? .none : .all)
+                    .gesture(drag(frame: frame), including: disabled ? .none : drawingEnabled ? .subviews : .all)
+                    .simultaneousGesture(pinch, including: disabled ? .none : drawingEnabled ? .subviews : .all)
                 }
             }
             .background(cropShade)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .opacity(disabled ? 0.7 : 1)
-            .accessibilityElement(children: .ignore)
+            .accessibilityElement(children: drawingEnabled ? .contain : .ignore)
             .accessibilityLabel(label)
             .accessibilityHint(ProfileCrop.hint)
             .accessibilityValue("\(point.zoomPercent) %")
             .accessibilityAddTraits(.isImage)
             .accessibilityAdjustableAction { direction in
-                guard !disabled else { return }
+                guard !disabled, !drawingEnabled else { return }
                 switch direction {
                 case .increment: point = point.nudged(zoom: 0.1)
                 case .decrement: point = point.nudged(zoom: -0.1)
@@ -92,7 +134,7 @@ struct ProfileCropEditor: View {
             .accessibilityIdentifier("profile-crop-\(shape.rawValue)")
             .focusable(!disabled)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, "+", "=", "-", "_"]) { press in
-                guard !disabled else { return .ignored }
+                guard !disabled, !drawingEnabled else { return .ignored }
                 let step = press.modifiers.contains(.shift) ? 0.1 : 0.02
                 switch press.key {
                 case .leftArrow: point = point.nudged(dx: -step)
@@ -104,6 +146,16 @@ struct ProfileCropEditor: View {
                 }
                 return .handled
             }
+    }
+
+    private func projected(_ image: CGImage) -> Binding<[InkStroke]> {
+        let width = Double(image.width), height = Double(image.height)
+        let rect = ProfileCrop.rect(width: width, height: height, aspect: shape.aspect, point: point)
+        return Binding {
+            (annotation?.wrappedValue ?? []).map { $0.projected(width: width, height: height, crop: rect) }
+        } set: { strokes in
+            annotation?.wrappedValue = strokes.map { $0.projected(width: width, height: height, crop: rect, inverse: true) }
+        }
     }
 
     /// Dimmed outside the frame, lighter in the frame's corners outside the circle or curve;

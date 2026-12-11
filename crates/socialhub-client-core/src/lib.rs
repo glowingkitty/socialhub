@@ -1188,6 +1188,7 @@ impl<T: Transport> Client<T> {
             payload["text"].as_str().map_or(0, |t| t.chars().count()) <= MAX_POST_TEXT,
             "post_text_too_long"
         );
+        let mut payload = payload;
         let media_owned: Vec<Value> = payload["media"].as_array().cloned().unwrap_or_default();
         let media = media_owned.as_slice();
         for m in media {
@@ -1209,7 +1210,6 @@ impl<T: Transport> Client<T> {
         let epoch = self.current_epoch(audience)?;
         // A public post's paid partnership label is shown by the server; a private post keeps
         // it inside its encrypted body.
-        let mut payload = payload;
         let paid = if epoch.is_none() {
             payload
                 .as_object_mut()
@@ -1321,7 +1321,9 @@ impl<T: Transport> Client<T> {
             )?;
             (body, wrapper)
         } else {
-            (payload.clone(), Value::Null)
+            let mut public = payload.clone();
+            media::seal_public_drawings(&mut public, &self.master, &self.account["id"], id)?;
+            (public, Value::Null)
         };
         let mut header = context;
         header["payload_digest"] = json!(digest(&body)?);
@@ -1360,7 +1362,15 @@ impl<T: Transport> Client<T> {
             "payload_binding_failed"
         );
         let body = if header["visibility"] == "public" {
-            record["payload"].clone()
+            let mut public = record["payload"].clone();
+            let master = (header["author_id"] == self.account["id"]).then_some(&self.master);
+            media::open_public_drawings(
+                &mut public,
+                master,
+                &header["author_id"],
+                text(&header["post_id"])?,
+            );
+            public
         } else {
             let mut context = header.clone();
             context

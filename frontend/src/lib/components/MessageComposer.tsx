@@ -1,3 +1,5 @@
+import SketchEditor from "./SketchEditor";
+import { EditorIconSvg } from "./PhotoEditorIcons";
 import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { isChatMediaFile, mediaClock, MAX_CHAT_MEDIA, type PreparedChatMedia } from "#lib/chat-media";
 import { isSvgFile } from "#lib/svg-attachments";
@@ -105,6 +107,7 @@ export default function MessageComposer(props: Props) {
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const previewAudio = useRef<HTMLAudioElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [sketch, setSketch] = useState(false);
   const [mediaDraft, setMediaDraft] = useState<File[]>();
   const jobs = useRef(new Map<string, Promise<void>>());
   // The latest list (preparations finish while Send waits for them).
@@ -639,6 +642,7 @@ export default function MessageComposer(props: Props) {
         {/* Phones without a live camera view: the system camera (photo or video). */}
         <input ref={cameraInputRef} type="file" accept="image/*,video/*" capture="environment" hidden
           aria-label="System camera" onChange={attach} data-component="MessageComposer" />
+        {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); addFiles([file]); }} />}
         {cameraOpen ? <ChatCamera onClose={() => setCameraOpen(false)} onCapture={(file) => addFiles([file])} /> : null}
         <button
           type="button"
@@ -659,6 +663,9 @@ export default function MessageComposer(props: Props) {
         >
           <Icon name="attachment"></Icon>
         </button>
+        {onSendFile && <button type="button" aria-label="Add a sketch" title="Add a sketch" className="icon-button"
+          data-component="MessageComposer" disabled={disabled || sendingRef.current || !!attachLockedReason || attachments.length >= MAX_CHAT_MEDIA}
+          onClick={() => setSketch(true)}><EditorIconSvg name="draw" size={20} /></button>}
         {attachLockedReason ? (
           <span id="composer-attach-hint" role="status" className={["attach-hint", attachHint.current ? "shown" : "sr-only"].join(" ")} data-component="MessageComposer">
             {attachLockedReason}

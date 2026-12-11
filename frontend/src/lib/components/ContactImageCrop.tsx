@@ -1,3 +1,4 @@
+import type { InkStroke } from "#lib/drawing";
 import { useEffect, useRef, useState } from "react";
 import Modal from "#lib/Modal";
 import { openCropSource, prepareContactImageCrop, type CropSource } from "#lib/demo-post-media";
@@ -13,6 +14,7 @@ export default function ContactImageCrop({ file, shape, label = "Crop contact ph
   onSave: (photo: Blob) => void | Promise<void>;
 }) {
   const [source, setSource] = useState<CropSource>();
+  const [strokes, setStrokes] = useState<InkStroke[]>([]);
   const [point, setPoint] = useState(CENTER);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -34,7 +36,7 @@ export default function ContactImageCrop({ file, shape, label = "Crop contact ph
     setSaving(true);
     setError("");
     try {
-      const photo = await prepareContactImageCrop(source, shape, point);
+      const photo = await prepareContactImageCrop(source, shape, point, strokes);
       if (active.current) await onSave(photo);
     } catch {
       if (active.current) setError("Couldn’t save the picture. Try again.");
@@ -46,7 +48,7 @@ export default function ContactImageCrop({ file, shape, label = "Crop contact ph
   return <Modal aria-label="Crop photo" className="contact-image-crop" onClose={() => { if (!saving) onCancel(); }}>
     <h2>Crop photo</h2>
     {source ? <ProfileCropEditor src={source.preview} shape={shape} point={point} onChange={setPoint}
-      label={label} alt="Selected photo" /> : error ? null : <p role="status">Preparing photo…</p>}
+      annotation={{ strokes, onChange: setStrokes }} disabled={saving} label={label} alt="Selected photo" /> : error ? null : <p role="status">Preparing photo…</p>}
     {error ? <p role="alert">{error}</p> : null}
     <div className="contact-image-crop-actions">
       <button type="button" className="button outline" onClick={onCancel} disabled={saving}>Cancel</button>

@@ -3,9 +3,11 @@ import { AspectIcon, EditorIconSvg, type EditorIcon } from "./PhotoEditorIcons";
 import Modal from "#lib/Modal";
 import {
   ADJUSTMENTS, ASPECTS, FILTERS, FULL_CROP, ORIGINAL_EDIT, STRAIGHTEN_LIMIT, aspectRatio, frameSize, isOriginal,
-  moveCrop, resizeCrop, turnClockwise, withAspect, type Corner, type CropRect, type FilterId, type PhotoEdit,
+  editGeometry, moveCrop, resizeCrop, turnClockwise, withAspect, type Corner, type CropRect, type FilterId, type PhotoEdit,
 } from "#lib/photo-edit";
-import { downscale, drawEdit, openPhoto, type OpenPhoto } from "#lib/photo-edit-canvas";
+import { downscale, drawEdit, openPhoto, projectInk, type OpenPhoto } from "#lib/photo-edit-canvas";
+import DrawingSurface, { DrawingTools, useDrawing } from "./DrawingSurface";
+import type { InkStroke } from "#lib/drawing";
 import "./PhotoEditor.css";
 
 export interface PhotoEditorProps {
@@ -15,13 +17,14 @@ export interface PhotoEditorProps {
   initial?: PhotoEdit | null;
   /** Size to assume when the photo has no intrinsic size (SVG fixtures). */
   fallbackSize?: { width: number; height: number };
+  initialTab?: "crop" | "draw";
   onCancel: () => void;
   /** `null`: back to the original photo. */
   onDone: (edit: PhotoEdit | null) => void;
 }
 
-type Tab = "crop" | "adjust" | "filters";
-const TABS: readonly [Tab, string, EditorIcon][] = [["crop", "Crop and rotate", "crop"], ["adjust", "Adjust", "adjust"], ["filters", "Filters", "filters"]];
+type Tab = "crop" | "adjust" | "filters" | "draw";
+const TABS: readonly [Tab, string, EditorIcon][] = [["crop", "Crop and rotate", "crop"], ["adjust", "Adjust", "adjust"], ["filters", "Filters", "filters"], ["draw", "Draw", "draw"]];
 const ADJUST_ICON: Record<string, EditorIcon> = { brightness: "brightness", contrast: "contrast", saturation: "saturation", warmth: "warmth" };
 /** Live previews are drawn from a copy at most this long (the result uses the original). */
 const PREVIEW_EDGE = 1200;
@@ -30,10 +33,10 @@ const KEY_STEP = 0.02;
 
 interface Drag { pointer: number; corner: Corner | null; x: number; y: number; crop: CropRect; width: number; height: number }
 
-export default function PhotoEditor({ source, initial, fallbackSize, onCancel, onDone }: PhotoEditorProps) {
+export default function PhotoEditor({ source, initial, fallbackSize, initialTab = "crop", onCancel, onDone }: PhotoEditorProps) {
   const id = useId();
   const [edit, setEdit] = useState<PhotoEdit>(initial ?? ORIGINAL_EDIT);
-  const [tab, setTab] = useState<Tab>("crop");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [photo, setPhoto] = useState<OpenPhoto | null>(null);
   const [error, setError] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -56,14 +59,22 @@ export default function PhotoEditor({ source, initial, fallbackSize, onCancel, o
   }, [source]);
 
   // Crop and rotate shows the whole turned frame under the crop; the other tabs show the result.
-  const shown = tab === "crop" ? { ...edit, crop: FULL_CROP } : edit;
+  const shown = tab === "crop" ? { ...edit, crop: FULL_CROP } : tab === "draw" ? { ...edit, strokes: undefined } : edit;
+  const visibleStrokes = useMemo(() => photo && edit.strokes ? projectInk(edit.strokes, photo, edit, PREVIEW_EDGE) : [], [photo, edit]);
+  const geometry = photo && editGeometry(edit, photo.width, photo.height, PREVIEW_EDGE);
+  const drawing = useDrawing(visibleStrokes, (next) => {
+    if (!photo) return;
+    const sourceByProjected = new Map(visibleStrokes.map((stroke, i) => [stroke, edit.strokes![i]]));
+    const strokes: InkStroke[] = next.map((stroke) => sourceByProjected.get(stroke) ?? projectInk([stroke], photo, edit, PREVIEW_EDGE, true)[0]);
+    setEdit((current) => ({ ...current, strokes }));
+  });
   useEffect(() => {
     if (!photo || !canvas.current) return;
     const frame = requestAnimationFrame(() => {
       if (canvas.current) drawEdit(canvas.current, photo, shown, PREVIEW_EDGE);
     });
     return () => cancelAnimationFrame(frame);
-  }, [photo, JSON.stringify(shown)]);
+  }, [photo, tab, JSON.stringify(shown)]);
 
   const swatches = useMemo(() => {
     if (!photo) return {} as Partial<Record<FilterId | "none", string>>;
@@ -120,6 +131,7 @@ export default function PhotoEditor({ source, initial, fallbackSize, onCancel, o
     event.preventDefault();
     const index = TABS.findIndex(([value]) => value === tab);
     const next = (index + (event.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
+    if (TABS[next][0] === "draw") drawing.reset();
     setTab(TABS[next][0]);
     tabs.current[next]?.focus();
   }
@@ -132,14 +144,18 @@ export default function PhotoEditor({ source, initial, fallbackSize, onCancel, o
         <h2 className="sr-only">Edit photo</h2>
         <span className="photo-editor-spacer" />
         <button type="button" className="photo-editor-icon" aria-label="Reset" title="Reset to the original" disabled={isOriginal(edit)}
-          onClick={() => setEdit(ORIGINAL_EDIT)}><EditorIconSvg name="reset" /></button>
+          onClick={() => { setEdit(ORIGINAL_EDIT); drawing.reset(); }}><EditorIconSvg name="reset" /></button>
         <button type="button" className="photo-editor-icon photo-editor-done" aria-label="Done" title="Done" disabled={!photo}
           onClick={() => onDone(isOriginal(edit) ? null : edit)}><EditorIconSvg name="done" /></button>
       </header>
       <div className="photo-editor-stage">
         {error ? <p role="alert">{error}</p> : (
           <div ref={area} className="photo-editor-area" style={{ "--photo-ratio": shownRatio } as CSSProperties} data-ready={!!photo || undefined}>
-            <canvas ref={canvas} role="img" aria-label="Edited photo preview" />
+            {tab === "draw" && geometry ? (
+              <DrawingSurface strokes={visibleStrokes} tools={drawing} width={geometry.width} height={geometry.height} zoomable>
+                <canvas ref={canvas} role="img" aria-label="Edited photo preview" />
+              </DrawingSurface>
+            ) : <canvas ref={canvas} role="img" aria-label="Edited photo preview" />}
             {tab === "crop" && photo && <div className="photo-editor-crop" role="group" tabIndex={0}
               aria-label="Crop area. Arrow keys move it; Shift and arrow keys resize it."
               aria-describedby={`${id}-crop-size`}
@@ -161,7 +177,7 @@ export default function PhotoEditor({ source, initial, fallbackSize, onCancel, o
           {TABS.map(([value, label, icon], index) => <button key={value} ref={(node) => { tabs.current[index] = node; }}
             type="button" role="tab" id={`${id}-tab-${value}`} aria-controls={`${id}-panel`} aria-selected={tab === value}
             aria-label={label} title={label}
-            tabIndex={tab === value ? 0 : -1} onClick={() => setTab(value)}><EditorIconSvg name={icon} /></button>)}
+            tabIndex={tab === value ? 0 : -1} onClick={() => { if (tab !== "draw" && value === "draw") drawing.reset(); setTab(value); }}><EditorIconSvg name={icon} /></button>)}
         </div>
         <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="photo-editor-panel">
           {tab === "crop" && <>
@@ -175,6 +191,7 @@ export default function PhotoEditor({ source, initial, fallbackSize, onCancel, o
             <Slider label="Straighten" icon="straighten" min={-STRAIGHTEN_LIMIT} max={STRAIGHTEN_LIMIT} step={0.5} value={edit.straighten}
               text={`${edit.straighten}°`} onChange={(straighten) => update({ straighten })} />
           </>}
+          {tab === "draw" && <DrawingTools tools={drawing} />}
           {tab === "adjust" && ADJUSTMENTS.map(({ id: key, label }) => <Slider key={key} label={label} icon={ADJUST_ICON[key]} min={-100} max={100} step={1}
             value={Math.round(edit[key] * 100)} text={String(Math.round(edit[key] * 100))}
             onChange={(value) => update({ [key]: value / 100 })} />)}

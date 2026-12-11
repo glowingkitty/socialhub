@@ -98,6 +98,11 @@ export const STATES = [
       { upload: 'input[aria-label="Take or choose a photo of you two"]', waitFor: "dialog.contact-image-crop" }],
     measure: ["dialog.contact-image-crop", ".contact-image-crop-actions"] },
 
+  { id: "contact-crop-drawing", hash: "add_contact", fresh: true, devices: composerDevices,
+    steps: [{ click: ".manual-entry button" },
+      { upload: 'input[aria-label="Take or choose a photo of you two"]', waitFor: "dialog.contact-image-crop" },
+      { click: 'role=button[name="Draw"]', waitFor: ".drawing-surface" }],
+    measure: ["dialog.contact-image-crop", ".drawing-surface", ".drawing-tools"] },
   { id: "community-listing-source", path: "/dev/preview/CommunityListingSource", query: { chrome: "0" },
     devices: composerDevices, measure: ["[data-component=CommunityListingSource]", "[data-component=CommunityListingSource] a"] },
   { id: "post-author-profile", hash: "posts", fresh: true, devices: composerDevices,
@@ -186,6 +191,9 @@ export const STATES = [
     steps: [composerFocusDraft, { scroll: "#main-content article.post-card >> nth=3",
       waitFor: '#main-content .post-composer:not([data-expanded="true"])' }], measure: [...composerMeasure, ".post-card"] },
   { id: "posts-composer", hash: "posts", devices: composerDevices, fresh: true, measure: [...shell, ...composerMeasure] },
+  { id: "post-sketch-editor", hash: "posts", devices: composerDevices, fresh: true,
+    steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
+    measure: ["dialog.sketch-editor", ".drawing-surface", ".drawing-tools"] },
   { id: "posts-composer-attachment", hash: "posts", devices: composerDevices, fresh: true,
     steps: [postMediaUpload], measure: [...composerMeasure, ".composer-media-preview"] },
   { id: "posts-pinned-grid", hash: "posts", devices: composerDevices, fresh: true, click: ".app-shell > .grid-fab",
@@ -307,6 +315,10 @@ export const STATES = [
   // Events and projects (docs/specs/events-projects.md): composer, online nudge, external link,
   // invited audience, RSVP on the event page, project composer and a created project.
   { id: "events-add", hash: "events", fresh: true, click: ".add-fab", measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-times", ".item-where", ".item-audience", ".item-audience-option"] },
+  { id: "event-cover-drawing", hash: "events", fresh: true, devices: composerDevices, click: ".add-fab",
+    steps: [{ upload: ".item-media-field input[type=file]", generatedPost: true, waitFor: ".item-media-edit" },
+      { click: 'role=button[name="Edit photo"]', waitFor: ".drawing-surface" }],
+    measure: [".photo-editor", ".drawing-surface", ".drawing-tools"] },
   { id: "event-composer-online", hash: "events", fresh: true, click: ".add-fab", steps: [{ click: 'role=radio[name="Online"]' }, { scroll: ".item-nudge" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-nudge", ".item-nudge strong", ".item-nudge p", ".item-nudge .button"] },
   { id: "event-composer-external", hash: "events", fresh: true, click: ".add-fab", steps: [{ click: 'role=checkbox[name="This event is on an external platform"]' }, { scroll: ".item-audience" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-check", ".item-hint"] },
   { id: "event-composer-similar", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Crafting night", waitFor: ".item-similar" }], measure: ["dialog.item-composer", ".item-similar", ".item-similar > strong", ".item-similar > small", ".item-similar li > button", ".item-similar img", ".item-similar > .button"] },
@@ -417,6 +429,10 @@ export const STATES = [
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ press: '[data-message-id="m3"]', key: "Shift+F10" }],
     measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
+  { id: "chat-sketch-editor", hash: "chats", devices: composerDevices, fresh: true,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
+    measure: ["dialog.sketch-editor", ".drawing-surface", ".drawing-tools"] },
   ...[
     ["chat-document-card"],
     ["chat-document-pdf-page-one", "Workshop plan.pdf", "canvas"],
@@ -456,7 +472,7 @@ export const STATES = [
       { upload: 'input[aria-label="Choose an attachment"]', generatedPost: true, waitFor: "dialog.chat-media-composer" },
       { click: 'role=button[name="Draw"]' },
     ],
-    measure: [".chat-media-stage", ".chat-pen-options", ".chat-media-strip"] },
+    measure: [".photo-editor", ".drawing-surface", ".drawing-tools"] },
   ...[
     ["chat-reply-draft", "Reply", [".chat-reply-draft", ".chat-quote", ".composer-wrap"]],
     ["chat-message-pin", "Pin", [".chat-pinned-message", ".chat-header", ".messages"]],
@@ -1107,6 +1123,14 @@ STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "re
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,
 })));
+STATES.push(
+  { id: "public-profile-drawing", path: "/dev/preview/ProfileImagePicker", query: variantQuery("publicCropping"),
+    devices: composerDevices, explicit: true, steps: [{ click: 'role=button[name="Draw"]', waitFor: ".drawing-surface" }],
+    measure: [...profileImageMeasure, ".drawing-surface", ".drawing-tools"] },
+  { id: "profile-background-drawing", path: "/dev/preview/ProfileBackgroundPicker", query: variantQuery("cropping"),
+    devices: composerDevices, explicit: true, steps: [{ click: 'role=button[name="Draw"]', waitFor: ".drawing-surface" }],
+    measure: [...cropEditorMeasure, ".drawing-surface", ".drawing-tools"] },
+);
 // Private name (28 Nov 2026): signup step 1 asks for it with the private photo; Edit profile shows
 // it next to the username (ProfileNamesForm). Apple: `-SHProfilePhotosStepPreview <variant>` and
 // `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.

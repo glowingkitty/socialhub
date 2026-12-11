@@ -112,3 +112,5 @@
 .item-similar li strong, .item-similar li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-similar li small { color: var(--muted); font-weight: 400; }
 .item-similar > .button { justify-self: start; }
+
+.item-media-tile button.item-media-edit { inset: auto auto 4px 4px; display: grid; place-items: center; }

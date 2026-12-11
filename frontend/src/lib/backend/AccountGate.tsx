@@ -1,3 +1,4 @@
+import type { InkStroke } from "#lib/drawing";
 /**
  * Sign-in, signup, device linking and the account sheet of the hidden real-backend test build.
  * Every step calls the shared core in the worker (`real.ts`); this file only owns forms,
@@ -354,7 +355,7 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
   const [nameError, setNameError] = useState("");
   const [saving, setSaving] = useState(false);
   const pickerProps = { state: picker.state, step: signupProgress(kind), onChoose: (file: File) => void picker.choose(file),
-    onSave: (point?: CropPoint) => void picker.save(point), onRemove: () => void picker.remove(), onCancel: picker.reset };
+    onSave: (point?: CropPoint, strokes?: InkStroke[]) => void picker.save(point, strokes), onRemove: () => void picker.remove(), onCancel: picker.reset };
   if (kind === "public") return <ProfilePhotosStep kind="public" {...pickerProps} onSkip={onNext} onContinue={onNext} />;
   async function saveName() {
     const problem = privateNameProblem(name, true);

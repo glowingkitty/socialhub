@@ -83,39 +83,57 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await editor.getByRole('button', { name: 'Done' }).click();
     await expect.poll(() => composer.getByRole('img', { name: 'Photo preview' }).evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([900, 900]);
     await composer.getByRole('button', { name: 'Draw', exact: true }).click();
-    await composer.getByRole('button', { name: 'Thick pen' }).click();
-    const sketch = (await composer.getByLabel('Drawing overlay').boundingBox())!;
+    await editor.getByRole('button', { name: 'Red', exact: true }).click();
+    const board = editor.getByRole('group', { name: 'Drawing canvas' });
+    await board.focus();
+    await page.keyboard.press('+');
+    await expect(board).toHaveAttribute('data-zoom', '1.25');
+    const sketch = (await board.boundingBox())!;
     await page.mouse.move(sketch.x + sketch.width * 0.3, sketch.y + sketch.height * 0.5);
     await page.mouse.down();
     await page.mouse.move(sketch.x + sketch.width * 0.7, sketch.y + sketch.height * 0.5, { steps: 10 });
     await page.mouse.up();
-    await composer.getByRole('button', { name: 'Undo drawing' }).click();
-    await composer.getByRole('button', { name: 'Redo drawing' }).click();
+    await editor.getByRole('button', { name: 'Undo drawing' }).click();
+    await expect(board.locator('polyline')).toHaveCount(0);
+    await editor.getByRole('button', { name: 'Redo drawing' }).click();
+    await expect(board.locator('polyline')).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath('photo-editor-drawing.png') });
+    captions.endStep('Alice draws on the cropped photo, zooms in, and restores a stroke.');
+    await editor.getByRole('button', { name: 'Done' }).click();
+    await composer.getByRole('button', { name: 'Add a sketch' }).click();
+    const sketchEditor = page.getByRole('dialog', { name: 'Sketch' });
+    const canvas = (await sketchEditor.getByRole('group', { name: 'Drawing canvas' }).boundingBox())!;
+    await page.mouse.move(canvas.x + canvas.width * 0.2, canvas.y + canvas.height * 0.2);
+    await page.mouse.down();
+    await page.mouse.move(canvas.x + canvas.width * 0.7, canvas.y + canvas.height * 0.65, { steps: 12 });
+    await page.mouse.up();
+    await sketchEditor.getByRole('button', { name: 'Add sketch' }).click();
+    await expect(composer.getByRole('button', { name: 'Preview attachment 4' })).toBeVisible();
     await composer.getByRole('textbox', { name: 'Caption' }).fill('Harbour walk');
     await composer.getByRole('button', { name: 'Send', exact: true }).click();
     // The sender sees the bubble at once with upload progress, then the sent message.
-    const mine = messages(page).locator('.cm-grid[data-count="3"]').last();
+    const mine = messages(page).locator('.cm-grid[data-count="4"]').last();
     await expect(mine).toBeVisible({ timeout: 60_000 });
     await expect(messages(page).locator('.cm-upload')).toHaveCount(0, { timeout: 120_000 });
-    captions.endStep('Alice sends two photos and a video; her device prepares and encrypts every size.');
+    captions.endStep('Alice sends two photos, a video and a sketch; her device prepares and encrypts every size.');
 
     await bobPage.goto('/#chats');
     await bobPage.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
-    const grid = messages(bobPage).locator('.cm-grid[data-count="3"]').last();
+    const grid = messages(bobPage).locator('.cm-grid[data-count="4"]').last();
     await expect(grid).toBeVisible({ timeout: 30_000 });
     const size = async () => { const b = (await grid.boundingBox())!; return { width: b.width, height: b.height }; };
   const before = await size();
-    await expect(grid.locator('.cm-tile[data-state="ready"]')).toHaveCount(3, { timeout: 60_000 });
+    await expect(grid.locator('.cm-tile[data-state="ready"]')).toHaveCount(4, { timeout: 60_000 });
     expect(await size()).toEqual(before);
     await expect(grid.locator('.cm-duration')).toBeVisible();
     await expect(messages(bobPage).getByText('Harbour walk')).toBeVisible();
     captions.endStep('Bob sees the thumbnails at their final size, the video with its duration.');
 
-    await grid.getByRole('button', { name: /^Open photo 1 of 3/ }).click();
+    await grid.getByRole('button', { name: /^Open photo 1 of 4/ }).click();
     const viewer = bobPage.getByRole('dialog', { name: 'Fullscreen chat media' });
-    await expect(viewer.getByText(/1 of 3/)).toBeVisible();
+    await expect(viewer.getByText(/1 of 4/)).toBeVisible();
     await viewer.getByRole('button', { name: 'Next media' }).click();
-    await expect(viewer.getByText(/2 of 3/)).toBeVisible();
+    await expect(viewer.getByText(/2 of 4/)).toBeVisible();
     await expect.poll(() => viewer.getByRole('img', { name: /^Photo/ }).evaluate((image: HTMLImageElement) => {
       if (!image.complete || image.naturalWidth < 100) return null;
       const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
@@ -131,7 +149,7 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await bobPage.keyboard.press('Escape');
     captions.endStep('Bob opens the viewer, swipes, and downloads the decrypted photo.');
 
-    await messages(page).locator('.cm-grid[data-count="3"]').last().getByRole('button', { name: /^Open photo 1 of 3/ }).click();
+    await messages(page).locator('.cm-grid[data-count="4"]').last().getByRole('button', { name: /^Open photo 1 of 4/ }).click();
     const alices = await download(page);
     expect(alices.bytes.equals(bobs.bytes)).toBe(true);
 
@@ -143,6 +161,7 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
       for (const brand of ['ftypiso', 'ftypmp4', 'ftypavc']) expect(body.includes(Buffer.from(brand)), 'a plaintext MP4 reached the server').toBe(false);
       expect(body.includes(Buffer.from('Harbour walk')), 'a caption reached the server in plaintext').toBe(false);
       expect(body.includes(Buffer.from('harbour.jpg')), 'a file name reached the server').toBe(false);
+      expect(body.includes(Buffer.from('e32f49')), 'drawing vectors reached the server in plaintext').toBe(false);
     }
     await captions.save();
   } finally {

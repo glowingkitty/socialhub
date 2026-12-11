@@ -14,6 +14,7 @@ export const variants = {
   signup: { intro: true },
   preparing: { state: { step: "preparing" } },
   cropping: { state: { step: "cropping", preview: widePicture, point: { x: 0.5, y: 0.5, zoom: 1 }, fresh: true } },
+  publicCropping: { kind: "public", state: { step: "cropping", preview: widePicture, point: { x: 0.5, y: 0.5, zoom: 1 }, fresh: true } },
   repositioning: { state: { step: "cropping", preview: portraitPicture, point: { x: 0.5, y: 0.5, zoom: 1 }, fresh: false } },
   checking: { state: { step: "checking", preview: portraitPicture } },
   noFace: rejected("no_face"),
