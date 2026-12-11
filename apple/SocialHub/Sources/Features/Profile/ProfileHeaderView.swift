@@ -255,7 +255,7 @@ struct ProfileHeaderView<Actions: View>: View {
                     .accessibilityIdentifier("profile-handle")
             }
             if !lives.isEmpty {
-                Text("Lives in \(lives)")
+                Text(L10n.Profile.livesIn(place: lives))
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .multilineTextAlignment(.center)
@@ -339,7 +339,7 @@ struct ProfileHeaderView<Actions: View>: View {
                     }
                     .buttonStyle(.plain)
                     .frame(width: proxy.size.width, height: visible)
-                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.background.editLabel : "View profile background")
+                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.background.editLabel : L10n.Profile.viewProfileBackground)
                     .accessibilityIdentifier("profile-change-background")
                 }
                 if onEditBackground != nil && badges {
@@ -413,7 +413,7 @@ struct ProfileHeaderView<Actions: View>: View {
                         Circle().fill(Color.clear).contentShape(Circle())
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.picture.editLabel : "View profile picture")
+                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.picture.editLabel : L10n.Profile.viewProfilePicture)
                     .accessibilityIdentifier("profile-change-pictures")
                 }
             }
@@ -481,7 +481,7 @@ struct ProfileSideAction: View {
 struct ProfilePrimaryAction: View {
     @Environment(\.theme) private var theme
     @Environment(\.profileActionsCompact) private var compact
-    var title = "Message"
+    var title = L10n.Profile.message
     var identifier = "profile-message"
     var accessibility: String?
     let action: () -> Void
@@ -575,7 +575,7 @@ struct ProfileRelationTrigger: View {
         .buttonStyle(.pressable)
         .fixedSize()
         .anchorPreference(key: ProfileRelationAnchorKey.self, value: .bounds) { $0 }
-        .accessibilityLabel("Connection: \(relation.name)")
+        .accessibilityLabel(L10n.Profile.a11yConnectionState(status: relation.name))
         .audienceGlyphHook(AudienceKind(relation: relation))
         .accessibilityHint(open ? "Closes the connection menu" : "Opens the connection menu")
         .accessibilityIdentifier("profile-relation")
@@ -603,7 +603,7 @@ struct ProfileRelationMenu: View {
             }
             if canRemove {
                 Rectangle().fill(theme.line).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 6)
-                item("Remove connection", checked: false, identifier: "relation-remove", danger: true, action: remove)
+                item(L10n.Profile.removeConnection, checked: false, identifier: "relation-remove", danger: true, action: remove)
             }
         }
         .padding(6)
@@ -613,7 +613,7 @@ struct ProfileRelationMenu: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.ink.opacity(0.22), radius: 18, x: 0, y: 12)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Connection")
+        .accessibilityLabel(L10n.Profile.connectionMenu)
         .accessibilityIdentifier("relation-menu")
     }
 

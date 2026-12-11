@@ -517,7 +517,7 @@ struct ProfilePage: View {
                 // Follow only for people you haven't met: met people's and close friends' posts are already yours to see.
                 // Not for guests: they have no posts (web `onFollow={guestPerson ? undefined : follow}`).
                 if !CircleOrder.isMet(person) && !guestPerson(person) {
-                    ProfileSideAction(label: person.following ? "Following" : "Follow",
+                    ProfileSideAction(label: person.following ? L10n.Profile.following : L10n.Profile.follow,
                                       glyph: person.following ? .following : .follow,
                                       pressed: person.following, identifier: "profile-follow") {
                         Haptics.tap()
@@ -528,7 +528,7 @@ struct ProfilePage: View {
                 // have one (SocialHubKit PublicProfileShare; web ProfileHeader `onShare`).
                 if canShare(person) {
                     ProfileSideAction(label: L10n.Common.share, glyph: .share, identifier: "profile-share-open",
-                                      accessibility: "Share") {
+                                      accessibility: L10n.Common.share) {
                         Haptics.tap()
                         sheet = .share
                     }
