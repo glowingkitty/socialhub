@@ -134,6 +134,9 @@ export async function enrollAuthenticator(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Set up an authenticator app' });
   await expect(dialog.getByRole('img', { name: 'Authenticator setup QR code' })).toBeVisible();
   const secret = (await dialog.getByLabel('Setup key', { exact: true }).textContent())!.replace(/\s/g, '');
+  // Enroll with the previous code so an immediate sign-in can use a fresh one.
+  // Leave time for the submit request before the previous counter expires.
+  await expect.poll(() => Date.now() % 30_000 < 23_000).toBe(true);
   await dialog.getByLabel('Code from the app').fill(totp(secret, Math.floor(Date.now() / 30_000) - 1));
   await dialog.getByRole('button', { name: 'Turn on' }).click();
   await expect(dialog).toHaveCount(0);

@@ -100,12 +100,12 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     await shared.getByRole('button', { name: 'Save' }).click();
     await expect(shared.getByRole('button', { name: 'Copy Signal username friend.42' })).toBeVisible();
     await page.getByRole('button', { name: 'Share your profile' }).first().click();
-    // A guest consumes the entire slot. Keep showing the QR until its token rotates.
+    // A guest consumes the 60-second slot. Keep showing the QR until its token rotates.
     let link = '';
     await expect.poll(async () => {
       link = await copyCode();
       return token(link);
-    }, { timeout: 35_000 }).not.toBe(token(originalCode));
+    }, { timeout: 75_000 }).not.toBe(token(originalCode));
     const scanTraffic: string[] = [];
     other.on('response', (response) => {
       if (/\/connections\/code\/(preview|redeem)$/.test(response.url())) {
