@@ -11,6 +11,7 @@ import { chromium } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { recordHandsFree } from "./proof-steps/voice-hold.mjs";
 import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
 
 import { documentFiles, svgFile } from "../tests/fixtures/document-attachments.mjs";
@@ -80,7 +81,33 @@ const latestOwnRowMeasure = [latestOwnHeading, ".latest-own-row", ".latest-own-a
 const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-own-post-open] article.post-card" };
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
+const openDiagnosticsSettings = { click: 'button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible' };
+const openReportProblem = { click: '[data-settings-group="report-problem"]' };
+const describeProblem = { fill: '.diagnostics textarea', value: "Synthetic call connected without audio." };
+const openVoiceChat = { click: 'role=button[name=/^Open conversation with Christopher/]' };
+const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitFor: 'role=button[name="Pause recording"]' };
+const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked"];
+const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
 export const STATES = [
+  { id: "voice-tap-hint", hash: "chats", devices: composerDevices, explicit: true, steps: [openVoiceChat, tapVoiceMic],
+    measure: [...voiceComposer, ".mic-hint"] },
+  { id: "voice-paused", hash: "chats", devices: composerDevices, explicit: true,
+    click: [openVoiceChat.click, tapVoiceMic.click], steps: [{ click: 'role=button[name="Pause recording"]', waitFor: ".voice-play:enabled" }],
+    measure: voiceComposer },
+  { id: "voice-locked", hash: "chats", devices: composerDevices, explicit: true,
+    click: openVoiceChat.click, voiceLock: true,
+    measure: voiceComposer },
+  { id: "diagnostics-report", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics"], steps: [openDiagnosticsSettings, openReportProblem] },
+  { id: "diagnostics-review", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics", ".diagnostic-entries"],
+    steps: [openDiagnosticsSettings, openReportProblem, describeProblem, { click: 'role=button[name="Review report"]', waitFor: 'role=button[name="Send report"]' }] },
+  { id: "diagnostics-received", path: "/dev/preview/Diagnostics", query: { chrome: "0" },
+    devices: composerDevices, explicit: true, measure: [".diagnostics"], steps: [
+      describeProblem, { click: 'role=button[name="Review report"]' },
+      { click: 'role=button[name="Send report"]', waitFor: 'role=status' },
+    ] },
+  { id: "diagnostics-privacy", hash: "people", devices: composerDevices, explicit: true, fresh: true, measure: [".settings-menu", ".diagnostics"], steps: [
+    openDiagnosticsSettings, { click: '[data-settings-group="privacy"]' }, { click: 'role=button[name="Diagnostics"]' },
+  ] },
   { id: "post-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "post" }, measure: [".message-schedule", ".message-schedule input"] },
   { id: "message-schedule-list", path: "/dev/preview/MessageSchedule", query: { chrome: "0" }, measure: [".message-schedule", ".message-schedule-actions"] },
   { id: "message-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "date" }, measure: [".message-schedule", ".message-schedule input"] },
@@ -1397,6 +1424,18 @@ async function main() {
             else localStorage.clear();
           } catch {}
         }, SEED);
+        if (only?.some((id) => voiceStates.includes(id))) {
+          await context.addInitScript(() => {
+            navigator.mediaDevices.getUserMedia = async () => {
+              const context = new AudioContext();
+              const tone = context.createOscillator();
+              const output = context.createMediaStreamDestination();
+              tone.connect(output);
+              tone.start();
+              return output.stream;
+            };
+          });
+        }
         const page = await context.newPage();
         if (size.insets) {
           const cdp = await context.newCDPSession(page);
@@ -1419,6 +1458,13 @@ async function main() {
           if (state.motion) await page.emulateMedia({ reducedMotion: "no-preference" });
           await page.goto(url.href);
           // States that leave shell state behind (open dialog, map mode) start from a reload.
+          if (voiceStates.includes(state.id)) {
+            await page.evaluate(() => new Promise((resolve, reject) => {
+              const request = indexedDB.deleteDatabase("socialhub-voice-drafts");
+              request.onsuccess = () => resolve();
+              request.onerror = () => reject(request.error);
+            }));
+          }
           if (state.fresh) {
             await page.evaluate(() => new Promise((resolve, reject) => {
               const request = indexedDB.deleteDatabase("socialhub-ui-demo-posts");
@@ -1443,6 +1489,10 @@ async function main() {
           for (const target of [state.click ?? []].flat()) {
             await page.locator(target).first().click({ timeout: 8000 });
             await page.waitForTimeout(600);
+          }
+          if (state.voiceLock) {
+            await recordHandsFree(page);
+            await page.locator(".voice-pause").waitFor();
           }
           if (state.wheel) {
             const owner = await page.locator(state.wheel.owner).boundingBox();
@@ -1517,6 +1567,9 @@ async function main() {
             }
           }
           if (failed) continue;
+          if (state.id === "voice-paused" || state.id === "voice-locked") {
+            await page.locator(".mic-hint").waitFor({ state: "hidden" });
+          }
           if (state.drag) {
             // A slow pointer drag across the row, released partway (like the flow spec's drag).
             const box = await page.locator(state.drag.target).first().boundingBox();

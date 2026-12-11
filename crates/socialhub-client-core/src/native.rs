@@ -10,6 +10,13 @@ use std::{
     sync::Arc,
 };
 
+type RequestMetrics = extern "C" fn(u16, u16, u64);
+static DIAGNOSTICS: std::sync::OnceLock<RequestMetrics> = std::sync::OnceLock::new();
+
+pub fn set_diagnostic_request_callback(callback: RequestMetrics) {
+    let _ = DIAGNOSTICS.set(callback);
+}
+
 #[derive(Clone)]
 pub struct NativeTransport {
     base: String,
@@ -32,10 +39,61 @@ impl NativeTransport {
         })
     }
 }
+impl NativeTransport {
+    fn send(&self, request: Request) -> Result<Response> {
+        let Some(callback) = DIAGNOSTICS.get() else {
+            return send(&self.http, &self.base, request);
+        };
+        const ROUTES: &[&str] = &[
+            "account",
+            "auth",
+            "calls",
+            "chat",
+            "contacts",
+            "devices",
+            "diagnostic-reports",
+            "directory",
+            "events",
+            "feed",
+            "groups",
+            "login",
+            "media",
+            "notifications",
+            "pairing",
+            "passkeys",
+            "people",
+            "posts",
+            "profile",
+            "public",
+            "records",
+            "reminders",
+            "reports",
+            "spaces",
+            "sync",
+        ];
+        let segment = request
+            .path
+            .trim_start_matches('/')
+            .split(['/', '?'])
+            .next();
+        let route = ROUTES
+            .iter()
+            .position(|code| Some(*code) == segment)
+            .map_or(0, |i| i as u16 + 1);
+        let start = std::time::Instant::now();
+        let result = send(&self.http, &self.base, request);
+        callback(
+            route,
+            result.as_ref().map_or(0, |response| response.status),
+            start.elapsed().as_millis() as u64,
+        );
+        result
+    }
+}
 impl Transport for NativeTransport {
     fn request(&mut self, request: Request) -> Result<Response> {
         ensure!(!self.offline, "offline");
-        send(&self.http, &self.base, request)
+        self.send(request)
     }
     fn request_many(&mut self, requests: Vec<Request>, parallel: usize) -> Vec<Result<Response>> {
         if self.offline {
@@ -44,7 +102,7 @@ impl Transport for NativeTransport {
                 .map(|_| Err(anyhow::anyhow!("offline")))
                 .collect();
         }
-        parallel_requests(requests, parallel, |r| send(&self.http, &self.base, r))
+        parallel_requests(requests, parallel, |r| self.send(r))
     }
 }
 /// Run `send` over `requests` on up to `parallel` scoped threads; results keep the input order.

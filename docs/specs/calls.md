@@ -53,7 +53,9 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
   **Decline** and **Accept** (video calls also **Answer without video**). Web rings (a generated
   tone, no media file) while the page is open; on Apple, CallKit shows the system call screen, also
   when the app is closed or the phone is locked.
-- **A running call while you do other things** (owner, 30 Nov 2026): no floating window.
+- **A running call while you do other things** (owner, 30 Nov 2026): no floating window inside the
+  app. Leaving the app during a video call on iPhone or iPad shrinks it to the system's Picture in
+  Picture window (owner, 11 Dec 2026; "The system call screen" below).
   - In the call's chat, minimised: the header's call buttons become a compact control with a
     pulsing dot and the running time (tap: back to the full-screen call) and a red end button.
     Messages and files can be sent as usual during the call.
@@ -80,9 +82,11 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
   (not every second), the incoming sheet is a dialog with focus on Accept, reduced motion turns
   the pulsing dots and avatar into still ones.
 - **Interruptions** (Apple): a phone call or another app's call puts this one on hold through
-  CallKit: the microphone and camera pause and come back when you return. iOS can't film in the
-  background, so the camera pauses while the app is in the background and resumes when it comes
-  back (the other side sees the avatar meanwhile); the Mac keeps filming.
+  CallKit (Hold & Accept): the microphone and camera pause and come back when you take it back
+  (Swap on the system screen, or unmute in the app); End & Accept ends it. While Picture in
+  Picture shows, the camera keeps filming (iOS 18 multitasking camera access); without it, the
+  camera pauses while the app is in the background and resumes when it comes back (the other
+  side sees the avatar meanwhile). The Mac keeps filming.
 
 ## Who can call whom (limits)
 
@@ -307,16 +311,48 @@ limits could grow (for example 8 with video, 16 audio only).
 
 ### Incoming calls when the app is not open
 
-- **Apple**: PushKit VoIP push with an empty payload except opaque ids (`{"c": call id,
-  "k": chat id}`). iOS requires reporting a CallKit call for every VoIP push; the app reports
-  "SocialHub call", then fetches and decrypts the signals and updates the caller's name from the
-  device's own chat list. The server sends with APNs token auth (`SOCIALHUB_APNS_*`, ES256 JWT;
+- **Apple**: PushKit VoIP push in which Apple sees only the call id and ciphertext:
+  `{"c": call id, "r": routing, "s": preview}`. `r` = `{"v":1,"k": chat id,"m":"voice"|"video","g":0|1}`
+  sealed by the server to the device's notification key (the same HPKE as previews, so Apple can't
+  link calls to a chat or tell video from voice); `s` = the caller's name (and the group's) sealed
+  by the caller's device. A device without a notification key gets `k`/`m`/`g` in the clear. iOS
+  requires reporting a CallKit call for every VoIP push; the app reports it at once with the opened
+  name (else "SocialHub call") and voice or video, then fetches and decrypts the signals. The server sends with APNs token auth (`SOCIALHUB_APNS_*`, ES256 JWT;
   disabled when unset). macOS uses the same push when the app runs and a local notification
   otherwise.
 - **Web**: the existing Web Push subscription (reminders, docs/specs/chat-reminders.md) gets
   `{"v":1,"call":{"id":…,"chat":…,"state":"ringing"|"missed"}}`; the service worker shows
   "Incoming call from Lena" or "Missed call from Lena" using the encrypted chat title snapshot
   already on the device (generic text otherwise). Clicking opens the chat. No PWA install needed.
+
+## The system call screen (iPhone and iPad, owner 11 Dec 2026)
+
+Like Signal: every call, voice or video, outgoing or incoming, 1:1 or group, is a CallKit call
+(`CallKitController`).
+- The system screen says "SocialHub Audio" or "SocialHub Video" with the app's symbol, on the
+  lock screen and while the app is closed (VoIP push above). Calls keep running in the
+  background; AirPods, Bluetooth, CarPlay and the Watch answer, end and mute; the in-app mute and
+  the system's stay in step. Answering from the system screen fetches the call first when the
+  push came before the app had it.
+- Other calls: hold, swap and End & Accept (Interruptions above). Focus and Do Not Disturb are
+  applied by iOS; a call iOS refuses (Focus, blocked) doesn't ring in the app either.
+- **Recents**: Settings → Privacy and security → "Show calls in iPhone Recents" (iPad: "iPad
+  Recents"), **off by default**, per device. The note says iOS syncs that history to iCloud. The
+  CallKit handle is the chat id (never a name or number); the name is the chat's title on the
+  device. Calling back from Recents (`INStartCallIntent`) opens that chat and calls.
+- **Picture in Picture** (video calls, 1:1 and group): leaving the app shrinks the call to a
+  floating window like FaceTime (`AVPictureInPictureController` with a video call content source,
+  `CallPictureInPicture.swift`). It shows the other side's camera or shared screen (a group call:
+  the first camera that is on), or the name while it is off; tapping it opens the call screen;
+  it closes when the call ends. Frames go through an `AVSampleBufferDisplayLayer` (I420 copied to
+  NV12). The own camera keeps filming via `AVCaptureSession.isMultitaskingCameraAccessEnabled`:
+  since iOS 18, apps with the `voip` background mode need no entitlement for it (the app's minimum
+  is iOS 18), so nothing has to be requested from Apple. If Apple ever asks for the
+  `com.apple.developer.avfoundation.multitasking-camera-access` entitlement, the request text is in
+  `docs/reports/multitasking-camera-request.md`; until then a device without the support pauses
+  the camera in the background as before.
+- macOS: no CallKit, VoIP push or call Picture in Picture (the call window stays open beside
+  other windows). The web is unchanged.
 
 ## Privacy
 
@@ -418,7 +454,8 @@ tests written but not run on the Mac):
   with a per-participant key provider: HKDF, salt `SocialHubCallFrameKey`, `keySize: 256`, no ratchet, frames
   without a key dropped; `RTCCameraVideoCapturer`; macOS screen sharing through
   `SCContentSharingPicker` and `SCStream` into a screencast video source), `CallKitController`
-  (iOS: CallKit with video and hold, PushKit VoIP; calls are not added to the phone's recents),
+  (iOS: CallKit with video, hold and mute, PushKit VoIP, Recents only when the setting is on),
+  `CallPictureInPicture` (iOS: video call Picture in Picture),
   `CallViews` (call screen, video, zoomable shared screen, incoming sheet, header buttons and
   compact control, top pill, list indicator, history line, relay setting), `AppModel+Calls`. UI
   test `CallsUITests.swift`.
@@ -449,9 +486,12 @@ tests written but not run on the Mac):
 - Icons: web draws original inline SVG icons; Apple uses SF Symbols for the same controls.
 - Screen picker: the browser's own sharing dialog on the web; the macOS system picker on the Mac
   (both OS-owned flows).
-- Camera in the background: iOS pauses it (the OS does not allow filming in the background); the
-  web keeps sending while the tab is hidden, as browsers allow.
+- Camera in the background: iOS keeps filming while Picture in Picture shows and pauses it
+  otherwise; the web keeps sending while the tab is hidden, as browsers allow.
 - Hold: iOS uses CallKit's hold for interruptions by other calls; browsers have no such signal.
+- System call screen, Recents setting and Picture in Picture: iPhone and iPad only (CallKit and
+  AVKit are OS-owned flows); the web and the Mac keep their in-app call view and have no Recents
+  setting.
 - Demo video: the web demo draws generated canvases; the Apple demo draws the same idea with
   SwiftUI gradients and initials (no camera or media files on either).
 - Group calls, device signals for the video level: the web reads Compute Pressure ("cpu") and the

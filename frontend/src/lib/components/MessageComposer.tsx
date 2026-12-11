@@ -60,8 +60,8 @@ interface Props {
   /** Files are for accounts only: the attach button stays visible but disabled, with this hint. */
   attachLockedReason?: string;
   /**
-   * A recorded voice message (docs/specs/chat-files.md): the microphone button records, Stop
-   * shows a preview to play, Send sends it. Voice messages count as files (accounts only).
+   * A recorded voice message (docs/specs/chat-files.md): the microphone button records, Pause
+   * lets the user play the recording, and Send sends it. Voice messages count as files (accounts only).
    */
   onSendVoice?: (voice: PreparedChatFile) => Promise<void>;
   /**
@@ -86,6 +86,8 @@ function VoiceTimer({ elapsed }: { elapsed: number }) {
 
 /** Send button entrance: a quick ease-out with a slight spring. */
 const SPRING = "cubic-bezier(0.34, 1.4, 0.64, 1)";
+let micHintSeen = false;
+
 const touchFirst = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 /**
@@ -281,12 +283,20 @@ export default function MessageComposer(props: Props) {
     if (attachLockedReason) { showHint(); return; }
     if (voice || !voiceChat) return;
     if (panelRef.current) closePanel(false);
-    void startRecording(voiceChat.id, voiceChat.title);
+    void startRecording(voiceChat.id, voiceChat.title).then((started) => { if (started) showMicHint(); });
   }
+  const micPointerClick = useRef(false);
   const holdGesture = useRef<{ id: number; x: number; y: number; at: number; stop: () => void } | null>(null);
   const [micHint, setMicHint] = useState(false);
   const micHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function showMicHint() {
+    const key = "socialhub.voice-tap-hint-seen";
+    if (micHintSeen) return;
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, "1");
+    } catch { /* The in-memory flag still covers this visit. */ }
+    micHintSeen = true;
     setMicHint(true);
     if (micHintTimer.current) clearTimeout(micHintTimer.current);
     micHintTimer.current = setTimeout(() => setMicHint(false), 2500);
@@ -303,6 +313,7 @@ export default function MessageComposer(props: Props) {
     if (attachLockedReason) { showHint(); return; }
     if (disabled || sendingRef.current || voice || !voiceChat || holdGesture.current) return;
     event.preventDefault();
+    micPointerClick.current = true;
     if (panelRef.current) closePanel(false);
     setMicHint(false);
     const rect = event.currentTarget.getBoundingClientRect();
@@ -323,11 +334,8 @@ export default function MessageComposer(props: Props) {
       endHold();
       const live = voiceState().live;
       if (live?.chatId !== chatId) return; // Blocked by another chat's recording, or already over.
-      if (isTap(performance.now() - at) || live.phase === "starting") {
-        cancelMine();
-        showMicHint();
-        return;
-      }
+      if (isTap(performance.now() - at)) { showMicHint(); return; }
+      if (live.phase === "starting") { cancelMine(); return; }
       void (async () => {
         const preview = await stopRecording();
         if (preview) await sendVoice(preview);
@@ -347,7 +355,28 @@ export default function MessageComposer(props: Props) {
       },
     };
     setHold({ dx: 0, dy: 0, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-    void startRecording(voiceChat.id, voiceChat.title).then((started) => { if (!started && holdGesture.current?.id === id) endHold(); });
+    void startRecording(voiceChat.id, voiceChat.title).then((started) => {
+      if (started && holdGesture.current?.id === id) showMicHint();
+      if (!started && holdGesture.current?.id === id) endHold();
+    });
+  }
+  const playbackUrl = voice?.phase === "preview" ? voice.url
+    : voice?.phase === "paused" ? voice.playbackUrl : undefined;
+  function previewPlayer() {
+    return <>
+      <button type="button" className="voice-play" disabled={!playbackUrl}
+        aria-label={previewPlaying ? t("chats.a11yPausePlayback") : t("chats.a11yPlayRecording")}
+        onClick={() => {
+          const audio = previewAudio.current;
+          if (!audio) return;
+          if (audio.paused) void audio.play().catch(() => setPreviewPlaying(false));
+          else audio.pause();
+        }} data-component="MessageComposer">
+        {previewPlaying ? "❚❚" : "▶"}
+      </button>
+      {playbackUrl && <audio ref={previewAudio} src={playbackUrl} onPlay={() => setPreviewPlaying(true)}
+        onPause={() => setPreviewPlaying(false)} onEnded={() => setPreviewPlaying(false)} />}
+    </>;
   }
   async function sendVoice(preview: VoicePreview) {
     if (!onSendVoice) return;
@@ -363,6 +392,8 @@ export default function MessageComposer(props: Props) {
     setPreviewPlaying(false);
   }
   function discardVoice() {
+    previewAudio.current?.pause();
+    setPreviewPlaying(false);
     if (voice?.phase === "preview") { if (voiceChatId) clearPreview(voiceChatId); }
     else cancelRecording();
     setPreviewPlaying(false);
@@ -391,6 +422,7 @@ export default function MessageComposer(props: Props) {
     }
     // Locked (hands-free): Send stops and sends in one step.
     if (voice && (voice.phase === "recording" || voice.phase === "paused") && onSendVoice) {
+      previewAudio.current?.pause();
       const preview = await stopRecording();
       if (preview) await sendVoice(preview);
       return;
@@ -679,6 +711,14 @@ export default function MessageComposer(props: Props) {
         </div>
       ) : null}
       <form
+        onPointerDownCapture={() => { micPointerClick.current = false; }}
+        onClickCapture={(event) => {
+          // A touch can synthesize a click on Send after the recording bar replaces the mic.
+          if (!micPointerClick.current || event.detail === 0) return;
+          micPointerClick.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           send();
@@ -769,40 +809,31 @@ export default function MessageComposer(props: Props) {
             </button>
             {voice.phase === "preview" ? (
               <>
-                <button type="button" className="voice-play" aria-label={previewPlaying ? t("chats.a11yPauseRecording") : t("chats.a11yPlayRecording")}
-                  onClick={() => { const a = previewAudio.current; if (a) { if (a.paused) void a.play(); else a.pause(); } }} data-component="MessageComposer">
-                  {previewPlaying ? "❚❚" : "▶"}
-                </button>
+                {previewPlayer()}
                 <span className="voice-bars" aria-hidden="true" data-component="MessageComposer">
                   {(voice.prepared.waveform ?? []).map((bar, i) => <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} />)}
                 </span>
                 <span className="voice-time" data-component="MessageComposer">{mediaClock(voice.prepared.duration ?? 0)}</span>
                 {voice.recovered ? <span className="voice-recovered" role="status" data-component="MessageComposer">{t("chats.voiceRecovered")}</span> : null}
-                <audio ref={previewAudio} src={voice.url} onPlay={() => setPreviewPlaying(true)} onPause={() => setPreviewPlaying(false)} onEnded={() => setPreviewPlaying(false)} />
               </>
             ) : (
               <>
                 <span className="voice-dot" aria-hidden="true" data-paused={voice.phase === "paused" || undefined} data-component="MessageComposer" />
-                {voice.phase === "paused" ? (
-                  <span className="voice-paused" role="status" data-component="MessageComposer">{voice.interrupted ? t("chats.voicePausedInterrupted") : t("chats.voicePaused")}</span>
-                ) : (
-                  <span className="voice-bars live" role="img" aria-label={t("chats.a11yRecordingLevel")} data-component="MessageComposer">
-                    {voice.levels.map((level, i) => <span key={i} style={{ height: `${12 + level * 88}%` }} />)}
-                  </span>
-                )}
+                {voice.phase === "paused" && previewPlayer()}
+                {voice.phase === "paused" && <span className="sr-only" role="status">{voice.interrupted ? t("chats.voicePausedInterrupted") : t("chats.voicePaused")}</span>}
+                <span className="voice-bars live" role="img" aria-label={t("chats.a11yRecordingLevel")} data-component="MessageComposer">
+                  {voice.levels.map((level, i) => <span key={i} style={{ height: `${12 + level * 88}%` }} />)}
+                </span>
                 <VoiceTimer elapsed={voice.elapsed} />
                 {voice.phase === "recording" || voice.phase === "paused" ? (
                   <button type="button" className="voice-pause" aria-label={voice.phase === "paused" ? t("chats.a11yResumeRecording") : t("chats.a11yPauseRecording")}
-                    onClick={voice.phase === "paused" ? resumeRecording : pauseRecording} data-component="MessageComposer">
+                    onClick={voice.phase === "paused" ? () => { previewAudio.current?.pause(); setPreviewPlaying(false); resumeRecording(); } : pauseRecording} data-component="MessageComposer">
                     {voice.phase === "paused"
                       ? <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="#d33" /></svg>
                       : <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>}
                   </button>
                 ) : null}
-                <button type="button" className="voice-stop" aria-label={t("chats.a11yStopRecording")} disabled={voice.phase !== "recording" && voice.phase !== "paused"}
-                  onClick={() => void stopRecording()} data-component="MessageComposer">
-                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
-                </button>
+
               </>
             )}
           </div>

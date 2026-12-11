@@ -1,3 +1,4 @@
+import { events, record } from "#lib/diagnostics/log";
 /**
  * Rough browser transcripts (docs/specs/voice-transcription.md "Web"). Nothing here loads until a
  * reader asks for a transcript: then the worker, its WASM (~0.5 MB) and once the model (17 MB,
@@ -8,7 +9,7 @@ import { MODEL_CACHE } from "./model";
 
 export interface TranscriptWord { word: string; start: number; end: number }
 export interface RoughTranscript { text: string; language?: string; words?: TranscriptWord[] }
-type Reply = { id: number; type: "progress"; share: number } | ({ id: number; type: "done" } & RoughTranscript) | { id: number; type: "error"; error: string };
+type Reply = { id: number; type: "diagnostics"; metrics: number[] } | { id: number; type: "progress"; share: number } | ({ id: number; type: "done" } & RoughTranscript) | { id: number; type: "error"; error: string };
 
 let worker: Worker | null = null;
 let next = 1;
@@ -18,6 +19,7 @@ function start() {
   if (worker) return worker;
   worker = new Worker(new URL("./whistle.worker.ts", import.meta.url), { type: "module", name: "voice transcripts" });
   worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+    if (data.type === "diagnostics") { record(events.model, ...data.metrics); return; }
     const job = waiting.get(data.id);
     if (!job) return;
     if (data.type === "progress") return job.progress(data.share);

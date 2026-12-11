@@ -84,7 +84,8 @@ RUN node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-mode
 ARG SOCIALHUB_ORIGIN
 ARG SOCIALHUB_PUBLIC_API_URL
 ARG VITE_DESERT_ANT_API_KEY
-RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL="${SOCIALHUB_PUBLIC_API_URL:-${SOCIALHUB_ORIGIN}/api}" \
+ARG SOCIALHUB_BUILD_REV
+RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_BUILD="$SOCIALHUB_BUILD_REV" VITE_SOCIALHUB_API_URL="${SOCIALHUB_PUBLIC_API_URL:-${SOCIALHUB_ORIGIN}/api}" \
     corepack pnpm exec vite build --outDir build-real
 # Native app passkeys and universal links (apple/project.yml associated domains): the apps
 # allowed to use this domain's passkeys, "<TEAM ID>.dev.socialhub.app" (team id from the release

@@ -216,6 +216,9 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let calls = crate::calls::maintain(state).await?;
     let likes = crate::notifications::maintain(state).await?;
     crate::photo_confirmation::notify_due(state).await?;
+    if let Err(error) = crate::diagnostic_reports::maintain(state).await {
+        eprintln!("diagnostics maintenance: {}", error.detail);
+    }
     let picture_sizes =
         crate::profile_image_backfill::run(state, crate::profile_image_backfill::BATCH).await?;
     Ok(

@@ -836,3 +836,10 @@ mod tests {
         }
     }
 }
+
+/// Only an allowlisted endpoint code, HTTP status and elapsed time cross this callback.
+#[cfg(not(target_os = "watchos"))]
+#[no_mangle]
+pub extern "C" fn sh_core_diagnostic_requests(callback: extern "C" fn(u16, u16, u64)) {
+    socialhub_client_core::native::set_diagnostic_request_callback(callback);
+}

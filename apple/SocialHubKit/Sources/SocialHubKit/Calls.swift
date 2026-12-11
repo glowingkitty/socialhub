@@ -448,6 +448,11 @@ public final class CallEngine: CallSurface {
     @ObservationIgnored var cameraPaused = false
     /// iOS can't film in the background; a Mac window can (false there).
     @ObservationIgnored public var pausesCameraInBackground = true
+    /// Picture in Picture on iOS (multitasking camera access): the camera keeps filming while
+    /// the app is in the background (`setBackgroundCamera`).
+    @ObservationIgnored var backgroundCamera = false
+    /// The app: the system call screen's mute follows the in-app button (CallKit on iOS).
+    @ObservationIgnored public var onMuteChanged: ((Bool) -> Void)?
     /// Group calls (GroupCalls.swift): the mesh's media (nil: this device can't do group calls),
     /// the running group call, and what the device says about heat and battery.
     @ObservationIgnored public var makeGroupMedia: (() -> GroupCallMedia)?
@@ -457,6 +462,7 @@ public final class CallEngine: CallSurface {
     @ObservationIgnored public var groupDevice: () -> GroupDeviceState = { GroupDeviceState.current() }
     /// A short message for the person (the app shows a toast).
     @ObservationIgnored public var onNotice: ((String) -> Void)?
+    @ObservationIgnored public var onDiagnosticEvent: ((DiagnosticEvent, [UInt64]) -> Void)?
 
     final class Session {
         var view: CallView
@@ -525,12 +531,29 @@ public final class CallEngine: CallSurface {
         active = value
         guard pausesCameraInBackground, let s = session, s.view.phase == .active else { return }
         Task {
-            if !value, s.view.camera {
+            if !value, s.view.camera, !backgroundCamera {
                 cameraPaused = true
                 await setCamera(false)
             } else if value, cameraPaused {
                 cameraPaused = false
                 await setCamera(true)
+            }
+        }
+    }
+
+    /// Picture in Picture started (true) or ended (false) on iOS: while it shows, the camera may
+    /// film in the background, so a paused camera comes back; when it ends with the app still in
+    /// the background, the camera pauses as before.
+    public func setBackgroundCamera(_ allowed: Bool) {
+        backgroundCamera = allowed
+        guard pausesCameraInBackground, let s = session, s.view.phase == .active else { return }
+        Task {
+            if allowed, cameraPaused {
+                cameraPaused = false
+                await setCamera(true)
+            } else if !allowed, !active, s.view.camera {
+                cameraPaused = true
+                await setCamera(false)
             }
         }
     }
@@ -573,6 +596,7 @@ public final class CallEngine: CallSurface {
         _ = try await core.callOp("call_state", .object(args))
     }
     private func show(_ s: Session) {
+        recordPhase(s.view.phase)
         session = s
         current = s.view
         minimized = false
@@ -582,8 +606,14 @@ public final class CallEngine: CallSurface {
         let ready = transcriber?.ready ?? false
         if s.view.canTranscribe != ready { update(s) { $0.canTranscribe = ready } }
     }
+    private func recordPhase(_ phase: CallPhase) {
+        let phases: [CallPhase] = [.calling, .ringing, .incoming, .connecting, .active, .ended]
+        onDiagnosticEvent?(.call, [1, UInt64((phases.firstIndex(of: phase) ?? 0) + 1)])
+    }
     private func update(_ s: Session, _ change: (inout CallView) -> Void) {
+        let previous = s.view.phase
         change(&s.view)
+        if previous != s.view.phase { recordPhase(s.view.phase) }
         if current?.id == s.view.id || session === s { current = s.view }
     }
     private func keys(_ s: Session) async {
@@ -695,8 +725,9 @@ public final class CallEngine: CallSurface {
             while !Task.isCancelled {
                 try? await self?.sleep(.seconds(4))
                 guard let self, let s, self.session === s, s.view.phase == .active else { return }
+                let available = await s.media?.availableOutgoingBitrate()
                 guard s.view.camera || s.view.screen else { continue }
-                let level = CallVideoLevels.level(available: await s.media?.availableOutgoingBitrate())
+                let level = CallVideoLevels.level(available: available)
                 if level != s.level {
                     s.level = level
                     s.media?.setVideoLevel(level)
@@ -978,12 +1009,17 @@ public final class CallEngine: CallSurface {
         await finish(s, s.view.phase == .active ? .completed : .cancelled, tell: true)
     }
     public func toggleMute() {
-        if current?.group != nil { return toggleGroupMute() }
+        if current?.group != nil {
+            toggleGroupMute()
+            if let muted = current?.muted { onMuteChanged?(muted) }
+            return
+        }
         guard let s = session, s.view.phase != .ended else { return }
         update(s) { $0.muted.toggle() }
         s.media?.setMuted(s.view.muted)
         transcriber?.setMuted(s.view.muted)
         sendMedia(s)
+        onMuteChanged?(s.view.muted)
     }
     public func setCamera(_ on: Bool) async {
         if current?.group != nil { return await setGroupCamera(on) }

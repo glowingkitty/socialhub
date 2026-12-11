@@ -383,10 +383,6 @@ textarea[data-component="MessageComposer"]::placeholder {
   border-radius: 50%;
   color: var(--ink);
 }
-.voice-strip[data-component="MessageComposer"] .voice-stop {
-  background: #c0392b;
-  color: #fff;
-}
 .voice-strip[data-component="MessageComposer"] .voice-play {
   background: var(--accent);
   color: var(--inverse, #fff);
@@ -424,15 +420,6 @@ textarea[data-component="MessageComposer"]::placeholder {
   flex: 0 0 3px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--accent) 75%, transparent);
-}
-.voice-paused[data-component="MessageComposer"] {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.75rem;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .voice-strip[data-component="MessageComposer"] .voice-pause {
   background: color-mix(in srgb, var(--ink) 9%, transparent);

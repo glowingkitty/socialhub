@@ -1,11 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Marco, 5 Dec 2026 (docs/specs/chat-files.md "Recording"): the familiar hold model from
-// WhatsApp, Telegram and Signal. Press and hold the microphone to record; releasing sends; slide
-// left to cancel; slide up to lock and record hands-free (cancel, pause, stop, send); a quick tap
-// only shows "Hold to record"; the recording stops by itself at 5:00 and stays ready to send.
-// The mouse works the same as a finger. Apple: VoiceHoldUITests (written, not run on the Mac).
-
 async function fakeMicrophone(page: Page) {
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -75,23 +69,35 @@ test('slide up to lock, then send hands-free', async ({ page }) => {
   const at = await press(page);
   await slide(page, at, 0, -110);
   await page.mouse.up();
-  // Locked: still recording after the release, with cancel, pause, stop and Send.
+  // Locked: still recording after the release, with cancel, pause and Send.
   await page.waitForTimeout(800);
   await expect(timer(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel recording' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pause recording' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(log(page).locator('.cf-voice')).toHaveCount(before + 1, { timeout: 10_000 });
   await expect(timer(page)).toHaveCount(0);
 });
 
-test('a quick tap shows "Hold to record" and records nothing', async ({ page }) => {
+test('tap, pause, listen, resume and send', async ({ page }) => {
   await open(page);
+  const before = await log(page).locator('.cf-voice').count();
   await mic(page).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Hold to record' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Tap to record, hold to talk' })).toBeVisible();
+  await expect(timer(page)).toHaveText('0:01');
+  await page.getByRole('button', { name: 'Pause recording', exact: true }).click();
+  await page.getByRole('button', { name: 'Play recording' }).click();
+  const audio = page.locator('.voice-strip audio');
+  await expect.poll(() => audio.evaluate((node: HTMLAudioElement) => node.currentTime)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Resume recording' }).click();
+  await expect(audio).toHaveCount(0);
+  await expect(timer(page)).toHaveText('0:02');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(log(page).locator('.cf-voice')).toHaveCount(before + 1);
+  await mic(page).click();
+  await expect(page.getByText('Tap to record, hold to talk')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel recording' }).click();
   await expect(timer(page)).toHaveCount(0);
-  await expect(page.getByRole('status').filter({ hasText: 'Hold to record' })).toHaveCount(0, { timeout: 4_000 });
 });
 
 test('locked recording keeps the pill on other tabs', async ({ page }) => {
@@ -99,7 +105,7 @@ test('locked recording keeps the pill on other tabs', async ({ page }) => {
   const at = await press(page);
   await slide(page, at, 0, -110);
   await page.mouse.up();
-  await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pause recording' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Posts' }).click();
   // Phones: the pill. Wide screens keep the chat open beside Posts, with its own locked controls.
   if ((page.viewportSize()?.width ?? 0) < 900) await expect(page.getByRole('group', { name: /^Recording a voice message for / })).toBeVisible();

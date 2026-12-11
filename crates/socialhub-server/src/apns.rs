@@ -485,9 +485,12 @@ pub async fn push_each(
     Ok(out)
 }
 
-/// The VoIP push that rings an iPhone or iPad (CallKit): `{"c": call, "k": chat, "m":
-/// "voice"|"video", "g": 1 for a group call, "s": sealed}` with the preview sealed to that device (left out when the
-/// caller had none for it). Macs have no CallKit and get a time-sensitive alert instead
+/// The VoIP push that rings an iPhone or iPad (CallKit). Apple sees only the call id and
+/// ciphertext: `{"c": call, "r": routing, "s": sealed}`, where `r` is `{"v":1,"k": chat,"m":
+/// "voice"|"video","g": 1 for a group call}` sealed by the server to that device's notification key
+/// (the same HPKE as previews) and `s` the caller's preview sealed to that device (left out when
+/// the caller had none for it). A device without a notification key gets the ids in the clear
+/// (`{"c","k","m","g"}`), as before. Macs have no CallKit and get a time-sensitive alert instead
 /// (`notifications::call_alert`), so their VoIP tokens are skipped.
 pub async fn voip_pushes(
     s: &AppState,
@@ -496,6 +499,7 @@ pub async fn voip_pushes(
     previews: &crate::notifications::Previews,
 ) -> Result<()> {
     let media = if media == "video" { "video" } else { "voice" };
+    let keys = notification_keys(s, account).await.unwrap_or_default();
     push_each(
         s,
         Table::Voip,
@@ -512,10 +516,11 @@ pub async fn voip_pushes(
             if d.platform == "macos" {
                 return None;
             }
-            let mut payload = json!({"c": call, "k": chat, "m": media});
-            if group {
-                payload["g"] = json!(1);
-            }
+            let mut payload = voip_routing(
+                call,
+                (chat, media, group),
+                d.device_id.as_deref().and_then(|id| keys.get(id)),
+            );
             if let Some(sealed) = crate::notifications::sealed_for(previews, d.device_id.as_deref())
             {
                 payload["s"] = json!(sealed);
@@ -525,6 +530,43 @@ pub async fn voip_pushes(
     )
     .await?;
     Ok(())
+}
+
+/// The account's notification public keys by device id.
+async fn notification_keys(
+    s: &AppState,
+    account: &str,
+) -> Result<std::collections::HashMap<String, String>> {
+    Ok(
+        sqlx::query("SELECT device_id, public_key FROM notification_keys WHERE account_id=$1")
+            .bind(account)
+            .fetch_all(&s.pool)
+            .await?
+            .into_iter()
+            .map(|r| (r.get("device_id"), r.get("public_key")))
+            .collect(),
+    )
+}
+
+/// A VoIP push's ids: the chat, the media and the group flag sealed to the device's notification
+/// key (`"r"`), so Apple can't link calls to a chat or tell video from voice; in the clear only
+/// when the device has no key (or sealing fails).
+pub fn voip_routing(
+    call: &str,
+    (chat, media, group): (&str, &str, bool),
+    key: Option<&String>,
+) -> Value {
+    let routing = json!({"v": 1, "k": chat, "m": media, "g": u8::from(group)});
+    if let Some(sealed) = key
+        .and_then(|k| socialhub_crypto::notify::seal(k, &serde_json::to_vec(&routing).ok()?).ok())
+    {
+        return json!({"c": call, "r": sealed});
+    }
+    let mut payload = json!({"c": call, "k": chat, "m": media});
+    if group {
+        payload["g"] = json!(1);
+    }
+    payload
 }
 
 /// A visible alert's payload: fixed text that names no one, the `kind` the app routes a tap

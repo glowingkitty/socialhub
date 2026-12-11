@@ -251,6 +251,7 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         guard allowed, let device = device(facing) else { return false }
         let source = Self.factory.videoSource()
         cameraCapturer = LKRTCCameraVideoCapturer(delegate: source)
+        Self.enableBackgroundCamera(cameraCapturer)
         guard await startCapture(device) else { return false }
         cameraDevice = device
         let track = Self.factory.videoTrack(with: source, trackId: "camera")
@@ -259,6 +260,27 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         onEvent?(.tracks)
         return true
     }
+    /// Picture in Picture (CallPictureInPicture.swift): the camera may keep filming while the app
+    /// is in the background. iOS 18+ allows it for apps with the `voip` background mode (no
+    /// entitlement needed); elsewhere the engine pauses the camera in the background as before.
+    static let backgroundCameraSupported: Bool = {
+        #if os(iOS)
+        AVCaptureSession().isMultitaskingCameraAccessSupported
+        #else
+        false
+        #endif
+    }()
+
+    static func enableBackgroundCamera(_ capturer: LKRTCCameraVideoCapturer?) {
+        #if os(iOS)
+        guard backgroundCameraSupported, let session = capturer?.captureSession,
+              session.isMultitaskingCameraAccessSupported else { return }
+        session.beginConfiguration()
+        session.isMultitaskingCameraAccessEnabled = true
+        session.commitConfiguration()
+        #endif
+    }
+
     private func stopCamera() async {
         if let capturer = cameraCapturer {
             await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in capturer.stopCapture { done.resume() } }
@@ -346,7 +368,15 @@ final class WebRTCCallMedia: NSObject, CallMedia {
             ?? stats.values.first { $0.type == "candidate-pair" && ($0.values["nominated"] as? NSNumber)?.boolValue == true }
     }
     func availableOutgoingBitrate() async -> Double? {
-        (selectedPair(await statistics())?.values["availableOutgoingBitrate"] as? NSNumber)?.doubleValue
+        let stats = await statistics()
+        guard let pair = selectedPair(stats) else { return nil }
+        let candidate = (pair.values["localCandidateId"] as? String).flatMap { stats[$0] }
+        let type = candidate?.values["candidateType"] as? String
+        let rtt = (pair.values["currentRoundTripTime"] as? NSNumber)?.doubleValue ?? 0
+        let sent = (pair.values["bytesSent"] as? NSNumber)?.uint64Value ?? 0
+        let received = (pair.values["bytesReceived"] as? NSNumber)?.uint64Value ?? 0
+        Diagnostics.recordRTC(rtt: rtt, sent: sent, received: received, candidate: type)
+        return (pair.values["availableOutgoingBitrate"] as? NSNumber)?.doubleValue
     }
     var localDescription: String? { pc?.localDescription?.sdp }
     var remoteDescription: String? { pc?.remoteDescription?.sdp }
@@ -378,11 +408,15 @@ final class WebRTCCallMedia: NSObject, CallMedia {
 }
 
 extension WebRTCCallMedia: LKRTCPeerConnectionDelegate {
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange stateChanged: LKRTCSignalingState) {}
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange stateChanged: LKRTCSignalingState) {
+        Diagnostics.record(.call, [2, UInt64(stateChanged.rawValue) + 1])
+    }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didAdd stream: LKRTCMediaStream) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didRemove stream: LKRTCMediaStream) {}
     nonisolated func peerConnectionShouldNegotiate(_ peerConnection: LKRTCPeerConnection) {}
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {}
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {
+        Diagnostics.record(.call, [3, UInt64(newState.rawValue) + 1])
+    }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceGatheringState) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didRemove candidates: [LKRTCIceCandidate]) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didOpen dataChannel: LKRTCDataChannel) {}
@@ -392,6 +426,7 @@ extension WebRTCCallMedia: LKRTCPeerConnectionDelegate {
         Task { @MainActor in self.emit(.candidate(c)) }
     }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCPeerConnectionState) {
+        Diagnostics.record(.call, [4, UInt64(newState.rawValue) + 1])
         Task { @MainActor in
             switch newState {
             case .connected: self.emit(.connected)

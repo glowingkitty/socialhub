@@ -38,6 +38,8 @@ pub struct Settings {
     /// followers (`SOCIALHUB_IDENTIFIER_KEY`, from Vault; at least 32 characters). Without it a
     /// database copy could be matched against known emails or ids by hashing them.
     pub identifier_key: Option<String>,
+    /// Dedicated private Discord webhook for content-free problem-report alerts.
+    pub diagnostic_discord_webhook: Option<String>,
     /// Hex-encoded 32-byte VOPRF seed. The evaluator is unavailable when unset.
     pub contact_discovery_seed: Option<String>,
     /// Development snapshot of boxed contacts and a separate blind permit seed.
@@ -116,6 +118,7 @@ impl Default for Settings {
             signup_cap: None,
             authenticator_key: None,
             identifier_key: None,
+            diagnostic_discord_webhook: None,
             contact_discovery_seed: None,
             contact_discovery_snapshot: None,
             contact_discovery_permit_seed: None,

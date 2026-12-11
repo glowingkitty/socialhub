@@ -53,6 +53,12 @@ mac_ensure_xcodegen() {
 
 # Xcode checks that need a GUI login once (license, first-launch components).
 mac_check_xcode() {
+  # Simulator devices in a disk image on the SSD (apple/scripts/mac-sim-volume.sh): when this Mac
+  # uses it, stop every build and test unless the image is mounted, so macOS never starts a new,
+  # empty device set on the internal disk.
+  if [[ -f "$HOME/.config/socialhub/sim-volume" ]]; then
+    bash "$(dirname "${BASH_SOURCE[0]}")/mac-sim-volume.sh" check || return 1
+  fi
   xcodebuild -version >/dev/null 2>&1 || {
     echo "xcodebuild does not run (DEVELOPER_DIR=${DEVELOPER_DIR:-unset}). Install Xcode 26 in /Applications or set DEVELOPER_DIR." >&2
     return 1

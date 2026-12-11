@@ -1,3 +1,4 @@
+import { events, record } from "#lib/diagnostics/log";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
 import { applyPublicProfile, forgetDirectory, ownPublic, type DirectoryPage } from "../public-directory";
 import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
@@ -106,7 +107,14 @@ export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBu
       if (NEW_DEVICE_OPS.has(op) && (value as { signed_in?: boolean } | null)?.signed_in) historySetupDue();
       resolve(value as T);
     };
-    waiting.set(id, { resolve: done, reject, dispatch });
+    const failed = (error: Error) => {
+      const stage = op === "contacts_sync" || op === "contact_invites_sync" ? 1 :
+        op === "chat_sync" || op === "chat_history" || op === "relay_pull" ? 2 :
+        op === "peer_cards_sync" || op === "profile_shared_sync" ? 3 : 0;
+      if (stage !== 0 && !dispatch?.signal?.aborted) record(events.sync, stage);
+      reject(error);
+    };
+    waiting.set(id, { resolve: done, reject: failed, dispatch });
     worker!.postMessage({ id, op, args, bytes, cancellable: !!(dispatch?.signal || dispatch?.onStart), apiUrl: API_URL, testAccount: TEST_ACCOUNT }, bytes ? [bytes] : []);
   });
 }
@@ -3039,7 +3047,11 @@ async function initializeRealBackend() {
     return new Blob([buffer]);
   });
   worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module", name: "socialhub-core" });
-  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string }>) => {
+  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string; fields?: number[] }>) => {
+    if (event.data.event === "diagnostic-request") {
+      if (event.data.fields) record(events.request, ...event.data.fields);
+      return;
+    }
     if (event.data.event === "owner") return void (holdsLock = true);
     if (event.data.event === "passive") return becomePassive();
     const w = waiting.get(event.data.id);

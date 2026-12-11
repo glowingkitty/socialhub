@@ -49,7 +49,21 @@ async function initialize() {
     },
   });
   const options = { modelBaseUrl, litertWasmDir: moduleUrl, accelerator: "wasm" as const };
-  return { detector: () => FaceDetector.load(options), moderator: () => Moderator.load(options) };
+  async function loadModel<T>(model: number, version: number, asset: string, load: () => Promise<T>) {
+    const started = performance.now();
+    const loaded = await load();
+    const loadTime = Math.round(performance.now() - started);
+    const response = await cache?.match(new URL(asset, modelBaseUrl)).catch(() => undefined);
+    const length = response?.headers.get("content-length");
+    const bytes = length && /^\d+$/.test(length) ? Number(length) : (await response?.blob())?.size ?? 0;
+    if (response) worker.postMessage({ type: "diagnostics", metrics: [model, version, bytes, 1, 0, 0, 1] });
+    worker.postMessage({ type: "diagnostics", metrics: [model, version, bytes, 1, loadTime, 0, 2] });
+    return loaded;
+  }
+  return {
+    detector: () => loadModel(5, 1000, "face_detect.tflite", () => FaceDetector.load(options)),
+    moderator: () => loadModel(6, 1100, "moderator.tflite", () => Moderator.load(options)),
+  };
 }
 
 let setup: ReturnType<typeof initialize> | undefined;

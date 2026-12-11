@@ -33,6 +33,7 @@ export interface VoiceLive {
   levels: number[];
   /** The browser took the microphone away (the recording paused itself). */
   interrupted?: boolean;
+  playbackUrl?: string;
 }
 export interface VoicePreview {
   prepared: PreparedChatFile;
@@ -54,6 +55,7 @@ interface VoiceState {
 
 let state: VoiceState = { live: null, shown: [], previews: {}, blocked: null };
 let recording: VoiceRecording | null = null;
+let startRequest: symbol | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let lastSave = 0;
 const listeners = new Set<() => void>();
@@ -142,8 +144,7 @@ function tick() {
     void stopRecording().then((preview) => { if (preview) notify(voiceLimitNote()); });
     return;
   }
-  const paused = recording.paused();
-  set({ live: { ...live, elapsed, phase: paused ? "paused" : "recording", levels: paused ? live.levels : [...live.levels.slice(-39), recording.level()] } });
+  if (!recording.paused()) set({ live: { ...live, elapsed, levels: [...live.levels.slice(-39), recording.level()] } });
 }
 
 /**
@@ -155,18 +156,22 @@ export async function startRecording(chatId: string, title: string): Promise<boo
     if (state.live.chatId !== chatId) set({ blocked: { reason: "recording" } });
     return false;
   }
+  const request = Symbol();
+  startRequest = request;
   set({ live: { chatId, title, phase: "starting", elapsed: 0, levels: [] } });
   try {
-    recording = await startVoice({
-      onData: () => saveLive(),
+    const source = await startVoice({
+      onData: () => { if (startRequest === request) saveLive(); },
       onInterrupted: () => {
-        if (state.live) set({ live: { ...state.live, phase: "paused", interrupted: true } });
-        saveLive(true);
+        if (startRequest !== request) return;
+        void publishPause(true);
       },
     });
+    if (startRequest !== request) { source.cancel(); return false; }
+    recording = source;
   } catch (error) {
-    recording = null;
-    set({ live: null });
+    if (startRequest !== request) return false;
+    endLive();
     const text = String((error as Error)?.name ?? "") + String((error as Error)?.message ?? "");
     notify(/NotAllowed|Permission|denied/i.test(text) ? t("voice.micNeeded") : (error as Error).message || t("voice.startFailed"));
     return false;
@@ -182,20 +187,34 @@ export async function startRecording(chatId: string, title: string): Promise<boo
 export function pauseRecording() {
   if (!recording || state.live?.phase !== "recording") return;
   recording.pause();
-  set({ live: { ...state.live, phase: "paused" } });
+  void publishPause(false);
+}
+async function publishPause(interrupted: boolean) {
+  const source = recording;
+  const live = state.live;
+  if (!source || !live) return;
+  const paused: VoiceLive = { ...live, elapsed: source.elapsed(), phase: "paused", interrupted };
+  set({ live: paused });
+  const blob = await source.snapshot();
+  if (recording !== source || state.live !== paused) return;
+  if (blob?.size) set({ live: { ...paused, playbackUrl: URL.createObjectURL(blob) } });
   saveLive(true);
 }
+
 export function resumeRecording() {
   if (!recording || state.live?.phase !== "paused") return;
   try {
     recording.resume();
-    set({ live: { ...state.live, phase: "recording", interrupted: false } });
+    if (state.live.playbackUrl) URL.revokeObjectURL(state.live.playbackUrl);
+    set({ live: { ...state.live, phase: "recording", interrupted: false, playbackUrl: undefined } });
   } catch (error) {
     notify((error as Error).message);
   }
 }
 
 function endLive() {
+  if (state.live?.playbackUrl) URL.revokeObjectURL(state.live.playbackUrl);
+  startRequest = null;
   if (ticker) clearInterval(ticker);
   ticker = null;
   recording = null;
@@ -211,12 +230,14 @@ export async function stopRecording(): Promise<VoicePreview | null> {
   set({ live: { ...live, phase: "finishing" } });
   try {
     const prepared = await current.stop();
+    if (recording !== current) return null;
     endLive();
     const preview = { prepared, url: URL.createObjectURL(prepared.file) };
     setPreview(live.chatId, preview);
     void saveDraft({ chatId: live.chatId, title: live.title, mime: prepared.mime ?? current.mime, elapsed: prepared.duration ?? 0, chunks: [prepared.file], complete: true });
     return preview;
   } catch (error) {
+    if (recording !== current) return null;
     endLive();
     // Keep what we have as a draft rather than losing it.
     void saveDraft({ chatId: live.chatId, title: live.title, mime: current.mime, elapsed: live.elapsed, chunks, complete: false });
@@ -229,7 +250,7 @@ export async function stopRecording(): Promise<VoicePreview | null> {
 export function cancelRecording() {
   const live = state.live;
   if (!live) return;
-  recording?.cancel();
+  if (live.phase !== "finishing") recording?.cancel();
   endLive();
   void dropDraft(live.chatId);
 }

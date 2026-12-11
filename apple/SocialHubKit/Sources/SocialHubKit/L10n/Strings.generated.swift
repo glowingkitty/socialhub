@@ -1069,6 +1069,12 @@ extension L10n {
         public static var outgoing: String { L10n.string("calls.outgoing", "Outgoing") }
         /// Sharing
         public static var pillSharing: String { L10n.string("calls.pillSharing", "Sharing") }
+        /// Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices.
+        public static var recentsNote: String { L10n.string("calls.recentsNote", "Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices.") }
+        /// Show calls in iPad Recents
+        public static var recentsToggleIpad: String { L10n.string("calls.recentsToggleIpad", "Show calls in iPad Recents") }
+        /// Show calls in iPhone Recents
+        public static var recentsToggleIphone: String { L10n.string("calls.recentsToggleIphone", "Show calls in iPhone Recents") }
         /// Calls
         public static var relayGroup: String { L10n.string("calls.relayGroup", "Calls") }
         /// Calls with people you haven’t met in person always go through SocialHub’s relay, so neither of you learns the other’s IP address. Turn this on to relay every call. Relayed calls stay end-to-end encrypted; the relay only passes on scrambled audio.
@@ -1284,6 +1290,8 @@ extension L10n {
         public static func a11yOpenProject(name: String) -> String { L10n.format("chats.a11yOpenProject", "Open project %1$@", [L10n.Arg.string(name)]) }
         /// Open community {name}
         public static func a11yOpenSpace(name: String) -> String { L10n.format("chats.a11yOpenSpace", "Open community %1$@", [L10n.Arg.string(name)]) }
+        /// Pause playback
+        public static var a11yPausePlayback: String { L10n.string("chats.a11yPausePlayback", "Pause playback") }
         /// Pause recording
         public static var a11yPauseRecording: String { L10n.string("chats.a11yPauseRecording", "Pause recording") }
         /// Pause video
@@ -1684,8 +1692,8 @@ extension L10n {
         public static var guestBody2: String { L10n.string("chats.guestBody2", "Sign up to keep your chats on all your devices, post, and use everything else. This chat comes with you.") }
         /// This is SocialHub
         public static var guestTitle: String { L10n.string("chats.guestTitle", "This is SocialHub") }
-        /// Hold to record
-        public static var holdToRecord: String { L10n.string("chats.holdToRecord", "Hold to record") }
+        /// Tap to record, hold to talk
+        public static var holdToRecord: String { L10n.string("chats.holdToRecord", "Tap to record, hold to talk") }
         /// Documents and other files from this chat show up here.
         public static var infoEmptyFilesBody: String { L10n.string("chats.infoEmptyFilesBody", "Documents and other files from this chat show up here.") }
         /// No files yet
@@ -9183,6 +9191,50 @@ extension L10n {
         public static func deviceSignedIn(day: String) -> String { L10n.format("settings.deviceSignedIn", "Signed in %1$@", [L10n.Arg.string(day)]) }
         /// Couldn’t load your devices.
         public static var devicesLoadFailed: String { L10n.string("settings.devicesLoadFailed", "Couldn’t load your devices.") }
+        /// Diagnostics
+        public static var diagnostics: String { L10n.string("settings.diagnostics", "Diagnostics") }
+        /// Choose screenshot
+        public static var diagnosticsChooseScreenshot: String { L10n.string("settings.diagnosticsChooseScreenshot", "Choose screenshot") }
+        /// Delete logs
+        public static var diagnosticsDelete: String { L10n.string("settings.diagnosticsDelete", "Delete logs") }
+        /// Logs deleted.
+        public static var diagnosticsDeleted: String { L10n.string("settings.diagnosticsDeleted", "Logs deleted.") }
+        /// Describe the problem
+        public static var diagnosticsDescription: String { L10n.string("settings.diagnosticsDescription", "Describe the problem") }
+        /// Messages and files are never collected in diagnostics. Review the description, optional screenshot and recent device logs before sending. Only attach a screenshot you want to share.
+        public static var diagnosticsDisclosure: String { L10n.string("settings.diagnosticsDisclosure", "Messages and files are never collected in diagnostics. Review the description, optional screenshot and recent device logs before sending. Only attach a screenshot you want to share.") }
+        /// Edit report
+        public static var diagnosticsEdit: String { L10n.string("settings.diagnosticsEdit", "Edit report") }
+        /// No recent logs.
+        public static var diagnosticsEmpty: String { L10n.string("settings.diagnosticsEmpty", "No recent logs.") }
+        /// Couldn’t confirm receipt. Try sending again.
+        public static var diagnosticsFailed: String { L10n.string("settings.diagnosticsFailed", "Couldn’t confirm receipt. Try sending again.") }
+        /// Include crash details
+        public static var diagnosticsIncludeCrashes: String { L10n.string("settings.diagnosticsIncludeCrashes", "Include crash details") }
+        /// Choose a PNG or JPEG screenshot up to 2 MB.
+        public static var diagnosticsInvalidImage: String { L10n.string("settings.diagnosticsInvalidImage", "Choose a PNG or JPEG screenshot up to 2 MB.") }
+        /// {option} minutes
+        public static func diagnosticsMinutes(option: String) -> String { L10n.format("settings.diagnosticsMinutes", "%1$@ minutes", [L10n.Arg.string(option)]) }
+        /// Report received. Reference: {receipt}
+        public static func diagnosticsReceived(receipt: String) -> String { L10n.format("settings.diagnosticsReceived", "Report received. Reference: %1$@", [L10n.Arg.string(receipt)]) }
+        /// Remove screenshot
+        public static var diagnosticsRemove: String { L10n.string("settings.diagnosticsRemove", "Remove screenshot") }
+        /// Keep logs on this device
+        public static var diagnosticsRetention: String { L10n.string("settings.diagnosticsRetention", "Keep logs on this device") }
+        /// Review report
+        public static var diagnosticsReview: String { L10n.string("settings.diagnosticsReview", "Review report") }
+        /// Messages and files are excluded from the logs below.
+        public static var diagnosticsReviewDisclosure: String { L10n.string("settings.diagnosticsReviewDisclosure", "Messages and files are excluded from the logs below.") }
+        /// Screenshot (optional)
+        public static var diagnosticsScreenshot: String { L10n.string("settings.diagnosticsScreenshot", "Screenshot (optional)") }
+        /// Report this?
+        public static var diagnosticsScreenshotHint: String { L10n.string("settings.diagnosticsScreenshotHint", "Report this?") }
+        /// Send report
+        public static var diagnosticsSend: String { L10n.string("settings.diagnosticsSend", "Send report") }
+        /// Couldn’t update local diagnostics storage.
+        public static var diagnosticsStorageFailed: String { L10n.string("settings.diagnosticsStorageFailed", "Couldn’t update local diagnostics storage.") }
+        /// View logs
+        public static var diagnosticsView: String { L10n.string("settings.diagnosticsView", "View logs") }
         /// Earlier chat
         public static var earlierChat: String { L10n.string("settings.earlierChat", "Earlier chat") }
         /// Edit profile
@@ -9329,6 +9381,8 @@ extension L10n {
         public static func removalNote(address: String) -> String { L10n.format("settings.removalNote", "Anyone can also use this form without an account at <link>%1$@</link>.", [L10n.Arg.string(address)]) }
         /// Repeat PIN
         public static var repeatPin: String { L10n.string("settings.repeatPin", "Repeat PIN") }
+        /// Report a problem
+        public static var reportProblem: String { L10n.string("settings.reportProblem", "Report a problem") }
         /// Reset demo data
         public static var resetDemo: String { L10n.string("settings.resetDemo", "Reset demo data") }
         /// Demo data has been reset.

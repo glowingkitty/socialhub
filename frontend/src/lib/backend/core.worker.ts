@@ -1,3 +1,4 @@
+import { requestFields } from "#lib/diagnostics/log";
 /// <reference lib="webworker" />
 /**
  * Dedicated worker that runs the shared Rust client core (WASM). Only built into the hidden
@@ -170,7 +171,12 @@ function request(method: string, url: string, headers: string, body?: Uint8Array
   xhr.timeout = 30000;
   for (const [k, v] of Object.entries(JSON.parse(headers) as Record<string, string>)) xhr.setRequestHeader(k, v);
   if (testAccount) xhr.setRequestHeader("X-SocialHub-Test-Account", testAccount);
-  xhr.send(body ? (body as Uint8Array<ArrayBuffer>) : null);
+  const started = performance.now();
+  try { xhr.send(body ? (body as Uint8Array<ArrayBuffer>) : null); }
+  finally {
+    const fields = requestFields(url, new URL(apiUrl).origin, xhr.status, performance.now() - started);
+    if (fields) self.postMessage({ event: "diagnostic-request", fields });
+  }
   return { status: xhr.status, type: xhr.getResponseHeader("content-type") ?? "", body: xhr.response ? new Uint8Array(xhr.response as ArrayBuffer) : undefined };
 }
 
@@ -310,6 +316,14 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
   if (m.testAccount) testAccount = m.testAccount;
   if (m.op === "start") return { result: await start(m.apiUrl!, "quiet") };
   if (m.op === "take_over") return { result: await start(m.apiUrl!, "take") };
+  if (m.op === "diagnostic_report") {
+    apiUrl = m.apiUrl!;
+    wasm ??= init({ module_or_path: wasmUrl });
+    await wasm;
+    const reporter = new WebCore(apiUrl, request);
+    try { return { result: JSON.parse(reporter.call(m.op, JSON.stringify(m.args))) }; }
+    finally { reporter.free(); }
+  }
   if (!core) throw new Error(epoch || wasm ? "locked_elsewhere" : "core_not_started");
   if (m.op === "chat_file") {
     const { chat, message } = m.args as { chat: string; message: string };

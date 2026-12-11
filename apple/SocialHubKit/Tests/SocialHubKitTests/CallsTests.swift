@@ -233,6 +233,38 @@ final class CallsTests: XCTestCase {
         engine.setAppActive(true)
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertTrue(media.cameraOn)
+        // Picture in Picture (iOS): the paused camera comes back while it shows, keeps filming
+        // in the background, and pauses when it ends with the app still in the background.
+        engine.setAppActive(false)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(media.cameraOn)
+        engine.setBackgroundCamera(true)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(media.cameraOn)
+        engine.setBackgroundCamera(false)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(media.cameraOn)
+        engine.setBackgroundCamera(true)
+        engine.setAppActive(true)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(media.cameraOn)
+        engine.setAppActive(false)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(media.cameraOn, "with PiP the camera keeps filming in the background")
+        engine.setBackgroundCamera(false)
+        engine.setAppActive(true)
+    }
+
+    func testTheSystemCallScreenHearsAboutInAppMute() async {
+        let core = FakeCallCore()
+        let media = FakeCallMedia()
+        let engine = CallEngine(core: core, media: { media }, sleep: noSleep)
+        var heard: [Bool] = []
+        engine.onMuteChanged = { heard.append($0) }
+        await engine.start(chatId: "chat", media: .audio)
+        engine.toggleMute()
+        engine.toggleMute()
+        XCTAssertEqual(heard, [true, false])
     }
 
     func testTheEncryptionLabelFollowsTheCoresAnswer() async {

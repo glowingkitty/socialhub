@@ -32,6 +32,9 @@
 //
 // Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
 import SwiftUI
+#if os(iOS)
+import Intents
+#endif
 import SocialHubKit
 #if os(iOS)
 import CoreSpotlight
@@ -48,6 +51,9 @@ struct SocialHubApp: App {
     #endif
 
     init() {
+        if ProcessInfo.processInfo.arguments.contains("-SHResetVoiceTapHint") {
+            UserDefaults.standard.removeObject(forKey: "voice-tap-hint-seen")
+        }
         // The first date formatter loads ICU data: do that off the main thread.
         Task.detached(priority: .userInitiated) { SharedFormatters.prewarm() }
         HangMonitor.startIfRequested()
@@ -228,6 +234,12 @@ struct RootView: View {
                 }
                 if await model.loadSpotlightDestination(identifier, live: live) { spotlightResult = nil }
             }
+            // Calling back a SocialHub call from Recents (Settings: "Show calls in iPhone Recents").
+            .onContinueUserActivity("INStartCallIntent") { activity in
+                guard let intent = activity.interaction?.intent as? INStartCallIntent,
+                      let handle = intent.contacts?.first?.personHandle?.value else { return }
+                CallKitController.shared.startFromRecents(handle: handle, video: intent.callCapability == .videoCall)
+            }
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
                 guard model.spotlightEnabled, !model.appLock.settings.enabled,
                       let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
@@ -255,6 +267,7 @@ struct RootView: View {
                     DesignCatalogView(dark: dark) { showsDesign = false }
                 }
             }
+            .modifier(DiagnosticTriggers())
             // App lock (Features/Security/AppLock.swift): over everything, off by default.
             .overlay {
                 if model.appLock.locked {

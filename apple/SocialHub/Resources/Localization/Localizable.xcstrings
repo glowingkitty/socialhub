@@ -9341,6 +9341,57 @@
       },
       "comment": "Short label on the call pill while you share your screen."
     },
+    "calls.recentsNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus: SocialHub-Anrufe bleiben aus der Anrufliste dieses Geräts heraus. An: Sie erscheinen in der Anrufliste, du kannst von dort zurückrufen, und iOS synchronisiert diese Liste über iCloud mit deinen anderen Apple-Geräten."
+          }
+        }
+      }
+    },
+    "calls.recentsToggleIpad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show calls in iPad Recents"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufe in der iPad-Anrufliste zeigen"
+          }
+        }
+      }
+    },
+    "calls.recentsToggleIphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show calls in iPhone Recents"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufe in der iPhone-Anrufliste zeigen"
+          }
+        }
+      }
+    },
     "calls.relayGroup": {
       "extractionState": "manual",
       "localizations": {
@@ -11178,6 +11229,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Community %1$@ öffnen"
+          }
+        }
+      }
+    },
+    "chats.a11yPausePlayback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause playback"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiedergabe pausieren"
           }
         }
       }
@@ -14811,13 +14879,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold to record"
+            "value": "Tap to record, hold to talk"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zum Aufnehmen gedrückt halten"
+            "value": "Tippen zum Aufnehmen, halten zum Sprechen"
           }
         }
       }
@@ -80912,6 +80980,380 @@
         }
       }
     },
+    "settings.diagnostics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnosedaten"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsChooseScreenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose screenshot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot auswählen"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsDelete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete logs"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protokolle löschen"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsDeleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs deleted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protokolle gelöscht."
+          }
+        }
+      }
+    },
+    "settings.diagnosticsDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Describe the problem"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beschreibe das Problem"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsDisclosure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages and files are never collected in diagnostics. Review the description, optional screenshot and recent device logs before sending. Only attach a screenshot you want to share."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten und Dateien werden nie für die Diagnose erfasst. Prüfe vor dem Senden die Beschreibung, den optionalen Screenshot und die letzten Geräteprotokolle. Hänge nur einen Screenshot an, den du teilen möchtest."
+          }
+        }
+      }
+    },
+    "settings.diagnosticsEdit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit report"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldung bearbeiten"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recent logs."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine aktuellen Protokolle."
+          }
+        }
+      }
+    },
+    "settings.diagnosticsFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t confirm receipt. Try sending again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Empfang konnte nicht bestätigt werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "settings.diagnosticsIncludeCrashes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include crash details"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absturzinformationen anhängen"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsInvalidImage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a PNG or JPEG screenshot up to 2 MB."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle einen PNG- oder JPEG-Screenshot bis 2 MB."
+          }
+        }
+      }
+    },
+    "settings.diagnosticsMinutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ minutes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Minuten"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsReceived": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report received. Reference: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldung erhalten. Referenz: %1$@"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsRemove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove screenshot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot entfernen"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsRetention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep logs on this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protokolle auf diesem Gerät behalten"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsReview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review report"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldung prüfen"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsReviewDisclosure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages and files are excluded from the logs below."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten und Dateien sind in den folgenden Protokollen ausgeschlossen."
+          }
+        }
+      }
+    },
+    "settings.diagnosticsScreenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot (optional)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot (optional)"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsScreenshotHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report this?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problem melden?"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsSend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send report"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldung senden"
+          }
+        }
+      }
+    },
+    "settings.diagnosticsStorageFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t update local diagnostics storage."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der lokale Diagnosespeicher konnte nicht aktualisiert werden."
+          }
+        }
+      }
+    },
+    "settings.diagnosticsView": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View logs"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protokolle ansehen"
+          }
+        }
+      }
+    },
     "settings.earlierChat": {
       "extractionState": "manual",
       "localizations": {
@@ -82226,6 +82668,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "PIN wiederholen"
+          }
+        }
+      }
+    },
+    "settings.reportProblem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report a problem"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problem melden"
           }
         }
       }

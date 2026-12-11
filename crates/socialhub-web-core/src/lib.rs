@@ -303,6 +303,7 @@ impl<T: Transport + Clone> Session<T> {
     pub fn call(&mut self, op: &str, args: &Value, bytes: Option<&[u8]>) -> Result<Value> {
         Ok(match op {
             "status" => self.status(),
+            "diagnostic_report" => self.client.submit_diagnostic_report(args)?,
             // `{"name"}`: a guest's private name (how they introduce themselves), stored in the
             // end-to-end encrypted private profile; guests have no username (30 Nov 2026).
             // `{"username"}` is still accepted from clients that predate that.

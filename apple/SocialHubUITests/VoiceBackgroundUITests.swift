@@ -46,16 +46,15 @@ final class VoiceBackgroundUITests: SocialHubUITestCase {
         waitFor(app.alerts["Finish your voice message first"])
         app.alerts["Finish your voice message first"].buttons["Go to recording"].tap()
 
-        // Back in Christopher's chat, still recording; Stop sends the whole recording.
+        // Back in Christopher's chat, still recording, ready to pause or send.
         let timer = app.descendants(matching: .any)["voice-timer"]
         waitFor(timer)
         XCTAssertGreaterThanOrEqual(seconds(timer), 2)
         XCTAssertFalse(app.descendants(matching: .any)["voice-pill"].exists)
         app.buttons["voice-pause"].tap()
-        waitFor(app.descendants(matching: .any)["voice-paused"])
-        app.buttons["voice-pause"].tap()
-        app.buttons["voice-stop"].tap()
         waitFor(app.buttons["voice-preview-play"])
+        app.buttons["voice-pause"].tap()
+        waitFor(app.buttons["Pause recording"])
         app.buttons["send-message"].tap()
         waitFor(app.buttons.matching(identifier: "voice-play").firstMatch, timeout: 30)
     }
@@ -64,14 +63,14 @@ final class VoiceBackgroundUITests: SocialHubUITestCase {
         let app = launch(section: "chats", extra: ["-SHTestVoice"])
         app.buttons["chat-christopher"].tap()
         recordHandsFree(app)
-        let stop = app.buttons["voice-stop"]
+        let pause = app.buttons["voice-pause"]
         let timer = app.descendants(matching: .any)["voice-timer"]
-        waitFor(stop)
+        waitFor(pause)
         waitFor(timer)
-        XCTAssertTrue(app.frame.contains(stop.frame))
+        XCTAssertTrue(app.frame.contains(pause.frame))
         XCTAssertTrue(app.frame.contains(timer.frame))
         snapshot(app, "\(device)-light-chat-recording-controls")
-        stop.tap()
+        pause.tap()
         let preview = app.buttons["voice-preview-play"]
         waitFor(preview)
         XCTAssertTrue(app.frame.contains(preview.frame))

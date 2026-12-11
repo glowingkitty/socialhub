@@ -35,7 +35,7 @@ async function openChat(page: Page, chat: RegExp) {
   // Only that chat's header (the closing chat's panel goes away).
   await expect(page.locator('.chat-header .partner strong')).toHaveText([new RegExp(name)]);
 }
-/** Hands-free recording, as keyboards and screen readers start it (a tap only shows "Hold to record"). */
+/** Hands-free recording, as keyboards and screen readers start it. */
 async function handsFree(page: Page) {
   await page.getByRole('button', { name: 'Record a voice message' }).focus();
   await page.keyboard.press('Enter');
@@ -117,8 +117,6 @@ test('recording keeps running across tabs and chats; the pill returns to it; sto
   await expect(page.getByText('Paused', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Resume recording' }).click();
 
-  await page.getByRole('button', { name: 'Stop recording' }).click();
-  await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   // The whole recording went out: its length covers the time spent on the other screens.
   const slider = log(page).locator('.cf-voice').last().getByRole('slider', { name: 'Voice message position' });
@@ -158,7 +156,7 @@ test('tapping the pill returns to the right chat; a call asks to finish the reco
   await expect(pill(page)).toBeVisible();
   await pill(page).getByRole('button', { name: /^Back to the recording for Christopher/ }).click();
   await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pause recording' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel recording' })).toBeVisible();
 
   await page.getByRole('button', { name: /^Call Christopher/ }).click();

@@ -14,11 +14,15 @@ extension AppModel {
     /// At launch: the engine and, on iOS, CallKit and PushKit (a VoIP push may have launched us).
     func setUpCalls() {
         alwaysRelayCalls = UserDefaults.standard.bool(forKey: Self.relayDefaultsKey)
+        #if os(iOS)
+        callsInRecents = CallKitController.includesInRecents
+        #endif
         if let live = guest.live {
             let engine = CallEngine(core: live, media: { WebRTCCallMedia() })
             // Group calls: a peer-to-peer mesh (docs/specs/calls.md "Group calls"; WebRTCGroupMedia.swift).
             engine.makeGroupMedia = { WebRTCGroupMedia() }
             engine.groupDevice = { WebRTCGroupMedia.deviceState() }
+            engine.onDiagnosticEvent = { Diagnostics.record($0, $1) }
             engine.onNotice = { [weak self] text in self?.notify(text) }
             engine.alwaysRelay = alwaysRelayCalls
             // Call transcription on this device (CallTranscription.swift); a fake one in UI tests.
@@ -31,6 +35,11 @@ extension AppModel {
             engine.startPolling()
             #if os(iOS)
             CallKitController.shared.attach(engine)
+            CallKitController.shared.onCallBack = { [weak self] chatId, video in
+                guard let self, self.state.conversations.contains(where: { $0.id == chatId }) else { return }
+                self.openCallChat(chatId)
+                self.startCall(chatId, media: video ? .video : .audio)
+            }
             CallKitController.shared.start()
             #endif
             Task { [weak self] in
@@ -111,6 +120,15 @@ extension AppModel {
             }
             #endif
         }
+    }
+
+    /// Settings → Privacy and security → "Show calls in iPhone Recents" (this device only; off by
+    /// default). iOS syncs Recents to iCloud, so the setting explains that.
+    func setCallsInRecents(_ value: Bool) {
+        callsInRecents = value
+        #if os(iOS)
+        CallKitController.shared.setIncludesInRecents(value)
+        #endif
     }
 
     func setAlwaysRelayCalls(_ value: Bool, sync: Bool = true) {

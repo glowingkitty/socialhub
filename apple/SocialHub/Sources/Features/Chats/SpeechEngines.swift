@@ -60,7 +60,11 @@ actor VozEngine {
         voz = nil
         let task = Task.detached(priority: .utility) { () throws -> Voz in
             _ = DesertAntSetup.configured
-            return try Voz(modelDirectory: folder)
+            let start = Date()
+            let before = Diagnostics.residentBytes()
+            let model = try Voz(modelDirectory: folder)
+            Diagnostics.modelLoaded(id: 3, version: 500, bytes: UInt64(VozAssets.totalBytes), backend: 3, start: start, residentBefore: before)
+            return model
         }
         loading = task
         do {
@@ -113,7 +117,10 @@ struct WhisperSpeech: SpeechModel {
     func transcribe(audio: URL) async throws -> SpeechResult {
         let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: folder, verbose: false, logLevel: .none,
                                       prewarm: false, load: true, download: false)
+        let start = Date()
+        let before = Diagnostics.residentBytes()
         let pipe = try await WhisperKit(config)
+        Diagnostics.modelLoaded(id: 4, version: 1, bytes: UInt64(TranscriptionLogic.modelBytes), backend: 3, start: start, residentBefore: before)
         let results = try await pipe.transcribe(audioPath: audio.path,
                                                 decodeOptions: DecodingOptions(task: .transcribe, language: nil, detectLanguage: true, wordTimestamps: true))
         let text = results.map(\.text).joined(separator: " ")

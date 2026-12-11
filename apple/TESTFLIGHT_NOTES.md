@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Calls on iPhone/iPad (new): system call screen, also locked or closed. AirPods, CarPlay and Watch answer, end and mute. A phone call meanwhile: Hold & Accept, then Swap. Leaving a video call shows a floating window; your camera keeps going. Settings > Privacy: "Show calls in iPhone Recents" (off).
 - Hold Send or Post to schedule. Open Scheduled messages or Scheduled posts to edit or cancel.
 - Chat history stays on your devices. Settings > Backups: save an encrypted backup file or turn on cloud backup (photos and files optional, up to 1 GB). On a new device, choose Bring your chat history and approve on your other device if the codes match. Watch reads history from iPhone.
 - Chat media: Settings > Storage & data sets auto-download and a 10 GB starting cap. Oldest files leave first. Open downloaded files offline or request older files from another device. Unknown senders' media waits for Tap to download.
@@ -22,6 +23,4 @@ Update the text for every new version.
 - Mention spaces and events in chats: type @ and pick one (yours first: saved, going, been there); typing filters. The message shows a card; tap it to open the page. A private event you can't see says "not available". Watch: tap the chip.
 - Disappearing messages: chat info or the line at the top of a chat, Off to 4 weeks. New messages show a timer and vanish everywhere on time. Groups: admins only.
 - Clear chat is for everyone now (two accounts): "..." > Clear chat > Clear for everyone. Messages and files go on all devices of both of you, also one that was off; a line "... cleared the chat" stays. Deleted chats stay deleted.
-- Chat attachments: send a PDF and tap it to turn pages in SocialHub. Try Office previews, Save or share, and an SVG in chats or posts.
-- Documents up to 10 MB can be attached to chats and posts. A post shows an image preview and a Download document button. Try a public PDF and a private Office document.
 <!-- what-to-test:end -->

@@ -1,3 +1,4 @@
+import { events, record } from "#lib/diagnostics/log";
 /** YuNet (OpenCV Zoo, MIT) runs locally on screenshots from Signal import. */
 import type { FivePoints } from "./pose";
 
@@ -64,7 +65,8 @@ export function faceWorker(): Worker {
 export async function yunetTracker(base = `${import.meta.env.BASE_URL}models/face/`): Promise<FaceTracker> {
   const worker = faceWorker();
   const call = workerCalls(worker);
-  const loaded = await call<{ ok?: boolean }>({ type: "load-detector", detectorUrl: `${base}${DETECTOR_MODEL}` });
+  const loaded = await call<{ ok?: boolean; metrics?: number[] }>({ type: "load-detector", detectorUrl: `${base}${DETECTOR_MODEL}` });
+  if (loaded.metrics) record(events.model, ...loaded.metrics);
   if (!loaded.ok) {
     worker.terminate();
     throw new Error("models_unavailable");

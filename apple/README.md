@@ -54,6 +54,17 @@ for a test run himself (remotely: `SOCIALHUB_APPLE_MAC_TESTS=1 scripts/apple-rem
    `compare/summary.md`). Update "Verification status" below and clear the tests from
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
 
+### Simulator devices on the SSD (build Mac, 11 Dec 2026)
+
+The build Mac keeps its simulator devices in an APFS disk image on the external data SSD, mounted
+at `~/Library/Developer/CoreSimulator/DevicesVolume` (`Devices` links to it) by the login agent
+`dev.socialhub.simulator-volume`. A plain folder on the SSD does not work: macOS refuses the
+simulator service writes to an external drive, and that background service cannot be given Full
+Disk Access. While the image is not mounted, the mount folder is immutable and every build and test
+stops (`mac_check_xcode` runs `apple/scripts/mac-sim-volume.sh check`), so macOS never starts an
+empty device set on the internal disk. `apple/scripts/mac-sim-volume.sh status` shows the state;
+`mount` mounts it by hand.
+
 ### Landscape screenshots (simulator, build Mac)
 The landscape pass is a simulator check (owner rule, 5 Dec 2026: simulator only, under the Xcode
 lock; no real devices). From the dev server, after pushing:
@@ -210,6 +221,25 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `testRecordPostAudioAndPlayFromTheFeed`, and Mac `PostAudioUITests` name the `post-composer-audioClip` and
   `post-audio-recorder` and `post-audio-playback` screenshots for the web reference. The Foundation kit and test
   targets compile. App and simulator verification await the TestFlight and simulator runs.
+- CallKit, Recents and Picture in Picture (11 Dec 2026, docs/specs/calls.md "The system call
+  screen"). Kit: `CallsTests.testVideoCallCameraScreenAndTheOtherSidesMedia` (PiP keeps the camera
+  in the background, pauses it when PiP ends), `testTheSystemCallScreenHearsAboutInAppMute`,
+  `ContentNotificationsTests.testPayloadsAndThreads` (the server-sealed `"r"` routing); compiled on
+  Linux (`swift build --build-tests`). UI: `CallsUITests.testCallsInRecentsSetting` (off by
+  default, iCloud note, toggles; not on the Mac; screenshot `<device>-light-settings-calls-in-recents`).
+  The system screen, lock-screen answer, AirPods/CarPlay/Watch, hold and swap with a phone call,
+  Recents call-back and Picture in Picture (camera kept, tap to return) need a real iPhone or iPad
+  (the Simulator covers only part of CallKit and no VoIP pushes); Marco checks them on his device. Parity:
+  web unchanged; the system call screen, the Recents setting and PiP are iPhone/iPad-only
+  (CallKit/AVKit, allowed: OS-owned flows and platform conventions); the Mac keeps its in-app call
+  window. No new web state, so no `apple-reference.mjs` entry.
+
+- **Problem reports and diagnostics (11 Dec 2026).** `DiagnosticLogTests` covers the numeric
+  filter, retention, disk persistence and deletion. `DiagnosticsUITests` adds report, review,
+  receipt and privacy screenshots matching the named web references on iPhone, iPad and Mac.
+  The Apple settings pages use the same flow and copy. Platform differences are the Photos picker,
+  Core ML and device cache counters, iPhone/iPad shake and screenshot cues, and the optional
+  consent for MetricKit crash summaries. MetricKit's real delivery requires a physical device.
 
 - Notification stack coverage in `GuestSocialUITests.testBannersDismissSwipeAutoDismissAndOpen`
   and the kit's `LocalProfileTests` and `LiveSessionTests`. The shared-core QR acceptance
@@ -3656,6 +3686,9 @@ private notice is triggered only on a device running a voice transcription engin
 display available transcripts and currently have no voice transcription engine.
 
 ## Pending web changes
+- Problem reports: macOS has no iOS screenshot notification or shake sensor. The Settings entry
+  opens the same reporting flow on Mac. A macOS screenshot cue requires a separately approved
+  platform mechanism that keeps screenshot directories and global keyboard activity private.
 
 - Post audio parity. Compared the phone and desktop browser views for the composer and
   highlighted transcript with the SwiftUI implementations. Both use a More entry, editable
@@ -4357,3 +4390,15 @@ viewer. Remaining differences:
 - Defect / follow-up (both platforms alike): existing backgrounds' card variant is not
   regenerated (the public one could be on the server, the private one only on the owner's device);
   they keep ≈640 px until replaced.
+
+### Voice composer, 11 December 2026
+
+The shared iPhone, iPad and Mac composer provides tap-to-record, slide-to-lock,
+pause, playback, resume, trash and send. Web and Apple both retain the recorded
+duration across pauses. Watch keeps its compact locked recording bar and adds
+tap-to-record. Native microphone permissions and hold haptics use platform APIs.
+
+The web reference states are `voice-tap-hint`, `voice-paused` and `voice-locked`.
+The corresponding XCUITest coverage is in `VoiceHoldUITests`, with background
+recording also covered by `VoiceBackgroundUITests`. The simulator uses a synthetic
+audio source.

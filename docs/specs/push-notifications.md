@@ -155,7 +155,7 @@ The core fills them; a missing preview means the generic text for that device.
 | --- | --- | --- | --- |
 | Message, 1:1 | `messages` | alert, `mutable-content`, `thread-id` chat, collapse per message | `{"v":1,"message":{"chat","group":false,"sealed"}}` |
 | Message, group | `groups` | same, `"group":true` | same, `"group":true` |
-| Call ringing | `calls` | iPhone/iPad VoIP push `{"c","k","m":"voice"|"video","s":sealed}`; Mac: time-sensitive alert `kind: call` | existing `call` payload + `sealed` |
+| Call ringing | `calls` | iPhone/iPad VoIP push `{"c","r":sealed routing,"s":sealed}` (no notification key: `{"c","k","m","g","s"}`); Mac: time-sensitive alert `kind: call` | existing `call` payload + `sealed` |
 | Call missed or cancelled before answer | `calls` | alert `kind: missed_call` `{call, chat, media, sealed}` | existing `missed` + `sealed` |
 | Like on your post | `likes` | alert `kind: like` `{post, count, sealed}`, collapse `like:<post>` | `{"v":1,"like":{"post","count","sealed"}}` |
 | Comment on your post | `comments` | alert `kind: comment` `{post, comment, sealed}` | `{"v":1,"comment":{"post","comment","sealed"}}` |
@@ -211,7 +211,11 @@ Clarifications made while implementing; they refine the contract above.
   - comment: `kind: comment`, `post` (root), `comment`; `thread-id` = post, collapse = comment id.
   - Mac ringing: `kind: call`, `call`, `chat`, `media` (`audio`|`video`), `interruption-level:
     time-sensitive`, expiring after the ring time, collapse `call:<id>`; only `macos` alert
-    tokens. VoIP pushes go to `ios` VoIP tokens only (`"m": "voice"|"video"`, `"s"` sealed).
+    tokens. VoIP pushes go to `ios` VoIP tokens only: Apple sees only the call id `"c"` and
+    ciphertext. `"r"` is `{"v":1,"k": chat,"m":"voice"|"video","g":0|1}` sealed by the server to
+    that device's notification key (same HPKE and info as previews; `apns::voip_routing`), `"s"`
+    the caller's preview. A device without a notification key gets `"k"`, `"m"` and `"g"` in the
+    clear instead of `"r"`.
   - missed or cancelled: `kind: missed_call`, `call`, `chat`, `media`, collapse `call:<id>` (it
     replaces the Mac's ringing alert), every alert token.
 - **Mutes and switches** are checked when each push is sent; a muted chat also gets no call

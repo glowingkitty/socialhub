@@ -25,8 +25,15 @@ self.onmessage = async (event: MessageEvent<Incoming>) => {
   try {
     switch (m.type) {
       case "load-detector":
-        detector ??= new FaceDetector(await model(m.detectorUrl));
-        self.postMessage({ id: m.id, ok: true });
+        if (!detector) {
+          const start = performance.now();
+          const bytes = await model(m.detectorUrl);
+          detector = new FaceDetector(bytes);
+          const wasm = await ready as { memory?: WebAssembly.Memory } | null;
+          self.postMessage({ id: m.id, ok: true, metrics: [
+            2, 1, bytes.byteLength, 1, Math.round(performance.now() - start), wasm?.memory?.buffer.byteLength ?? 0, 2,
+          ] });
+        } else self.postMessage({ id: m.id, ok: true });
         return;
       case "detect": {
         if (!detector) throw new Error("face_model_unavailable");

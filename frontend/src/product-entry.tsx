@@ -10,7 +10,9 @@ import BrowserApp from "#lib/components/BrowserApp";
 import { initI18n } from "#lib/i18n";
 import { installPinchNavigation } from "#lib/pinch-navigation";
 import RenderBoundary from "./RenderBoundary";
-import { REAL_BACKEND } from "#lib/backend/mode";
+import { API_URL, REAL_BACKEND } from "#lib/backend/mode";
+import { startDiagnostics } from "#lib/diagnostics/log";
+import { version } from "../package.json" with { type: "json" };
 import { startRealBackend } from "socialhub-real-entry";
 import { mediaDemo } from "#lib/media-sync";
 import { ensureMediaDemo } from "#lib/demo-media-sync";
@@ -18,6 +20,7 @@ import { ensureMediaDemo } from "#lib/demo-media-sync";
 /** Start the product app. Imported statically by main.tsx so the first frame renders before the
  * page's load event (a dynamic import rendered it only afterwards: a blank page meanwhile). */
 export async function startProduct() {
+  startDiagnostics(new URL(API_URL, location.origin).origin, version, import.meta.env.VITE_SOCIALHUB_BUILD ?? "");
   // Playwright-only flag (playwright.config.ts): finish CSS motion at once under reduced motion.
   if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMotion = "off";
 

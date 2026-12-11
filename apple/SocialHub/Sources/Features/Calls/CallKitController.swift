@@ -1,21 +1,33 @@
-// Incoming and outgoing calls in the system (docs/specs/calls.md), iOS only: CallKit shows the
-// system call screen, also on the lock screen and while the app is closed; PushKit wakes the
-// app for an incoming call with a VoIP push `{"c": call id, "k": chat id, "m": "voice"|"video",
-// "s": sealed preview}` (docs/specs/push-notifications.md "Content notifications").
+// Incoming and outgoing calls in the system (docs/specs/calls.md "The system call screen"), iOS
+// and iPadOS only: CallKit shows the system call screen ("SocialHub Audio" / "SocialHub Video"),
+// also on the lock screen and while the app is closed, keeps the call running in the background,
+// and lets AirPods, Bluetooth, CarPlay and the Watch answer, end and mute. PushKit wakes the app
+// for an incoming call with a VoIP push in which Apple sees only the call id and ciphertext:
+// `{"c": call id, "r": routing, "s": preview}` (docs/specs/push-notifications.md). `r` (chat id,
+// voice or video, group) is sealed by the server and `s` (the caller's name, the group's name) by
+// the caller's device, both to this device's notification key (NotificationKeychain). A device
+// without a notification key still gets `"k"`/`"m"`/`"g"` in the clear.
 // iOS requires a CallKit call for every VoIP push, so the call is reported at once: named after
-// the caller from the preview sealed to this device (opened with the notification key,
-// NotificationKeychain), else "SocialHub call", and with video when `m` says so. A push without
-// a call id, or for a call that is gone (cancelled, answered elsewhere) by the time the app
-// polled, is reported and ended at once. Missed calls come as a separate `missed_call` alert from
-// the server (AlertPushes); CallKit keeps no recents, so nothing shows twice.
+// the caller from the opened preview, else "SocialHub call", and with video when the routing says
+// so. A push without a call id, or for a call that is gone (cancelled, answered elsewhere) by the
+// time the app polled, is reported and ended at once. Missed calls come as a separate
+// `missed_call` alert from the server (AlertPushes).
 // WebRTC's audio runs in manual mode: CallKit activates the audio session.
 //
-// Calls are not added to the phone's recent calls (`includesCallsInRecents = false`): the
-// person stays inside SocialHub's end-to-end encrypted history.
+// Other calls: a phone call (or another app's call) can put this one on hold (Hold & Accept): the
+// microphone and the camera pause and come back when the person takes it back (Swap, or unmute in
+// the app). End & Accept ends it. Focus and Do Not Disturb are applied by iOS to the system call.
+// The in-app mute button and the system's stay in step (`onMuteChanged`, CXSetMutedCallAction).
+//
+// Recents: off by default (like Signal), so calls stay inside SocialHub's end-to-end encrypted
+// history. Settings → Privacy and security → "Show calls in iPhone Recents" turns them on; iOS then
+// syncs that history to iCloud. A call's CallKit handle is its chat id (never a name or number),
+// so calling back from Recents opens that chat and calls (`startFromRecents`).
 //
 // Web counterparts: frontend/static/reminder-sw.js (call pushes), frontend/src/lib/calls/ringtone.ts
 #if os(iOS)
 import Foundation
+import UIKit
 import CallKit
 import PushKit
 import AVFoundation
@@ -25,6 +37,8 @@ import SocialHubKit
 @MainActor
 final class CallKitController: NSObject {
     static let shared = CallKitController()
+    /// Settings → Privacy and security: this device's calls in the Phone app's Recents.
+    static let recentsDefaultsKey = "socialhub-calls-in-recents"
 
     private let provider: CXProvider
     private let controller = CXCallController()
@@ -33,15 +47,33 @@ final class CallKitController: NSObject {
     private var reported = Set<String>()
     private weak var engine: CallEngine?
     private var token: String?
+    /// The system changed mute or hold: the engine's echo isn't sent back to CallKit.
+    private var applyingSystem = false
+    /// Calling back from Recents: the app opens the chat and calls (AppModel+Calls).
+    var onCallBack: ((_ chatId: String, _ video: Bool) -> Void)?
 
-    private override init() {
+    static var includesInRecents: Bool { UserDefaults.standard.bool(forKey: recentsDefaultsKey) }
+
+    private static func configuration() -> CXProviderConfiguration {
         let config = CXProviderConfiguration()
         config.supportsVideo = true
         config.maximumCallGroups = 1
         config.maximumCallsPerCallGroup = 1
         config.supportedHandleTypes = [.generic]
-        config.includesCallsInRecents = false
-        provider = CXProvider(configuration: config)
+        config.includesCallsInRecents = includesInRecents
+        config.iconTemplateImageData = icon
+        return config
+    }
+
+    /// The app's mark on the system call screen's button: the chats symbol as a template image.
+    private static let icon: Data? = {
+        let symbol = UIImage(systemName: "bubble.left.and.bubble.right.fill",
+                             withConfiguration: UIImage.SymbolConfiguration(pointSize: 40, weight: .regular))
+        return symbol?.withRenderingMode(.alwaysTemplate).pngData()
+    }()
+
+    private override init() {
+        provider = CXProvider(configuration: Self.configuration())
         super.init()
         provider.setDelegate(self, queue: nil)
         // CallKit owns the audio session: WebRTC starts audio when CallKit activates it.
@@ -56,6 +88,12 @@ final class CallKitController: NSObject {
         registry.desiredPushTypes = [.voIP]
     }
 
+    /// Settings → "Show calls in iPhone Recents" (off by default). Applies to the next call.
+    func setIncludesInRecents(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: Self.recentsDefaultsKey)
+        provider.configuration = Self.configuration()
+    }
+
     func attach(_ engine: CallEngine) {
         self.engine = engine
         engine.onIncoming = { [weak self] view in self?.reportIncoming(view) }
@@ -67,28 +105,61 @@ final class CallKitController: NSObject {
             guard let self, let view = self.engine?.current else { return }
             self.provider.reportOutgoingCall(with: self.uuid(view.id), startedConnectingAt: Date())
         }
-        engine.onEnded = { [weak self] view in self?.ended(view) }
+        engine.onEnded = { [weak self] view in
+            CallPictureInPicture.shared.stop()
+            self?.ended(view)
+        }
+        engine.onMuteChanged = { [weak self] muted in self?.inAppMute(muted) }
         if let token { Task { await engine.registerVoipToken(token, environment: Self.environment) } }
     }
 
-    /// Starting a call from the app: tell CallKit (audio routing, the green bar).
+    /// The handle CallKit (and, when on, Recents) keeps: the chat id, never a name or number.
+    private static func handle(_ view: CallView) -> CXHandle {
+        CXHandle(type: .generic, value: view.chatId.isEmpty ? view.id : view.chatId)
+    }
+
+    /// Starting a call from the app: tell CallKit (audio routing, the green bar, other calls on hold).
     func startOutgoing(_ view: CallView) {
         let uuid = uuid(view.id)
-        let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .generic, value: view.title))
+        let action = CXStartCallAction(call: uuid, handle: Self.handle(view))
         action.isVideo = view.media == .video
-        controller.request(CXTransaction(action: action)) { _ in }
+        controller.request(CXTransaction(action: action)) { [weak self] error in
+            guard error == nil else { return }
+            Task { @MainActor in self?.named(uuid, view) }
+        }
     }
 
     /// Joining a running group call from the app (docs/specs/calls.md "Group calls"): tell CallKit
     /// and report it connected at once (nobody rings; the others are already talking).
     func startJoined(_ view: CallView) {
         let uuid = uuid(view.id)
-        let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .generic, value: view.title))
+        let action = CXStartCallAction(call: uuid, handle: Self.handle(view))
         action.isVideo = view.media == .video
         controller.request(CXTransaction(action: action)) { [weak self] error in
             guard error == nil else { return }
-            Task { @MainActor in self?.provider.reportOutgoingCall(with: uuid, connectedAt: Date()) }
+            Task { @MainActor in
+                self?.named(uuid, view)
+                self?.provider.reportOutgoingCall(with: uuid, connectedAt: Date())
+            }
         }
+    }
+
+    /// The name the system screen (and Recents, when on) shows for an outgoing call.
+    private func named(_ uuid: UUID, _ view: CallView) {
+        let update = CXCallUpdate()
+        update.remoteHandle = Self.handle(view)
+        update.localizedCallerName = view.title
+        update.hasVideo = view.media == .video
+        Self.capabilities(update)
+        provider.reportCall(with: uuid, updated: update)
+    }
+
+    private static func capabilities(_ update: CXCallUpdate) {
+        // Holding: a phone call (or another app's call) interrupts this one.
+        update.supportsHolding = true
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+        update.supportsDTMF = false
     }
 
     private func uuid(_ callId: String) -> UUID {
@@ -101,25 +172,44 @@ final class CallKitController: NSObject {
     private func reportIncoming(_ view: CallView) {
         let uuid = uuid(view.id)
         let update = CXCallUpdate()
-        update.remoteHandle = CXHandle(type: .generic, value: view.title)
+        update.remoteHandle = Self.handle(view)
         update.localizedCallerName = view.title
         update.hasVideo = view.media == .video
-        // Holding: a phone call (or another app's call) interrupts this one.
-        update.supportsHolding = true
-        update.supportsGrouping = false
-        update.supportsUngrouping = false
-        update.supportsDTMF = false
+        Self.capabilities(update)
         if reported.contains(view.id) {
             provider.reportCall(with: uuid, updated: update)
         } else {
             reported.insert(view.id)
-            provider.reportNewIncomingCall(with: uuid, update: update) { _ in }
+            provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
+                // Do Not Disturb or a blocked caller: iOS refuses the call; nothing rings in the app.
+                guard error != nil else { return }
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.uuids[view.id] = nil
+                    self.reported.remove(view.id)
+                }
+            }
         }
     }
 
+    // MARK: mute and hold
+
     private var heldState: (muted: Bool, camera: Bool)?
+
+    /// In-app mute: the system call screen follows; unmuting a held call takes it back.
+    private func inAppMute(_ muted: Bool) {
+        guard !applyingSystem, let current = engine?.current, let uuid = uuids[current.id] else { return }
+        if heldState != nil, !muted {
+            controller.request(CXTransaction(action: CXSetHeldCallAction(call: uuid, onHold: false))) { _ in }
+            return
+        }
+        controller.request(CXTransaction(action: CXSetMutedCallAction(call: uuid, muted: muted))) { _ in }
+    }
+
     func hold(_ on: Bool) async {
         guard let engine, let current = engine.current, current.phase != .ended else { return }
+        applyingSystem = true
+        defer { applyingSystem = false }
         if on {
             guard heldState == nil else { return }
             heldState = (current.muted, current.camera)
@@ -144,6 +234,7 @@ final class CallKitController: NSObject {
         provider.reportCall(with: uuid, endedAt: Date(), reason: reason)
         uuids[view.id] = nil
         reported.remove(view.id)
+        heldState = nil
     }
 
     private func callId(_ uuid: UUID) -> String? { uuids.first { $0.value == uuid }?.key }
@@ -154,6 +245,24 @@ final class CallKitController: NSObject {
         provider.reportCall(with: uuid, endedAt: Date(), reason: reason)
         uuids[callId] = nil
         reported.remove(callId)
+    }
+
+    /// Answering from the system screen (lock screen, AirPods, CarPlay, Watch). The push may have
+    /// come before this device fetched the call: fetch it first.
+    private func answer(_ callId: String?) async {
+        guard let engine else { return }
+        if let callId, engine.current?.id != callId { await engine.poll() }
+        guard let callId, engine.current?.id == callId else {
+            if let callId { endUnknown(callId, reason: .unanswered) }
+            return
+        }
+        await engine.accept(video: true)
+    }
+
+    /// Recents (when on): calling back a SocialHub entry opens that chat and calls.
+    func startFromRecents(handle: String, video: Bool) {
+        guard !handle.isEmpty else { return }
+        onCallBack?(handle, video)
     }
 
     /// Pushes to TestFlight and App Store builds use the production APNs environment.
@@ -181,19 +290,21 @@ extension CallKitController: PKPushRegistryDelegate {
         for (key, value) in payload.dictionaryPayload {
             guard let key = key as? String else { continue }
             if let value = value as? String { fields[key] = .string(value) }
-            // `"g": 1`: a group call (the caller's name and the group come from the sealed preview).
+            // `"g": 1` (a device without a notification key): a group call.
             else if let value = value as? NSNumber { fields[key] = .number(value.doubleValue) }
         }
         fields["kind"] = "call"
-        let info = NotificationPayload(.object(fields))
-        let known = payload.dictionaryPayload["c"] as? String
+        let received = NotificationPayload(.object(fields))
+        let known = received.call
         let callId = known ?? UUID().uuidString
         MainActor.assumeIsolated {
-            // Report at once (iOS requirement), then fetch and open the call's signals. The caller's
-            // name comes from the preview sealed to this device, when it opens.
+            // Report at once (iOS requirement), then fetch and open the call's signals. The chat,
+            // voice or video and the caller's name come from what was sealed to this device.
+            var info = received
+            info.applyRouting(received.routing.flatMap(NotificationKeychain.open))
             let preview = info.sealed.flatMap(NotificationKeychain.open).flatMap { NotificationPreview(data: $0) }
             let title = preview.map { $0.group ?? $0.from } ?? L10n.Calls.callKitFallbackTitle
-            let placeholder = CallView(id: callId, chatId: payload.dictionaryPayload["k"] as? String ?? "",
+            let placeholder = CallView(id: callId, chatId: info.chat ?? "",
                                        personId: "", title: title, incoming: true, phase: .incoming,
                                        media: info.video ? .video : .audio)
             if !reported.contains(callId) { reportIncoming(placeholder) }
@@ -206,7 +317,8 @@ extension CallKitController: PKPushRegistryDelegate {
             Task {
                 await engine.poll()
                 // The call ended (cancelled, missed, answered elsewhere) before this device could
-                // fetch it: stop the system ringing.
+                // fetch it: stop the system ringing. A call already answered from the lock screen
+                // while this poll ran is the engine's (`answer`).
                 if engine.current?.id != callId { self.endUnknown(callId, reason: .unanswered) }
             }
         }
@@ -215,16 +327,20 @@ extension CallKitController: PKPushRegistryDelegate {
 
 extension CallKitController: CXProviderDelegate {
     nonisolated func providerDidReset(_ provider: CXProvider) {
-        Task { @MainActor in await self.engine?.hangUp() }
+        Task { @MainActor in
+            self.uuids = [:]
+            self.reported = []
+            self.heldState = nil
+            await self.engine?.hangUp()
+        }
     }
     nonisolated func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
         action.fulfill()
     }
+    /// Fulfilled at once, so CallKit activates the audio session while the call connects.
     nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-        Task { @MainActor in
-            await self.engine?.accept(video: true)
-            action.fulfill()
-        }
+        action.fulfill()
+        Task { @MainActor in await self.answer(self.callId(action.callUUID)) }
     }
     nonisolated func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         Task { @MainActor in
@@ -245,7 +361,11 @@ extension CallKitController: CXProviderDelegate {
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
         Task { @MainActor in
-            if let engine = self.engine, engine.current?.muted != action.isMuted { engine.toggleMute() }
+            if let engine = self.engine, engine.current?.muted != action.isMuted {
+                self.applyingSystem = true
+                engine.toggleMute()
+                self.applyingSystem = false
+            }
             action.fulfill()
         }
     }

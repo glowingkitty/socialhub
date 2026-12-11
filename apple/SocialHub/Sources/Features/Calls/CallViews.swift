@@ -297,6 +297,16 @@ struct CallScreenView: View {
         return ZStack {
             if video {
                 Color(red: 0.05, green: 0.05, blue: 0.06).ignoresSafeArea()
+                #if os(iOS)
+                // Picture in Picture when the person leaves the app (CallPictureInPicture.swift).
+                if !call.demo, call.phase == .active {
+                    CallPiPSource(track: call.remoteScreen ? media?.remoteScreenTrack : call.remoteCamera ? media?.remoteCameraTrack : nil,
+                                  name: call.title, fill: !call.remoteScreen, engine: calls as? CallEngine)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                #endif
                 stage.ignoresSafeArea()
                 VStack {
                     LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: 160)
@@ -815,3 +825,41 @@ struct CallRelaySettingView: View {
         .padding(.top, 10)
     }
 }
+
+#if os(iOS)
+/// Settings → Privacy and security (iPhone and iPad only, CallKit): "Show calls in iPhone Recents",
+/// off by default like Signal; the note says iOS syncs Recents to iCloud (CallKitController).
+struct CallRecentsSettingView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    private var label: String {
+        UIDevice.current.userInterfaceIdiom == .pad ? L10n.Calls.recentsToggleIpad : L10n.Calls.recentsToggleIphone
+    }
+    var body: some View {
+        let on = model.callsInRecents
+        VStack(alignment: .leading, spacing: 6) {
+            Button { model.setCallsInRecents(!on) } label: {
+                HStack(spacing: 10) {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(on ? theme.accent : theme.page)
+                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(on ? theme.accent : theme.muted, lineWidth: 1.5))
+                        .overlay { if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(theme.inverse) } }
+                        .frame(width: 20, height: 20)
+                    Text(label).font(.lexend(13.6)).foregroundStyle(theme.ink).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
+            .accessibilityIdentifier("calls-in-recents")
+            Text(L10n.Calls.recentsNote).font(.lexend(10.4)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("calls-in-recents-note")
+        }
+        .padding(.top, 10)
+    }
+}
+#endif

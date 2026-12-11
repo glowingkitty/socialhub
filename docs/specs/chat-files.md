@@ -3,20 +3,17 @@
 Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
 
 ## Voice messages
-- A microphone button right of the sticker button. **Hold to record** (Marco, 5 Dec 2026; the
-  model people know from WhatsApp, Telegram and Signal; web `voice-hold.ts`, Apple
-  `VoiceHold`, same thresholds):
-  - Press and hold: recording starts (red dot, timer, "‹ Slide to cancel"); the microphone grows
-    under the finger and a lock shows above it. Releasing sends at once.
-  - Slide left 110 pt/px: cancelled, nothing kept.
-  - Slide up 80 pt/px: locked. Hands-free with the bin (cancel), pause, stop (preview to play,
-    delete or send) and Send (stops and sends in one step). The recording pill keeps it on other
-    tabs as before.
-  - A press shorter than 0.4 s is a tap: nothing records, "Hold to record" shows for 2.5 s.
-  - The mouse works like a finger (desktop web). Keyboards, screen readers and VoiceOver activate
-    the button: a locked, hands-free recording.
-  - If the system takes the touch mid-hold (a call, an alert), a running recording stays locked
-    instead of being lost.
+- The composer keeps sticker/emoji, camera and microphone inside the message field, with the
+  microphone on the right. The first use shows "Tap to record, hold to talk".
+  - Tap the microphone or activate it with a keyboard or screen reader to record hands-free.
+    The bar shows the recorded time, live waveform, pause/resume, trash and Send. Pausing keeps
+    the current recording and enables playback. Resume appends to it and excludes the paused
+    time. Send works while recording or paused.
+  - Press and hold for the red dot, timer and slide controls. Release sends. Slide left by 110
+    pt/px to discard, or slide up by 80 pt/px to lock and show the hands-free controls.
+  - If the system takes the touch mid-hold, the recording stays locked. It keeps running while
+    switching chats or tabs, and the recording pill brings the user back to their chat.
+  - On Watch, hold and release to send, or tap to record and tap Send when finished.
 - **Soft limit: 5 minutes.** The timer counts down for the last 30 s ("0:25 left", red); at 5:00
   the recording stops by itself and stays as the preview, with "Voice messages can be up to
   5 minutes. Yours is ready to send." (The core accepts up to four hours.)

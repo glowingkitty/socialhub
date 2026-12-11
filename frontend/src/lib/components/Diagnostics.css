@@ -1,0 +1,37 @@
+.diagnostics {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+.diagnostics label {
+  display: grid;
+  gap: .35rem;
+}
+.diagnostics textarea, .diagnostics input, .diagnostics select {
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 1rem;
+}
+.diagnostic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.diagnostic-entries {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 12rem;
+  font-size: .75rem;
+}
+.diagnostic-description {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.diagnostic-screenshot {
+  max-width: 100%;
+  max-height: 8.5rem;
+  object-fit: contain;
+  justify-self: start;
+}

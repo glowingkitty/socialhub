@@ -785,8 +785,17 @@ fn calls_ring_iphones_by_voip_macs_by_alert_and_missed_calls_alert_every_apple_d
     assert_eq!(header(&voip[0], "apns-push-type").as_deref(), Some("voip"));
     let v = body(&voip[0]);
     assert_eq!(v["c"], json!(call_id));
-    assert_eq!(v["k"], json!(chat));
-    assert_eq!(v["m"], "video");
+    // Apple sees only the call id and ciphertext: the chat, media and group flag are sealed to
+    // the phone's notification key.
+    assert!(
+        v.get("k").is_none() && v.get("m").is_none() && v.get("g").is_none(),
+        "{v}"
+    );
+    let routing: Value = serde_json::from_slice(
+        &socialhub_crypto::notify::open(&phone_key, v["r"].as_str().unwrap()).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(routing, json!({"v": 1, "k": chat, "m": "video", "g": 0}));
     let preview = open_preview(&phone_key, v["s"].as_str().unwrap()).unwrap();
     assert_eq!(preview["from"], "Anna");
     assert!(preview["text"].is_null());

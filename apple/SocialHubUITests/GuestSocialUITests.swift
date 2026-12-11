@@ -266,7 +266,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         let mic = app.buttons["voice-record"]
         waitFor(mic)
         mic.tap()
-        XCTAssertFalse(app.buttons["voice-stop"].exists)
+        XCTAssertFalse(app.buttons["voice-pause"].exists)
         waitFor(any(app, "attach-hint"))
         XCTAssertEqual(any(app, "attach-hint").label, "Create an account to send files")
     }

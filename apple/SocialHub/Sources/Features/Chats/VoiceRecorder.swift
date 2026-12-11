@@ -22,6 +22,7 @@ protocol VoiceSource: AnyObject {
     var isPaused: Bool { get }
     func pause()
     func resume() async throws
+    func playback() async throws -> ChatFileUpload
     /// Ends the recording; the file stays as the chat's draft until it is sent or deleted.
     func stop() async throws -> ChatFileUpload
     func cancel()
@@ -45,6 +46,8 @@ final class VoiceRecorder: VoiceSource {
     /// showed a 588 ms hang, Marco 7 Dec 2026). Meters and time are read here, as before.
     private var handle: RecorderHandle?
     private var paused = false
+    private var completedDuration: TimeInterval = 0
+    private var segment = 0
     let url: URL
 
     init(url: URL) { self.url = url }
@@ -62,6 +65,7 @@ final class VoiceRecorder: VoiceSource {
         #else
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw RecorderError.denied }
         #endif
+        try Task.checkCancellation()
         handle = try await AudioSessionGate.startRecorder(url: url, settings: Self.settings)
         paused = false
     }
@@ -71,30 +75,50 @@ final class VoiceRecorder: VoiceSource {
         recorder.updateMeters()
         return max(0, min(1, (Double(recorder.averagePower(forChannel: 0)) + 50) / 50))
     }
-    var elapsed: TimeInterval { handle?.recorder.currentTime ?? 0 }
-    var isPaused: Bool { handle != nil && paused }
+    var elapsed: TimeInterval { completedDuration + (handle?.recorder.currentTime ?? 0) }
+    var isPaused: Bool { paused }
+
     func pause() {
         guard let handle else { return }
+        completedDuration = elapsed
+        self.handle = nil
         paused = true
-        AudioSessionGate.recorder(handle) { $0.pause() }
+        // Closing the CAF makes it playable even on devices that finalize the AAC packet table
+        // only on stop. Resume opens a fresh segment and Send joins their samples in order.
+        AudioSessionGate.recorder(handle) { $0.stop() }
+        AudioSessionGate.release()
     }
+
     func resume() async throws {
-        guard let handle else { throw RecorderError.microphoneGone }
-        guard try await AudioSessionGate.resumeRecorder(handle) else { throw RecorderError.microphoneGone }
-        paused = false
+        guard paused else { return }
+        let next = segment + 1
+        let nextURL = Self.segmentsFolder(url).appendingPathComponent("\(next).caf")
+        do {
+            let recorder = try await AudioSessionGate.startRecorder(url: nextURL, settings: Self.settings)
+            if Task.isCancelled {
+                AudioSessionGate.recorder(recorder) { $0.stop(); $0.deleteRecording() }
+                AudioSessionGate.release()
+                throw CancellationError()
+            }
+            handle = recorder
+            segment = next
+            paused = false
+        } catch {
+            try? FileManager.default.removeItem(at: nextURL)
+            throw error
+        }
+    }
+
+    func playback() async throws -> ChatFileUpload {
+        // Wait for the pause operation to close the last segment before opening it.
+        try await AudioSessionGate.run {}
+        let url = self.url, duration = elapsed
+        return try await Task.detached { try VoiceRecorder.prepare(url, fallback: duration) }.value
     }
 
     func stop() async throws -> ChatFileUpload {
-        guard let handle else { throw RecorderError.failed }
-        self.handle = nil
-        let duration = try await AudioSessionGate.run { () -> TimeInterval in
-            let time = handle.recorder.currentTime
-            handle.recorder.stop()
-            return time
-        }
-        AudioSessionGate.release()
-        let url = self.url
-        return try await Task.detached { try VoiceRecorder.prepare(url, fallback: duration) }.value
+        if handle != nil { pause() }
+        return try await playback()
     }
 
     func cancel() {
@@ -104,14 +128,28 @@ final class VoiceRecorder: VoiceSource {
         AudioSessionGate.release()
     }
 
+    nonisolated static func segmentsFolder(_ recording: URL) -> URL {
+        recording.appendingPathExtension("segments")
+    }
+
     nonisolated static func prepare(_ recording: URL, fallback: TimeInterval) throws -> ChatFileUpload {
-        let file = try AVAudioFile(forReading: recording)
-        let format = file.processingFormat
-        guard file.length > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length)) else {
-            throw RecorderError.failed
+        let additional = (try? FileManager.default.contentsOfDirectory(
+            at: segmentsFolder(recording), includingPropertiesForKeys: nil)) ?? []
+        let ordered = additional.compactMap { url in
+            Int(url.deletingPathExtension().lastPathComponent).map { ($0, url) }
+        }.sorted { $0.0 < $1.0 }.map { $0.1 }
+        var buffers: [AVAudioPCMBuffer] = []
+        var samples: [Float] = []
+        for url in [recording] + ordered {
+            guard let file = try? AVAudioFile(forReading: url), file.length > 0,
+                  let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+                  (try? file.read(into: buffer)) != nil else { continue }
+            buffers.append(buffer)
+            if let channel = buffer.floatChannelData {
+                samples.append(contentsOf: UnsafeBufferPointer(start: channel[0], count: Int(buffer.frameLength)))
+            }
         }
-        try file.read(into: buffer)
-        let samples = buffer.floatChannelData.map { Array(UnsafeBufferPointer(start: $0[0], count: Int(buffer.frameLength))) } ?? []
+        guard let format = buffers.first?.format else { throw RecorderError.failed }
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
         defer { try? FileManager.default.removeItem(at: out) }
         do {
@@ -120,10 +158,10 @@ final class VoiceRecorder: VoiceSource {
                 AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: format.sampleRate,
                 AVNumberOfChannelsKey: Int(format.channelCount), AVEncoderBitRateKey: 48_000,
             ], commonFormat: format.commonFormat, interleaved: format.isInterleaved)
-            try writer.write(from: buffer)
+            for buffer in buffers { try writer.write(from: buffer) }
         }
         let data = try Data(contentsOf: out)
-        let length = format.sampleRate > 0 ? Double(buffer.frameLength) / format.sampleRate : fallback
+        let length = format.sampleRate > 0 ? Double(samples.count) / format.sampleRate : fallback
         return ChatFileUpload(kind: .audio, data: data, filename: "Voice message.m4a", mime: "audio/mp4", // i18n-ignore: file name
                               duration: length > 0 ? length : fallback, waveform: ChatFilesLogic.waveform(samples))
     }
@@ -140,9 +178,29 @@ final class SyntheticVoiceSource: VoiceSource {
     var elapsed: TimeInterval { clock.elapsed(at: Date()) }
     func pause() { isPaused = true; clock.pause(at: Date()) }
     func resume() async throws { isPaused = false; clock.resume(at: Date()) }
-    func stop() async throws -> ChatFileUpload {
-        ChatFileUpload(kind: .audio, data: Data(repeating: 1, count: 4000), filename: "Voice message.m4a", mime: "audio/mp4", // i18n-ignore: file name
-                       duration: max(0.5, elapsed), waveform: (0..<64).map { ($0 * 37) % 256 })
+    func playback() async throws -> ChatFileUpload {
+        let duration = max(0.5, elapsed)
+        let sampleRate = 8_000
+        let frames = Int(duration * Double(sampleRate))
+        var audio = Data("RIFF".utf8)
+        func append<T: FixedWidthInteger>(_ number: T) {
+            var value = number.littleEndian
+            withUnsafeBytes(of: &value) { audio.append(contentsOf: $0) }
+        }
+        append(UInt32(36 + frames * 2))
+        audio.append(contentsOf: "WAVEfmt ".utf8)
+        append(UInt32(16))
+        append(UInt16(1)); append(UInt16(1))
+        append(UInt32(sampleRate)); append(UInt32(sampleRate * 2))
+        append(UInt16(2)); append(UInt16(16))
+        audio.append(contentsOf: "data".utf8)
+        append(UInt32(frames * 2))
+        for frame in 0..<frames {
+            append(Int16(4000 * sin(Double(frame) * 2 * .pi * 220 / Double(sampleRate))))
+        }
+        return ChatFileUpload(kind: .audio, data: audio, filename: "Voice message.wav", mime: "audio/wav", // i18n-ignore: file name
+                              duration: duration, waveform: (0..<64).map { ($0 * 37) % 256 })
     }
+    func stop() async throws -> ChatFileUpload { try await playback() }
     func cancel() {}
 }

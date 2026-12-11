@@ -39,7 +39,7 @@ async function bigFile(path: string, size: number, head: string) {
   return path;
 }
 
-/** Hands-free recording, as keyboards and screen readers start it (a tap only shows "Hold to record"). */
+/** Start hands-free recording with the same activation as a keyboard or screen reader. */
 async function handsFree(page: Page) {
   await page.getByRole('button', { name: 'Record a voice message' }).focus();
   await page.keyboard.press('Enter');
@@ -48,11 +48,62 @@ async function record(page: Page, seconds: number) {
   await handsFree(page);
   await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(seconds * 1000);
-  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await page.getByRole('button', { name: 'Pause recording' }).click();
   await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(messages(page).locator('.cf-upload')).toHaveCount(0, { timeout: 60_000 });
 }
+
+test('a paused voice message resumes and plays for the recipient', async ({ page, browser }, info) => {
+  const sender = account('voicetap');
+  const recipient = account('voicerecv');
+  const other = await browser.newContext();
+  const proof = proofCaptions(info);
+  try {
+    const peer = await other.newPage();
+    await signUp(page, sender);
+    await signUp(peer, recipient);
+    for (const user of [sender, recipient]) {
+      const cli = cliDevice();
+      await cli.login(user.email);
+      cli.run(['development-entitlement']);
+    }
+    await connect(page, peer, sender, recipient);
+    await page.goto('/#chats');
+    await page.getByRole('button', { name: 'Start a new chat' }).click();
+    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(recipient.username) }).click();
+    await messages(page).waitFor();
+    proof.begin();
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const timer = page.getByRole('timer', { name: 'Recording time' });
+    await button('Record a voice message').click();
+    await expect(timer).toHaveText('0:01');
+    proof.endStep('Tap the microphone to start recording.');
+    await button('Pause recording').click();
+    await button('Play recording').click();
+    await expect.poll(() => page.locator('.voice-strip audio').evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(0);
+    proof.endStep('Pause and listen to the recording.');
+    await button('Resume recording').click();
+    await expect(timer).toHaveText('0:02');
+    await button('Send').click();
+    await expect(messages(page).locator('.cf-voice')).toHaveCount(1, { timeout: 60_000 });
+    await expect(messages(page).locator('.cf-upload')).toHaveCount(0, { timeout: 60_000 });
+    proof.endStep('Resume recording and send the completed message.');
+
+    await peer.goto('/#chats');
+    await opened(peer);
+    await peer.getByRole('button', { name: new RegExp(`^Open conversation with ${sender.username}`) }).first().click();
+    const voice = messages(peer).locator('.cf-voice').last();
+    await voice.getByRole('button', { name: 'Play voice message' }).click({ timeout: 60_000 });
+    const slider = voice.getByRole('slider');
+    await expect.poll(() => slider.getAttribute('aria-valuenow').then(Number)).toBeGreaterThan(0);
+    expect(Number(await slider.getAttribute('aria-valuemax'))).toBeGreaterThanOrEqual(1.5);
+    if (process.env.SOCIALHUB_EXPORT_PROOF === '1') await peer.screenshot({ path: info.outputPath('recipient-playback.png') });
+  } finally {
+    await proof.save();
+    await other.close();
+  }
+});
 
 test('voice messages and 50 / 100 MB files between two accounts, one-to-one and in a group', async ({ page, browser }, info) => {
   test.setTimeout(600_000);

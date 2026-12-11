@@ -46,8 +46,8 @@ export default async function steps(page, { caption, checkpoint }) {
   await pause(page, 1500);
   await checkpoint?.("finish-first");
   await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
-  caption("Stop: the whole recording, ready to send");
-  await page.getByRole("button", { name: "Stop recording" }).click();
+  caption("Pause: the whole recording, ready to send");
+  await page.getByRole("button", { name: "Pause recording" }).click();
   await page.getByRole("button", { name: "Play recording" }).waitFor({ timeout: 10_000 });
   await pause(page, 1000);
   await page.getByRole("button", { name: "Send", exact: true }).click();

@@ -128,6 +128,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSUserActivityTypes:
           - com.apple.corespotlightitem
+          # Calling back a SocialHub call from the Phone app's Recents (when the setting is on).
+          - INStartCallIntent
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:

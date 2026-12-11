@@ -31,6 +31,7 @@ struct DemoMenu: View {
     @AccessibilityFocusState private var backFocused: Bool
     /// The page's own height: the menu hugs it and scrolls only when it doesn't fit.
     @State private var contentHeight: CGFloat?
+    @State private var diagnosticsOpen = false
     let close: () -> Void
 
     var body: some View {
@@ -91,6 +92,7 @@ struct DemoMenu: View {
     private func show(_ next: SettingsGroup?) {
         animate(reduced, Motion.page(reduced:)) {
             group = next
+            diagnosticsOpen = false
             moderation = false
         }
         backFocused = next != nil
@@ -190,6 +192,8 @@ struct DemoMenu: View {
     @ViewBuilder
     private func page(_ group: SettingsGroup, _ bound: Bindable<AppModel>) -> some View {
         switch group {
+        case .reportProblem:
+            ProblemReportView()
         case .account where moderation:
             VStack(alignment: .leading, spacing: 14) {
                 Button { animate(reduced, Motion.page(reduced:)) { moderation = false } } label: {
@@ -244,8 +248,14 @@ struct DemoMenu: View {
                     .accessibilityIdentifier("menu-moderation-status")
                 }
             }
+        case .privacy where diagnosticsOpen:
+            MenuRow(title: L10n.Settings.groupPrivacy, trailing: "") { diagnosticsOpen = false }
+            Text(L10n.Settings.diagnostics).font(.lexend(16, .bold)).accessibilityAddTraits(.isHeader)
+            DiagnosticSettingsView()
         case .privacy:
             VStack(alignment: .leading, spacing: 0) {
+                MenuRow(title: L10n.Settings.diagnostics, trailing: "›") { diagnosticsOpen = true }
+                    .accessibilityIdentifier("settings-diagnostics")
                 if signedIn {
                     MenuRow(title: L10n.Settings.addPasskey, trailing: "") { close(); model.addPasskey() }
                         .accessibilityIdentifier("menu-add-passkey")
@@ -265,6 +275,10 @@ struct DemoMenu: View {
                 SpotlightSettingView()
                 #endif
                 CallRelaySettingView()
+                #if os(iOS)
+                // iPhone and iPad: calls in the Phone app's Recents (CallKit), off by default.
+                CallRecentsSettingView()
+                #endif
                 // Silent rejects can be undone here (docs/specs/invite-links.md).
                 RejectedRequestsView()
                 // Blocked people (chat info → Block, requests, reports): Unblock never reconnects.
@@ -393,6 +407,7 @@ extension SettingsGroup {
     /// The group's name in the UI language (web AppShell `groups` labels).
     var title: String {
         switch self {
+        case .reportProblem: L10n.Settings.reportProblem
         case .account: L10n.Settings.groupAccount
         case .privacy: L10n.Settings.groupPrivacy
         case .security: L10n.Settings.groupSecurity

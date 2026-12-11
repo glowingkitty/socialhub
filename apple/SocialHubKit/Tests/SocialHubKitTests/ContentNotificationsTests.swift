@@ -73,6 +73,20 @@ final class ContentNotificationsTests: XCTestCase {
         XCTAssertEqual(voip.call, "call1")
         XCTAssertEqual(voip.chat, "c1")
         XCTAssertEqual(voip.sealed, "sealed")
+        // The server seals the ids to the device ("r"); Apple sees only the call id.
+        var sealedIds = NotificationPayload(.object(["kind": "call", "c": "call2", "r": "routing", "s": "sealed"]))
+        XCTAssertEqual(sealedIds.routing, "routing")
+        XCTAssertNil(sealedIds.chat)
+        XCTAssertFalse(sealedIds.video)
+        sealedIds.applyRouting(Data(#"{"v":1,"k":"c2","m":"video","g":1}"#.utf8))
+        XCTAssertEqual(sealedIds.chat, "c2")
+        XCTAssertTrue(sealedIds.video)
+        XCTAssertTrue(sealedIds.group)
+        var unopened = NotificationPayload(.object(["kind": "call", "c": "call3", "r": "routing"]))
+        unopened.applyRouting(nil)
+        unopened.applyRouting(Data(#"{"v":2,"k":"x"}"#.utf8))
+        XCTAssertNil(unopened.chat)
+        XCTAssertFalse(unopened.group)
     }
 
     /// The shared vectors (made and opened by the Rust core, also opened by the web service worker).

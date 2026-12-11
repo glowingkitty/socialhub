@@ -138,6 +138,7 @@ final class WebRTCGroupMedia: NSObject, GroupCallMedia {
         await stopCamera()
         let source = factory.videoSource()
         cameraCapturer = LKRTCCameraVideoCapturer(delegate: source)
+        WebRTCCallMedia.enableBackgroundCamera(cameraCapturer)
         guard await startCapture(device) else { return false }
         cameraDevice = device
         localCameraTrack = factory.videoTrack(with: source, trackId: "camera")
@@ -338,8 +339,16 @@ final class WebRTCGroupMedia: NSObject, GroupCallMedia {
             let pair = pairId.flatMap { all[$0] }
                 ?? all.values.first { $0.type == "candidate-pair" && ($0.values["nominated"] as? NSNumber)?.boolValue == true }
             out.available = (pair?.values["availableOutgoingBitrate"] as? NSNumber)?.doubleValue
-            if let local = pair?.values["localCandidateId"] as? String, let type = all[local]?.values["candidateType"] as? String {
-                out.relayed = type == "relay"
+            if let pair {
+                let local = (pair.values["localCandidateId"] as? String).flatMap { all[$0] }
+                let type = local?.values["candidateType"] as? String
+                out.relayed = type.map { $0 == "relay" }
+                Diagnostics.recordRTC(
+                    rtt: (pair.values["currentRoundTripTime"] as? NSNumber)?.doubleValue ?? 0,
+                    sent: (pair.values["bytesSent"] as? NSNumber)?.uint64Value ?? 0,
+                    received: (pair.values["bytesReceived"] as? NSNumber)?.uint64Value ?? 0,
+                    candidate: type
+                )
             }
             return out
         }
@@ -356,11 +365,15 @@ final class WebRTCGroupMedia: NSObject, GroupCallMedia {
 }
 
 extension WebRTCGroupMedia.Link: LKRTCPeerConnectionDelegate {
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange stateChanged: LKRTCSignalingState) {}
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange stateChanged: LKRTCSignalingState) {
+        Diagnostics.record(.call, [2, UInt64(stateChanged.rawValue) + 1])
+    }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didAdd stream: LKRTCMediaStream) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didRemove stream: LKRTCMediaStream) {}
     nonisolated func peerConnectionShouldNegotiate(_ peerConnection: LKRTCPeerConnection) {}
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {}
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {
+        Diagnostics.record(.call, [3, UInt64(newState.rawValue) + 1])
+    }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceGatheringState) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didRemove candidates: [LKRTCIceCandidate]) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didOpen dataChannel: LKRTCDataChannel) {}
@@ -369,6 +382,7 @@ extension WebRTCGroupMedia.Link: LKRTCPeerConnectionDelegate {
         Task { @MainActor in self.onEvent?(.candidate(c)) }
     }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCPeerConnectionState) {
+        Diagnostics.record(.call, [4, UInt64(newState.rawValue) + 1])
         Task { @MainActor in
             switch newState {
             case .connected: self.onEvent?(.connected)
