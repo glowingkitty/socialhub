@@ -380,6 +380,12 @@ public struct ProfileImageStatus: Equatable, Sendable {
 
     public var publicImage: Public?
     public var hasPrivate: Bool
+    /// A private picture exists for this viewer but isn't on this device yet (replaced on another
+    /// own device, or a connection's newer card on its way): shown as loading, never as the
+    /// public picture (docs/specs/profile-images.md "Own devices").
+    public var pending: Bool = false
+    /// Changes with the private picture this device shows (nil: none or an older core).
+    public var privateKey: String?
     /// Profile verification of the private image this device shows (the core compares hashes).
     public var verified: VerifiedBadge?
     /// Sizes of each picture (`sizes`): 3, or 2 for one saved before the three sizes; nil: none.
@@ -399,6 +405,8 @@ public struct ProfileImageStatus: Equatable, Sendable {
         publicImage = item.object == nil ? nil
             : Public(version: item["version"].int ?? 0, ai: item["ai"].bool ?? false, aiGenerated: item["ai_generated"].double)
         hasPrivate = json["private"].bool ?? false
+        pending = !hasPrivate && json["pending"].bool == true
+        privateKey = hasPrivate ? json["private_key"].string : nil
         verified = VerifiedBadge(json: json["verified"])
         // An older core reports no sizes: its pictures have two.
         publicSizes = publicImage == nil ? nil : json["sizes"]["public"].int ?? 2
@@ -408,13 +416,16 @@ public struct ProfileImageStatus: Equatable, Sendable {
 
     /// The picture a person shows (web refreshPeerImages): the private one (they are a
     /// connection and it decrypted here), else the public one, else none (initials).
-    public var shownKind: ProfileImageKind? { hasPrivate ? .private : publicImage != nil ? .public : nil }
+    /// Pending: nothing yet (the loading picture), never the public one.
+    public var shownKind: ProfileImageKind? { hasPrivate ? .private : pending ? nil : publicImage != nil ? .public : nil }
 
     /// Labelled "AI generated": only a shown public picture the check found AI generated.
     public var shownAi: Bool { shownKind == .public && publicImage?.ai == true }
 
     /// Changes when the shown picture changes (a private one is refetched after a while too).
-    public var shownKey: String { "\(shownKind?.rawValue ?? "none"):\(publicImage.map { String($0.version) } ?? "")" }
+    public var shownKey: String {
+        pending ? "pending" : "\(shownKind?.rawValue ?? "none"):\(publicImage.map { String($0.version) } ?? "")"
+    }
 }
 
 /// What an avatar shows: a saved picture (path, AI label), the initials, or the person icon.
@@ -424,11 +435,16 @@ public enum ProfileAvatar: Equatable, Sendable {
     case generated
     /// No identity on this device yet: the person glyph.
     case personIcon
+    /// The private picture exists but is still on its way to this device (web LOADING_AVATAR).
+    case loading
 
     /// The own avatar (web applyOwnAvatar + avatarSrc): accounts the private photo (what people
     /// they met see), else the public one (with its AI label); without a photo the generated
     /// avatar once this device has an identity (guests too), else the person icon.
-    public static func own(signedIn: Bool, hasIdentity: Bool, privatePath: String?, publicPath: String?, publicAi: Bool) -> ProfileAvatar {
+    /// A private picture still on its way shows as loading, never as the public one.
+    public static func own(signedIn: Bool, hasIdentity: Bool, privatePath: String?, publicPath: String?, publicAi: Bool,
+                           privatePending: Bool = false) -> ProfileAvatar {
+        if signedIn, privatePending { return .loading }
         if signedIn, let privatePath { return .picture(path: privatePath, ai: false) }
         if signedIn, let publicPath { return .picture(path: publicPath, ai: publicAi) }
         return hasIdentity ? .generated : .personIcon
@@ -439,7 +455,14 @@ public enum ProfileAvatar: Equatable, Sendable {
         path.map { .picture(path: $0, ai: ai) } ?? .generated
     }
 
-    public var path: String? { if case .picture(let path, _) = self { path } else { nil } }
+    /// `Person.avatar`: the picture's path, or the loading path (views draw the loading fill).
+    public var path: String? {
+        switch self {
+        case .picture(let path, _): path
+        case .loading: ProfileImageStore.loadingPath
+        default: nil
+        }
+    }
     public var ai: Bool { if case .picture(_, true) = self { true } else { false } }
 }
 
@@ -459,6 +482,10 @@ public final class ProfileImageStore: @unchecked Sendable {
     public init() {}
 
     public static func isPath(_ path: String?) -> Bool { path?.hasPrefix(prefix) == true }
+    /// A private picture or background still on its way (web `LOADING_AVATAR`): views draw a
+    /// neutral loading fill, never the public picture.
+    public static let loadingPath = "loading:private"
+    public static func isLoading(_ path: String?) -> Bool { path == loadingPath }
 
     /// Stores `data` under a new path (a new path for every picture, so views reload).
     @discardableResult
@@ -661,4 +688,16 @@ public final class ProfileImagePickerModel {
         for path in previews where path != saved && path != state.preview { store.remove(path) }
         previews.removeAll { $0 != state.preview && $0 != saved }
     }
+}
+
+/// Asking again for private media that is pending (docs/specs/profile-images.md "Own devices";
+/// web `pendingRetryMs`): 5 s doubling up to a minute.
+public enum PrivateMediaLoading {
+    public static func retryDelay(attempt: Int) -> Duration {
+        .seconds(min(60, 5 << min(max(0, attempt), 4)))
+    }
+    /// Own pictures are checked again this often (web `OWN_IMAGE_MS`), and when the app comes
+    /// back after `foregroundRecheck` (web `OWN_FOCUS_MS`).
+    public static let ownRecheck: TimeInterval = 3 * 60
+    public static let foregroundRecheck: TimeInterval = 30
 }

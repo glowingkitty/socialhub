@@ -14,6 +14,7 @@ import { cityPoint } from "../places";
 import { setPhotoLoader } from "../photo-store";
 import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
 import { avatarSrc } from "../media";
+import { LOADING_AVATAR, pendingRetryMs } from "../private-media-loading";
 import { changed, observable } from "../store";
 import type { GroupJoinRequest } from "../group-invite";
 import { refreshVerification } from "../verification/state";
@@ -302,6 +303,13 @@ type ImageStatus = {
   public: { version: number; ai: boolean; ai_generated?: number | null; sizes?: number } | null;
   private: boolean;
   private_revision?: string | null;
+  /**
+   * A private picture exists for this viewer but isn't on this device yet (replaced on another own
+   * device, or a connection's newer card on its way): loading, never the public picture.
+   */
+  pending?: boolean;
+  /** Changes with the private picture this device shows (null: none). */
+  private_key?: string | null;
   /** Profile verification of the private image this device shows (the core checks the hash). */
   verified?: { verified_at: number; expires_at: number } | null;
   /** Sizes of each picture: 3, or 2 for one saved before the three sizes (null: none). */
@@ -310,7 +318,7 @@ type ImageStatus = {
 /** The own images on this device: the small size as object URLs. */
 const ownImages: Record<ProfileImageKind, { url: string; ai: boolean; sizes: number } | null> = { private: null, public: null };
 /** People's shown image: the private one for connections (decrypted here), else the public one. */
-const peerImages = new Map<string, { key: string; url: string | null; ai: boolean; at: number; kind: ProfileImageKind | null }>();
+const peerImages = new Map<string, { key: string; url: string | null; ai: boolean; at: number; kind: ProfileImageKind | null; loading?: boolean }>();
 const cachedFeedAvatars = new Map<string, string>();
 /**
  * Medium and large sizes, loaded when a place needs them (`profileImages.sized`), by
@@ -326,6 +334,19 @@ function dropSized(shown: string | null | undefined) {
     }
 }
 const PEER_IMAGE_MS = 5 * 60_000;
+/** Own pictures are checked again this often (and on focus after OWN_FOCUS_MS): another own device may replace them. */
+const OWN_IMAGE_MS = 3 * 60_000;
+const OWN_FOCUS_MS = 30_000;
+let lastOwnImagePoll = 0;
+/** The own private picture is pending (lib/private-media-loading.ts): shown as loading. */
+let ownPrivatePending = false;
+/** What the shown own pictures are (`private_key`, public version): nothing is downloaded again until it changes. */
+let ownPrivateKey: string | null = null;
+let ownPublicVersion: number | null = null;
+let ownRetry: ReturnType<typeof setTimeout> | undefined;
+let ownRetryAttempt = 0;
+let peerRetry: ReturnType<typeof setTimeout> | undefined;
+let peerRetryAttempt = 0;
 let privateImageVersions: Record<string, string> = {};
 let lastPeerImagePoll = 0;
 let peerImageRefresh: Promise<void> | undefined;
@@ -347,28 +368,79 @@ function setOwnImage(kind: ProfileImageKind, image: { url: string; ai: boolean; 
 /** Own avatar: the private photo (you see what people you've met see), else the public one. */
 function applyOwnAvatar() {
   if (session.phase !== "signed_in") return;
-  const shown = ownImages.private ?? ownImages.public;
-  demo.me.avatar = shown?.url ?? "";
-  demo.me.avatarAi = !ownImages.private && !!ownImages.public?.ai;
+  // A private picture on its way is never replaced by the public one.
+  const shown = ownPrivatePending ? null : ownImages.private ?? ownImages.public;
+  demo.me.avatar = ownPrivatePending ? LOADING_AVATAR : shown?.url ?? "";
+  demo.me.avatarAi = !ownPrivatePending && !ownImages.private && !!ownImages.public?.ai;
   demo.me.publicAvatar = ownImages.public?.url ?? "";
   demo.me.publicAvatarAi = !!ownImages.public?.ai;
 }
+/**
+ * The own pictures: after sign-in, every few minutes and on focus (another own device may have
+ * replaced them; docs/specs/profile-images.md "Own devices"). A picture downloads only when it
+ * changed. A private one that is pending or fails to download shows as loading and is asked for
+ * again with backoff; it never falls back to the public picture.
+ */
 async function refreshOwnImages() {
   if (session.phase !== "signed_in") return;
+  lastOwnImagePoll = Date.now();
   const account = session.status?.account?.id;
   const status = await core<ImageStatus>("profile_image_status", { person: "me" });
+  const privateKey = status.private ? status.private_key ?? "" : null;
+  const publicVersion = status.public?.version ?? null;
+  const needPrivate = status.private && (privateKey !== ownPrivateKey || !ownImages.private);
+  const needPublic = !!status.public && (publicVersion !== ownPublicVersion || !ownImages.public);
   const [privateUrl, publicUrl] = await Promise.all([
-    status.private ? imageUrl("me", "private").catch(() => null) : null,
-    status.public ? imageUrl("me", "public").catch(() => null) : null,
+    needPrivate ? imageUrl("me", "private").catch(() => null) : undefined,
+    needPublic ? imageUrl("me", "public").catch(() => null) : undefined,
   ]);
   if (session.phase !== "signed_in" || session.status?.account?.id !== account) {
     for (const url of [privateUrl, publicUrl]) if (url) URL.revokeObjectURL(url);
     return;
   }
-  setOwnImage("private", privateUrl ? { url: privateUrl, ai: false, sizes: status.sizes?.private ?? 2 } : null);
-  setOwnImage("public", publicUrl ? { url: publicUrl, ai: !!status.public?.ai, sizes: status.sizes?.public ?? 2 } : null);
+  const hadPrivate = ownImages.private?.url ?? null;
+  let pending = !!status.pending;
+  if (!status.private) {
+    setOwnImage("private", null);
+    ownPrivateKey = null;
+  } else if (privateUrl) {
+    setOwnImage("private", { url: privateUrl, ai: false, sizes: status.sizes?.private ?? 2 });
+    ownPrivateKey = privateKey;
+  } else if (privateUrl === null) {
+    // It exists but didn't download (yet): loading, asked again below.
+    setOwnImage("private", null);
+    ownPrivateKey = null;
+    pending = true;
+  }
+  if (!status.public) {
+    setOwnImage("public", null);
+    ownPublicVersion = null;
+  } else if (publicUrl) {
+    setOwnImage("public", { url: publicUrl, ai: !!status.public.ai, sizes: status.sizes?.public ?? 2 });
+    ownPublicVersion = publicVersion;
+  }
+  ownPrivatePending = pending;
   applyOwnAvatar();
-  void refreshVerification();
+  if (ownRetry) clearTimeout(ownRetry);
+  ownRetry = undefined;
+  if (pending) ownRetry = setTimeout(() => void refreshOwnImages().catch(() => {}), pendingRetryMs(ownRetryAttempt++));
+  else ownRetryAttempt = 0;
+  if ((ownImages.private?.url ?? null) !== hadPrivate) void refreshVerification();
+}
+/** Own pictures and backgrounds again when due (`after` ms since the last check). */
+function refreshOwnMediaIfDue(after = OWN_IMAGE_MS) {
+  if (session.phase !== "signed_in" || Date.now() - lastOwnImagePoll < after) return;
+  void refreshOwnImages().catch(() => {});
+  void refreshOwnBackgrounds().catch(() => {});
+}
+function schedulePeerRetry(anyPending: boolean) {
+  if (peerRetry) clearTimeout(peerRetry);
+  peerRetry = undefined;
+  if (!anyPending) {
+    peerRetryAttempt = 0;
+    return;
+  }
+  peerRetry = setTimeout(() => void refreshPeerImages(), pendingRetryMs(peerRetryAttempt++));
 }
 let peerImageAgain = false;
 /**
@@ -384,6 +456,7 @@ function refreshPeerImages(): Promise<void> {
   }
   const generation = peerImageGeneration;
   const refresh = (async () => {
+    let anyPending = false;
     for (const person of [...demo.people]) {
       if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
       const id = person.id.slice(AUTHOR_PREFIX.length);
@@ -391,17 +464,19 @@ function refreshPeerImages(): Promise<void> {
       try {
         const status = await core<ImageStatus>("profile_image_status", { person: id });
         if (generation !== peerImageGeneration) return;
-        const kind: ProfileImageKind | null = status.private ? "private" : status.public ? "public" : null;
+        // Their newer private picture is on its way: loading, never their public one.
+        const pending = !status.private && !!status.pending;
+        const kind: ProfileImageKind | null = status.private ? "private" : pending ? null : status.public ? "public" : null;
         const version = kind === "private" ? status.private_revision ?? privateImageVersions[id] : status.public?.version;
-        const key = `${kind}:${version ?? ""}`;
+        const key = pending ? "pending" : `${kind}:${version ?? ""}`;
         let entry = known;
-        if (!known || known.key !== key || (kind === "private" && !version && Date.now() - known.at > PEER_IMAGE_MS)) {
+        if (!known || known.key !== key || known.loading || (kind === "private" && !version && Date.now() - known.at > PEER_IMAGE_MS)) {
           // A failed download must stay retryable. The old picture is still valid only
           // while the server and encrypted peer card report the same revision.
           let url: string | null = null;
           if (kind) {
             try { url = await imageUrl(id, kind); }
-            catch { if (known?.key === key) continue; }
+            catch { if (known?.key === key && !known.loading) continue; }
           }
           if (generation !== peerImageGeneration) {
             if (url) URL.revokeObjectURL(url);
@@ -411,14 +486,17 @@ function refreshPeerImages(): Promise<void> {
             URL.revokeObjectURL(known.url);
             dropSized(known.url);
           }
-          entry = { key, url, ai: kind === "public" && !!status.public?.ai, at: Date.now(), kind };
-          if (kind && !url) peerImages.delete(id);
+          // A private picture that didn't download is loading too (asked again soon).
+          const loading = pending || (kind === "private" && !url);
+          entry = { key, url, ai: kind === "public" && !!status.public?.ai, at: Date.now(), kind, loading };
+          if (kind === "public" && !url) peerImages.delete(id);
           else peerImages.set(id, entry);
         }
+        if (entry?.loading) anyPending = true;
         const current = demo.people.find((p) => p.id === person.id);
         if (!current || !entry) continue;
         // No photo (or it was removed): "" shows their generated avatar again.
-        const avatar = entry.url ?? "";
+        const avatar = entry.loading ? LOADING_AVATAR : entry.url ?? "";
         const cachedAvatar = cachedFeedAvatars.get(id);
         if (cachedAvatar) {
           URL.revokeObjectURL(cachedAvatar);
@@ -435,6 +513,7 @@ function refreshPeerImages(): Promise<void> {
         // Not reachable now: keep what is shown and try again on a later refresh.
       }
     }
+    schedulePeerRetry(anyPending);
   })().finally(() => {
     if (peerImageRefresh !== refresh) return;
     saveFeedSoon();
@@ -461,6 +540,13 @@ function forgetProfileImages() {
   sizedImages.clear();
   privateImageVersions = {};
   lastPeerImagePoll = 0;
+  lastOwnImagePoll = 0;
+  ownPrivatePending = false;
+  ownPrivateKey = null;
+  ownPublicVersion = null;
+  for (const t of [ownRetry, peerRetry]) if (t) clearTimeout(t);
+  ownRetry = peerRetry = undefined;
+  ownRetryAttempt = peerRetryAttempt = 0;
   delete demo.me.avatarAi;
   delete demo.me.publicAvatar;
   delete demo.me.publicAvatarAi;
@@ -497,6 +583,10 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
       await large.arrayBuffer());
     const url = URL.createObjectURL(small);
     setOwnImage(kind, { url, ai: kind === "public" && !!r.ai, sizes: 3 });
+    if (kind === "private") {
+      ownPrivatePending = false;
+      ownPrivateKey = await sha256Hex(await small.arrayBuffer());
+    } else ownPublicVersion = r.version ?? null;
     // The bigger sizes are on this device already: no download for the profile circle or full screen.
     sizedImages.set(`me|${url}|medium`, Promise.resolve(URL.createObjectURL(medium)));
     sizedImages.set(`me|${url}|large`, Promise.resolve(URL.createObjectURL(large)));
@@ -508,6 +598,10 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
   async remove(kind) {
     await core("profile_image_remove", { kind });
     setOwnImage(kind, null);
+    if (kind === "private") {
+      ownPrivatePending = false;
+      ownPrivateKey = null;
+    } else ownPublicVersion = null;
     applyOwnAvatar();
     if (kind === "private") void refreshVerification();
   },
@@ -1378,7 +1472,7 @@ function signedIn(status: CoreStatus) {
   demo.me.name = name;
   demo.me.handle = `@${name}`;
   // Never the fixture person's picture: the generated avatar until the own images are loaded.
-  demo.me.avatar = ownImages.private?.url ?? ownImages.public?.url ?? "";
+  demo.me.avatar = ownPrivatePending ? LOADING_AVATAR : ownImages.private?.url ?? ownImages.public?.url ?? "";
   demo.me.location = "";
   demo.me.currentCity = null;
   demo.me.homeCity = "";
@@ -1582,6 +1676,8 @@ const socialSource = {
       lastPeerImagePoll = Date.now();
       void refreshPeerImages();
     }
+    // Another own device may have replaced the own private picture or background.
+    refreshOwnMediaIfDue();
     applyMutuals(synced.mutuals);
     for (const [peer, place] of Object.entries(synced.meeting_places ?? {})) {
       const connected = demo.people.find(({ id }) => id === personId(peer));
@@ -1700,7 +1796,10 @@ function stopSyncLoop() {
   timer = undefined;
   window.removeEventListener("focus", onFocus);
 }
-const onFocus = () => void syncNow();
+const onFocus = () => {
+  void syncNow();
+  refreshOwnMediaIfDue(OWN_FOCUS_MS);
+};
 
 // ---- passkeys (WebAuthn runs here; the core does every key operation) ----------------------
 

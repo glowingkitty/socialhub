@@ -385,6 +385,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ModerationTests` (appeal state with the decision date, `appeal_decided_at` parsed); UI test
   `GuestSocialUITests.acceptConsent` checks the checkbox label. Web: `guest-name-signup.spec.ts`,
   `moderation-ui.spec.ts` (`StatementOfReasons` preview `appealDecided`).
+
+- Private pictures on every own device (7 Dec 2026, Marco: the iPad showed the public picture and
+  background after the iPhone replaced the private ones; docs/specs/profile-images.md "Own
+  devices"). The core keeps own devices on the server's current private picture and background
+  and reports `pending`; the app shows a loading fill (never the public one) and asks again with
+  backoff; own media are re-checked every 3 minutes and when the app becomes active. New: kit
+  `ProfileImagesTests.testAPendingPrivatePictureShowsNothingYetNeverThePublicOne`,
+  `testThePendingOwnAvatarIsLoading`, `testPendingRetriesBackOffFromFiveSecondsToAMinute`,
+  `testAPictureReplacedOnAnotherOwnDeviceShowsLoadingThenTheNewOneNeverThePublicOne`,
+  `testAConnectionsNewerPrivatePictureOnItsWayShowsLoading`; UI
+  `ProfileImagesUITests.testPrivatePictureAndBackgroundOnTheirWayShowLoading` (web reference states
+  `profile-header-ownPrivateLoading`, `profile-header-connectedPrivateLoading`). Kit and kit tests
+  compiled on Linux; the Linux test runner still crashes while listing the tests (as on main), so
+  they did not run. No Apple tests on the Mac.
 - Voice message transcript shows two lines in the bubble (7 Dec 2026, Marco), "Show more" only
   when longer (app `VoiceMessageView`, Watch `WatchVoiceTranscript`; web `chat-voice-playback.spec.ts`).
   `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically` now
@@ -4006,3 +4020,22 @@ UI cases are listed under "Written but unrun".
   `NWPathMonitor` here and `navigator.onLine` on the web (platform API); the sealed record lives in
   the Keychain-keyed file here and IndexedDB on the web (browser storage). Kit and kit tests compiled
   on Linux (`swift build`); app files compile only on the Mac (TestFlight batch).
+
+## Private pictures on every own device (7 Dec 2026)
+
+Bug (Marco): same account on iPhone and iPad; the iPad showed the private name but the PUBLIC
+picture and background. Cause: an own device took the private keys from the owner's record only
+at app start or when it had none, so a running device kept the replaced keys; their blobs go (the
+background's at once, the picture's after a day), the download failed and the app quietly showed
+the public picture. A stale device could also send connections the replaced keys in its card.
+Fix in the shared core (server `meta` names the current private checks; own status, start and
+card publishing compare and take the record's keys; `pending` while they're not there) and the
+same handling on web and Apple (loading fill, backoff, re-check every 3 min and on foreground;
+connections' pending pictures too; the Watch shows the loading fill for the own picture).
+Parity pass against web `ProfileHeader.preview.ts` `ownPrivateLoading` / `connectedPrivateLoading`
+and `real.ts` / `real-backgrounds.ts`: same states, same backoff (5 s doubling to 60 s), same
+re-check interval and foreground threshold (web: window focus). Allowed differences used: the
+web's fill is an SVG pulse with a spinner arc, Apple's the theme's strong surface breathing with a
+system `ProgressView` (platform convention), "app becomes active" instead of window focus.
+Remaining difference: the Watch shows no own background (it has no profile header).
+

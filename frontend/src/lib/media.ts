@@ -46,6 +46,7 @@
  */
 
 import { generatedAvatarSrc, hasIdentityKey } from "./generated-avatar";
+import { isLoadingAvatar, loadingAvatarSrc } from "./private-media-loading";
 
 export type MediaMode = "full" | "none";
 export type PictureShape = "landscape" | "portrait" | "square";
@@ -197,6 +198,7 @@ const replaced = (url: string | undefined) => !!url && (mediaOff || url.startsWi
  * for your own profile while this device has no identity yet (the person glyph).
  */
 export function avatarSrc(person: { id: string; name: string; avatar: string }): string {
+  if (isLoadingAvatar(person.avatar)) return loadingAvatarSrc;
   if (!person.avatar) return person.id === "me" && !hasIdentityKey("me") ? "" : generatedAvatarSrc(person.id);
   return replaced(person.avatar) ? avatarPlaceholder(person.id, person.name) : person.avatar;
 }
