@@ -10,7 +10,8 @@
 // server check. Reposition opens the same editor on the saved picture's large size. Guests keep the
 // username sheet and never see these controls.
 //
-// Bare-preview states (UI tests): `-SHUITest -SHProfileImagePreview <variant>` and
+// Bare-preview states (UI tests): `-SHUITest -SHProfileHeaderPreview <variant>` (private media
+// loading), `-SHUITest -SHProfileImagePreview <variant>` and
 // `-SHProfilePhotosStepPreview <variant>` show the component alone, with the variants of the
 // web's ProfileImagePicker.preview.ts and ProfilePhotosStep.preview.ts (pictures drawn by this
 // code like the web's profile-image-preview.ts SVGs, never photos).
@@ -59,7 +60,9 @@ struct ProfileImageFill: View {
     var body: some View {
         GeometryReader { proxy in
             let pixels = Int((max(proxy.size.width, proxy.size.height) * displayScale).rounded(.up))
-            if let image = ProfileImageCache.image(path, pixels: max(1, pixels), cropped: true) {
+            if ProfileImageStore.isLoading(path) {
+                PrivateMediaLoadingFill()
+            } else if let image = ProfileImageCache.image(path, pixels: max(1, pixels), cropped: true) {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
@@ -748,9 +751,11 @@ enum ProfileImagePreviews {
     /// The variant asked for by the launch arguments (UI tests only).
     static func requested(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> (component: String, variant: String)? {
         guard arguments.contains("-SHUITest") else { return nil }
-        for flag in ["-SHProfileImagePreview", "-SHProfilePhotosStepPreview"] {
-            if let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) {
-                return (flag == "-SHProfileImagePreview" ? "ProfileImagePicker" : "ProfilePhotosStep", arguments[index + 1])
+        let components = ["-SHProfileImagePreview": "ProfileImagePicker", "-SHProfilePhotosStepPreview": "ProfilePhotosStep",
+                          "-SHProfileHeaderPreview": "ProfileHeader"]
+        for flag in ["-SHProfileImagePreview", "-SHProfilePhotosStepPreview", "-SHProfileHeaderPreview"] {
+            if let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1), let component = components[flag] {
+                return (component, arguments[index + 1])
             }
         }
         return nil
@@ -802,6 +807,12 @@ struct ProfileImagePreviewLayer: View {
                                        onSave: { point, _ in action = point.map { "save:\(ProfileCrop.describe($0))" } ?? "retry" }, onRemove: { action = "remove" },
                                        onCancel: { action = "cancel" })
             }
+        } else if component == "ProfileHeader", ["ownPrivateLoading", "connectedPrivateLoading"].contains(variant) {
+            // A private picture and background still on their way (web ProfileHeader.preview.ts
+            // ownPrivateLoading / connectedPrivateLoading): the loading fill, never the public ones.
+            let own = variant == "ownPrivateLoading"
+            ProfileHeaderView(name: own ? "Marco" : "Amina", handle: own ? "@marco" : nil, photo: ProfileImageStore.loadingPath,
+                              personId: own ? "me" : "acct:preview", background: .loading, badges: own) { EmptyView() }
         }
     }
 }

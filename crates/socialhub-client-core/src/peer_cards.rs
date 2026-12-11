@@ -54,7 +54,9 @@ pub fn mutual_hints<'a>(
 /// connection except the recipient. Random bytes come from a fresh 32-byte key, expanded with
 /// SHA-256 (it never leaves the device).
 /// Raise to make every device send each peer one fresh card at its next start (self-heal).
-const CARD_HEAL: u64 = 1;
+/// 2 (7 Dec 2026): devices that missed a private picture replaced on another own device had
+/// sent connections the replaced keys; the fresh card carries the current ones.
+const CARD_HEAL: u64 = 2;
 
 fn mutual_field<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<Value> {
     let seed = decoded(&crypto(json!({}), "random_key")?["key"])?;
@@ -264,7 +266,18 @@ impl<T: Transport> Client<T> {
         self.state["meeting_places_due"] = json!(true);
         if !self.is_anonymous() {
             let _ = self.refresh_pq_vault();
-            let _ = self.restore_profile_image();
+            // The server's current private picture and background decide, not just whether
+            // this device has one (another device replaced them); a record that lags behind
+            // this device is written again for the others.
+            let me = self.account["id"].as_str().unwrap_or("").to_owned();
+            match self.get(&format!("/people/{me}/profile-image/meta")) {
+                Ok(meta) => {
+                    let _ = self.sync_own_private_media(&meta, true);
+                }
+                Err(_) => {
+                    let _ = self.restore_profile_image();
+                }
+            }
         }
         if self.state["card_heal"].as_u64() != Some(CARD_HEAL) {
             if let Some(previous) = self.state["profile"]["version"].as_u64() {
@@ -482,6 +495,8 @@ impl<T: Transport> Client<T> {
                 // A guest that only has a private name: its first card version.
                 self.bump_card_version();
             }
+            // Never send connections the keys of a picture another own device replaced.
+            self.check_own_media_before_cards();
             let peers = self.card_peers()?;
             if self.bump_version_on_connection_change()? {
                 self.state["audiences_due"] = json!(true);
