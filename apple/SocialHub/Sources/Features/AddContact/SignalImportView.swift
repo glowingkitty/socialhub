@@ -71,8 +71,8 @@ struct SignalImportView: View {
                     } else if let result {
                         review(result, source: source)
                     } else if let progress {
-                        Text(source == .addressBook ? "Reading Contacts" : "Reading \(source.title) export")
-                        ProgressView(value: progress).tint(theme.accent).accessibilityLabel("Reading \(source.title) export")
+                        Text(source == .addressBook ? "Reading Contacts" : L10n.AddContact.readingExport(source: source.title))
+                        ProgressView(value: progress).tint(theme.accent).accessibilityLabel(L10n.AddContact.readingExport(source: source.title))
                         action("Cancel", perform: clear)
                     } else if source == .addressBook {
                         Text("Choose people from the contacts this device can access. You’ll review them before importing.")
@@ -228,16 +228,16 @@ struct SignalImportView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.AddContact.importFound(count: count)).font(.lexend(16, .bold))
                 if source == .signal {
-                    Text("\(result.counts.recipients ?? 0) recipient records · \(result.counts.ignoredRecipients ?? 0) ignored")
-                    Text("\(result.counts.missingNameOrPhone ?? 0) missing a name or valid phone · \(result.counts.withoutDirectChat ?? 0) without a direct chat")
-                    if let skipped = result.counts.skippedLines, skipped > 0 { Text("\(skipped) unreadable lines") }
+                    Text(L10n.AddContact.importRecipients(records: L10nFormat.number(result.counts.recipients ?? 0), ignored: L10nFormat.number(result.counts.ignoredRecipients ?? 0)))
+                    Text(L10n.AddContact.importMissingNameOrPhone(missing: L10nFormat.number(result.counts.missingNameOrPhone ?? 0), noChat: L10nFormat.number(result.counts.withoutDirectChat ?? 0)))
+                    if let skipped = result.counts.skippedLines, skipped > 0 { Text(L10n.AddContact.importUnreadableLines(count: L10nFormat.number(skipped))) }
                 } else if source == .telegram {
                     let missing = result.counts.missingName ?? 0
                     let invalid = result.counts.invalidPhone ?? 0
                     Text(verbatim: [L10n.AddContact.importWithNumber(count: count), L10n.AddContact.importNoNumber(count: String(result.counts.noPhone ?? 0)), L10n.AddContact.importInvalidNumbers(count: invalid)].joined(separator: " · "))
                     if missing > 0 { Text(L10n.AddContact.importMissingName(count: String(missing))) }
                 }
-                Text("\(newCount) new · \(updateCount) existing to update · \(alreadyAdded) already added")
+                Text(L10n.AddContact.importReview(new: L10nFormat.number(newCount), update: L10nFormat.number(updateCount), added: L10nFormat.number(alreadyAdded)))
                 if conflicts > 0 {
                     Text(L10n.AddContact.importConflicts(count: conflicts))
                 }
@@ -305,7 +305,7 @@ struct SignalImportView: View {
                 action(source == .addressBook ? "Read contacts again" : "Choose another file", perform: clear)
                     .disabled(saving)
                 Spacer(minLength: 4)
-                action("Import selected (\(chosen.count))", primary: true) {
+                action(L10n.AddContact.importSelected(count: L10nFormat.number(chosen.count)), primary: true) {
                     saving = true
                     Task {
                         defer { saving = false }

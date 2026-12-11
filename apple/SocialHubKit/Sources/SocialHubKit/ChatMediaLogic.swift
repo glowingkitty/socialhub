@@ -53,7 +53,7 @@ public enum ChatMediaLogic {
     /// "Voice message · 0:07" until one exists.
     public static func voicePreview(duration: Double?, transcript: String?) -> String {
         let text = (transcript ?? "").split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
-        return text.isEmpty ? "Voice message · \(clock(duration))" : "🎤 \(clock(duration)) · \(text)"
+        return text.isEmpty ? L10n.Voice.preview(time: clock(duration)) : "🎤 \(clock(duration)) · \(text)"
     }
 
     /// "0:42".

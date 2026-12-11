@@ -407,7 +407,7 @@ struct MediaTransferBanner: View {
         .padding(.bottom, 12)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(status.text)
-        .accessibilityValue("\(status.percent) percent")
+        .accessibilityValue(L10n.Verification.a11yPercent(percent: L10nFormat.number(status.percent)))
         .accessibilityIdentifier("media-transfer-banner")
     }
 }

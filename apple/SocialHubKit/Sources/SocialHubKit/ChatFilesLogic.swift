@@ -59,8 +59,8 @@ public enum ChatFilesLogic {
         case empty(name: String)
         public var errorDescription: String? {
             switch self {
-            case let .tooLarge(name, bytes): return "“\(name)” is \(ChatFilesLogic.format(bytes)). Files can be up to 100 MB."
-            case let .empty(name): return "“\(name)” is empty."
+            case let .tooLarge(name, bytes): return L10n.Chats.fileTooLarge(file: name, size: ChatFilesLogic.format(bytes))
+            case let .empty(name): return L10n.Chats.fileEmpty(file: name)
             }
         }
     }
@@ -104,8 +104,8 @@ public enum ChatFilesLogic {
     }
     public static func warning(_ name: String) -> String {
         risk(name) == .archive
-            ? "“\(name)” is an archive. Archives can contain apps or scripts that harm your device. SocialHub can't check encrypted files. Only open it if you trust the sender and expected it."
-            : "“\(name)” can run code on your device (an app, script, installer or web page). SocialHub can't check encrypted files. Only open it if you trust the sender and expected it."
+            ? L10n.Chats.riskyArchive(file: name)
+            : L10n.Chats.riskyApp(file: name)
     }
 
     public enum Icon: String, Equatable { case pdf, doc, sheet, slides, archive, audio, code, file }

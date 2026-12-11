@@ -345,7 +345,7 @@ struct RecentShareChats: View {
         let failed = await model.sendSharedReference(link, to: recipients.map(\.id))
         selected = Set(failed)
         let names = ListFormatter.localizedString(byJoining: recipients.filter { failed.isEmpty || failed.contains($0.id) }.map(\.title))
-        confirmation = failed.isEmpty ? "Sent to \(names)." : "Couldn’t send to \(names). Try again."
+        confirmation = failed.isEmpty ? "Sent to \(names)." : L10n.Sharing.sendFailed(names: names)
         sending = false
     }
 }

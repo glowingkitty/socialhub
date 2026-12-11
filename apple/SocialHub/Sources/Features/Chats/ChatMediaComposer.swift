@@ -217,7 +217,7 @@ struct ChatMediaComposer: View {
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(position == index ? 1 : 0.2)))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Preview attachment \(position + 1)")
+                    .accessibilityLabel(L10n.Chats.a11yPreviewAttachment(number: L10nFormat.number(position + 1)))
                     .overlay(alignment: .topTrailing) {
                         Button {
                             if let ready = entry.ready { model.discardChatItem(ready) }
@@ -226,7 +226,7 @@ struct ChatMediaComposer: View {
                         } label: {
                             Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
                                 .frame(width: 20, height: 20).background(Circle().fill(.black.opacity(0.75)))
-                        }.buttonStyle(.pressable).disabled(busy).accessibilityLabel("Remove attachment \(position + 1)")
+                        }.buttonStyle(.pressable).disabled(busy).accessibilityLabel(L10n.Chats.a11yRemoveAttachmentNumber(number: L10nFormat.number(position + 1)))
                     }
                 }
                 icon("plus", "Add more media") { addMore = true }.disabled(items.count >= limit)

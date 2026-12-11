@@ -87,7 +87,7 @@ struct GroupInviteLinkView: View {
             Group {
                 if let qr {
                     Image(decorative: qr, scale: 1).interpolation(.none).resizable().scaledToFit()
-                        .accessibilityLabel("QR code to join \(groupName)")
+                        .accessibilityLabel(L10n.Groups.qrAlt(name: groupName))
                         .accessibilityIdentifier("group-link-qr")
                 } else {
                     Text(L10n.Groups.qrPreparing).font(.lexend(12)).foregroundStyle(theme.muted)

@@ -200,7 +200,8 @@ public enum PrivateProfile {
 
     /// "40 min" under an hour, else whole hours ("1 h", "2 h").
     private static func span(_ seconds: TimeInterval) -> String {
-        seconds < 3600 ? "\(max(1, Int((seconds / 60).rounded()))) min" : "\(Int((seconds / 3600).rounded())) h"
+        seconds < 3600 ? L10n.Places.spanMinutes(count: max(1, Int((seconds / 60).rounded())))
+            : L10n.Places.spanHours(count: Int((seconds / 3600).rounded()))
     }
 
     /// An RFC 3339 instant; a time without an offset is read in this device's time zone.
@@ -222,15 +223,18 @@ public enum PrivateProfile {
         switch gathering {
         case .space(let kind):
             let kind = kind?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-            return kind.isEmpty ? "Space" : "Space · \(kind)"
+            return kind.isEmpty ? L10n.Places.gatheringSpace : L10n.Places.gatheringSpaceKind(kind: kind)
         case .event(let startsAt, let endsAt):
             guard let start = instant(startsAt) else { return nil }
             let end = instant(endsAt).flatMap { $0 < start ? nil : $0 } ?? start.addingTimeInterval(assumedEventDuration)
             guard now >= start.addingTimeInterval(-eventRelevanceMargin), now <= end.addingTimeInterval(eventRelevanceMargin) else { return nil }
-            if now < start { return "Event · starts in \(span(start.timeIntervalSince(now)))" }
-            if now < end { return "Event · now" }
+            if now < start {
+                let remaining = span(start.timeIntervalSince(now))
+                return L10n.Places.gatheringStartsIn(span: remaining)
+            }
+            if now < end { return L10n.Places.gatheringNow }
             let ago = now.timeIntervalSince(end)
-            return ago < 60 ? "Event · just ended" : "Event · ended \(span(ago)) ago"
+            return ago < 60 ? L10n.Places.gatheringJustEnded : L10n.Places.gatheringEndedAgo(span: span(ago))
         }
     }
 

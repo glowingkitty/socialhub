@@ -106,7 +106,7 @@ public enum PostPlaces {
 
     /// What a post's location says: a named place, never the generic "Exact spot" (web `placeText`).
     public static func placeText(_ location: PostLocation, cities: [String: GeoPoint] = knownCities) -> String {
-        if location.precision == "country" { return "\(location.label) (country)" }
+        if location.precision == "country" { return L10n.Composer.countryPlace(country: location.label) }
         if location.precision == "exact" && location.label == genericSpot {
             let point = GeoPoint(latitude: location.latitude, longitude: location.longitude)
             return nearestKnownCity(point, in: cities).map { "Near \($0)" } ?? pinnedSpot
@@ -116,7 +116,7 @@ public enum PostPlaces {
 
     /// "Show xHain Hack & Makespace on the map" (web PostCard `.post-location-button`).
     public static func showOnMapLabel(_ location: PostLocation) -> String {
-        "Show \(placeText(location)) on the map"
+        L10n.Posts.showOnMap(place: placeText(location))
     }
 
     /// Web `\b\w` upper-casing: the first letter of every word.

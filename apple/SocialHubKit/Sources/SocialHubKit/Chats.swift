@@ -62,7 +62,7 @@ public enum ChatList {
 
     /// VoiceOver label of a list row, like the web button's aria-label.
     public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false, met: String? = nil) -> String {
-        var label = "Open conversation with \(chat.title)"
+        var label = L10n.Chats.a11yOpenConversation(name: chat.title)
         if GroupChats.isGroup(chat) { label += ", group" }
         if let met { label += ", met at \(met)" }
         if chat.unread > 0 { label += ", \(chat.unread) unread messages" }
@@ -138,7 +138,7 @@ public enum ChatMessages {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty { parts.append(text) }
         if let attachment, !attachment.isEmpty {
-            parts.append("Local attachment: \(attachment) (file contents are not uploaded)")
+            parts.append(L10n.Chats.localAttachmentText(file: attachment))
         }
         return parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
@@ -246,7 +246,7 @@ public enum ChatMet {
         let place = meetingPlace(chat, people: people, contacts: contacts)
         guard let name = label(place) else { return nil }
         let date = (place?.date).flatMap { $0.count > 10 ? MeetingDate.detail($0) : nil }
-        return "You met at \(name)" + (date.map { " · \($0)" } ?? "")
+        return L10n.Chats.youMetAt(place: name) + (date.map { " · \($0)" } ?? "")
     }
 
     /// The header's second line.

@@ -92,7 +92,7 @@ struct GroupChatTop: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(!busy.isEmpty)
-                .accessibilityLabel("Decline \(request.name)")
+                .accessibilityLabel(L10n.Groups.a11yDecline(name: request.name))
                 .accessibilityIdentifier("group-join-decline-\(request.id)")
                 Button { run(request.id) { try await model.approveJoin(conversation.id, request: request.id) } then: { model.notify("Added to the group") } } label: {
                     GroupButtonLabel(title: busy == request.id ? "Adding…" : request.approved ? "Accepted" : "Accept", primary: true)

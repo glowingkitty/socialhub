@@ -100,7 +100,7 @@ struct ChatDocumentViewer: View {
                         .accessibilityLabel("\(name), page \(page + 1)")
                         .accessibilityIdentifier("chat-document-page")
                 } else if let thumbnail, let image = PlatformImage.image(thumbnail) {
-                    image.resizable().scaledToFit().accessibilityLabel("Preview of \(name)")
+                    image.resizable().scaledToFit().accessibilityLabel(L10n.Chats.previewOf(file: name))
                 } else {
                     Text(loading ? "Opening preview…" : "Preview unavailable. Use Download to open the file.")
                         .multilineTextAlignment(.center)

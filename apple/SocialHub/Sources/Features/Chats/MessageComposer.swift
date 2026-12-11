@@ -1075,7 +1075,7 @@ struct MessageComposer: View {
             .buttonStyle(.pressableFlat)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .padding(3.2)
-            .accessibilityLabel("Remove file \(number)")
+            .accessibilityLabel(L10n.Chats.a11yRemoveFile(number: L10nFormat.number(number)))
             .accessibilityIdentifier("remove-file-\(number)")
         }
         .frame(width: 72, height: 72)

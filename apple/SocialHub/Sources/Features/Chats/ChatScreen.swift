@@ -873,7 +873,7 @@ struct ChatMessageLog: View {
                 FlowLayout(spacing: 5, alignTrailing: own) {
                     ForEach(reactions) { reaction in
                         ChatControlButton(title: "\(reaction.emoji) \(reaction.people.count)") { showReaction(message, reaction) }
-                            .accessibilityLabel(reaction.mine ? "Remove your \(reaction.emoji) reaction (\(reaction.people.count))"
+                            .accessibilityLabel(reaction.mine ? L10n.Chats.a11yRemoveYourReaction(emoji: reaction.emoji, count: L10nFormat.number(reaction.people.count))
                                                               : "\(reaction.emoji) \(reaction.people.count) reactions")
                     }
                 }

@@ -20,11 +20,11 @@ public enum GroupProfiles {
 
     /// The guest card's line (web ProfilePage `.guest-card`).
     public static func guestCard(_ name: String) -> String {
-        "\(name) joined without an account. Guests can send text and stickers, not photos or files, and have no public profile."
+        L10n.Profile.guestCardBody(name: name)
     }
 
     /// The bubble's name button (web MessageBubble `aria-label`).
-    public static func openProfileLabel(_ author: String) -> String { "Open \(author)\u{2019}s profile" }
+    public static func openProfileLabel(_ author: String) -> String { L10n.Chats.a11yOpenProfile(name: author) }
 
     /// After a profile report (web ProfilePage `notify`).
     public static let reported = "Thanks for reporting. A person will look at it."

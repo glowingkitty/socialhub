@@ -509,7 +509,7 @@ struct GroupInfoView: View {
                 .padding(.top, 6)
                 ForEach(members, id: \.self) { id in member(id, chat: chat) }
                 option(L10n.Groups.leaveGroup, glyph: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10", danger: true, id: "group-leave") { view = "leave" }
-                Text("The group’s name, photo and messages are \(EncryptionLabel.phrase(postQuantum: chat.postQuantum == true)). To deliver messages, the server knows who is in the group and who are admins.")
+                Text(L10n.Groups.privacyNote(encryption: EncryptionLabel.phrase(postQuantum: chat.postQuantum == true)))
                     .font(.lexend(11.2)).foregroundStyle(theme.muted)
             }
         }
@@ -601,7 +601,7 @@ struct GroupInfoView: View {
             Spacer()
             Button {
                 run("add", fallback: L10n.Groups.addError) { try await model.addToGroup(chat.id, personIds: picked) } then: { view = "info" }
-            } label: { GroupButtonLabel(title: busy == "add" ? L10n.Groups.adding : picked.count > 1 ? "Add \(picked.count) people" : "Add", primary: true) }
+            } label: { GroupButtonLabel(title: busy == "add" ? L10n.Groups.adding : picked.count > 1 ? L10n.Groups.addCount(count: L10nFormat.number(picked.count)) : "Add", primary: true) }
                 .buttonStyle(.pressable)
                 .disabled(picked.isEmpty || !busy.isEmpty)
                 .accessibilityIdentifier("group-add-confirm")

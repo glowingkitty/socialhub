@@ -79,7 +79,7 @@ struct ChatInfoView: View {
             return .handled
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Chat info for \(chat.title)")
+        .accessibilityLabel(L10n.Chats.a11yChatInfoFor(name: chat.title))
         .accessibilityIdentifier("chat-info")
     }
 
@@ -97,7 +97,7 @@ struct ChatInfoView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Back to the chat with \(chat.title)")
+            .accessibilityLabel(L10n.Chats.a11yBackToChatWith(name: chat.title))
             .accessibilityIdentifier("chat-info-back")
             Spacer(minLength: 0)
         }
@@ -131,7 +131,7 @@ struct ChatInfoView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(isGroup ? "Group info for \(chat.title)" : "Open \(chat.title)’s profile")
+        .accessibilityLabel(isGroup ? L10n.Groups.a11yInfoFor(name: chat.title) : L10n.Chats.a11yOpenProfile(name: chat.title))
         .accessibilityIdentifier("chat-info-person")
     }
 
@@ -163,7 +163,7 @@ struct ChatInfoView: View {
                 .opacity(chat.messages.isEmpty ? 0.5 : 1)
             disappearingRow
             if !isGroup {
-                actionRow(blocked ? "Unblock \(first)" : "Block \(first)", icon: "nosign",
+                actionRow(blocked ? L10n.Chats.unblockName(name: first) : "Block \(first)", icon: "nosign",
                           color: blocked ? theme.ink : danger, identifier: "chat-info-block") {
                     if blocked { unblock() } else { asking = true }
                 }

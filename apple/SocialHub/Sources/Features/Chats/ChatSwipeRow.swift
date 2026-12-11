@@ -185,7 +185,7 @@ struct ChatSwipeRow<Content: View>: View {
         .allowsHitTesting(shown)
         .animation(reduced ? nil : .easeOut(duration: 0.15), value: shown)
         .accessibilityHidden(!shown)
-        .accessibilityLabel("More actions for \(chat.title)")
+        .accessibilityLabel(L10n.Chats.a11yMoreActions(name: chat.title))
         .accessibilityIdentifier("chat-more-\(chat.id)")
     }
 

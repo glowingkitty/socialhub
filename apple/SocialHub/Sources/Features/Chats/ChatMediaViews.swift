@@ -70,7 +70,7 @@ struct ChatMediaGridView: View {
                 .accessibilityIdentifier("chat-media-retry")
             } else {
                 Text(upload.phase == .preparing ? "Preparing…" : upload.phase == .sending ? "Sending…"
-                     : "Uploading \(upload.total > 0 ? 100 * upload.done / upload.total : 0)%")
+                     : L10n.Chats.uploading(percent: L10nFormat.number(upload.total > 0 ? 100 * upload.done / upload.total : 0)))
                     .font(.lexend(12)).foregroundStyle(.white)
                 if upload.phase == .uploading {
                     ProgressView(value: Double(upload.done), total: Double(max(upload.total, 1))).tint(.white)
@@ -120,7 +120,7 @@ struct ChatMediaTile: View {
                 Text(L10n.Groups.expired).font(.lexend(12.8)).foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity)
                     .background(theme.surfaceStrong)
-                    .accessibilityLabel("\(label), expired")
+                    .accessibilityLabel(L10n.Chats.tileExpired(label: label))
             } else if state == "unavailable" || state == "requested" {
                 ChatMediaUnavailable(blur: item?.blur, requested: state == "requested", compact: tileSize.width < 150) {
                     model.requestMedia(chat.id, message.id, index)

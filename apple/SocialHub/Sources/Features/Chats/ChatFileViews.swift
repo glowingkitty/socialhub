@@ -72,7 +72,7 @@ private struct ChatFilesUploadRow: View {
                 }
             } else {
                 Text(upload.phase == .preparing ? "Preparing…" : upload.phase == .sending ? "Sending…"
-                     : "Uploading \(upload.total > 0 ? 100 * upload.done / upload.total : 0)%")
+                     : L10n.Chats.uploading(percent: L10nFormat.number(upload.total > 0 ? 100 * upload.done / upload.total : 0)))
                     .font(.lexend(11.2)).foregroundStyle(theme.muted)
                 if upload.phase == .uploading {
                     ProgressView(value: Double(upload.done), total: Double(max(upload.total, 1))).tint(theme.accent)
@@ -179,7 +179,7 @@ struct VoiceMessageView: View {
                             .background(Capsule().fill(theme.ink.opacity(0.09)))
                     }
                     .buttonStyle(.pressableFlat)
-                    .accessibilityLabel("Playback speed \(speed == 1.5 ? "1.5" : String(Int(speed)))×")
+                    .accessibilityLabel(L10n.Chats.a11yPlaybackSpeed(speed: L10nFormat.number(speed)))
                     .accessibilityIdentifier("voice-speed")
                 }
                 transcript
@@ -482,7 +482,7 @@ struct FileRowView: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(busy)
-                .accessibilityLabel("Download \(name)")
+                .accessibilityLabel(L10n.Chats.download(file: name))
                 .accessibilityIdentifier("chat-file-download-\(index)")
             }
         }
@@ -533,7 +533,7 @@ struct FileRowView: View {
             if next == "unavailable" || next == "requested" {
                 syncState = next
             } else {
-                model.notify(next == "expired" ? "“\(name)” has expired." : "“\(name)” couldn’t be downloaded. Try again.")
+                model.notify(next == "expired" ? "“\(name)” has expired." : L10n.Chats.fileDownloadError(file: name))
             }
             return nil
         }

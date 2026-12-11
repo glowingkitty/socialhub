@@ -161,7 +161,7 @@ extension AppModel {
         for (section, stack) in routes where stack.contains(.chat(id)) {
             routes[section] = stack.filter { $0 != .chat(id) }
         }
-        notify("You left \u{201C}\(title)\u{201D}")
+        notify(L10n.Groups.left(name: title))
     }
 
     /// Mute from group info (the chat list's choices) or unmute (`nil`).
