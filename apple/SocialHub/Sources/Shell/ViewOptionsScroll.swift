@@ -1,5 +1,4 @@
-// Watches the scroll view that owns the floating controls. They fold on a downward gesture
-// and restore when that same view reaches the top.
+// Watches the scroll view that owns the floating controls, including deceleration.
 // Web counterparts: frontend/src/lib/components/ViewControls.tsx, AppShell.tsx.
 import SocialHubKit
 import SwiftUI
@@ -94,6 +93,7 @@ private struct ViewOptionsScroll: ViewModifier {
     let onCollapse: (() -> Void)?
     let onTop: (() -> Void)?
     @State private var start: CGFloat?
+    @State private var collapsed = false
 
     func body(content: Content) -> some View {
         content
@@ -105,18 +105,18 @@ private struct ViewOptionsScroll: ViewModifier {
                     break
                 default:
                     start = nil
+                    if collapsed {
+                        collapsed = false
+                        onTop?()
+                        scrollReachedTop?()
+                    }
                 }
             }
-            .onScrollGeometryChange(for: CGFloat.self, of: offset) { old, position in
-                if ScrollTop.returned(previous: Double(old), position: Double(position)) {
-                    onTop?()
-                    scrollReachedTop?()
-                }
-                guard let start, ScrollTop.movedDown(from: Double(start), to: Double(position)) else { return }
-                self.start = nil
-                onCollapse?()
+            .onScrollGeometryChange(for: CGFloat.self, of: offset) { _, position in
+                guard !collapsed, let start, abs(position - start) > 1, let onCollapse else { return }
+                collapsed = true
+                onCollapse()
             }
-            .onChange(of: onCollapse != nil) { _, _ in start = nil }
     }
 
     /// Bounce at the ends and content that fits on screen should not fold the controls.

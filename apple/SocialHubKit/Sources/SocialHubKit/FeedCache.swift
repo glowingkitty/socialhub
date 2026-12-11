@@ -44,7 +44,7 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
     public static let spaceLimit = 50
     /// The sealed record stays small: media beyond this many bytes is left out (cards then show
     /// their blurred placeholder offline).
-    public static let mediaBudget = 12 * 1024 * 1024
+    public static let mediaBudget = 24 * 1024 * 1024
     public static let avatarLimit = 128 * 1024
 
     public var v: Int
@@ -95,7 +95,8 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
             guard let list = mediaItems[id], !list.isEmpty else { continue }
             items[id] = list
             for item in list.sorted(by: { $0.index < $1.index }) {
-                for part in LivePostMediaPlan.card(item) {
+                let parts = LivePostMediaPlan.card(item) + (item.mime.hasPrefix("image/") && item.document == nil ? [.full] : [])
+                for part in parts where bytes[mediaKey(id, item.index, part)] == nil {
                     guard let data = media(id, item.index, part), used + data.count <= mediaBudget else { continue }
                     used += data.count
                     bytes[mediaKey(id, item.index, part)] = data

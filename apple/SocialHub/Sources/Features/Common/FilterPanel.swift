@@ -33,6 +33,9 @@ extension AppModel {
 
     func setListSort(_ sort: ListSort, for section: AppSection) {
         if sort == .nearby { sorts[section] = nil } else { sorts[section] = sort }
+        #if os(iOS)
+        WatchCompanion.shared.sendPreferences()
+        #endif
     }
 
     func listSortBinding(for section: AppSection) -> Binding<ListSort> {

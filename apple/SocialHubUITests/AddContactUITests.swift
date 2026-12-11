@@ -36,6 +36,8 @@ final class AddContactUITests: SocialHubUITestCase {
         let app = launch(extra: ["-SHNoLocation"])
         waitFor(app.buttons["add-fab"])
         app.buttons["add-fab"].tap()
+        waitFor(app.buttons["people-add-scan"])
+        app.buttons["people-add-scan"].tap()
         let title = any(app, "add-contact-scanner-title")
         waitFor(title)
         waitForLabel(title, containing: "Tap via NFC or scan QR code")
@@ -57,6 +59,8 @@ final class AddContactUITests: SocialHubUITestCase {
         let app = launch(extra: ["-SHNoLocation"])
         waitFor(app.buttons["add-fab"])
         app.buttons["add-fab"].tap()
+        waitFor(app.buttons["people-add-scan"])
+        app.buttons["people-add-scan"].tap()
 
         let search = app.textFields["contact-search"]
         waitFor(search)

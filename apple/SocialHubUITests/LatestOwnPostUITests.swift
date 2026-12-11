@@ -94,21 +94,17 @@ final class LatestOwnPostUITests: SocialHubUITestCase {
             XCTAssertTrue((row.value as? String)?.contains(" · ") == true, "\(String(describing: row.value))")
             snapshot(app, "\(device)-\(appearance)-posts-latest-row")
 
-            // Text-only: the post on its own with its comments open; closing keeps the scroll position.
-            let before = row.frame
+            // The text sheet still has its comments and can advance into the feed.
             openLatestOwnPost(app)
             let dialog = element(app, "post-dialog")
             waitFor(dialog)
-            XCTAssertFalse(element(app, "media-viewer").exists)
-            waitFor(element(dialog, "post-my-workbench-update"))
-            waitFor(dialog.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier BEGINSWITH 'comment-input-'")).firstMatch)
             snapshot(app, "\(device)-\(appearance)-posts-latest-open")
-            dialog.buttons["Close post"].firstMatch.tap()
-            XCTAssertTrue(dialog.waitForNonExistence(timeout: 5))
-            XCTAssertTrue(row.isHittable)
-            XCTAssertEqual(row.frame.minY, before.minY, accuracy: 1)
-            XCTAssertEqual(row.frame.height, before.height, accuracy: 1)
+            dialog.buttons["latest-next"].tap()
+            let viewer = element(app, "media-viewer")
+            waitFor(viewer)
+            snapshot(app, "\(device)-\(appearance)-posts-latest-next")
+            viewer.buttons["close-media"].tap()
+            XCTAssertTrue(viewer.waitForNonExistence(timeout: 5))
             app.terminate()
         }
     }

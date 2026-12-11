@@ -29,7 +29,7 @@ struct LatestOwnRow: View {
     @Environment(\.searchHighlight) private var query
     @Environment(\.reducedMotion) private var reduced
     let post: Post
-    /// A text-only post: open it on its own with comments (PostsScreen presents it).
+    let gallery: [Post]
     let openText: () -> Void
     @State private var viewing: Post?
 
@@ -103,7 +103,7 @@ struct LatestOwnRow: View {
         .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 18))
         .accessibilityElement(children: .contain)
         .postViewerPresentation(item: $viewing) { item in
-            PostMediaViewer(posts: [item], initialIndex: 0, close: { present(nil) })
+            PostMediaViewer(posts: gallery, initialIndex: gallery.firstIndex(where: { $0.id == item.id }) ?? 0, close: { present(nil) })
                 .environment(model)
                 .environment(\.theme, theme)
                 .environment(\.searchHighlight, query)
@@ -152,12 +152,13 @@ struct LatestOwnRow: View {
 struct LatestOwnGrid: View {
     let posts: [Post]
     let columns: Int
+    let gallery: [Post]
 
     var body: some View {
         if !posts.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 LatestOwnHeading()
-                PostsMediaGrid(posts: posts, columns: columns, gallery: posts)
+                PostsMediaGrid(posts: posts, columns: columns, gallery: gallery)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("latest-own-grid")

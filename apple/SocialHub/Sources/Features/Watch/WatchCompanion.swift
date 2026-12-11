@@ -19,22 +19,26 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
         // The watch follows this app's language choice (docs/i18n.md); sent again when it changes.
         if languageObserver == nil {
             languageObserver = NotificationCenter.default.addObserver(forName: L10n.didChange, object: nil, queue: .main) { _ in
-                Task { @MainActor in WatchCompanion.shared.sendLanguage() }
+                Task { @MainActor in WatchCompanion.shared.sendPreferences() }
             }
         }
     }
 
-    /// The app's language choice as application context ("" for the system language: the
-    /// watch then follows its own); the watch applies it with `L10n.override`.
-    func sendLanguage() {
+    /// Display preferences and the current People tie breaker, shared with the paired watch.
+    func sendPreferences() {
         let session = WCSession.default
         guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
-        try? session.updateApplicationContext(["language": L10n.preference ?? ""])
+        guard let model else { return }
+        var context = ["language": L10n.preference ?? "", "circleSeed": model.circleSeed]
+        for section in [AppSection.people, .posts, .events, .spaces] {
+            context[section.rawValue] = model.listSort(for: section).rawValue
+        }
+        try? session.updateApplicationContext(context)
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         guard activationState == .activated else { return }
-        Task { @MainActor in self.sendLanguage() }
+        Task { @MainActor in self.sendPreferences() }
     }
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }

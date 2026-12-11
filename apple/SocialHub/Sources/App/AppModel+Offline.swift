@@ -120,7 +120,7 @@ extension AppModel {
               let account = live.status?.accountId, live.posts != nil else { return }
         feedCacheSaveTask?.cancel()
         feedCacheSaveTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .milliseconds(450))
             guard let self, !Task.isCancelled, let live = self.guest.live, live.isSignedIn else { return }
             let store = self.postMedia
             let media = self.liveMedia

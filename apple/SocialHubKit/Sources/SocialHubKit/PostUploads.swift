@@ -55,6 +55,7 @@ public struct PreparedPostMedia: Codable, Hashable, Identifiable, Sendable {
     public var height: Int
     public var duration: Double?
     public var drawing: DrawingVectors?
+    public var fromCamera: Bool?
     public var document: PostDocument? = nil
     /// Videos: the poster frame at full size.
     public var hasPoster: Bool

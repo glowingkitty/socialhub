@@ -454,16 +454,16 @@ final class PostComposerModel {
 
     // MARK: Attachments
 
-    func attach(_ sources: [PostAttachSource]) {
+    func attach(_ sources: [PostAttachSource], fromCamera: Bool = false) {
         guard !sources.isEmpty, preparing.isEmpty, !publishing, !suspended, let app else { return }
         let files = app.postDraft.files
         processing = Task {
-            await prepare(sources, files: files)
+            await prepare(sources, files: files, fromCamera: fromCamera)
             processing = nil
         }
     }
 
-    private func prepare(_ sources: [PostAttachSource], files: PostDraftFiles) async {
+    private func prepare(_ sources: [PostAttachSource], files: PostDraftFiles, fromCamera: Bool) async {
         error = ""
         held = false
         var errors: [String] = []
@@ -485,7 +485,9 @@ final class PostComposerModel {
             let work = Task.detached { try await Self.processKeepingOriginal(source, id: id, files: files) { throttle($0) } }
             preparations[id] = work
             do {
-                let (item, original, found, gps) = try await work.value
+                let (captured, original, found, gps) = try await work.value
+                var item = captured
+                item.fromCamera = fromCamera
                 if work.isCancelled {
                     files.remove(item.id)
                 } else {
@@ -758,7 +760,9 @@ final class PostComposerModel {
                 self.photoPositions[prepared.id] = gps
                 self.originals[prepared.id] = PhotoEditOrigin(source: original.source, edit: next, kept: original.kept, baseDrawing: original.baseDrawing)
                 if self.live { app.guest.live?.uploads.discard(id) }
-                self.media[index] = prepared
+                var replacement = prepared
+                replacement.fromCamera = self.media[index].fromCamera
+                self.media[index] = replacement
                 if self.editing == id { self.editing = nil }
                 if !self.isPreview { app.postDraft.remove([id]) }
                 if self.live && self.sendable(prepared.id) { app.guest.live?.uploads.add(prepared) }

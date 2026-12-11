@@ -18,7 +18,7 @@ struct EventsScreen: View {
     /// Going only and the selected interests live in the model (the filter button counts them).
     private var goingOnly: Bool { model.onlyMine.contains(.events) }
     @State private var interestedOnly = false
-    @State private var sort: ListSort = .nearby
+    private var sort: ListSort { model.listSort(for: .events) }
 
     /// Everything the list is computed from.
     private struct Inputs: Equatable {
@@ -71,7 +71,7 @@ struct EventsScreen: View {
                                                          filter: goingOnly ? .going : interestedOnly ? .interested : .all,
                                                          interests: model.sectionInterests[.events] ?? []),
                           filterLabels: (all: L10n.Events.allEvents, mine: L10n.Events.filterGoing),
-                          onlyMine: model.onlyMineBinding(for: .events), sort: $sort,
+                          onlyMine: model.onlyMineBinding(for: .events), sort: model.listSortBinding(for: .events),
                           interestOptions: list.interestOptions,
                           interests: model.interestsBinding(for: .events), interested: $interestedOnly,
                           banner: model.itemNotices.isEmpty ? nil : AnyView(ItemNoticesView()))

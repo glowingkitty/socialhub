@@ -306,7 +306,7 @@ struct PostMediaViewer: View {
                 // The full photo (or the video's full poster) over the feed size (web PostMediaViewer).
                 LocalPostImage(attachment: local, part: local.isVideo ? .poster : .full, contentMode: .fit)
                     .checkingSensitive(from: item.authorId)
-            } else {
+            } else if PostsMediaGrid.hasMedia(item) {
                 WebPhoto(path: item.image ?? "media:post/\(item.id)", contentMode: .fit, placeholderKey: "post/\(item.id)", // i18n-ignore: id
                          shape: item.mediaLayout == "portrait" ? .portrait : .landscape)
             }
@@ -1004,8 +1004,6 @@ struct PostMediaViewer: View {
         let author = model.person(item.authorId)
         // The name the post's audience sees (web `postAuthorName`): public posts the username.
         let name = author.map { DisplayName.postAuthor($0, post: item, own: model.isOwnPost(item)) } ?? ""
-        // Only the author sees who a post is for, as its icon (web viewer, 29 Nov 2026).
-        let audience = AudienceKind(audience: item.audience)
         return HStack(spacing: 8) {
             Button {
                 dismiss {
@@ -1018,20 +1016,16 @@ struct PostMediaViewer: View {
                     Avatar(path: author?.avatar, size: 40, id: author?.id, name: author?.name)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(SearchHighlight.text(name, query: query, theme: theme)).font(.lexend(15, .bold)).lineLimit(1)
-                        HStack(spacing: 4) {
-                            Text(ownAudience == nil ? time : "\(time) ·")
-                            if let audience { AudienceIconView(kind: audience, size: 14).accessibilityLabel(audience.postLabel) }
-                        }
-                        .font(.lexend(11)).foregroundStyle(.white.opacity(0.78))
-                        .lineLimit(1)
+                        Text(time).font(.lexend(11)).foregroundStyle(.white.opacity(0.78)).lineLimit(1)
                     }
                 }
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel([name, time, ownAudience?.postLabel].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityLabel([name, time].joined(separator: ", "))
             .accessibilityIdentifier("media-author")
             .accessibilityHint(L10n.Posts.a11yOpensProfile)
             Spacer(minLength: 0)
+            PostAudienceDetailsButton(post: item)
             if onPost != nil {
                 Button { leave(postId: item.id) } label: {
                     Text(L10n.Posts.viewPost)

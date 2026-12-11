@@ -105,6 +105,7 @@ struct AppShell: View {
     @Environment(\.reducedMotion) private var reduced
     @State private var collapsedControls: AppSection?
     @State private var chromeHidden = false
+    @State private var peopleAddOpen = false
     @State private var keyboardOpen = false
     @State private var activeSearch: AppModel.SearchScope?
     @State private var pointerAtEdge = false
@@ -122,7 +123,7 @@ struct AppShell: View {
     private var callScreenOpen: Bool { model.calls?.current != nil && model.calls?.minimized == false }
 
     private var keepControlsVisible: Bool {
-        keyboardOpen || activeSearch != nil || model.section == .addContact || model.overlay != .none
+        peopleAddOpen || keyboardOpen || activeSearch != nil || model.section == .addContact || model.overlay != .none
             || model.sectionModalOpen || !model.chromeHolds.isEmpty
             || model.topRoute?.allowsScrollChrome == false
     }
@@ -359,6 +360,23 @@ struct AppShell: View {
                 if model.signupInterestsOpen {
                     SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false; model.signupImportOpen = true } })
                         .zIndex(31)
+                }
+                if peopleAddOpen {
+                    PostDialogCard(label: L10n.A11y.addContact, identifier: "people-add-options", close: { peopleAddOpen = false }) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ItemButton(title: L10n.A11y.addContact, identifier: "people-add-scan") {
+                                peopleAddOpen = false
+                                go(.addContact)
+                            }
+                            ItemButton(title: L10n.AddContact.importContacts, identifier: "people-contact-import") {
+                                peopleAddOpen = false
+                                model.contactImportOpen = true
+                            }
+                        }
+                    } actions: {
+                        ChatDialogButton(title: L10n.Common.close, identifier: "people-add-close") { peopleAddOpen = false }
+                    }
+                    .zIndex(140)
                 }
                 if model.contactImportOpen || model.signupImportOpen || model.guest.live?.signupPeopleStep == true {
                     let onboarding = model.signupImportOpen || model.guest.live?.signupPeopleStep == true
@@ -685,7 +703,7 @@ struct AppShell: View {
 
     private func add() {
         switch model.section {
-        case .people: go(.addContact)
+        case .people: peopleAddOpen = true
         default: model.requestAdd(in: model.section)
         }
     }

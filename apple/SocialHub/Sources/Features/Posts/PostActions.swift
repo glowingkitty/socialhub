@@ -22,6 +22,7 @@ enum PostDialog: Identifiable, Equatable {
     case delete(String)
     /// "Who can see this post?" (PostAudienceDialog.swift).
     case audience(String)
+    case details(String)
     /// "Stop sharing this post by link?".
     case stopSharing(String)
     /// Edit post (PostEditSheet.swift).
@@ -35,6 +36,7 @@ enum PostDialog: Identifiable, Equatable {
         switch self {
         case .report(let post): "report-\(post)" // i18n-ignore: automation identifier
         case .delete(let post): "delete-\(post)" // i18n-ignore: automation identifier
+        case .details(let post): "details-\(post)" // i18n-ignore: automation identifier
         case .audience(let post): "audience-\(post)" // i18n-ignore: automation identifier
         case .stopSharing(let post): "stop-sharing-\(post)" // i18n-ignore: automation identifier
         case .edit(let post): "edit-\(post)" // i18n-ignore: automation identifier
@@ -46,7 +48,7 @@ enum PostDialog: Identifiable, Equatable {
 
     var postId: String {
         switch self {
-        case .report(let post), .delete(let post), .audience(let post), .stopSharing(let post), .edit(let post), .editHistory(let post),
+        case .report(let post), .delete(let post), .audience(let post), .details(let post), .stopSharing(let post), .edit(let post), .editHistory(let post),
              .reportComment(let post, _), .deleteComment(let post, _): post
         }
     }
@@ -322,6 +324,7 @@ extension AppModel {
                             mirrorLive()
                         }
                         liveMediaRevision += 1
+                        scheduleFeedCacheSave()
                     } catch {
                         // Try again the next time the viewer opens it.
                         liveMediaFull.remove(postId)
@@ -334,6 +337,14 @@ extension AppModel {
 
     func postMediaBytes(post: String, index: Int, part: PostMediaPart) async throws -> Data {
         if let live = guest.live, live.isSignedIn, live.postMediaItems[post] != nil {
+            if let snapshot = feedCacheSaved, snapshot.account == live.status?.accountId,
+               let cached = snapshot.posts.first(where: { $0.id == post }),
+               let current = live.posts?.first(where: { $0.id == post }),
+               cached.revision == current.revision, cached.audience == current.audience,
+               snapshot.mediaItems[post] == live.postMediaItems[post],
+               let bytes = snapshot.media[FeedSnapshot.mediaKey(post, index, part)] {
+                return bytes
+            }
             return try await live.postMedia(post: post, index: index, part: part)
         }
         return try await publicMediaBytes(post: post, index: index, part: part)
@@ -623,6 +634,10 @@ struct PostDialogLayer: View {
             }
         case .delete(let id):
             DeletePostDialog(close: close) { try await model.deletePost(id) }
+        case .details(let id):
+            if let post = model.postById(id) {
+                PostDetailsDialog(post: post, close: close)
+            }
         case .audience(let id):
             if let post = model.postById(id) {
                 PostAudienceDialog(current: post.audience, close: close) { audience in

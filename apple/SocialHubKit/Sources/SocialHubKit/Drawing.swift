@@ -51,11 +51,11 @@ public enum ShapeCorrection {
             return [start, InkPoint(x: abs(end.x - start.x) < gap * 0.09 ? start.x : end.x,
                                     y: abs(end.y - start.y) < gap * 0.09 ? start.y : end.y)]
         }
-        if gap < size * 0.24, min(w, h) > 16, length > size * 2.2, length < size * 3.6 {
+        if gap < size * 0.24, min(w, h) > 16, length > size * 1.8, length < size * 3.6 {
             let cx = x + w / 2, cy = y + h / 2
             let corners = [InkPoint(x: x, y: y), InkPoint(x: x + w, y: y), InkPoint(x: x + w, y: y + h), InkPoint(x: x, y: y + h)]
             let boxError = points.reduce(0.0) { total, p in total + min(p.x - x, x + w - p.x, p.y - y, y + h - p.y) } / Double(points.count)
-            if boxError / min(w, h) < 0.055, corners.allSatisfy({ c in points.contains { $0.distance(to: c) < size * 0.18 } }) {
+            if boxError / min(w, h) < 0.055, corners.allSatisfy({ c in points.contains { $0.distance(to: c) < size * 0.10 } }) {
                 return corners + [corners[0]]
             }
             let ellipseError = points.reduce(0.0) { total, p in

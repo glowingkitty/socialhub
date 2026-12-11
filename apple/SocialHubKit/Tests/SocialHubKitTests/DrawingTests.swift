@@ -28,3 +28,17 @@ final class DrawingTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(PhotoEdit.self, from: JSONEncoder().encode(PhotoEdit.original)).strokes)
     }
 }
+
+extension DrawingTests {
+    func testNearClosedCircleAfterRectangle() {
+        let rectangle = [InkPoint(x: 0, y: 0), InkPoint(x: 85, y: 0), InkPoint(x: 85, y: 55),
+                         InkPoint(x: 0, y: 55), InkPoint(x: 0, y: 0)]
+        let circle = (0...30).map { index in
+            let angle = Double(index) * (2 * .pi - 0.32) / 30
+            return InkPoint(x: 120 + 30 * cos(angle), y: 55 + 29 * sin(angle))
+        }
+        let corrected = [rectangle, circle].map(ShapeCorrection.correct)
+        XCTAssertEqual(corrected.map(\.count), [5, 73])
+        XCTAssertEqual(corrected[1].first, corrected[1].last)
+    }
+}

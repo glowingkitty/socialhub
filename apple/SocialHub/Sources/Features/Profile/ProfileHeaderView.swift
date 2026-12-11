@@ -696,12 +696,13 @@ struct ProfileButton: View {
 struct ProfilePanel<Content: View>: View {
     @Environment(\.theme) private var theme
     var spacing: CGFloat = 18
+    var accented = false
     @ViewBuilder var content: () -> Content
     var body: some View {
         VStack(alignment: .leading, spacing: spacing, content: content)
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surfaceSoft))
+            .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(accented ? theme.accentSoft : theme.surfaceSoft))
             .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
     }
 }

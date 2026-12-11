@@ -16,6 +16,7 @@ struct PostSheet<Content: View>: View {
     var closeLabel: String
     var identifier: String
     let close: () -> Void
+    var next: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
     @State private var shown = false
     @State private var drag: CGFloat = 0
@@ -63,6 +64,18 @@ struct PostSheet<Content: View>: View {
                 Capsule().fill(theme.line).frame(width: 40, height: 5).padding(.top, 8)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
+                if let next {
+                    Button(action: next) {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.ink)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(theme.surfaceSoft))
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(.trailing, 54).padding(.top, 8)
+                    .accessibilityLabel(L10n.Posts.a11yNextMedia)
+                    .accessibilityIdentifier("latest-next")
+                }
                 Button(action: dismiss) {
                     Text("×").font(.lexend(22)).foregroundStyle(theme.ink)
                         .frame(width: 36, height: 36)
@@ -100,6 +113,9 @@ struct PostSheet<Content: View>: View {
                 let speed = value.predictedEndTranslation.height - value.translation.height
                 if value.translation.height > Self.closeDistance || (value.translation.height > 24 && speed * 4 > Self.closeSpeed) {
                     dismiss()
+                } else if let next, value.translation.height < -Self.closeDistance,
+                          -value.translation.height > 2 * abs(value.translation.width) {
+                    next()
                 } else {
                     withAnimation(reduced ? nil : Motion.chrome) { drag = 0 }
                 }

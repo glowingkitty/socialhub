@@ -9,8 +9,11 @@ final class DrawingUITests: SocialHubUITestCase {
     func testMultipleSketchesOnOnePost() {
         let app = launch(section: "posts")
         let sketch = app.buttons["post-add-sketch"]
-        waitFor(sketch)
+        let more = app.buttons["post-more"]
+        waitFor(more)
         for index in 0..<2 {
+            more.tap()
+            waitFor(sketch)
             sketch.tap()
             waitFor(canvas(app))
             XCTAssertTrue(app.buttons["Shape correction"].isSelected)

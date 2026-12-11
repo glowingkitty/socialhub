@@ -229,15 +229,6 @@ struct PostCard: View {
                     .padding(.top, 6)
             }
             if !shared, model.isOwnPost(item) { ownStatus(item) }
-            // Only the author: where this public post was cross-posted through Buffer (web CrosspostStatus).
-            if !shared, model.isOwnPost(item), item.audience == "public",
-               !(model.crosspostResults[item.id] ?? item.crossposts ?? []).isEmpty {
-                CrosspostStatusView(postId: item.id, rows: item.crossposts ?? [])
-            } else if let links = item.crosspostLinks, !links.isEmpty {
-                PublicCrosspostLinks(links: links)
-            }
-            let gatherings = SharedPostLink.gatheringReferences(in: item.text)
-            let reference = SharedPostLink.reference(in: gatherings.text)
             let postText = VStack(alignment: .leading, spacing: 3) {
                 let text = reference?.text ?? gatherings.text
                 if !text.isEmpty { Text(SearchHighlight.text(text, query: query, theme: theme)) }
@@ -257,7 +248,7 @@ struct PostCard: View {
             }
             .frame(maxHeight: hasMedia ? 112 : max(64, viewportHeight - 190))
             .padding(.horizontal, 19)
-            .padding(.top, hasMedia ? (metrics.wide ? 16 : 7) : 17)
+            .padding(.top, listScope.profileID != nil && model.isOwnPost(item) ? 3 : (hasMedia ? (metrics.wide ? 16 : 7) : 17))
             .padding(.bottom, hasMedia ? (metrics.wide ? 18 : 14) : 13)
             Group {
                 if item.pendingMediaCount > 0 { pendingMedia }
@@ -371,15 +362,12 @@ struct PostCard: View {
             .accessibilityLabel(headerLabel(item, time: time))
             .accessibilityHint(authorTarget(item).isEmpty ? "" : L10n.Posts.a11yOpensAuthorProfile)
             .accessibilityIdentifier("post-author-\(item.id)")
+            Spacer(minLength: 0)
             if ownIcons {
                 PostOwnIconButtons(post: item, openShare: { if panel != .share { toggle(.share) } })
-            } else if !shared, let audience = AudienceKind(audience: item.audience) {
-                AudienceIconView(kind: audience)
-                    .foregroundStyle(theme.muted)
-                    .accessibilityLabel(audience.postLabel)
-                    .accessibilityIdentifier("post-audience-label-\(item.id)")
+            } else if !shared {
+                PostAudienceDetailsButton(post: item)
             }
-            Spacer(minLength: 0)
         }
         .padding(.top, metrics.wide ? 14 : 10)
         .padding(.leading, metrics.wide ? 15 : 9)
@@ -736,21 +724,7 @@ struct PostOwnIconButtons: View {
     var body: some View {
         let kind = AudienceKind(audience: post.audience) ?? .met
         HStack(spacing: 2) {
-            Button {
-                model.postMenu = nil
-                model.postDialog = .audience(post.id)
-            } label: {
-                AudienceIconView(kind: kind)
-                    .foregroundStyle(kind == .close ? theme.accent : theme.muted)
-                    .frame(width: 36, height: 36)
-                    .contentShape(Circle())
-            }
-            // The shared button shadow and press feedback (web b65c972).
-            .buttonStyle(.pressable)
-            .help(kind.postLabel)
-            .accessibilityLabel(PostOwnIcons.audienceLabel(post.audience))
-            .audienceGlyphHook(kind)
-            .accessibilityIdentifier("post-audience-icon-\(post.id)")
+            PostAudienceDetailsButton(post: post)
             if PostOwnIcons.showsLink(audience: post.audience, sharedByLink: post.sharedByLink) {
                 Button(action: openShare) {
                     PostLinkIconView()

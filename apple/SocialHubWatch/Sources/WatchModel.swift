@@ -78,7 +78,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     let testing: Bool
     /// UI tests (`-SHWatchUITest`), readable from views that have no model.
     nonisolated static var testing: Bool { ProcessInfo.processInfo.arguments.contains("-SHWatchUITest") }
-    let circleSeed: String
+    private(set) var circleSeed: String
 
     // Navigation and list choices (presentation state, like iOS AppModel).
     var tab: WatchTab = .people
@@ -91,6 +91,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var postFilter: PostFilter = .all
     /// Posts filter as on iOS: sort, who shared it with whom, list or grid.
     var postSort: ListSort = .nearby
+    var peopleSort: ListSort = .nearby
+    var eventSort: ListSort = .nearby
+    var spaceSort: ListSort = .nearby
     var postAudience: PostAudienceFilter = .all
     var postsGrid = UserDefaults.standard.bool(forKey: "watch.postsGrid") {
         didSet { UserDefaults.standard.set(postsGrid, forKey: "watch.postsGrid") }
@@ -131,6 +134,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     @ObservationIgnored private var chatListSaved: ChatListSnapshot?
     @ObservationIgnored private var cachedChatAccount: String?
     @ObservationIgnored private var ownIdentityLoaded = false
+    @ObservationIgnored private let fallbackPosts: [Post]
+    @ObservationIgnored private let fallbackEvents: [EventItem]
 
     override init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -144,6 +149,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         var initial = repository.loadState()
         // A guest has no posts of their own yet (the sample person's posts are not theirs; iOS).
         if !fixtureMode { initial.posts.removeAll { $0.authorId == initial.me.id } }
+        fallbackPosts = initial.posts.filter { $0.authorId != initial.me.id }
+        fallbackEvents = initial.events
         state = initial
         circleSeed = Self.value("-SHSeed") ?? "watch"
         super.init()
@@ -244,7 +251,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     func start() async {
         guard !ready else { return }
-        defer { ready = true }
+        ready = true
+        // Give the first screen a chance to draw before opening the journal or reaching the network.
+        await Task.yield()
         if WCSession.isSupported(), !testing {
             WCSession.default.delegate = self
             WCSession.default.activate()
@@ -349,10 +358,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         var next = state
         LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId,
                          reminders: live.isSignedIn ? live.reminders.mapValues(\.at) : nil, to: &next)
-        let me = state.me.id
-        LiveMirror.apply(posts: live.isSignedIn ? (live.posts ?? []) : nil,
-                         fixtures: repository.loadState().posts.filter { $0.authorId != me }, to: &next)
-        LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil, fixtures: repository.loadState().events, to: &next)
+        LiveMirror.apply(posts: live.isSignedIn ? (live.posts ?? []) : nil, fixtures: fallbackPosts, to: &next)
+        LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil, fixtures: fallbackEvents, to: &next)
         for (id, messages) in phoneHistory {
             if let index = next.conversations.firstIndex(where: { $0.id == id }) {
                 next.conversations[index].messages = WatchPhoneHistory.merge(next.conversations[index].messages, phone: messages)
@@ -462,7 +469,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     /// The People cards in the iOS order: your saved contacts and connections, the circles
     /// (Nearby first), real public profiles, then the dummy profiles.
     var peopleEntries: [PeopleEntry] {
-        let query = PeopleDirectory.Query(filter: circleFilter, search: searches[.people] ?? "", sort: .nearby)
+        let query = PeopleDirectory.Query(filter: circleFilter, search: searches[.people] ?? "", sort: peopleSort)
         let guestPreview = live != nil && !signedIn
         let connections = guestPreview ? state.people.filter { $0.id.hasPrefix(LiveMirror.personPrefix) } : []
         let available = live == nil ? allPeople : allPeople.filter { person in
@@ -769,7 +776,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         let list = Gatherings.filterEvents(allEvents, search: searches[.events] ?? "", goingOnly: goingOnly,
                                            hostName: { self.person($0)?.name })
         let groups = DemoFiller.trailing(list, isFiller: { self.isFiller(event: $0) }) { items, _ in
-            Gatherings.eventGroups(items, sort: .nearby, grouper: self.grouper, here: self.peopleCity,
+            Gatherings.eventGroups(items, sort: self.eventSort, grouper: self.grouper, here: self.peopleCity,
                                    pointOf: { Gatherings.eventPoint($0, fixtures: self.fixtures) })
         }
         return groups.flatMap(\.items)
@@ -788,7 +795,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var spaceList: [SpaceItem] {
         let list = Gatherings.filterSpaces(allSpaces, search: searches[.spaces] ?? "", savedOnly: savedOnly,
                                            hostName: { self.person($0)?.name })
-        return Gatherings.spaceGroups(list, sort: .nearby, grouper: grouper, here: peopleCity,
+        return Gatherings.spaceGroups(list, sort: spaceSort, grouper: grouper, here: peopleCity,
                                       pointOf: { Gatherings.point($0, fixtures: self.fixtures) }).flatMap(\.items)
     }
 
@@ -831,9 +838,12 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     // MARK: Chats (iOS AppModel+Chats)
 
     var chats: [Conversation] {
-        let listed = RequestChats.listed(state.conversations, openId: nil)
-        let filtered = ChatList.filter(listed, search: searches[.chats] ?? "", filter: chatFilter, person: { self.person($0) })
-        return ChatList.recent(filtered) + ChatList.earlier(filtered)
+        let listed = RequestChats.listed(state.conversations, openId: live?.openChatId)
+        let filtered = ChatList.filter(listed, search: searches[.chats] ?? "", filter: chatFilter,
+                                       person: { self.person($0) },
+                                       met: { ChatMet.place($0, people: self.state.people, contacts: self.state.contacts) })
+        let ordered = ChatActions.listOrder(filtered, archived: false)
+        return ChatList.recent(ordered) + ChatList.earlier(ordered)
     }
 
     func conversation(_ id: String) -> Conversation? { state.conversations.first { $0.id == id } }
@@ -1126,24 +1136,30 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         let reachable = session.isReachable
-        let language = session.receivedApplicationContext["language"] as? String
+        let preferences = session.receivedApplicationContext as? [String: String] ?? [:]
         Task { @MainActor in
             self.phoneReachable = reachable
-            self.usePhoneLanguage(language)
+            self.usePhonePreferences(preferences)
         }
     }
 
     /// The iPhone app's language choice (WatchCompanion's application context; empty: the phone
     /// follows its system language, so this watch follows its own).
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        let language = applicationContext["language"] as? String
-        Task { @MainActor in self.usePhoneLanguage(language) }
+        let preferences = applicationContext as? [String: String] ?? [:]
+        Task { @MainActor in self.usePhonePreferences(preferences) }
     }
 
-    func usePhoneLanguage(_ code: String?) {
-        guard let code else { return }
-        L10n.override(code.isEmpty ? nil : code)
-        if language != L10n.language { language = L10n.language }
+    private func usePhonePreferences(_ preferences: [String: String]) {
+        if let code = preferences["language"] {
+            L10n.override(code.isEmpty ? nil : code)
+            if language != L10n.language { language = L10n.language }
+        }
+        if let seed = preferences["circleSeed"], !seed.isEmpty { circleSeed = seed }
+        if let sort = preferences["people"].flatMap(ListSort.init(rawValue:)) { peopleSort = sort }
+        if let sort = preferences["posts"].flatMap(ListSort.init(rawValue:)) { postSort = sort }
+        if let sort = preferences["events"].flatMap(ListSort.init(rawValue:)) { eventSort = sort }
+        if let sort = preferences["spaces"].flatMap(ListSort.init(rawValue:)) { spaceSort = sort }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {

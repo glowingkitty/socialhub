@@ -14,7 +14,7 @@ struct SpacesScreen: View {
 
     /// Going/Saved only and the selected interests live in the model (the filter button counts them).
     private var savedOnly: Bool { model.onlyMine.contains(.spaces) }
-    @State private var sort: ListSort = .nearby
+    private var sort: ListSort { model.listSort(for: .spaces) }
     @State private var adding = false
 
     /// Everything the list is computed from.
@@ -64,7 +64,7 @@ struct SpacesScreen: View {
                                                              filter: savedOnly ? .saved : .all,
                                                              interests: model.sectionInterests[.spaces] ?? []),
                               filterLabels: (all: L10n.Spaces.allSpaces, mine: L10n.Spaces.filterSaved),
-                              onlyMine: model.onlyMineBinding(for: .spaces), sort: $sort,
+                              onlyMine: model.onlyMineBinding(for: .spaces), sort: model.listSortBinding(for: .spaces),
                               interestOptions: list.interestOptions,
                               interests: model.interestsBinding(for: .spaces))
                 .offlineBanner(model.offlineFeedNotice)

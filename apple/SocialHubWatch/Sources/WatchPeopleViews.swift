@@ -550,6 +550,10 @@ struct FilterScreen: View {
                 } onSubmit: { model.searches[tab] = $0 }
                 switch tab {
                 case .people:
+                    heading(L10n.Watch.sort)
+                    ForEach(Sorts.options(for: .people), id: \.id) { option in
+                        choice(option.label, model.peopleSort == option.id) { model.peopleSort = option.id }
+                    }
                     ForEach(CircleFilter.allCases, id: \.self) { item in choice(item.label, model.circleFilter == item) { model.circleFilter = item } }
                 case .posts:
                     heading(L10n.Watch.view)
@@ -563,8 +567,16 @@ struct FilterScreen: View {
                     ForEach(PostAudienceFilter.allCases, id: \.self) { item in choice(item.label, model.postAudience == item) { model.postAudience = item } }
                     Toggle(L10n.Watch.hideAiImages, isOn: $model.hideAiMedia).font(WatchFont.body)
                 case .events:
+                    heading(L10n.Watch.sort)
+                    ForEach(Sorts.options(for: .events), id: \.id) { option in
+                        choice(option.label, model.eventSort == option.id) { model.eventSort = option.id }
+                    }
                     Toggle(L10n.Watch.goingOnly, isOn: $model.goingOnly).font(WatchFont.body)
                 case .spaces:
+                    heading(L10n.Watch.sort)
+                    ForEach(Sorts.options(for: .spaces), id: \.id) { option in
+                        choice(option.label, model.spaceSort == option.id) { model.spaceSort = option.id }
+                    }
                     Toggle(L10n.Watch.savedOnly, isOn: $model.savedOnly).font(WatchFont.body)
                 case .chats:
                     ForEach(ChatFilter.Who.allCases, id: \.self) { who in

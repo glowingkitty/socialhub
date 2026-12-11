@@ -144,16 +144,6 @@ struct PostComposer: View {
               !(composer.paused && composer.audience == "public") else { return "" }
         return QuotaCopy.note(composer.quota, audience: composer.audience)
     }
-    /// The camera button: a capture device (macOS, inline) or the system camera (iOS).
-    private var hasCamera: Bool {
-        let args = ProcessInfo.processInfo.arguments
-        if args.contains("-SHUITest"), args.contains("-SHTestCameraAvailable") { return true }
-        #if os(iOS)
-        return UIImagePickerController.isSourceTypeAvailable(.camera)
-        #else
-        return AVCaptureDevice.default(for: .video) != nil
-        #endif
-    }
     private var expanded: Bool {
         textFocused || !composer.media.isEmpty || !composer.preparing.isEmpty
             || composer.blocked != nil || composer.publishing || composer.paidQuestion != nil
@@ -173,6 +163,7 @@ struct PostComposer: View {
     }
 
     @State private var choosingProject = false
+    @State private var showingMore = false
     private var postMentions: some View {
         Group {
             if textFocused,
@@ -236,7 +227,7 @@ struct PostComposer: View {
             if picker == .camera {
                 PostCamera(onPhoto: { data in
                     composer.picker = nil
-                    composer.attach([.photo(data)])
+                    composer.attach([.photo(data)], fromCamera: true)
                 }, onClose: { composer.picker = nil })
             }
             if picker != .audience && composer.crossPublic && !composer.crossChannels.isEmpty { crosspostSummary }
@@ -282,12 +273,40 @@ struct PostComposer: View {
         #if os(iOS)
         // OS-owned flow: the system camera with photo and video (allowed difference: its UI).
         .fullScreenCover(isPresented: $systemCamera) {
-            SystemPostCamera(onPhoto: { data in composer.attach([.photo(data)]) },
-                             onVideo: { url in composer.attach([.videoFile(url)]) },  // the camera's recording, same preparation
+            SystemPostCamera(onPhoto: { data in composer.attach([.photo(data)], fromCamera: true) },
+                             onVideo: { url in composer.attach([.videoFile(url)], fromCamera: true) },  // the camera's recording, same preparation
                              onClose: { systemCamera = false })
                 .ignoresSafeArea()
         }
         #endif
+        .postViewerPresentation(isPresented: $showingMore) {
+            PostDialogCard(label: L10n.Common.more, identifier: "post-more-options", close: { showingMore = false }) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ItemButton(title: L10n.Composer.a11yAddMedia, identifier: "post-add-media") {
+                        showingMore = false
+                        pickMedia()
+                    }
+                    .disabled(composer.working || composer.suspended)
+                    ItemButton(title: L10n.Composer.a11yAddSketch, identifier: "post-add-sketch") {
+                        showingMore = false
+                        textFocused = false
+                        sketch = true
+                    }
+                    .disabled(composer.working || composer.suspended || composer.media.count >= PostMediaLimits.maxImages || composer.media.contains(where: \.isVideo))
+                    ItemButton(title: L10n.Composer.referenceProject, identifier: "post-projects") {
+                        showingMore = false
+                        choosingProject = true
+                        model.loadProjects(of: "me")
+                    }
+                    .disabled(composer.locked)
+                }
+            } actions: {
+                ChatDialogButton(title: L10n.Common.close, identifier: "post-more-close") { showingMore = false }
+            }
+            .presentationBackground(.clear)
+            .environment(model)
+            .environment(\.theme, theme)
+        }
         .postViewerPresentation(isPresented: audiencePresented) {
             composerAudienceSheet
                 .presentationBackground(.clear)
@@ -696,33 +715,11 @@ struct PostComposer: View {
 
     private func toolbar(wide: Bool) -> some View {
         HStack(spacing: 4) {
-            Button(action: pickMedia) {
-                chip(icon: "arrow.up.to.line", active: !composer.media.isEmpty)
-            }
-            .buttonStyle(.pressable)
-            .disabled(composer.working || composer.suspended)
-            .accessibilityLabel(L10n.Composer.a11yAddMedia)
-            .accessibilityIdentifier("post-add-media")
-            if hasCamera {
-                Button(action: openCamera) { chip(icon: "camera.fill", active: picker == .camera || systemCamera) }
-                    .buttonStyle(.pressable)
-                    .disabled(composer.working || composer.suspended)
-                    .accessibilityLabel(L10n.Composer.a11yTakePhoto)
-                    .accessibilityIdentifier("post-camera")
-            }
-            Button { textFocused = false; sketch = true } label: { chip(icon: "pencil", active: false) }
+            Button(action: openCamera) { chip(icon: "camera.fill", active: picker == .camera || systemCamera) }
                 .buttonStyle(.pressable)
-                .disabled(composer.working || composer.suspended || composer.media.count >= PostMediaLimits.maxImages || composer.media.contains(where: \.isVideo))
-                .accessibilityLabel(L10n.Composer.a11yAddSketch)
-                .accessibilityIdentifier("post-add-sketch")
-            Button {
-                choosingProject.toggle()
-                if choosingProject { model.loadProjects(of: "me") }
-            } label: { chip(project: true, active: composer.projectReference != nil || choosingProject) }
-                .buttonStyle(.pressable)
-                .disabled(composer.locked)
-                .accessibilityLabel(L10n.Composer.referenceProject)
-                .accessibilityIdentifier("post-projects")
+                .disabled(composer.working || composer.suspended)
+                .accessibilityLabel(L10n.Composer.a11yTakePhoto)
+                .accessibilityIdentifier("post-camera")
             Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
                 .buttonStyle(.pressable)
                 .disabled(composer.locked)
@@ -738,6 +735,20 @@ struct PostComposer: View {
             .accessibilityLabel(L10n.Composer.a11yAudience(audience: audienceLabel))
             .audienceGlyphHook(AudienceKind(audience: composer.audience))
             .accessibilityIdentifier("post-audience")
+            Button {
+                showingMore.toggle()
+            } label: {
+                chip(icon: "ellipsis", active: showingMore)
+                    .overlay(alignment: .topTrailing) {
+                        if composer.projectReference != nil || composer.media.contains(where: { $0.fromCamera != true }) {
+                            Circle().fill(theme.accent).frame(width: 6, height: 6).padding(5)
+                        }
+                    }
+            }
+            .buttonStyle(.pressable)
+            .disabled(composer.locked)
+            .accessibilityLabel(L10n.Common.more)
+            .accessibilityIdentifier("post-more")
             Spacer(minLength: 0)
             // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
             // accent shadow; disabled it is plainly different (soft surface, muted text, no shadow).

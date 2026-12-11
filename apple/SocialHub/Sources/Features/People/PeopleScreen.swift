@@ -92,17 +92,6 @@ struct PeopleScreen: View {
                 // "Wants to message you" first (docs/specs/message-requests.md; its own stack,
                 // never for guests), then "These people say you've met" (docs/specs/invite-links.md):
                 // one card at a time each (web MessageRequestCards, RequestCards).
-                Button {
-                    model.contactImportOpen = true
-                } label: {
-                    Text(L10n.AddContact.addYourPeople).font(.lexend(14))
-                        .padding(.horizontal, 18).frame(minHeight: 44)
-                        .background(theme.page, in: Capsule())
-                        .overlay(Capsule().strokeBorder(theme.line))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("people-contact-import")
-                .padding(.vertical, 12)
                 if !showsIntro {
                     MessageRequestCardsView(requests: model.messageRequestCards, availableWidth: metrics.contentWidth)
                 }

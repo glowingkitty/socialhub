@@ -83,10 +83,14 @@ struct FloatingAddButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text("+")
-                .font(.lexendFixed(49.6, .regular))
-                .foregroundStyle(theme.inverse)
-                .offset(y: -2)
+            Path { path in
+                path.move(to: CGPoint(x: 15, y: 5))
+                path.addLine(to: CGPoint(x: 15, y: 25))
+                path.move(to: CGPoint(x: 5, y: 15))
+                path.addLine(to: CGPoint(x: 25, y: 15))
+            }
+                .stroke(theme.inverse, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .frame(width: 30, height: 30)
                 .frame(width: 67, height: 67)
                 .background(Circle().fill(theme.accent))
                 .shadow(color: theme.accent.opacity(0.26), radius: 9, x: 0, y: 5)

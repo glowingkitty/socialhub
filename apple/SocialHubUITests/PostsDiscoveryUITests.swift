@@ -32,7 +32,7 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             XCTAssertFalse(element(app, "post-my-community-note").exists)
             XCTAssertFalse(element(app, "post-demo-post-balcony-morning").exists)
             XCTAssertFalse(app.buttons["share-post"].isEnabled)
-            XCTAssertTrue(app.buttons["post-add-media"].exists)
+            XCTAssertTrue(app.buttons["post-more"].exists)
             XCTAssertTrue(app.buttons["post-location"].exists)
             XCTAssertTrue(app.buttons["post-audience"].exists)
             XCTAssertFalse(app.buttons["post-options"].exists)
@@ -121,6 +121,7 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
         for appearance in ["light", "dark"] {
             let storage = ["-SHPostPersistence", UUID().uuidString, "-SHTestPostPhoto"]
             let app = launch(appearance: appearance, section: "posts", extra: storage)
+            app.buttons["post-more"].firstMatch.tap()
             let attachment = app.buttons["post-add-media"].firstMatch
             waitFor(attachment)
             attachment.tap()
@@ -164,6 +165,7 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
     func testLocalVideoPosterDurationAndPlayback() {
         let caption = "A video saved on this device."
         let app = launch(section: "posts", extra: ["-SHTestPostVideo"])
+        app.buttons["post-more"].firstMatch.tap()
         app.buttons["post-add-media"].tap()
         waitFor(element(app, "post-media-preview"))
         submit(app, caption)

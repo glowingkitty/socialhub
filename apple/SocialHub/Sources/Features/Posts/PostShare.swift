@@ -73,6 +73,7 @@ struct PostShare: View {
     var qrSize: CGFloat = 132
     @State private var copyStatus = ""
     @State private var qr: CGImage?
+    @State private var enlargedQR = false
     /// The link shown (with its key for met and close-friends posts; in memory only).
     @State private var link = ""
     @State private var warning = false
@@ -116,6 +117,26 @@ struct PostShare: View {
         .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-share-panel-\(postID)")
+        .coverPresentation(isPresented: $enlargedQR) {
+            GeometryReader { proxy in
+                Button { enlargedQR = false } label: {
+                    ZStack {
+                        Color.white
+                        if let qr {
+                            Image(qr, scale: 1, label: Text(L10n.Posts.a11yQr))
+                                .interpolation(.none).resizable().scaledToFit()
+                                .frame(width: min(proxy.size.width, proxy.size.height) * 0.9)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.white, ignoresSafeAreaEdges: .all)
+                .accessibilityLabel(L10n.Common.close)
+                .accessibilityIdentifier("post-share-qr-close")
+            }
+        }
         .task(id: shown) { qr = shown.isEmpty ? nil : ProfileQRCode.image(for: shown) }
         // Stopped (here or from the post options): the old link is gone.
         .onChange(of: post.sharedByLink) { _, shared in if shared != true { link = "" } }
@@ -157,16 +178,21 @@ struct PostShare: View {
                     }
                 }
             }
-            ZStack {
-                RoundedRectangle(cornerRadius: 4).fill(.white)
-                if let qr {
-                    Image(qr, scale: 1, label: Text(L10n.Posts.a11yQr))
-                        .interpolation(.none).resizable().scaledToFit()
-                        .padding(qrSize * 0.1)
-                        .accessibilityIdentifier("post-share-qr")
+            Button { enlargedQR = true } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 4).fill(.white)
+                    if let qr {
+                        Image(qr, scale: 1, label: Text(L10n.Posts.a11yQr))
+                            .interpolation(.none).resizable().scaledToFit()
+                            .padding(qrSize * 0.1)
+                    }
                 }
+                .frame(width: qrSize, height: qrSize)
             }
-            .frame(width: qrSize, height: qrSize)
+            .disabled(qr == nil)
+            .buttonStyle(.pressable)
+            .accessibilityLabel(L10n.Posts.a11yQr)
+            .accessibilityIdentifier("post-share-qr")
         }
     }
 

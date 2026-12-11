@@ -117,8 +117,8 @@ struct OwnAboutView: View {
 
     // MARK: Groups
 
-    private func group<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
-        ProfilePanel(spacing: 14) {
+    private func group<Content: View>(_ title: String, accented: Bool = false, @ViewBuilder content: @escaping () -> Content) -> some View {
+        ProfilePanel(spacing: 14, accented: accented) {
             Text(title).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
             content()
         }
@@ -170,7 +170,7 @@ struct OwnAboutView: View {
 
     private func nameGroup(_ me: Person) -> some View {
         let username = model.guest.live?.isSignedIn == true ? model.guest.username : ""
-        return group(OwnAbout.nameHeading) {
+        return group(OwnAbout.nameHeading, accented: true) {
             if audience == .met {
                 AboutFieldView(label: OwnAbout.met,
                                value: shared?["name"].text ?? me.privateName ?? (model.guest.isLive ? "" : me.name),

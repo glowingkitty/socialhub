@@ -63,7 +63,11 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertTrue(reply.waitForNonExistence(timeout: 3))
             // Your own met post: the link (with its key) and QR code at once, in one tap.
             waitFor(element(app, "post-share-link"))
-            waitFor(app.images["post-share-qr"])
+            waitFor(app.buttons["post-share-qr"])
+            app.buttons["post-share-qr"].tap()
+            waitFor(app.buttons["post-share-qr-close"])
+            snapshot(app, "\(device)-\(appearance)-posts-fullscreen-qr")
+            app.buttons["post-share-qr-close"].tap()
             XCTAssertFalse(app.buttons["post-share-new"].exists)
             let panel = element(app, "post-share-panel-\(id)")
             XCTAssertEqual(panel.frame.midY, app.frame.midY, accuracy: 35)
@@ -216,7 +220,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             waitFor(warning)
             XCTAssertTrue(element(app, "post-share-warning-text").label.contains("Anyone with the link can read this post"))
             XCTAssertLessThan(field.frame.minY, warning.frame.minY)
-            waitFor(app.images["post-share-qr"])
+            waitFor(app.buttons["post-share-qr"])
             snapshot(app, "\(device)-\(appearance)-post-share-one-tap-warning")
             let ok = app.buttons["post-share-warning-ok"]
             XCTAssertEqual(ok.label, "Got it")
@@ -293,7 +297,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertFalse(element(app, "post-share-link").exists)
             XCTAssertFalse(app.buttons["post-share-new"].exists)
             XCTAssertFalse(element(app, "post-share-making").exists)
-            XCTAssertFalse(app.images["post-share-qr"].exists)
+            XCTAssertFalse(app.buttons["post-share-qr"].exists)
             snapshot(app, "\(device)-\(appearance)-post-share-mutuals")
             share.tap()
             app.buttons["post-options-craft-night"].tap()
@@ -308,7 +312,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             let field = element(app, "post-share-link")
             waitFor(field)
             XCTAssertEqual(field.value as? String, "https://socialhub-ui-demo.vercel.app/p/drawing")
-            waitFor(app.images["post-share-qr"])
+            waitFor(app.buttons["post-share-qr"])
             app.terminate()
         }
     }
@@ -321,7 +325,7 @@ final class PostSharingUITests: SocialHubUITestCase {
         let share = app.buttons["media-share"]
         waitFor(share)
         share.tap()
-        let qr = app.images["post-share-qr"]
+        let qr = app.buttons["post-share-qr"]
         waitFor(qr)
         XCTAssertTrue(app.frame.contains(qr.frame))
         snapshot(app, "\(device)-light-fullscreen-share")

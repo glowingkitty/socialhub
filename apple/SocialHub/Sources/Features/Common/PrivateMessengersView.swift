@@ -57,6 +57,8 @@ struct PrivateMessengersView: View {
         VStack(spacing: 10) {
             Text(heading)
                 .font(.lexend(18, .semibold)).foregroundStyle(theme.ink)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(theme.accentSoft, in: RoundedRectangle(cornerRadius: 18))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("contact-methods-heading")
             MessengerCirclesView(

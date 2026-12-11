@@ -36,7 +36,7 @@ struct PostsScreen: View {
 
     @State private var filter: PostFilter = .all
     @State private var visibility: PostAudienceFilter = .all
-    @State private var sort: ListSort = .nearby
+    private var sort: ListSort { model.listSort(for: .posts) }
     @State private var modal: PostsModal?
     @State private var composeRequest = 0
     @State private var composeTap: PostComposerTap?
@@ -92,7 +92,7 @@ struct PostsScreen: View {
                     .transition(postsViewTransition(reduced: reduced))
             }
             if model.overlay == .filter {
-                PostsFilterPanel(filter: $filter, visibility: $visibility, sort: $sort, searchText: search,
+                PostsFilterPanel(filter: $filter, visibility: $visibility, sort: model.listSortBinding(for: .posts), searchText: search,
                                  onClose: { model.overlay = .none },
                                  compose: focusComposer)
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
@@ -166,12 +166,11 @@ struct PostsScreen: View {
         let page = PostPaging.page(groups, limit: pageLimit)
         let shownPosts = Array(ordered.prefix(page.shown))
         let hasMore = PostPaging.hasMore(total: ordered.count, shown: page.shown, hasOlder: model.liveHasOlderPosts)
-        // Own posts swipe among themselves in the viewer (LatestOwnPost.swift), the others' among theirs.
-        let gallery = shownPosts.filter(PostsMediaGrid.hasMedia)
         let inset = metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter
         let available = CollectionLayout.width(in: metrics.contentWidth, inset: inset)
         let columns = CollectionLayout.columns(for: available)
         let ownRow = grid ? model.latestOwnMediaRow(filter: filter, audience: visibility, columns: columns) : []
+        let gallery = (grid ? ownRow : pinned.map { [$0] } ?? []) + ordered
         let columnWidth = min(available, grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth)
         let more = ShowMorePostsButton(loading: loadingMore) { showMore(grid: grid, shown: page.shown) }
         return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
@@ -195,7 +194,7 @@ struct PostsScreen: View {
                         if AiMediaFilter.collapsesPinned(pinned, hide: model.hideAiMedia) && showPinned != pinned.id {
                             LatestOwnCollapsed { showPinned = pinned.id }
                         } else {
-                            LatestOwnRow(post: pinned) { present(.ownPost(pinned.id)) }
+                            LatestOwnRow(post: pinned, gallery: gallery) { present(.ownPost(pinned.id)) }
                         }
                     }
                     .id(pinned.id)
@@ -205,7 +204,7 @@ struct PostsScreen: View {
                     .accessibilityIdentifier("latest-own-post")
                 }
                 if grid && !ownRow.isEmpty {
-                    LatestOwnGrid(posts: ownRow, columns: columns)
+                    LatestOwnGrid(posts: ownRow, columns: columns, gallery: gallery)
                 }
                 if model.showsPublicPreview && model.publicPreviewFailed {
                     Text(L10n.Posts.publicLoadError).font(.lexend(14))
@@ -339,7 +338,7 @@ struct PostsScreen: View {
         case .posts(let ids):
             PostsMapDialog(ids: ids, close: { present(nil) })
         case .ownPost(let id):
-            PostsMapDialog(ids: [id], label: L10n.Posts.yourLatestPost, comments: true, close: { present(nil) })
+            PostsMapDialog(ids: [id], label: L10n.Posts.yourLatestPost, comments: true, close: { present(nil) }, nextPosts: orderedFeed(grid: false))
         }
     }
 
@@ -376,6 +375,8 @@ struct PostsMapDialog: View {
     /// Open with the comments showing (web PostsOverview `ownOpen`: `startsWithComments`).
     var comments = false
     let close: () -> Void
+    var nextPosts: [Post] = []
+    @State private var browsing = false
 
     private var compact: Bool {
         #if os(iOS)
@@ -388,8 +389,10 @@ struct PostsMapDialog: View {
     var body: some View {
         let posts = ids.compactMap { model.postById($0) }
         let label = self.label ?? (posts.count == 1 ? L10n.Posts.sheetPost : L10n.Posts.sheetPostsFrom(count: posts.count, place: posts.first?.location?.label ?? L10n.Posts.here))
-        if compact {
-            PostSheet(label: label, closeLabel: L10n.Posts.closePost, identifier: "post-dialog", close: close) {
+        if browsing, !nextPosts.isEmpty {
+            PostMediaViewer(posts: nextPosts, initialIndex: 0, close: close)
+        } else if compact {
+            PostSheet(label: label, closeLabel: L10n.Posts.closePost, identifier: "post-dialog", close: close, next: nextPosts.isEmpty ? nil : { browsing = true }) {
                 VStack(spacing: 21) {
                     ForEach(posts) { post in PostCard(post: post, startsWithComments: comments) }
                 }
@@ -400,10 +403,16 @@ struct PostsMapDialog: View {
             PostsDialog(label: label, closeLabel: L10n.Posts.closePost, identifier: "post-dialog", padding: 18, close: close) {
                 VStack(spacing: 21) {
                     ForEach(posts) { post in PostCard(post: post, startsWithComments: comments) }
+                    nextButton
                 }
                 .environment(\.closePostContainer, close)
                 .padding(.top, 36)
             }
+        }
+    }
+    @ViewBuilder private var nextButton: some View {
+        if !nextPosts.isEmpty {
+            ItemButton(title: L10n.Posts.a11yNextMedia, identifier: "latest-next") { browsing = true }
         }
     }
 }
