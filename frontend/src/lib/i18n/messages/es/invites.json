@@ -1,3 +1,20 @@
 {
-  "linkFailed": "No se pudo crear este enlace de invitación. Inténtalo de nuevo."
+  "linkFailed": "No se pudo crear este enlace de invitación. Inténtalo de nuevo.",
+  "invited": "Te invitaron a SocialHub",
+  "signUp": "Crea una cuenta para conectar con la persona que te envió esta invitación.",
+  "connected": "Su nombre y su foto ya están en Personas.",
+  "checking": "Comprobando la invitación…",
+  "message": "¡Hola, {name}! Me mantengo en contacto por SocialHub, una pequeña app para la gente que has conocido. Únete:",
+  "messageNoName": "¡Hola! Me mantengo en contacto por SocialHub, una pequeña app para la gente que has conocido. Únete:",
+  "copied": "Invitación copiada, pégala en el chat",
+  "shareTitle": "Únete a SocialHub",
+  "errorUsed": "Esta invitación ya se usó o caducó. Pide una nueva o escanea su código cuando se vean.",
+  "errorMismatch": "Esta invitación no coincide con la persona que nombra. Pídele que la envíe de nuevo.",
+  "openFailed": "No se pudo abrir esta invitación. Inténtalo de nuevo.",
+  "a11yClose": "Cerrar invitación",
+  "signUpButton": "Registrarse",
+  "logIn": "Iniciar sesión",
+  "title": "Invitación",
+  "connectedTitle": "Ya están conectados",
+  "liveOnly": "Los enlaces de invitación se abren en la app real."
 }

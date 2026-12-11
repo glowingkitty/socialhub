@@ -80,24 +80,24 @@ public enum InviteLinks {
         let base = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
         var fragment = "f=" + formEncode(link.fingerprint)
         if link.forContact { fragment += "&a=1" }
-        return "\(base)/i/\(link.token)#\(fragment)"
+        return "\(base)/i/\(link.token)#\(fragment)" // i18n-ignore: URL
     }
 
     public static let demoOrigin = "https://socialhub.example"
 
     /// The contact invite sheet (web InviteSheet `INVITE_COPY`). The link names nobody.
-    public static let invited = "You’re invited to SocialHub"
-    public static let signUp = "Create an account to connect with the person who sent you this invite."
-    public static let connected = "Their name and photo are in People now."
-    public static let checking = "Checking the invite…"
+    public static var invited: String { L10n.Invites.invited }
+    public static var signUp: String { L10n.Invites.signUp }
+    public static var connected: String { L10n.Invites.connected }
+    public static var checking: String { L10n.Invites.checking }
 
     /// What a failed contact invite means for the visitor (web `inviteError`).
     public static func errorMessage(code: String) -> String? {
         if code.contains("invite_link_unavailable") || code.contains("contact_invite") {
-            return "This invite has been used or has expired. Ask for a new one, or scan their code when you meet."
+            return L10n.Invites.errorUsed
         }
         if code.contains("verification_failed") || code.contains("identity_changed") {
-            return "This invite doesn’t match the person it names. Ask them to send it again."
+            return L10n.Invites.errorMismatch
         }
         return nil
     }
@@ -138,37 +138,37 @@ public enum RequestSwipe {
 }
 
 public enum RequestCopy {
-    public static let title = "These people say you’ve met"
+    public static var title: String { L10n.Requests.meetTitle }
 
     /// How they asked: `qr`, `chat` ("We've met in person" in a profile link chat), `link` (the
     /// old invite link), or a direct request.
     public static func via(_ via: String?) -> String {
         switch via {
-        case "qr": "Scanned your code"
-        case "chat": "From your chat"
-        case "link": "Through your invite link"
-        default: "Sent you a request"
+        case "qr": L10n.Requests.viaQr
+        case "chat": L10n.Requests.viaChat
+        case "link": L10n.Requests.viaLink
+        default: L10n.Requests.viaOther
         }
     }
 
     /// Under the card: the other requests waiting; nil when none.
     public static func more(_ count: Int) -> String? {
-        count <= 0 ? nil : count == 1 ? "1 more request" : "\(count) more requests"
+        count <= 0 ? nil : L10n.Requests.moreCount(count: count)
     }
 
     /// The share screen's bottom circle while requests are pending.
     public static func pending(_ count: Int) -> String {
-        count == 1 ? "1 person says you’ve met" : "\(count) people say you’ve met"
+        L10n.Requests.pendingSaysMet(count: count)
     }
 
-    public static func rejected(_ name: String) -> String { "Rejected \(name). You can undo this in Settings." }
-    public static func connected(_ name: String) -> String { "Connected with \(name)." }
-    public static func acceptLabel(_ name: String) -> String { "We’ve met: accept \(name)" }
-    public static func rejectLabel(_ name: String) -> String { "Reject \(name)" }
-    public static func cardLabel(_ request: PendingRequest) -> String { "\(request.name) says you’ve met. \(via(request.via))." }
-    public static func undoLabel(_ name: String) -> String { "Undo reject: \(name)" }
-    public static func restored(_ name: String) -> String { "\(name) is back in your requests in People." }
-    public static let rejectedNote = "They aren’t told. To them, the request still looks pending, and they can’t send another until you undo it."
+    public static func rejected(_ name: String) -> String { L10n.Requests.meetRejected(name: name) }
+    public static func connected(_ name: String) -> String { L10n.Requests.meetAccepted(name: name) }
+    public static func acceptLabel(_ name: String) -> String { L10n.Requests.meetAcceptLabel(name: name) }
+    public static func rejectLabel(_ name: String) -> String { L10n.Requests.rejectLabel(name: name) }
+    public static func cardLabel(_ request: PendingRequest) -> String { L10n.Requests.meetLabel(name: request.name, via: via(request.via)) }
+    public static func undoLabel(_ name: String) -> String { L10n.Requests.a11yUndoReject(name: name) }
+    public static func restored(_ name: String) -> String { L10n.Requests.restored(name: name) }
+    public static var rejectedNote: String { L10n.Requests.rejectedNote }
 }
 
 /// The demo's connection requests (fixtures): a few fixture people "say you've met".
@@ -218,8 +218,8 @@ public struct EmailSettings: Equatable, Sendable {
 
     public var note: String {
         nativeApp
-            ? "The SocialHub app on your iPhone, iPad or Mac notifies you, so no emails are sent."
-            : "Sent only while no SocialHub app is installed on your devices. The email says “You have a new connection request” and never who it is from. Message requests arrive quietly, without email."
+            ? L10n.Requests.emailNativeApp
+            : L10n.Requests.emailNote
     }
 }
 

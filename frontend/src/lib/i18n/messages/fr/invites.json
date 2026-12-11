@@ -1,3 +1,20 @@
 {
-  "linkFailed": "Impossible de créer ce lien d’invitation. Réessaie."
+  "linkFailed": "Impossible de créer ce lien d’invitation. Réessaie.",
+  "invited": "Tu es invité sur SocialHub",
+  "signUp": "Crée un compte pour te connecter avec la personne qui t’a envoyé cette invitation.",
+  "connected": "Son nom et sa photo sont maintenant dans Personnes.",
+  "checking": "Vérification de l’invitation…",
+  "message": "Salut {name} ! Je garde le contact sur SocialHub, une petite app pour les gens qu’on a rencontrés. Rejoins-moi :",
+  "messageNoName": "Salut ! Je garde le contact sur SocialHub, une petite app pour les gens qu’on a rencontrés. Rejoins-moi :",
+  "copied": "Invitation copiée, colle-la dans la discussion",
+  "shareTitle": "Rejoins-moi sur SocialHub",
+  "errorUsed": "Cette invitation a déjà été utilisée ou a expiré. Demande-en une nouvelle, ou scanne son code quand vous vous verrez.",
+  "errorMismatch": "Cette invitation ne correspond pas à la personne qu’elle nomme. Demande-lui de la renvoyer.",
+  "openFailed": "Impossible d’ouvrir cette invitation. Réessaie.",
+  "a11yClose": "Fermer l’invitation",
+  "signUpButton": "S’inscrire",
+  "logIn": "Se connecter",
+  "title": "Invitation",
+  "connectedTitle": "Vous êtes connectés",
+  "liveOnly": "Les liens d’invitation s’ouvrent dans l’app réelle."
 }

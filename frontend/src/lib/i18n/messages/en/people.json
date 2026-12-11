@@ -72,5 +72,10 @@
   "aroundTheWorld": "Around the world",
   "directoryFailed": "Public profiles couldn’t load.",
   "directoryMoreFailed": "More public profiles couldn’t load.",
-  "directoryLoading": "Loading more people…"
+  "directoryLoading": "Loading more people…",
+  "publicProfile": "Public profile",
+  "publicCity": "Public city",
+  "publicCityHelp": "Shown on your public profile and used to sort People by distance. Only the city, never your address.",
+  "publicName": "Public display name",
+  "savePublicProfile": "Save public profile"
 }

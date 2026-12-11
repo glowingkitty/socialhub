@@ -72,5 +72,10 @@
   "aroundTheWorld": "Auf der ganzen Welt",
   "directoryFailed": "Öffentliche Profile konnten nicht geladen werden.",
   "directoryMoreFailed": "Weitere öffentliche Profile konnten nicht geladen werden.",
-  "directoryLoading": "Weitere Personen werden geladen …"
+  "directoryLoading": "Weitere Personen werden geladen …",
+  "publicProfile": "Öffentliches Profil",
+  "publicCity": "Öffentliche Stadt",
+  "publicCityHelp": "Wird in deinem öffentlichen Profil gezeigt und sortiert Leute nach Entfernung. Nur die Stadt, nie deine Adresse.",
+  "publicName": "Öffentlicher Anzeigename",
+  "savePublicProfile": "Öffentliches Profil speichern"
 }

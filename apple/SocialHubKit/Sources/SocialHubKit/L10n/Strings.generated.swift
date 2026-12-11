@@ -679,8 +679,42 @@ extension L10n {
     }
 
     public enum Invites {
+        /// Close invite
+        public static var a11yClose: String { L10n.string("invites.a11yClose", "Close invite") }
+        /// Checking the invite…
+        public static var checking: String { L10n.string("invites.checking", "Checking the invite…") }
+        /// Their name and photo are in People now.
+        public static var connected: String { L10n.string("invites.connected", "Their name and photo are in People now.") }
+        /// You’re connected
+        public static var connectedTitle: String { L10n.string("invites.connectedTitle", "You’re connected") }
+        /// Invite copied, paste it in the chat
+        public static var copied: String { L10n.string("invites.copied", "Invite copied, paste it in the chat") }
+        /// This invite doesn’t match the person it names. Ask them to send it again.
+        public static var errorMismatch: String { L10n.string("invites.errorMismatch", "This invite doesn’t match the person it names. Ask them to send it again.") }
+        /// This invite has been used or has expired. Ask for a new one, or scan their code when you meet.
+        public static var errorUsed: String { L10n.string("invites.errorUsed", "This invite has been used or has expired. Ask for a new one, or scan their code when you meet.") }
+        /// You’re invited to SocialHub
+        public static var invited: String { L10n.string("invites.invited", "You’re invited to SocialHub") }
         /// Couldn’t create this invite link. Try again.
         public static var linkFailed: String { L10n.string("invites.linkFailed", "Couldn’t create this invite link. Try again.") }
+        /// Invite links open in the live app.
+        public static var liveOnly: String { L10n.string("invites.liveOnly", "Invite links open in the live app.") }
+        /// Log in
+        public static var logIn: String { L10n.string("invites.logIn", "Log in") }
+        /// Hi {name}! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:
+        public static func message(name: String) -> String { L10n.format("invites.message", "Hi %1$@! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:", [L10n.Arg.string(name)]) }
+        /// Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:
+        public static var messageNoName: String { L10n.string("invites.messageNoName", "Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:") }
+        /// Couldn’t open this invite. Try again.
+        public static var openFailed: String { L10n.string("invites.openFailed", "Couldn’t open this invite. Try again.") }
+        /// Join me on SocialHub
+        public static var shareTitle: String { L10n.string("invites.shareTitle", "Join me on SocialHub") }
+        /// Create an account to connect with the person who sent you this invite.
+        public static var signUp: String { L10n.string("invites.signUp", "Create an account to connect with the person who sent you this invite.") }
+        /// Sign up
+        public static var signUpButton: String { L10n.string("invites.signUpButton", "Sign up") }
+        /// Invite
+        public static var title: String { L10n.string("invites.title", "Invite") }
     }
 
     public enum Language {
@@ -823,8 +857,18 @@ extension L10n {
         public static var optional: String { L10n.string("people.optional", "optional") }
         /// Photo of {name}
         public static func photoOf(name: String) -> String { L10n.format("people.photoOf", "Photo of %1$@", [L10n.Arg.string(name)]) }
+        /// Public city
+        public static var publicCity: String { L10n.string("people.publicCity", "Public city") }
+        /// Shown on your public profile and used to sort People by distance. Only the city, never your address.
+        public static var publicCityHelp: String { L10n.string("people.publicCityHelp", "Shown on your public profile and used to sort People by distance. Only the city, never your address.") }
+        /// Public display name
+        public static var publicName: String { L10n.string("people.publicName", "Public display name") }
+        /// Public profile
+        public static var publicProfile: String { L10n.string("people.publicProfile", "Public profile") }
         /// Remove address
         public static var removeAddress: String { L10n.string("people.removeAddress", "Remove address") }
+        /// Save public profile
+        public static var savePublicProfile: String { L10n.string("people.savePublicProfile", "Save public profile") }
         /// Saved only on this device.
         public static var savedOnlyDevice: String { L10n.string("people.savedOnlyDevice", "Saved only on this device.") }
         /// Searching…
@@ -846,6 +890,12 @@ extension L10n {
     }
 
     public enum Requests {
+        /// Unblock {name}
+        public static func a11yUnblock(name: String) -> String { L10n.format("requests.a11yUnblock", "Unblock %1$@", [L10n.Arg.string(name)]) }
+        /// Undo decline: {name}
+        public static func a11yUndoDecline(name: String) -> String { L10n.format("requests.a11yUndoDecline", "Undo decline: %1$@", [L10n.Arg.string(name)]) }
+        /// Undo reject: {name}
+        public static func a11yUndoReject(name: String) -> String { L10n.format("requests.a11yUndoReject", "Undo reject: %1$@", [L10n.Arg.string(name)]) }
         /// {name} accepted your request
         public static func bannerAccepted(name: String) -> String { L10n.format("requests.bannerAccepted", "%1$@ accepted your request", [L10n.Arg.string(name)]) }
         /// You can chat now
@@ -856,8 +906,170 @@ extension L10n {
         public static func bannerSaysMet(name: String) -> String { L10n.format("requests.bannerSaysMet", "%1$@ says you’ve met", [L10n.Arg.string(name)]) }
         /// Tap to see the request in People
         public static var bannerSaysMetBody: String { L10n.string("requests.bannerSaysMetBody", "Tap to see the request in People") }
+        /// Block
+        public static var block: String { L10n.string("requests.block", "Block") }
+        /// Block {name}?
+        public static func blockQuestion(name: String) -> String { L10n.format("requests.blockQuestion", "Block %1$@?", [L10n.Arg.string(name)]) }
+        /// No one is blocked.
+        public static var blockedEmpty: String { L10n.string("requests.blockedEmpty", "No one is blocked.") }
+        /// They can’t message you, call you or send you a request, and they aren’t told that you blocked them.
+        public static var blockedNote: String { L10n.string("requests.blockedNote", "They can’t message you, call you or send you a request, and they aren’t told that you blocked them.") }
+        /// Blocked people
+        public static var blockedTitle: String { L10n.string("requests.blockedTitle", "Blocked people") }
+        /// {name} hasn’t met you yet: your first message goes as a request (text only, up to {count} characters).
+        public static func composerHint(name: String, count: String) -> String { L10n.format("requests.composerHint", "%1$@ hasn’t met you yet: your first message goes as a request (text only, up to %2$@ characters).", [L10n.Arg.string(name), L10n.Arg.string(count)]) }
+        /// Message requests are text only
+        public static var composerTextOnly: String { L10n.string("requests.composerTextOnly", "Message requests are text only") }
+        /// Request sent · waiting for {name}. You can write more once they accept.
+        public static func composerWaiting(name: String) -> String { L10n.format("requests.composerWaiting", "Request sent · waiting for %1$@. You can write more once they accept.", [L10n.Arg.string(name)]) }
+        /// No declined message requests.
+        public static var declinedEmpty: String { L10n.string("requests.declinedEmpty", "No declined message requests.") }
+        /// Couldn’t load declined requests.
+        public static var declinedLoadFailed: String { L10n.string("requests.declinedLoadFailed", "Couldn’t load declined requests.") }
+        /// They aren’t told. To them, the request still looks sent, and they can’t send another until you undo it.
+        public static var declinedNote: String { L10n.string("requests.declinedNote", "They aren’t told. To them, the request still looks sent, and they can’t send another until you undo it.") }
+        /// Declined message requests
+        public static var declinedTitle: String { L10n.string("requests.declinedTitle", "Declined message requests") }
+        /// Couldn’t load your email settings.
+        public static var emailLoadFailed: String { L10n.string("requests.emailLoadFailed", "Couldn’t load your email settings.") }
+        /// The SocialHub app on your iPhone, iPad or Mac notifies you, so no emails are sent.
+        public static var emailNativeApp: String { L10n.string("requests.emailNativeApp", "The SocialHub app on your iPhone, iPad or Mac notifies you, so no emails are sent.") }
+        /// New connection requests
+        public static var emailNewRequests: String { L10n.string("requests.emailNewRequests", "New connection requests") }
+        /// Sent only while no SocialHub app is installed on your devices. The email says “You have a new connection request” and never who it is from. Message requests arrive quietly, without email.
+        public static var emailNote: String { L10n.string("requests.emailNote", "Sent only while no SocialHub app is installed on your devices. The email says “You have a new connection request” and never who it is from. Message requests arrive quietly, without email.") }
+        /// Couldn’t save the email setting.
+        public static var emailSaveFailed: String { L10n.string("requests.emailSaveFailed", "Couldn’t save the email setting.") }
+        /// Email notifications
+        public static var emailTitle: String { L10n.string("requests.emailTitle", "Email notifications") }
+        /// You’re already connected. Open your chat instead.
+        public static var errConnected: String { L10n.string("requests.errConnected", "You’re already connected. Open your chat instead.") }
+        /// Write a first message.
+        public static var errEmpty: String { L10n.string("requests.errEmpty", "Write a first message.") }
+        /// They don’t take message requests right now.
+        public static var errOff: String { L10n.string("requests.errOff", "They don’t take message requests right now.") }
+        /// You sent many message requests today. Try again tomorrow.
+        public static var errRateLimited: String { L10n.string("requests.errRateLimited", "You sent many message requests today. Try again tomorrow.") }
+        /// Couldn’t send it. Try again.
+        public static var errSend: String { L10n.string("requests.errSend", "Couldn’t send it. Try again.") }
+        /// Sign up to send message requests.
+        public static var errSignup: String { L10n.string("requests.errSignup", "Sign up to send message requests.") }
+        /// Keep it to {count} characters.
+        public static func errTooLong(count: String) -> String { L10n.format("requests.errTooLong", "Keep it to %1$@ characters.", [L10n.Arg.string(count)]) }
+        /// They already sent you a request. Look in People.
+        public static var errWaiting: String { L10n.string("requests.errWaiting", "They already sent you a request. Look in People.") }
+        /// That didn’t work. Try again.
+        public static var failed: String { L10n.string("requests.failed", "That didn’t work. Try again.") }
+        /// We’ve met
+        public static var meetAccept: String { L10n.string("requests.meetAccept", "We’ve met") }
+        /// We’ve met: accept {name}
+        public static func meetAcceptLabel(name: String) -> String { L10n.format("requests.meetAcceptLabel", "We’ve met: accept %1$@", [L10n.Arg.string(name)]) }
+        /// Connected with {name}.
+        public static func meetAccepted(name: String) -> String { L10n.format("requests.meetAccepted", "Connected with %1$@.", [L10n.Arg.string(name)]) }
+        /// {name} says you’ve met. {via}.
+        public static func meetLabel(name: String, via: String) -> String { L10n.format("requests.meetLabel", "%1$@ says you’ve met. %2$@.", [L10n.Arg.string(name), L10n.Arg.string(via)]) }
+        /// Reject (they aren’t told)
+        public static var meetRejectTitle: String { L10n.string("requests.meetRejectTitle", "Reject (they aren’t told)") }
+        /// Rejected {name}. You can undo this in Settings.
+        public static func meetRejected(name: String) -> String { L10n.format("requests.meetRejected", "Rejected %1$@. You can undo this in Settings.", [L10n.Arg.string(name)]) }
+        /// connection request
+        public static var meetRole: String { L10n.string("requests.meetRole", "connection request") }
+        /// These people say you’ve met
+        public static var meetTitle: String { L10n.string("requests.meetTitle", "These people say you’ve met") }
+        /// Message
+        public static var message: String { L10n.string("requests.message", "Message") }
+        /// {count, plural, one {# more request} other {# more requests}}
+        public static func moreCount(count: Int) -> String { L10n.plural("requests.moreCount", count: count, english: L10n.Forms(one: "%1$lld more request", other: "%1$lld more requests"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Accept message request from {name}
+        public static func mrAcceptLabel(name: String) -> String { L10n.format("requests.mrAcceptLabel", "Accept message request from %1$@", [L10n.Arg.string(name)]) }
+        /// Chat with {name} opened.
+        public static func mrAccepted(name: String) -> String { L10n.format("requests.mrAccepted", "Chat with %1$@ opened.", [L10n.Arg.string(name)]) }
+        /// Allow message requests from people you haven’t met
+        public static var mrAllow: String { L10n.string("requests.mrAllow", "Allow message requests from people you haven’t met") }
+        /// When off, your Message button is hidden for people you haven’t met.
+        public static var mrAllowNote: String { L10n.string("requests.mrAllowNote", "When off, your Message button is hidden for people you haven’t met.") }
+        /// {name} can’t send you message requests or see you in People anymore. They aren’t told.
+        public static func mrBlockConfirm(name: String) -> String { L10n.format("requests.mrBlockConfirm", "%1$@ can’t send you message requests or see you in People anymore. They aren’t told.", [L10n.Arg.string(name)]) }
+        /// {name} is blocked. They can’t send you requests anymore.
+        public static func mrBlocked(name: String) -> String { L10n.format("requests.mrBlocked", "%1$@ is blocked. They can’t send you requests anymore.", [L10n.Arg.string(name)]) }
+        /// {name} wants to message you.
+        public static func mrCardLabel(name: String) -> String { L10n.format("requests.mrCardLabel", "%1$@ wants to message you.", [L10n.Arg.string(name)]) }
+        /// Wants to message you
+        public static var mrCardsTitle: String { L10n.string("requests.mrCardsTitle", "Wants to message you") }
+        /// Decline
+        public static var mrDecline: String { L10n.string("requests.mrDecline", "Decline") }
+        /// They aren’t told.
+        public static var mrDeclineHint: String { L10n.string("requests.mrDeclineHint", "They aren’t told.") }
+        /// Decline message request from {name}
+        public static func mrDeclineLabel(name: String) -> String { L10n.format("requests.mrDeclineLabel", "Decline message request from %1$@", [L10n.Arg.string(name)]) }
+        /// Declined {name}. You can undo this in Settings.
+        public static func mrDeclined(name: String) -> String { L10n.format("requests.mrDeclined", "Declined %1$@. You can undo this in Settings.", [L10n.Arg.string(name)]) }
+        /// Message request
+        public static var mrDetail: String { L10n.string("requests.mrDetail", "Message request") }
+        /// Message request · {city}
+        public static func mrDetailCity(city: String) -> String { L10n.format("requests.mrDetailCity", "Message request · %1$@", [L10n.Arg.string(city)]) }
+        /// Sign up to send message requests
+        public static var mrGuest: String { L10n.string("requests.mrGuest", "Sign up to send message requests") }
+        /// Hide me from People discovery
+        public static var mrHide: String { L10n.string("requests.mrHide", "Hide me from People discovery") }
+        /// Your public profile stays reachable by link, but isn’t listed in People.
+        public static var mrHideNote: String { L10n.string("requests.mrHideNote", "Your public profile stays reachable by link, but isn’t listed in People.") }
+        /// Reply
+        public static var mrReply: String { L10n.string("requests.mrReply", "Reply") }
+        /// Message requests and People
+        public static var mrTitle: String { L10n.string("requests.mrTitle", "Message requests and People") }
+        /// This message couldn’t be opened on this device.
+        public static var mrUnreadable: String { L10n.string("requests.mrUnreadable", "This message couldn’t be opened on this device.") }
+        /// {count, plural, one {# person says you’ve met} other {# people say you’ve met}}
+        public static func pendingSaysMet(count: Int) -> String { L10n.plural("requests.pendingSaysMet", count: count, english: L10n.Forms(one: "%1$lld person says you’ve met", other: "%1$lld people say you’ve met"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Reject {name}
+        public static func rejectLabel(name: String) -> String { L10n.format("requests.rejectLabel", "Reject %1$@", [L10n.Arg.string(name)]) }
+        /// Reject
+        public static var rejectStamp: String { L10n.string("requests.rejectStamp", "Reject") }
+        /// No rejected requests.
+        public static var rejectedEmpty: String { L10n.string("requests.rejectedEmpty", "No rejected requests.") }
+        /// Couldn’t load rejected requests.
+        public static var rejectedLoadFailed: String { L10n.string("requests.rejectedLoadFailed", "Couldn’t load rejected requests.") }
+        /// They aren’t told. To them, the request still looks pending, and they can’t send another until you undo it.
+        public static var rejectedNote: String { L10n.string("requests.rejectedNote", "They aren’t told. To them, the request still looks pending, and they can’t send another until you undo it.") }
+        /// Rejected requests
+        public static var rejectedTitle: String { L10n.string("requests.rejectedTitle", "Rejected requests") }
+        /// Report
+        public static var report: String { L10n.string("requests.report", "Report") }
+        /// Thanks for reporting. A person will look at it.
+        public static var reported: String { L10n.string("requests.reported", "Thanks for reporting. A person will look at it.") }
+        /// Request sent
+        public static var requestSent: String { L10n.string("requests.requestSent", "Request sent") }
+        /// {name} is back in your requests in People.
+        public static func restored(name: String) -> String { L10n.format("requests.restored", "%1$@ is back in your requests in People.", [L10n.Arg.string(name)]) }
+        /// Saved.
+        public static var saved: String { L10n.string("requests.saved", "Saved.") }
+        /// Couldn’t save the setting.
+        public static var settingSaveFailed: String { L10n.string("requests.settingSaveFailed", "Couldn’t save the setting.") }
+        /// Couldn’t load these settings.
+        public static var settingsLoadFailed: String { L10n.string("requests.settingsLoadFailed", "Couldn’t load these settings.") }
         /// Someone {id}
         public static func someone(id: String) -> String { L10n.format("requests.someone", "Someone %1$@", [L10n.Arg.string(id)]) }
+        /// Someone
+        public static var someoneUnknown: String { L10n.string("requests.someoneUnknown", "Someone") }
+        /// Unblock
+        public static var unblock: String { L10n.string("requests.unblock", "Unblock") }
+        /// Couldn’t unblock them. Try again.
+        public static var unblockFailed: String { L10n.string("requests.unblockFailed", "Couldn’t unblock them. Try again.") }
+        /// {name} is unblocked. You aren’t connected again; you can send a new “We’ve met”.
+        public static func unblocked(name: String) -> String { L10n.format("requests.unblocked", "%1$@ is unblocked. You aren’t connected again; you can send a new “We’ve met”.", [L10n.Arg.string(name)]) }
+        /// Undo
+        public static var undo: String { L10n.string("requests.undo", "Undo") }
+        /// Couldn’t undo that. Try again.
+        public static var undoFailed: String { L10n.string("requests.undoFailed", "Couldn’t undo that. Try again.") }
+        /// From your chat
+        public static var viaChat: String { L10n.string("requests.viaChat", "From your chat") }
+        /// Through your invite link
+        public static var viaLink: String { L10n.string("requests.viaLink", "Through your invite link") }
+        /// Sent you a request
+        public static var viaOther: String { L10n.string("requests.viaOther", "Sent you a request") }
+        /// Scanned your code
+        public static var viaQr: String { L10n.string("requests.viaQr", "Scanned your code") }
     }
 
     public enum Verification {

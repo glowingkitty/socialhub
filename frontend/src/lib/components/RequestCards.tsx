@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import type { PendingRequest } from "#lib/social";
 import { generatedAvatarSrc } from "#lib/generated-avatar";
 import "./RequestCards.css";
+import { t } from "#lib/i18n";
 
 /** What a stack of request cards needs of each request. */
 export interface RequestCardItem { id: string; personId: string; name: string; avatar: string; photo?: string; via?: string }
@@ -24,20 +25,21 @@ export interface RequestCardsCopy {
   rejected(request: RequestCardItem): string;
 }
 const viaText = (request: RequestCardItem) =>
-  request.via === "qr" ? "Scanned your code" : request.via === "chat" ? "From your chat" : request.via === "link" ? "Through your invite link" : "Sent you a request";
+  request.via === "qr" ? t("requests.viaQr") : request.via === "chat" ? t("requests.viaChat") : request.via === "link" ? t("requests.viaLink") : t("requests.viaOther");
+/** Getters: the words are read in the current UI language each time they are shown. */
 export const MEET_COPY: RequestCardsCopy = {
   id: "request-card",
-  title: "These people say you’ve met",
-  roleDescription: "connection request",
+  get title() { return t("requests.meetTitle"); },
+  get roleDescription() { return t("requests.meetRole"); },
   detail: viaText,
-  label: (request) => `${request.name} says you’ve met. ${viaText(request)}.`,
-  accept: "We’ve met",
-  acceptLabel: (request) => `We’ve met: accept ${request.name}`,
-  rejectLabel: (request) => `Reject ${request.name}`,
-  rejectTitle: "Reject (they aren’t told)",
-  rejectStamp: "Reject",
-  accepted: (request) => `Connected with ${request.name}.`,
-  rejected: (request) => `Rejected ${request.name}. You can undo this in Settings.`,
+  label: (request) => t("requests.meetLabel", { name: request.name, via: viaText(request) }),
+  get accept() { return t("requests.meetAccept"); },
+  acceptLabel: (request) => t("requests.meetAcceptLabel", { name: request.name }),
+  rejectLabel: (request) => t("requests.rejectLabel", { name: request.name }),
+  get rejectTitle() { return t("requests.meetRejectTitle"); },
+  get rejectStamp() { return t("requests.rejectStamp"); },
+  accepted: (request) => t("requests.meetAccepted", { name: request.name }),
+  rejected: (request) => t("requests.meetRejected", { name: request.name }),
 };
 
 interface Props<T extends RequestCardItem> {
@@ -115,7 +117,7 @@ export default function RequestCards<T extends RequestCardItem>({ requests, onAc
       setHidden((list) => list.filter((id) => id !== request.id));
       setLeaving("");
       setDx(0);
-      setStatus(error instanceof Error && error.message ? error.message : "That didn’t work. Try again.");
+      setStatus(error instanceof Error && error.message ? error.message : t("requests.failed"));
     } finally {
       setBusy(false);
     }
@@ -199,7 +201,7 @@ export default function RequestCards<T extends RequestCardItem>({ requests, onAc
       </div>
       {body ? body(current) : null}
       {footer ? footer(current, () => setHidden((list) => [...list, current.id])) : null}
-      {more > 0 ? <p className="request-more" data-component="RequestCards">{more === 1 ? "1 more request" : `${more} more requests`}</p> : null}
+      {more > 0 ? <p className="request-more" data-component="RequestCards">{t("requests.moreCount", { count: more })}</p> : null}
       <p className="request-status" role="status" data-component="RequestCards">{status}</p>
     </section>
   );

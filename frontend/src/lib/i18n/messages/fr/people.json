@@ -72,5 +72,10 @@
   "aroundTheWorld": "Dans le monde entier",
   "directoryFailed": "Impossible de charger les profils publics.",
   "directoryMoreFailed": "Impossible de charger d’autres profils publics.",
-  "directoryLoading": "Chargement d’autres personnes…"
+  "directoryLoading": "Chargement d’autres personnes…",
+  "publicProfile": "Profil public",
+  "publicCity": "Ville publique",
+  "publicCityHelp": "Affichée sur ton profil public et utilisée pour trier Personnes par distance. Seulement la ville, jamais ton adresse.",
+  "publicName": "Nom d’affichage public",
+  "savePublicProfile": "Enregistrer le profil public"
 }

@@ -1,4 +1,13 @@
 {
   "someone": "Fallback name when a person's name is unknown; {id} is a 4-character code",
-  "bannerCanChat": "Notification banner body: you and the other person can chat now"
+  "bannerCanChat": "Notification banner body: you and the other person can chat now",
+  "meetAccept": "Button and card stamp: accept a connection request because you met in person",
+  "viaQr": "How the request was made; shown under the requester's name",
+  "meetLabel": "{via} is one of viaQr/viaChat/viaLink/viaOther",
+  "mrReply": "Accept a message request (opens the chat)",
+  "report": "Report content or a person (glossary: report)",
+  "message": "Button on a profile: send a message",
+  "composerHint": "{count} is the maximum number of characters",
+  "errTooLong": "{count} is the maximum number of characters",
+  "undo": "Button: undo a reject/decline"
 }

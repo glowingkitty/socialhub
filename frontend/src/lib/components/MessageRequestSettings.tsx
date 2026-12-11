@@ -16,6 +16,7 @@ import { social, type MessageRequest } from "#lib/social";
 import { useStore } from "#lib/store";
 import type { DiscoverySettings } from "#lib/backend/types";
 import "./MessageRequestSettings.css";
+import { t } from "#lib/i18n";
 
 export default function MessageRequestSettings() {
   useStore();
@@ -27,13 +28,13 @@ export default function MessageRequestSettings() {
   useEffect(() => {
     if (!live) return;
     let active = true;
-    api.discovery!.get().then((value) => active && setSettings(value), (error) => active && setStatus(friendlyError(error, "Couldn’t load these settings.")));
+    api.discovery!.get().then((value) => active && setSettings(value), (error) => active && setStatus(friendlyError(error, t("requests.settingsLoadFailed"))));
     return () => { active = false; };
   }, [live]);
   useEffect(() => {
     if (!live || !api.messageRequests) return;
     let active = true;
-    api.messageRequests.declined().then((list) => active && setRows(list), (error) => active && setStatus(friendlyError(error, "Couldn’t load declined requests.")));
+    api.messageRequests.declined().then((list) => active && setRows(list), (error) => active && setStatus(friendlyError(error, t("requests.declinedLoadFailed"))));
     return () => { active = false; };
   }, [live, social.messageIncoming.length]);
   if (REAL_BACKEND && !live) return null;
@@ -46,10 +47,10 @@ export default function MessageRequestSettings() {
     setSettings((current) => current && { ...current, ...next });
     try {
       if (api.discovery) setSettings(await api.discovery.set(next));
-      setStatus("Saved.");
+      setStatus(t("requests.saved"));
     } catch (error) {
       setSettings(before);
-      setStatus(friendlyError(error, "Couldn’t save the setting."));
+      setStatus(friendlyError(error, t("requests.settingSaveFailed")));
     }
   }
   async function undo(request: MessageRequest) {
@@ -58,42 +59,42 @@ export default function MessageRequestSettings() {
       if (api.messageRequests) await api.messageRequests.restore(request.id);
       else restoreDemoMessageRequest(request.id);
       setRows((current) => current?.filter((row) => row.id !== request.id) ?? null);
-      setStatus(`${request.name} is back in your requests in People.`);
+      setStatus(t("requests.restored", { name: request.name }));
     } catch (error) {
-      setStatus(friendlyError(error, "Couldn’t undo that. Try again."));
+      setStatus(friendlyError(error, t("requests.undoFailed")));
     }
   }
   return (
     <div className="message-request-settings" role="group" aria-labelledby="message-request-settings-title" data-component="MessageRequestSettings">
-      <h3 id="message-request-settings-title">Message requests and People</h3>
+      <h3 id="message-request-settings-title">{t("requests.mrTitle")}</h3>
       <label className="toggle-row">
         <input type="checkbox" checked={settings?.message_requests ?? true} disabled={!settings}
           onChange={(event) => void change({ message_requests: event.currentTarget.checked })} data-testid="allow-message-requests" />
-        <span>Allow message requests from people you haven’t met</span>
+        <span>{t("requests.mrAllow")}</span>
       </label>
-      <p className="note">When off, your Message button is hidden for people you haven’t met.</p>
+      <p className="note">{t("requests.mrAllowNote")}</p>
       <label className="toggle-row">
         <input type="checkbox" checked={settings ? !settings.listed : false} disabled={!settings}
           onChange={(event) => void change({ listed: !event.currentTarget.checked })} data-testid="hide-from-people" />
-        <span>Hide me from People discovery</span>
+        <span>{t("requests.mrHide")}</span>
       </label>
-      <p className="note">Your public profile stays reachable by link, but isn’t listed in People.</p>
-      <h4>Declined message requests</h4>
-      <p className="note">They aren’t told. To them, the request still looks sent, and they can’t send another until you undo it.</p>
+      <p className="note">{t("requests.mrHideNote")}</p>
+      <h4>{t("requests.declinedTitle")}</h4>
+      <p className="note">{t("requests.declinedNote")}</p>
       {declined === null ? (
-        <p className="note" role="status">Loading…</p>
+        <p className="note" role="status">{t("common.loading")}</p>
       ) : declined.length ? (
         <ul data-testid="declined-message-requests">
           {declined.map((request) => (
             <li key={request.id}>
               <img src={request.avatar} alt="" />
               <span className="name">{request.name}</span>
-              <button type="button" className="button outline" onClick={() => void undo(request)} aria-label={`Undo decline: ${request.name}`}>Undo</button>
+              <button type="button" className="button outline" onClick={() => void undo(request)} aria-label={t("requests.a11yUndoDecline", { name: request.name })}>{t("requests.undo")}</button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="note">No declined message requests.</p>
+        <p className="note">{t("requests.declinedEmpty")}</p>
       )}
       <p className="status" role="status">{status}</p>
     </div>

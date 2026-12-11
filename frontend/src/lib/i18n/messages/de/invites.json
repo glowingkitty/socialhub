@@ -1,3 +1,20 @@
 {
-  "linkFailed": "Dieser Einladungslink konnte nicht erstellt werden. Versuch es noch mal."
+  "linkFailed": "Dieser Einladungslink konnte nicht erstellt werden. Versuch es noch mal.",
+  "invited": "Du bist zu SocialHub eingeladen",
+  "signUp": "Erstelle ein Konto, um dich mit der Person zu verbinden, die dir diese Einladung geschickt hat.",
+  "connected": "Name und Foto dieser Person sind jetzt unter Leute.",
+  "checking": "Einladung wird geprüft …",
+  "message": "Hi {name}! Ich bleibe über SocialHub in Kontakt, eine kleine App für die Leute, die man getroffen hat. Komm dazu:",
+  "messageNoName": "Hi! Ich bleibe über SocialHub in Kontakt, eine kleine App für die Leute, die man getroffen hat. Komm dazu:",
+  "copied": "Einladung kopiert, füg sie im Chat ein",
+  "shareTitle": "Komm zu SocialHub",
+  "errorUsed": "Diese Einladung wurde schon verwendet oder ist abgelaufen. Bitte um eine neue oder scanne den Code, wenn ihr euch trefft.",
+  "errorMismatch": "Diese Einladung passt nicht zu der Person, die sie nennt. Bitte sie, sie noch mal zu senden.",
+  "openFailed": "Diese Einladung ließ sich nicht öffnen. Versuch es noch mal.",
+  "a11yClose": "Einladung schließen",
+  "signUpButton": "Registrieren",
+  "logIn": "Anmelden",
+  "title": "Einladung",
+  "connectedTitle": "Ihr seid verbunden",
+  "liveOnly": "Einladungslinks öffnen sich in der Live-App."
 }
