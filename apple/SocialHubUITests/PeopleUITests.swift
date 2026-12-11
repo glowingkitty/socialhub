@@ -56,6 +56,10 @@ final class PeopleUITests: SocialHubUITestCase {
         let map = app.descendants(matching: .any).matching(identifier: "people-map").firstMatch
         waitFor(map)
         XCTAssertFalse(card(app, "lena").exists)
+        waitFor(app.buttons["map-zoom-out"])
+        for _ in 0..<4 { app.buttons["map-zoom-out"].tap() }
+        XCTAssertTrue(map.exists)
+        snapshot(app, "\(device)-light-people-map")
         app.buttons["toggle-map"].tap()
         waitFor(card(app, "lena"))
     }

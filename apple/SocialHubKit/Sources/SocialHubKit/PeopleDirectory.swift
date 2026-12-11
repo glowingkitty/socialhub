@@ -390,6 +390,13 @@ public enum PeopleDirectory {
 }
 
 public enum PeopleMapClusters {
+    /// Camera math can exceed the world bounds when the pins are far apart or the viewport
+    /// becomes very small during a transition. MapKit requires finite, positive spans.
+    public static func cameraSpan(latitude: Double, longitude: Double) -> (latitude: Double, longitude: Double)? {
+        guard latitude.isFinite, longitude.isFinite, latitude >= 0, longitude >= 0 else { return nil }
+        return (min(170, max(0.000001, latitude)), min(360, max(0.000001, longitude)))
+    }
+
     public struct Cluster: Identifiable, Hashable, Sendable {
         public var pins: [PeopleMapPin]
         public var latitude: Double
@@ -414,8 +421,9 @@ public enum PeopleMapClusters {
 
     /// Leaflet-style zoom for a visible longitude span across `width` points.
     public static func zoom(longitudeDelta: Double, width: Double) -> Double {
-        guard longitudeDelta > 0, width > 0 else { return 11 }
-        return log2(width * 360 / (256 * longitudeDelta))
+        guard longitudeDelta.isFinite, width.isFinite, longitudeDelta > 0, width > 0 else { return 11 }
+        let zoom = log2(width * 360 / (256 * longitudeDelta))
+        return zoom.isFinite ? min(20, max(0, zoom)) : 11
     }
 
     /// Longitude span that shows `zoom` across `width` points.
@@ -449,7 +457,7 @@ public enum PeopleMapClusters {
 
     /// The zoom at which a cluster first splits (web `getClusterExpansionZoom`), capped at 18.
     public static func expansionZoom(_ cluster: Cluster, from zoom: Double) -> Double {
-        var level = zoom.rounded() + 1
+        var level = zoom.isFinite ? max(0, zoom.rounded() + 1) : 11
         while level <= maxZoom {
             if clusters(cluster.pins, zoom: level).count > 1 { return level }
             level += 1

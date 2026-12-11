@@ -127,7 +127,24 @@ fn public_and_private_images_are_checked_stored_and_shared() {
     // A connection gets the key in the card and verifies the bytes against the check.
     alice.sync_peer_cards().unwrap();
     bob.sync_peer_cards().unwrap();
+    let started = std::time::Instant::now();
+    let http_before = bob.transport.http_time;
+    let requests_before = bob.transport.requests;
+    let status = bob.profile_image_status(&me).unwrap();
+    assert_eq!(status["private"], true);
+    assert_eq!(
+        status["private_revision"],
+        bob.peer_private_image_versions()[&me]
+    );
     assert_eq!(bob.profile_image(&me, "private", "thumb").unwrap(), t);
+    let total = started.elapsed();
+    let http = bob.transport.http_time - http_before;
+    eprintln!(
+        "Private profile thumbnail: {} HTTP requests, {:.2?} transport, {:.2?} client work (including decryption and integrity checks)",
+        bob.transport.requests - requests_before,
+        http,
+        total.saturating_sub(http)
+    );
     assert_eq!(bob.profile_image(&me, "private", "large").unwrap(), l);
     // Someone not connected cannot.
     let mut carol = s.user("carol", true);

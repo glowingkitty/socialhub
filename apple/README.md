@@ -211,6 +211,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ContactPhotoUITests` and `ContactProfileUITests` capture crop and date precision.
   Apple reference state names match the web runner.
 
+- December 11 user testing: `PeopleTests.testMapCameraSpanStaysWithinWorldBounds`,
+  `PeopleUITests.testMapToggleShowsPeopleMap`,
+  `LandscapeUITests.testWideTabSwitchKeepsOpenChat`,
+  `PostComposerUITests.testScrollingPastThePostInputDismissesTheKeyboardAndKeepsDraft`,
+  `AccountProtectionTests.testPasswordLoginWithEmailCodeSignsInWhenChatRefreshFails`, and
+  `OfflineCacheTests.testTheFeedRestoresSmallAuthorThumbnailsOnlyForItsAccount`.
+  The kit and its tests compile. The build Mac was unreachable for Simulator checks.
+  The web references show the same chat alongside Posts and the feed after scrolling past the
+  input. Allowed differences are MapKit tiles, the native keyboard, and device-local cache storage.
+
 - Sharing and public posts (11 Dec 2026). Kit regression cases in `ProfileTests` and
   `PublicPreviewTests` cover whole-chat mutual eligibility, hosted and accepted events,
   and public cross-post permalinks. `PostSharingUITests` covers the fullscreen share and
@@ -3401,6 +3411,11 @@ UI cases are listed under "Written but unrun".
   The date precision dropdown uses an inline SwiftUI disclosure. Native rendered parity and
   the new UI test results remain open until the Apple build and simulator checks are available.
 
+
+- December 11 user testing: compare the new Simulator captures with the web references
+  `landscape-chat-pane-across-tabs`, `post-composer-scrolled`, and `people-map` when the Mac
+  is reachable. The original iOS map exception and new-user login failure still need a native
+  reproduction. The SocialHub voice-call report and its reproduction remain outstanding.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.

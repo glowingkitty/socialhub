@@ -665,9 +665,10 @@ struct AppShell: View {
     /// Switch section: set the slide direction first, then animate the change.
     private func go(_ next: AppSection) {
         Haptics.tap()
+        let retainPane = shellWide && AppSection.tabs.contains(model.section) && AppSection.tabs.contains(next)
         model.prepareSwitch(to: next)
         DispatchQueue.main.async {
-            animate(reduced, Motion.section(reduced:)) { model.select(next) }
+            animate(reduced, Motion.section(reduced:)) { model.select(next, retainPane: retainPane) }
         }
     }
 

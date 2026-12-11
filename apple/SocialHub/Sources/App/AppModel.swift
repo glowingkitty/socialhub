@@ -413,7 +413,9 @@ final class AppModel: DemoStateHolder {
                          fixtures: repository.loadState().events, to: &next)
         let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
             .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
+        let profileImagesChanged = next.people.map(\.avatar) != state.people.map(\.avatar)
         if next != state { state = next }
+        if profileImagesChanged { scheduleFeedCacheSave() }
         ChatMediaCache.shared.prune(state.conversations)
         scheduleChatListSave()
         // This device was just added to a chat: what failed while it waited is sent now.
@@ -466,7 +468,13 @@ final class AppModel: DemoStateHolder {
         if direction != 0 { sectionDirection = direction }
     }
 
-    func select(_ next: AppSection) {
+    func select(_ next: AppSection, retainPane: Bool = false) {
+        if retainPane {
+            guard next != section else { return }
+            // The wide tab bar changes the list underneath the current detail and its back stack.
+            let detail = routes.removeValue(forKey: section)
+            routes[next] = detail
+        }
         guard next != section else {
             // Tapping the active tab returns to its list (like the web hash link).
             if !(routes[next] ?? []).isEmpty { routes[next] = [] }
