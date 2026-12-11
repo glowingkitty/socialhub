@@ -168,6 +168,7 @@ struct PostCard: View {
     }
 
     @State private var fullscreen = false
+    @State private var clipPlaying = false
     @State private var openingAttachment = 0
     /// How the viewer was left, applied once it is gone (the list lands on the post last viewed).
     @State private var viewerExit: PostViewerExit?
@@ -244,6 +245,9 @@ struct PostCard: View {
                 .lineSpacing(metrics.wide ? 6 : 0)
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if let clip = item.audioClip {
+                PostAudioPlayer(clip: clip, postID: item.id, autoplay: !shared, covered: fullscreen) { clipPlaying = $0 }
+            }
             ViewThatFits(in: .vertical) {
                 postText.fixedSize(horizontal: false, vertical: true)
                 ScrollView { postText }
@@ -558,7 +562,7 @@ struct PostCard: View {
                 .overlay {
                     if isVideo {
                         PostPlaySymbol(size: 60)
-                        FeedVideoView(post: item, attachment: local, enabled: !fullscreen)
+                        FeedVideoView(post: item, attachment: local, enabled: !fullscreen, voicePlaying: clipPlaying)
                     }
                 }
                 .overlay(alignment: .topTrailing) {

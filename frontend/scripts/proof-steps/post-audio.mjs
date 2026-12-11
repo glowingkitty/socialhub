@@ -21,6 +21,14 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   }, speech);
   await page.reload();
   const composer = page.locator("[data-post-composer]");
+  const withVideo = process.env.SOCIALHUB_PROOF_POST_VIDEO === "1";
+  if (withVideo) {
+    await composer.locator("input[type=file][multiple]").setInputFiles({
+      name: "workshop.mp4", mimeType: "video/mp4",
+      buffer: readFileSync(new URL("../../tests/fixtures/video/h264.mp4", import.meta.url)),
+    });
+    await composer.getByRole("button", { name: "Open video preview" }).waitFor();
+  }
   await composer.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitem", { name: "Record audio clip" }).click();
   const recorder = page.getByRole("dialog", { name: "Record audio clip" });
@@ -35,15 +43,33 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   caption("The browser transcribes the recording on this device. Include audio starts on.");
   await checkpoint("audio-draft");
   await composer.getByRole("button", { name: "Post", exact: true }).click();
-  const player = page.locator(".post-audio").first();
+  const row = page.locator('[data-latest-own="list"]');
+  await row.getByRole("button", { name: "Play audio clip" }).waitFor();
+  const prompt = page.getByRole("button", { name: "Not now", exact: true });
+  if (await prompt.isVisible()) await prompt.click();
+  if (withVideo) await row.locator(".latest-own-open").click();
+  const scope = withVideo ? page.getByRole("dialog", { name: "Your latest post" }) : row;
+  const player = scope.locator(".post-audio");
   const play = player.getByRole("button", { name: "Play audio clip" });
-  await play.waitFor();
   await play.scrollIntoViewIfNeeded();
-  const collectAudio = await armAudio(".post-audio audio");
+  const collectAudio = await armAudio(withVideo ? "dialog .post-audio audio" : '[data-latest-own="list"] .post-audio audio');
   await play.click();
   const word = player.getByLabel("Transcript").locator("mark");
   await word.waitFor();
-  caption("Tap to play. The highlighted word follows the recording.");
+  if (withVideo) {
+    const video = scope.locator(".feed-video video");
+    await video.waitFor();
+    await video.evaluate((element) => new Promise((resolve, reject) => {
+      const deadline = performance.now() + 2_500;
+      const check = () => {
+        if (!element.paused && !element.muted && element.volume < 0.2) resolve();
+        else if (performance.now() > deadline) reject(new Error("Feed video did not duck under the clip"));
+        else requestAnimationFrame(check);
+      };
+      check();
+    }));
+    caption("The highlighted word follows the clip while the video plays with reduced volume.");
+  } else caption("Tap to play. The highlighted word follows the recording.");
   await checkpoint("spoken-word");
   await collectAudio();
 };

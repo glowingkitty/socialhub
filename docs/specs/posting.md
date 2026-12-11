@@ -24,6 +24,26 @@ there are no keyframes, and the video's own streams are remuxed into a new MP4 (
 100 MB cap; the original file is never uploaded, see "Media metadata").
 "Couldn’t be played on this device" is shown only when not even the container can be read.
 
+### Audio clips
+
+The Posts composer’s More menu records one clip of up to three minutes. The browser uses
+Whistle locally and the Apple apps use the same local speech engine as voice messages. The
+author can edit the transcript. Include audio starts on. Turning it off adds the edited
+transcript to the post text and omits the recording. The local draft keeps both until posting
+or discarding; scheduled sends use the same payload and frozen audience as other posts.
+
+Met and close-friends clips use the normal encrypted post media pipeline. The core accepts
+canonical 16 kHz mono PCM WAV without metadata chunks (up to 5,760,044 bytes). The clip is one
+media item for the quota. It can sit alongside a post video and its transcript and word timings
+are kept within the encrypted post body. The player highlights aligned words, and reduces
+inline video sound while the clip plays. Automatic playback requires a confirmed headphone
+route or Loud mode. A browser without an available headphone sink falls back to tap-to-play
+until Loud mode is chosen.
+
+Public posts currently accept the edited transcript through the normal text checks. Raw
+public audio needs an approved check that processes the recording itself. The public media
+validator and shared core reject it while that integration is pending.
+
 ### Media metadata
 
 Owner decision, 30 Nov 2026. Implemented in web, shared core and server; the Apple app follows

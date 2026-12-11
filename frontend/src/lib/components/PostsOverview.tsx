@@ -352,7 +352,7 @@ export default function PostsOverview({
     >
       {target && !targetAvailable ? <p role="status" className="empty">{t("posts.targetUnavailable")}</p> : null}
       {top}
-      {pinned && !grid ? <LatestOwnRow key={pinned.id} post={pinned}
+      {pinned && !grid ? <LatestOwnRow key={pinned.id} post={pinned} covered={openText === pinned.id}
         collapsed={pinnedCollapsed && !showPinned ? (
           <div className="latest-own-collapsed" data-pinned-collapsed data-pinned-post data-post-id={pinned.id}>
             <AiLabel />

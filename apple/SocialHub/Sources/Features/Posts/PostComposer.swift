@@ -134,7 +134,7 @@ struct PostComposer: View {
     private typealias Picker = PostComposerModel.Picker
     private var picker: Picker? { composer.picker }
     private var canPost: Bool {
-        composer.hasDraft && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
+        composer.hasDraft && !composer.audioBlockedForPublic && picker != .audio && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
             && composer.paidQuestion == nil && !composer.hasFlags && composer.crossTextIssue == nil
             && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
     }
@@ -146,7 +146,7 @@ struct PostComposer: View {
         return QuotaCopy.note(composer.quota, audience: composer.audience)
     }
     private var expanded: Bool {
-        textFocused || !composer.media.isEmpty || !composer.preparing.isEmpty
+        textFocused || composer.audio != nil || !composer.media.isEmpty || !composer.preparing.isEmpty
             || composer.blocked != nil || composer.publishing || composer.paidQuestion != nil
     }
     private var audienceLabel: String {
@@ -196,6 +196,7 @@ struct PostComposer: View {
             if composer.textFlagged, let flag = composer.flaggedText {
                 flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
             }
+            if let clip = composer.audio { audioDraft(clip) }
             if !composer.media.isEmpty || !composer.preparing.isEmpty { previews.transition(.opacity) }
             if let first = composer.flaggedItems.first {
                 flagNote(ComposerCopy.mediaFlagNote(count: composer.flaggedItems.count, category: first.category, reason: first.reason),
@@ -248,7 +249,7 @@ struct PostComposer: View {
             // No general "public posts are checked" note while posting (owner decision, 29 Nov
             // 2026): the legal pages say it; the blocked-post warning and AI labels stay.
             if let blocked = composer.blocked { blockedNotice(blocked) }
-            if let counter = PostTextLimit.counter(composer.text) { textCounter(counter) }
+            if let counter = PostTextLimit.counter(composer.limitedText) { textCounter(counter) }
             if !quotaText.isEmpty && composer.overQuota == nil { quotaLine }
             if let over = composer.overQuota, textFocused || composer.hasDraft, !composer.publishing {
                 notice { Text(QuotaCopy.limitMessage(over, quota: composer.quota, hasVideo: composer.hasVideo)) }
@@ -289,6 +290,17 @@ struct PostComposer: View {
                 showingMore = false
             }
             .presentationBackground(.clear)
+            .environment(model)
+            .environment(\.theme, theme)
+        }
+        .postViewerPresentation(isPresented: Binding(get: { picker == .audio },
+                                                      set: { if !$0 && picker == .audio { composer.picker = nil } })) {
+            PostAudioRecorder(close: { composer.picker = nil }) { clip, failed in
+                composer.audio = clip
+                composer.includeAudio = true
+                composer.audioTranscriptionFailed = failed
+                composer.picker = nil
+            }
             .environment(model)
             .environment(\.theme, theme)
         }
@@ -670,7 +682,7 @@ struct PostComposer: View {
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(flagged ? theme.accentSoft : .clear, lineWidth: 2).padding(-2))
             .accessibilityLabel(L10n.Composer.labelYourPost)
             .accessibilityValue(flagged ? L10n.Composer.a11yFlagged : "")
-            .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.text) ?? ""
+            .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.limitedText) ?? ""
                                : flagged ? composer.flaggedText.map { ComposerCopy.textFlagNote(category: $0.category, reason: $0.reason).heading } ?? "" : "")
             .accessibilityIdentifier("post-text-input")
             .onChange(of: composer.text) { _, _ in composer.held = false }
@@ -768,9 +780,50 @@ struct PostComposer: View {
         }
     }
 
+    private func audioDraft(_ clip: PreparedPostMedia) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { audioDraftControls(clip) }
+                VStack(alignment: .leading, spacing: 8) { audioDraftControls(clip) }
+            }
+            if composer.audioTranscriptionFailed { ItemHint(text: L10n.Composer.audioTranscriptError) }
+            Text(L10n.Composer.audioTranscript).font(.lexend(14))
+            TextField(L10n.Composer.audioTranscript,
+                      text: Binding(get: { composer.audio?.audioTranscript?.text ?? "" }, set: composer.setAudioTranscript),
+                      axis: .vertical)
+                .font(.lexend(16))
+                .lineLimit(2...5)
+                .padding(10)
+                .background(theme.page, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line))
+                .accessibilityIdentifier("post-audio-transcript")
+            if composer.audioBlockedForPublic { ItemHint(text: L10n.Composer.publicAudio) }
+        }
+        .padding(12)
+        .disabled(composer.locked)
+    }
+
+    @ViewBuilder private func audioDraftControls(_ clip: PreparedPostMedia) -> some View {
+        Button {
+            composer.includeAudio.toggle()
+        } label: {
+            Label(L10n.Composer.includeAudio, systemImage: composer.includeAudio ? "checkmark.square.fill" : "square")
+                .font(.lexend(14))
+                .foregroundStyle(theme.ink)
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityAddTraits(composer.includeAudio ? .isSelected : [])
+        .accessibilityIdentifier("post-include-audio")
+        Text(PostMediaPreparation.durationLabel(clip.duration ?? 0)).font(.lexend(14)).monospacedDigit()
+        ItemButton(title: L10n.Composer.removeAudio, identifier: "post-remove-audio", action: composer.removeAudio)
+    }
+
     private var moreItems: [PostMenuItem] {
         var items: [PostMenuItem] = []
         if !composer.working && !composer.suspended {
+            if composer.audio == nil {
+                items.append(PostMenuItem(id: "post-record-audio", title: L10n.Composer.recordAudio))
+            }
             items.append(PostMenuItem(id: "post-add-media", title: L10n.Composer.a11yAddMedia))
             if composer.media.count < PostMediaLimits.maxImages && !composer.media.contains(where: \.isVideo) {
                 items.append(PostMenuItem(id: "post-add-sketch", title: L10n.Composer.a11yAddSketch))
@@ -783,6 +836,7 @@ struct PostComposer: View {
     private func runMoreSelection() {
         defer { moreSelection = nil }
         switch moreSelection {
+        case "post-record-audio": textFocused = false; composer.picker = .audio
         case "post-add-media": pickMedia()
         case "post-add-sketch": textFocused = false; sketch = true
         case "post-projects":

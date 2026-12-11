@@ -272,10 +272,11 @@ public struct LivePostMedia: Codable, Hashable, Sendable {
     /// Videos: has a full-size poster.
     public var poster: Bool
     public var document: PostDocument?
+    public var audioClip: PostAudioClip?
     public var isVideo: Bool { mime.hasPrefix("video/") }
 
-    public init(index: Int, mime: String, size: Int, preview: Bool, feed: Bool = false, poster: Bool = false, document: PostDocument? = nil) {
-        self.index = index; self.mime = mime; self.size = size; self.preview = preview; self.feed = feed; self.poster = poster; self.document = document
+    public init(index: Int, mime: String, size: Int, preview: Bool, feed: Bool = false, poster: Bool = false, document: PostDocument? = nil, audioClip: PostAudioClip? = nil) {
+        self.index = index; self.mime = mime; self.size = size; self.preview = preview; self.feed = feed; self.poster = poster; self.document = document; self.audioClip = audioClip
     }
 }
 
@@ -357,8 +358,10 @@ public enum LivePosts {
         post.createdAt = date(created)
         post.live = true
         let media = Self.media(json)
-        if !media.isEmpty { post.mediaCount = media.count }
-        let ai = PostAI.positions(labels: json["labels"], media: media)
+        let visual = media.filter { $0.audioClip == nil }
+        if !visual.isEmpty { post.mediaCount = visual.count }
+        post.audioClip = media.compactMap(\.audioClip).first
+        let ai = PostAI.positions(labels: json["labels"], media: visual)
         if !ai.isEmpty {
             post.ai = true
             post.aiMedia = ai
@@ -396,7 +399,9 @@ public enum LivePosts {
                                  preview: item["preview"].bool ?? false, feed: item["feed"].bool ?? false,
                                  poster: item["poster"].bool ?? false, document: item["document"]["filename"].text.map {
                                      PostDocument(filename: $0, size: item["document"]["size"].int ?? 0, mime: item["document"]["mime"].text ?? "", pages: item["document"]["pages"].int)
-                                 })
+                                 }, audioClip: item["mime"].string == "audio/wav"
+                                   ? PostAudioClip(transcript: PostAudioTranscript(item["transcript"]),
+                                                   duration: item["duration"].double ?? 0, index: index) : nil)
         }
     }
 
@@ -494,6 +499,9 @@ extension LiveSession {
                                         videoMinutes: QuotaCopy.videoMinutes(media), paidPartnership: paidPartnership)
         if let scheduleAt { args["schedule_at"] = .string(scheduleAt.ISO8601Format()) }
         args["drawings"] = .array(media.map { $0.drawing?.encoded.map(JSONValue.string) ?? .null })
+        if let clip = media.first(where: \.isAudio) {
+            args["audio_transcript"] = (clip.audioTranscript ?? PostAudioTranscript(text: "")).coreValue
+        }
         let result = try await call("post", args)
         // `post` used the handles, whatever the outcome.
         uploads.consumed(media.map(\.id))

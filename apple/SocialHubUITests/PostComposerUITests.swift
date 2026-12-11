@@ -34,6 +34,45 @@ final class PostComposerUITests: SocialHubUITestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch
     }
 
+    func testAudioClipDraft() {
+        snapshots("audioClip") { app in
+            let include = element(app, "post-include-audio")
+            let transcript = element(app, "post-audio-transcript")
+            waitFor(transcript)
+            XCTAssertTrue(include.isSelected)
+            include.tap()
+            XCTAssertFalse(include.isSelected)
+            XCTAssertEqual(transcript.value as? String, "The first seedlings are ready to move outside.")
+            include.tap()
+            XCTAssertTrue(include.isSelected)
+        }
+    }
+
+    func testRecordPostAudioAndPlayFromTheFeed() {
+        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
+        let more = element(app, "post-more")
+        waitFor(more)
+        more.tap()
+        let record = element(app, "post-record-audio")
+        waitFor(record)
+        record.tap()
+        let start = element(app, "post-audio-record")
+        waitFor(start)
+        start.tap()
+        waitFor(element(app, "post-audio-elapsed"))
+        start.tap()
+        waitFor(element(app, "post-audio-transcript"))
+        XCTAssertTrue(element(app, "post-include-audio").isSelected)
+        element(app, "share-post").tap()
+        let play = element(app, "post-audio-play")
+        waitFor(play)
+        XCTAssertEqual(play.label, "Play audio clip")
+        play.tap()
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Pause audio clip"), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 5), .completed)
+        snapshot(app, "\(device)-light-post-audio-playback")
+    }
+
     func testOutsideTapCollapsesComposerAndKeepsDraft() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")

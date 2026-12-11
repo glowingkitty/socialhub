@@ -51,6 +51,11 @@ final class MutedInlinePlayback {
         player.play()
     }
 
+    func setVoiceOverlay(_ playing: Bool) {
+        player?.volume = 0.15
+        player?.isMuted = !playing
+    }
+
     func pause() {
         player?.pause()
         if Self.current === self { Self.current = nil }
@@ -84,6 +89,7 @@ struct FeedVideoView: View {
     let post: Post
     let attachment: PostAttachment?
     let enabled: Bool
+    var voicePlaying = false
 
     var body: some View {
         let active = enabled && scenePhase == .active
@@ -107,8 +113,10 @@ struct FeedVideoView: View {
             .onChange(of: state, initial: true) { _, updated in
                 guard updated.near, let url = updated.url else { playback.stop(); return }
                 playback.prepare(url)
+                playback.setVoiceOverlay(voicePlaying)
                 if updated.play { playback.play() } else { playback.pause() }
             }
+            .onChange(of: voicePlaying) { _, value in playback.setVoiceOverlay(value) }
             .onDisappear { playback.stop() }
     }
 

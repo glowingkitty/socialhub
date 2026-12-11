@@ -5,7 +5,34 @@
 }
 
 .post-audio .cf-voice {
+  display: flex;
+  align-items: center;
   gap: 0.75rem;
+}
+
+.post-audio .cf-play {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  color: var(--inverse);
+  background: var(--accent);
+  box-shadow: var(--shadow);
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+.post-audio .cf-play:hover {
+  filter: brightness(1.1);
+}
+
+.post-audio .cf-play:active {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-audio .cf-play { transition: none; }
 }
 
 .posts-loud-mode {
@@ -15,5 +42,5 @@
 }
 
 .posts-loud-mode[aria-pressed="true"] {
-  color: var(--color-accent);
+  color: var(--accent);
 }

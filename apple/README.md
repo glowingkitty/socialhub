@@ -205,6 +205,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Post audio clips. `PostAudioTests` checks the canonical PCM bytes, the restored draft and
+  the core media descriptor. `PostComposerUITests.testAudioClipDraft` and
+  `testRecordPostAudioAndPlayFromTheFeed` name the `post-composer-audioClip` and
+  `post-audio-playback` screenshots for the web reference. The Foundation kit and test
+  targets compile. App and simulator verification await the TestFlight and simulator runs.
+
+
 - Scheduled messages and posts. `ScheduleTests` covers the 30-day window, late/waiting status and
   scheduled post outcomes. `ScheduleUITests` covers hold-to-schedule, schedule list, edit and
   cancel for chats and posts, with named `message-schedule-date`, `message-schedule-list` and
@@ -3641,6 +3648,15 @@ private notice is triggered only on a device running a voice transcription engin
 display available transcripts and currently have no voice transcription engine.
 
 ## Pending web changes
+
+- Post audio parity. Compared the phone and desktop browser views for the composer and
+  highlighted transcript with the SwiftUI implementations. Both use a More entry, editable
+  transcript, Include audio default, clip playback and the Loud mode button in Posts filters.
+  The microphone prompt uses the OS-owned presentation. Browser headphone autoplay requires
+  a confirmed sink; the native app uses the system audio route. The Apple screenshot and
+  playback comparison is pending a simulator run. Raw audio for Everyone is pending a public
+  audio moderation decision on both platforms.
+
 
 - Scheduling parity (11 Dec 2026). The web date, message list and post date references were
   reviewed against SwiftUI's picker, schedule list, edit and cancel controls. Platform

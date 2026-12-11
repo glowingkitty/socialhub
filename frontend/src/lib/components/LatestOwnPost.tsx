@@ -35,7 +35,7 @@ function Heading({ id }: { id: string }) {
 }
 
 /** `collapsed`: shown in place of the row (the AI filter hides the post's media). */
-export function LatestOwnRow({ post, onOpen, onAuthor, collapsed }: { post: Post; onOpen: () => void; onAuthor: (id: string) => void; collapsed?: ReactNode }) {
+export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { post: Post; onOpen: () => void; onAuthor: (id: string) => void; collapsed?: ReactNode; covered?: boolean }) {
   const id = useId();
   const now = usePostClock();
   const created = postCreatedAt(post);
@@ -75,7 +75,7 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed }: { post: Post
           ) : null}
         </button>
       </div>}
-      {!collapsed && clip && <PostAudioPlayer clip={clip} allowAutoplay />}
+      {!collapsed && clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay covered={covered} />}
     </section>
   );
 }

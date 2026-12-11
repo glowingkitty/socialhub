@@ -186,7 +186,7 @@ public enum ChatFilesLogic {
 // MARK: - Transcripts (native apps only; on demand, on the receiver's device)
 
 /// Word bounds in seconds from the start of the media. Kept in memory for playback.
-public struct SpokenWord: Sendable {
+public struct SpokenWord: Codable, Hashable, Sendable {
     public let text: String
     public let start: Double
     public let end: Double
