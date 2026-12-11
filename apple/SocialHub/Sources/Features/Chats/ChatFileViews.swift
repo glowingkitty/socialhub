@@ -180,7 +180,7 @@ struct VoiceMessageView: View {
                             .background(Capsule().fill(theme.ink.opacity(0.09)))
                     }
                     .buttonStyle(.pressableFlat)
-                    .accessibilityLabel(L10n.Chats.a11yPlaybackSpeed(speed: L10nFormat.number(speed)))
+                    .accessibilityLabel(L10n.Chats.a11yPlaybackSpeed(speed: L10nFormat.number(Double(speed))))
                     .accessibilityIdentifier("voice-speed")
                 }
                 transcript
