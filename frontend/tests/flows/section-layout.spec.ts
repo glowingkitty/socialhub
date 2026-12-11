@@ -38,7 +38,7 @@ for (const section of ['events', 'spaces'] as const) {
     const groups = await headings(page);
     expect(groups[0]).toEqual([`${noun} nearby`, 'Berlin']);
     const cities = groups.filter(([kicker]) => kicker).map(([, city]) => city);
-    if (section === 'posts') expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
+    expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
     for (const [kicker] of groups.slice(1).filter(([kicker]) => kicker)) expect(kicker).toBe(`${noun} around`);
     // The map button (or a tap) expands the same map to full screen; the list icon goes back.
     await page.locator('.view-fab').click();

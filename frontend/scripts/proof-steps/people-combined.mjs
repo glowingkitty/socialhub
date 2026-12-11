@@ -1,9 +1,12 @@
-export default async function steps({ page, expect, caption }) {
+import { expect } from "@playwright/test";
+
+export default async function steps(page, { caption, checkpoint }) {
   const section = page.getByRole("region", { name: "Close friends & people you met" });
   await expect(section.getByRole("heading")).toBeVisible();
   const ids = await section.locator("[data-person-id]").evaluateAll((cards) => cards.map((card) => card.dataset.personId));
   expect(ids.slice(0, 5).sort()).toEqual(["ava", "lena", "marco", "mira", "ravi"]);
   caption("Close friends appear first in one section with the people you met.");
+  await checkpoint("grid");
   await page.getByRole("button", { name: "Show map" }).click();
   const legend = page.getByRole("group", { name: "Map pins" });
   const current = legend.getByRole("button", { name: "Current city" });

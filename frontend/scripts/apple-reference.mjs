@@ -81,6 +81,13 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "people-combined", hash: "people", fresh: true, devices: composerDevices,
+    measure: ['[data-group="connections"] .group-title', '.people-grid', '.profile-card'] },
+  { id: "people-combined-map", hash: "people", fresh: true, devices: composerDevices, click: ".map-fab",
+    measure: [".people-map", ".people-map-legend", "[data-badge=current]"] },
+  { id: "people-current-city-hidden", hash: "people", fresh: true, devices: composerDevices,
+    click: [".map-fab", 'role=button[name="Current city"]'],
+    measure: [".people-map", ".people-map-legend"] },
   { id: "people-bars-top-restored", hash: "people", fresh: true, devices: ["iphone", "ipad"],
     steps: [{ wheel: ".people-grid .profile-card", deltaY: 220, waitFor: ".app-shell[data-chrome-hidden]" },
       { top: ".app-shell", waitFor: ".app-shell:not([data-chrome-hidden])" }],
