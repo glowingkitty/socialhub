@@ -119,6 +119,7 @@ struct PostComposer: View {
 
     @State private var composer = PostComposerModel()
     @State private var choosePhotos = false
+    @State private var sketch = false
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
     @State private var systemCamera = false
     /// The text is taller than the field's maximum: only then does the field scroll.
@@ -254,6 +255,12 @@ struct PostComposer: View {
             .environment(model)
             .environment(\.theme, theme)
             .environment(\.reducedMotion, reduced)
+        }
+        .coverPresentation(isPresented: $sketch) {
+            SketchEditorView(onCancel: { sketch = false }) { image, vectors in
+                sketch = false
+                composer.attach([.drawnPhoto(image, vectors)])
+            }
         }
         .photosPicker(isPresented: $choosePhotos, selection: $items, maxSelectionCount: PostMediaPreparation.imageLimit,
                       selectionBehavior: .ordered, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
@@ -631,6 +638,11 @@ struct PostComposer: View {
                     .accessibilityLabel("Take a photo or video")
                     .accessibilityIdentifier("post-camera")
             }
+            Button { textFocused = false; sketch = true } label: { chip(icon: "pencil", active: false) }
+                .buttonStyle(.pressable)
+                .disabled(composer.working || composer.suspended || composer.media.count >= PostMediaLimits.maxImages || composer.media.contains(where: \.isVideo))
+                .accessibilityLabel("Add a sketch")
+                .accessibilityIdentifier("post-add-sketch")
             Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
                 .buttonStyle(.pressable)
                 .disabled(composer.locked)

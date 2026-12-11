@@ -463,9 +463,10 @@ extension LiveSession {
         guard phase == .signedIn else { throw CoreError.accountRequired }
         let handles = try await uploads.ready(media, publicDraft: audience == "public", progress: progress)
         progress?(audience == "public" ? .checking : .sending)
-        let result = try await call("post", LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles,
-                                                                       videoMinutes: QuotaCopy.videoMinutes(media),
-                                                                       paidPartnership: paidPartnership))
+        var args = LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles,
+                                        videoMinutes: QuotaCopy.videoMinutes(media), paidPartnership: paidPartnership)
+        args["drawings"] = .array(media.map { $0.drawing?.encoded.map(JSONValue.string) ?? .null })
+        let result = try await call("post", args)
         // `post` used the handles, whatever the outcome.
         uploads.consumed(media.map(\.id))
         let status = result["status"].text ?? PostStatus.published.rawValue

@@ -156,6 +156,7 @@ public struct ColorAffine: Hashable, Sendable {
 }
 
 public struct PhotoEdit: Codable, Hashable, Sendable {
+    public var strokes: [InkStroke]?
     public var aspect: PhotoAspect
     public var crop: PhotoCrop
     /// Clockwise quarter turns (0…3).
@@ -310,7 +311,7 @@ public struct PhotoEdit: Codable, Hashable, Sendable {
         [brightness, contrast, saturation, warmth].contains { abs($0) > Self.epsilon } || (filter != nil && filterStrength > Self.epsilon)
     }
 
-    public var isOriginal: Bool { !changesGeometry && !changesColour }
+    public var isOriginal: Bool { !changesGeometry && !changesColour && (strokes?.isEmpty ?? true) }
     public static func isOriginal(_ edit: PhotoEdit?) -> Bool { edit?.isOriginal ?? true }
 
     /// After a quarter turn the frame changes shape: keep the preset, centred on the new frame.
@@ -399,11 +400,13 @@ public struct PhotoEditOrigin: Equatable, Sendable {
     public var source: Data
     public var edit: PhotoEdit?
     public var kept: Bool
+    public var baseDrawing: DrawingVectors?
 
-    public init(source: Data, edit: PhotoEdit? = nil, kept: Bool = true) {
+    public init(source: Data, edit: PhotoEdit? = nil, kept: Bool = true, baseDrawing: DrawingVectors? = nil) {
         self.source = source
         self.edit = edit
         self.kept = kept
+        self.baseDrawing = baseDrawing
     }
 
     /// Done with these settings: nothing to do when they equal the saved ones (web `sameEdit`).

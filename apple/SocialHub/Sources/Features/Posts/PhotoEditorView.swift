@@ -36,12 +36,13 @@ struct PhotoEditorView: View {
     let onDone: (PhotoEdit?) -> Void
 
     enum Tool: String, CaseIterable {
-        case crop, adjust, filters
+        case crop, adjust, filters, draw
         var label: String {
             switch self {
             case .crop: return "Crop and rotate"
             case .adjust: return "Adjust"
             case .filters: return "Filters"
+            case .draw: return "Draw"
             }
         }
         /// SF Symbols matching the web icons (PhotoEditorIcons.tsx).
@@ -50,10 +51,12 @@ struct PhotoEditorView: View {
             case .crop: return "crop"
             case .adjust: return "slider.horizontal.3"
             case .filters: return "camera.filters"
+            case .draw: return "pencil"
             }
         }
     }
 
+    @State private var drawingTools = DrawingToolsState()
     @State private var edit: PhotoEdit
     @State private var tool: Tool = .crop
     @State private var photo: OpenPhoto?
@@ -67,16 +70,31 @@ struct PhotoEditorView: View {
     /// Unselected editor buttons: translucent white with white icons, no shadow (web PhotoEditor.css).
     private static let idle = Color.white.opacity(0.14)
 
-    init(source: Data, initial: PhotoEdit?, onCancel: @escaping () -> Void, onDone: @escaping (PhotoEdit?) -> Void) {
+    init(source: Data, initial: PhotoEdit?, initialTool: Tool = .crop, onCancel: @escaping () -> Void, onDone: @escaping (PhotoEdit?) -> Void) {
         self.source = source
         self.initial = initial
         self.onCancel = onCancel
         self.onDone = onDone
         _edit = State(initialValue: initial ?? .original)
+        _tool = State(initialValue: initialTool)
     }
 
     /// Crop and rotate shows the whole turned frame under the crop; the other tools show the result.
-    private var shown: PhotoEdit { tool == .crop ? edit.uncropped : edit }
+    private var shown: PhotoEdit {
+        var current = tool == .crop ? edit.uncropped : edit
+        if tool == .draw { current.strokes = nil }
+        return current
+    }
+
+    private var drawingStrokes: Binding<[InkStroke]> {
+        Binding {
+            guard let photo else { return [] }
+            return PhotoEditRenderer.project(edit.strokes ?? [], photo: photo, edit: edit, maxEdge: PhotoEdit.previewEdge)
+        } set: { strokes in
+            guard let photo else { return }
+            edit.strokes = PhotoEditRenderer.project(strokes, photo: photo, edit: edit, maxEdge: PhotoEdit.previewEdge, inverse: true)
+        }
+    }
     private var frame: (width: Double, height: Double) {
         guard let photo else { return (4, 3) }
         return PhotoEdit.frameSize(width: photo.width, height: photo.height, turns: edit.turns)
@@ -127,6 +145,7 @@ struct PhotoEditorView: View {
                 .accessibilityAddTraits(.isHeader)
             barIcon("arrow.counterclockwise", label: "Reset", help: "Reset to the original", identifier: "photo-editor-reset") {
                 edit = .original
+                drawingTools.resetHistory()
             }
             .disabled(edit.isOriginal)
             .opacity(edit.isOriginal ? 0.45 : 1)
@@ -167,7 +186,12 @@ struct PhotoEditorView: View {
                     .accessibilityIdentifier("photo-editor-error")
             } else {
                 ZStack(alignment: .topLeading) {
-                    if let preview {
+                    if let preview, tool == .draw {
+                        DrawingCanvas(strokes: drawingStrokes, tools: $drawingTools, zoomable: true) {
+                            Image(decorative: preview, scale: 1).resizable().interpolation(.high)
+                        }
+                        .frame(width: width, height: height)
+                    } else if let preview {
                         Image(decorative: preview, scale: 1)
                             .resizable()
                             .interpolation(.high)
@@ -286,6 +310,7 @@ struct PhotoEditorView: View {
             HStack(spacing: 6) {
                 ForEach(Tool.allCases, id: \.self) { item in
                     pill(item.label, help: item.label, selected: tool == item, identifier: "photo-editor-tab-\(item.rawValue)") {
+                        if item == .draw && tool != .draw { drawingTools.resetHistory() }
                         withAnimation(reduced ? nil : .easeInOut(duration: 0.15)) { tool = item }
                     } content: {
                         Image(systemName: item.symbol).font(.system(size: 18, weight: .semibold))
@@ -300,6 +325,7 @@ struct PhotoEditorView: View {
                 case .crop: cropPanel
                 case .adjust: adjustPanel
                 case .filters: filtersPanel
+                case .draw: DrawingToolbar(tools: $drawingTools, strokes: drawingStrokes)
                 }
             }
             .frame(minHeight: 120, alignment: .top)

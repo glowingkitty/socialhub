@@ -42,6 +42,8 @@ struct MessageComposer: View {
     /// A tile removed before sending.
     var discardMedia: ((PreparedChatItem) -> Void)? = nil
     var onSendEditedMedia: ((String, [PostAttachSource], [PreparedChatItem], [ChatFileUpload], ChatMediaPolicy?) -> Void)? = nil
+    @State private var sketch = false
+    @State private var sketched: PostAttachSource?
     @State private var fullScreenMedia: ChatMediaComposerRequest?
     /// The camera (web ChatCamera): iPhone and iPad open the system camera, the Mac an in-app one.
     @State private var cameraRequest: ChatCameraRequest?
@@ -208,6 +210,18 @@ struct MessageComposer: View {
             }
             HStack(alignment: .bottom, spacing: 7.2) {
                 attachButton
+                if onSendMedia != nil {
+                    Button { focused = false; panelOpen = false; sketch = true } label: {
+                        Image(systemName: "pencil").font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(theme.accent)
+                            .frame(width: 40, height: 44)
+                            .background(Ellipse().fill(theme.surfaceStrong))
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(attachLockedReason != nil || mediaItems.count + fileItems.count >= ChatMediaLogic.maxItems)
+                    .accessibilityLabel("Add a sketch")
+                    .accessibilityIdentifier("chat-add-sketch")
+                }
                 // While held, the field row stays (the microphone keeps its gesture) and shows
                 // the hold strip; once locked or stopped, the recording strip takes its place.
                 if (live != nil && !holding) || voice != nil { voiceStrip } else { inputWrap }
@@ -312,6 +326,17 @@ struct MessageComposer: View {
             ChatCameraView(onPhoto: { data in add([.photo(data)]) },
                            onVideo: { url in add([.videoFile(url)]) },
                            onClose: { cameraRequest = nil })
+        }
+        .coverPresentation(isPresented: $sketch, onDismiss: {
+            if let sketched {
+                self.sketched = nil
+                add([sketched])
+            }
+        }) {
+            SketchEditorView(onCancel: { sketch = false }) { image, vectors in
+                sketched = .drawnPhoto(image, vectors)
+                sketch = false
+            }
         }
         .coverPresentation(item: $fullScreenMedia) { request in
             ChatMediaComposer(chatName: voiceChat?.title ?? "chat", sources: request.sources, caption: draft,

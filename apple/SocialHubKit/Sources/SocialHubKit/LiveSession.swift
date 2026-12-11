@@ -1445,6 +1445,7 @@ public final class LiveSession {
             entry["duration"] = item.0.duration.map(JSONValue.number) ?? .null
             entry["blur"] = item.blur.map(JSONValue.string) ?? .null
             entry["filename"] = item.filename.map(JSONValue.string) ?? .null
+            if let drawing = item.0.drawing?.encoded { entry["drawing"] = .string(drawing) }
             media.append(.object(entry))
         }
         if !attachments.isEmpty {

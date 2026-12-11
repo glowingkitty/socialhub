@@ -83,17 +83,19 @@ enum ProfileImageProcessing {
 
     /// A profile picture's square crop in its three sizes (docs/specs/profile-images.md "Sizes";
     /// web `prepareProfilePictureCrop`), oriented and re-encoded (metadata dropped).
-    static func preparePicture(_ data: Data, crop: CropPoint) async throws -> PreparedProfilePicture {
-        try await Task.detached(priority: .userInitiated) { try preparePictureNow(data, crop: crop) }.value
+    static func preparePicture(_ data: Data, crop: CropPoint, strokes: [InkStroke] = []) async throws -> PreparedProfilePicture {
+        try await Task.detached(priority: .userInitiated) { try preparePictureNow(data, crop: crop, strokes: strokes) }.value
     }
 
-    static func preparePictureNow(_ data: Data, crop: CropPoint) throws -> PreparedProfilePicture {
+    static func preparePictureNow(_ data: Data, crop: CropPoint, strokes: [InkStroke] = []) throws -> PreparedProfilePicture {
         let (source, oriented) = try open(data)
         let rect = ProfileCrop.rect(width: Double(oriented.width), height: Double(oriented.height),
                                     aspect: ProfileCrop.pictureAspect, point: crop)
         let sizes = ProfileCrop.pictureSizes(side: ProfileCrop.croppedSize(rect, longEdge: ProfileImageSize.large.edge).width)
         do {
-            let large = try cropped(source, oriented: oriented, rect: rect, size: sizes[.large]!)
+            let base = try cropped(source, oriented: oriented, rect: rect, size: sizes[.large]!)
+            let projected = strokes.map { $0.projected(width: Double(oriented.width), height: Double(oriented.height), crop: rect) }
+            let large = projected.isEmpty ? base : try DrawingRendering.flatten(base, width: base.width, height: base.height, strokes: projected)
             func encoded(_ size: ProfileImageSize) throws -> Data {
                 let pixels = sizes[size]!
                 let image = size == .large ? large : try PostMediaProcessing.scaled(large, maxEdge: max(pixels.width, pixels.height))
@@ -108,17 +110,19 @@ enum ProfileImageProcessing {
 
     /// A background's header-shaped crop as its header (long edge ≤ 2048 px) and card (≈640 px
     /// high) sizes (web `prepareProfileBackgroundCrop`).
-    static func prepareBackground(_ data: Data, crop: CropPoint) async throws -> PreparedBackground {
-        try await Task.detached(priority: .userInitiated) { try prepareBackgroundNow(data, crop: crop) }.value
+    static func prepareBackground(_ data: Data, crop: CropPoint, strokes: [InkStroke] = []) async throws -> PreparedBackground {
+        try await Task.detached(priority: .userInitiated) { try prepareBackgroundNow(data, crop: crop, strokes: strokes) }.value
     }
 
-    static func prepareBackgroundNow(_ data: Data, crop: CropPoint) throws -> PreparedBackground {
+    static func prepareBackgroundNow(_ data: Data, crop: CropPoint, strokes: [InkStroke] = []) throws -> PreparedBackground {
         let (source, oriented) = try open(data)
         let rect = ProfileCrop.rect(width: Double(oriented.width), height: Double(oriented.height),
                                     aspect: ProfileCrop.headerAspect, point: crop)
         let sizes = ProfileCrop.backgroundSizes(rect)
         do {
-            let header = try cropped(source, oriented: oriented, rect: rect, size: sizes.header)
+            let base = try cropped(source, oriented: oriented, rect: rect, size: sizes.header)
+            let projected = strokes.map { $0.projected(width: Double(oriented.width), height: Double(oriented.height), crop: rect) }
+            let header = projected.isEmpty ? base : try DrawingRendering.flatten(base, width: base.width, height: base.height, strokes: projected)
             let card = try PostMediaProcessing.scaled(header, maxEdge: max(sizes.card.width, sizes.card.height))
             return PreparedBackground(
                 card: try PostMediaProcessing.encodeJPEG(card, maxBytes: ProfileBackgrounds.cardMaxBytes),
