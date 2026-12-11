@@ -149,6 +149,21 @@
   min-height: 0;
   min-width: 0;
 }
+.chat-unread-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.45rem 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.chat-unread-divider::before,
+.chat-unread-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, currentColor 28%, transparent);
+}
 .chat-jump-latest {
   position: absolute;
   inset-inline-end: 0.6rem;

@@ -203,6 +203,7 @@ export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
   /** Live chats: delivered and read receipts. */
   receipts?: ChatReceipts;
+  deviceReadThrough?: number;
   /** Group chats only. */
   group?: GroupMeta;
   /** Private group channel linked to a community listing. */
