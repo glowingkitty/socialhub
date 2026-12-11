@@ -206,7 +206,7 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
   await form.getByLabel('Name', { exact: true }).fill(c.name);
   if (c.city) {
     await form.getByRole('textbox', { name: 'Home address' }).fill(c.city.slice(0, 4));
-    await form.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: c.city }).click();
+    await form.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: c.city, exact: true }).click();
   }
   if (c.phone) await form.getByLabel('Phone number').fill(c.phone);
   if (c.email) await form.getByLabel('Email', { exact: true }).fill(c.email);
