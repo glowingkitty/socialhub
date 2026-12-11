@@ -570,6 +570,10 @@ struct PostComposer: View {
             // An empty or fitting field never scrolls or bounces; only text past six lines does.
             .scrollDisabled(!(open && textOverflows))
             .focused($textFocused)
+            // The field can leave the viewport while the toolbar or attachments are still visible.
+            .onScrollVisibilityChange(threshold: 0.01) { visible in
+                if !visible, textFocused, picker == nil { textFocused = false }
+            }
             .disabled(composer.suspended || composer.publishing)
             .opacity(composer.suspended ? 0.6 : 1)
             .padding(12)

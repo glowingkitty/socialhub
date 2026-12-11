@@ -63,6 +63,23 @@ final class LandscapeUITests: SocialHubUITestCase {
 
     private func wideScreen(_ app: XCUIApplication) -> Bool { app.windows.firstMatch.frame.width >= 900 }
 
+    func testWideTabSwitchKeepsOpenChat() throws {
+        let app = landscape()
+        try XCTSkipUnless(wideScreen(app))
+        let profile = app.buttons["person-marco"]
+        waitFor(profile)
+        profile.tap()
+        let message = app.buttons["profile-message"].firstMatch
+        waitFor(message)
+        message.tap()
+        let chat = any(app, "chat-messages")
+        waitFor(chat)
+        app.buttons["tab-posts"].tap()
+        waitFor(any(app, "post-composer"))
+        waitFor(chat)
+        shot(app, "chat-pane-across-tabs")
+    }
+
     // MARK: Sections
 
     func testMainSectionsInLandscape() {

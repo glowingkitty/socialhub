@@ -4,7 +4,7 @@
 //
 // What: the 10 newest feed posts with their media descriptors and the card-sized media bytes
 // already decrypted here, the first 20 upcoming events, the 50 first spaces of the list (saved ones
-// first), and the authors' names. Only what is already decrypted on this device; nothing is sent.
+// first), and the authors' names and thumbnails. Only bytes already decrypted on this device.
 // How it is kept is the app's part: one sealed file (AES-GCM, key in the Keychain, this device
 // only), like the chat list (ChatListCache.swift). Each save replaces the whole record, so older
 // items leave the device as soon as a newer feed arrives. Cleared on sign-out, account deletion and
@@ -37,6 +37,7 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
     /// The sealed record stays small: media beyond this many bytes is left out (cards then show
     /// their blurred placeholder offline).
     public static let mediaBudget = 12 * 1024 * 1024
+    public static let avatarLimit = 128 * 1024
 
     public var v: Int
     public var account: String
@@ -69,6 +70,7 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
     /// order with saved spaces first. `media(id, index, part)` reads bytes already on this device.
     public static func make(account: String, now: Date = Date(), posts: [Post], events: [EventItem], spaces: [SpaceItem],
                             mediaItems: [String: [LivePostMedia]], people: [LivePerson],
+                            picture: (_ person: LivePerson) -> Data? = { _ in nil },
                             media: (_ id: String, _ index: Int, _ part: PostMediaPart) -> Data?) -> FeedSnapshot {
         let posts = Array(posts.filter { $0.live == true }.prefix(postLimit))
         let events = Array(events.prefix(eventLimit))
@@ -89,9 +91,11 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
             }
         }
         let authors = Set(posts.map(\.authorId))
-        let cached = people.filter { authors.contains($0.id) }.map {
-            ChatListSnapshot.CachedPerson(id: $0.id, coreId: $0.coreId, username: $0.username, cardName: $0.cardName, name: $0.name,
-                                          connected: $0.connected, closeFriend: $0.closeFriend, picture: nil, pictureAi: false)
+        let cached = people.filter { authors.contains($0.id) }.map { person in
+            let bytes = picture(person).flatMap { $0.count <= avatarLimit ? $0 : nil }
+            return ChatListSnapshot.CachedPerson(id: person.id, coreId: person.coreId, username: person.username,
+                                                cardName: person.cardName, name: person.name, connected: person.connected,
+                                                closeFriend: person.closeFriend, picture: bytes, pictureAi: bytes != nil && person.pictureAi)
         }
         return FeedSnapshot(account: account, savedAt: now, posts: posts, events: events, spaces: spaces,
                             mediaItems: items, media: bytes, people: cached)
@@ -118,10 +122,28 @@ extension LiveSession {
     @discardableResult
     public func restoreFeed(_ snapshot: FeedSnapshot) -> Bool {
         guard isSignedIn, let account = status?.accountId, account == snapshot.account else { return false }
-        for person in snapshot.people where !people.contains(where: { $0.id == person.id }) {
-            people.append(LivePerson(id: person.id, coreId: person.coreId, username: person.username, cardName: person.cardName,
-                                     name: person.name, connected: person.connected, closeFriend: person.closeFriend,
-                                     picture: nil, pictureAi: false))
+        guard posts == nil || events == nil else { return false }
+        if posts == nil {
+            for person in snapshot.people {
+                let existing = people.firstIndex(where: { $0.id == person.id })
+                var path: String?
+                if let bytes = person.picture, bytes.count <= FeedSnapshot.avatarLimit,
+                   peerImages[person.coreId] == nil, existing.map({ people[$0].picture == nil }) ?? true {
+                    path = profileImageStore.add(bytes, name: "feed-\(person.coreId)")
+                    peerImages[person.coreId] = PeerProfileImage(key: "cached", path: path, ai: person.pictureAi,
+                                                                 at: snapshot.savedAt, kind: nil)
+                }
+                if let existing {
+                    if let path {
+                        people[existing].picture = path
+                        people[existing].pictureAi = person.pictureAi
+                    }
+                } else {
+                    people.append(LivePerson(id: person.id, coreId: person.coreId, username: person.username,
+                                             cardName: person.cardName, name: person.name, connected: person.connected,
+                                             closeFriend: person.closeFriend, picture: path, pictureAi: path != nil && person.pictureAi))
+                }
+            }
         }
         var applied = false
         if posts == nil {

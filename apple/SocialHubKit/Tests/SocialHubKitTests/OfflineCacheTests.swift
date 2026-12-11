@@ -88,6 +88,28 @@ final class OfflineCacheTests: XCTestCase {
         XCTAssertEqual(FeedSnapshot.decoded(try snapshot.encoded()), snapshot)
     }
 
+    func testTheFeedRestoresSmallAuthorThumbnailsOnlyForItsAccount() async throws {
+        let session = try await signedIn()
+        let author = LivePerson(id: "acct:p2", coreId: "p2", username: "mika_42", name: "Mika",
+                                connected: false, closeFriend: false, pictureAi: true)
+        let bytes = Data([1, 2, 3])
+        let snapshot = FeedSnapshot.make(account: "me1", posts: [post(1)], events: [], spaces: [],
+                                         mediaItems: [:], people: [author], picture: { _ in bytes },
+                                         media: { _, _, _ in nil })
+        XCTAssertEqual(snapshot.people.first?.picture, bytes)
+        var other = snapshot
+        other.account = "someone-else"
+        XCTAssertFalse(session.restoreFeed(other))
+        XCTAssertNil(session.person(author.id)?.picture)
+        XCTAssertTrue(session.restoreFeed(snapshot))
+        XCTAssertEqual(session.profileImageStore.data(session.person(author.id)?.picture), bytes)
+        let oversized = FeedSnapshot.make(account: "me1", posts: [post(1)], events: [], spaces: [],
+                                          mediaItems: [:], people: [author],
+                                          picture: { _ in Data(count: FeedSnapshot.avatarLimit + 1) },
+                                          media: { _, _, _ in nil })
+        XCTAssertNil(oversized.people.first?.picture)
+    }
+
     func testARestoredFeedIsOnlyThisAccountsAndOnlyBeforeTheNetworkAnswers() async throws {
         let session = try await signedIn()
         let other = FeedSnapshot.make(account: "someone-else", posts: [post(1)], events: [], spaces: [], mediaItems: [:], people: [],

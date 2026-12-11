@@ -30,8 +30,9 @@ struct PeopleMapView: View {
     /// The where-we-met pin whose card is open.
     @State private var metCard: PeopleMapPin?
 
-    private var shown: [PeopleMapPin] { pins.filter(layers.allows) }
-    private var pinKey: String { shown.map(\.id).sorted().joined(separator: "|") }
+    private var validPins: [PeopleMapPin] { pins.filter { CLLocationCoordinate2DIsValid($0.point.mapCoordinate) } }
+    private var shown: [PeopleMapPin] { validPins.filter(layers.allows) }
+    private var pinKey: String { validPins.map(\.id).sorted().joined(separator: "|") }
 
     var body: some View {
         // The outer reader keeps the safe area (for the legend under the top bar); the map fills it all.
@@ -177,6 +178,7 @@ struct PeopleMapView: View {
     @State private var aspect: Double = 874.0 / 402.0
 
     private func move(to next: MKCoordinateRegion) {
+        guard let next = next.validForCamera else { return }
         region = next
         if reduced {
             position = .region(next)
@@ -188,7 +190,7 @@ struct PeopleMapView: View {
     /// A region showing `zoom` across `width` points around `center`.
     static func zoomRegion(center: CLLocationCoordinate2D, zoom: Double, width: Double, aspect: Double) -> MKCoordinateRegion {
         let longitudeDelta = PeopleMapClusters.longitudeDelta(zoom: zoom, width: width)
-        let latitudeDelta = longitudeDelta * aspect * cos(center.latitude * .pi / 180)
+        let latitudeDelta = longitudeDelta * aspect * max(0.01, cos(center.latitude * .pi / 180))
         return MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta))
     }
 
@@ -201,7 +203,8 @@ struct PeopleMapView: View {
         fitted = pinKey
         let width = Double(size.width), height = Double(size.height)
         aspect = height / width
-        let focus = PeopleDirectory.initialPins(pins, center: center)
+        let city = center.flatMap { CLLocationCoordinate2DIsValid($0.mapCoordinate) ? $0 : nil }
+        let focus = PeopleDirectory.initialPins(validPins, center: city)
         let next: MKCoordinateRegion
         if focus.count > 1 {
             let lats = focus.map(\.latitude), lons = focus.map(\.longitude)
@@ -216,18 +219,19 @@ struct PeopleMapView: View {
             let latitudeDelta = lonPerPoint * height * cos(midLat * .pi / 180)
             // Bottom padding is 40pt larger than the top: move the centre down by 20pt.
             let latPerPoint = latitudeDelta / height
-            let centre = CLLocationCoordinate2D(latitude: midLat - 20 * latPerPoint, longitude: (minLon + maxLon) / 2)
+            let centre = CLLocationCoordinate2D(latitude: max(-90, midLat - 20 * latPerPoint), longitude: (minLon + maxLon) / 2)
             next = MKCoordinateRegion(center: centre, span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta))
         } else if let only = focus.first {
             next = Self.zoomRegion(center: CLLocationCoordinate2D(latitude: only.latitude, longitude: only.longitude),
                                zoom: 14, width: width, aspect: aspect)
         } else {
-            let city = center ?? GeoPoint(latitude: 52.52, longitude: 13.405)
+            let city = city ?? GeoPoint(latitude: 52.52, longitude: 13.405)
             next = Self.zoomRegion(center: CLLocationCoordinate2D(latitude: city.latitude, longitude: city.longitude),
                                zoom: 11, width: width, aspect: aspect)
         }
-        region = next
-        position = .region(next)
+        guard let fittedRegion = next.validForCamera else { return }
+        region = fittedRegion
+        position = .region(fittedRegion)
     }
 }
 

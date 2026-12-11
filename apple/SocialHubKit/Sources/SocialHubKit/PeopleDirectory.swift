@@ -390,6 +390,13 @@ public enum PeopleDirectory {
 }
 
 public enum PeopleMapClusters {
+    /// Camera math can exceed the world bounds when the pins are far apart or the viewport
+    /// becomes very small during a transition. MapKit requires finite, positive spans.
+    public static func cameraSpan(latitude: Double, longitude: Double) -> (latitude: Double, longitude: Double)? {
+        guard latitude.isFinite, longitude.isFinite, latitude >= 0, longitude >= 0 else { return nil }
+        return (min(170, max(0.000001, latitude)), min(360, max(0.000001, longitude)))
+    }
+
     public struct Cluster: Identifiable, Hashable, Sendable {
         public var pins: [PeopleMapPin]
         public var latitude: Double

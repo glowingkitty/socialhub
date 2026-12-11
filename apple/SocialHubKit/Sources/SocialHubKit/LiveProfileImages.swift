@@ -133,6 +133,8 @@ extension LiveSession: ProfileImageBackend {
     public func refreshPeerImages(accountId: String? = nil) async {
         guard online else { return }
         let generation = imageGeneration
+        let renderClock = ContinuousClock()
+        var lastUpdate = renderClock.now
         var changed = false
         for person in people where accountId == nil || person.coreId == accountId {
             let known = peerImages[person.coreId]
@@ -142,11 +144,13 @@ extension LiveSession: ProfileImageBackend {
             }
             guard generation == imageGeneration else { return }
             let status = ProfileImageStatus(json)
+            let privateVersion = peerPrivateImageVersions[person.coreId]
             let key = status.shownKind == .private
-                ? "private:" + (peerPrivateImageVersions[person.coreId] ?? "")
+                ? "private:" + (privateVersion ?? "")
                 : status.shownKey
             var entry = known
-            let stale = status.shownKind == .private && known.map { clock().timeIntervalSince($0.at) > Self.peerImageRefetch } ?? false
+            let stale = status.shownKind == .private && privateVersion == nil
+                && (known.map { clock().timeIntervalSince($0.at) > Self.peerImageRefetch } ?? false)
             if known == nil || known?.key != key || stale {
                 var path: String?
                 if let kind = status.shownKind,
@@ -157,12 +161,13 @@ extension LiveSession: ProfileImageBackend {
                     profileImageStore.remove(path)
                     return
                 }
+                if path == nil, status.shownKind != nil, known?.key == key { continue }
                 if let old = known?.path, old != path {
                     profileImageStore.remove(old)
                     dropSizedProfileImages(shown: old)
                 }
                 entry = PeerProfileImage(key: key, path: path, ai: status.shownAi, at: clock(), kind: status.shownKind)
-                peerImages[person.coreId] = entry
+                peerImages[person.coreId] = status.shownKind == nil || path != nil ? entry : nil
             }
             guard let entry, let index = people.firstIndex(where: { $0.coreId == person.coreId }) else { continue }
             let ai = entry.path != nil && entry.ai
@@ -173,6 +178,11 @@ extension LiveSession: ProfileImageBackend {
                 people[index].pictureAi = ai
                 people[index].verified = verified
                 changed = true
+                if lastUpdate.duration(to: renderClock.now) >= .milliseconds(150) {
+                    onChange?()
+                    lastUpdate = renderClock.now
+                    changed = false
+                }
             }
         }
         if changed { onChange?() }

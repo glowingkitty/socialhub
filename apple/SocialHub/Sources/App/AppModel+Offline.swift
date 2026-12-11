@@ -125,7 +125,8 @@ extension AppModel {
             let media = self.liveMedia
             let items = live.postMediaItems
             var snapshot = FeedSnapshot.make(account: account, posts: live.posts ?? [], events: live.events ?? [],
-                                             spaces: self.liveSpaces, mediaItems: items, people: live.people) { id, index, part in
+                                             spaces: self.liveSpaces, mediaItems: items, people: live.people,
+                                             picture: { live.profileImageStore.data($0.picture) }) { id, index, part in
                 guard let sorted = items[id]?.sorted(by: { $0.index < $1.index }),
                       let position = sorted.firstIndex(where: { $0.index == index }),
                       let attachments = media[id], attachments.indices.contains(position) else { return nil }
