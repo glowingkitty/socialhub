@@ -389,8 +389,8 @@ struct OwnStoryView: View {
                     move(current.from, current.over)
                 })
             .accessibilityLabel(L10n.Story.a11yDrag(title: title))
-            .accessibilityAction(named: "Move up") { move(index, index - 1) }
-            .accessibilityAction(named: "Move down") { move(index, index + 1) }
+            .accessibilityAction(named: Text(L10n.Story.a11yActionMoveUp)) { move(index, index - 1) }
+            .accessibilityAction(named: Text(L10n.Story.a11yActionMoveDown)) { move(index, index + 1) }
             .accessibilityIdentifier("story-handle-\(item.id)")
     }
 

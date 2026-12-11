@@ -89,12 +89,12 @@ struct ProfileTabContent: View {
             if hidden != nil && items.isEmpty {
                 EmptyView()
             } else if let destination, hidden == nil, !items.contains(where: { $0.id == destination.id }) {
-                emptyLine("This post isn’t available on this device.")
+                emptyLine(L10n.Profile.postUnavailable)
             } else if !items.isEmpty && views.postsMap {
                 // The tapped post always has its pin, highlighted with its excerpt (web post-place.ts).
                 let pins = PostPin.pins(PostMapFocus.mapPosts(filtered, focus: focus)) { _ in person }
                 if pins.isEmpty {
-                    emptyLine("No located posts match your search and filters.")
+                    emptyLine(L10n.Profile.noLocatedPosts)
                         .accessibilityIdentifier("profile-posts-map-empty")
                 } else {
                     PostsMap(pins: pins, center: nil, embedded: true, focus: focus, open: openMapPosts)
@@ -109,7 +109,7 @@ struct ProfileTabContent: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if ai.hidden > 0 { AiHiddenNote(count: ai.hidden) }
                     if groups.isEmpty {
-                        emptyLine(views.postsGrid ? "No media posts match your filters." : "No posts match your search and filters.")
+                        emptyLine(views.postsGrid ? L10n.Profile.noMediaPosts : L10n.Profile.noPostsMatch)
                     } else {
                         ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
                             PostsGroupContent(heading: entry.element.heading, posts: entry.element.items, first: entry.offset == 0,
@@ -149,7 +149,7 @@ struct ProfileTabContent: View {
         .padding(.bottom, 16)
         .id(post.id)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Your hidden post")
+        .accessibilityLabel(L10n.Profile.a11yHiddenPost)
         .accessibilityIdentifier("hidden-post-\(post.id)")
         .task(id: "\(post.id)|\(destination?.notice ?? "")") {
             let standing = await model.moderationStanding()
@@ -160,12 +160,12 @@ struct ProfileTabContent: View {
 
     private var emptyPosts: some View {
         ProfilePanel {
-            Text(own ? "Your next story starts here." : "\(ProfileInfo.firstName(person.name)) hasn’t shared a post yet.")
+            Text(own ? L10n.Profile.postsEmptyOwnTitle : L10n.Profile.postsEmptyTitle(name: ProfileInfo.firstName(person.name)))
                 .font(.lexend(20, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text(own ? "Share a thought, a photo, or an invitation with your community."
-                     : "Come back another time, or start a conversation.")
+            Text(own ? L10n.Profile.postsEmptyOwnBody
+                     : L10n.Profile.postsEmptyBody)
                 .font(.lexend(16))
                 .foregroundStyle(theme.muted)
                 .lineSpacing(9)
@@ -180,7 +180,7 @@ struct ProfileTabContent: View {
         let people = model.mutualConnections(of: person)
         let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: wide ? 3 : 2)
         return VStack(alignment: .leading, spacing: 0) {
-            Text("Familiar faces")
+            Text(L10n.Profile.familiarFaces)
                 .font(.lexend(20, .bold))
                 .foregroundStyle(theme.ink)
                 .padding(.top, 12).padding(.bottom, 24)
@@ -207,7 +207,7 @@ struct ProfileTabContent: View {
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                                        emptyText: GatheringEmpty.text(.event, search: views.eventsSearch,
                                                                       filter: views.eventsGoing ? .going : .all, interests: [],
-                                                                      nothingText: own ? "You haven’t added any events yet. Tap + to create one." : "No events yet."),
+                                                                      nothingText: own ? L10n.Profile.eventsEmptyOwn : L10n.Profile.eventsEmpty),
                                        center: model.hereCenter, large: largeEvents, cardColumns: eventColumns,
                                        onSelect: { id in
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
@@ -246,7 +246,7 @@ struct ProfileTabContent: View {
                 ProfileProjectCard(project: project) { openProject(project.id) }
             }
             if items.isEmpty {
-                emptyLine(own ? "You haven’t added any projects yet. Tap + to create one." : "No projects yet.")
+                emptyLine(own ? L10n.Profile.projectsEmptyOwn : L10n.Profile.projectsEmpty)
                     .accessibilityIdentifier("profile-projects-empty")
             }
         }
@@ -298,7 +298,7 @@ struct ProfileAboutMe: View {
                 PublicLinksView(links: links)
             }
             ProfilePanel {
-                Text("A little about \(first)")
+                Text(L10n.Profile.aboutOtherHeading(name: first))
                     .font(.lexend(20, .bold))
                     .accessibilityAddTraits(.isHeader)
                 if text.isEmpty {
@@ -321,7 +321,7 @@ struct ProfileAboutMe: View {
                         .accessibilityIdentifier("profile-about-city")
                 }
                 if !met {
-                    Text("Personal contact details are shared after a meeting request is accepted.")
+                    Text(L10n.Profile.contactDetailsAfterAccept)
                         .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)
                 }
             }
@@ -350,9 +350,9 @@ struct ProfileCardsView: View {
             if address != nil || place != nil {
                 AboutRows {
                     if let address {
-                        AboutRow(label: "Home address", value: address.label,
+                        AboutRow(label: L10n.Story.addressHeading, value: address.label,
                                  action: { open(MapsLink.url(label: address.label, point: address.point)) },
-                                 actionLabel: "Open \(person.name)'s home address in Maps")
+                                 actionLabel: L10n.Profile.a11yOpenHomeAddress(name: person.name))
                             .accessibilityIdentifier("profile-home-address")
                     }
                     if let place {
@@ -430,9 +430,9 @@ struct ProfileFaceCard: View {
                     if ProfileBackgrounds.isSavedContact(person) {
                         CardCover(person: person)
                     } else if let background = ProfileBackgrounds.shown(for: person) {
-                        BackgroundFill(path: background.card, crop: background.crop.card, placeholderKey: "cover/\(person.id)")
+                        BackgroundFill(path: background.card, crop: background.crop.card, placeholderKey: "cover/\(person.id)") // i18n-ignore: media key
                     } else if person.cover.isEmpty { PersonPhotoFill(person: person) }
-                    else { WebPhoto(path: person.cover, placeholderKey: "cover/\(person.id)") }
+                    else { WebPhoto(path: person.cover, placeholderKey: "cover/\(person.id)") } // i18n-ignore: media key
                 }
                 .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.25),
                                                 .init(color: Color.hex(0x171717, alpha: 0xaa), location: 1)],
@@ -449,7 +449,7 @@ struct ProfileFaceCard: View {
                 .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("View \(person.name)'s profile")
+        .accessibilityLabel(L10n.Profile.a11yViewProfile(name: person.name))
         .accessibilityIdentifier("profile-face-\(person.id)")
     }
 }
@@ -471,7 +471,7 @@ struct ProfileProjectCard: View {
                             LocalPostImage(attachment: cover, thumbnail: true)
                                 .overlay(alignment: .topTrailing) { if project.ai == true { AiLabel().padding(8) } }
                         } else if !project.image.isEmpty {
-                            WebPhoto(path: project.image, placeholderKey: "project/\(project.id)")
+                            WebPhoto(path: project.image, placeholderKey: "project/\(project.id)") // i18n-ignore: media key
                         } else {
                             theme.surfaceSoft.accessibilityIdentifier("project-card-blank")
                         }
@@ -482,7 +482,7 @@ struct ProfileProjectCard: View {
                     HStack(spacing: 5) {
                         // The audience with its icon (web ProjectCard, AudienceIcon 14pt).
                         if let kind = AudienceKind(item: project.audience) { AudienceIconView(kind: kind, size: 14) }
-                        Text(project.audience.map(ItemCopy.badge) ?? "\(project.memberIds.count) people making together")
+                        Text(project.audience.map(ItemCopy.badge) ?? L10n.Profile.projectMembers(count: project.memberIds.count))
                     }
                     .font(.lexend(12)).foregroundStyle(theme.muted)
                     Text(project.description).font(.lexend(14)).foregroundStyle(theme.ink).lineSpacing(8)
@@ -497,7 +497,7 @@ struct ProfileProjectCard: View {
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("View project \(project.title)")
+        .accessibilityLabel(L10n.Profile.a11yViewProject(title: project.title))
         .accessibilityIdentifier("profile-project-\(project.id)")
     }
 }

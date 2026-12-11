@@ -1,5 +1,15 @@
 {
   "linkName": "accessibility name of a contact circle: the app or kind (Instagram, Phone) then the handle or number",
   "messengerType": "form label: which app or kind of contact (Signal, Phone, …)",
-  "settingsUsernameNote": "follows the username in Settings → Account and profile"
+  "settingsUsernameNote": "follows the username in Settings → Account and profile",
+  "tabAbout": "profile tab",
+  "tabMutual": "profile tab: people both of you have met in person",
+  "tabProjects": "profile tab",
+  "a11yBackTo": "{label} is a section name (people, events…), lowercased in English, Spanish and French",
+  "guestTag": "tag next to the name of someone who joined without an account",
+  "filterGoing": "filter: events you are going to",
+  "message": "button: write a message to this person",
+  "weMet": "button: tell this person you have met in person",
+  "relationMet": "connection state: you have met this person in person",
+  "relationCloseShort": "narrow button: close friend (short form of “Close friend”)"
 }

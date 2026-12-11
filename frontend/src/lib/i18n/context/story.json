@@ -38,5 +38,7 @@
   "audienceMet": "About me version switch (tab); also the audience of a card",
   "audienceEveryone": "About me version switch (tab): the public profile",
   "addPrompt": "button: add a prompt card (a sentence starter the person completes)",
-  "postSheetLabel": "noun: the sheet that shows one post"
+  "postSheetLabel": "noun: the sheet that shows one post",
+  "a11yActionMoveUp": "accessibility action on a story card",
+  "a11yActionMoveDown": "accessibility action on a story card"
 }

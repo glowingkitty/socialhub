@@ -126,5 +126,8 @@
   "fromCityCountry": "De {city}, {country}",
   "emptyOwn": "Rien ici pour l’instant.",
   "emptyOther": "{name} n’a encore rien écrit.",
-  "a11yWhoSeesIt": "Qui le voit"
+  "a11yWhoSeesIt": "Qui le voit",
+  "a11yActionMoveUp": "Monter",
+  "a11yActionMoveDown": "Descendre",
+  "storyOf": "L’histoire de {name}"
 }
