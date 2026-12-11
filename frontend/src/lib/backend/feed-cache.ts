@@ -38,7 +38,8 @@ export function clearFeed() {
   media.clear();
   loading.clear();
   mediaBytes = 0;
-  return store.clear();
+  writes = writes.then(() => store.clear());
+  return writes;
 }
 
 /** Card media decrypted in this tab (for the next save) or restored from the sealed feed. */
@@ -113,13 +114,17 @@ export function makeFeedSnapshot<P extends { id: string }, E extends { id: strin
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let saveRevision = 0;
+let writes = Promise.resolve();
 /** Sealed again a moment after the feed, events, spaces or their media changed. */
 export function scheduleFeedSave(build: () => Promise<Omit<FeedSnapshot, "v" | "savedAt"> | null>) {
   clearTimeout(saveTimer);
   const revision = ++saveRevision;
   saveTimer = setTimeout(() => {
     void build().then((snapshot) => {
-      if (snapshot && revision === saveRevision) return store.save(snapshot);
+      if (!snapshot || revision !== saveRevision) return;
+      writes = writes.then(async () => {
+        if (revision === saveRevision) await store.save(snapshot);
+      }).catch(() => {});
     }).catch(() => {});
   }, 1500);
 }

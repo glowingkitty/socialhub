@@ -41,7 +41,7 @@ import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } fro
 import { createMediaUploads } from "./post-uploads";
 import { clearChatList, loadChatList, saveChatList, type CachedChat, type CachedPerson } from "./chat-list-cache";
 import { chatReadAt, onReconnect } from "../offline";
-import { cachedMediaLoader, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
+import { cachedMediaLoader, cancelFeedSave, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
 import { subscribeStore } from "../store";
 import { discardPostDraft } from "../post-draft-store";
@@ -2534,6 +2534,7 @@ let wiping = false;
 export function stopCore() {
   stopSyncLoop();
   forgetProfileImages();
+  cancelFeedSave();
   void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());
   stopSocial();
   worker?.terminate();
