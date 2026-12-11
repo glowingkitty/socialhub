@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+import { account, cliDevice, signUp } from './backend';
+import { proofCaptions } from './proof';
+
+const communityTitle = 'Workshop Collective';
+
+test('one community entry opens separate encrypted channels @phone', async ({ page }, info) => {
+  const captions = proofCaptions(info);
+  const owner = account('workshopowner');
+  await signUp(page, owner);
+  const cli = cliDevice();
+  await cli.login(owner.email);
+  cli.run(['development-entitlement']);
+  const community = cli.run(['space-create', communityTitle, '--city', 'Berlin', '--address', 'Workshop 1', '--coordinates', '52.52,13.405']);
+  const woodworking = cli.run(['community-channel-create', community.id, 'Woodworking']);
+  const sewing = cli.run(['community-channel-create', community.id, 'Sewing']);
+  cli.run(['chat-send', woodworking.id, 'The workbench is free this evening.']);
+  cli.run(['chat-send', sewing.id, 'I brought spare thread.']);
+  await page.goto('/#chats');
+  const entry = page.getByRole('button', { name: new RegExp(communityTitle) });
+  const wood = page.getByRole('button', { name: /Open conversation with Woodworking/ });
+  const sew = page.getByRole('button', { name: /Open conversation with Sewing/ });
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toHaveAttribute('aria-expanded', 'false');
+  await expect(wood).toHaveCount(0);
+  captions.begin();
+  await page.screenshot({ path: info.outputPath('community-channels-collapsed.png') });
+  captions.endStep('The community appears once in Chats.');
+  await entry.click();
+  await expect(wood).toBeVisible();
+  await expect(sew).toBeVisible();
+  await page.screenshot({ path: info.outputPath('community-channels-expanded.png') });
+  captions.endStep('Open the community to see Woodworking and Sewing.');
+  await wood.click();
+  const messages = page.getByRole('log', { name: 'Messages' });
+  await expect(messages.getByText('The workbench is free this evening.')).toBeVisible();
+  await expect(messages.getByText('I brought spare thread.')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('woodworking-channel.png') });
+  captions.endStep('Woodworking opens its own encrypted conversation.');
+  await captions.save();
+});
