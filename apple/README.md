@@ -236,6 +236,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   (CallKit/AVKit, allowed: OS-owned flows and platform conventions); the Mac keeps its in-app call
   window. No new web state, so no `apple-reference.mjs` entry.
 
+- The diagnostics wipe regression in `DiagnosticLogTests` checks the retention preference,
+  pending events and saved log. `PrivacyUITests` adds the `privacy-delete-done` reference.
+  Native clears its file and user defaults. Web closes its IndexedDB connection before deletion.
+
 - **Problem reports and diagnostics (11 Dec 2026).** `DiagnosticLogTests` covers the numeric
   filter, retention, disk persistence and deletion. `DiagnosticsUITests` adds report, review,
   receipt and privacy screenshots matching the named web references on iPhone, iPad and Mac.

@@ -367,9 +367,9 @@ final class AppModel: DemoStateHolder {
             return ChatActions.isMuted(chat, now: Date())
         }
         // Deleted on another device: clear this one too (Features/Privacy/AppModel+Privacy.swift).
-        live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
+        live?.onAccountDeleted = { [weak self] in Task { await self?.wipeDeletedElsewhere() } }
         // Signed out from another device (Settings → Security): clear this one too.
-        live?.onDeviceSignedOut = { [weak self] in self?.wipeSignedOutElsewhere() }
+        live?.onDeviceSignedOut = { [weak self] in Task { await self?.wipeSignedOutElsewhere() } }
         // Signed in to an existing account here: offer to bring the chat history.
         live?.onHistorySetupDue = { [weak self] in self?.markHistorySetupDue() }
         // Chats shows the list of the last visit at once, before the core opens (docs/specs/chat-list.md).
@@ -432,7 +432,7 @@ final class AppModel: DemoStateHolder {
                 try await live.signOut()
                 // Signing out clears this device completely (owner decision 28 Nov 2026, web
                 // real.ts signOut): keys, journal, contacts, local profile, files and settings.
-                wipeDevice()
+                await wipeDevice()
                 // The People directory and its cache belong to the account (AppModel+Directory.swift).
                 resetDirectory()
                 AppModel.clearDirectoryCache()

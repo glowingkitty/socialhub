@@ -68,18 +68,18 @@ extension AppModel {
     /// Deletes the identity on the server (if any), then wipes this device.
     func deleteAccount(_ reauth: DeleteReauth?) async throws {
         if let live = guest.live { try await live.deleteAccount(reauth) }
-        wipeDevice()
+        await wipeDevice()
     }
 
     /// Confirms the deletion with a passkey (the OS passkey sheet), then wipes this device.
     func deleteAccount(passkey options: DeleteOptions) async throws {
         guard let live = guest.live else { throw CoreError("no_server_identity") }
         try await live.deleteAccount(passkey: options, authorizer: SystemPasskeys())
-        wipeDevice()
+        await wipeDevice()
     }
 
     /// Every SocialHub file, setting and key on this device; the app shows sample data again.
-    func wipeDevice() {
+    func wipeDevice() async {
         #if os(iOS)
         SpotlightSearch.shared.update(.init(account: nil))
         #endif
@@ -125,6 +125,7 @@ extension AppModel {
         securitySheet = nil
         demoSecurityDevices = SecurityCopy.demoDevices()
         demoRecoveryKey = false
+        try? await Diagnostics.shared.log.reset()
     }
 
     /// "Start over" after a deletion.
@@ -134,14 +135,14 @@ extension AppModel {
     }
 
     /// The identity was deleted on another device (410 `account_deleted`).
-    func wipeDeletedElsewhere() {
-        wipeDevice()
+    func wipeDeletedElsewhere() async {
+        await wipeDevice()
         notify(L10n.Privacy.accountDeletedNotice)
     }
 
     /// Signed out from another device (Settings → Security, docs/specs/account-security.md).
-    func wipeSignedOutElsewhere() {
-        wipeDevice()
+    func wipeSignedOutElsewhere() async {
+        await wipeDevice()
         notify(L10n.Privacy.signedOutRemotelyNotice)
     }
 }

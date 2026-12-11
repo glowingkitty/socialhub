@@ -978,6 +978,11 @@ STATES.push(
   { id: "privacy-delete", hash: "people", devices: guestSocialDevices, explicit: true,
     steps: [openSettings, settingsGroup("delete", ".privacy-dialog h2")],
     measure: [".privacy-dialog", ".privacy-list li", ".privacy-field input", ".privacy-actions .button"] },
+  { id: "privacy-delete-done", hash: "people", devices: guestSocialDevices, explicit: true, fresh: true,
+    steps: [openSettings, settingsGroup("delete", ".privacy-dialog h2"),
+      { fill: ".privacy-field input", value: "DELETE" },
+      { click: ".privacy-dialog button[type=submit]", waitFor: 'role=button[name="Start over"]' }],
+    measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },
   // Settings → Security (7 Dec 2026, docs/specs/account-security.md). Native: SecuritySettingsUITests.
   { id: "security-settings", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("security")],
     measure: [".security-settings h3", ".security-devices li", ".security-devices .this-device", ".security-settings .button"] },
