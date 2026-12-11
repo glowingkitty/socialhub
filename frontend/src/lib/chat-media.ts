@@ -162,7 +162,7 @@ export function chatMediaUrl(chat: Conversation, message: Message, index: number
   const k = key(chat.id, message.id, index, part);
   const known = cache.get(k);
   if (known) return known;
-  const policy = mediaPolicy(chat, message, index);
+  const policy = mediaPolicy(chat, message, index, item.kind === "file" && part === "thumb");
   // Kept photos show whatever the policy: they were downloaded before.
   const kept = keptPart(item, part);
   if (policy !== "auto" && (!kept || absent.has(k))) return { state: policy === "tap" ? "tap" : "loading" };

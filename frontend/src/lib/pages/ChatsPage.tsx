@@ -476,7 +476,14 @@ export default function ChatsPage({
     if (!chat.messages.some(({ id }) => id === pending.id)) return;
     if (!remoteChats) {
       // The demo: kept in this browser.
-      const stored = await storeDemoChatMedia(items);
+      let stored: Awaited<ReturnType<typeof storeDemoChatMedia>>;
+      try {
+        stored = await storeDemoChatMedia(items);
+      } catch {
+        removePending(chat, pending);
+        notify("The attachments couldn’t be saved in this browser. Free some space and try again.");
+        throw new Error("storage_failed");
+      }
       if (!chat.messages.some(({ id }) => id === pending.id)) {
         await Promise.all(stored.flatMap((item) => Object.values(item.stored ?? {}).filter((id): id is string => !!id)).map(deletePhoto));
         return;
