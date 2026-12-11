@@ -211,7 +211,6 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ContactPhotoUITests` and `ContactProfileUITests` capture crop and date precision.
   Apple reference state names match the web runner.
 
-/^>>>>>>> origin/main$/d
 - Sharing and public posts (11 Dec 2026). Kit regression cases in `ProfileTests` and
   `PublicPreviewTests` cover whole-chat mutual eligibility, hosted and accepted events,
   and public cross-post permalinks. `PostSharingUITests` covers the fullscreen share and
@@ -221,7 +220,6 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   audience and platform links, and the public list and map with the web reference. Allowed
   differences are MapKit tiles, the native share sheet, and platform navigation and sizing.
   Simulator screenshots and the TestFlight app build remain pending.
->>>>>>> origin/main
 
 
 - Events and Spaces card images: `EventsTests.testCatalogImagesUseOnlyPublicListingIDs`
