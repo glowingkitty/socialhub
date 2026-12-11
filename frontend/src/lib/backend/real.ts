@@ -603,7 +603,10 @@ function saveFeedSoon() {
     for (const id of authors) {
       const person = demo.people.find((person) => person.id === personId(id));
       const bytes = await thumbnail(person?.avatar);
-      if (bytes && bytes.byteLength <= FEED_AVATAR_LIMIT) avatars[id] = { bytes, ai: !!person?.avatarAi };
+      if (!bytes || bytes.byteLength > FEED_AVATAR_LIMIT) continue;
+      const peer = peerImages.get(id);
+      const key = peer?.url === person?.avatar ? peer?.key : undefined;
+      avatars[id] = { bytes, ai: !!person?.avatarAi, key };
     }
     return session.phase === "signed_in" && session.status?.account?.id === account ? { ...snapshot, avatars } : null;
   });
@@ -623,7 +626,12 @@ async function restoreFeedCache(account: string) {
       const person = demo.people.find((person) => person.id === personId(id));
       if (!person || person.avatar || !picture || picture.bytes.byteLength > FEED_AVATAR_LIMIT) continue;
       const url = blobUrl(picture.bytes);
-      cachedFeedAvatars.set(id, url);
+      const [kind, version] = picture.key?.split(":") ?? [];
+      if (version && (kind === "public" || kind === "private")) {
+        peerImages.set(id, { key: picture.key!, url, ai: picture.ai, at: 0, kind });
+      } else {
+        cachedFeedAvatars.set(id, url);
+      }
       person.avatar = url;
       person.avatarAi = picture.ai;
     }

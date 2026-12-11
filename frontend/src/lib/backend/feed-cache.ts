@@ -27,7 +27,7 @@ export type FeedSnapshot<P = unknown, E = unknown, S = unknown> = {
   posts: P[]; events: E[]; spaces: S[];
   /** Card media: `${id}/${index}/${part}` → bytes. */
   media: Record<string, Uint8Array>;
-  avatars?: Record<string, { bytes: Uint8Array; ai: boolean }>;
+  avatars?: Record<string, { bytes: Uint8Array; ai: boolean; key?: string }>;
 };
 
 const store = sealedRecord<FeedSnapshot>(FEED_DB, "socialhub-feed", 1);
