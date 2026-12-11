@@ -14,6 +14,8 @@ test("opens at the first unread message and plays consecutive voice messages onl
   await first.getByRole("button", { name: "Play voice message" }).click();
   await expect(first.locator("audio")).toHaveJSProperty("paused", false);
   await expect(first).toHaveAttribute("aria-current", "true");
+  await log.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect(second).not.toBeInViewport();
   await expect(second.locator("audio")).toHaveJSProperty("paused", false);
   await expect(second).toHaveAttribute("aria-current", "true");
   await expect(second).toBeInViewport();
