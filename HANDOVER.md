@@ -56,3 +56,20 @@ Agent brief and per-area file lists: `.local/i18n/BRIEF.md`, `.local/i18n/areas/
    Apple LocalizationUITests (simulator only); bundle size vs base (`.local/i18n/measure.sh`; base initial
    JS gzip 711 895 B); E2B suites; merge to main; staging; TestFlight queue; Discord done with DE
    screenshots; apple/README.md parity notes.
+
+
+## Codex continuation
+
+The area branches above were integrated into the existing `i18n` worktree and pushed
+to `origin/i18n-v2`. English and German are the supported product languages. The catalog
+and gate cover both, with pseudo-locales for layout checks. The current branch includes
+the newer Communities, post documents, chat backups, and native read-aloud copy from main.
+
+The Apple README lists localization cases written but unrun and the native proof still
+pending. The legal documents remain in English with a localized notice. The German
+formal-notice email wording is marked for legal review in the translator context.
+
+The proof flow is `frontend/scripts/proof-steps/language-settings.mjs`, and the Apple comparison
+state is `settings-language-german`. The real-server language checks are in
+`crates/socialhub-server/tests/language.rs`. TestFlight uses the shared batch request
+against the verified commit on main.
