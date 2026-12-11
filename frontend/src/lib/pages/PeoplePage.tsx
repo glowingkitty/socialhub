@@ -212,17 +212,29 @@ export default function PeoplePage({
   // always after every real group.
   const sort = sortOf("people");
   const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
+  const nearbyGroups = () => {
+    const groups = groupByCircles("people", shown, (person) => person, context.city).map((group) => ({
+      ...group,
+      items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
+        ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, relationOf(person) !== "other")),
+    }));
+    const ordered = groups.flatMap(({ items }) => items);
+    const seen = new Set<string>();
+    const connections = [
+      ...ordered.filter((person) => relationOf(person) === "close"),
+      ...ordered.filter((person) => relationOf(person) === "met"),
+    ].filter(({ id }) => !seen.has(id) && seen.add(id));
+    const combined: ListGroup<Person>[] = connections.length
+      ? [{ key: "connections", heading: { title: "Close friends & people you met" }, items: connections }]
+      : [];
+    return [...combined, ...groups.filter(({ items }) => relationOf(items[0]) === "other"),
+      ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city))];
+  };
   const listGroups: ListGroup<Person>[] = searching
     ? shown.length + filler.length ? [{ key: "discover", heading: { title: query ? `People matching “${query}”` : "People to discover" }, items: [...shown, ...filler] }] : []
     : sort === "name"
       ? [...flatList(shown, byName), ...fillerGroups(flatList(filler, byName))]
-      // Inside each circle, more interests in common first (a secondary signal, on this device only).
-      // Your saved contacts keep their place at the front (newest first); they carry no interests.
-      : [...groupByCircles("people", shown, (person) => person, context.city).map((group) => ({
-          ...group,
-          items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
-            ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, relationOf(person) !== "other")),
-        })), ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city))];
+      : nearbyGroups();
   const entries = [...shown, ...filler];
   // The full map (map button): real home addresses (house) and where you met (handshake), as
   // round photo pins; the legend toggles each kind (docs/specs/people-map.md).
@@ -340,7 +352,7 @@ export default function PeoplePage({
             mini={false}
             expanded={mapOn}
             onCollapse={() => setMapView("people", false)}
-            listLabel={view === "travel" ? "People for your upcoming visit" : "People by city"}
+            listLabel={view === "travel" ? "People for your upcoming visit" : "People list"}
             listClassName="sc-peoplepage page-content people-list section-card-width"
             map={
               <div className="map osm" data-component="SectionMap">

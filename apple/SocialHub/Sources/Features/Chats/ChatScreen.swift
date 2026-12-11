@@ -550,8 +550,15 @@ struct ChatHeader: View {
                 .accessibilityLabel("Chat info")
                 .accessibilityIdentifier("chat-info-open")
             }
-            if !GroupChats.isGroup(conversation) && conversation.request == nil && !blocked {
-                ChatCallButton(conversation: conversation)
+            // Group chats call the whole group (mesh, up to 6; docs/specs/calls.md "Group calls"):
+            // while a group call runs that you're not in, the header offers Join (web ChatsPage).
+            if conversation.request == nil && (GroupChats.isGroup(conversation) ? conversation.group?.pending != true : !blocked) {
+                if GroupChats.isGroup(conversation), let calls = model.calls, calls.minimizedCall?.chatId != conversation.id,
+                   let running = calls.joinable(conversation.id) {
+                    JoinCallButton(call: running, title: conversation.title) { media in model.joinCall(conversation.id, media: media) }
+                } else {
+                    ChatCallButton(conversation: conversation)
+                }
             }
         }
         .padding(20)
@@ -683,7 +690,7 @@ struct ChatMessageLog: View {
                     ForEach(conversation.messages) { message in
                         if message.id == firstAfterNotice { voiceTranscriptionNote }
                         if message.call != nil {
-                            CallLineView(message: message)
+                            CallLineView(message: message, by: GroupChats.isGroup(conversation) ? model.person(message.authorId)?.name : nil)
                                 // The same spacing as message bubbles (Marco, 6 Dec 2026; web `.call-line` margin).
                                 .padding(.vertical, 3.2)
                                 .blur(radius: focusedMessage == nil ? 0 : 7)

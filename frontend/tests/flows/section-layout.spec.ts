@@ -60,12 +60,12 @@ for (const section of ['people', 'posts'] as const) {
     const groups = await headings(page);
     const expected =
       section === 'people'
-        ? [['Close friends nearby', 'Berlin'], ['Close friends nearby', 'Potsdam'], ["People you've met nearby", 'Berlin'], ["People you've met nearby", 'Potsdam']]
+        ? [['', 'Close friends & people you met']]
         : [['Posts from close friends nearby', 'Berlin'], ['Posts from close friends nearby', 'Potsdam'], ["Posts from people you've met nearby", 'Berlin']];
     expect(groups.slice(0, expected.length)).toEqual(expected);
     // Nearby cities first, then farther ones by distance (lib/circle-order.ts).
     const cities = [...new Set(groups.filter(([kicker]) => kicker).map(([, city]) => city))];
-    expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
+    if (section === 'posts') expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
     // The map button still shows the full map (fading in; no title over it).
     await page.locator('.view-fab').click();
     const map = page.getByRole('region', { name: MAPS[section] });

@@ -130,7 +130,7 @@ export interface VoiceTranscript { text: string; lang?: string; rough?: boolean 
  */
 export interface MessageUpload { phase: "preparing" | "uploading" | "sending" | "sent" | "failed"; done: number; total: number; error?: string }
 /** A call in the chat history (docs/specs/calls.md). `outgoing`: this account called. */
-export interface CallRecord { media: "audio" | "video"; outcome: "started" | "completed" | "declined" | "missed" | "cancelled" | "busy" | "failed"; seconds: number; outgoing: boolean }
+export interface CallRecord { media: "audio" | "video"; outcome: "started" | "completed" | "declined" | "missed" | "cancelled" | "busy" | "failed"; seconds: number; outgoing: boolean; /** A group call's line ("Group voice call · 12 min"). */ group?: boolean }
 /**
  * A call's transcript (docs/specs/voice-transcription.md "D. Calls"): sections made on the device
  * of the person who turned transcription on, synced end-to-end encrypted after the call. `speaker`

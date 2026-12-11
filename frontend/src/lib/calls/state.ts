@@ -13,7 +13,62 @@ export type CallPhase = "calling" | "ringing" | "incoming" | "connecting" | "act
 /** Why a call ended, as shown on the call screen. */
 export type CallEnd =
   | "completed" | "declined" | "missed" | "cancelled" | "busy" | "failed"
-  | "answered_elsewhere" | "unsupported" | "not_allowed" | "microphone" | "guest_limit";
+  | "answered_elsewhere" | "unsupported" | "not_allowed" | "microphone" | "guest_limit"
+  /** Group calls: every seat is taken, the call ended before you joined, nobody joined. */
+  | "call_full" | "call_gone" | "nobody_joined";
+
+/**
+ * Group call seats (Marco, 6 Dec 2026; the server's `limits.calls.group_video`/`group_audio` and
+ * its answers win): up to 3 people send video (each device then sends two video streams in the
+ * mesh), up to 6 people in a call with audio only beyond the video seats.
+ */
+export const GROUP_SEATS = { video: 3, total: 6 } as const;
+
+/** Someone in a group call as this device sees them (also this device, `self`). */
+export interface CallParticipant {
+  /** Participant id (`account:join`); "me" in the demo. */
+  id: string;
+  /** App person id ("me" for this device). */
+  personId: string;
+  name: string;
+  self?: boolean;
+  /** Holds one of the video seats (sends and receives video). */
+  video: boolean;
+  /** Their camera is on (and reaches this device). */
+  camera: boolean;
+  muted: boolean;
+  /** The connection to them (this device's own tile is always `connected`). */
+  state: "connecting" | "connected" | "reconnecting";
+  /** Talking right now (audio level), for the tile's ring. */
+  speaking?: boolean;
+  /** Their camera (not stored, not sent). */
+  stream: MediaStream | null;
+}
+/** A group call's extra state on the call view. */
+export interface GroupCallState {
+  /** Everyone in the call, this device first. */
+  participants: CallParticipant[];
+  videoSeats: number;
+  maxParticipants: number;
+  /** Who started it (app person id), for the incoming sheet. */
+  starterId: string;
+  starterName: string;
+  /** Incoming sheet: the video seats are full (or a join with video was refused), so the main
+   *  button joins with audio only. */
+  videoFull: boolean;
+  /** "Group calls are mesh" today; the server's `transport` (the SFU switch point). */
+  transport: "mesh";
+}
+/** A group call running in one of your groups (the Join button and the chat list's phone). */
+export interface RunningGroupCall {
+  id: string;
+  chatId: string;
+  media: CallMedia;
+  count: number;
+  videoCount: number;
+  /** This account is in it (on this or another device). */
+  joined: boolean;
+}
 
 export interface CallCode {
   emoji: string[];
@@ -58,6 +113,8 @@ export interface CallView {
   streams: { local: MediaStream | null; camera: MediaStream | null; screen: MediaStream | null };
   /** The demo's simulated call. */
   demo?: boolean;
+  /** Group calls (mesh): the participants and seats. One-to-one calls leave it out. */
+  group?: GroupCallState;
   /**
    * Call transcription consent (transcribe.ts), once the call runs, and this device's participant
    * id in it. The web never transcribes itself (browser speech recognition sends audio away): it
@@ -80,6 +137,8 @@ export interface CallEngine {
   setScreen(on: boolean): Promise<void>;
   /** Call transcription: the toggle (start, decline or stop) and the prompt's answers. */
   transcribe?(action: "toggle" | "allow" | "decline"): void;
+  /** Join a running group call (from the chat's Join button), with or without video. */
+  join?(chatId: string, media: CallMedia): Promise<void>;
 }
 
 export const calls = observable({
@@ -87,6 +146,8 @@ export const calls = observable({
   minimized: false,
   /** Settings → Privacy: "Always relay calls to hide my IP address". */
   alwaysRelay: false,
+  /** Group calls running in your groups, by chat id (from the server; the demo simulates). */
+  running: {} as Record<string, RunningGroupCall>,
 });
 
 let engine: CallEngine | null = null;
@@ -108,11 +169,32 @@ export function formatDuration(seconds: number) {
 /** The status line under the name. */
 export function callStatus(call: CallView, now: number): string {
   if (call.phase === "ended") return endText(call.ended);
+  if (call.group) return groupStatus(call, now);
   if (call.phase === "calling") return "Calling…";
   if (call.phase === "ringing") return "Ringing…";
   if (call.phase === "incoming") return call.media === "video" ? "Incoming video call" : "Incoming voice call";
   if (call.phase === "connecting") return "Connecting…";
   return formatDuration(call.startedAt ? (now - call.startedAt) / 1000 : 0);
+}
+/** "3 people", "Just you" for a group call's header. */
+export function peopleCount(count: number) {
+  return count <= 1 ? "Just you" : `${count} people`;
+}
+function groupStatus(call: CallView, now: number): string {
+  const g = call.group!;
+  if (call.phase === "incoming") {
+    if (g.videoFull && call.media === "video") return "Video is full · join with audio";
+    return call.media === "video" ? "Incoming group video call" : "Incoming group voice call";
+  }
+  if (call.phase === "calling" || call.phase === "ringing") return "Ringing the group…";
+  if (call.phase === "connecting") return "Joining…";
+  const others = g.participants.filter((p) => !p.self).length;
+  if (!others) return call.startedAt ? `Waiting for others · ${formatDuration((now - call.startedAt) / 1000)}` : "Waiting for others…";
+  return `${peopleCount(g.participants.length)} · ${formatDuration(call.startedAt ? (now - call.startedAt) / 1000 : 0)}`;
+}
+/** The incoming group sheet's line: "Lena is calling the group". */
+export function groupCaller(call: CallView) {
+  return call.group ? `${call.group.starterName} is calling the group` : "";
 }
 export function endText(end: CallEnd | null): string {
   switch (end) {
@@ -126,6 +208,9 @@ export function endText(end: CallEnd | null): string {
     case "not_allowed": return "Calls are for people you’ve met in person.";
     case "guest_limit": return "This guest reached the daily call limit. Try again tomorrow or create a free account.";
     case "microphone": return "SocialHub needs your microphone for calls.";
+    case "call_full": return `This call is full. Up to ${GROUP_SEATS.total} people can be in a group call.`;
+    case "call_gone": return "This call has ended.";
+    case "nobody_joined": return "Nobody joined";
     default: return "Call ended";
   }
 }
@@ -143,6 +228,18 @@ export async function startCall(chatId: string, media: CallMedia = "audio") {
   await engine.start(chatId, media);
 }
 export const acceptCall = (video = true) => (callAllowed() ? engine?.accept(video) : undefined);
+/** Join the group call running in a chat (its Join button). */
+export async function joinCall(chatId: string, media: CallMedia = "audio") {
+  if (!engine?.join || (calls.current && calls.current.phase !== "ended") || !callAllowed()) return;
+  calls.minimized = false;
+  await engine.join(chatId, media);
+}
+/** The group call running in a chat that this account isn't in yet (shows Join). */
+export function joinableCall(chatId: string): RunningGroupCall | null {
+  const running = calls.running[chatId];
+  if (!running || running.joined || callInChat(chatId)) return null;
+  return running;
+}
 export const declineCall = () => engine?.decline();
 export const hangUp = () => engine?.hangUp();
 export function toggleMute() {
@@ -155,6 +252,13 @@ export async function toggleCamera() {
   const call = calls.current;
   if (!call || call.phase === "ended" || !call.videoAllowed) return;
   await engine?.setCamera(!call.camera);
+}
+/** A group call's camera can go on: this device holds a video seat or one is free. */
+export function groupCameraAvailable(call: CallView) {
+  const g = call.group;
+  if (!g) return true;
+  if (g.participants.some((p) => p.self && p.video)) return true;
+  return g.participants.filter((p) => p.video).length < g.videoSeats;
 }
 export const switchCamera = () => engine?.switchCamera();
 /** The Transcribe toggle and the consent prompt's Allow / Decline. */
@@ -181,6 +285,10 @@ export function screenShareSupport(): "yes" | "mobile" | "no" {
 export function callInChat(chatId: string) {
   const call = calls.current;
   return !!call && call.chatId === chatId && call.phase !== "ended" && call.phase !== "incoming";
+}
+/** The chat list's phone: your call in it, or a group call running in it. */
+export function callRunningIn(chatId: string) {
+  return callInChat(chatId) || !!calls.running[chatId];
 }
 
 export function minimizeCall() {
@@ -233,9 +341,9 @@ export function callDuration(seconds: number) {
  * whether it was a voice or a video call (owner, 5 Dec 2026): "Voice call · Outgoing · 3 min",
  * "Video call cancelled". With `outgoing`, a finished call also names its direction.
  */
-export function callLabel(call: { media: "audio" | "video"; outcome: string; seconds: number; outgoing?: boolean }) {
-  const kind = call.media === "video" ? "video call" : "voice call";
-  const title = call.media === "video" ? "Video call" : "Voice call";
+export function callLabel(call: { media: "audio" | "video"; outcome: string; seconds: number; outgoing?: boolean; group?: boolean }) {
+  const kind = `${call.group ? "group " : ""}${call.media === "video" ? "video call" : "voice call"}`;
+  const title = kind[0].toUpperCase() + kind.slice(1);
   switch (call.outcome) {
     case "started": return `${title} started`;
     case "completed": return call.outgoing === undefined
