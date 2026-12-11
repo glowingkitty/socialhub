@@ -761,10 +761,43 @@ fn community_channels_keep_the_community_id_and_private_membership() {
     let chat = bob.group_info(&channel).unwrap();
     assert_eq!(chat["community_id"], community);
     assert_eq!(chat["name"], "Woodworking");
+    assert_eq!(chat["community_title"], "Workshop");
     let list = bob.get("/chats?details=true").unwrap();
     assert!(list["chats"]
         .as_array()
         .unwrap()
         .iter()
         .any(|chat| chat["id"] == channel && chat["community_id"] == community));
+
+    let settings = format!("/chats/{channel}/community-moderation");
+    assert_eq!(
+        bob.get(&settings).unwrap(),
+        json!({
+            "enabled": true, "moderators_only": false, "messages_per_minute": 20,
+        })
+    );
+    let next = json!({"enabled": true, "moderators_only": true, "messages_per_minute": 1});
+    fail(
+        bob.call("PUT", &settings, Some(next.clone()), Default::default()),
+        "admin_required",
+    );
+    let sewing = alice
+        .create_community_channel(&community, "Sewing", &[id(&bob.account)])
+        .unwrap();
+    assert_eq!(
+        alice
+            .call("PUT", &settings, Some(next.clone()), Default::default())
+            .unwrap(),
+        next
+    );
+    assert_eq!(
+        bob.get(&format!("/chats/{sewing}/community-moderation"))
+            .unwrap(),
+        next
+    );
+    bob.send_chat(&channel, "Is the table free?").unwrap();
+    fail(
+        bob.send_chat(&sewing, "Is the sewing machine free?"),
+        "community_message_limit",
+    );
 }

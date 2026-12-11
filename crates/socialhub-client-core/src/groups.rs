@@ -489,7 +489,7 @@ impl<T: Transport> Client<T> {
         }
         Ok(json!({
             "id": chat, "kind": info["kind"], "name": body["name"],
-            "community_id": info["community_id"],
+            "community_id": info["community_id"], "community_title": info["community_title"],
             "photo": !body["photo"].is_null(), "photo_ai": body["photo"]["ai"] == true,
             "version": body["version"],
             "members": members, "admins": admins, "owner_id": info["owner_id"],

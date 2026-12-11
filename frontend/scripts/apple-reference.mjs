@@ -406,6 +406,8 @@ export const STATES = [
   { id: "chats-unanswered", hash: "chats", fresh: true, click: ".app-shell > .filter-fab", steps: [
     { click: 'role=button[name="Unanswered"]' }, { click: 'role=button[name="Show results"]' },
   ], measure: [...shell, ".filtered-hint", ".chat-item.unanswered", ".row-flag.waiting"] },
+  { id: "community-channels-collapsed", path: "/dev/preview/CommunityChatRow", query: { chrome: "0" }, measure: [".community-chat-row > button"] },
+  { id: "community-channels-expanded", path: "/dev/preview/CommunityChatRow", query: { chrome: "0", variant: "expanded" }, measure: [".community-chat-row > button", ".community-chat-channels", ".chat-item"] },
   // Group chats (docs/specs/group-chats.md; GroupChatsUITests): "New group" (the name first, then
   // "Invite people" with the 4 most recent chats and two chosen; owner, 5 Dec 2026), the Friday
   // Makers group chat, and its group info.

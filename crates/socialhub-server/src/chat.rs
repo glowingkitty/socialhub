@@ -33,6 +33,10 @@ pub fn router() -> Router<AppState> {
             post(package_claim),
         )
         .route("/chats", post(chat_create).get(chats))
+        .route(
+            "/chats/{conversation_id}/community-moderation",
+            get(community_policy_get).put(community_policy_write),
+        )
         .route("/chats/{conversation_id}", get(chat_get))
         .route(
             "/chats/{conversation_id}/adapter",
@@ -142,6 +146,9 @@ pub(crate) struct Conversation {
     pub(crate) kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     community_id: Option<String>,
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    community_title: Option<String>,
     /// Groups: the name and photo, sealed with the current epoch's archive key (never plaintext).
     info: Option<Value>,
     info_version: i32,
@@ -161,7 +168,7 @@ pub(crate) async fn member(
     let sql = if lock {
         "SELECT * FROM conversations WHERE id=$1 FOR UPDATE"
     } else {
-        "SELECT * FROM conversations WHERE id=$1"
+        "SELECT c.*, s.title AS community_title FROM conversations c LEFT JOIN spaces s ON s.id=c.community_id WHERE c.id=$1"
     };
     let conversation = sqlx::query_as(sql)
         .bind(id)
@@ -625,6 +632,69 @@ async fn chat_create(
     tx.commit().await?;
     Ok(Json(json!({"id":d.id,"sequence":0})))
 }
+#[derive(Deserialize, Serialize, FromRow)]
+#[serde(deny_unknown_fields)]
+struct CommunityPolicy {
+    enabled: bool,
+    moderators_only: bool,
+    messages_per_minute: i32,
+}
+
+const COMMUNITY_MESSAGES_PER_MINUTE: i32 = 20;
+
+async fn community_policy_get(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+) -> Result<Json<CommunityPolicy>> {
+    let a = security::current_device(&s, &h).await?;
+    let mut conn = s.pool.acquire().await?;
+    let chat = member(&mut conn, &id, &a.id, false).await?;
+    let community = chat.community_id.ok_or_else(ApiError::unavailable)?;
+    let policy = sqlx::query_as("SELECT enabled, moderators_only, messages_per_minute FROM community_moderation_policies WHERE community_id=$1")
+        .bind(community)
+        .fetch_optional(&mut *conn)
+        .await?;
+    Ok(Json(policy.unwrap_or(CommunityPolicy {
+        enabled: true,
+        moderators_only: false,
+        messages_per_minute: COMMUNITY_MESSAGES_PER_MINUTE,
+    })))
+}
+
+async fn community_policy_write(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+    ApiJson(policy): ApiJson<CommunityPolicy>,
+) -> Result<Json<CommunityPolicy>> {
+    let a = security::current_device(&s, &h).await?;
+    if !(1..=60).contains(&policy.messages_per_minute) {
+        return Err(ApiError::invalid("invalid_community_message_limit"));
+    }
+    let mut tx = s.pool.begin().await?;
+    let chat = member(&mut tx, &id, &a.id, true).await?;
+    let community = chat.community_id.ok_or_else(ApiError::unavailable)?;
+    let saved = sqlx::query(
+        "INSERT INTO community_moderation_policies (community_id,enabled,moderators_only,messages_per_minute)
+         SELECT id,$3,$4,$5 FROM spaces WHERE id=$1 AND owner_id=$2
+         ON CONFLICT (community_id) DO UPDATE SET enabled=excluded.enabled,
+            moderators_only=excluded.moderators_only,messages_per_minute=excluded.messages_per_minute",
+    )
+    .bind(community)
+    .bind(a.id)
+    .bind(policy.enabled)
+    .bind(policy.moderators_only)
+    .bind(policy.messages_per_minute)
+    .execute(&mut *tx)
+    .await?;
+    if saved.rows_affected() != 1 {
+        return Err(ApiError::new(403, "admin_required"));
+    }
+    tx.commit().await?;
+    Ok(Json(policy))
+}
+
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct ChatsQuery {
@@ -643,7 +713,7 @@ async fn chats(
     // Deleted chats stay out until another member writes (migration 0047).
     // A 1:1 chat that someone the viewer blocked opened after the block stays out of the list
     // (docs/specs/message-requests.md "Block"); its messages are hidden anyway.
-    let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active
+    let rows:Vec<Conversation>=sqlx::query_as("SELECT c.*, s.title AS community_title FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id LEFT JOIN spaces s ON s.id=c.community_id WHERE m.account_id=$1 AND m.active
       AND NOT (c.kind='direct' AND c.owner_id<>$1 AND EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=c.owner_id AND b.created_at<=m.joined_at))
       AND NOT EXISTS (SELECT 1 FROM chat_deletions d WHERE d.account_id=m.account_id AND d.conversation_id=c.id AND NOT EXISTS (SELECT 1 FROM chat_send_log x WHERE x.conversation_id=c.id AND x.kind='application' AND x.sender_id<>m.account_id AND x.sequence>d.through_sequence AND x.expires_at>now() AND NOT EXISTS (SELECT 1 FROM chat_clears k WHERE k.conversation_id=c.id AND (k.clear_sequence=x.sequence OR x.sequence<=k.through_sequence))))").bind(&a.id).fetch_all(&mut *conn).await?;
     // Chats deleted earlier and back because someone wrote since: devices show only the
@@ -1173,6 +1243,25 @@ async fn chat_send(
         };
         if used >= allowance {
             return Err(ApiError::new(429, "daily_message_limit"));
+        }
+        if let Some(community) = &c.community_id {
+            // The account row lock above serializes sends across devices and channels. The
+            // send log includes accepted ciphertext even after the relay has collected it.
+            let too_many: bool = sqlx::query_scalar(
+                "SELECT (SELECT count(*) FROM chat_send_log l
+                    JOIN conversations c ON c.id=l.conversation_id WHERE c.community_id=$1
+                    AND l.sender_id=$2 AND l.kind='application' AND l.created_at>$3)
+                 >= coalesce((SELECT messages_per_minute FROM community_moderation_policies WHERE community_id=$1), $4)",
+            )
+            .bind(community)
+            .bind(&a.id)
+            .bind(Utc::now() - Duration::minutes(1))
+            .bind(COMMUNITY_MESSAGES_PER_MINUTE)
+            .fetch_one(&mut *tx)
+            .await?;
+            if too_many {
+                return Err(ApiError::new(429, "community_message_limit"));
+            }
         }
         if m["epoch_id"] != json!(c.epoch_id) || m["archive"].is_null() {
             return Err(ApiError::new(409, "stale_archive_epoch"));

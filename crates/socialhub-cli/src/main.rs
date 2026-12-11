@@ -408,6 +408,13 @@ enum Command {
         #[arg(long)]
         city: Option<String>,
     },
+    /// Create a private group channel for a community you own.
+    CommunityChannelCreate {
+        community: String,
+        name: String,
+        #[arg(long = "member")]
+        members: Vec<String>,
+    },
     /// Add a community space to the catalog.
     SpaceCreate {
         title: String,
@@ -1678,6 +1685,14 @@ fn run() -> Result<()> {
             json!({"saved":destination})
         }
         Command::Spaces { city } => c.spaces(city.as_deref())?,
+        Command::CommunityChannelCreate {
+            community,
+            name,
+            members,
+        } => {
+            let id = c.create_community_channel(&community, &name, &members)?;
+            json!({"id": id, "community_id": community})
+        }
         Command::SpaceCreate {
             title,
             city,
