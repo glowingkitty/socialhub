@@ -77,7 +77,8 @@ async function signUpSkipping(page: Page, a: Account) {
   await first.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
 }
 const header = (page: Page) => page.getByRole('region', { name: 'Profile details' }).locator('.profile-header');
 async function geometry(page: Page) {
@@ -104,7 +105,8 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await expect(pub.getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
   await page.screenshot({ path: info.outputPath('signup-backgrounds.png') });
   await step.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
 
   // Own profile: the private background in the circle (what people you've met see).
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();

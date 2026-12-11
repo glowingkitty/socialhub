@@ -108,7 +108,8 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   await second.getByRole('button', { name: 'Continue' }).click();
   await expect(second).toHaveCount(0);
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
 
   // The own avatar shows the private photo (decrypted on this device).
   const own = page.getByRole('button', { name: 'Your profile', exact: true });
