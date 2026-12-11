@@ -19,7 +19,7 @@ extension AppModel {
         if let live = guest.live {
             guard live.isSignedIn, live.status?.anonymous != true else { return nil }
             if let cached = liveHistory, cached.session === live { return cached }
-            let made = LiveHistory(session: live)
+            let made = LiveHistory(session: live, media: mediaStore)
             liveHistory = made
             return made
         }

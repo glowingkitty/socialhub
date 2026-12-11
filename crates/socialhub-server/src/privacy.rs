@@ -182,7 +182,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         // Device-owned history (docs/specs/chat-history.md): metadata only; backups stay sealed.
         ("chat_send_log", "SELECT conversation_id, kind, sequence, created_at, expires_at FROM chat_send_log WHERE sender_id=$1 ORDER BY created_at"),
         ("chat_deliveries_pending", "SELECT d.message_id, d.device_id, m.created_at FROM chat_deliveries d JOIN chat_messages m ON m.id=d.message_id WHERE d.account_id=$1 AND d.acked_at IS NULL"),
-        ("chat_backup", "SELECT b.published_at, b.covered_through, x.size AS bytes FROM chat_backups b JOIN chat_blobs x ON x.id=b.blob_id WHERE b.account_id=$1"),
+        ("chat_backup", "SELECT b.published_at, b.covered_through, x.size AS bytes, x.with_media, cardinality(b.media_blob_ids) AS media_files, (SELECT coalesce(sum(m.size),0)::bigint FROM chat_blobs m WHERE m.id = ANY(b.media_blob_ids)) AS media_bytes FROM chat_backups b JOIN chat_blobs x ON x.id=b.blob_id WHERE b.account_id=$1"),
         ("chat_backup_local_confirmation", "SELECT covered_through, updated_at FROM chat_backup_coverage WHERE account_id=$1"),
         ("history_transfers", "SELECT id, platform, status, created_at, expires_at FROM history_transfers WHERE account_id=$1"),
         ("reports_filed", "SELECT id, target_kind, target_id, reason, category, note, status, decision, review_requested_at, created_at, decided_at FROM reports WHERE reporter_id=$1"),

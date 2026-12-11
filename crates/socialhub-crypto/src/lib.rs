@@ -155,6 +155,17 @@ fn open(key: &[u8], envelope: &Value, context: &Value) -> Result<Zeroizing<Vec<u
             .map_err(|_| anyhow::anyhow!("decryption_failed"))?,
     ))
 }
+/// A separate 256-bit key for one named use of a 32-byte root key (HKDF-SHA256), so a root
+/// key never serves two purposes directly (for example a backup key and its media subkey).
+pub fn subkey(key: &[u8], label: &str) -> Result<Zeroizing<[u8; 32]>> {
+    ensure!(key.len() == 32, "invalid_key");
+    ensure!(!label.is_empty(), "invalid_context");
+    let mut output = Zeroizing::new([0; 32]);
+    Hkdf::<Sha256>::new(Some(b"socialhub/subkey/v1".as_slice()), key)
+        .expand(label.as_bytes(), output.as_mut())
+        .map_err(|_| anyhow::anyhow!("invalid_context"))?;
+    Ok(output)
+}
 /// Seal raw bytes into the standard v1 envelope without the JSON/base64 request API (and its
 /// 8 MiB input guard). Used for large local data such as the encrypted device journal.
 pub fn seal_bytes(key: &[u8], plaintext: &[u8], context: &Value) -> Result<Value> {

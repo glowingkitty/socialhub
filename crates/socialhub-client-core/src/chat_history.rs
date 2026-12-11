@@ -7,6 +7,8 @@
 //!   before any restore or transfer merges older messages.
 //! - Cloud backup: the local backup file (`chat_backup.rs`) uploaded as resumable, digest-checked
 //!   chunks; the server publishes it as the current backup only once complete.
+//! - Cloud backup media (opt-in): each photo or file is its own blob, sealed with a subkey of the
+//!   backup key (STREAM, no base64); which message it belongs to is sealed inside it.
 //! - New-device transfer: the new device publishes a signed request with an ephemeral X-Wing key;
 //!   the user approves it on one signed-in device, which seals its local journal to that key; only
 //!   the requesting device can download it, and the blob is deleted after a durable import.
@@ -25,6 +27,56 @@ const ACK_BATCH: usize = 500;
 pub const HISTORY_CHUNK: usize = 1024 * 1024;
 /// Largest transfer plaintext (messages and media manifests; files follow by media sync).
 const MAX_TRANSFER_PLAIN: usize = 64 * 1024 * 1024;
+/// Largest photo or file in a cloud backup; bigger ones stay on the devices only.
+pub const MAX_BACKUP_MEDIA_ITEM: usize = 100 * 1024 * 1024;
+const MEDIA_SUBKEY: &str = "chat-backup-media";
+const MEDIA_HEADER: usize = 4096;
+
+fn media_context(account: &Value, blob: &str) -> Value {
+    json!({"purpose":"chat-backup-media","account_id":account,"blob":blob})
+}
+
+/// `prefix ‖ STREAM chunks` of `len(header) u32 BE ‖ header JSON ‖ file`.
+fn seal_media(key: &[u8], context: &Value, header: &Value, data: &[u8]) -> Result<Vec<u8>> {
+    use socialhub_crypto::stream::{random_bytes, StreamKey, CHUNK_SIZE, PREFIX};
+    let header = serde_json::to_vec(header)?;
+    ensure!(header.len() <= MEDIA_HEADER, "invalid_backup_media");
+    let mut plain = Vec::with_capacity(4 + header.len() + data.len());
+    plain.extend_from_slice(&(header.len() as u32).to_be_bytes());
+    plain.extend_from_slice(&header);
+    plain.extend_from_slice(data);
+    let prefix = random_bytes::<PREFIX>();
+    let stream = StreamKey::new(key, &prefix, context)?;
+    let chunks: Vec<&[u8]> = plain.chunks(CHUNK_SIZE).collect();
+    let mut out = prefix.to_vec();
+    for (index, chunk) in chunks.iter().enumerate() {
+        out.extend(stream.seal(index as u64, index + 1 == chunks.len(), chunk)?);
+    }
+    Ok(out)
+}
+
+fn open_media(key: &[u8], context: &Value, sealed: &[u8]) -> Result<(Value, Vec<u8>)> {
+    use socialhub_crypto::stream::{StreamKey, CHUNK_SIZE, PREFIX, TAG};
+    ensure!(sealed.len() > PREFIX + TAG, "invalid_backup_media");
+    let stream = StreamKey::new(key, &sealed[..PREFIX], context)?;
+    let chunks: Vec<&[u8]> = sealed[PREFIX..].chunks(CHUNK_SIZE + TAG).collect();
+    let mut plain = Vec::with_capacity(sealed.len());
+    for (index, chunk) in chunks.iter().enumerate() {
+        let opened = stream
+            .open(index as u64, index + 1 == chunks.len(), chunk)
+            .map_err(|_| anyhow::anyhow!("invalid_backup_key"))?;
+        plain.extend_from_slice(&opened);
+    }
+    ensure!(plain.len() >= 4, "invalid_backup_media");
+    let length = u32::from_be_bytes([plain[0], plain[1], plain[2], plain[3]]) as usize;
+    ensure!(
+        length <= MEDIA_HEADER && plain.len() >= 4 + length,
+        "invalid_backup_media"
+    );
+    let header: Value =
+        serde_json::from_slice(&plain[4..4 + length]).context("invalid_backup_media")?;
+    Ok((header, plain[4 + length..].to_vec()))
+}
 
 fn sha256_hex(data: &[u8]) -> String {
     Sha256::digest(data)
@@ -154,13 +206,23 @@ impl<T: Transport> Client<T> {
     // ---- chunked blobs ---------------------------------------------------------------------
 
     fn upload_blob(&mut self, purpose: &str, data: &[u8]) -> Result<String> {
+        self.upload_blob_as(purpose, &uid(), data, false)
+    }
+
+    fn upload_blob_as(
+        &mut self,
+        purpose: &str,
+        id: &str,
+        data: &[u8],
+        with_media: bool,
+    ) -> Result<String> {
         let chunks: Vec<&[u8]> = data.chunks(HISTORY_CHUNK).collect();
         let digests: Vec<String> = chunks.iter().map(|c| sha256_hex(c)).collect();
-        let id = uid();
+        let id = id.to_owned();
         let blob = self.post_json(
             "/me/chat-blobs",
             json!({"id": id, "purpose": purpose, "size": data.len(), "chunk_size": HISTORY_CHUNK,
-                   "digest": sha256_hex(data), "chunk_digests": digests}),
+                   "digest": sha256_hex(data), "chunk_digests": digests, "with_media": with_media}),
         )?;
         let received: BTreeSet<u64> = blob["received"]
             .as_array()
@@ -266,32 +328,155 @@ impl<T: Transport> Client<T> {
     }
 
     /// Upload a fresh encrypted backup and make it the current one. The previous backup stays
-    /// until this one is complete.
-    pub fn chat_backup_upload(&mut self) -> Result<Value> {
+    /// until this one is complete. `with_media` (absent: as the current backup) includes the
+    /// photos and files this device added (`chat_backup_media_put`); a device that added none
+    /// keeps the current backup's media.
+    pub fn chat_backup_upload(&mut self, with_media: Option<bool>) -> Result<Value> {
         let (file, at) = self.chat_backup_file()?;
-        let limit = self.get("/me/chat-backup")?["limits"]["messages"]
+        let status = self.get("/me/chat-backup")?;
+        let with_media = with_media.unwrap_or(status["backup"]["with_media"] == true);
+        let limit = status["limits"][if with_media { "media" } else { "messages" }]
             .as_u64()
             .unwrap_or(u64::MAX);
         if file.len() as u64 > limit {
             bail!("413: history_quota_exceeded");
         }
-        let blob = self.upload_blob("backup", &file)?;
-        let published = self.call(
-            "PUT",
-            "/me/chat-backup",
-            Some(json!({"blob_id": blob, "covered_through": crate::contact_model::iso(at)})),
-            BTreeMap::new(),
-        )?;
+        let blob = self.upload_blob_as("backup", &uid(), &file, with_media)?;
+        let mut publish = json!({"blob_id": blob, "covered_through": crate::contact_model::iso(at),
+                                 "with_media": with_media});
+        let added: Vec<String> = self.state["chat_backup"]["media"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(_, item)| item["blob"].as_str().map(str::to_owned))
+            .collect();
+        if with_media && !added.is_empty() {
+            publish["media"] = json!(added);
+        }
+        let published = self.call("PUT", "/me/chat-backup", Some(publish), BTreeMap::new())?;
+        // Media the server no longer has (expired before publishing) is added again next time.
+        let dropped: BTreeSet<&str> = published["dropped"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        if let Some(media) = self.state["chat_backup"]["media"].as_object_mut() {
+            media.retain(|_, item| {
+                with_media && !item["blob"].as_str().is_some_and(|b| dropped.contains(b))
+            });
+        }
         self.state["chat_backup"]["cloud"] = json!(true);
         self.state["chat_backup"]["cloud_at"] = json!(at);
         self.persist()?;
         Ok(published)
     }
 
+    /// Whether this message's photo or file may go into a cloud backup: a message this device
+    /// keeps, not deleted, not timed or view-limited, with a media item at `index`.
+    fn backup_media_eligible(&self, chat: &str, message: &str, index: usize) -> bool {
+        let raw = self.state["history"][chat]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|m| m["id"] == message);
+        let Some(raw) = raw else { return false };
+        let body = &raw["body"];
+        if !body["expires_in"].is_null() || !body["media_expiry"].is_null() {
+            return false;
+        }
+        let projected = self.local_chat_history(chat);
+        let visible = projected
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|m| m["id"] == message);
+        visible.is_some_and(|m| m["deleted"] != true && !m["body"]["media"][index].is_null())
+    }
+
+    /// Add one photo or file (decrypted bytes from this device's storage) to the next cloud
+    /// backup. Sealed here with a subkey of the backup key; nothing readable leaves the device.
+    /// An item already added is not uploaded again.
+    pub fn chat_backup_media_put(
+        &mut self,
+        chat: &str,
+        message: &str,
+        index: usize,
+        data: &[u8],
+    ) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        uuid::Uuid::parse_str(chat).context("invalid_backup_media")?;
+        ensure!(!data.is_empty(), "invalid_backup_media");
+        ensure!(data.len() <= MAX_BACKUP_MEDIA_ITEM, "media_too_large");
+        ensure!(
+            self.backup_media_eligible(chat, message, index),
+            "media_not_backed_up"
+        );
+        let item = format!("{chat}/{message}/{index}");
+        let known = &self.state["chat_backup"]["media"][&item];
+        if known["blob"].is_string() && known["plain"] == data.len() {
+            return Ok(json!({"blob": known["blob"], "skipped": true}));
+        }
+        let key = crate::chat_backup::backup_key(&self.stored_backup_key()?)?;
+        let key = socialhub_crypto::subkey(&key, MEDIA_SUBKEY)?;
+        let id = uid();
+        let context = media_context(&self.account["id"], &id);
+        let described = self.state["history"][chat]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|m| m["id"] == message)
+            .map(|m| m["body"]["media"][index].clone())
+            .unwrap_or_default();
+        let header = json!({"chat": chat, "message": message, "index": index,
+                            "kind": described["kind"], "mime": described["file"]["mime"],
+                            "filename": described["filename"]});
+        let sealed = seal_media(key.as_ref(), &context, &header, data)?;
+        self.upload_blob_as("backup-media", &id, &sealed, false)?;
+        self.state["chat_backup"]["media"][&item] =
+            json!({"blob": id, "size": sealed.len(), "plain": data.len()});
+        self.persist()?;
+        Ok(json!({"blob": id, "size": sealed.len()}))
+    }
+
+    /// The photos and files of the current cloud backup, to fetch after a restore.
+    pub fn chat_backup_media_list(&mut self) -> Result<Value> {
+        Ok(self.get("/me/chat-backup/media")?["media"].clone())
+    }
+
+    /// One photo or file of the cloud backup (`blob` from `chat_backup_media_list`), opened with
+    /// the backup key: `{chat, message, index, data}` (base64). Only for a message this device
+    /// now has (restored) that may hold backed-up media; anything else is refused.
+    pub fn chat_backup_media_get(&mut self, blob: &Value, key: &str) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        let id = text(&blob["id"])?.to_owned();
+        let sealed = self.download_blob(blob, MAX_BACKUP_MEDIA_ITEM + MEDIA_HEADER + 64 * 1024)?;
+        let root = crate::chat_backup::backup_key(key)?;
+        let subkey = socialhub_crypto::subkey(&root, MEDIA_SUBKEY)?;
+        let (header, data) = open_media(
+            subkey.as_ref(),
+            &media_context(&self.account["id"], &id),
+            &sealed,
+        )?;
+        let chat = text(&header["chat"])?;
+        let message = text(&header["message"])?;
+        let index = header["index"].as_u64().context("invalid_backup_media")? as usize;
+        ensure!(
+            self.backup_media_eligible(chat, message, index),
+            "media_not_backed_up"
+        );
+        Ok(json!({"chat": chat, "message": message, "index": index,
+                  "kind": header["kind"], "mime": header["mime"], "filename": header["filename"],
+                  "data": STANDARD.encode(&data)}))
+    }
+
     /// Turn cloud backup off: the server deletes it.
     pub fn chat_backup_cloud_off(&mut self) -> Result<Value> {
         let out = self.call("DELETE", "/me/chat-backup", None, BTreeMap::new())?;
         self.state["chat_backup"]["cloud"] = json!(false);
+        if let Some(backup) = self.state["chat_backup"].as_object_mut() {
+            backup.remove("media");
+        }
         self.persist()?;
         Ok(out)
     }
@@ -600,6 +785,29 @@ fn digest_value(v: &Value) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn backup_media_opens_only_with_its_key_and_blob() {
+        let root = [7u8; 32];
+        let key = socialhub_crypto::subkey(&root, MEDIA_SUBKEY).unwrap();
+        assert_ne!(key.as_ref(), &root, "a subkey, never the backup key itself");
+        let context = media_context(&json!("acct"), "blob-1");
+        let header = json!({"chat":"c","message":"m","index":0,"mime":"image/jpeg"});
+        // Three chunks and a bit: chunk order and the last flag are bound.
+        let file: Vec<u8> = (0..(3 * socialhub_crypto::stream::CHUNK_SIZE + 17))
+            .map(|i| (i % 251) as u8)
+            .collect();
+        let sealed = seal_media(key.as_ref(), &context, &header, &file).unwrap();
+        assert!(sealed.len() < file.len() + 1024, "raw bytes, no base64");
+        let (opened, data) = open_media(key.as_ref(), &context, &sealed).unwrap();
+        assert_eq!((opened, data), (header, file));
+        let other = socialhub_crypto::subkey(&[8u8; 32], MEDIA_SUBKEY).unwrap();
+        assert!(open_media(other.as_ref(), &context, &sealed).is_err());
+        let moved = media_context(&json!("acct"), "blob-2");
+        assert!(open_media(key.as_ref(), &moved, &sealed).is_err());
+        let cut = &sealed[..sealed.len() - socialhub_crypto::stream::CHUNK_SIZE / 2];
+        assert!(open_media(key.as_ref(), &context, cut).is_err());
+    }
 
     #[test]
     fn transfer_codes_are_six_digits_and_stable() {

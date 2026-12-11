@@ -3908,6 +3908,13 @@ UI cases are listed under "Written but unrun".
 - Removed: the media pass no longer sends history to any device that asks (`history_requests` →
   `history_export`); only an approved transfer does. History an older version sent here is still
   merged (`history_import`).
+- Photos and files in the cloud backup (opt-in "Include photos and files", up to 1 GB with the
+  messages): `LiveHistory.cloudUpload(withMedia:)` adds the full-size files `ChatMediaStore` keeps,
+  newest first (`HistoryLogic.backupMedia`: one per item, at most 100 MiB each, until the cap),
+  each through `chat_backup_media_put` (sealed in the core), then publishes; after a cloud restore
+  it fetches `chat_backup_media_list` and stores each `chat_backup_media_get` item as the full
+  size. Kit tests `HistoryBackupMediaTests`. Allowed difference: the web adds no files (it keeps
+  photo previews only) and its note says so.
 - Native media cap (`MediaCacheCap`): "Keep media up to" 1, 2, 5, 10 (start), 20 or 50 GB, bounded
   by free space; after each media pass the oldest media (by message date) leaves this device first,
   never something stored in the last 10 minutes; messages are never removed for space.

@@ -65,6 +65,7 @@ pub fn router() -> Router<AppState> {
             get(backup_get).put(backup_publish).delete(backup_delete),
         )
         .route("/me/chat-backup/local", post(backup_local))
+        .route("/me/chat-backup/media", get(backup_media))
         .route(
             "/me/history-transfers",
             post(transfer_request).get(transfers),
@@ -272,7 +273,7 @@ pub(crate) async fn collect(state: &AppState, tx: &mut PgConnection) -> Result<u
     let blobs: Vec<(String, i32)> = sqlx::query_as(
         "SELECT b.id, cardinality(b.chunk_digests) FROM chat_blobs b
          WHERE b.expires_at <= now() AND b.status <> 'current'
-           AND NOT EXISTS (SELECT 1 FROM chat_backups p WHERE p.blob_id=b.id)
+           AND NOT EXISTS (SELECT 1 FROM chat_backups p WHERE p.blob_id=b.id OR b.id = ANY(p.media_blob_ids))
          ORDER BY b.expires_at LIMIT 100 FOR UPDATE SKIP LOCKED",
     )
     .fetch_all(&mut *tx)
@@ -355,6 +356,8 @@ async fn blob_create(
     let limit = match d.purpose.as_str() {
         "backup" if d.with_media => limits.backup_media_bytes,
         "backup" => limits.backup_bytes,
+        // One photo or file of the cloud backup; the total is checked here and at publish.
+        "backup-media" => limits.backup_media_bytes,
         "transfer" => limits.transfer_bytes,
         _ => return Err(ApiError::invalid("invalid_blob")),
     };
@@ -378,7 +381,18 @@ async fn blob_create(
         }
         return blob_json(&mut tx, &d.id).await;
     }
-    if d.purpose == "backup" {
+    if d.purpose == "backup-media" {
+        // Bounded storage: everything not yet collected counts against the media cap.
+        let held: i64 = sqlx::query_scalar(
+            "SELECT coalesce(sum(size),0)::bigint FROM chat_blobs WHERE owner_id=$1 AND purpose='backup-media' AND status <> 'retired' AND expires_at > now()",
+        )
+        .bind(&a.id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if held + d.size > limit {
+            return Err(ApiError::new(413, "history_quota_exceeded"));
+        }
+    } else if d.purpose == "backup" {
         // One upload at a time: an earlier unfinished backup is abandoned (never the current).
         sqlx::query(
             "UPDATE chat_blobs SET status='retired', expires_at=now() WHERE owner_id=$1 AND purpose='backup' AND status IN ('pending','ready')",
@@ -568,8 +582,8 @@ async fn chunk_download(
 // ---- cloud backup ----------------------------------------------------------------------------
 
 async fn backup_json(conn: &mut PgConnection, s: &AppState, account: &str) -> Result<Json<Value>> {
-    let current: Option<(String, DateTime<Utc>, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT blob_id, covered_through, published_at FROM chat_backups WHERE account_id=$1",
+    let current: Option<(String, DateTime<Utc>, DateTime<Utc>, Vec<String>)> = sqlx::query_as(
+        "SELECT blob_id, covered_through, published_at, media_blob_ids FROM chat_backups WHERE account_id=$1",
     )
     .bind(account)
     .fetch_optional(&mut *conn)
@@ -581,10 +595,18 @@ async fn backup_json(conn: &mut PgConnection, s: &AppState, account: &str) -> Re
             .await?;
     let limits = &s.settings.limits.history;
     let backup = match current {
-        Some((blob, covered, published)) => {
+        Some((blob, covered, published, media)) => {
             let Json(mut b) = blob_json(conn, &blob).await?;
             b["covered_through"] = json!(covered.to_rfc3339());
             b["published_at"] = json!(published.to_rfc3339());
+            let (count, bytes): (i64, i64) = sqlx::query_as(
+                "SELECT count(*), coalesce(sum(size),0)::bigint FROM chat_blobs WHERE id = ANY($1)",
+            )
+            .bind(&media)
+            .fetch_one(&mut *conn)
+            .await?;
+            b["media"] = json!({"count": count, "bytes": bytes});
+            b["total_bytes"] = json!(b["size"].as_i64().unwrap_or(0) + bytes);
             b
         }
         None => Value::Null,
@@ -608,6 +630,13 @@ async fn backup_get(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Valu
 struct Publish {
     blob_id: String,
     covered_through: DateTime<Utc>,
+    /// Photos and files included (opt-in). Off: the backup holds messages only.
+    #[serde(default)]
+    with_media: bool,
+    /// The media blobs of this backup; absent with `with_media` keeps the current set (a browser
+    /// has no full files to add).
+    #[serde(default)]
+    media: Option<Vec<String>>,
 }
 
 fn coverage(at: DateTime<Utc>) -> Result<DateTime<Utc>> {
@@ -637,23 +666,73 @@ async fn backup_publish(
     match blob {
         Some((owner, purpose, status)) if owner == a.id && purpose == "backup" => {
             match status.as_str() {
-                "ready" => {}
-                "current" => {
-                    let out = backup_json(&mut tx, &s, &a.id).await?;
-                    tx.commit().await?;
-                    return Ok(out);
-                }
+                "ready" | "current" => {}
                 "pending" => return Err(ApiError::new(409, "upload_pending")),
                 _ => return Err(ApiError::new(410, "expired")),
             }
         }
         _ => return Err(ApiError::unavailable()),
     }
-    let previous: Option<String> =
-        sqlx::query_scalar("SELECT blob_id FROM chat_backups WHERE account_id=$1 FOR UPDATE")
-            .bind(&a.id)
-            .fetch_optional(&mut *tx)
-            .await?;
+    let previous: Option<(String, Vec<String>)> = sqlx::query_as(
+        "SELECT blob_id, media_blob_ids FROM chat_backups WHERE account_id=$1 FOR UPDATE",
+    )
+    .bind(&a.id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let (previous, previous_media) = match previous {
+        Some((blob, media)) => (Some(blob), media),
+        None => (None, vec![]),
+    };
+    // The media this backup keeps: the ones sent (each a finished blob of this account), or the
+    // current set when none were sent; nothing without media.
+    let wanted: Vec<String> = match (d.with_media, d.media) {
+        (false, _) => vec![],
+        (true, None) => previous_media.clone(),
+        (true, Some(ids)) => {
+            if ids.len() > 100_000 {
+                return Err(ApiError::invalid("invalid_blob"));
+            }
+            for id in &ids {
+                opaque_id(id)?;
+            }
+            ids
+        }
+    };
+    let found: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT id, size FROM chat_blobs WHERE id = ANY($1) AND owner_id=$2 AND purpose='backup-media'
+           AND (status='current' OR (status='ready' AND expires_at > now()))",
+    )
+    .bind(&wanted)
+    .bind(&a.id)
+    .fetch_all(&mut *tx)
+    .await?;
+    let media: Vec<String> = wanted
+        .iter()
+        .filter(|id| found.iter().any(|(f, _)| f == *id))
+        .cloned()
+        .collect();
+    let dropped: Vec<&String> = wanted.iter().filter(|id| !media.contains(id)).collect();
+    let messages: i64 = sqlx::query_scalar("SELECT size FROM chat_blobs WHERE id=$1")
+        .bind(&d.blob_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    let limits = &s.settings.limits.history;
+    let total = messages + found.iter().map(|(_, size)| size).sum::<i64>();
+    let cap = if d.with_media {
+        limits.backup_media_bytes
+    } else {
+        limits.backup_bytes
+    };
+    if total > cap {
+        return Err(ApiError::new(413, "history_quota_exceeded"));
+    }
+    sqlx::query(
+        "UPDATE chat_blobs SET status='current', expires_at=now()+interval '100 years' WHERE id = ANY($1) AND owner_id=$2",
+    )
+    .bind(&media)
+    .bind(&a.id)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query(
         "UPDATE chat_blobs SET status='current', expires_at=now()+interval '100 years' WHERE id=$1",
     )
@@ -661,23 +740,43 @@ async fn backup_publish(
     .execute(&mut *tx)
     .await?;
     sqlx::query(
-        "INSERT INTO chat_backups(account_id,blob_id,covered_through,published_at) VALUES($1,$2,$3,now())
-         ON CONFLICT(account_id) DO UPDATE SET blob_id=EXCLUDED.blob_id, covered_through=EXCLUDED.covered_through, published_at=now()",
+        "INSERT INTO chat_backups(account_id,blob_id,covered_through,published_at,media_blob_ids) VALUES($1,$2,$3,now(),$4)
+         ON CONFLICT(account_id) DO UPDATE SET blob_id=EXCLUDED.blob_id, covered_through=EXCLUDED.covered_through,
+           published_at=now(), media_blob_ids=EXCLUDED.media_blob_ids",
     )
     .bind(&a.id)
     .bind(&d.blob_id)
     .bind(covered)
+    .bind(&media)
     .execute(&mut *tx)
     .await?;
+    sqlx::query("UPDATE chat_blobs SET with_media=$2 WHERE id=$1")
+        .bind(&d.blob_id)
+        .bind(d.with_media)
+        .execute(&mut *tx)
+        .await?;
     if let Some(old) = previous.filter(|old| *old != d.blob_id) {
         sqlx::query("UPDATE chat_blobs SET status='retired', expires_at=now() WHERE id=$1")
             .bind(old)
             .execute(&mut *tx)
             .await?;
     }
-    let out = backup_json(&mut tx, &s, &a.id).await?;
+    // Media the new backup no longer uses goes only now, after the new pointer is in place.
+    let unused: Vec<&String> = previous_media
+        .iter()
+        .filter(|id| !media.contains(id))
+        .collect();
+    sqlx::query(
+        "UPDATE chat_blobs SET status='retired', expires_at=now() WHERE id = ANY($1) AND owner_id=$2 AND purpose='backup-media'",
+    )
+    .bind(&unused)
+    .bind(&a.id)
+    .execute(&mut *tx)
+    .await?;
+    let Json(mut out) = backup_json(&mut tx, &s, &a.id).await?;
+    out["dropped"] = json!(dropped);
     tx.commit().await?;
-    Ok(out)
+    Ok(Json(out))
 }
 
 /// `DELETE /me/chat-backup`: turn cloud backup off; the objects are deleted by the worker.
@@ -690,7 +789,8 @@ async fn backup_delete(State(s): State<AppState>, h: HeaderMap) -> Result<Json<V
             .fetch_optional(&mut *tx)
             .await?;
     sqlx::query(
-        "UPDATE chat_blobs SET status='retired', expires_at=now() WHERE owner_id=$1 AND purpose='backup' AND (id=$2 OR status IN ('pending','ready'))",
+        "UPDATE chat_blobs SET status='retired', expires_at=now()
+          WHERE owner_id=$1 AND (purpose='backup-media' OR (purpose='backup' AND (id=$2 OR status IN ('pending','ready'))))",
     )
     .bind(&a.id)
     .bind(blob)
@@ -699,6 +799,33 @@ async fn backup_delete(State(s): State<AppState>, h: HeaderMap) -> Result<Json<V
     let out = backup_json(&mut tx, &s, &a.id).await?;
     tx.commit().await?;
     Ok(out)
+}
+
+/// `GET /me/chat-backup/media`: the photos and files of the current cloud backup, as blobs to
+/// download (sizes and digests; which message each belongs to is sealed inside it).
+async fn backup_media(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    let mut conn = s.pool.acquire().await?;
+    let rows = sqlx::query(
+        "SELECT b.id, b.size, b.digest, b.chunk_digests FROM chat_backups p
+           JOIN chat_blobs b ON b.id = ANY(p.media_blob_ids) AND b.owner_id=p.account_id AND b.status='current'
+          WHERE p.account_id=$1 ORDER BY b.created_at DESC",
+    )
+    .bind(&a.id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let items: Vec<Value> = rows
+        .iter()
+        .map(|row| {
+            json!({
+                "id": row.get::<String,_>("id"),
+                "size": row.get::<i64,_>("size"),
+                "digest": row.get::<String,_>("digest"),
+                "chunk_digests": row.get::<Vec<String>,_>("chunk_digests"),
+            })
+        })
+        .collect();
+    Ok(Json(json!({"media": items})))
 }
 
 #[derive(Deserialize)]

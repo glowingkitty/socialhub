@@ -48,11 +48,22 @@ test('a backup file with its key, a restore, cloud backup and a new device', asy
   await cloud.check();
   await expect(history.getByText(/Last cloud backup: today · .* of .*/)).toBeVisible();
   await expect(cloud).toBeChecked();
+  // Photos and files: opt-in, up to 1 GB in all; the browser adds none of its own.
+  const media = history.getByRole('switch', { name: 'Include photos and files' });
+  await expect(media).toBeEnabled();
+  await media.check();
+  await expect(media).toBeChecked();
+  await expect(history.getByText(/^Photos and files: 12 · /)).toBeVisible();
+  await expect(history.getByText(/Last cloud backup: today · .* of 1 GB/)).toBeVisible();
+  await media.uncheck();
+  await expect(history.getByText(/^Photos and files:/)).toHaveCount(0);
   await cloud.click();
   const off = page.getByRole('alertdialog', { name: 'Turn off cloud backup?' });
   await off.getByRole('button', { name: 'Turn off and delete' }).click();
   await expect(cloud).not.toBeChecked();
   await expect(history.getByText(/Last cloud backup/)).toHaveCount(0);
+  await expect(media).not.toBeChecked();
+  await expect(media).toBeDisabled();
 
   // A new iPad asks; the code shown here must match the one on the iPad.
   const asking = history.getByRole('list', { name: 'Devices asking for your history' });

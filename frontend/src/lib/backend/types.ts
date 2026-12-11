@@ -890,7 +890,11 @@ export interface EmailSettings {
 /** The account's backups (docs/specs/chat-history.md). Times are ms since 1970. */
 export interface HistoryBackupStatus {
   /** The current cloud backup, or null. */
-  cloud: { at: number; bytes: number } | null;
+  cloud: { at: number; bytes: number; media?: { count: number; bytes: number } } | null;
+  /** The cloud backup includes photos and files (opt-in; added from native apps). */
+  withMedia?: boolean;
+  /** Cloud cap with photos and files (messages and media together). */
+  mediaLimit?: number;
   /** Cloud backup is switched on on this device. */
   cloudOn: boolean;
   /** When a backup file from this device was last saved. */
@@ -916,7 +920,7 @@ export interface HistoryBackend {
   /** The user saved the last backup file. */
   backupSaved(): Promise<HistoryBackupStatus>;
   /** Upload a fresh cloud backup; it replaces the old one only once complete. */
-  cloudUpload(): Promise<HistoryBackupStatus>;
+  cloudUpload(withMedia?: boolean): Promise<HistoryBackupStatus>;
   /** Turn cloud backup off; the server deletes it. */
   cloudOff(): Promise<HistoryBackupStatus>;
   /** Restore with the user's recovery key; resolves to the number of messages added. */

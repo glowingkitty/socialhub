@@ -2558,12 +2558,13 @@ async function signedOutElsewhere() {
 }
 /** Device-owned chat history through the core (docs/specs/chat-history.md). */
 interface CoreBackupStatus {
-  backup: { size: number; published_at: string } | null;
-  local_at: number | null; has_key: boolean; cloud_on: boolean; limits: { messages: number };
+  backup: { size: number; published_at: string; with_media?: boolean; total_bytes?: number; media?: { count: number; bytes: number } } | null;
+  local_at: number | null; has_key: boolean; cloud_on: boolean; limits: { messages: number; media: number };
 }
 const backupStatus = (s: CoreBackupStatus): import("./types").HistoryBackupStatus => ({
-  cloud: s.backup ? { at: Date.parse(s.backup.published_at), bytes: s.backup.size } : null,
+  cloud: s.backup ? { at: Date.parse(s.backup.published_at), bytes: s.backup.total_bytes ?? s.backup.size, media: s.backup.media } : null,
   cloudOn: s.cloud_on || !!s.backup, localAt: s.local_at ?? null, hasKey: s.has_key, limit: s.limits.messages,
+  withMedia: !!s.backup?.with_media, mediaLimit: s.limits.media,
 });
 type CoreTransfer = { status: string; code?: string; messages?: number };
 function ownTransfer(t: CoreTransfer): import("./types").OwnHistoryTransfer {
@@ -2583,8 +2584,10 @@ const history: import("./types").HistoryBackend = {
     await core("chat_backup_saved");
     return history.status();
   },
-  async cloudUpload() {
-    await core("chat_backup_upload");
+  async cloudUpload(withMedia) {
+    // A browser adds no files of its own (it keeps photo previews only); the backup keeps the
+    // photos and files the apps added.
+    await core("chat_backup_upload", withMedia === undefined ? {} : { with_media: withMedia });
     return history.status();
   },
   async cloudOff() {

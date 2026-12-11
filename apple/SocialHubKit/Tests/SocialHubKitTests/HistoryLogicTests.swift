@@ -49,7 +49,7 @@ final class HistoryCopyTests: XCTestCase {
         XCTAssertEqual(HistoryCopy.fileLine(nil, now: now), "No backup file yet.")
         XCTAssertEqual(HistoryCopy.fileLine(HistoryBackupStatus(localAt: now), now: now), "Last backup file: today")
         XCTAssertEqual(HistoryCopy.cloudLine(.init(at: now, bytes: 1_840_000), limit: 100_000_000, now: now),
-                       "Last cloud backup: today · 1.8 MB of 95 MB")
+                       "Last cloud backup: today · 1.8 MB of 100 MB")
         XCTAssertEqual(HistoryCopy.fileName(now), "SocialHub chat backup 2027-01-15.shbackup")
     }
 
@@ -134,7 +134,7 @@ final class DemoHistoryTests: XCTestCase {
         do { _ = try await demo.restoreCloud(key: key.key); XCTFail("no cloud backup yet") } catch {
             XCTAssertEqual(HistoryCopy.error(error), "There is no cloud backup yet.")
         }
-        status = try await demo.cloudUpload()
+        status = try await demo.cloudUpload(withMedia: nil)
         XCTAssertTrue(status.cloudOn)
         XCTAssertEqual(status.cloud?.bytes, 1_840_000)
         let fromCloud = try await demo.restoreCloud(key: key.key)
@@ -351,5 +351,52 @@ final class MediaCacheCapTests: XCTestCase {
         XCTAssertTrue(MediaCacheCap.evictions(items, cap: 5 * gb, now: now).isEmpty, "under the cap nothing goes")
         let out = MediaCacheCap.evictions(items, cap: 3 * gb, now: now)
         XCTAssertEqual(out.map(\.message), ["old", "mid"], "oldest first; something just opened stays even when older")
+    }
+}
+
+/// Photos and files in the cloud backup: newest first, one per item, within the item limit and
+/// the 1 GB cap; the status and the demo match the web.
+final class HistoryBackupMediaTests: XCTestCase {
+    private func item(_ message: String, _ size: Int, daysAgo: Double, index: Int = 0) -> BackupMediaCandidate {
+        BackupMediaCandidate(chat: "c", message: message, index: index, size: size, kind: .image,
+                             at: Date(timeIntervalSince1970: 1_800_000_000 - daysAgo * 86_400))
+    }
+
+    func testNewestFirstUntilTheCap() {
+        let picked = HistoryLogic.backupMedia([
+            item("old", 300_000_000, daysAgo: 30),
+            item("new", 300_000_000, daysAgo: 1),
+            item("mid", 300_000_000, daysAgo: 10),
+            item("new", 300_000_000, daysAgo: 1),              // the same item twice
+            item("huge", 200 * 1024 * 1024, daysAgo: 0),       // over the item limit
+        ], cap: 1_000_000_000, used: 2_000_000)
+        XCTAssertEqual(picked.map(\.message), ["new", "mid", "old"])
+        let tight = HistoryLogic.backupMedia([item("old", 300_000_000, daysAgo: 30), item("new", 300_000_000, daysAgo: 1),
+                                              item("small", 1_000, daysAgo: 40)], cap: 400_000_000, used: 2_000_000)
+        XCTAssertEqual(tight.map(\.message), ["new", "small"], "a later smaller one still fits")
+    }
+
+    @MainActor func testStatusCopyAndDemo() async throws {
+        let status = HistoryBackupStatus(try JSONValue.parse("""
+        {"backup":{"size":1840000,"total_bytes":185840000,"published_at":"2026-12-10T10:00:00Z","with_media":true,
+          "media":{"count":12,"bytes":184000000}},"cloud_on":true,"has_key":true,"local_at":null,
+         "limits":{"messages":100000000,"media":1000000000}}
+        """))
+        XCTAssertTrue(status.withMedia)
+        XCTAssertEqual(status.activeLimit, 1_000_000_000)
+        XCTAssertEqual(status.cloud?.mediaCount, 12)
+        XCTAssertEqual(HistoryCopy.capText(1_000_000_000), "1 GB")
+        XCTAssertEqual(HistoryCopy.capText(100_000_000), "100 MB")
+        XCTAssertEqual(HistoryCopy.mediaSwitch, "Include photos and files")
+        XCTAssertTrue(HistoryCopy.mediaLine(count: 12, bytes: 184_000_000).hasPrefix("Photos and files: 12 · "))
+
+        let demo = DemoHistory()
+        _ = try await demo.backupKey(create: true)
+        var now = try await demo.cloudUpload(withMedia: true)
+        XCTAssertEqual(now.cloud?.mediaCount, DemoHistory.mediaCount)
+        now = try await demo.cloudUpload(withMedia: nil)
+        XCTAssertTrue(now.withMedia, "nil keeps the choice")
+        now = try await demo.cloudUpload(withMedia: false)
+        XCTAssertEqual(now.cloud?.mediaCount, 0)
     }
 }

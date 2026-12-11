@@ -64,6 +64,20 @@ public enum HistoryCopy {
     public static let working = "Working…"
     public static let copied = "Copied."
     public static let cloudSaved = "Cloud backup saved."
+    // Photos and files in the cloud backup (web HISTORY_COPY.media*).
+    public static let mediaSwitch = "Include photos and files"
+    /// Web adds "A browser keeps only photo previews, so photos and files are added from the app
+    /// on your phone or computer." (allowed difference: the app adds its own files).
+    public static let mediaNote = "Up to 1 GB in all. Photos and files on this device are added, newest first."
+    public static func mediaLine(count: Int, bytes: Int) -> String { "Photos and files: \(count) · \(ChatFilesLogic.format(bytes))" }
+    /// The caps as the owner set them (decimal: 100 MB, 1 GB; web `capText`).
+    public static func capText(_ bytes: Int) -> String {
+        bytes >= 1_000_000_000 ? "\(Self.trimmed(Double(bytes) / 1e9)) GB" : "\(Int((Double(bytes) / 1e6).rounded())) MB"
+    }
+    private static func trimmed(_ value: Double) -> String {
+        let rounded = (value * 10).rounded() / 10
+        return rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
+    }
     public static let declined = "Request declined."
     public static func sent(to platform: String) -> String { "History sent to the \(HistoryCopy.platformName(platform))." }
     public static func restored(_ count: Int) -> String { count == 1 ? "Added 1 message." : "Added \(count) messages." }
@@ -75,9 +89,9 @@ public enum HistoryCopy {
         guard let at = status?.localAt else { return fileNone }
         return "\(fileLast): \(SecurityCopy.day(at, now: now))"
     }
-    /// "Last cloud backup: today · 1.8 MB of 95 MB".
+    /// "Last cloud backup: today · 1.8 MB of 100 MB".
     public static func cloudLine(_ cloud: HistoryBackupStatus.Cloud, limit: Int, now: Date = Date()) -> String {
-        "\(cloudLast): \(SecurityCopy.day(cloud.at, now: now)) · \(ChatFilesLogic.format(cloud.bytes)) of \(ChatFilesLogic.format(limit))"
+        "\(cloudLast): \(SecurityCopy.day(cloud.at, now: now)) · \(ChatFilesLogic.format(cloud.bytes)) of \(capText(limit))"
     }
     /// The backup file's name ("SocialHub chat backup 2026-12-11.shbackup").
     public static func fileName(_ date: Date = Date()) -> String {
@@ -147,8 +161,13 @@ public enum HistoryCopy {
 public struct HistoryBackupStatus: Equatable, Sendable {
     public struct Cloud: Equatable, Sendable {
         public var at: Date
+        /// Messages and media together.
         public var bytes: Int
-        public init(at: Date, bytes: Int) { self.at = at; self.bytes = bytes }
+        public var mediaCount: Int
+        public var mediaBytes: Int
+        public init(at: Date, bytes: Int, mediaCount: Int = 0, mediaBytes: Int = 0) {
+            self.at = at; self.bytes = bytes; self.mediaCount = mediaCount; self.mediaBytes = mediaBytes
+        }
     }
     /// The current cloud backup, or nil.
     public var cloud: Cloud?
@@ -160,15 +179,25 @@ public struct HistoryBackupStatus: Equatable, Sendable {
     public var hasKey: Bool
     /// The cloud cap on stored ciphertext (messages only).
     public var limit: Int
+    /// The cloud backup includes photos and files (opt-in).
+    public var withMedia: Bool
+    /// The cap with photos and files (messages and media together).
+    public var mediaLimit: Int
 
-    public init(cloud: Cloud? = nil, cloudOn: Bool = false, localAt: Date? = nil, hasKey: Bool = false, limit: Int = HistoryLogic.cloudLimit) {
+    public init(cloud: Cloud? = nil, cloudOn: Bool = false, localAt: Date? = nil, hasKey: Bool = false, limit: Int = HistoryLogic.cloudLimit,
+                withMedia: Bool = false, mediaLimit: Int = HistoryLogic.mediaLimit) {
         self.cloud = cloud; self.cloudOn = cloudOn; self.localAt = localAt; self.hasKey = hasKey; self.limit = limit
+        self.withMedia = withMedia; self.mediaLimit = mediaLimit
     }
+
+    /// The cap that applies now.
+    public var activeLimit: Int { withMedia ? mediaLimit : limit }
 
     /// The core's JSON (web real.ts `backupStatus`).
     public init(_ json: JSONValue) {
         if let size = json["backup"]["size"].int, let at = json["backup"]["published_at"].string.flatMap(SharedFormatters.parseISO) {
-            cloud = Cloud(at: at, bytes: size)
+            cloud = Cloud(at: at, bytes: json["backup"]["total_bytes"].int ?? size,
+                          mediaCount: json["backup"]["media"]["count"].int ?? 0, mediaBytes: json["backup"]["media"]["bytes"].int ?? 0)
         } else {
             cloud = nil
         }
@@ -176,6 +205,8 @@ public struct HistoryBackupStatus: Equatable, Sendable {
         localAt = MediaSyncLogic.date(json["local_at"].double)
         hasKey = json["has_key"].bool == true
         limit = json["limits"]["messages"].int ?? HistoryLogic.cloudLimit
+        withMedia = json["backup"]["with_media"].bool == true
+        mediaLimit = json["limits"]["media"].int ?? HistoryLogic.mediaLimit
     }
 }
 
@@ -233,6 +264,28 @@ public struct HistoryBackupKey: Equatable, Sendable {
 public enum HistoryLogic {
     /// The cloud cap for messages (server `HistoryLimits.backup_bytes`).
     public static let cloudLimit = 100_000_000
+    /// The cloud cap with photos and files (server `HistoryLimits.backup_media_bytes`).
+    public static let mediaLimit = 1_000_000_000
+    /// Largest photo or file in a cloud backup (core `MAX_BACKUP_MEDIA_ITEM`).
+    public static let mediaItemLimit = 100 * 1024 * 1024
+    /// Sealing adds a little per item (16 bytes a MiB, a prefix and a header).
+    static let mediaOverhead = 8 * 1024
+
+    /// The photos and files to add to the cloud backup: newest first, one per item, each within
+    /// the item limit, until the cap (messages already counted in `used`).
+    public static func backupMedia(_ candidates: [BackupMediaCandidate], cap: Int, used: Int) -> [BackupMediaCandidate] {
+        var seen = Set<String>()
+        var total = used
+        var picked: [BackupMediaCandidate] = []
+        for item in candidates.sorted(by: { $0.at > $1.at }) where item.size <= mediaItemLimit {
+            guard seen.insert(item.key).inserted else { continue }
+            let cost = item.size + item.size / (1024 * 1024) * 16 + mediaOverhead
+            guard total + cost <= cap else { continue }
+            total += cost
+            picked.append(item)
+        }
+        return picked
+    }
     /// How often a waiting new device looks for the approval (web `pollEvery`).
     public static let setupPoll: Duration = .seconds(3)
     /// How often Settings looks for new devices asking (web: 5 s).
@@ -252,6 +305,33 @@ public enum HistoryLogic {
     }
 }
 
+// MARK: - Media in the cloud backup
+
+/// A full-size photo or file stored on this device that a cloud backup could carry.
+public struct BackupMediaCandidate: Equatable, Sendable {
+    public var chat: String
+    public var message: String
+    public var index: Int
+    public var size: Int
+    public var kind: ChatMedia.Kind
+    /// When the message was sent (newest go first).
+    public var at: Date
+    public init(chat: String, message: String, index: Int, size: Int, kind: ChatMedia.Kind, at: Date) {
+        self.chat = chat; self.message = message; self.index = index; self.size = size; self.kind = kind; self.at = at
+    }
+    public var key: String { MediaSyncLogic.itemKey(chat: chat, message: message, index: index) }
+}
+
+/// The app's media storage as the cloud backup sees it (the app's `ChatMediaStore`).
+public protocol HistoryMediaSource: AnyObject, Sendable {
+    /// Full-size items stored here.
+    func backupCandidates() -> [BackupMediaCandidate]
+    /// The item's full-size bytes, or nil when it went. Reads a file: off the main thread.
+    func readFull(_ item: BackupMediaCandidate) -> Data?
+    /// Keeps a restored item (full size) on this device.
+    func storeRestored(chat: String, message: String, index: Int, kind: ChatMedia.Kind, data: Data)
+}
+
 // MARK: - Service
 
 /// Chat history backups and transfers (web `HistoryBackend`). Live: the shared core; the fixture
@@ -265,8 +345,9 @@ public protocol HistoryService: AnyObject {
     func backupFile() async throws -> Data
     /// The person saved the last backup file.
     func backupSaved() async throws -> HistoryBackupStatus
-    /// A fresh cloud backup; it replaces the old one only once complete.
-    func cloudUpload() async throws -> HistoryBackupStatus
+    /// A fresh cloud backup; it replaces the old one only once complete. `withMedia` (nil: as
+    /// now) includes the photos and files kept on this device, newest first, up to the cap.
+    func cloudUpload(withMedia: Bool?) async throws -> HistoryBackupStatus
     /// Cloud backup off; the server deletes it.
     func cloudOff() async throws -> HistoryBackupStatus
     /// Restores with the backup key; the number of messages added.
@@ -287,7 +368,9 @@ public protocol HistoryService: AnyObject {
 @MainActor
 public final class LiveHistory: HistoryService {
     public let session: LiveSession
-    public init(session: LiveSession) { self.session = session }
+    /// Where photos and files come from and go to (the app's media store).
+    public let media: HistoryMediaSource?
+    public init(session: LiveSession, media: HistoryMediaSource? = nil) { self.session = session; self.media = media }
 
     public func status() async throws -> HistoryBackupStatus { HistoryBackupStatus(try await session.call("chat_backup_status")) }
 
@@ -304,8 +387,29 @@ public final class LiveHistory: HistoryService {
         return try await status()
     }
 
-    public func cloudUpload() async throws -> HistoryBackupStatus {
-        try await session.call("chat_backup_upload")
+    public func cloudUpload(withMedia: Bool?) async throws -> HistoryBackupStatus {
+        let before = try await status()
+        if withMedia ?? before.withMedia, let media {
+            // Sealed and uploaded one by one by the core; the backup lists them when it publishes.
+            let used = before.cloud.map { $0.bytes - $0.mediaBytes } ?? 0
+            let picks = HistoryLogic.backupMedia(media.backupCandidates(), cap: before.mediaLimit, used: used)
+            for item in picks {
+                guard let data = await Task.detached(priority: .utility, operation: { media.readFull(item) }).value else { continue }
+                do {
+                    try await session.call("chat_backup_media_put", ["chat": .string(item.chat), "message": .string(item.message),
+                                                                     "index": .number(Double(item.index))], bytes: data)
+                } catch {
+                    let text = (error as? CoreError)?.raw ?? String(describing: error)
+                    if text.contains("history_quota_exceeded") { break }
+                    // Not a kept, untimed message here, or too large: it stays on the devices only.
+                }
+            }
+        }
+        if let withMedia {
+            try await session.call("chat_backup_upload", ["with_media": .bool(withMedia)])
+        } else {
+            try await session.call("chat_backup_upload")
+        }
         return try await status()
     }
 
@@ -321,7 +425,20 @@ public final class LiveHistory: HistoryService {
     }
 
     public func restoreCloud(key: String) async throws -> Int {
-        let result = try await session.call("chat_backup_restore_cloud", ["key": .string(key.trimmingCharacters(in: .whitespacesAndNewlines))])
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let result = try await session.call("chat_backup_restore_cloud", ["key": .string(key)])
+        if let media {
+            // Then the photos and files, each opened with the same key and kept on this device.
+            for blob in (try? await session.call("chat_backup_media_list").array) ?? [] {
+                guard let item = try? await session.call("chat_backup_media_get", ["blob": blob, "key": .string(key)]),
+                      let chat = item["chat"].string, let message = item["message"].string, let index = item["index"].int,
+                      let encoded = item["data"].string, let data = Data(base64Encoded: encoded) else { continue }
+                let kind = item["kind"].string.flatMap(ChatMedia.Kind.init(rawValue:)) ?? .file
+                await Task.detached(priority: .utility) {
+                    media.storeRestored(chat: chat, message: message, index: index, kind: kind, data: data)
+                }.value
+            }
+        }
         if result["restored"].int ?? 0 > 0 { _ = try? await session.refreshChats() }
         return result["restored"].int ?? 0
     }
@@ -362,6 +479,7 @@ public final class DemoHistory: HistoryService {
     private var localAt: Date?
     private var cloud: HistoryBackupStatus.Cloud?
     private var cloudOn = false
+    private var withMedia = false
     private var requests: [HistoryTransferRequest]?
     private var own: OwnHistoryTransfer = .none
     private var polls = 0
@@ -370,7 +488,8 @@ public final class DemoHistory: HistoryService {
     public init(now: @escaping () -> Date = Date.init) { self.now = now }
 
     private var current: HistoryBackupStatus {
-        HistoryBackupStatus(cloud: cloud, cloudOn: cloudOn, localAt: localAt, hasKey: key != nil, limit: HistoryLogic.cloudLimit)
+        HistoryBackupStatus(cloud: cloud, cloudOn: cloudOn, localAt: localAt, hasKey: key != nil, limit: HistoryLogic.cloudLimit,
+                            withMedia: withMedia, mediaLimit: HistoryLogic.mediaLimit)
     }
 
     private func sample() -> [HistoryTransferRequest] {
@@ -417,9 +536,16 @@ public final class DemoHistory: HistoryService {
         return current
     }
 
-    public func cloudUpload() async throws -> HistoryBackupStatus {
+    /// The demo's phone has 12 photos and files in the backup (web demo-history.ts).
+    public static let mediaCount = 12
+    public static let mediaBytes = 184_000_000
+
+    public func cloudUpload(withMedia: Bool?) async throws -> HistoryBackupStatus {
         guard key != nil else { throw CoreError("no_backup_key") }
-        cloud = HistoryBackupStatus.Cloud(at: now(), bytes: Self.cloudBytes)
+        self.withMedia = withMedia ?? self.withMedia
+        let media = self.withMedia ? Self.mediaBytes : 0
+        cloud = HistoryBackupStatus.Cloud(at: now(), bytes: Self.cloudBytes + media,
+                                          mediaCount: self.withMedia ? Self.mediaCount : 0, mediaBytes: media)
         cloudOn = true
         return current
     }
@@ -427,6 +553,7 @@ public final class DemoHistory: HistoryService {
     public func cloudOff() async throws -> HistoryBackupStatus {
         cloud = nil
         cloudOn = false
+        withMedia = false
         return current
     }
 

@@ -105,17 +105,32 @@ opens the same choices:
   packages, sessions), no edit history (edited text is projected, edit controls dropped), deletions
   for everyone and deletion floors kept, every attachment manifest removed wherever it sits
   (photos, files, sticker artwork, link preview images, group photos), and no disappearing or
-  view-limited messages.
+  view-limited messages. Photo and file items stay as keyless descriptions (kind, size, name) so
+  a restored file reattaches; without it the item shows as not on this device.
 - **Where.** Settings → Backups holds the backup file, cloud backup, restore and the devices
   asking for history; Storage & data keeps auto-download and the media kept on the device.
 - **Cloud backup (opt-in).** The same file, uploaded as 1 MiB chunks with SHA-256 digests
   (`/me/chat-blobs`), published as the account's current backup (`PUT /me/chat-backup`) only after
   every chunk arrived; the previous backup is retired afterwards, unfinished uploads after 24 hours,
   and the current one is never collected. Turning it off deletes it.
-- **Caps (owner proposal).** 100 MB of stored ciphertext for messages; 1 GB once media backups
-  exist (`limits.history`). Over the cap the upload stops with "Your history is larger than the
-  100 MB cloud limit. Save a backup file instead." Backups are messages-only today; the 1 GB media
-  cap is configured but unused. Cost illustration in the handover.
+- **Photos and files (opt-in, cloud only).** "Include photos and files" under the cloud switch,
+  off by default. Each full-size item is its own blob (purpose `backup-media`), sealed on the
+  device with the STREAM construction under an HKDF subkey of the backup key
+  (`chat-backup-media`) and a context naming the account and blob; which chat, message and item it
+  belongs to is sealed inside, so the server sees sizes and digests only. Apple adds the files it
+  keeps, newest first, up to 100 MiB each, until the cap (`chat_backup_media_put`, then
+  `chat_backup_upload {with_media}`); only kept, untimed, not view-limited messages qualify. A
+  browser keeps photo previews only and adds none: its backups keep the current set. The current
+  backup lists its media (`chat_backups.media_blob_ids`); media a new backup no longer uses is
+  retired after the new pointer is published and the worker never collects listed media. After a
+  cloud restore Apple fetches `GET /me/chat-backup/media` and stores each item opened with the
+  same key (`chat_backup_media_get`), only for a message that came back. The backup file stays
+  messages-only.
+- **Caps (owner proposal).** 100 MB of stored ciphertext for messages; 1 GB for messages and
+  media together (`limits.history`), checked on every media upload (everything not yet
+  collected counts) and at publish. Over the cap the upload stops with "Your history is larger
+  than the 100 MB cloud limit. Save a backup file instead."; media stops adding at the cap. Cost
+  illustration in the handover.
 - **Restore.** File or cloud, with the backup key; a wrong key or another account's file changes
   nothing. The account's current deletions and clears (`GET /me/history-floors`) are applied
   before merging: a cloud restore and a transfer import fail without them; a file restored offline

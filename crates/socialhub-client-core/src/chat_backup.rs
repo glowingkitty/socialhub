@@ -31,7 +31,7 @@ pub fn new_chat_backup_key() -> String {
     URL_SAFE_NO_PAD.encode(socialhub_crypto::stream::random_bytes::<32>())
 }
 
-fn backup_key(value: &str) -> Result<[u8; 32]> {
+pub(crate) fn backup_key(value: &str) -> Result<[u8; 32]> {
     ensure!(value.len() == 43, "invalid_backup_key");
     URL_SAFE_NO_PAD
         .decode(value)
@@ -166,8 +166,18 @@ fn backup_event(event: &Value, visible: &BTreeMap<&str, &Value>) -> Option<Value
         let mut body = visible.get(event["id"].as_str()?)?["body"]
             .as_object()?
             .clone();
-        for field in ["media", "attachment", "media_retirement"] {
+        for field in ["attachment", "media_retirement"] {
             body.remove(field);
+        }
+        // Media items stay as keyless descriptions (kind, size, dimensions, name): the file and
+        // its keys never enter a backup; an opt-in cloud backup can bring the bytes back
+        // (`chat_backup_media_put`), otherwise the message shows the item as not on this device.
+        if let Some(items) = body.get_mut("media").and_then(Value::as_array_mut) {
+            for item in items {
+                if let Some(fields) = item.as_object_mut() {
+                    fields.remove("file");
+                }
+            }
         }
         let mut body = Value::Object(body);
         scrub_file_keys(&mut body);

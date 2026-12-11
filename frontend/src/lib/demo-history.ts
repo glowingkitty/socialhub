@@ -13,8 +13,9 @@ const state = {
   key: null as string | null,
   exportAt: null as number | null,
   localAt: null as number | null,
-  cloud: null as { at: number; bytes: number } | null,
+  cloud: null as { at: number; bytes: number; media?: { count: number; bytes: number } } | null,
   cloudOn: false,
+  withMedia: false,
   requests: null as HistoryTransferRequest[] | null,
   own: { status: "none" } as OwnHistoryTransfer,
   polls: 0,
@@ -31,6 +32,7 @@ async function fingerprint(key: string) {
 }
 const status = (): HistoryBackupStatus => ({
   cloud: state.cloud, cloudOn: state.cloudOn, localAt: state.localAt, hasKey: !!state.key, limit: 100_000_000,
+  withMedia: state.withMedia, mediaLimit: 1_000_000_000,
 });
 const sampleRequests = (): HistoryTransferRequest[] => [
   { id: "demo-transfer-ipad", platform: "ipad", code: "482 913", createdAt: Date.now() - 2 * MINUTE },
@@ -57,15 +59,19 @@ export const demoHistory: HistoryBackend = {
     state.localAt = state.exportAt;
     return status();
   },
-  async cloudUpload() {
+  async cloudUpload(withMedia) {
     if (!state.key) throw new Error("no_backup_key");
-    state.cloud = { at: Date.now(), bytes: 1_840_000 };
+    state.withMedia = withMedia ?? state.withMedia;
+    // The demo's phone has added 12 photos and files.
+    const media = state.withMedia ? { count: 12, bytes: 184_000_000 } : undefined;
+    state.cloud = { at: Date.now(), bytes: 1_840_000 + (media?.bytes ?? 0), media };
     state.cloudOn = true;
     return status();
   },
   async cloudOff() {
     state.cloud = null;
     state.cloudOn = false;
+    state.withMedia = false;
     return status();
   },
   async restoreFile(file, key) {
@@ -114,5 +120,5 @@ export const demoHistory: HistoryBackend = {
 
 /** Tests and previews: start from a clean slate. */
 export function resetDemoHistory() {
-  Object.assign(state, { key: null, exportAt: null, localAt: null, cloud: null, cloudOn: false, requests: null, own: { status: "none" }, polls: 0 });
+  Object.assign(state, { key: null, exportAt: null, localAt: null, cloud: null, cloudOn: false, withMedia: false, requests: null, own: { status: "none" }, polls: 0 });
 }

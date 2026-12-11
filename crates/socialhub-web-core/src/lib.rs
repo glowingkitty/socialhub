@@ -2348,7 +2348,23 @@ impl<T: Transport + Clone> Session<T> {
             "chat_backup_status" => self.authed(|c| c.chat_backup_status())?,
             // The user saved the last file from `chat_backup_file`.
             "chat_backup_saved" => self.authed(|c| c.chat_backup_saved())?,
-            "chat_backup_upload" => self.authed(|c| c.chat_backup_upload())?,
+            "chat_backup_upload" => {
+                let with_media = args["with_media"].as_bool();
+                self.authed(|c| c.chat_backup_upload(with_media))?
+            }
+            "chat_backup_media_put" => {
+                let chat = arg(args, "chat")?.to_owned();
+                let message = arg(args, "message")?.to_owned();
+                let index = args["index"].as_u64().context("invalid_backup_media")? as usize;
+                let data = bytes.context("media_required")?.to_vec();
+                self.authed(|c| c.chat_backup_media_put(&chat, &message, index, &data))?
+            }
+            "chat_backup_media_list" => self.authed(|c| c.chat_backup_media_list())?,
+            "chat_backup_media_get" => {
+                let key = arg(args, "key")?.to_owned();
+                let blob = args["blob"].clone();
+                self.authed(|c| c.chat_backup_media_get(&blob, &key))?
+            }
             "chat_backup_cloud_off" => self.authed(|c| c.chat_backup_cloud_off())?,
             // `{key}` with the file's bytes.
             "chat_backup_restore" => {

@@ -113,8 +113,17 @@ struct ChatHistorySettingsView: View {
                 if on { run { try await withKey(history, then: .cloud) } } else { dialog = .cloudOff }
             }
             note(HistoryCopy.cloudNote)
+            // Photos and files: opt-in, newest first up to 1 GB in all (docs/specs/chat-history.md).
+            SettingsCheckbox(title: HistoryCopy.mediaSwitch, on: status?.withMedia == true, disabled: busy || status?.cloudOn != true,
+                             identifier: "history-media-switch") { on in
+                run { try await backUpCloud(history, withMedia: on) }
+            }
+            note(HistoryCopy.mediaNote)
             if let status, let cloud = status.cloud {
-                line(HistoryCopy.cloudLine(cloud, limit: status.limit)).accessibilityIdentifier("history-cloud-line")
+                line(HistoryCopy.cloudLine(cloud, limit: status.activeLimit)).accessibilityIdentifier("history-cloud-line")
+                if status.withMedia, cloud.mediaCount > 0 {
+                    line(HistoryCopy.mediaLine(count: cloud.mediaCount, bytes: cloud.mediaBytes)).accessibilityIdentifier("history-media-line")
+                }
                 ProfileButton(title: HistoryCopy.cloudNow, kind: .outline, identifier: "history-cloud-now") {
                     run { try await backUpCloud(history) }
                 }
@@ -237,8 +246,8 @@ struct ChatHistorySettingsView: View {
         dialog = .fileSaved
     }
 
-    private func backUpCloud(_ history: any HistoryService) async throws {
-        status = try await history.cloudUpload()
+    private func backUpCloud(_ history: any HistoryService, withMedia: Bool? = nil) async throws {
+        status = try await history.cloudUpload(withMedia: withMedia)
         model.notify(HistoryCopy.cloudSaved)
     }
 

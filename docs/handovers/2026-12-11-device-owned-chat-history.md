@@ -55,7 +55,6 @@ This handover records source findings, implementation in progress, and the remai
 
 - Exact per-message backup coverage (the message ids of the confirmed local and current cloud
   snapshot), so a user-owned backup can stand in for a native copy again.
-- Optional media in cloud backups (the 1 GB cap is configured; backups are messages-only).
 - Per-message deletion floors, so an older backup can't show a message deleted for everyone on a
   device that never received the deletion.
 - Turning on phase 2 in production after reviewing phase-1 coverage (Marco).

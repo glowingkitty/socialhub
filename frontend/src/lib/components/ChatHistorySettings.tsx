@@ -36,6 +36,9 @@ export const HISTORY_COPY = {
   cloudSwitch: "Keep an encrypted backup on our server",
   cloudNote: "Up to 100 MB of messages, encrypted with your backup key. We can’t read it, and without the key nobody can restore it.",
   cloudLast: "Last cloud backup",
+  mediaSwitch: "Include photos and files",
+  mediaNote: "Up to 1 GB in all. A browser keeps only photo previews, so photos and files are added from the app on your phone or computer.",
+  mediaLine: (count: number, size: string) => `Photos and files: ${count} · ${size}`,
   cloudNow: "Back up now",
   cloudOffQuestion: "Turn off cloud backup?",
   cloudOffNote: "Your cloud backup is deleted. Messages on your devices and backup files you saved stay.",
@@ -61,6 +64,9 @@ export const HISTORY_COPY = {
 
 const PLATFORM: Record<string, string> = { iphone: "iPhone", ipad: "iPad", mac: "Mac", watch: "Apple Watch", cli: "Terminal", tui: "Terminal" };
 export const platformName = (platform: string) => PLATFORM[platform] ?? (platform.startsWith("web") ? "Browser" : "New device");
+
+/** The caps as the owner set them (decimal: 100 MB, 1 GB), measured on stored ciphertext. */
+export const capText = (bytes: number) => (bytes >= 1e9 ? `${+(bytes / 1e9).toFixed(1)} GB` : `${+(bytes / 1e6).toFixed(0)} MB`);
 
 export function historyError(error: unknown): string {
   const text = String((error as Error)?.message ?? error);
@@ -175,8 +181,8 @@ export default function ChatHistorySettings({ history, storage = globalThis.navi
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
     setDialog({ kind: "file-saved" });
   }
-  async function backUpCloud() {
-    setStatus(await api.cloudUpload());
+  async function backUpCloud(withMedia?: boolean) {
+    setStatus(await api.cloudUpload(withMedia));
     notify("Cloud backup saved.");
   }
   async function keepInBrowser() {
@@ -214,10 +220,17 @@ export default function ChatHistorySettings({ history, storage = globalThis.navi
           <span>{HISTORY_COPY.cloudSwitch}</span>
         </label>
         <p className="note">{HISTORY_COPY.cloudNote}</p>
+        <label className="toggle-row">
+          <input type="checkbox" role="switch" checked={!!status?.withMedia} disabled={busy || !status?.cloudOn}
+            onChange={(event) => { const on = event.currentTarget.checked; void run(() => backUpCloud(on)); }} />
+          <span>{HISTORY_COPY.mediaSwitch}</span>
+        </label>
+        <p className="note">{HISTORY_COPY.mediaNote}</p>
         {status?.cloud ? (
           <>
-            <p className="history-line">{HISTORY_COPY.cloudLast}: {securityDay(new Date(status.cloud.at).toISOString())} · {formatBytes(status.cloud.bytes)} of {formatBytes(status.limit)}</p>
-            <button type="button" className="button outline" disabled={busy} onClick={() => void run(backUpCloud)}>{HISTORY_COPY.cloudNow}</button>
+            <p className="history-line">{HISTORY_COPY.cloudLast}: {securityDay(new Date(status.cloud.at).toISOString())} · {formatBytes(status.cloud.bytes)} of {capText(status.withMedia ? status.mediaLimit ?? status.limit : status.limit)}</p>
+            {status.withMedia && status.cloud.media ? <p className="history-line">{HISTORY_COPY.mediaLine(status.cloud.media.count, formatBytes(status.cloud.media.bytes))}</p> : null}
+            <button type="button" className="button outline" disabled={busy} onClick={() => void run(() => backUpCloud())}>{HISTORY_COPY.cloudNow}</button>
           </>
         ) : null}
       </section>
@@ -258,7 +271,7 @@ export default function ChatHistorySettings({ history, storage = globalThis.navi
 
       {dialog?.kind === "key" ? (
         <BackupKeySave keyText={dialog.key} onCancel={() => setDialog(null)}
-          onDone={() => { const then = dialog.then; setDialog(null); void run(then === "file" ? saveFile : backUpCloud); }} />
+          onDone={() => { const then = dialog.then; setDialog(null); void run(then === "file" ? saveFile : () => backUpCloud()); }} />
       ) : null}
       {dialog?.kind === "file-saved" ? (
         <Modal className="privacy-dialog history-dialog" role="alertdialog" aria-labelledby="history-saved-title" onClose={() => setDialog(null)} data-component="ChatHistorySettings">

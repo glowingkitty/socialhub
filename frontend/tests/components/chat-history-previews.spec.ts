@@ -12,6 +12,8 @@ test('chat history settings: first use, backed up, and guests', async ({ page },
   await expect(section.getByRole('button', { name: 'Keep history in this browser' })).toBeVisible();
   await expect(section.getByText('Recommended')).toBeVisible();
   await expect(section.getByRole('switch', { name: 'Keep an encrypted backup on our server' })).not.toBeChecked();
+  // Photos and files are opt-in and need cloud backup on.
+  await expect(section.getByRole('switch', { name: 'Include photos and files' })).toBeDisabled();
   await expect(section.getByRole('list', { name: 'Devices asking for your history' }).getByRole('listitem')).toHaveCount(1);
   // Every button casts a shadow (frontend rules).
   for (const button of await section.locator('button:visible').all()) {
@@ -27,6 +29,12 @@ test('chat history settings: first use, backed up, and guests', async ({ page },
   await expect(section.getByRole('button', { name: 'Restore the cloud backup' })).toBeVisible();
   await expect(section.getByText('No new device is asking right now.')).toBeVisible();
   await shot(page, 'settings-backed-up', info.project.name);
+
+  await preview(page, 'ChatHistorySettings', 'with-media');
+  await expect(section.getByRole('switch', { name: 'Include photos and files' })).toBeChecked();
+  await expect(section.getByText(/Last cloud backup: yesterday · .* of 1 GB/)).toBeVisible();
+  await expect(section.getByText(/^Photos and files: 12 · /)).toBeVisible();
+  await shot(page, 'settings-with-media', info.project.name);
 
   await preview(page, 'ChatHistorySettings', 'guest');
   await expect(page.getByText('Backups and transfers are for accounts.')).toBeVisible();

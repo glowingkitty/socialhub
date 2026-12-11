@@ -494,3 +494,149 @@ fn relay_only_reads_reach_only_the_devices_a_packet_was_queued_for() {
     // approved transfer does.
     assert_eq!(queued_message_on_a_new_device(true), (false, true));
 }
+
+/// A voice message as the apps send it; returns the message id.
+fn send_voice(core: &mut AppleCore, chat: &str, audio: &[u8]) -> String {
+    let begun = core
+        .call(
+            "media_begin",
+            &json!({"chat":chat,"file":true}),
+            Some(audio),
+        )
+        .unwrap_or_else(|e| panic!("media_begin: {e:#}"));
+    let handle = begun["handle"].as_str().unwrap().to_owned();
+    loop {
+        let part = ok(
+            core,
+            "media_upload_part",
+            json!({"handle":handle,"first":0,"count":4}),
+        );
+        if part["complete"] == true {
+            break;
+        }
+    }
+    let sent = ok(
+        core,
+        "chat_send_media",
+        json!({"id":chat,"text":"","reply_to":null,"media":[{
+            "handle":handle,"kind":"audio","duration":3.0,
+            "waveform":[1,2,3],"mime":"audio/mp4","filename":"Voice message.m4a"}]}),
+    );
+    sent["id"].as_str().unwrap().to_owned()
+}
+
+fn audio(seed: u32) -> Vec<u8> {
+    let mut v = b"\x00\x00\x00\x1cftypM4A \x00\x00\x00\x00M4A mp42isom".to_vec();
+    v.extend((0..60_000u32).map(|i| ((i ^ seed).wrapping_mul(2_654_435_761) >> 13) as u8));
+    v
+}
+
+fn media_blobs(s: &System, status: &str) -> i64 {
+    s.count(&format!(
+        "SELECT count(*) FROM chat_blobs WHERE purpose='backup-media' AND status='{status}'"
+    ))
+}
+
+#[test]
+fn cloud_backups_can_carry_photos_and_files_to_a_new_device() {
+    let s = system(false);
+    let (mut ari, mut bo, chat) = pair_of_friends(&s, "media");
+    let voice = audio(7);
+    let message = send_voice(&mut ari, &chat, &voice);
+    ok(&mut bo, "chat_messages", json!({"id":chat}));
+    let key = ok(&mut bo, "chat_backup_key", json!({"create":true}))["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let item = json!({"chat":chat,"message":message,"index":0});
+    let put = bo
+        .call("chat_backup_media_put", &item, Some(&voice))
+        .unwrap();
+    assert!(put["blob"].is_string(), "{put}");
+    // The same file isn't uploaded twice.
+    let again = bo
+        .call("chat_backup_media_put", &item, Some(&voice))
+        .unwrap();
+    assert_eq!(again["skipped"], true);
+    // Nothing that isn't a stored media item of a kept message goes in.
+    let missing = json!({"chat":chat,"message":message,"index":3});
+    assert!(bo
+        .call("chat_backup_media_put", &missing, Some(&voice))
+        .unwrap_err()
+        .to_string()
+        .contains("media_not_backed_up"));
+    let published = ok(&mut bo, "chat_backup_upload", json!({"with_media":true}));
+    assert_eq!(published["backup"]["with_media"], true, "{published}");
+    assert_eq!(published["backup"]["media"]["count"], 1, "{published}");
+    // The server sees a size and digests; the file is sealed on the device (unit tests in
+    // chat_history.rs check the sealing).
+    assert_eq!(media_blobs(&s, "current"), 1);
+
+    // A new device restores the messages, then the file, with the backup key only.
+    let mut fresh = pair(&s, &mut bo);
+    let listed = ok(&mut fresh, "chat_backup_media_list", json!({}));
+    let blob = listed.as_array().unwrap()[0].clone();
+    // Before the messages are back there's nothing to attach it to.
+    assert!(err(
+        &mut fresh,
+        "chat_backup_media_get",
+        json!({"blob":blob,"key":key})
+    )
+    .contains("media_not_backed_up"));
+    ok(&mut fresh, "chat_backup_restore_cloud", json!({"key":key}));
+    let wrong = "A".repeat(43);
+    assert!(err(
+        &mut fresh,
+        "chat_backup_media_get",
+        json!({"blob":blob,"key":wrong})
+    )
+    .contains("invalid_backup_key"));
+    let got = ok(
+        &mut fresh,
+        "chat_backup_media_get",
+        json!({"blob":blob,"key":key}),
+    );
+    assert_eq!(got["message"], json!(message));
+    assert_eq!(got["mime"], "audio/mp4");
+    use base64::Engine;
+    let data = base64::engine::general_purpose::STANDARD
+        .decode(got["data"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(data, voice);
+
+    // The current backup's media survives collection.
+    s.maintain();
+    assert_eq!(media_blobs(&s, "current"), 1);
+    // A browser re-backs up with media on but no files of its own: the set is kept.
+    let kept = ok(&mut fresh, "chat_backup_upload", json!({"with_media":true}));
+    assert_eq!(kept["backup"]["media"]["count"], 1, "{kept}");
+    // Media off: the next backup drops it, and the worker removes it.
+    let off = ok(&mut bo, "chat_backup_upload", json!({"with_media":false}));
+    assert_eq!(off["backup"]["media"]["count"], 0, "{off}");
+    s.maintain();
+    assert_eq!(
+        s.count("SELECT count(*) FROM chat_blobs WHERE purpose='backup-media'"),
+        0
+    );
+}
+
+#[test]
+fn backup_media_stops_at_the_cap() {
+    let s = System::configured(|s| {
+        s.anonymous_pow_bits = 0;
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.limits.history.backup_media_bytes = 30_000;
+    });
+    let (mut ari, mut bo, chat) = pair_of_friends(&s, "mediacap");
+    let voice = audio(9);
+    let message = send_voice(&mut ari, &chat, &voice);
+    ok(&mut bo, "chat_messages", json!({"id":chat}));
+    ok(&mut bo, "chat_backup_key", json!({"create":true}));
+    let item = json!({"chat":chat,"message":message,"index":0});
+    assert!(bo
+        .call("chat_backup_media_put", &item, Some(&voice))
+        .unwrap_err()
+        .to_string()
+        .contains("history_quota_exceeded"));
+    assert_eq!(media_blobs(&s, "pending"), 0, "nothing stored");
+}
