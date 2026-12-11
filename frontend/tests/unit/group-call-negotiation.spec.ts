@@ -12,14 +12,16 @@ test('a hello before the answer preserves the group call offer', async ({ page }
       { account_id: 'bob', participant: 'bob:device', video: false },
     ];
     const record = { id: 'group-call', epoch_id: 'epoch', participant: participants[0].participant, participants };
+    const workerUrl = URL.createObjectURL(new Blob([""], { type: "text/javascript" }));
+    const worker = new Worker(workerUrl);
     const engine = createGroupCalls({
-      async core<T>(op: string, args: Record<string, unknown> = {}) {
+      async core<T>(op: string, args: object = {}) {
         switch (op) {
           case 'call_start':
           case 'call_join': return record as T;
           case 'call_keys': return { media: Object.fromEntries(participants.map(({ participant }) => [participant, btoa('\0'.repeat(32))])) } as T;
           case 'call_signal': {
-            const signal = args.signal as { kind: string; sdp: string };
+            const { signal } = args as { signal: { kind: string; sdp: string } };
             if (signal.kind === 'offer') offers.push(signal.sdp);
             break;
           }
@@ -31,7 +33,7 @@ test('a hello before the answer preserves the group call offer', async ({ page }
       self: async () => 'alice',
       refreshChat: async () => {},
       notify: () => {},
-      frames: () => ({ postMessage() {} }) as Worker,
+      frames: () => worker,
       support: 'streams',
       busy: () => false,
       wake: () => {},
@@ -45,6 +47,8 @@ test('a hello before the answer preserves the group call offer', async ({ page }
       return { initialOffers, totalOffers: offers.length };
     } finally {
       engine.stop();
+      worker.terminate();
+      URL.revokeObjectURL(workerUrl);
     }
   });
   expect(result).toEqual({ initialOffers: 1, totalOffers: 1 });
