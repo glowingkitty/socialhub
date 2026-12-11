@@ -1,0 +1,11 @@
+{
+  "backScan": "Short back-button text: returns to the QR scanner",
+  "backContact": "Short back-button text: returns to the contact form (noun)",
+  "swipeUp": "First line of the 'Swipe up / to enter a contact' button on phones; the second line is addContact.toEnterContact",
+  "click": "First line of the 'Click / to enter a contact' button on desktop; the second line is addContact.toEnterContact",
+  "toEnterContact": "Second line after addContact.swipeUp or addContact.click",
+  "addAccount": "Button: add a linked account, e.g. 'Add Instagram @maria'",
+  "or": "Separator between the scanner and manual entry",
+  "openedFromQr": "Note stored with a demo connection request",
+  "requestedEyebrow": "Small all-caps label above 'Connection request sent.'"
+}

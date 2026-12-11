@@ -37,6 +37,12 @@ import { socialHubPerson } from "#lib/contact-input";
 import { formPlatforms } from "#lib/components/ContactForm";
 import type { AccountSource, LinkedAccount, Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
+import { t } from "#lib/i18n";
+
+/** A message with line breaks ("\n") as text lines separated by <br>. */
+function Lines({ text }: { text: string }) {
+  return <>{text.split("\n").map((line, i) => <Fragment key={i}>{i ? <br /> : null}{line}</Fragment>)}</>;
+}
 
 interface Props {
   initialView?: "scan" | "manual" | "add-platform";
@@ -235,7 +241,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   function accept(parsed: ParsedContactLink, via: AccountSource) {
     const current = draftRef.current;
     if (current?.accounts.some((account) => sameAccount(account, parsed))) {
-      setMessage(`This ${platformInfo[parsed.platform].name} account is already linked.`);
+      setMessage(t("addContact.alreadyLinked", { platform: platformInfo[parsed.platform].name }));
       return false;
     }
     const next = current ?? emptyDraft();
@@ -402,7 +408,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     if (!input) return;
     if (input.kind === "link") accept(input.parsed, "paste");
     else if (input.kind === "socialhub-link") select(input.person);
-    else if (input.kind === "handle" || input.kind === "phone") setEntryError("Choose the app this username or number belongs to.");
+    else if (input.kind === "handle" || input.kind === "phone") setEntryError(t("addContact.chooseAppError"));
   }
 
   /** Any other view change ends a running scanner ↔ form transition first (no late overwrite). */
@@ -532,14 +538,18 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     try {
       contact = await data.contacts.save(current, editing?.id);
     } catch (error) {
-      notify(`Couldn’t save this contact (${(error as Error).message}).`);
+      notify(t("addContact.saveFailed", { error: (error as Error).message }));
       return;
     }
     if (pendingConnect) {
       sendConnection(pendingConnect);
       return;
     }
-    notify(editing ? `Contact updated ${data.savedWhere}.` : `Contact saved ${data.savedWhere}.`);
+    // `savedWhere` is "to your account" when signed in, else "in this browser".
+    const inAccount = data.savedWhere === "to your account"; // i18n-ignore
+    notify(editing
+      ? t(inAccount ? "addContact.updatedAccount" : "addContact.updatedBrowser")
+      : t(inAccount ? "addContact.savedAccount" : "addContact.savedBrowser"));
     setMotionHint("crossfade");
     // Keep the form on screen underneath while the saved profile crossfades in.
     goto(sectionHref("people", { preservePanel: false, query: { panel: `contact:${contact.id}`, edit: null } }));
@@ -588,19 +598,19 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
       void connections.scan(target.token).then(done, (error: Error) => {
         if (error.message === "profile_required") return;
         const expired = /unavailable|expired/.test(error.message);
-        notify(expired ? "That QR code expired. Your contact is saved; ask them to show it again and scan once more." : friendlyError(error, "Couldn’t connect from that QR code. Ask them to show a fresh one."));
+        notify(expired ? t("addContact.qrExpiredSaved") : friendlyError(error, t("addContact.qrConnectFailed")));
       }).finally(() => { scanning.current = false; });
       return;
     }
     const remote = backend().requestConnection;
     if (remote && target.personId) {
-      void remote(target.personId).then(() => { done(); notify("Connection request sent."); }, (error: Error) => notify(error.message));
+      void remote(target.personId).then(() => { done(); notify(t("addContact.requestSent")); }, (error: Error) => notify(error.message));
       return;
     }
-    if (target.personId) demo.meetingRequests[target.personId] = "Opened from a SocialHub QR";
+    if (target.personId) demo.meetingRequests[target.personId] = t("addContact.openedFromQr");
     saveDemo();
     done();
-    notify("Contact saved and connection request sent in this demo.");
+    notify(t("addContact.demoSavedAndSent"));
   }
 
   const duplicate = draft
@@ -619,30 +629,30 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
    */
   const back: { label: string; text: string; onClick: () => void } =
     mode === "form" && draft && editing
-      ? { label: `Back to ${contactDisplayName(editing)}`, text: contactDisplayName(editing).split(" ")[0], onClick: cancelForm }
+      ? { label: t("addContact.backTo", { name: contactDisplayName(editing) }), text: contactDisplayName(editing).split(" ")[0], onClick: cancelForm }
       : mode === "form" && draft && accepted
-        ? { label: "Back to people", text: "People", onClick: () => void goto(peopleHref) }
+        ? { label: t("addContact.backToPeople"), text: t("common.people"), onClick: () => void goto(peopleHref) }
       : mode === "form" && draft
-        ? { label: "Back to scanner", text: "Scan", onClick: formToScan }
+        ? { label: t("addContact.backToScanner"), text: t("addContact.backScan"), onClick: formToScan }
         : mode === "scan" && scanPlatform && draft
-          ? { label: "Back to the contact form", text: "Contact", onClick: platformScanToForm }
-          : { label: "Back to people", text: "People", onClick: () => void goto(peopleHref) };
+          ? { label: t("addContact.backToForm"), text: t("addContact.backContact"), onClick: platformScanToForm }
+          : { label: t("addContact.backToPeople"), text: t("common.people"), onClick: () => void goto(peopleHref) };
 
   const requestedView = candidate && (
           <section aria-labelledby="saved-title" className="sc-addcontactpage saved">
             <span aria-hidden="true" className="sc-addcontactpage success-mark">✓</span>
-            <span className="sc-addcontactpage eyebrow">ONE MORE CONNECTION</span>
-            <h1 id="saved-title" className="sc-addcontactpage">Connection request sent.</h1>
+            <span className="sc-addcontactpage eyebrow">{t("addContact.requestedEyebrow")}</span>
+            <h1 id="saved-title" className="sc-addcontactpage">{t("addContact.requestSent")}</h1>
             <p className="sc-addcontactpage">
-              Waiting for {candidate.name.split(" ")[0]} to accept. Personal details stay private until then.
+              {t("addContact.requestedWaiting", { name: candidate.name.split(" ")[0] })}
             </p>
             <a href={sectionHref("people", { preservePanel: false, query: { edit: null } })} className="sc-addcontactpage primary-action">
-              Back to people <span aria-hidden="true">↗</span>
+              {t("addContact.backToPeople")} <span aria-hidden="true">↗</span>
             </a>
             <button type="button" onClick={() => { view.next.current = { enter: "fade", exit: "fade" }; changeMode("scan"); setQuery(""); setCandidate(null); }} className="sc-addcontactpage secondary-action">
-              Add another contact
+              {t("addContact.addAnother")}
             </button>
-            {!REAL_BACKEND ? <small className="sc-addcontactpage">Demo only · Nothing was sent to a server.</small> : null}
+            {!REAL_BACKEND ? <small className="sc-addcontactpage">{t("addContact.demoNothingSent")}</small> : null}
           </section>
   );
   const scannerView = (
@@ -656,7 +666,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
               {!scanOpen ? (
                 <button type="button" onClick={expandScanner} className="sc-addcontactpage scan-expand">
                   <Icon name="camera" />
-                  <span>Click to scan QR code</span>
+                  <span>{t("addContact.clickToScan")}</span>
                 </button>
               ) : null}
               <video
@@ -664,7 +674,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                 autoPlay
                 playsInline
                 muted
-                aria-label="Live camera QR preview"
+                aria-label={t("addContact.a11yCameraPreview")}
                 data-live={cameraState.status === "live"}
                 className="sc-addcontactpage"
               />
@@ -682,18 +692,18 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                   </span>
                   <span role="status" className="sc-addcontactpage camera-note">
                     {cameraState.status === "starting"
-                      ? "Opening camera…"
+                      ? t("addContact.cameraOpening")
                       : cameraState.status === "problem"
                         ? cameraState.problem === "decoder"
-                          ? "The QR decoder couldn’t load. Try again."
+                          ? t("addContact.decoderFailed")
                           : REAL_BACKEND && !canSearch && !scanPlatform
-                            ? "The camera is unavailable. You can scan a QR from a photo below."
+                            ? t("addContact.cameraUnavailablePhoto")
                             : cameraMessages[cameraState.problem]
-                        : "Camera is off."}
+                        : t("addContact.cameraOff")}
                   </span>
                   {camera && cameraState.status === "problem" && !["insecure", "unsupported"].includes(cameraState.problem) ? (
                     <button type="button" className="sc-addcontactpage retry" onClick={() => setCameraAttempt((n) => n + 1)}>
-                      Try camera again
+                      {t("addContact.cameraRetry")}
                     </button>
                   ) : null}
                 </span>
@@ -705,33 +715,23 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
               ) : null}
             </div>
             <h1 id="scan-title" className="sc-addcontactpage">
-              {REAL_BACKEND ? "Scan a QR code" : "Tap via NFC or scan QR code"}
+              {REAL_BACKEND ? t("addContact.scanTitle") : t("addContact.scanTitleNfc")}
             </h1>
             <div className="sc-addcontactpage scan-lower">
             <p className="sc-addcontactpage scan-instruction">
-              {scanPlatform ? (
-                <>
-                  Scan the {platformName} QR code
-                  <br />
-                  or enter the {platformName} username
-                </>
-              ) : (
-                <>
-                  Scan the QR code from SocialHub
-                  <br />
-                  or another social app{canSearch ? ", or search below" : "."}
-                </>
-              )}
+              <Lines text={scanPlatform
+                ? t("addContact.scanPlatformInstruction", { platform: platformName })
+                : canSearch ? t("addContact.scanInstructionSearch") : t("addContact.scanInstruction")} />
             </p>
             {message && connections ? <p role="status">{message}</p> : null}
             {scanPlatform || canSearch ? <form className="sc-addcontactpage search-area" onSubmit={submitEntry} noValidate>
               <label className="sc-addcontactpage">
                 <span className="sc-addcontactpage sr-only">
-                  {scanPlatform ? `Enter the ${platformName} username` : "Search SocialHub username"}
+                  {scanPlatform ? t("addContact.enterPlatformUsername", { platform: platformName }) : t("addContact.searchUsername")}
                 </span>
                 <input
                   ref={searchRef}
-                  placeholder={scanPlatform ? `${platformName} username${scanPlatform === "whatsapp" ? " or number" : ""}` : "Search SocialHub username"}
+                  placeholder={scanPlatform ? t(scanPlatform === "whatsapp" ? "addContact.platformUsernameOrNumber" : "addContact.platformUsername", { platform: platformName }) : t("addContact.searchUsername")}
                   value={query}
                   autoComplete="off"
                   autoCapitalize="none"
@@ -752,8 +752,10 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                   <button type="submit" className="sc-addcontactpage detected">
                     <PlatformIcon platform={platformLink?.platform ?? scanPlatform} size={32} />
                     <span>
-                      Add {platformInfo[platformLink?.platform ?? scanPlatform].name}{" "}
-                      {platformLink ? platformLink.label : query.trim().startsWith("@") || scanPlatform === "whatsapp" ? query.trim() : `@${query.trim()}`}
+                      {t("addContact.addAccount", {
+                        platform: platformInfo[platformLink?.platform ?? scanPlatform].name,
+                        account: platformLink ? platformLink.label : query.trim().startsWith("@") || scanPlatform === "whatsapp" ? query.trim() : `@${query.trim()}`, // i18n-ignore
+                      })}
                     </span>
                   </button>
                 ) : null}
@@ -761,18 +763,18 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                   <button type="submit" className="sc-addcontactpage detected">
                     <PlatformIcon platform={input.parsed.platform} size={32} />
                     <span>
-                      Add {platformInfo[input.parsed.platform].name} {input.parsed.label}
+                      {t("addContact.addAccount", { platform: platformInfo[input.parsed.platform].name, account: input.parsed.label })}
                     </span>
                   </button>
                 ) : null}
                 {input?.kind === "socialhub-link" ? (
                   <button type="button" className="sc-addcontactpage detected" onClick={() => select(input.person)}>
                     <img src={avatarSrc(input.person)} alt="" />
-                    <span>Open {input.person.name} on SocialHub</span>
+                    <span>{t("addContact.openOnSocialHub", { name: input.person.name })}</span>
                   </button>
                 ) : null}
                 {input && (input.kind === "handle" || input.kind === "phone") ? (
-                  <div className="sc-addcontactpage platform-choices" role="group" aria-label="Which app is this username or number for?">
+                  <div className="sc-addcontactpage platform-choices" role="group" aria-label={t("addContact.a11yWhichApp")}>
                     {formPlatforms.map((platform) => (
                       <button key={platform} type="button" aria-label={platformInfo[platform].name} title={platformInfo[platform].name} onClick={() => chooseTyped(platform)} className="sc-addcontactpage">
                         <PlatformIcon platform={platform} />
@@ -786,7 +788,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                   </p>
                 ) : null}
                 {searchResults.length ? (
-                  <div aria-label="People search results" className="sc-addcontactpage results">
+                  <div aria-label={t("addContact.a11ySearchResults")} className="sc-addcontactpage results">
                     {searchResults.map((person) => (
                       <button key={person.id} type="button" onClick={() => select(person)} className="sc-addcontactpage person-result">
                         <img src={avatarSrc(person)} alt="" className="sc-addcontactpage" />
@@ -803,19 +805,19 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                     ))}
                   </div>
                 ) : input?.kind === "text" && query.trim().length >= 2 ? (
-                  <p className="sc-addcontactpage no-results">No SocialHub people match. Enter a contact below.</p>
+                  <p className="sc-addcontactpage no-results">{t("addContact.noResults")}</p>
                 ) : null}
               </div>
             </form> : null}
             {!REAL_BACKEND && !scanPlatform && !backToForm && !query && (
-              <a className="scan-import-link" href={sectionHref("add_contact", { query: { import: "contacts" } })}>Import instead</a>
+              <a className="scan-import-link" href={sectionHref("add_contact", { query: { import: "contacts" } })}>{t("addContact.importInstead")}</a>
             )}
             </div>
-            <p className="sc-addcontactpage or">Or</p>
+            <p className="sc-addcontactpage or">{t("addContact.or")}</p>
             <div className="sc-addcontactpage manual-entry">
               <button
                 type="button"
-                aria-label={backToForm ? "Back to editing contact" : "Add a contact manually"}
+                aria-label={backToForm ? t("addContact.backToEditing") : t("addContact.a11yAddManually")}
                 onClick={() => {
                   if (suppressClick.current) {
                     suppressClick.current = false;
@@ -830,12 +832,12 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                 className="sc-addcontactpage"
               >
                 {backToForm ? (
-                  <strong className="sc-addcontactpage">Back to editing contact</strong>
+                  <strong className="sc-addcontactpage">{t("addContact.backToEditing")}</strong>
                 ) : (
                   <>
-                    <span className="sc-addcontactpage phone-title">Swipe up</span>
-                    <span className="sc-addcontactpage desktop-title">Click</span>
-                    <strong className="sc-addcontactpage">to enter a contact</strong>
+                    <span className="sc-addcontactpage phone-title">{t("addContact.swipeUp")}</span>
+                    <span className="sc-addcontactpage desktop-title">{t("addContact.click")}</span>
+                    <strong className="sc-addcontactpage">{t("addContact.toEnterContact")}</strong>
                   </>
                 )}
               </button>
@@ -845,11 +847,11 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   return (
     <div className="sc-addcontactpage add-page">
-      {peopleBehind ? <aside aria-label="People" className="sc-addcontactpage contact-people contact-people-live">
+      {peopleBehind ? <aside aria-label={t("common.people")} className="sc-addcontactpage contact-people contact-people-live">
         {peopleBehind}
-      </aside> : <aside aria-label={REAL_BACKEND ? "Your people" : "People nearby"} className="sc-addcontactpage contact-people">
+      </aside> : <aside aria-label={REAL_BACKEND ? t("addContact.yourPeople") : t("addContact.peopleNearby")} className="sc-addcontactpage contact-people">
         <h2 className="sc-addcontactpage">
-          {REAL_BACKEND ? "Your people" : <>People nearby<br />in {peopleCity}</>}
+          {REAL_BACKEND ? t("addContact.yourPeople") : <Lines text={t("addContact.peopleNearbyIn", { city: peopleCity })} />}
         </h2>
         <div className="sc-addcontactpage contact-people-grid">
           {asidePeople.map((person) => (
@@ -896,18 +898,18 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
             focusName={focusName}
             onAddPlatform={addPlatform}
             onSave={save}
-            submitLabel={pendingConnect ? "Save and send request" : undefined}
+            submitLabel={pendingConnect ? t("addContact.saveAndSend") : undefined}
             autoLocate={!!pendingConnect || !!accepted}
             onCancel={cancelForm}
             notice={
               message ? message : duplicate ? (
                 <>
-                  Already saved as {contactDisplayName(duplicate)}.{" "}
+                  {t("addContact.alreadySavedAs", { name: contactDisplayName(duplicate) })}{" "}
                   <button
                     type="button"
                     onClick={() => goto(sectionHref("people", { preservePanel: false, query: { panel: `contact:${duplicate.id}`, edit: null } }))}
                   >
-                    Open {contactDisplayName(duplicate)}
+                    {t("addContact.openContact", { name: contactDisplayName(duplicate) })}
                   </button>
                 </>
               ) : undefined

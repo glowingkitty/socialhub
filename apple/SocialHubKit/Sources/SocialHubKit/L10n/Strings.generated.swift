@@ -8,6 +8,121 @@ extension L10n {
     /// Right-to-left languages among them.
     public static let rightToLeft: Set<String> = []
 
+    public enum AddContact {
+        /// Add a contact manually
+        public static var a11yAddManually: String { L10n.string("addContact.a11yAddManually", "Add a contact manually") }
+        /// Live camera QR preview
+        public static var a11yCameraPreview: String { L10n.string("addContact.a11yCameraPreview", "Live camera QR preview") }
+        /// People search results
+        public static var a11ySearchResults: String { L10n.string("addContact.a11ySearchResults", "People search results") }
+        /// Which app is this username or number for?
+        public static var a11yWhichApp: String { L10n.string("addContact.a11yWhichApp", "Which app is this username or number for?") }
+        /// Add {platform} {account}
+        public static func addAccount(platform: String, account: String) -> String { L10n.format("addContact.addAccount", "Add %1$@ %2$@", [L10n.Arg.string(platform), L10n.Arg.string(account)]) }
+        /// Add another contact
+        public static var addAnother: String { L10n.string("addContact.addAnother", "Add another contact") }
+        /// This {platform} account is already linked.
+        public static func alreadyLinked(platform: String) -> String { L10n.format("addContact.alreadyLinked", "This %1$@ account is already linked.", [L10n.Arg.string(platform)]) }
+        /// Already saved as {name}.
+        public static func alreadySavedAs(name: String) -> String { L10n.format("addContact.alreadySavedAs", "Already saved as %1$@.", [L10n.Arg.string(name)]) }
+        /// Contact
+        public static var backContact: String { L10n.string("addContact.backContact", "Contact") }
+        /// Scan
+        public static var backScan: String { L10n.string("addContact.backScan", "Scan") }
+        /// Back to {name}
+        public static func backTo(name: String) -> String { L10n.format("addContact.backTo", "Back to %1$@", [L10n.Arg.string(name)]) }
+        /// Back to editing contact
+        public static var backToEditing: String { L10n.string("addContact.backToEditing", "Back to editing contact") }
+        /// Back to the contact form
+        public static var backToForm: String { L10n.string("addContact.backToForm", "Back to the contact form") }
+        /// Back to people
+        public static var backToPeople: String { L10n.string("addContact.backToPeople", "Back to people") }
+        /// Back to scanner
+        public static var backToScanner: String { L10n.string("addContact.backToScanner", "Back to scanner") }
+        /// Camera is off.
+        public static var cameraOff: String { L10n.string("addContact.cameraOff", "Camera is off.") }
+        /// Opening camera…
+        public static var cameraOpening: String { L10n.string("addContact.cameraOpening", "Opening camera…") }
+        /// Try camera again
+        public static var cameraRetry: String { L10n.string("addContact.cameraRetry", "Try camera again") }
+        /// The camera is unavailable. You can scan a QR from a photo below.
+        public static var cameraUnavailablePhoto: String { L10n.string("addContact.cameraUnavailablePhoto", "The camera is unavailable. You can scan a QR from a photo below.") }
+        /// Choose the app this username or number belongs to.
+        public static var chooseAppError: String { L10n.string("addContact.chooseAppError", "Choose the app this username or number belongs to.") }
+        /// Click
+        public static var click: String { L10n.string("addContact.click", "Click") }
+        /// Click to scan QR code
+        public static var clickToScan: String { L10n.string("addContact.clickToScan", "Click to scan QR code") }
+        /// The QR decoder couldn’t load. Try again.
+        public static var decoderFailed: String { L10n.string("addContact.decoderFailed", "The QR decoder couldn’t load. Try again.") }
+        /// Demo only · Nothing was sent to a server.
+        public static var demoNothingSent: String { L10n.string("addContact.demoNothingSent", "Demo only · Nothing was sent to a server.") }
+        /// Contact saved and connection request sent in this demo.
+        public static var demoSavedAndSent: String { L10n.string("addContact.demoSavedAndSent", "Contact saved and connection request sent in this demo.") }
+        /// Enter the {platform} username
+        public static func enterPlatformUsername(platform: String) -> String { L10n.format("addContact.enterPlatformUsername", "Enter the %1$@ username", [L10n.Arg.string(platform)]) }
+        /// Import instead
+        public static var importInstead: String { L10n.string("addContact.importInstead", "Import instead") }
+        /// No SocialHub people match. Enter a contact below.
+        public static var noResults: String { L10n.string("addContact.noResults", "No SocialHub people match. Enter a contact below.") }
+        /// Open {name}
+        public static func openContact(name: String) -> String { L10n.format("addContact.openContact", "Open %1$@", [L10n.Arg.string(name)]) }
+        /// Open {name} on SocialHub
+        public static func openOnSocialHub(name: String) -> String { L10n.format("addContact.openOnSocialHub", "Open %1$@ on SocialHub", [L10n.Arg.string(name)]) }
+        /// Opened from a SocialHub QR
+        public static var openedFromQr: String { L10n.string("addContact.openedFromQr", "Opened from a SocialHub QR") }
+        /// Or
+        public static var or: String { L10n.string("addContact.or", "Or") }
+        /// People nearby
+        public static var peopleNearby: String { L10n.string("addContact.peopleNearby", "People nearby") }
+        /// People nearby in {city}
+        public static func peopleNearbyIn(city: String) -> String { L10n.format("addContact.peopleNearbyIn", "People nearby\nin %1$@", [L10n.Arg.string(city)]) }
+        /// {platform} username
+        public static func platformUsername(platform: String) -> String { L10n.format("addContact.platformUsername", "%1$@ username", [L10n.Arg.string(platform)]) }
+        /// {platform} username or number
+        public static func platformUsernameOrNumber(platform: String) -> String { L10n.format("addContact.platformUsernameOrNumber", "%1$@ username or number", [L10n.Arg.string(platform)]) }
+        /// Couldn’t connect from that QR code. Ask them to show a fresh one.
+        public static var qrConnectFailed: String { L10n.string("addContact.qrConnectFailed", "Couldn’t connect from that QR code. Ask them to show a fresh one.") }
+        /// That QR code expired. Your contact is saved; ask them to show it again and scan once more.
+        public static var qrExpiredSaved: String { L10n.string("addContact.qrExpiredSaved", "That QR code expired. Your contact is saved; ask them to show it again and scan once more.") }
+        /// Connection request sent.
+        public static var requestSent: String { L10n.string("addContact.requestSent", "Connection request sent.") }
+        /// ONE MORE CONNECTION
+        public static var requestedEyebrow: String { L10n.string("addContact.requestedEyebrow", "ONE MORE CONNECTION") }
+        /// Waiting for {name} to accept. Personal details stay private until then.
+        public static func requestedWaiting(name: String) -> String { L10n.format("addContact.requestedWaiting", "Waiting for %1$@ to accept. Personal details stay private until then.", [L10n.Arg.string(name)]) }
+        /// Save and send request
+        public static var saveAndSend: String { L10n.string("addContact.saveAndSend", "Save and send request") }
+        /// Couldn’t save this contact ({error}).
+        public static func saveFailed(error: String) -> String { L10n.format("addContact.saveFailed", "Couldn’t save this contact (%1$@).", [L10n.Arg.string(error)]) }
+        /// Contact saved to your account.
+        public static var savedAccount: String { L10n.string("addContact.savedAccount", "Contact saved to your account.") }
+        /// Contact saved in this browser.
+        public static var savedBrowser: String { L10n.string("addContact.savedBrowser", "Contact saved in this browser.") }
+        /// Scan the QR code from SocialHub or another social app.
+        public static var scanInstruction: String { L10n.string("addContact.scanInstruction", "Scan the QR code from SocialHub\nor another social app.") }
+        /// Scan the QR code from SocialHub or another social app, or search below
+        public static var scanInstructionSearch: String { L10n.string("addContact.scanInstructionSearch", "Scan the QR code from SocialHub\nor another social app, or search below") }
+        /// Scan the {platform} QR code or enter the {platform} username
+        public static func scanPlatformInstruction(platform: String) -> String { L10n.format("addContact.scanPlatformInstruction", "Scan the %1$@ QR code\nor enter the %1$@ username", [L10n.Arg.string(platform)]) }
+        /// Scan a QR code
+        public static var scanTitle: String { L10n.string("addContact.scanTitle", "Scan a QR code") }
+        /// Tap via NFC or scan QR code
+        public static var scanTitleNfc: String { L10n.string("addContact.scanTitleNfc", "Tap via NFC or scan QR code") }
+        /// Search SocialHub username
+        public static var searchUsername: String { L10n.string("addContact.searchUsername", "Search SocialHub username") }
+        /// Swipe up
+        public static var swipeUp: String { L10n.string("addContact.swipeUp", "Swipe up") }
+        /// to enter a contact
+        public static var toEnterContact: String { L10n.string("addContact.toEnterContact", "to enter a contact") }
+        /// Contact updated to your account.
+        public static var updatedAccount: String { L10n.string("addContact.updatedAccount", "Contact updated to your account.") }
+        /// Contact updated in this browser.
+        public static var updatedBrowser: String { L10n.string("addContact.updatedBrowser", "Contact updated in this browser.") }
+        /// Your people
+        public static var yourPeople: String { L10n.string("addContact.yourPeople", "Your people") }
+    }
+
     public enum Common {
         /// Add
         public static var add: String { L10n.string("common.add", "Add") }
