@@ -207,6 +207,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 - `CongressScheduleTests` checks the Hamburg time conversion, unscheduled room handling and legacy place identity.
 - `CongressScheduleUITests` searches the schedule, opens a session and saves the named `congress-schedule` and `congress-session` screenshots.
+- Spoken words during playback. `ChatFilesLogicTests.testSpokenWordRangesPreserveSpacingAndRejectDifferentText`
+  covers alignment against the displayed text. `TranscriptionUITests.testTimedTranscriptFollowsVoicePlayback`
+  and `PostMediaViewerUITests.testVideoOffersOnDeviceSubtitles` capture the chat and post playback controls.
 
 - **Combined People and map layers (11 December).** `PeopleTests` checks private ordering, one card per
   met contact, current-city eligibility, and layer migration. The iPhone/iPad and Mac collection UI
@@ -3482,6 +3485,12 @@ UI cases are listed under "Written but unrun".
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.
 - Follow-up parity work: Apple still needs native keyboard navigation for the post mention picker, full project mention discovery beyond the current account and locally loaded items, and verification of multi-place Communities on the native map. Watch shows project mentions as readable chips.
+- Spoken words during playback. Chat transcripts follow the player when the local engine supplies
+  timing for the displayed words. The fullscreen post player generates subtitles on request.
+  The web uses Whistle, and Apple uses the installed Voz or WhisperKit engine. Availability and
+  recognized words can differ, especially on browsers without a cached model for old chat transcripts.
+  Compare matched real audio on Apple simulators after the batched build. This remains a parity
+  defect until the same test clip produces matching subtitle behavior.
 
 - Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
   and system file and permission pickers are allowed platform differences. Verify the native

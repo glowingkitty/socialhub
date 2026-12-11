@@ -375,6 +375,7 @@ final class TranscriptStore {
     private(set) var saved: [String: VoiceTranscript] = [:]
     /// Keys being transcribed on this device now.
     private(set) var busy: Set<String> = []
+    private var localWords: [String: [SpokenWord]] = [:]
     @ObservationIgnored private var loaded: Set<String> = []
     @ObservationIgnored private var failed: Set<String> = []
     private let demoKey = "demo-transcripts"
@@ -414,6 +415,20 @@ final class TranscriptStore {
     }
     func text(_ chat: String, _ message: String, _ index: Int) -> String? { saved[Self.key(message, index)]?.text }
     func isBusy(_ chat: String, _ message: String, _ index: Int) -> Bool { busy.contains(Self.key(message, index)) }
+
+    func words(_ message: String, _ index: Int) -> [SpokenWord] {
+        localWords[Self.key(message, index)] ?? []
+    }
+
+    /// The audio is already open for playback. Existing transcripts may only have plain text.
+    func prepareTiming(_ message: Message, _ index: Int, audio: URL) async {
+        let key = Self.key(message.id, index)
+        guard localWords[key] == nil, !busy.contains(key),
+              transcript(message, index) != nil, let speech = SpeechModelStore.shared.speech else { return }
+        busy.insert(key)
+        defer { busy.remove(key) }
+        if let result = try? await speech.transcribe(audio: audio) { localWords[key] = result.words }
+    }
 
     /// This account's saved transcripts of a chat (once per chat and launch).
     func load(_ chatId: String, live: LiveSession?) async {
@@ -463,19 +478,19 @@ final class TranscriptStore {
         do {
             let audio = try await request.audio()
             defer { try? FileManager.default.removeItem(at: audio) }
-            var language: String?
-            let text = try await TranscriptionLogic.run(message: request.message, audio: audio, model: speech) { text, detected in
-                self.recordNotice(in: request.chatId, owner: request.owner)
-                language = TranscriptionLanguage.tag(detected: detected)
-                if let live = request.live {
-                    try await live.saveTranscript(request.chatId, message: request.message.id, index: request.index, text: text, language: language)
-                } else {
-                    var stored = (UserDefaults.standard.dictionary(forKey: self.demoKey) as? [String: String]) ?? [:]
-                    stored["\(request.chatId)/\(key)"] = text
-                    UserDefaults.standard.set(stored, forKey: self.demoKey)
-                }
+            let result = try await TranscriptionLogic.receivedTranscript(message: request.message, audio: audio, model: speech)
+            localWords[key] = result.words
+            recordNotice(in: request.chatId, owner: request.owner)
+            let language = TranscriptionLanguage.tag(detected: result.language)
+            if let live = request.live {
+                try await live.saveTranscript(request.chatId, message: request.message.id, index: request.index,
+                                              text: result.text, language: language)
+            } else {
+                var stored = (UserDefaults.standard.dictionary(forKey: demoKey) as? [String: String]) ?? [:]
+                stored["\(request.chatId)/\(key)"] = result.text
+                UserDefaults.standard.set(stored, forKey: demoKey)
             }
-            saved[key] = VoiceTranscript(text: text, lang: language)
+            saved[key] = VoiceTranscript(text: result.text, lang: language)
         } catch {
             // Expired audio, silence or a model error: not retried in this launch.
             failed.insert(key)

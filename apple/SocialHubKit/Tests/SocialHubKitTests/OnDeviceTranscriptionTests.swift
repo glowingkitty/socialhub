@@ -9,9 +9,9 @@ private struct FixedSpeech: SpeechModel {
     var text: String
     var language: String?
     var fails = false
-    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+    func transcribe(audio: URL) async throws -> SpeechResult {
         if fails { throw CocoaError(.fileReadCorruptFile) }
-        return (text, language)
+        return SpeechResult(text: text, language: language)
     }
 }
 
