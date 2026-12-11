@@ -48,7 +48,9 @@ struct ShareScreen: View {
         }
         .backHeader(model.tab.title)
         // Restarts once the account is ready and on Try again (iOS ShareProfileScreen).
-        .task(id: "\(model.ready)-\(model.signedIn)-\(attempt)") // i18n-ignore { await model.runConnectionCodes() }
+        .task(id: "\(model.ready)-\(model.signedIn)-\(attempt)") { // i18n-ignore
+            await model.runConnectionCodes()
+        }
         .fullScreenCover(isPresented: $full) {
             QRCodeView(text: link, corner: 6)
                 .padding(2)
