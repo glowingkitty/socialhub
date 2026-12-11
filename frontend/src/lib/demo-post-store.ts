@@ -283,10 +283,16 @@ export async function loadLocalPosts() {
 }
 
 export async function storeLocalPost(post: Post, media: PreparedPostMedia[], audio?: PreparedPostAudio, scheduledAt?: string) {
-  const packed = await Promise.all(media.map(packPostMedia));
   const clip = audio && { id: audio.id, kind: audio.kind, duration: audio.duration, transcript: audio.transcript,
     bytes: await audio.file.arrayBuffer() };
-  await transact("readwrite", (store) => store.add({ post, media: packed, audio: clip, scheduledAt }, post.id));
+  const record = { post, media, audio: clip, scheduledAt };
+  try {
+    await transact("readwrite", (store) => store.add(record, post.id));
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "QuotaExceededError") throw error;
+    const packed = await Promise.all(media.map(packPostMedia));
+    await transact("readwrite", (store) => store.add({ ...record, media: packed }, post.id));
+  }
   if (!scheduledAt) register({ post, media, audio });
 }
 
