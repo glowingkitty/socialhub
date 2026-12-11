@@ -45,6 +45,7 @@ interface Props {
   mentions?: boolean;
   schedules?: MessageSchedules;
   scheduleReplyTo?: string;
+  onScheduled?: () => void;
   /** Tapping a sticker in the panel sends it as its own message. */
   /**
    * Photos and videos (several at once) and other files; the draft is the caption. `prepared`
@@ -241,6 +242,7 @@ export default function MessageComposer(props: Props) {
   const hasScheduled = props.schedules?.items.some((item) => item.status !== "sent") ?? false;
   const hintKey = "socialhub.schedule-hint-seen";
   const holdToSchedule = useScheduleHold(canSchedule, () => {
+    try { localStorage.setItem(hintKey, "1"); } catch { /* Optional onboarding storage. */ }
     setScheduleHint(false);
     setScheduleView("new");
   });
@@ -251,7 +253,7 @@ export default function MessageComposer(props: Props) {
     } catch { return; }
     const timer = window.setTimeout(() => {
       if (document.visibilityState !== "visible") return;
-      localStorage.setItem(hintKey, "1");
+      try { localStorage.setItem(hintKey, "1"); } catch { return; }
       setScheduleHint(true);
     }, 8_000 + Math.random() * 30_000);
     return () => { window.clearTimeout(timer); };
@@ -262,12 +264,15 @@ export default function MessageComposer(props: Props) {
     const text = draftRef.current.trim();
     await props.schedules.save({
       text, due_at: dueAt, reply_to: props.scheduleReplyTo, link_preview: currentPreview?.data,
-      mentions: props.mentions ? mentionsInText(text, chosenMentions.current) : undefined,
+      mentions: props.mentions ? mentionsInText(text, chosenMentions.current).map((mention) => ({
+        kind: mention.kind, id: mention.id, name: mention.name, starts_at: mention.startsAt, area: mention.area,
+      })) : undefined,
     });
     draftRef.current = "";
     chosenMentions.current = [];
     setMention(null);
     linkRequest.current?.abort();
+    props.onScheduled?.();
   }
 
   // ---- voice messages (recorded at app level: voice-session.ts; the gesture: voice-hold.ts) ----

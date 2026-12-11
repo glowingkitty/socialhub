@@ -2517,8 +2517,10 @@ impl<T: Transport> Client<T> {
         }
         self.remember_chat_roles(chat_id, &info);
         let id = chosen.unwrap_or_else(uid);
+        // The relay timer and its encrypted counterpart have the same duration.
+        let expires_in = self.apply_timer(chat_id, &mut body)?;
         let (request, next_state) =
-            self.prepare_chat_application(chat_id, &id, &info, &mut body, hints)?;
+            self.prepare_chat_application(chat_id, &id, &info, &body, expires_in, hints)?;
         self.publish_transition(chat_id, request, next_state, None, Some(body))
     }
 
@@ -2527,12 +2529,10 @@ impl<T: Transport> Client<T> {
         chat_id: &str,
         id: &str,
         info: &Value,
-        body: &mut Value,
+        body: &Value,
+        expires_in: Option<u64>,
         hints: Value,
     ) -> Result<(Value, Value)> {
-        // Disappearing messages: the timer goes into the encrypted body and, as a retention
-        // hint, next to the packet (docs/specs/disappearing-messages.md).
-        let expires_in = self.apply_timer(chat_id, body)?;
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
         let result = self.mls(

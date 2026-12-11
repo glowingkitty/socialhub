@@ -10,7 +10,7 @@
 }
 
 .message-schedule h2 { margin: 0 0 1rem; }
-.message-schedule form, .message-schedule label { display: grid; gap: .5rem; }
+.message-schedule form, .message-schedule label, .message-schedule-text { display: grid; gap: .5rem; }
 .message-schedule form { gap: 1rem; }
 .message-schedule input, .message-schedule textarea {
   min-width: 0;

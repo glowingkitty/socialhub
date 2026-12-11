@@ -1440,6 +1440,7 @@ export default function ChatsPage({
                   </div>
                 ) : <MessageComposer mentions
                   schedules={remoteChats ? backend().messageSchedules?.(selected.id) : demoSchedules(selected.id)}
+                  scheduleReplyTo={state.reply?.id} onScheduled={() => { state.reply = null; }}
                   onSend={(text, preview, mentions) =>
                   remoteChats ? sendRemote(text, undefined, preview, mentions) : send(text, undefined, preview, mentions)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}

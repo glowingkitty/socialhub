@@ -835,6 +835,7 @@ struct MessageComposer: View {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let mentions = draftMentions
         let preview = richLink?.url == draftLink ? richLink?.preview : nil
+        if picker { scheduleHintSeen = true }
         scheduleHint = false
         focused = false
         let create: ((Date) async throws -> Void)? = canSchedule ? { date in

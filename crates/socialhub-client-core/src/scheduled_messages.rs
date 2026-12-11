@@ -95,13 +95,18 @@ impl<T: Transport> Client<T> {
         );
         let info = current;
         self.remember_chat_roles(chat, &info);
+        let expires_in = if args["due_at"].is_null() {
+            body["expires_in"].as_u64()
+        } else {
+            self.apply_timer(chat, &mut body)?
+        };
         let sender_copy = crypto(
             json!({"key":self.master,"plaintext":encoded(canonical(&body)?),
                    "context":self.schedule_context(&id, chat)}),
             "seal",
         )?;
         let (request, next_state) =
-            self.prepare_chat_application(chat, &uid(), &info, &mut body, json!({}))?;
+            self.prepare_chat_application(chat, &uid(), &info, &body, expires_in, json!({}))?;
         self.state["groups"][chat] = next_state;
         self.state["pending_message_schedules"][&id] = json!({
             "id":id, "chat_id":chat,"due_at":args["due_at"],"revision":revision,

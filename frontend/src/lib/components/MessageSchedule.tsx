@@ -125,7 +125,11 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
           {canCompose && <button type="button" className="button primary" onClick={() => { setError(""); setMode("new"); }}>{newLabel}</button>}
         </div>
       </> : <form onSubmit={save}>
-        {mode === "edit" && <label>{t(post ? "schedule.postText" : "schedule.message")}<textarea value={text} onChange={(event) => setText(event.currentTarget.value)} rows={3} disabled={busy} required={!post} /></label>}
+        {mode === "edit" && <div className="message-schedule-text">
+          <label htmlFor={titleId + "-text"}>{t(post ? "schedule.postText" : "schedule.message")}</label>
+          <textarea id={titleId + "-text"} value={text} onChange={(event) => setText(event.currentTarget.value)}
+            rows={3} disabled={busy} required={!post} />
+        </div>}
         <label>{t("schedule.dateTime")}<input type="datetime-local" value={date}
           min={localDateTime(new Date())} max={localDateTime(new Date(Date.now() + 30 * day))}
           onChange={(event) => setDate(event.currentTarget.value)} required disabled={busy} /></label>
