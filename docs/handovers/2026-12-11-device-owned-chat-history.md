@@ -26,12 +26,12 @@ This handover records source findings, implementation in progress, and the remai
 
 ## Changes in this worktree
 
-- `49093d32` migration 0065: a short-lived send log for idempotency and daily quotas (no packet or
+- `49093d32` migration 0066: a short-lived send log for idempotency and daily quotas (no packet or
   key material), filled by a trigger so old binaries are covered during a rolling upgrade.
 - `b4a4bb43` draft backup module, reviewed and finished later (see below).
 - Relay, backups, transfers and the web flow (`fad4cf01` and the commits after it), described
   in [chat-history.md](../specs/chat-history.md):
-  - migration 0066: per-device delivery snapshots, acknowledgements bound to the session's pinned
+  - migration 0067: per-device delivery snapshots, acknowledgements bound to the session's pinned
     MLS device, the send log as the source of chat visibility, clear cutoffs and reply reminders;
     chunked digest-checked blobs, the cloud-backup pointer and coverage, history transfers.
   - Phase 1 is live by default (snapshots and acks only). Phase 2 early deletion is behind
