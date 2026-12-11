@@ -784,7 +784,7 @@ struct PostMediaViewer: View {
             if let draft {
                 draftRow(draft)
             } else {
-                if !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if !SharedPostLink.gatheringReferences(in: item.text).text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     caption(item, height: height)
                 }
                 authorRow(item)
@@ -870,7 +870,7 @@ struct PostMediaViewer: View {
 
     @ViewBuilder
     private func caption(_ item: Post, height: CGFloat) -> some View {
-        let text = SearchHighlight.text(item.text, query: query, theme: theme)
+        let text = SearchHighlight.text(SharedPostLink.gatheringReferences(in: item.text).text, query: query, theme: theme)
         let toggle = PostViewerCaption.showsToggle(truncated: captionCut[item.id] ?? false, captionOpen: captionOpen,
                                                    commentsOpen: commentsOpen, commentsClosing: commentsClosing)
         if captionOpen {
