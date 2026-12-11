@@ -229,6 +229,8 @@ struct RootView: View {
             // Request pushes: the device token, sent again whenever an account signs in.
             .task { AlertPushes.shared.start(model) }
             .task(id: model.guest.live?.isSignedIn == true) { await AlertPushes.shared.sync() }
+            // The UI language for emails and pushes (LanguageSync.swift), again after sign-in.
+            .task(id: "\(model.guest.live != nil)\(model.guest.live?.isSignedIn == true)") { await LanguageSync.shared.sync(model) }
             // Hidden-post notices (a confirmed report): an in-app banner once per notice, a local
             // notification when one is found while the app goes to the background (web
             // moderation-notices.ts and the service worker's push; AppModel+Moderation.swift).
