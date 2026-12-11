@@ -50,7 +50,7 @@ start_web_stack() {
 
 export_web_proof() {
   local -a files=()
-  mapfile -d '' -t files < <(find frontend/test-results/real -type f \( -name '*.webm' -o -name '*.png' -o -name '*.vtt' \) -print0)
+  mapfile -d '' -t files < <(find frontend/test-results/real -type f \( -name '*.webm' -o -name '*.png' -o -name '*.vtt' -o -name '*.start' \) -print0)
   [[ ${#files[@]} -gt 0 ]] || return 0
   local archive
   archive="$(mktemp)"

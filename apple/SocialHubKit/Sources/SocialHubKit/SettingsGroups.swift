@@ -7,7 +7,7 @@
 import Foundation
 
 public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
-    case account, privacy, security, notifications, connected, appearance, storage, data, legal, removal, about, delete
+    case account, privacy, security, notifications, connected, appearance, storage, backups, data, legal, removal, about, delete
 
     public var id: String { rawValue }
 
@@ -21,6 +21,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         case .appearance: "Appearance"
         case .data: "Data: export and import"
         case .storage: "Storage & data"
+        case .backups: "Backups"
         case .legal: "Legal"
         case .removal: RemovalRequestCopy.settingsLabel
         case .about: "About"
@@ -42,6 +43,8 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         case .appearance: "M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5H17a3.5 3.5 0 0 0 3.5-3.5c0-4.3-3.8-7.7-8.5-7.7ZM8 11h.01M11 7.5h.01M15.5 8.5h.01"
         case .data: "M8 4v13M8 4 4.5 7.5M8 4l3.5 3.5M16 20V7M16 20l-3.5-3.5M16 20l3.5-3.5"
         case .storage: "M4.5 7.5c0-1.9 3.4-3.5 7.5-3.5s7.5 1.6 7.5 3.5-3.4 3.5-7.5 3.5-7.5-1.6-7.5-3.5Zm0 0v9c0 1.9 3.4 3.5 7.5 3.5s7.5-1.6 7.5-3.5v-9M4.5 12c0 1.9 3.4 3.5 7.5 3.5s7.5-1.6 7.5-3.5"
+        // A clock with an arrow running back round it, like the web (SettingsMenu.tsx).
+        case .backups: "M4 12a8 8 0 1 0 2.4-5.7M4 4.5v3.8h3.8M12 8v4.5l3 2"
         case .legal: "M7 3.5h7l4 4V20.5H7zM14 3.5v4h4M9.5 12h6M9.5 15.5h6"
         case .removal: "M6 20.5V4M6 4.5h11.5l-2.5 4 2.5 4H6"
         case .about: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 11v5.5M12 7.8h.01"
@@ -67,6 +70,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
             else if item.hasPrefix("appearance-") || item.hasPrefix("palette-") || item.hasPrefix("card-style-") || (item.hasPrefix("Use ") && item.hasSuffix(" palette")) { .appearance }
             else if item.hasPrefix("population-") { .about }
             else if item.hasPrefix("auto-download-") || item.hasPrefix("storage-") { .storage }
+            else if item.hasPrefix("history-") { .backups }
             else { nil }
         }
     }

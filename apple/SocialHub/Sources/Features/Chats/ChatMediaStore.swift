@@ -189,6 +189,14 @@ final class ChatMediaStore: @unchecked Sendable {
         }.keys)
     }
 
+    /// Every stored size with when it was written here (the media cap, MediaCacheCap).
+    func allEntries() -> [(file: MediaSyncLogic.StoredFile, stored: Date)] {
+        lock.withLock {
+            loadIfNeeded()
+            return index.entries.values.map { ($0.file, $0.stored) }
+        }
+    }
+
     func allFiles() -> [MediaSyncLogic.StoredFile] {
         lock.withLock {
             loadIfNeeded()
@@ -292,5 +300,25 @@ final class ChatMediaStore: @unchecked Sendable {
             scheduleSave()
         }
         try? FileManager.default.removeItem(at: root)
+    }
+}
+
+// MARK: - Cloud backup media (docs/specs/chat-history.md "Backups")
+
+extension ChatMediaStore: HistoryMediaSource {
+    /// Full-size items kept here; the cloud backup adds them newest first.
+    func backupCandidates() -> [BackupMediaCandidate] {
+        allFiles().filter { $0.part == ChatMediaLogic.Part.full.rawValue }.map {
+            BackupMediaCandidate(chat: $0.chat, message: $0.message, index: $0.index, size: $0.size, kind: $0.kind, at: $0.at)
+        }
+    }
+
+    func readFull(_ item: BackupMediaCandidate) -> Data? {
+        read(item.chat, item.message, item.index, .full, kind: item.kind)
+    }
+
+    /// A restored photo or file: kept as its full size; the previews follow from it when shown.
+    func storeRestored(chat: String, message: String, index: Int, kind: ChatMedia.Kind, data: Data) {
+        try? write(data, chat: chat, message: message, index: index, part: .full, kind: kind, at: Date())
     }
 }

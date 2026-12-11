@@ -1,0 +1,45 @@
+/* Settings → Storage & data → Chat history and the new-device setup (docs/specs/chat-history.md). */
+.chat-history-settings[data-component] { display: grid; gap: 14px; margin-bottom: 18px; }
+.chat-history-settings section { display: grid; gap: 8px; }
+.chat-history-settings h3 { font-size: .95rem; margin: 0; }
+.chat-history-settings h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .85rem; font-weight: 600; }
+.chat-history-settings .note { color: var(--muted); font-size: .78rem; line-height: 1.45; margin: 0; }
+.chat-history-settings .status { font-size: .8rem; color: var(--muted); margin: 0; }
+.chat-history-settings .status:empty { display: none; }
+.chat-history-settings .button { min-height: 40px; padding: 8px 14px; justify-self: start; }
+.chat-history-settings .toggle-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .9rem; }
+.chat-history-settings .toggle-row input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.history-line { margin: 0; font-size: .85rem; }
+.history-badge {
+  font-size: .68rem; font-weight: 600; color: var(--accent);
+  border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px;
+}
+.history-browser { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft, var(--line)); }
+.history-browser[data-persisted="true"] .note:first-child { color: var(--text); }
+.history-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-requests { list-style: none; margin: 0; padding: 0; display: grid; }
+.history-requests li {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--line);
+}
+.history-requests li > div:first-child { display: grid; gap: 2px; }
+.history-requests .name { font-weight: 600; font-size: .9rem; }
+.history-requests .meta { color: var(--muted); font-size: .8rem; }
+.history-code { font-variant-numeric: tabular-nums; letter-spacing: .06em; color: var(--text); }
+.history-code.big { display: block; margin: 6px 0 14px; font-size: 2rem; font-weight: 700; text-align: center; }
+.history-key code {
+  display: block; font-size: .95rem; line-height: 1.6; word-break: break-all;
+  padding: 10px 12px; border-radius: 12px; background: var(--surface-soft, var(--line));
+}
+.history-dialog .history-actions { margin: 4px 0 8px; }
+.history-choices { display: grid; gap: 8px; }
+.history-choice {
+  display: grid; gap: 2px; text-align: start; width: 100%;
+  padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+}
+.history-choice:hover { background: var(--surface-soft, var(--line)); }
+.history-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.history-choice strong { font-size: .95rem; }
+.history-choice small { color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.history-choice.quiet { background: var(--surface-soft, var(--line)); border-color: transparent; }

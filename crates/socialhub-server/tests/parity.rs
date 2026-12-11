@@ -549,6 +549,12 @@ fn lost_ack_restarts_from_private_encrypted_journal_without_duplicate() {
     ] {
         assert!(!raw.contains(secret));
     }
+    // The recipient durably applied the first packet. Simulate relay cleanup before the
+    // sender can retry its lost response.
+    b.sync_chat(&chat).unwrap();
+    s.sql(&format!(
+        "DELETE FROM chat_messages WHERE conversation_id='{chat}' AND kind='application'"
+    ));
     drop(faulty);
     drop(a);
     let mut restored = guard
@@ -749,15 +755,16 @@ fn daily_quota_retains_encrypted_pending_operation() {
     b.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&chat).unwrap();
-    a.send_chat(&chat, "first").unwrap();
-    // Populate the independent authoritative ledger; don't inject forged MLS packets into sync.
+    let first = id(&a.send_chat(&chat, "first").unwrap());
+    s.sql(&format!("DELETE FROM chat_messages WHERE id='{first}'"));
+    // The deleted packet must still count toward today's allowance.
     let sender = id(&a.account);
     let trigger = Rc::new(RefCell::new(false));
     let once = trigger.clone();
     let pool = s.state.pool.clone();
     let runtime = s.runtime.handle().clone();
     let action = Box::new(move || {
-        runtime.block_on(async {sqlx::query("INSERT INTO chat_messages(id,conversation_id,sequence,sender_id,kind,epoch_id,packet,request_hash,created_at,expires_at) SELECT gen_random_uuid()::text,conversation_id,n,$1,kind,epoch_id,packet,'fixture',now(),now()+interval '30 days' FROM chat_messages CROSS JOIN generate_series(100,148) n WHERE kind='application' LIMIT 49").bind(sender).execute(&pool).await})?;
+        runtime.block_on(async {sqlx::query("INSERT INTO chat_send_log(id,conversation_id,sequence,sender_id,kind,request_hash,created_at) SELECT gen_random_uuid()::text,conversation_id,n,$1,kind,'fixture',now() FROM chat_send_log CROSS JOIN generate_series(100,148) n WHERE kind='application' LIMIT 49").bind(sender).execute(&pool).await})?;
         *once.borrow_mut() = true;
         Ok(())
     });

@@ -645,7 +645,7 @@ async fn chats(
     // (docs/specs/message-requests.md "Block"); its messages are hidden anyway.
     let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active
       AND NOT (c.kind='direct' AND c.owner_id<>$1 AND EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=c.owner_id AND b.created_at<=m.joined_at))
-      AND NOT EXISTS (SELECT 1 FROM chat_deletions d WHERE d.account_id=m.account_id AND d.conversation_id=c.id AND NOT EXISTS (SELECT 1 FROM chat_messages x WHERE x.conversation_id=c.id AND x.kind='application' AND x.sender_id<>m.account_id AND x.sequence>d.through_sequence AND NOT EXISTS (SELECT 1 FROM chat_clears k WHERE k.conversation_id=c.id AND k.clear_sequence=x.sequence)))").bind(&a.id).fetch_all(&mut *conn).await?;
+      AND NOT EXISTS (SELECT 1 FROM chat_deletions d WHERE d.account_id=m.account_id AND d.conversation_id=c.id AND NOT EXISTS (SELECT 1 FROM chat_send_log x WHERE x.conversation_id=c.id AND x.kind='application' AND x.sender_id<>m.account_id AND x.sequence>d.through_sequence AND x.expires_at>now() AND NOT EXISTS (SELECT 1 FROM chat_clears k WHERE k.conversation_id=c.id AND (k.clear_sequence=x.sequence OR x.sequence<=k.through_sequence))))").bind(&a.id).fetch_all(&mut *conn).await?;
     // Chats deleted earlier and back because someone wrote since: devices show only the
     // messages after this sequence.
     let deleted: BTreeMap<String, i32> = sqlx::query_as::<_, (String, i32)>(
@@ -871,7 +871,7 @@ async fn clear_through(
         opaque_id(object)?;
     }
     let last: Option<DateTime<Utc>> = sqlx::query_scalar(
-        "SELECT max(created_at) FROM chat_messages WHERE conversation_id=$1 AND sequence<=$2",
+        "SELECT max(created_at) FROM chat_send_log WHERE conversation_id=$1 AND sequence<=$2",
     )
     .bind(conversation)
     .bind(hint.through)
@@ -967,7 +967,7 @@ async fn chat_send(
     }
     let request_hash = digest(&serde_json::to_value(&d).expect("message JSON"));
     let old: Option<(String, i32, String, DateTime<Utc>)> =
-        sqlx::query_as("SELECT id,sequence,request_hash,created_at FROM chat_messages WHERE id=$1")
+        sqlx::query_as("SELECT id,sequence,request_hash,created_at FROM chat_send_log WHERE id=$1")
             .bind(message_id)
             .fetch_optional(&mut *tx)
             .await?;
@@ -1165,7 +1165,7 @@ async fn chat_send(
             .bind(&a.id)
             .fetch_one(&mut *tx)
             .await?;
-        let used:i64=sqlx::query_scalar("SELECT count(*) FROM chat_messages WHERE sender_id=$1 AND kind='application' AND created_at >= $2").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
+        let used:i64=sqlx::query_scalar("SELECT count(*) FROM chat_send_log WHERE sender_id=$1 AND kind='application' AND created_at >= $2").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
         let allowance = match crate::limits::Plan::from_column(&a.plan) {
             crate::limits::Plan::Free => 50,
             crate::limits::Plan::Plus => 500,
@@ -1231,6 +1231,29 @@ async fn chat_send(
         .await?;
     sqlx::query("INSERT INTO chat_messages(id,conversation_id,sequence,sender_id,kind,epoch_id,destination_id,packet,request_hash,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
         .bind(message_id).bind(&c.id).bind(c.sequence).bind(&a.id).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(a.id.as_str()) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+d.expires_in.map_or(Duration::days(30), Duration::seconds)).execute(&mut *tx).await?;
+    // Who should store this packet (docs/specs/chat-history.md "Relay"): a welcome goes to one
+    // device, a message to someone who blocked the sender only to the sender's own devices.
+    let recipients: Vec<String> = if m["kind"] == "welcome" {
+        vec![string(m, "destination_id")?.to_owned()]
+    } else if hidden {
+        vec![a.id.clone()]
+    } else {
+        members.iter().cloned().collect()
+    };
+    let sender_device = crate::relay::session_device(&s, &h, &a).await?;
+    crate::relay::snapshot(
+        &mut tx,
+        message_id,
+        &recipients,
+        (m["kind"] == "welcome")
+            .then(|| m["destination_device_id"].as_str())
+            .flatten(),
+        sender_device
+            .as_ref()
+            .filter(|(device, _)| m["sender_device_id"] == device.as_str())
+            .map(|(device, class)| (a.id.as_str(), device.as_str(), *class)),
+    )
+    .await?;
     sqlx::query("INSERT INTO outbox(topic,object_id) VALUES('chat.message',$1)")
         .bind(message_id)
         .execute(&mut *tx)
@@ -1451,6 +1474,7 @@ async fn chat_messages(
     h: HeaderMap,
 ) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
+    let device = crate::relay::session_device(&s, &h, &a).await?.map(|d| d.0);
     let mut conn = s.pool.acquire().await?;
     member(&mut conn, &id, &a.id, false).await?;
     if q.after < 0 || !(1..=200).contains(&q.limit) {
@@ -1462,14 +1486,48 @@ async fn chat_messages(
         .map(|r| r.get::<i32, _>("sequence"))
         .unwrap_or(q.after);
     let has_more = rows.len() as i64 == q.limit;
+    // Relay-only mode (phase 2, docs/specs/chat-history.md "Relay"): an application packet with a
+    // delivery snapshot reaches only the devices in it. A device added later gets older history
+    // only from an approved transfer or a backup, never from the server. Rows from before the
+    // snapshots (no deliveries) keep the legacy reads until they expire.
+    let addressed: std::collections::HashMap<String, bool> = if s.settings.chat_relay_early_delete {
+        let ids: Vec<String> = rows.iter().map(|r| r.get::<String, _>("id")).collect();
+        sqlx::query_as(
+            "SELECT message_id, bool_or(account_id=$2 AND device_id=$3) FROM chat_deliveries
+              WHERE message_id = ANY($1) GROUP BY message_id",
+        )
+        .bind(&ids)
+        .bind(&a.id)
+        .bind(device.as_deref().unwrap_or(""))
+        .fetch_all(&mut *conn)
+        .await?
+        .into_iter()
+        .collect()
+    } else {
+        Default::default()
+    };
     let mut out = vec![];
     for row in rows {
         let kind: String = row.get("kind");
         let destination: Option<String> = row.get("destination_id");
+        if kind == "application" && addressed.get(&row.get::<String, _>("id")) == Some(&false) {
+            continue;
+        }
         // Welcomes go to one account; an application message with a destination was sent by
         // someone the viewer blocked and stays with the sender's own devices.
         if (kind == "welcome" || (kind == "application" && destination.is_some()))
             && destination.as_deref() != Some(&a.id)
+        {
+            continue;
+        }
+        // A welcome is addressed to one device of the account.
+        let packet: Value = row.get("packet");
+        if kind == "welcome"
+            && device.as_deref().is_some_and(|d| {
+                packet["message"]["destination_device_id"]
+                    .as_str()
+                    .is_some_and(|to| to != d)
+            })
         {
             continue;
         }
@@ -1486,7 +1544,7 @@ async fn chat_messages(
             }
         }
         let sender = person(&mut conn, &row.get::<String, _>("sender_id")).await?;
-        out.push(json!({"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":row.get::<Value,_>("packet"),"sender":public(&sender)}));
+        out.push(json!({"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":packet,"sender":public(&sender)}));
     }
     // The sealed receipts of the chat's current members (one per device; opened on devices only).
     let receipts: Vec<(String, String, String, Value, DateTime<Utc>)> = sqlx::query_as(
