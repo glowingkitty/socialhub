@@ -48,7 +48,7 @@
   "signupChooseUsername": "Elige un nombre de usuario público y una contraseña para terminar de crear tu cuenta.",
   "changeEmail": "Cambiar el correo o pedir un código nuevo",
   "createAccount": "Crear cuenta",
-  "stepOptional": "Paso {index} de {total} · opcional",
+  "stepOptional": "Paso {index, number} de {total, number} · opcional",
   "backgroundTitle": "Añade un fondo",
   "backgroundLead": "Una imagen detrás de la cabecera de tu perfil y de tu tarjeta en Personas. No hace falta que salga tu cara.",
   "backgroundLater": "Puedes cambiarlos, recolocarlos o quitarlos cuando quieras.",

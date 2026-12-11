@@ -48,7 +48,7 @@
   "signupChooseUsername": "Choose a public username and password to finish creating your account.",
   "changeEmail": "Change email or request a new code",
   "createAccount": "Create account",
-  "stepOptional": "Step {index} of {total} · optional",
+  "stepOptional": "Step {index, number} of {total, number} · optional",
   "backgroundTitle": "Add a background",
   "backgroundLead": "A picture behind your profile header and your card in People. No face needed.",
   "backgroundLater": "You can change, reposition or remove them any time.",

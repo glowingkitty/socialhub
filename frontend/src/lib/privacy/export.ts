@@ -8,6 +8,8 @@
  * Guests: everything on this device. Accounts: the same plus what the server holds, decrypted
  * by the core where this device has the keys.
  */
+// i18n-ignore-file: the archive's README.txt and index.html are an English data document like export.json; the on-screen progress labels use t().
+import { t } from "#lib/i18n";
 import { buildZip, type ZipEntry } from "./zip";
 import { readDevice, type DeviceSnapshot } from "./device-data";
 import { migrateStoredProfile, type StoredProfile } from "../local-profile";
@@ -49,7 +51,7 @@ const PREFERENCE_KEYS = ["socialhub-appearance", "socialhub-palette", "socialhub
 export async function collectExport(options: { device?: DeviceSnapshot; server?: ServerSource; now?: Date; onProgress?: (p: ExportProgress) => void } = {}) {
   const now = options.now ?? new Date();
   const progress = options.onProgress ?? (() => {});
-  progress({ phase: "device", fraction: 0.02, label: "Reading this device" });
+  progress({ phase: "device", fraction: 0.02, label: t("privacy.progressDevice") });
   const device = options.device ?? (await readDevice());
   const files: ZipEntry[] = [];
   const fileIndex: { path: string; kind: string; of: string; mime: string; bytes: number }[] = [];
@@ -74,7 +76,7 @@ export async function collectExport(options: { device?: DeviceSnapshot; server?:
 
   let server: ServerExport | null = null;
   if (options.server) {
-    progress({ phase: "server", fraction: 0.1, label: "Fetching what our server holds" });
+    progress({ phase: "server", fraction: 0.1, label: t("privacy.progressServer") });
     server = await options.server.fetch();
     const withMedia = server.decrypted.posts.filter((p) => p.media?.length);
     const total = withMedia.reduce((n, p) => n + (p.media?.length ?? 0), 0);
@@ -82,7 +84,7 @@ export async function collectExport(options: { device?: DeviceSnapshot; server?:
     for (const post of withMedia) {
       const paths: string[] = [];
       for (const item of post.media ?? []) {
-        progress({ phase: "media", fraction: 0.15 + 0.45 * (done / Math.max(total, 1)), label: `Downloading your media (${done + 1} of ${total})` });
+        progress({ phase: "media", fraction: 0.15 + 0.45 * (done / Math.max(total, 1)), label: t("privacy.progressMedia", { current: done + 1, total }) });
         const blob = await options.server.postMedia(post.id, item.index);
         const typed = blob.type ? blob : new Blob([blob], { type: item.mime });
         paths.push(addFile(`media/server-posts/${safe(post.id)}-${item.index + 1}.${ext(typed)}`, typed, "post", post.id));
@@ -134,11 +136,12 @@ export async function buildExport(options: Parameters<typeof collectExport>[0] =
     { path: "README.txt", data: README },
     ...files,
   ];
-  const blob = await buildZip(entries, (done, total) => progress({ phase: "archive", fraction: 0.6 + 0.4 * (done / Math.max(total, 1)), label: "Packing the archive" }), now);
-  progress({ phase: "done", fraction: 1, label: "Ready" });
+  const blob = await buildZip(entries, (done, total) => progress({ phase: "archive", fraction: 0.6 + 0.4 * (done / Math.max(total, 1)), label: t("privacy.progressArchive") }), now);
+  progress({ phase: "done", fraction: 1, label: t("privacy.progressReady") });
   return { blob, name: `socialhub-export-${now.toISOString().slice(0, 10)}.zip`, document };
 }
 
+// The archive's README and index.html stay English, like export.json (a data document, not UI).
 const README = `SocialHub data export
 =====================
 

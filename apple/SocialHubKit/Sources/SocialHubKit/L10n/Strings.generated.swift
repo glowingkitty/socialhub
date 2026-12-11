@@ -476,8 +476,8 @@ extension L10n {
         public static var skipForNow: String { L10n.string("onboarding.skipForNow", "Skip for now") }
         /// Start over
         public static var startOver: String { L10n.string("onboarding.startOver", "Start over") }
-        /// Step {index} of {total} · optional
-        public static func stepOptional(index: String, total: String) -> String { L10n.format("onboarding.stepOptional", "Step %1$@ of %2$@ · optional", [L10n.Arg.string(index), L10n.Arg.string(total)]) }
+        /// Step {index, number} of {total, number} · optional
+        public static func stepOptional(index: Int, total: Int) -> String { L10n.format("onboarding.stepOptional", "Step %1$lld of %2$lld · optional", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
         /// All synced
         public static var syncDone: String { L10n.string("onboarding.syncDone", "All synced") }
         /// All synced · checked {time}
@@ -507,7 +507,115 @@ extension L10n {
     }
 
     public enum Privacy {
+        /// Export progress
+        public static var a11yExportProgress: String { L10n.string("privacy.a11yExportProgress", "Export progress") }
+        /// How to confirm
+        public static var a11yReauthMethods: String { L10n.string("privacy.a11yReauthMethods", "How to confirm") }
+        /// Account deleted
+        public static var accountDeleted: String { L10n.string("privacy.accountDeleted", "Account deleted") }
+        /// This account was deleted. This device has been cleared.
+        public static var accountDeletedNotice: String { L10n.string("privacy.accountDeletedNotice", "This account was deleted. This device has been cleared.") }
+        /// Code from your authenticator app
+        public static var authenticatorAppCode: String { L10n.string("privacy.authenticatorAppCode", "Code from your authenticator app") }
+        /// Confirm it’s you.
+        public static var confirmItsYou: String { L10n.string("privacy.confirmItsYou", "Confirm it’s you.") }
+        /// Your account, email address, username, passkeys and sign-ins are deleted from our server.
+        public static var consequenceAccount: String { L10n.string("privacy.consequenceAccount", "Your account, email address, username, passkeys and sign-ins are deleted from our server.") }
+        /// So are your profile and profile pictures, contacts, connections, posts with their photos and videos, likes, follows, events, places, and messages still waiting to be delivered.
+        public static var consequenceAccountContent: String { L10n.string("privacy.consequenceAccountContent", "So are your profile and profile pictures, contacts, connections, posts with their photos and videos, likes, follows, events, places, and messages still waiting to be delivered.") }
+        /// All your devices are signed out and cleared the next time they connect.
+        public static var consequenceAccountDevices: String { L10n.string("privacy.consequenceAccountDevices", "All your devices are signed out and cleared the next time they connect.") }
+        /// Your profile, contacts and notes, chats, posts, photos and settings are deleted from this device, together with its keys.
+        public static var consequenceGuestDevice: String { L10n.string("privacy.consequenceGuestDevice", "Your profile, contacts and notes, chats, posts, photos and settings are deleted from this device, together with its keys.") }
+        /// Your device registration, connections, connection codes and requests are deleted from our server.
+        public static var consequenceGuestServer: String { L10n.string("privacy.consequenceGuestServer", "Your device registration, connections, connection codes and requests are deleted from our server.") }
+        /// <b>Messages you already sent stay on the devices of the people who received them.</b> Connected people see “deleted account”.
+        public static var consequenceMessages: String { L10n.string("privacy.consequenceMessages", "<b>Messages you already sent stay on the devices of the people who received them.</b> Connected people see “deleted account”.") }
+        /// We keep only what the law or abuse prevention requires (see the Privacy Policy). This cannot be undone.
+        public static var consequenceRetention: String { L10n.string("privacy.consequenceRetention", "We keep only what the law or abuse prevention requires (see the Privacy Policy). This cannot be undone.") }
+        /// Delete account
+        public static var deleteAccount: String { L10n.string("privacy.deleteAccount", "Delete account") }
+        /// Delete your account
+        public static var deleteAccountTitle: String { L10n.string("privacy.deleteAccountTitle", "Delete your account") }
+        /// Delete your data
+        public static var deleteDataTitle: String { L10n.string("privacy.deleteDataTitle", "Delete your data") }
+        /// Everything our server held for your account is gone, and this device is cleared. We sent a confirmation to your email address.
+        public static var deletedAccountBody: String { L10n.string("privacy.deletedAccountBody", "Everything our server held for your account is gone, and this device is cleared. We sent a confirmation to your email address.") }
+        /// Your account was deleted
+        public static var deletedAccountTitle: String { L10n.string("privacy.deletedAccountTitle", "Your account was deleted") }
+        /// Everything SocialHub kept on this device is gone.
+        public static var deletedDataBody: String { L10n.string("privacy.deletedDataBody", "Everything SocialHub kept on this device is gone.") }
+        /// Your data was deleted
+        public static var deletedDataTitle: String { L10n.string("privacy.deletedDataTitle", "Your data was deleted") }
+        /// Deleting…
+        public static var deleting: String { L10n.string("privacy.deleting", "Deleting…") }
+        /// That authenticator code is wrong. Try the next one.
+        public static var errorAuthenticatorWrong: String { L10n.string("privacy.errorAuthenticatorWrong", "That authenticator code is wrong. Try the next one.") }
+        /// That code is wrong or expired. Request a new one.
+        public static var errorCodeWrong: String { L10n.string("privacy.errorCodeWrong", "That code is wrong or expired. Request a new one.") }
+        /// Confirm it’s you first.
+        public static var errorConfirmFirst: String { L10n.string("privacy.errorConfirmFirst", "Confirm it’s you first.") }
+        /// Something went wrong. Nothing was deleted. Please try again.
+        public static var errorDeleteFailed: String { L10n.string("privacy.errorDeleteFailed", "Something went wrong. Nothing was deleted. Please try again.") }
+        /// You exported your data a moment ago. Please try again in a few minutes.
+        public static var errorExportRateLimited: String { L10n.string("privacy.errorExportRateLimited", "You exported your data a moment ago. Please try again in a few minutes.") }
+        /// Passkey check cancelled.
+        public static var errorPasskeyCancelled: String { L10n.string("privacy.errorPasskeyCancelled", "Passkey check cancelled.") }
+        /// Too many attempts. Please wait and try again.
+        public static var errorTooManyAttempts: String { L10n.string("privacy.errorTooManyAttempts", "Too many attempts. Please wait and try again.") }
+        /// Export
+        public static var export: String { L10n.string("privacy.export", "Export") }
+        /// It contains <code>export.json</code> (machine-readable), the original media files and <code>index.html</code> to read it in any browser.
+        public static var exportContents: String { L10n.string("privacy.exportContents", "It contains <code>export.json</code> (machine-readable), the original media files and <code>index.html</code> to read it in any browser.") }
+        /// Export my data first
+        public static var exportFirst: String { L10n.string("privacy.exportFirst", "Export my data first") }
+        /// One ZIP file with everything SocialHub keeps on this device: your profile, consent record, contacts and notes, where you met, chats, posts and their photos and videos, and settings.
+        public static var exportIntroDevice: String { L10n.string("privacy.exportIntroDevice", "One ZIP file with everything SocialHub keeps on this device: your profile, consent record, contacts and notes, where you met, chats, posts and their photos and videos, and settings.") }
+        /// One ZIP file with everything on this device and everything our server holds for your account, decrypted on this device: your profile, consent record, contacts and notes, where you met, chats, posts and their photos and videos, and settings.
+        public static var exportIntroServer: String { L10n.string("privacy.exportIntroServer", "One ZIP file with everything on this device and everything our server holds for your account, decrypted on this device: your profile, consent record, contacts and notes, where you met, chats, posts and their photos and videos, and settings.") }
+        /// Saved {name} ({size} KB)
+        public static func exportSaved(name: String, size: String) -> String { L10n.format("privacy.exportSaved", "Saved %1$@ (%2$@ KB)", [L10n.Arg.string(name), L10n.Arg.string(size)]) }
+        /// Saved {name}
+        public static func exportSavedName(name: String) -> String { L10n.format("privacy.exportSavedName", "Saved %1$@", [L10n.Arg.string(name)]) }
+        /// Starting
+        public static var exportStarting: String { L10n.string("privacy.exportStarting", "Starting") }
+        /// Export my data
+        public static var exportTitle: String { L10n.string("privacy.exportTitle", "Export my data") }
+        /// Exporting…
+        public static var exporting: String { L10n.string("privacy.exporting", "Exporting…") }
+        /// Authenticator app
+        public static var methodAuthenticator: String { L10n.string("privacy.methodAuthenticator", "Authenticator app") }
+        /// Code by email
+        public static var methodEmail: String { L10n.string("privacy.methodEmail", "Code by email") }
+        /// Passkey
+        public static var methodPasskey: String { L10n.string("privacy.methodPasskey", "Passkey") }
+        /// Your browser asks for your passkey.
+        public static var passkeyPromptBrowser: String { L10n.string("privacy.passkeyPromptBrowser", "Your browser asks for your passkey.") }
+        /// Your device asks for your passkey.
+        public static var passkeyPromptDevice: String { L10n.string("privacy.passkeyPromptDevice", "Your device asks for your passkey.") }
+        /// Packing the archive
+        public static var progressArchive: String { L10n.string("privacy.progressArchive", "Packing the archive") }
+        /// Reading this device
+        public static var progressDevice: String { L10n.string("privacy.progressDevice", "Reading this device") }
+        /// Downloading your media ({current, number} of {total, number})
+        public static func progressMedia(current: Int, total: Int) -> String { L10n.format("privacy.progressMedia", "Downloading your media (%1$lld of %2$lld)", [L10n.Arg.int(current), L10n.Arg.int(total)]) }
+        /// Ready
+        public static var progressReady: String { L10n.string("privacy.progressReady", "Ready") }
+        /// Fetching what our server holds
+        public static var progressServer: String { L10n.string("privacy.progressServer", "Fetching what our server holds") }
         /// Thanks. We received your request. Reference: {id}. A person will review it and answer you by email.
         public static func removalReceived(id: String) -> String { L10n.format("privacy.removalReceived", "Thanks. We received your request. Reference: %1$@. A person will review it and answer you by email.", [L10n.Arg.string(id)]) }
+        /// Send the code first.
+        public static var sendCodeFirst: String { L10n.string("privacy.sendCodeFirst", "Send the code first.") }
+        /// Send a code to {email}
+        public static func sendCodeTo(email: String) -> String { L10n.format("privacy.sendCodeTo", "Send a code to %1$@", [L10n.Arg.string(email)]) }
+        /// Send a code to your email
+        public static var sendCodeToYourEmail: String { L10n.string("privacy.sendCodeToYourEmail", "Send a code to your email") }
+        /// This device was signed out from another device. It has been cleared.
+        public static var signedOutRemotelyNotice: String { L10n.string("privacy.signedOutRemotelyNotice", "This device was signed out from another device. It has been cleared.") }
+        /// Type DELETE to confirm.
+        public static var typeDeleteError: String { L10n.string("privacy.typeDeleteError", "Type DELETE to confirm.") }
+        /// Type DELETE to confirm
+        public static var typeDeleteLabel: String { L10n.string("privacy.typeDeleteLabel", "Type DELETE to confirm") }
     }
 }

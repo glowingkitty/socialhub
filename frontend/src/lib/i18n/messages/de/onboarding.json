@@ -48,7 +48,7 @@
   "signupChooseUsername": "Wähle einen öffentlichen Benutzernamen und ein Passwort, um dein Konto fertig zu erstellen.",
   "changeEmail": "E-Mail ändern oder neuen Code anfordern",
   "createAccount": "Konto erstellen",
-  "stepOptional": "Schritt {index} von {total} · optional",
+  "stepOptional": "Schritt {index, number} von {total, number} · optional",
   "backgroundTitle": "Hintergrund hinzufügen",
   "backgroundLead": "Ein Bild hinter deinem Profilkopf und deiner Karte unter „Leute“. Kein Gesicht nötig.",
   "backgroundLater": "Du kannst sie jederzeit ändern, verschieben oder entfernen.",

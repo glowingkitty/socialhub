@@ -1,0 +1,8 @@
+{
+  "exportContents": "<code> wraps file names; keep them unchanged.",
+  "export": "Button: start the data export.",
+  "deleteAccount": "Dialog name and final button.",
+  "consequenceMessages": "<b> marks the bold first sentence.",
+  "typeDeleteLabel": "DELETE is the word people must type; it stays DELETE in every language.",
+  "typeDeleteError": "DELETE is the word people must type; it stays DELETE in every language."
+}
