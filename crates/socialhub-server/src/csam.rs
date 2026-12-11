@@ -333,6 +333,8 @@ pub(crate) async fn record_match(
     Ok(id)
 }
 
+/// The admin's urgent email. Nothing goes to the affected account; operator texts stay
+/// English (not in the message catalog, docs/i18n.md).
 pub(crate) async fn notify_match(
     state: &AppState,
     subject: &Subject<'_>,

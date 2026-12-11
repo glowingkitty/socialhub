@@ -33,7 +33,6 @@ pub const LINK_DAYS: i64 = 7;
 /// name and padding.
 pub const INTRO_CHARS: usize = 96 * 1024;
 const MAX_ALERT_TOKENS: i64 = 10;
-pub const EMAIL_SUBJECT: &str = "You have a new connection request";
 
 pub fn router() -> Router<AppState> {
     Router::new()

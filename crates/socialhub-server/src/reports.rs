@@ -703,6 +703,7 @@ fn for_reporter(row: Option<CheckRow>, urgent: bool) -> Option<CheckRow> {
 /// Email the admin about a priority report: ids and the review commands only, never content
 /// or who reported it. One email per reported item a day (a Dragonfly key), however many
 /// people report it; without Dragonfly it is sent anyway.
+/// Operator email: stays English (not in the message catalog, docs/i18n.md).
 async fn notify_priority(s: &AppState, report: &str, kind: &str, target: &str, category: &str) {
     let Some(to) = s.settings.moderation.admin_email.clone() else {
         return;

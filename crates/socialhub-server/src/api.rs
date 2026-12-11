@@ -315,6 +315,7 @@ async fn public_replies(State(s): State<AppState>, Path(id): Path<String>) -> Re
 
 async fn email_request(
     State(s): State<AppState>,
+    h: axum::http::HeaderMap,
     ApiJson(d): ApiJson<Email>,
 ) -> Result<Json<Value>> {
     let hint = crate::i18n::request_language(d.language.as_deref(), &h);

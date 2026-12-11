@@ -741,7 +741,8 @@ async fn still_pending(state: &AppState, id: &str, cause: &str) -> Result<(Strin
 }
 
 /// Tell the admin that a post waits for a person (ids and the review commands only; never
-/// content). Failure to send is logged, not fatal: the post is in the review queue either way.
+/// content; an operator email, so English). Failure to send is logged, not fatal: the post
+/// is in the review queue either way.
 async fn notify_review(state: &AppState, id: &str, moderation: &Value) {
     let Some(to) = state.settings.moderation.admin_email.clone() else {
         return;

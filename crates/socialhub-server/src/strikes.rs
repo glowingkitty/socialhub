@@ -617,6 +617,7 @@ pub async fn after_strike(s: &AppState, account: &str, standing: &Value, suspend
 }
 
 /// Email the admin about a suspension: account, strike history and the review commands.
+/// Operator email: stays English (not in the message catalog).
 pub async fn notify_admin(s: &AppState, account: &str, standing: &Value) -> Result<()> {
     let Some(to) = s.settings.moderation.admin_email.clone() else {
         if s.settings.development {

@@ -16,7 +16,7 @@ use crate::{
     security::keyed,
     state::AppState,
 };
-use axum::{extract::State, routing::post, Json, Router};
+use axum::{extract::State, http::HeaderMap, routing::post, Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -61,6 +61,7 @@ fn valid_email(email: &str) -> bool {
 async fn create(
     State(s): State<AppState>,
     ip: ClientIp,
+    h: HeaderMap,
     ApiJson(d): ApiJson<NoticeCreate>,
 ) -> Result<Json<Value>> {
     let lang = crate::i18n::request_language(d.language.as_deref(), &h);
