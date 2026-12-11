@@ -197,7 +197,10 @@ struct LiveLoginForm: View {
     #endif
 
     private var codeBinding: Binding<String> {
-        Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) })
+        Binding(get: { code }, set: {
+            let digits = $0.utf8.filter { (48...57).contains($0) }.prefix(6)
+            code = String(decoding: digits, as: UTF8.self)
+        })
     }
 
     var body: some View {
