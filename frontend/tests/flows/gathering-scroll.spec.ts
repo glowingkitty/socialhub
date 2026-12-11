@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const count = 500;
 const baseline = process.env.SH_GATHERING_BASELINE === "1";
 // Fixed-size synthetic tiles keep network and provider availability out of the comparison.
-const tile = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#dce8d9"/><path d="M0 80L256 160M64 0L180 256" stroke="white" stroke-width="8"/></svg>';
+const tile = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAACXBIWXMAAAABAAAAAQBPJcTWAAADzklEQVR4nO3asQmAMBRF0ew/obiAUwi2dpJCA97zuAP8IqfL2I8t1Tm55Qfr1cbyCz4OAN0DAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOnG7IMw+9MAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPR8hnvY8oP1agAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQLoL7hQpDsE4wUUAAAAASUVORK5CYII=", "base64");
 
 for (const section of ["events", "spaces"]) {
   test(`${section} 500-card scroll`, async ({ page }) => {
@@ -12,7 +12,7 @@ for (const section of ["events", "spaces"]) {
     page.on("crash", () => errors.push("Page crashed"));
     page.on("pageerror", (error) => errors.push(error.message));
     await page.route(/tile\.openstreetmap\.org|\/public\/map-images\//, (route) =>
-      route.fulfill({ contentType: "image/svg+xml", body: tile }));
+      route.fulfill({ contentType: "image/png", body: tile }));
     await page.goto("/people");
     await page.evaluate(async ({ count, section }) => {
       const modulePath = "/src/lib/demo.ts";
@@ -31,6 +31,7 @@ for (const section of ["events", "spaces"]) {
     await expect(page.locator(".section-map-wrap .leaflet-container")).toHaveCount(1);
 
     const cdp = await page.context().newCDPSession(page);
+    await cdp.send("HeapProfiler.collectGarbage");
     const heapBefore = await cdp.send("Runtime.getHeapUsage");
     const result = await cards.first().evaluate(async (card) => {
       let owner: HTMLElement | null = card.parentElement;
@@ -55,6 +56,7 @@ for (const section of ["events", "spaces"]) {
         cardMaps: document.querySelectorAll(".gathering .map-preview, .gathering .leaflet-container").length,
       };
     });
+    await cdp.send("HeapProfiler.collectGarbage");
     const heapAfter = await cdp.send("Runtime.getHeapUsage");
     const dom = await cdp.send("Memory.getDOMCounters");
     console.log(JSON.stringify({ section, baseline, heapBefore, heapAfter, dom, ...result }));

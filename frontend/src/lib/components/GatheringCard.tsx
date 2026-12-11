@@ -33,14 +33,14 @@ export default function GatheringCard(props: Props) {
   // Real and composed events keep their cover in the post media store.
   const assetKey = `${kind}/${item.id}`;
   const cover = (isEvent(item) && item.cover ? postMedia({ id: item.id } as Post)[0]?.thumbnail : undefined)
-    || (item.image ? pictureSrc(assetKey, item.image) : undefined);
+    || (item.image ? item.live ? item.image : pictureSrc(assetKey, item.image) : undefined);
   const snapshot = item.live && (!isEvent(item) || item.audience === "public")
     && item.latitude !== undefined && item.longitude !== undefined
     ? `${API_URL}/public/map-images/${kind}/${encodeURIComponent(item.id)}`
     : undefined;
-  const source = cover ?? snapshot;
-  const [unavailable, setUnavailable] = useState<string>();
-  const showSnapshot = !!snapshot && !cover && unavailable !== snapshot;
+  const [failedSources, setFailedSources] = useState<string[]>([]);
+  const source = [cover, snapshot].find((url) => url && !failedSources.includes(url));
+  const showSnapshot = !!source && source === snapshot;
   const details = [...new Set([isEvent(item) ? item.venue : item.city, item.address, item.description,
     item.host, item.hostId ? personById(item.hostId).name : undefined, item.listingSource?.name])]
     .filter((field): field is string => !!field && !!query?.trim() && matchesSearch(query, field));
@@ -65,16 +65,16 @@ export default function GatheringCard(props: Props) {
         >
           <img
             key={source}
-            src={source && source !== unavailable ? source : picturePlaceholder(assetKey)}
+            src={source ?? picturePlaceholder(assetKey)}
             alt={showSnapshot ? isEvent(item) && item.body?.place?.visibility === "attendees" ? "Map of the surrounding area" : "Map of the location" : ""}
             className={showSnapshot ? "thumbnail gathering-map-image" : "thumbnail"}
             loading="lazy"
             decoding="async"
-            onError={() => setUnavailable(source)}
+            onError={() => { if (source) setFailedSources((failed) => [...failed, source]); }}
             data-component="GatheringCard"
           />
           {showSnapshot ? <span className="gathering-map-credit">© OpenStreetMap</span> : null}
-          {isEvent(item) && item.ai && cover ? <MediaBadges ai compact /> : null}
+          {isEvent(item) && item.ai && cover && source === cover ? <MediaBadges ai compact /> : null}
           {isEvent(item) && item.going ? (
             <>
               <span

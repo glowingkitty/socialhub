@@ -8,6 +8,7 @@
   padding: 0;
   border-radius: var(--radius);
   overflow: hidden;
+  content-visibility: auto;
   box-shadow: var(--shadow);
 }
 .image-wrap[data-component="GatheringCard"] {

@@ -1203,12 +1203,19 @@ async fn public_events(
     let listings = crate::community_catalog::events(&mut conn, q.limit, tags.as_deref()).await?;
     Ok(Json(
         json!({"events":rows.into_iter().map(|(id, author_id, author, mut item)| {
+        // Expose only the variant name, never the media manifest or its keys.
+        let media = &item["media"][0];
+        let image = |manifest: &Value| manifest["mime"].as_str().is_some_and(|mime| mime.starts_with("image/"));
+        let card_cover = if image(&media["preview"]) { Some("thumb") }
+            else if image(&media["poster"]) { Some("poster") }
+            else if image(media) { Some("full") }
+            else { None };
         if let Some(fields) = item.as_object_mut() { fields.remove("media"); }
         let rsvp = counts.get(&id);
         // A place only attendees see: the payload holds its digest, the view the area circle.
         let area = areas.remove(&id);
         json!({"id":id,"author_id":author_id,"author":author,"item":item,"rsvp":rsvp,"area":area,
-            "body_access":"available","visibility":"public"})
+            "body_access":"available","visibility":"public","card_cover":card_cover})
     }).collect::<Vec<_>>(), "community_events": listings}),
     ))
 }

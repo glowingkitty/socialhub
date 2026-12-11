@@ -666,7 +666,9 @@ function toEvent(view: CoreItemView): EventItem | null {
     ? rememberPerson({ id: view.author_id, username: view.author ?? "", signing_public_key: view.author_key })
     : undefined;
   // Connections going: the same person entries as everywhere else (names from their cards).
-  return toEventItem(view, session.status?.account?.id, (id, username) => ({ id: rememberPerson({ id, username }), name: displayName(id, username) }), host);
+  const event = toEventItem(view, session.status?.account?.id, (id, username) => ({ id: rememberPerson({ id, username }), name: displayName(id, username) }), host);
+  if (event && view.card_cover) event.image = `${API_URL}/public/posts/${encodeURIComponent(event.id)}/media/0/${view.card_cover}`;
+  return event;
 }
 /** A project view from the core → the card/page entry (kept for the project page). */
 function rememberProject(view: CoreItemView): Project | null {

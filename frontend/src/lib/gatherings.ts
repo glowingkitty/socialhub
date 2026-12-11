@@ -189,6 +189,7 @@ export interface CoreItemView {
   visibility?: "public" | "private";
   audience_kind?: "met" | "close" | "invited" | null;
   item?: (EventBody & ProjectBody & Record<string, unknown>) | null;
+  card_cover?: "thumb" | "poster" | "full" | null;
   media?: { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean }[] | null;
   labels?: { index: number; ai: boolean }[] | null;
   rsvp?: { going: number; interested: number; mine: RsvpStatus | null; connections_going: { id: string; username: string }[]; approval?: SignupApproval | null; pending?: number } | null;
