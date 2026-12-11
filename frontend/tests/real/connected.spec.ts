@@ -190,8 +190,14 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
     await card.locator('[data-post-action="comments"]').click();
     await card.getByRole('textbox', { name: 'Add a comment' }).fill('I can bring a map.');
+    // The comment shows at once; reload only after the server has it (a public comment is
+    // checked first), or the reload can cut the request off.
+    const commented = recipient.waitForResponse((r) => r.url() === API_URL + '/posts' && r.request().method() === 'POST');
     await card.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(card.getByText('I can bring a map.')).toBeVisible();
+    const comment = await commented;
+    expect(comment.ok()).toBeTruthy();
+    expect((await comment.json()).status).toBe('published');
     await recipient.reload();
     await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
     await card.locator('[data-post-action="comments"]').click();
