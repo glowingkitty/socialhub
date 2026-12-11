@@ -17,7 +17,7 @@ struct PostAudioRecorder: View {
 
     var body: some View {
         PostsDialog(label: L10n.Composer.recordAudio, closeLabel: L10n.Common.cancel,
-                    identifier: "post-audio-recorder", close: close) {
+                    identifier: "post-audio-recorder", padding: 20, maxWidth: 540, showsClose: false, close: close) {
             VStack(alignment: .leading, spacing: 16) {
                 ChatDialogTitle(text: L10n.Composer.recordAudio)
                 if phase == .recording {
@@ -31,6 +31,7 @@ struct PostAudioRecorder: View {
                 if let error { Text(error).font(.lexend(14)).foregroundStyle(theme.ink) }
                 HStack {
                     ItemButton(title: L10n.Common.cancel, identifier: "post-audio-cancel", action: close)
+                        .keyboardShortcut(.cancelAction)
                     if phase != .transcribing {
                         ItemButton(title: phase == .recording ? L10n.Composer.stopAudio : L10n.Composer.startAudio,
                                    kind: .primary, identifier: "post-audio-record") {
@@ -39,6 +40,7 @@ struct PostAudioRecorder: View {
                         .disabled(phase == .permission)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .task(id: phase) {

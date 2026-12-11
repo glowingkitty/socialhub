@@ -38,6 +38,7 @@ struct PostsDialog<Content: View>: View {
     var padding: CGFloat = 30
     /// The card's width limit (the own-profile Backgrounds sheet is wider, web 820 px).
     var maxWidth: CGFloat = 520
+    var showsClose = true
     let close: () -> Void
     @ViewBuilder var content: () -> Content
     @State private var shown = false
@@ -65,17 +66,19 @@ struct PostsDialog<Content: View>: View {
             .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
             .overlay(alignment: .topTrailing) {
-                Button(action: dismiss) {
-                    Text("×")
-                        .font(.lexend(20.8))
-                        .foregroundStyle(theme.ink)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(theme.surfaceSoft))
+                if showsClose {
+                    Button(action: dismiss) {
+                        Text("×")
+                            .font(.lexend(20.8))
+                            .foregroundStyle(theme.ink)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(theme.surfaceSoft))
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(.trailing, 13).padding(.top, 10)
+                    .accessibilityLabel(closeLabel)
+                    .accessibilityIdentifier("\(identifier)-close")
                 }
-                .buttonStyle(.pressable)
-                .padding(.trailing, 13).padding(.top, 10)
-                .accessibilityLabel(closeLabel)
-                .accessibilityIdentifier("\(identifier)-close")
             }
             .shadow(color: Color.black.opacity(0.2), radius: 40, x: 0, y: 25)
             .padding(18)
