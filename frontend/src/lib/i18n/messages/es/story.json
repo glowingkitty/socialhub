@@ -125,5 +125,6 @@
   "fromCity": "De {city}",
   "fromCityCountry": "De {city}, {country}",
   "emptyOwn": "Aquí aún no hay nada.",
-  "emptyOther": "{name} aún no ha escrito nada."
+  "emptyOther": "{name} aún no ha escrito nada.",
+  "a11yWhoSeesIt": "Quién lo ve"
 }

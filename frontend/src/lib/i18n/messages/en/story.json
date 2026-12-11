@@ -125,5 +125,6 @@
   "fromCity": "From {city}",
   "fromCityCountry": "From {city}, {country}",
   "emptyOwn": "Nothing here yet.",
-  "emptyOther": "{name} hasn’t written anything yet."
+  "emptyOther": "{name} hasn’t written anything yet.",
+  "a11yWhoSeesIt": "Who sees it"
 }

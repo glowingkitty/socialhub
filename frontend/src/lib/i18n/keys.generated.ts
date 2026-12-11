@@ -615,6 +615,7 @@ export interface MessageParams {
   "story.a11yPhotoPost": undefined;
   "story.a11yPhotoPostText": { "text": string | number };
   "story.a11ySaveField": { "label": string | number };
+  "story.a11yWhoSeesIt": undefined;
   "story.a11yYourPhotoPosts": undefined;
   "story.a11yYourProjects": undefined;
   "story.aboutHeading": undefined;

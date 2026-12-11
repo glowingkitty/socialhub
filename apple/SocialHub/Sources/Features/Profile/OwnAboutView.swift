@@ -72,7 +72,7 @@ struct OwnAboutView: View {
                 .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
                 .frame(maxWidth: 400)
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Who sees it")
+                .accessibilityLabel(L10n.Story.a11yWhoSeesIt)
                 .accessibilityIdentifier("about-audience")
             }
             Text(OwnAbout.audienceNote(audience, account: account))
@@ -204,17 +204,17 @@ struct OwnAboutView: View {
                 // The same editor as signup: curated list, custom tags, public or private each,
                 // the guidelines check for public tags (web InterestsEditor with Done).
                 InterestsEditorView {
-                    ProfileButton(title: "Done", kind: .outline, identifier: "interests-done") { editingInterests = false }
+                    ProfileButton(title: L10n.Common.done, kind: .outline, identifier: "interests-done") { editingInterests = false }
                 }
             } else {
-                Text("Interests").font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
+                Text(L10n.Interests.title).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
                 // Public first, then private ones with a lock.
                 // Everyone: only the public ones (web visibleInterests(me, {own, publicView})).
                 InterestChipsView(items: audience == .met ? Interests.visible(me, own: true, met: true)
                                                           : Interests.visible(me, own: true, publicView: true),
                                   mine: model.myInterestKeys, own: true)
                 let any = !me.interests.isEmpty || !(me.privateInterests ?? []).isEmpty
-                ProfileButton(title: any ? "Edit interests" : "Add interests", kind: .outline,
+                ProfileButton(title: any ? L10n.Story.editInterests : L10n.Story.addInterests, kind: .outline,
                               identifier: "own-about-edit-interests") { editingInterests = true }
             }
         }
@@ -271,24 +271,24 @@ struct DemoHomeAddressView: View {
 
     var body: some View {
         ProfilePanel(spacing: 14) {
-            Text("Home address").font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
+            Text(L10n.Story.addressHeading).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
             ProfileHomeAddressField(value: Binding(get: { draft }, set: { draft = $0; saved = false }),
-                                    hint: visibility == .met ? "Visible to everyone you’ve met" : "Visible to close friends only")
+                                    hint: visibility == .met ? L10n.Story.addressHintMet : L10n.Story.addressHintClose)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Who sees it").font(.lexend(15, .bold)).accessibilityAddTraits(.isHeader)
-                ItemRadio(label: "Close friends only", selected: visibility == .closeFriends, identifier: "own-address-close") {
+                Text(L10n.Story.addressWhoSees).font(.lexend(15, .bold)).accessibilityAddTraits(.isHeader)
+                ItemRadio(label: L10n.Story.addressCloseFriends, selected: visibility == .closeFriends, identifier: "own-address-close") {
                     visibility = .closeFriends; saved = false
                 }
-                ItemRadio(label: "Everyone I’ve met", selected: visibility == .met, identifier: "own-address-met") {
+                ItemRadio(label: L10n.Story.addressEveryoneMet, selected: visibility == .met, identifier: "own-address-met") {
                     visibility = .met; saved = false
                 }
-                Text("Never public and never in your share link. Shown on the map as a house.")
+                Text(L10n.Story.addressNote)
                     .font(.lexend(13.6)).foregroundStyle(theme.muted)
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Who sees it")
+            .accessibilityLabel(L10n.Story.addressWhoSees)
             HStack(spacing: 10) {
-                ProfileButton(title: "Save address", kind: .outline, identifier: "own-address-save") {
+                ProfileButton(title: L10n.Story.addressSave, kind: .outline, identifier: "own-address-save") {
                     model.updatePerson("me") {
                         $0.homeAddress = draft
                         $0.homeAddressVisibility = draft == nil ? nil : visibility

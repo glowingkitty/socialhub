@@ -1245,6 +1245,8 @@ extension L10n {
         public static func a11yPhotoPostText(text: String) -> String { L10n.format("story.a11yPhotoPostText", "Photo post: %1$@", [L10n.Arg.string(text)]) }
         /// Save {label}
         public static func a11ySaveField(label: String) -> String { L10n.format("story.a11ySaveField", "Save %1$@", [L10n.Arg.string(label)]) }
+        /// Who sees it
+        public static var a11yWhoSeesIt: String { L10n.string("story.a11yWhoSeesIt", "Who sees it") }
         /// Your photo posts
         public static var a11yYourPhotoPosts: String { L10n.string("story.a11yYourPhotoPosts", "Your photo posts") }
         /// Your projects

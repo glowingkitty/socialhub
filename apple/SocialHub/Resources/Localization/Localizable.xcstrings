@@ -17647,7 +17647,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "· tout le monde peut te trouver avec ; il ne peut pas être modifié."
+            "value": "· tout le monde peut te trouver grâce à lui ; il ne peut pas être modifié."
           }
         }
       },
@@ -18287,6 +18287,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enregistrer %1$@"
+          }
+        }
+      }
+    },
+    "story.a11yWhoSeesIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who sees it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer es sieht"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién lo ve"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui le voit"
           }
         }
       }
