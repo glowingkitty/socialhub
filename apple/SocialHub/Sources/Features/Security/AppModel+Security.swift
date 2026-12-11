@@ -39,7 +39,7 @@ enum SecuritySheetKind: Equatable, Identifiable {
 
     var id: String {
         switch self {
-        case .signOut(let device): "sign-out-\(device.id)"
+        case .signOut(let device): "sign-out-\(device.id)" // i18n-ignore: id
         case .signOutOthers: "sign-out-others"
         case .changePassword: "change-password"
         case .reauth: "reauth"
@@ -134,11 +134,11 @@ extension AppModel {
                 case .removeRecoveryKey:
                     try await live.removeRecoveryKey()
                     securitySheet = nil
-                    notify("Recovery key removed.")
+                    notify(SecurityCopy.recoveryRemoved)
                 case .addPasskey:
                     try await live.enrollPasskey(SystemPasskeys())
                     securitySheet = nil
-                    notify("Passkey added. You can log in with it now.")
+                    notify(SecurityCopy.passkeyAdded)
                 case .setSecondFactor(let method, let password):
                     try await live.setSecondFactor(method, password: password)
                     securitySheet = nil
@@ -189,11 +189,11 @@ extension AppModel {
         case .removeRecoveryKey:
             demoRecoveryKey = false
             securitySheet = nil
-            notify("Recovery key removed.")
+            notify(SecurityCopy.recoveryRemoved)
         case .addPasskey:
             demoPasskeys += 1
             securitySheet = nil
-            notify("Passkey added. You can log in with it now.")
+            notify(SecurityCopy.passkeyAdded)
         case .setSecondFactor(let method, let password):
             if method == .off, (password ?? "").count < 12 { throw CoreError("wrong_password") }
             if method == .authenticator, !demoAuthenticator { throw CoreError("409: authenticator_not_enrolled") }

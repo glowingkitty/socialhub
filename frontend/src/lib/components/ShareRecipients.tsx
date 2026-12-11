@@ -4,6 +4,8 @@ import { demo, personById, saveDemo } from "#lib/demo";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { avatarSrc } from "#lib/media";
 import type { Conversation } from "#lib/types";
+import { t } from "#lib/i18n";
+import { formatList } from "#lib/i18n/format";
 import Icon from "./Icon";
 
 export default function ShareRecipients({ chats, link }: { chats: Conversation[]; link: string }) {
@@ -24,20 +26,20 @@ export default function ShareRecipients({ chats, link }: { chats: Conversation[]
     if (!live) saveDemo();
     const failed = recipients.filter((_, index) => results[index].status === "rejected");
     setSelected(failed.map(({ id }) => id));
-    setStatus(failed.length ? `Couldn’t send to ${failed.map(({ title }) => title).join(", ")}. Try again.`
-      : `Sent to ${new Intl.ListFormat(undefined, { type: "conjunction" }).format(recipients.map(({ title }) => title))}.`);
+    setStatus(failed.length ? t("sharing.sendFailed", { names: failed.map(({ title }) => title).join(", ") })
+      : t("sharing.sentTo", { names: formatList(recipients.map(({ title }) => title)) }));
     setBusy(false);
   }
 
   return <>
-    <h4>Recent contacts and groups</h4>
-    <div className="post-share-recipients" role="group" aria-label="Recent contacts and groups">
+    <h4>{t("sharing.recent")}</h4>
+    <div className="post-share-recipients" role="group" aria-label={t("sharing.recent")}>
       {chats.map((chat) => {
         const group = !!chat.group || chat.personIds.length > 1;
         const checked = selected.includes(chat.id);
         return (
           <button type="button" key={chat.id} data-chat-id={chat.id} data-group={group || undefined}
-            aria-pressed={checked} aria-label={group ? `${chat.title}, group` : chat.title} disabled={busy}
+            aria-pressed={checked} aria-label={group ? t("sharing.groupLabel", { title: chat.title }) : chat.title} disabled={busy}
             onClick={() => {
               setStatus("");
               setSelected((ids) => checked ? ids.filter((id) => id !== chat.id) : [...ids, chat.id]);
@@ -53,7 +55,7 @@ export default function ShareRecipients({ chats, link }: { chats: Conversation[]
     </div>
     <div className="post-share-send">
       <span role="status">{status}</span>
-      <button type="button" disabled={busy || !recipients.length} onClick={() => void send()}>{busy ? "Sending…" : "Send"}</button>
+      <button type="button" disabled={busy || !recipients.length} onClick={() => void send()}>{busy ? t("sharing.sending") : t("common.send")}</button>
     </div>
   </>;
 }

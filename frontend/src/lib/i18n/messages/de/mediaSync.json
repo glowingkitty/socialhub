@@ -1,0 +1,14 @@
+{
+  "notAvailable": "Auf diesem Gerät nicht verfügbar",
+  "request": "Von deinem anderen Gerät anfordern",
+  "requested": "Angefordert · warte auf dein anderes Gerät",
+  "tapToDownload": "Zum Laden tippen",
+  "download": "Laden",
+  "downloading": "Wird geladen…",
+  "requestFailed": "Die Anfrage konnte nicht gesendet werden. Versuch es noch mal.",
+  "keptDefault": "Bleibt im Chat",
+  "transferring": "Chats und Medien werden von deinem anderen Gerät übertragen",
+  "transferringPercent": "Chats und Medien werden von deinem anderen Gerät übertragen · {percent} %",
+  "availableUntilToday": "Verfügbar bis heute · Hol dir die App, um es zu behalten",
+  "availableDays": "{count, plural, one {Noch # Tag verfügbar · Hol dir die App, um es zu behalten} other {Noch # Tage verfügbar · Hol dir die App, um es zu behalten}}"
+}

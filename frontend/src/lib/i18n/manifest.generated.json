@@ -11,18 +11,6 @@
       "name": "Deutsch",
       "dir": "ltr",
       "partial": false
-    },
-    {
-      "code": "es",
-      "name": "Español",
-      "dir": "ltr",
-      "partial": false
-    },
-    {
-      "code": "fr",
-      "name": "Français",
-      "dir": "ltr",
-      "partial": false
     }
   ],
   "missing": {}

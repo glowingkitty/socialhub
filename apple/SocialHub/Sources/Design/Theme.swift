@@ -3,6 +3,7 @@
 // Web counterparts: frontend/src/lib/styles.css (light palettes, button shadows),
 // frontend/src/lib/themes.css (dark palettes, control ink), frontend/src/lib/palettes.ts
 import SwiftUI
+import SocialHubKit
 
 struct Theme: Equatable {
     var page: Color
@@ -73,13 +74,26 @@ struct Theme: Equatable {
 
 struct PaletteInfo: Identifiable, Hashable {
     let id: String
-    let name: String
-    let description: String
     let swatch: Color
+    /// Name and description in the UI language (web palettes.ts `nameKey`, `descriptionKey`).
+    var name: String {
+        switch id {
+        case "lagoon": L10n.Settings.paletteLagoon
+        case "orchid": L10n.Settings.paletteOrchid
+        default: L10n.Settings.paletteTerracotta
+        }
+    }
+    var description: String {
+        switch id {
+        case "lagoon": L10n.Settings.paletteLagoonDescription
+        case "orchid": L10n.Settings.paletteOrchidDescription
+        default: L10n.Settings.paletteTerracottaDescription
+        }
+    }
     static let all: [PaletteInfo] = [
-        PaletteInfo(id: "terracotta", name: "Terracotta", description: "Warm cream, forest green & burnt orange", swatch: .hex(0xb85b3d)),
-        PaletteInfo(id: "lagoon", name: "Lagoon", description: "Sea glass, deep teal & a touch of coral", swatch: .hex(0x167b80)),
-        PaletteInfo(id: "orchid", name: "Orchid", description: "Lavender, plum & soft rose", swatch: .hex(0x8253a3)),
+        PaletteInfo(id: "terracotta", swatch: .hex(0xb85b3d)),
+        PaletteInfo(id: "lagoon", swatch: .hex(0x167b80)),
+        PaletteInfo(id: "orchid", swatch: .hex(0x8253a3)),
     ]
 }
 

@@ -128,7 +128,7 @@ extension LiveSession {
         let list = try await call("group_link_requests", ["id": .string(id)]).array ?? []
         joinRequests[id] = list.compactMap { row in
             guard let request = row["id"].text, let account = row["account_id"].text else { return nil }
-            let name = row["name"].text.flatMap { $0.isEmpty ? nil : $0 } ?? row["username"].text ?? "Someone"
+            let name = row["name"].text.flatMap { $0.isEmpty ? nil : $0 } ?? row["username"].text ?? L10n.Chats.someone
             return GroupJoinRequest(id: request, personId: personId(account), name: name,
                                     guest: row["guest"].bool ?? false, approved: row["approved"].bool ?? false)
         }

@@ -38,22 +38,24 @@ struct DrawingToolbar: View {
     @Environment(\.theme) private var theme
     @Binding var tools: DrawingToolsState
     @Binding var strokes: [InkStroke]
-    private static let palette = [
-        ("Black", "#151515"), ("White", "#ffffff"), ("Red", "#e32f49"),
-        ("Yellow", "#e7a917"), ("Green", "#198a57"), ("Blue", "#2675e6"),
-    ]
+    private static var palette: [(String, String)] {
+        [
+            (L10n.Drawing.colorBlack, "#151515"), (L10n.Drawing.colorWhite, "#ffffff"), (L10n.Drawing.colorRed, "#e32f49"),
+            (L10n.Drawing.colorYellow, "#e7a917"), (L10n.Drawing.colorGreen, "#198a57"), (L10n.Drawing.colorBlue, "#2675e6"),
+        ]
+    }
 
     var body: some View {
         VStack(spacing: 6) {
             FlowLayout(spacing: 4) {
-                button("Pen", "pencil", !tools.eraser) { tools.eraser = false }
-                button("Eraser", "eraser", tools.eraser) { tools.eraser = true }
-                button("Undo drawing", "arrow.counterclockwise", false) { strokes = tools.undo(strokes) }.disabled(tools.past.isEmpty)
-                button("Redo drawing", "arrow.clockwise", false) { strokes = tools.redo(strokes) }.disabled(tools.future.isEmpty)
-                button("Shape correction", "square.on.circle", tools.correction) { tools.correction.toggle() }
+                button(L10n.Drawing.pen, "pencil", !tools.eraser) { tools.eraser = false }
+                button(L10n.Drawing.eraser, "eraser", tools.eraser) { tools.eraser = true }
+                button(L10n.Drawing.undo, "arrow.counterclockwise", false) { strokes = tools.undo(strokes) }.disabled(tools.past.isEmpty)
+                button(L10n.Drawing.redo, "arrow.clockwise", false) { strokes = tools.redo(strokes) }.disabled(tools.future.isEmpty)
+                button(L10n.Drawing.shapeCorrection, "square.on.circle", tools.correction) { tools.correction.toggle() }
             }
             FlowLayout(spacing: 4) {
-                ForEach(Self.palette, id: \.0) { name, color in
+                ForEach(Self.palette, id: \.1) { name, color in
                     control(name, tools.color == color) {
                         tools.color = color
                         tools.eraser = false
@@ -65,7 +67,7 @@ struct DrawingToolbar: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Drawing tools")
+        .accessibilityLabel(L10n.Drawing.tools)
     }
 
     private func button(_ label: String, _ symbol: String, _ selected: Bool, action: @escaping () -> Void) -> some View {
@@ -146,7 +148,7 @@ struct DrawingCanvas<Background: View>: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Drawing canvas")
+        .accessibilityLabel(L10n.Drawing.canvas)
         .accessibilityIdentifier("drawing-canvas")
         #if os(macOS)
         .focusable(zoomable)
@@ -357,14 +359,14 @@ struct SketchEditorView: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                button("Cancel", "xmark", primary: false, action: onCancel)
-                Text("Sketch").font(.lexend(16, .semibold))
+                button(L10n.Common.cancel, "xmark", primary: false, action: onCancel)
+                Text(L10n.Drawing.sketch).font(.lexend(16, .semibold))
                 Spacer()
-                button("Add sketch", "checkmark", primary: true) {
+                button(L10n.Drawing.addSketch, "checkmark", primary: true) {
                     do {
                         let image = try DrawingRendering.flatten(nil, width: 1440, height: 1080, strokes: strokes)
                         onDone(try DrawingRendering.png(image), DrawingVectors(strokes: strokes))
-                    } catch { self.error = "Couldn’t save the sketch." }
+                    } catch { self.error = L10n.Drawing.saveFailed }
                 }.disabled(strokes.isEmpty)
             }
             DrawingCanvas(strokes: $strokes, tools: $tools) { Color.white }

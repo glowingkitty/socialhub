@@ -49,7 +49,7 @@ struct SecuritySettingsView: View {
             protection = try await model.accountProtection()
             error = ""
         } catch {
-            self.error = CoreErrors.message(error, fallback: "Couldn’t load your devices.")
+            self.error = CoreErrors.message(error, fallback: L10n.Settings.devicesLoadFailed)
         }
     }
 
@@ -127,7 +127,7 @@ struct SecuritySettingsView: View {
                         .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("\(SecurityCopy.signOut) \(device.label)")
+                .accessibilityLabel(L10n.Settings.securitySignOutDevice(device: device.label))
                 .accessibilityIdentifier("security-sign-out-\(device.id)")
             }
         }

@@ -11,12 +11,13 @@ import { backend } from "./backend";
 
 /** Same key as the Apple app's setting. */
 export const APP_LOCK_KEY = "socialhub-app-lock";
+/** The "Lock after" choices; labels come from SecuritySettings `lockAfterLabel`. */
 export const LOCK_AFTER = [
-  { seconds: 0, label: "Immediately" },
-  { seconds: 60, label: "After 1 minute" },
-  { seconds: 300, label: "After 5 minutes" },
-  { seconds: 900, label: "After 15 minutes" },
-  { seconds: 3600, label: "After 1 hour" },
+  { seconds: 0 },
+  { seconds: 60 },
+  { seconds: 300 },
+  { seconds: 900 },
+  { seconds: 3600 },
 ] as const;
 export const DEFAULT_LOCK_AFTER = 300;
 

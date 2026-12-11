@@ -38,6 +38,7 @@ import { LegalPage, LEGAL_TITLE, legalDocFromPath } from "#lib/legal/LegalDocume
 import { RemovalRequestPage } from "#lib/components/RemovalRequestForm";
 import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
 import { backend } from "#lib/backend";
+import { t } from "#lib/i18n";
 import "./App.css";
 const removalPage = (pathname: string) => pathname.replace(/\/$/, "") === REMOVAL_REQUEST_PATH;
 const Preview = lazy(() => import("./Preview"));
@@ -204,7 +205,7 @@ export default function App() {
     if (url.searchParams.get("signed-out") === "elsewhere") {
       url.searchParams.delete("signed-out");
       history.replaceState(history.state, "", url);
-      notify("This device was signed out from another device. It has been cleared.");
+      notify(t("privacy.signedOutRemotelyNotice"));
     }
   }, []);
   useEffect(
@@ -235,7 +236,7 @@ export default function App() {
   useEffect(() => {
     const legal = legalDocFromPath(page.url.pathname);
     if (legal) document.title = `${LEGAL_TITLE[legal]} · SocialHub`;
-    else if (removalPage(page.url.pathname)) document.title = "Request removal of content · SocialHub";
+    else if (removalPage(page.url.pathname)) document.title = `${t("settings.groupRemoval")} · SocialHub`; // i18n-ignore: product name
     else if (!page.url.pathname.startsWith("/dev/"))
       document.title = `${section[0].toUpperCase() + section.slice(1).replace("_", " ")} · MySocialHub demo`;
   }, [section, page.url.pathname]);
@@ -259,7 +260,7 @@ export default function App() {
   if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc && !removal) content = <AccountGate>{content}</AccountGate>;
   const lockable = !page.url.pathname.startsWith("/dev/") && !legalDoc;
   return (
-    <Suspense fallback={<span className="loading">Loading preview…</span>}>
+    <Suspense fallback={<span className="loading">{t("shell.loadingPreview")}</span>}>
       {content}
       {lockable ? <AppLockScreen /> : null}
     </Suspense>

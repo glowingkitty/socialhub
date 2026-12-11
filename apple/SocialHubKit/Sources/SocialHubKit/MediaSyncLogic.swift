@@ -18,50 +18,52 @@ public enum MediaSyncLogic {
     // MARK: Copy (the same sentences as the web)
 
     public enum Copy {
-        public static let notAvailable = "Not available on this device"
-        public static let request = "Request from your other device"
-        public static let requested = "Requested · waiting for your other device"
-        public static let tapToDownload = "Tap to download"
-        public static let download = "Download"
-        public static let downloading = "Downloading…"
+        public static var notAvailable: String { L10n.MediaSync.notAvailable }
+        public static var request: String { L10n.MediaSync.request }
+        public static var requested: String { L10n.MediaSync.requested }
+        public static var tapToDownload: String { L10n.MediaSync.tapToDownload }
+        public static var download: String { L10n.MediaSync.download }
+        public static var downloading: String { L10n.MediaSync.downloading }
         /// Settings group and page title.
-        public static let settingsTitle = "Storage & data"
-        public static let autoDownload = "Auto-download"
-        public static let wifi = "Wi-Fi"
-        public static let cellular = "Mobile data"
-        public static let bigFileNote = "Files over 100 MB always wait for a tap."
-        public static let unknownNote = "Media from people you haven’t accepted never downloads by itself."
-        public static let storage = "Storage on this device"
-        public static let byChat = "By chat"
-        public static let largest = "Largest files"
-        public static let deleteChat = "Delete media in this chat"
-        public static let deleteFile = "Delete"
-        public static let empty = "Nothing kept on this device yet."
-        public static let storageNote = "Photos, videos, voice messages and files from your chats are kept on this device, so they open at once, also when the server’s copy is gone."
-        public static let choicesNote = "These choices are for this device."
-        public static let deleteNote = "Deleting only frees space on this device. It never affects other people or your other devices."
-        public static let deleteChatTitle = "Delete media in this chat?"
-        public static let cancel = "Cancel"
+        public static var settingsTitle: String { L10n.Settings.groupStorage }
+        public static var autoDownload: String { L10n.Settings.autoDownload }
+        public static var wifi: String { L10n.Settings.networkWifi }
+        public static var cellular: String { L10n.Settings.networkCellular }
+        public static var bigFileNote: String { L10n.Settings.bigFileNote }
+        public static var unknownNote: String { L10n.Settings.unknownSenderNote }
+        public static var storage: String { L10n.Settings.storageAppleTitle }
+        public static var byChat: String { L10n.Settings.byChat }
+        public static var largest: String { L10n.Settings.largestFiles }
+        public static var deleteChat: String { L10n.Settings.deleteChatMedia }
+        public static var deleteFile: String { L10n.Common.delete }
+        public static var empty: String { L10n.Settings.storageEmptyApple }
+        public static var storageNote: String { L10n.Settings.storageAppleNote }
+        public static var choicesNote: String { L10n.Settings.choicesNoteApple }
+        public static var deleteNote: String { L10n.Settings.deleteNoteApple }
+        public static var deleteChatTitle: String { L10n.Settings.deleteChatTitle }
+        public static var cancel: String { L10n.Common.cancel }
         /// "3 files (4.2 MB) from Lena leave this device. Messages stay, and other people and your
         /// other devices keep their copies."
         public static func deleteChatBody(files count: Int, bytes: Int, title: String) -> String {
-            "\(files(count)) (\(MediaSyncLogic.format(bytes))) from \(title) leave this device. Messages stay, and other people and your other devices keep their copies."
+            L10n.Settings.deleteChatBodyApple(files: files(count), size: MediaSyncLogic.format(bytes), chat: title)
         }
-        public static let deletedToast = "Deleted from this device."
-        public static let requestFailed = "The request couldn’t be sent. Try again."
+        public static var deletedToast: String { L10n.Settings.deletedFromDevice }
+        public static var requestFailed: String { L10n.MediaSync.requestFailed }
         /// The composer's default retention line (was "Kept for 7 days").
-        public static let keptDefault = "Kept in the chat"
-        public static let transferPrefix = "Transferring chats and media from your other device"
+        public static var keptDefault: String { L10n.MediaSync.keptDefault }
+        public static var transferPrefix: String { L10n.MediaSync.transferring }
 
         /// "Transferring chats and media from your other device · 34 %".
-        public static func transfer(percent: Int) -> String { "\(transferPrefix) · \(percent) %" }
+        public static func transfer(percent: Int) -> String { L10n.MediaSync.transferringPercent(percent: percent) }
         /// "1 file", "12 files".
-        public static func files(_ count: Int) -> String { count == 1 ? "1 file" : "\(count) files" }
+        public static func files(_ count: Int) -> String { L10n.Settings.storageFiles(count: count) }
         /// "4.2 MB used by 12 files".
-        public static func total(_ bytes: Int, files count: Int) -> String { "\(MediaSyncLogic.format(bytes)) used by \(files(count))" }
+        public static func total(_ bytes: Int, files count: Int) -> String {
+            L10n.plain(L10n.Settings.storageUsedBy(count: count, size: MediaSyncLogic.format(bytes)))
+        }
         /// Web only (no native app paired): "Available for 3 more days · Get the app to keep it".
         public static func moreDays(_ days: Int) -> String {
-            "Available for \(days) more \(days == 1 ? "day" : "days") · Get the app to keep it"
+            days <= 0 ? L10n.MediaSync.availableUntilToday : L10n.MediaSync.availableDays(count: days)
         }
     }
 
@@ -73,10 +75,10 @@ public enum MediaSyncLogic {
         public var id: String { rawValue }
         public var label: String {
             switch self {
-            case .voice: "Voice messages"
-            case .photo: "Photos"
-            case .video: "Videos"
-            case .file: "Files"
+            case .voice: L10n.Settings.mediaVoice
+            case .photo: L10n.Settings.mediaPhotos
+            case .video: L10n.Settings.mediaVideos
+            case .file: L10n.Settings.mediaFiles
             }
         }
         public init(_ kind: ChatMedia.Kind) {
@@ -139,7 +141,7 @@ public enum MediaSyncLogic {
     // MARK: Keys and parts
 
     /// `chat/message/index`: how the core, the store and requests name one item (core `item_key`).
-    public static func itemKey(chat: String, message: String, index: Int) -> String { "\(chat)/\(message)/\(index)" }
+    public static func itemKey(chat: String, message: String, index: Int) -> String { "\(chat)/\(message)/\(index)" } // i18n-ignore: storage key
 
     /// A folder name for a chat or message id: kept when it is plain (letters, digits, `-`, `_`,
     /// `.`), else `x` + its UTF-8 bytes in hex, so no id can leave its folder.
@@ -226,7 +228,7 @@ public enum MediaSyncLogic {
     /// "820 KB", "4.2 MB", "1.3 GB".
     public static func format(_ bytes: Int) -> String {
         let gb = 1024 * 1024 * 1024
-        if bytes >= gb { return String(format: "%.1f GB", Double(bytes) / Double(gb)) }
+        if bytes >= gb { return "\(L10nFormat.number(Double(bytes) / Double(gb), fractionDigits: 1)) GB" } // i18n-ignore: unit
         return ChatFilesLogic.format(bytes)
     }
 
@@ -352,7 +354,7 @@ public enum MediaSyncDemo {
         Seed(chat: "makers", id: "media-demo-makers", authorId: "ellie", text: "Before and after the repair", daysAgo: 12,
              pictures: [Picture(seed: 21, width: 1600, height: 1000), Picture(seed: 22, width: 1600, height: 1000)], kept: true),
         Seed(chat: linkChatId, id: "media-demo-link-media", authorId: "jonas",
-             text: "Here’s our route and a short clip from last week’s ride.", daysAgo: 1,
+             text: "Here’s our route and a short clip from last week’s ride.", daysAgo: 1, // i18n-ignore: demo chat content
              pictures: [Picture(seed: 31, width: 1600, height: 1100)], video: true),
         Seed(chat: linkChatId, id: "media-demo-link-voice", authorId: "jonas", text: "", daysAgo: 1, pictures: [], voice: true),
     ]
@@ -363,7 +365,7 @@ public enum MediaSyncDemo {
     public static func media(_ seed: Seed, blur: (Picture) -> String?) -> [ChatMedia] {
         var out = seed.pictures.enumerated().map { offset, picture -> ChatMedia in
             var item = ChatMedia(kind: .image, width: picture.width, height: picture.height, blur: blur(picture),
-                                 filename: "\(seed.id)-\(offset + 1).jpg", mime: "image/jpeg")
+                                 filename: "\(seed.id)-\(offset + 1).jpg", mime: "image/jpeg") // i18n-ignore: file name
             item.size = 180_000 + picture.seed * 9_000
             return item
         }
