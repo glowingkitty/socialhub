@@ -73,17 +73,17 @@ export default function HistorySetup({ history, onClose, pollEvery = 3000 }: His
         <>
           <h2 id={`${id}-title`}>{SETUP_COPY.title}</h2>
           <p>{SETUP_COPY.note}</p>
-          <div className="history-choices" role="list">
-            <button type="button" role="listitem" className="history-choice" onClick={() => void ask()}>
+          <div className="history-choices">
+            <button type="button" className="history-choice" onClick={() => void ask()}>
               <strong>{SETUP_COPY.transfer}</strong><small>{SETUP_COPY.transferNote}</small>
             </button>
-            <button type="button" role="listitem" className="history-choice" onClick={() => setStep("file")}>
+            <button type="button" className="history-choice" onClick={() => setStep("file")}>
               <strong>{SETUP_COPY.file}</strong><small>{HISTORY_COPY.fileNote}</small>
             </button>
-            <button type="button" role="listitem" className="history-choice" onClick={() => setStep("cloud")}>
+            <button type="button" className="history-choice" onClick={() => setStep("cloud")}>
               <strong>{SETUP_COPY.cloud}</strong><small>{HISTORY_COPY.cloudNote}</small>
             </button>
-            <button type="button" role="listitem" className="history-choice quiet" onClick={onClose}>
+            <button type="button" className="history-choice quiet" onClick={onClose}>
               <strong>{SETUP_COPY.skip}</strong><small>{SETUP_COPY.skipNote}</small>
             </button>
           </div>

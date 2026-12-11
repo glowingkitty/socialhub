@@ -37,13 +37,9 @@
   display: grid; gap: 2px; text-align: start; width: 100%;
   padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line);
   background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
-  box-shadow: var(--elevation-1, 0 1px 3px rgb(0 0 0 / .12));
-  transition: transform var(--transition-fast, .15s) ease, box-shadow var(--transition-fast, .15s) ease, background var(--transition-fast, .15s) ease;
 }
-.history-choice:hover { background: var(--surface-soft, var(--line)); box-shadow: var(--elevation-2, 0 3px 8px rgb(0 0 0 / .16)); }
-.history-choice:active { transform: scale(.98); }
+.history-choice:hover { background: var(--surface-soft, var(--line)); }
 .history-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .history-choice strong { font-size: .95rem; }
 .history-choice small { color: var(--muted); font-size: .78rem; line-height: 1.4; }
-.history-choice.quiet { box-shadow: none; background: transparent; }
-@media (prefers-reduced-motion: reduce) { .history-choice { transition: none; } .history-choice:active { transform: none; } }
+.history-choice.quiet { background: var(--surface-soft, var(--line)); border-color: transparent; }
