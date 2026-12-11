@@ -3589,6 +3589,9 @@ Parity pass (7 Dec 2026, against web `ProfilePictureCarousel`, `PictureLikers`, 
 `ProfileMediaSheet`): wording, labels, the Past (n) tab rule (shown while there are past pictures
 or while open) and "No past pictures." match; "Liked by" is a modal on web and a panel over the
 viewer on Apple (same content).
+Translation (11 Dec 2026): all of it is in the `pictures` namespace (web `t("pictures.…")`, Apple
+`L10n.Pictures` through `ProfilePictureCopy`), English and German; month/year and counts use the
+locale formatters. Apple's Reply button now shows its word next to the icon, like the web.
 
 ## Pending web changes
 
