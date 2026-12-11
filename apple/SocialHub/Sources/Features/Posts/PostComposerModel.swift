@@ -267,7 +267,7 @@ final class PostComposerModel {
 
     /// Changes when the audience or an item's upload phase changes (web `uploadKey` effect).
     var aiSyncKey: String {
-        audience + "|" + media.map { "\($0.id):\(upload($0.id)?.phase.rawValue ?? ""):\(sendable($0.id))" }.joined(separator: "|")
+        audience + "|" + media.map { "\($0.id):\(upload($0.id)?.phase.rawValue ?? ""):\(sendable($0.id))" }.joined(separator: "|") // i18n-ignore: debug key
     }
 
     /// Start each public draft item's AI check as soon as its upload is complete (in the
@@ -288,7 +288,7 @@ final class PostComposerModel {
         if arguments.contains("-SHUITest"), let index = arguments.firstIndex(of: "-SHComposerPreview"),
            arguments.indices.contains(index + 1) {
             applyPreview(arguments[index + 1], files: app.postDraft.files)
-            closeTrace.append("preview \(picker.map { "\($0)" } ?? "none")")
+            closeTrace.append("preview \(picker.map { "\($0)" } ?? "none")") // i18n-ignore: debug key
             return
         }
         Task { await loadQuota() }
@@ -739,7 +739,7 @@ final class PostComposerModel {
                 if !self.isPreview { app.postDraft.remove([id]) }
                 if self.live && self.sendable(prepared.id) { app.guest.live?.uploads.add(prepared) }
             case .failure(let failure):
-                self.error = (failure as? LocalizedError)?.errorDescription ?? "Couldn’t apply your edits."
+                self.error = (failure as? LocalizedError)?.errorDescription ?? L10n.Composer.editError
             }
         }
     }
@@ -880,8 +880,8 @@ final class PostComposerModel {
         } catch {
             let underlying = error as NSError
             self.error = underlying.domain == NSCocoaErrorDomain && underlying.code == CocoaError.fileWriteOutOfSpace.rawValue
-                ? "This device is out of demo storage. Remove an attachment or reset demo data and try again."
-                : "Couldn’t save this post on this device. Your draft is still here."
+                ? L10n.Composer.errorStorage
+                : L10n.Composer.errorSaveLocal
             return false
         }
     }
@@ -941,13 +941,13 @@ final class PostComposerModel {
                 let count = trimmed.count
                 var list: [CrosspostProblem] = []
                 if count > limit {
-                    list.append(CrosspostProblem(blocks: true, text: "\(Crosspost.serviceName(channel.service)) allows \(limit) characters; this post has \(count).", constraint: "text"))
+                    list.append(CrosspostProblem(blocks: true, text: "\(Crosspost.serviceName(channel.service)) allows \(limit) characters; this post has \(count).", constraint: "text")) // i18n-ignore: preview fixture
                 }
                 if channel.service == "instagram" && kinds.isEmpty {
-                    list.append(CrosspostProblem(blocks: true, text: "Instagram needs a photo or video.", constraint: "needs_media"))
+                    list.append(CrosspostProblem(blocks: true, text: "Instagram needs a photo or video.", constraint: "needs_media")) // i18n-ignore: preview fixture
                 }
                 if channel.service == "mastodon" && media.count > 4 {
-                    list.append(CrosspostProblem(blocks: true, text: "allows up to 4 photos", attachment: 4))
+                    list.append(CrosspostProblem(blocks: true, text: "allows up to 4 photos", attachment: 4)) // i18n-ignore: preview fixture
                 }
                 out[channel.id] = list
             }
@@ -1023,8 +1023,8 @@ final class PostComposerModel {
                                next: count == 1 ? "public_pause" : "suspension",
                                suspendedFlag: count >= 3, reviewPending: count >= 3 && review)
         }
-        let threat = "It looks like a threat of violence."
-        let graphic = "It shows or glorifies graphic violence."
+        let threat = "It looks like a threat of violence." // i18n-ignore: preview fixture
+        let graphic = "It shows or glorifies graphic violence." // i18n-ignore: preview fixture
         /// The check's answer to a public post: flagged text and/or media by index (posting.md "Strikes").
         func blockedAnswer(_ category: String, _ reason: String, text flagText: Bool, media flagMedia: [Int]) -> PublishOutcome {
             PublishOutcome(id: "rejected-post", status: PostStatus.blocked.rawValue, reason: reason,
@@ -1034,22 +1034,22 @@ final class PostComposerModel {
         }
         switch name {
         case "uploading":
-            text = "Picnic photos from Sunday."
+            text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos
             previewUploads = ["photo-a": MediaUploadState(phase: .uploading, done: 3, total: 8),
                               "photo-b": MediaUploadState(phase: .waiting, done: 0, total: 6)]
         case "preparingVideo":
-            text = "The lake at dusk."
+            text = "The lake at dusk." // i18n-ignore: preview fixture
             preparing = [PreparingTile(id: "clip", video: true, progress: 0.42)]
         case "posting":
-            text = "Picnic photos from Sunday."
+            text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos
             previewUploads = ["photo-a": MediaUploadState(phase: .uploaded, done: 8, total: 8),
                               "photo-b": MediaUploadState(phase: .uploading, done: 2, total: 6)]
             publishing = true
             posting = .uploading(done: 10, total: 14, file: 2, files: 2)
         case "checking":
-            text = "Lovely morning at the market."
+            text = "Lovely morning at the market." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             media = Array(photos.suffix(1))
@@ -1058,7 +1058,7 @@ final class PostComposerModel {
             posting = .checking
         // A rejected public post: the flagged text is highlighted, the flagged image marked (Post waits).
         case "blockedText":
-            text = "I know where you live."
+            text = "I know where you live." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             flaggedText = FlaggedText(text: text, category: "threat", reason: threat)
@@ -1066,7 +1066,7 @@ final class PostComposerModel {
             blocked = answer.moderation
             blockedId = answer.id
         case "flaggedImage":
-            text = "Evening sky."
+            text = "Evening sky." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             media = photos
@@ -1078,12 +1078,12 @@ final class PostComposerModel {
             blockedId = answer.id
         // Pressing Post answers like the server: the first image (or the text) is flagged.
         case "flagImageOnPost":
-            text = "Evening sky."
+            text = "Evening sky." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             previewPublish = blockedAnswer("violence", graphic, text: false, media: [0])
         case "flagTextOnPost":
-            text = "I know where you live."
+            text = "I know where you live." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             previewPublish = blockedAnswer("threat", threat, text: true, media: [])
@@ -1092,7 +1092,7 @@ final class PostComposerModel {
         // default channels (summary line); a Met draft with the button disabled and the reason.
         case "crosspostPicker", "composerCompact":
             let compact = name == "composerCompact"
-            text = compact ? "Market day!" : "Market day! " + String(repeating: "Fresh bread, cheese and the first oranges of the season. ", count: 6)
+            text = compact ? "Market day!" : "Market day! " + String(repeating: "Fresh bread, cheese and the first oranges of the season. ", count: 6) // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             previewBuffer = Self.previewBuffer(defaults: compact ? ["ch_mastodon", "ch_bluesky"] : ["ch_mastodon", "ch_bluesky", "ch_instagram"])
@@ -1102,20 +1102,20 @@ final class PostComposerModel {
             }
             if !compact { picker = .audience }
         case "crosspostPublic":
-            text = "Lovely morning at the market."
+            text = "Lovely morning at the market." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             previewBuffer = Self.previewBuffer(defaults: ["ch_mastodon", "ch_bluesky"])
         case "crosspostPrivate":
-            text = "Dinner with the climbing group."
+            text = "Dinner with the climbing group." // i18n-ignore: preview fixture
             previewPublic = true
             previewBuffer = Self.previewBuffer(defaults: ["ch_mastodon", "ch_bluesky"])
         case "photoLocation":
-            text = "A coastal walk."
+            text = "A coastal walk." // i18n-ignore: preview fixture
             media = Array(photos.prefix(1))
             if let photo = media.first { photoPositions[photo.id] = GeoPoint(latitude: 38.711, longitude: -9.141) }
         case "publicPaused":
-            text = "Back at the market."
+            text = "Back at the market." // i18n-ignore: preview fixture
             previewPublic = true
             picker = .audience
             self.standing = standing(2)
@@ -1125,16 +1125,16 @@ final class PostComposerModel {
             self.standing = standing(3, review: true)
         // A public draft that looks like paid promotion, a normal one, and the question itself.
         case "promoDraft", "paidQuestion":
-            text = "Sponsored by Lakeside Coffee: use my code LAKE10 for a free refill."
+            text = "Sponsored by Lakeside Coffee: use my code LAKE10 for a free refill." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             if name == "paidQuestion" { paidQuestion = "" }
         case "normalPublicDraft":
-            text = "Lovely morning at the market."
+            text = "Lovely morning at the market." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
         case "restored":
-            text = "Half-written post about the picnic"
+            text = "Half-written post about the picnic" // i18n-ignore: preview fixture
             media = Array(photos.prefix(1))
             restored = true
             previewUploads = ["photo-a": MediaUploadState(phase: .uploading, done: 1, total: 4)]
@@ -1145,24 +1145,24 @@ final class PostComposerModel {
         // The quota note near the limit and the limit-reached notes (web PostComposer.preview.ts).
         // Near the limit: 2 public posts left today.
         case "quota":
-            text = "Lovely morning at the market."
+            text = "Lovely morning at the market." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             media = Array(photos.suffix(1))
             previewUploads = ["photo-b": MediaUploadState(phase: .uploaded, done: 6, total: 6)]
             quota = Self.previewQuota([.publicPosts: (12, 8), .publicMedia: (2, 2)])
         case "quotaPrivate":
-            text = "Picnic photos from Sunday."
+            text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos
             quota = Self.previewQuota([.privatePosts: (298, 0), .privateMedia: (12, 4)])
         // Plenty left: no note at all (the server enforces the limits in the background).
         case "quotaPlenty":
-            text = "Picnic photos from Sunday."
+            text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos
             quota = Self.previewQuota([.privatePosts: (41, 0), .privateMedia: (12, 4)])
         // A video with a full day of photo units: videos have their own allowance, so it can be posted.
         case "quotaVideo":
-            text = "The lake at dusk."
+            text = "The lake at dusk." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             if var clip = try? PostMediaPreparation.stripes(id: "clip", colours: [0x1d3557, 0x457b9d, 0xa8dadc, 0xf1faee], files: files) {
@@ -1173,7 +1173,7 @@ final class PostComposerModel {
             previewUploads = ["clip": MediaUploadState(phase: .uploaded, done: 9, total: 9)]
             quota = Self.previewQuota([.publicMedia: (5, 5)])
         case "quotaPromo":
-            text = "First post!"
+            text = "First post!" // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             var promo = Self.previewQuota([.publicPosts: (1, 1)], limits: [.publicPosts: (300, 20), .publicMedia: (50, 10)])
@@ -1184,13 +1184,13 @@ final class PostComposerModel {
         case "textLimit":
             text = String(repeating: "a", count: PostTextLimit.counterFrom - 1)
         case "quotaReached":
-            text = "One more for today."
+            text = "One more for today." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             quota = Self.previewQuota([.publicPosts: (10, 10)])
         // Upload-time AI check of a public draft (owner decision, 29 Nov 2026).
         case "aiChecking", "aiLabelled", "aiPrivate", "aiFailed":
-            text = "Market morning."
+            text = "Market morning." // i18n-ignore: preview fixture
             audience = name == "aiPrivate" ? "met" : "public"
             previewPublic = true
             media = name == "aiFailed" ? Array(photos.prefix(1)) : photos
@@ -1207,14 +1207,14 @@ final class PostComposerModel {
         // post/postEmpty): a nearby venue chosen (tap the chip to change it, × to remove it), just
         // the city, the picker open at the venue, and the picker before any lookup.
         case "located", "pickerPost":
-            text = "Soldering evening."
-            place = MeetingPlace(name: "xHain Hack & Makespace", city: "Berlin", country: "Germany",
+            text = "Soldering evening." // i18n-ignore: preview fixture
+            place = MeetingPlace(name: "xHain Hack & Makespace", city: "Berlin", country: "Germany", // i18n-ignore: preview fixture
                                  latitude: 52.51321, longitude: 13.45371, source: "nearby")
-            location = PostLocation.make(precision: "exact", label: "xHain Hack & Makespace, Berlin", latitude: 52.51321, longitude: 13.45371)
+            location = PostLocation.make(precision: "exact", label: "xHain Hack & Makespace, Berlin", latitude: 52.51321, longitude: 13.45371) // i18n-ignore: preview fixture
             if name == "pickerPost" { picker = .location }
         case "cityOnly":
-            text = "Soldering evening."
-            location = PostLocation.make(precision: "city", label: "Berlin", latitude: 52.52, longitude: 13.405)
+            text = "Soldering evening." // i18n-ignore: preview fixture
+            location = PostLocation.make(precision: "city", label: "Berlin", latitude: 52.52, longitude: 13.405) // i18n-ignore: preview fixture
         case "pickerPostEmpty":
             picker = .location
         // The photo editor on an original stand-in photo (web PhotoEditor.preview.ts default/edited).
@@ -1226,7 +1226,7 @@ final class PostComposerModel {
             viewing = 0
             editing = photo.id
         case "quotaMediaReached":
-            text = "Picnic photos from Sunday."
+            text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             media = photos

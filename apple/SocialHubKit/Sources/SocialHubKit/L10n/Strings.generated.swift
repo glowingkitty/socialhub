@@ -83,6 +83,249 @@ extension L10n {
         public static var yes: String { L10n.string("common.yes", "Yes") }
     }
 
+    public enum Composer {
+        /// Add location
+        public static var a11yAddLocation: String { L10n.string("composer.a11yAddLocation", "Add location") }
+        /// Add photos or a video
+        public static var a11yAddMedia: String { L10n.string("composer.a11yAddMedia", "Add photos or a video") }
+        /// Add a sketch
+        public static var a11yAddSketch: String { L10n.string("composer.a11yAddSketch", "Add a sketch") }
+        /// Attachments
+        public static var a11yAttachments: String { L10n.string("composer.a11yAttachments", "Attachments") }
+        /// Audience: {audience}
+        public static func a11yAudience(audience: String) -> String { L10n.format("composer.a11yAudience", "Audience: %1$@", [L10n.Arg.string(audience)]) }
+        /// Camera
+        public static var a11yCamera: String { L10n.string("composer.a11yCamera", "Camera") }
+        /// Change location {place}
+        public static func a11yChangeLocation(place: String) -> String { L10n.format("composer.a11yChangeLocation", "Change location %1$@", [L10n.Arg.string(place)]) }
+        /// Checking whether it is AI generated
+        public static var a11yCheckingAi: String { L10n.string("composer.a11yCheckingAi", "Checking whether it is AI generated") }
+        /// Choose location
+        public static var a11yChooseLocation: String { L10n.string("composer.a11yChooseLocation", "Choose location") }
+        /// Create a post
+        public static var a11yCreatePost: String { L10n.string("composer.a11yCreatePost", "Create a post") }
+        /// Flagged
+        public static var a11yFlagged: String { L10n.string("composer.a11yFlagged", "Flagged") }
+        /// Post not published
+        public static var a11yNotPublished: String { L10n.string("composer.a11yNotPublished", "Post not published") }
+        /// Open
+        public static var a11yOpen: String { L10n.string("composer.a11yOpen", "Open") }
+        /// Open photo preview
+        public static var a11yOpenPhotoPreview: String { L10n.string("composer.a11yOpenPhotoPreview", "Open photo preview") }
+        /// Open video preview
+        public static var a11yOpenVideoPreview: String { L10n.string("composer.a11yOpenVideoPreview", "Open video preview") }
+        /// photo uploaded
+        public static var a11yPhotoUploaded: String { L10n.string("composer.a11yPhotoUploaded", "photo uploaded") }
+        /// Posting progress
+        public static var a11yPostingProgress: String { L10n.string("composer.a11yPostingProgress", "Posting progress") }
+        /// Remove location {place}
+        public static func a11yRemoveLocation(place: String) -> String { L10n.format("composer.a11yRemoveLocation", "Remove location %1$@", [L10n.Arg.string(place)]) }
+        /// Remove photo
+        public static var a11yRemovePhoto: String { L10n.string("composer.a11yRemovePhoto", "Remove photo") }
+        /// Remove video
+        public static var a11yRemoveVideo: String { L10n.string("composer.a11yRemoveVideo", "Remove video") }
+        /// Shows the choices
+        public static var a11yShowsChoices: String { L10n.string("composer.a11yShowsChoices", "Shows the choices") }
+        /// Stop preparing photo
+        public static var a11yStopPreparingPhoto: String { L10n.string("composer.a11yStopPreparingPhoto", "Stop preparing photo") }
+        /// Stop preparing video
+        public static var a11yStopPreparingVideo: String { L10n.string("composer.a11yStopPreparingVideo", "Stop preparing video") }
+        /// Take a photo or video
+        public static var a11yTakePhoto: String { L10n.string("composer.a11yTakePhoto", "Take a photo or video") }
+        /// Post attachments and audience
+        public static var a11yTools: String { L10n.string("composer.a11yTools", "Post attachments and audience") }
+        /// video uploaded
+        public static var a11yVideoUploaded: String { L10n.string("composer.a11yVideoUploaded", "video uploaded") }
+        /// This looks AI-generated. It will be labelled as AI on your post.
+        public static var aiLooksGenerated: String { L10n.string("composer.aiLooksGenerated", "This looks AI-generated. It will be labelled as AI on your post.") }
+        /// Also posting to {services} via Buffer.
+        public static func alsoPostingTo(services: String) -> String { L10n.format("composer.alsoPostingTo", "Also posting to %1$@ via Buffer.", [L10n.Arg.string(services)]) }
+        /// Also posting to {services} via Buffer (queue).
+        public static func alsoPostingToQueue(services: String) -> String { L10n.format("composer.alsoPostingToQueue", "Also posting to %1$@ via Buffer (queue).", [L10n.Arg.string(services)]) }
+        /// Photo preview
+        public static var altPhotoPreview: String { L10n.string("composer.altPhotoPreview", "Photo preview") }
+        /// Video preview
+        public static var altVideoPreview: String { L10n.string("composer.altVideoPreview", "Video preview") }
+        /// Couldn’t send your answer. Try again.
+        public static var answerError: String { L10n.string("composer.answerError", "Couldn’t send your answer. Try again.") }
+        /// Applying edits…
+        public static var applyingEdits: String { L10n.string("composer.applyingEdits", "Applying edits…") }
+        /// Close friends
+        public static var audienceCloseFriends: String { L10n.string("composer.audienceCloseFriends", "Close friends") }
+        /// Everyone
+        public static var audienceEveryone: String { L10n.string("composer.audienceEveryone", "Everyone") }
+        /// Met
+        public static var audienceMetShort: String { L10n.string("composer.audienceMetShort", "Met") }
+        /// People I’ve met
+        public static var audiencePeopleMet: String { L10n.string("composer.audiencePeopleMet", "People I’ve met") }
+        /// Your post couldn’t be shared.
+        public static var backgroundFailed: String { L10n.string("composer.backgroundFailed", "Your post couldn’t be shared.") }
+        /// Your post is shared.
+        public static var backgroundShared: String { L10n.string("composer.backgroundShared", "Your post is shared.") }
+        /// Sharing your post
+        public static var backgroundTaskTitle: String { L10n.string("composer.backgroundTaskTitle", "Sharing your post") }
+        /// Posted.
+        public static var barPosted: String { L10n.string("composer.barPosted", "Posted.") }
+        /// Preparing media… {percent}%
+        public static func barPreparingMedia(percent: String) -> String { L10n.format("composer.barPreparingMedia", "Preparing media… %1$@%%", [L10n.Arg.string(percent)]) }
+        /// Preparing video… {percent}%
+        public static func barPreparingVideo(percent: String) -> String { L10n.format("composer.barPreparingVideo", "Preparing video… %1$@%%", [L10n.Arg.string(percent)]) }
+        /// Publishing…
+        public static var barPublishing: String { L10n.string("composer.barPublishing", "Publishing…") }
+        /// Sharing your post…
+        public static var barSharing: String { L10n.string("composer.barSharing", "Sharing your post…") }
+        /// Uploading photo… {percent}%
+        public static func barUploadingPhoto(percent: String) -> String { L10n.format("composer.barUploadingPhoto", "Uploading photo… %1$@%%", [L10n.Arg.string(percent)]) }
+        /// Uploading photo {file} of {files}… {percent}%
+        public static func barUploadingPhotoOf(file: String, files: String, percent: String) -> String { L10n.format("composer.barUploadingPhotoOf", "Uploading photo %1$@ of %2$@… %3$@%%", [L10n.Arg.string(file), L10n.Arg.string(files), L10n.Arg.string(percent)]) }
+        /// Uploading photos… {percent}%
+        public static func barUploadingPhotos(percent: String) -> String { L10n.format("composer.barUploadingPhotos", "Uploading photos… %1$@%%", [L10n.Arg.string(percent)]) }
+        /// Uploading video… {percent}%
+        public static func barUploadingVideo(percent: String) -> String { L10n.format("composer.barUploadingVideo", "Uploading video… %1$@%%", [L10n.Arg.string(percent)]) }
+        /// Uploading video {file} of {files}… {percent}%
+        public static func barUploadingVideoOf(file: String, files: String, percent: String) -> String { L10n.format("composer.barUploadingVideoOf", "Uploading video %1$@ of %2$@… %3$@%%", [L10n.Arg.string(file), L10n.Arg.string(files), L10n.Arg.string(percent)]) }
+        /// It wasn’t published. You can edit it and try again.
+        public static var blockedHint: String { L10n.string("composer.blockedHint", "It wasn’t published. You can edit it and try again.") }
+        /// It wasn’t published. Change the highlighted text and remove the marked image, then post again.
+        public static var blockedHintBoth: String { L10n.string("composer.blockedHintBoth", "It wasn’t published. Change the highlighted text and remove the marked image, then post again.") }
+        /// It wasn’t published. Remove the marked image and post again.
+        public static var blockedHintMedia: String { L10n.string("composer.blockedHintMedia", "It wasn’t published. Remove the marked image and post again.") }
+        /// It wasn’t published. Change the highlighted text and post again.
+        public static var blockedHintText: String { L10n.string("composer.blockedHintText", "It wasn’t published. Change the highlighted text and post again.") }
+        /// The camera couldn’t be opened. You can choose a photo instead.
+        public static var cameraError: String { L10n.string("composer.cameraError", "The camera couldn’t be opened. You can choose a photo instead.") }
+        /// Capture photo
+        public static var capturePhoto: String { L10n.string("composer.capturePhoto", "Capture photo") }
+        /// Choose audience
+        public static var chooseAudience: String { L10n.string("composer.chooseAudience", "Choose audience") }
+        /// The city couldn’t be found. Choose a place instead.
+        public static var cityNotFound: String { L10n.string("composer.cityNotFound", "The city couldn’t be found. Choose a place instead.") }
+        /// Close camera
+        public static var closeCamera: String { L10n.string("composer.closeCamera", "Close camera") }
+        /// Community Guidelines
+        public static var communityGuidelines: String { L10n.string("composer.communityGuidelines", "Community Guidelines") }
+        /// {count} / {limit}
+        public static func counter(count: String, limit: String) -> String { L10n.format("composer.counter", "%1$@ / %2$@", [L10n.Arg.string(count), L10n.Arg.string(limit)]) }
+        /// Country
+        public static var country: String { L10n.string("composer.country", "Country") }
+        /// Country · {country}
+        public static func countryNamed(country: String) -> String { L10n.format("composer.countryNamed", "Country · %1$@", [L10n.Arg.string(country)]) }
+        /// Discard draft
+        public static var discardDraft: String { L10n.string("composer.discardDraft", "Discard draft") }
+        /// Discard post
+        public static var discardPost: String { L10n.string("composer.discardPost", "Discard post") }
+        /// Couldn’t apply your edits.
+        public static var editError: String { L10n.string("composer.editError", "Couldn’t apply your edits.") }
+        /// Edit and try again
+        public static var editTryAgain: String { L10n.string("composer.editTryAgain", "Edit and try again") }
+        /// Create an account to share posts. Your draft stays here.
+        public static var errorGuest: String { L10n.string("composer.errorGuest", "Create an account to share posts. Your draft stays here.") }
+        /// Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.
+        public static var errorPublicPaused: String { L10n.string("composer.errorPublicPaused", "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.") }
+        /// You can post publicly again on {date}. Choose Met or Close friends meanwhile.
+        public static func errorPublicPausedUntil(date: String) -> String { L10n.format("composer.errorPublicPausedUntil", "You can post publicly again on %1$@. Choose Met or Close friends meanwhile.", [L10n.Arg.string(date)]) }
+        /// You’re posting a lot right now. Try again in a few minutes. Your draft is still here.
+        public static var errorRateLimited: String { L10n.string("composer.errorRateLimited", "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.") }
+        /// Couldn’t save this post on this device. Your draft is still here.
+        public static var errorSaveLocal: String { L10n.string("composer.errorSaveLocal", "Couldn’t save this post on this device. Your draft is still here.") }
+        /// Couldn’t share this post. Your draft is still here.
+        public static var errorShare: String { L10n.string("composer.errorShare", "Couldn’t share this post. Your draft is still here.") }
+        /// This device is out of demo storage. Remove an attachment or reset demo data and try again.
+        public static var errorStorage: String { L10n.string("composer.errorStorage", "This device is out of demo storage. Remove an attachment or reset demo data and try again.") }
+        /// Couldn’t upload your media. Check your connection and press Post to try again.
+        public static var errorUpload: String { L10n.string("composer.errorUpload", "Couldn’t upload your media. Check your connection and press Post to try again.") }
+        /// Finding the city…
+        public static var findingCity: String { L10n.string("composer.findingCity", "Finding the city…") }
+        /// Your post is waiting for review. Only you can see it until then.
+        public static var held: String { L10n.string("composer.held", "Your post is waiting for review. Only you can see it until then.") }
+        /// Just the city
+        public static var justCity: String { L10n.string("composer.justCity", "Just the city") }
+        /// Just the city · {city}
+        public static func justCityNamed(city: String) -> String { L10n.format("composer.justCityNamed", "Just the city · %1$@", [L10n.Arg.string(city)]) }
+        /// Your post
+        public static var labelYourPost: String { L10n.string("composer.labelYourPost", "Your post") }
+        /// {count, plural, one {The marked image breaks the community guidelines: {category}.} other {The marked images break the community guidelines: {category}.}}
+        public static func mediaFlagged(count: Int, category: String) -> String { L10n.plural("composer.mediaFlagged", count: count, english: L10n.Forms(one: "The marked image breaks the community guidelines: %2$@.", other: "The marked images break the community guidelines: %2$@."), [L10n.Arg.int(count), L10n.Arg.string(category)], countIndex: 0) }
+        /// {count, plural, one {Remove it to post.} other {Remove them to post.}}
+        public static func mediaFlaggedFix(count: Int) -> String { L10n.plural("composer.mediaFlaggedFix", count: count, english: L10n.Forms(one: "Remove it to post.", other: "Remove them to post."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Naming the place…
+        public static var namingPlace: String { L10n.string("composer.namingPlace", "Naming the place…") }
+        /// Nearby places and search use OpenStreetMap services from this browser. Only the place you choose goes into the post.
+        public static var osmNote: String { L10n.string("composer.osmNote", "Nearby places and search use OpenStreetMap services from this browser. Only the place you choose goes into the post.") }
+        /// {count, plural, other {# characters over the limit of {limit}. Shorten your post to share it.}}
+        public static func overLimit(count: Int, limit: String) -> String { L10n.plural("composer.overLimit", count: count, english: L10n.Forms(other: "%1$lld characters over the limit of %2$@. Shorten your post to share it."), [L10n.Arg.int(count), L10n.Arg.string(limit)], countIndex: 0) }
+        /// If someone paid you or gave you something for this post, it gets a small “Paid partnership” label. Answering never counts against you.
+        public static var paidExplain: String { L10n.string("composer.paidExplain", "If someone paid you or gave you something for this post, it gets a small “Paid partnership” label. Answering never counts against you.") }
+        /// Is this a paid partnership or ad?
+        public static var paidQuestion: String { L10n.string("composer.paidQuestion", "Is this a paid partnership or ad?") }
+        /// Yes, add the label
+        public static var paidYes: String { L10n.string("composer.paidYes", "Yes, add the label") }
+        /// Photos and videos
+        public static var photosAndVideos: String { L10n.string("composer.photosAndVideos", "Photos and videos") }
+        /// Choose a suggestion or tap the map to set the pin.
+        public static var pinHint: String { L10n.string("composer.pinHint", "Choose a suggestion or tap the map to set the pin.") }
+        /// What’s on your mind?
+        public static var placeholder: String { L10n.string("composer.placeholder", "What’s on your mind?") }
+        /// Post
+        public static var post: String { L10n.string("composer.post", "Post") }
+        /// Posting…
+        public static var posting: String { L10n.string("composer.posting", "Posting…") }
+        /// Couldn’t prepare that file.
+        public static var prepareError: String { L10n.string("composer.prepareError", "Couldn’t prepare that file.") }
+        /// Preparing photo…
+        public static var preparingPhoto: String { L10n.string("composer.preparingPhoto", "Preparing photo…") }
+        /// Preparing video…
+        public static var preparingVideo: String { L10n.string("composer.preparingVideo", "Preparing video…") }
+        /// Public posting is paused for your account. You can post publicly again on {date}.
+        public static func publicPaused(date: String) -> String { L10n.format("composer.publicPaused", "Public posting is paused for your account. You can post publicly again on %1$@.", [L10n.Arg.string(date)]) }
+        /// Public posting is paused for your account. You can post publicly again on {date}. Details are in Settings → Account and profile → Moderation status.
+        public static func publicPausedDetails(date: String) -> String { L10n.format("composer.publicPausedDetails", "Public posting is paused for your account. You can post publicly again on %1$@. Details are in Settings → Account and profile → Moderation status.", [L10n.Arg.string(date)]) }
+        /// Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.
+        public static var publicPausedPrivateOk: String { L10n.string("composer.publicPausedPrivateOk", "Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.") }
+        /// Remove this image
+        public static var removeFlaggedImage: String { L10n.string("composer.removeFlaggedImage", "Remove this image") }
+        /// Remove this video
+        public static var removeFlaggedVideo: String { L10n.string("composer.removeFlaggedVideo", "Remove this video") }
+        /// Your post wasn’t finished. It’s still here.
+        public static var restored: String { L10n.string("composer.restored", "Your post wasn’t finished. It’s still here.") }
+        /// You can still read posts and chat. Details are in Settings → Account and profile → Moderation status.
+        public static var restrictionDetails: String { L10n.string("composer.restrictionDetails", "You can still read posts and chat. Details are in Settings → Account and profile → Moderation status.") }
+        /// Posting is paused for your account. You can post again once a person has reviewed it.
+        public static var restrictionReview: String { L10n.string("composer.restrictionReview", "Posting is paused for your account. You can post again once a person has reviewed it.") }
+        /// Posting is paused for your account. You can post again once a person has reviewed it, not before {date}.
+        public static func restrictionReviewNotBefore(date: String) -> String { L10n.format("composer.restrictionReviewNotBefore", "Posting is paused for your account. You can post again once a person has reviewed it, not before %1$@.", [L10n.Arg.string(date)]) }
+        /// Posting is paused for your account. You can post again on {date}.
+        public static func restrictionUntil(date: String) -> String { L10n.format("composer.restrictionUntil", "Posting is paused for your account. You can post again on %1$@.", [L10n.Arg.string(date)]) }
+        /// Post shared.
+        public static var shared: String { L10n.string("composer.shared", "Post shared.") }
+        /// Post shared with the Paid partnership label.
+        public static var sharedPaid: String { L10n.string("composer.sharedPaid", "Post shared with the Paid partnership label.") }
+        /// This SVG couldn’t be opened.
+        public static var svgError: String { L10n.string("composer.svgError", "This SVG couldn’t be opened.") }
+        /// SVG from Files
+        public static var svgFromFiles: String { L10n.string("composer.svgFromFiles", "SVG from Files") }
+        /// This text breaks the community guidelines: {category}.
+        public static func textFlagged(category: String) -> String { L10n.format("composer.textFlagged", "This text breaks the community guidelines: %1$@.", [L10n.Arg.string(category)]) }
+        /// Change it to post.
+        public static var textFlaggedFix: String { L10n.string("composer.textFlaggedFix", "Change it to post.") }
+        /// {label} {percent}%
+        public static func tileProgress(label: String, percent: String) -> String { L10n.format("composer.tileProgress", "%1$@ %2$@%%", [L10n.Arg.string(label), L10n.Arg.string(percent)]) }
+        /// Uploading…
+        public static var tileUploading: String { L10n.string("composer.tileUploading", "Uploading…") }
+        /// Waiting…
+        public static var tileWaiting: String { L10n.string("composer.tileWaiting", "Waiting…") }
+        /// Choose up to eight photos or one video per post.
+        public static var tooManyMixed: String { L10n.string("composer.tooManyMixed", "Choose up to eight photos or one video per post.") }
+        /// Choose up to eight photos per post.
+        public static var tooManyPhotos: String { L10n.string("composer.tooManyPhotos", "Choose up to eight photos per post.") }
+        /// Upload paused
+        public static var uploadPaused: String { L10n.string("composer.uploadPaused", "Upload paused") }
+        /// This post violates the community guidelines: {category}
+        public static func violates(category: String) -> String { L10n.format("composer.violates", "This post violates the community guidelines: %1$@", [L10n.Arg.string(category)]) }
+        /// What this means
+        public static var whatThisMeans: String { L10n.string("composer.whatThisMeans", "What this means") }
+    }
+
     public enum Language {
         /// Changes the app’s menus and buttons. Posts and chats stay as people wrote them.
         public static var hint: String { L10n.string("language.hint", "Changes the app’s menus and buttons. Posts and chats stay as people wrote them.") }
@@ -92,5 +335,129 @@ extension L10n {
         public static var system: String { L10n.string("language.system", "System default") }
         /// System default ({language})
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
+    }
+
+    public enum Moderation {
+        /// endangering a child
+        public static var categoryChildSafety: String { L10n.string("moderation.categoryChildSafety", "endangering a child") }
+        /// false conspiracy claims
+        public static var categoryDisinformation: String { L10n.string("moderation.categoryDisinformation", "false conspiracy claims") }
+        /// harassment or bullying
+        public static var categoryHarassment: String { L10n.string("moderation.categoryHarassment", "harassment or bullying") }
+        /// hate or racism
+        public static var categoryHate: String { L10n.string("moderation.categoryHate", "hate or racism") }
+        /// content that isn’t allowed
+        public static var categoryOther: String { L10n.string("moderation.categoryOther", "content that isn’t allowed") }
+        /// encouraging self-harm
+        public static var categorySelfHarm: String { L10n.string("moderation.categorySelfHarm", "encouraging self-harm") }
+        /// sexual content
+        public static var categorySexual: String { L10n.string("moderation.categorySexual", "sexual content") }
+        /// spam or advertising
+        public static var categorySpam: String { L10n.string("moderation.categorySpam", "spam or advertising") }
+        /// threat of violence
+        public static var categoryThreat: String { L10n.string("moderation.categoryThreat", "threat of violence") }
+        /// insulting or abusive content
+        public static var categoryToxic: String { L10n.string("moderation.categoryToxic", "insulting or abusive content") }
+        /// graphic violence
+        public static var categoryViolence: String { L10n.string("moderation.categoryViolence", "graphic violence") }
+        /// This is your first strike, a warning. It counts for 30 days. A second strike within that time means 7 days without public posting. A third strike suspends your account until a person has reviewed it; it is not deleted.
+        public static var nextStepFirst: String { L10n.string("moderation.nextStepFirst", "This is your first strike, a warning. It counts for 30 days. A second strike within that time means 7 days without public posting. A third strike suspends your account until a person has reviewed it; it is not deleted.") }
+        /// This is your second strike: 7 days without public posting. A third strike within 30 days suspends your account until a person has reviewed it; it is not deleted.
+        public static var nextStepSecond: String { L10n.string("moderation.nextStepSecond", "This is your second strike: 7 days without public posting. A third strike within 30 days suspends your account until a person has reviewed it; it is not deleted.") }
+        /// Your account is suspended until a person has reviewed it. It is not deleted; only a person can decide about your account.
+        public static var nextStepSuspended: String { L10n.string("moderation.nextStepSuspended", "Your account is suspended until a person has reviewed it. It is not deleted; only a person can decide about your account.") }
+        /// A post the check stops before publishing gives no strike on its own. Three stopped posts within 7 days count as one strike; a credible threat of violence counts at once.
+        public static var ruleAttempts: String { L10n.string("moderation.ruleAttempts", "A post the check stops before publishing gives no strike on its own. Three stopped posts within 7 days count as one strike; a credible threat of violence counts at once.") }
+        /// A second strike within 30 days means 7 days without public posting.
+        public static var ruleSecond: String { L10n.string("moderation.ruleSecond", "A second strike within 30 days means 7 days without public posting.") }
+        /// A third strike suspends your account until a person has reviewed it. Your account is never deleted automatically.
+        public static var ruleThird: String { L10n.string("moderation.ruleThird", "A third strike suspends your account until a person has reviewed it. Your account is never deleted automatically.") }
+        /// One strike is a warning. Each strike counts for 30 days.
+        public static var ruleWarning: String { L10n.string("moderation.ruleWarning", "One strike is a warning. Each strike counts for 30 days.") }
+        /// A post stopped before publishing (a threat of violence).
+        public static var sourceAttemptThreat: String { L10n.string("moderation.sourceAttemptThreat", "A post stopped before publishing (a threat of violence).") }
+        /// {count, plural, other {# posts stopped before publishing within 7 days.}}
+        public static func sourceAttempts(count: Int) -> String { L10n.plural("moderation.sourceAttempts", count: count, english: L10n.Forms(other: "%1$lld posts stopped before publishing within 7 days."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// A post or comment of yours was reported and breaks the guidelines.
+        public static var sourceReport: String { L10n.string("moderation.sourceReport", "A post or comment of yours was reported and breaks the guidelines.") }
+        /// Interest tags the check stopped before they were shown.
+        public static var sourceTag: String { L10n.string("moderation.sourceTag", "Interest tags the check stopped before they were shown.") }
+    }
+
+    public enum Posts {
+        /// Back to {label}
+        public static func a11yBackTo(label: String) -> String { L10n.format("posts.a11yBackTo", "Back to %1$@", [L10n.Arg.string(label)]) }
+        /// Back to posts
+        public static var a11yBackToPosts: String { L10n.string("posts.a11yBackToPosts", "Back to posts") }
+        /// Open your latest post
+        public static var a11yOpenLatest: String { L10n.string("posts.a11yOpenLatest", "Open your latest post") }
+        /// Open your latest post: {text}
+        public static func a11yOpenLatestWithText(text: String) -> String { L10n.format("posts.a11yOpenLatestWithText", "Open your latest post: %1$@", [L10n.Arg.string(text)]) }
+        /// Open your profile
+        public static var a11yOpenYourProfile: String { L10n.string("posts.a11yOpenYourProfile", "Open your profile") }
+        /// AI generated
+        public static var aiGenerated: String { L10n.string("posts.aiGenerated", "AI generated") }
+        /// It stays as it was: it breaks the community guidelines.
+        public static var audienceBlocked: String { L10n.string("posts.audienceBlocked", "It stays as it was: it breaks the community guidelines.") }
+        /// It stays as it was: {reason}
+        public static func audienceBlockedReason(reason: String) -> String { L10n.format("posts.audienceBlockedReason", "It stays as it was: %1$@", [L10n.Arg.string(reason)]) }
+        /// Close friends
+        public static var audienceClose: String { L10n.string("posts.audienceClose", "Close friends") }
+        /// End-to-end encrypted for your close friends only.
+        public static var audienceCloseHint: String { L10n.string("posts.audienceCloseHint", "End-to-end encrypted for your close friends only.") }
+        /// Who can see this post
+        public static var audienceDialogLabel: String { L10n.string("posts.audienceDialogLabel", "Who can see this post") }
+        /// Who can see this post?
+        public static var audienceDialogTitle: String { L10n.string("posts.audienceDialogTitle", "Who can see this post?") }
+        /// Couldn’t change who can see it. Try again.
+        public static var audienceErrorGeneric: String { L10n.string("posts.audienceErrorGeneric", "Couldn’t change who can see it. Try again.") }
+        /// You’ve reached this month’s public posts.
+        public static var audienceErrorQuota: String { L10n.string("posts.audienceErrorQuota", "You’ve reached this month’s public posts.") }
+        /// You changed posts often recently. Try again later.
+        public static var audienceErrorRate: String { L10n.string("posts.audienceErrorRate", "You changed posts often recently. Try again later.") }
+        /// The check isn’t available right now. Try again in a few minutes.
+        public static var audienceErrorUnavailable: String { L10n.string("posts.audienceErrorUnavailable", "The check isn’t available right now. Try again in a few minutes.") }
+        /// It’s public once a person has reviewed it. Until then only you can see it.
+        public static var audienceHeld: String { L10n.string("posts.audienceHeld", "It’s public once a person has reviewed it. Until then only you can see it.") }
+        /// Audience
+        public static var audienceLegend: String { L10n.string("posts.audienceLegend", "Audience") }
+        /// People you’ve met
+        public static var audienceMet: String { L10n.string("posts.audienceMet", "People you’ve met") }
+        /// End-to-end encrypted for the people you’ve met.
+        public static var audienceMetHint: String { L10n.string("posts.audienceMetHint", "End-to-end encrypted for the people you’ve met.") }
+        /// People who could see it before may already have seen it or kept a copy. From now on only your close friends can see it; the public copy is removed.
+        public static var audienceNotePublicToClose: String { L10n.string("posts.audienceNotePublicToClose", "People who could see it before may already have seen it or kept a copy. From now on only your close friends can see it; the public copy is removed.") }
+        /// People who could see it before may already have seen it or kept a copy. From now on only the people you’ve met can see it; the public copy is removed.
+        public static var audienceNotePublicToMet: String { L10n.string("posts.audienceNotePublicToMet", "People who could see it before may already have seen it or kept a copy. From now on only the people you’ve met can see it; the public copy is removed.") }
+        /// People who could see it before may already have seen it or kept a copy. From now on only your close friends can see it.
+        public static var audienceNoteToClose: String { L10n.string("posts.audienceNoteToClose", "People who could see it before may already have seen it or kept a copy. From now on only your close friends can see it.") }
+        /// People who could see it before may already have seen it or kept a copy. From now on only the people you’ve met can see it.
+        public static var audienceNoteToMet: String { L10n.string("posts.audienceNoteToMet", "People who could see it before may already have seen it or kept a copy. From now on only the people you’ve met can see it.") }
+        /// People who could see it before may already have seen it or kept a copy. Once it’s public, anyone can see it, also without an account.
+        public static var audienceNoteToPublic: String { L10n.string("posts.audienceNoteToPublic", "People who could see it before may already have seen it or kept a copy. Once it’s public, anyone can see it, also without an account.") }
+        /// Only your close friends can see your post now.
+        public static var audienceNowClose: String { L10n.string("posts.audienceNowClose", "Only your close friends can see your post now.") }
+        /// Only people you’ve met can see your post now.
+        public static var audienceNowMet: String { L10n.string("posts.audienceNowMet", "Only people you’ve met can see your post now.") }
+        /// Your post is public now.
+        public static var audienceNowPublic: String { L10n.string("posts.audienceNowPublic", "Your post is public now.") }
+        /// Public
+        public static var audiencePublic: String { L10n.string("posts.audiencePublic", "Public") }
+        /// Anyone can see it, also without an account.
+        public static var audiencePublicHint: String { L10n.string("posts.audiencePublicHint", "Anyone can see it, also without an account.") }
+        /// Change
+        public static var change: String { L10n.string("posts.change", "Change") }
+        /// Checking…
+        public static var checking: String { L10n.string("posts.checking", "Checking…") }
+        /// Your latest post
+        public static var latestHeading: String { L10n.string("posts.latestHeading", "Your latest post") }
+        /// Photo
+        public static var mediaPhoto: String { L10n.string("posts.mediaPhoto", "Photo") }
+        /// Video
+        public static var mediaVideo: String { L10n.string("posts.mediaVideo", "Video") }
+        /// Saving…
+        public static var saving: String { L10n.string("posts.saving", "Saving…") }
+        /// This post is unavailable.
+        public static var unavailable: String { L10n.string("posts.unavailable", "This post is unavailable.") }
     }
 }
