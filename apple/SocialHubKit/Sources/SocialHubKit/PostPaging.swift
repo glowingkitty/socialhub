@@ -109,15 +109,15 @@ public enum PostAI {
     /// The disclosure line below the card's media (web `aiDisclosure`).
     public static func disclosure(_ post: Post, total: Int, video: Bool) -> String {
         let positions = post.aiMedia ?? (post.ai == true ? [0] : [])
-        if total <= 1 { return "\(video ? "Video" : "Image") is AI generated" }
-        if positions.count >= total { return "All media is AI generated" }
-        if positions.count == 1 { return "Item \(positions[0] + 1) of \(total) is AI generated" }
-        return "\(positions.count) of \(total) items are AI generated"
+        if total <= 1 { return video ? L10n.Posts.aiDisclosureVideo : L10n.Posts.aiDisclosureImage }
+        if positions.count >= total { return L10n.Posts.aiDisclosureAll }
+        if positions.count == 1 { return L10n.Posts.aiDisclosureItem(number: String(positions[0] + 1), total: String(total)) }
+        return L10n.Posts.aiDisclosureSome(count: String(positions.count), total: String(total))
     }
 
     /// The `?` hint after the disclosure.
-    public static let hint = "This media is labelled as generated with AI."
-    public static let label = "AI generated"
+    public static var hint: String { L10n.Posts.aiInfo }
+    public static var label: String { L10n.Posts.aiGenerated }
 
     /// Server labels → media positions (web real.ts): `labels[].index` names a media item index,
     /// the app counts attachments by position (items sorted by index, as they are loaded).

@@ -59,5 +59,16 @@
   "linkWarning": "<strong> is bold; keep the tags",
   "linkWarningLead": "Apple: bold first part of linkWarning",
   "linkWarningRest": "Apple: rest of linkWarning after the bold part (starts with a comma)",
-  "copyFailedShort": "Apple: short label on the copy button after a failure"
+  "copyFailedShort": "Apple: short label on the copy button after a failure",
+  "filterNearby": "Feed filter tab",
+  "filterClose": "Feed filter tab",
+  "filterMet": "Feed filter tab: people you have met in person",
+  "filterFollowing": "Feed filter tab: accounts you follow",
+  "filterDiscover": "Feed filter tab",
+  "sheetPost": "Title of a sheet showing one post",
+  "sheetPostsFrom": "{place} is a city or place name",
+  "here": "Used as {place} in \"3 posts from here\" when the place is unknown",
+  "showThem": "Button after \"3 posts with AI media hidden\"",
+  "a11yTileText": "{text} is the post's text",
+  "postsHere": "Map cluster label"
 }

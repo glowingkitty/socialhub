@@ -15,10 +15,10 @@ public enum AiMediaFilter {
     /// The account's synced private setting (core `preferences` / `preference_set`).
     public static let preferenceKey = "hide_ai_media"
 
-    public static let toggleLabel = "Hide AI-generated media"
-    public static let collapsedText = "Hidden by your filter: this post has AI media."
-    public static let showPost = "Show post"
-    public static let showThem = "Show them"
+    public static var toggleLabel: String { L10n.Posts.hideAiMedia }
+    public static var collapsedText: String { L10n.Posts.pinnedAiHidden }
+    public static var showPost: String { L10n.Posts.showPost }
+    public static var showThem: String { L10n.Posts.showThem }
 
     /// Posts with AI-labelled media (only labels the server attached; web `hasAiMedia`).
     public static func hasAiMedia(_ post: Post) -> Bool { PostAI.hasAi(post) }
@@ -32,7 +32,7 @@ public enum AiMediaFilter {
 
     /// "1 post with AI media hidden" / "3 posts with AI media hidden" (web `hiddenAiText`).
     public static func hiddenText(_ count: Int) -> String {
-        "\(count) \(count == 1 ? "post" : "posts") with AI media hidden"
+        L10n.Posts.aiHiddenCount(count: count)
     }
 
     /// The pinned latest own post is shown collapsed (not hidden) while the filter is on.

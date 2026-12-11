@@ -134,7 +134,7 @@ private struct PostGridTile: View {
                         LocalPostImage(attachment: first, part: .thumb)
                             .checkingSensitive(from: post.authorId)
                     } else if PostsMediaGrid.hasMedia(post) {
-                        WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+                        WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square) // i18n-ignore: path
                     } else {
                         Text(post.text)
                             .font(.lexend(13))
@@ -151,7 +151,7 @@ private struct PostGridTile: View {
                     .brightness(hovered ? 0.07 : 0)
                     .overlay(alignment: .topLeading) {
                         if latest {
-                            Text("Your latest post")
+                            Text(L10n.Posts.yourLatestPost)
                                 .font(.lexend(11))
                                 .foregroundStyle(theme.ink)
                                 .lineLimit(1)
@@ -181,21 +181,21 @@ private struct PostGridTile: View {
         .focusEffectDisabled(selected)
         .accessibilityLabel(tileLabel(isVideo: isVideo, ai: ai))
         .accessibilityValue(tileValue(first))
-        .accessibilityHint(latest ? "Your latest post" : "")
+        .accessibilityHint(latest ? L10n.Posts.yourLatestPost : "")
         .accessibilityIdentifier("post-tile-\(post.id)")
     }
 
     // Split out: one long expression made Xcode 26.6 time out type-checking `body`.
     private func tileLabel(isVideo: Bool, ai: Bool) -> String {
-        let kind: String = isVideo ? "video" : (PostsMediaGrid.hasMedia(post) ? "photo" : "text")
-        let text: String = post.text.isEmpty ? "" : ": " + post.text
-        let label: String = ai ? ", AI generated" : ""
-        return "Open \(kind) post" + text + label
+        let open: String = isVideo ? L10n.Posts.a11yOpenVideoPost
+            : (PostsMediaGrid.hasMedia(post) ? L10n.Posts.a11yOpenPhotoPost : L10n.Posts.a11yOpenTextPost)
+        let label: String = post.text.isEmpty ? open : L10n.Posts.a11yTileText(label: open, text: post.text)
+        return ai ? L10n.Posts.a11yTileAi(label: label) : label
     }
     private func tileValue(_ first: PostAttachment?) -> String {
         if let duration = first?.shownDuration { return PostMediaPreparation.durationLabel(duration) }
         let count: Int = post.attachments?.count ?? 0
-        return count > 1 ? "\(count) photos" : ""
+        return count > 1 ? L10n.Posts.photoCount(count: count) : ""
     }
 }
 

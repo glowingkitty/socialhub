@@ -984,6 +984,8 @@ extension L10n {
         public static var a11yBackToPosts: String { L10n.string("posts.a11yBackToPosts", "Back to posts") }
         /// Close comments
         public static var a11yCloseComments: String { L10n.string("posts.a11yCloseComments", "Close comments") }
+        /// Close filters
+        public static var a11yCloseFilters: String { L10n.string("posts.a11yCloseFilters", "Close filters") }
         /// Close fullscreen media
         public static var a11yCloseFullscreen: String { L10n.string("posts.a11yCloseFullscreen", "Close fullscreen media") }
         /// Close sharing
@@ -1000,6 +1002,8 @@ extension L10n {
         public static var a11yCommentOptionsMenu: String { L10n.string("posts.a11yCommentOptionsMenu", "Comment options") }
         /// Comments
         public static var a11yComments: String { L10n.string("posts.a11yComments", "Comments") }
+        /// Create post
+        public static var a11yCreatePost: String { L10n.string("posts.a11yCreatePost", "Create post") }
         /// Dismiss caption
         public static var a11yDismissCaption: String { L10n.string("posts.a11yDismissCaption", "Dismiss caption") }
         /// edited
@@ -1010,10 +1014,16 @@ extension L10n {
         public static var a11yExpandCaption: String { L10n.string("posts.a11yExpandCaption", "Expand caption") }
         /// Expanded
         public static var a11yExpanded: String { L10n.string("posts.a11yExpanded", "Expanded") }
+        /// Filter posts
+        public static var a11yFilterPosts: String { L10n.string("posts.a11yFilterPosts", "Filter posts") }
         /// Full caption
         public static var a11yFullCaption: String { L10n.string("posts.a11yFullCaption", "Full caption") }
         /// Fullscreen post media
         public static var a11yFullscreenMedia: String { L10n.string("posts.a11yFullscreenMedia", "Fullscreen post media") }
+        /// Your hidden post
+        public static var a11yHiddenPost: String { L10n.string("posts.a11yHiddenPost", "Your hidden post") }
+        /// Your latest post: {name}
+        public static func a11yLatestPin(name: String) -> String { L10n.format("posts.a11yLatestPin", "Your latest post: %1$@", [L10n.Arg.string(name)]) }
         /// Like post
         public static var a11yLike: String { L10n.string("posts.a11yLike", "Like post") }
         /// {count, plural, other {# likes}}
@@ -1034,16 +1044,26 @@ extension L10n {
         public static var a11yOpenPhotoFullscreen: String { L10n.string("posts.a11yOpenPhotoFullscreen", "Open photo fullscreen") }
         /// Open photo fullscreen, AI generated
         public static var a11yOpenPhotoFullscreenAi: String { L10n.string("posts.a11yOpenPhotoFullscreenAi", "Open photo fullscreen, AI generated") }
+        /// Open photo post
+        public static var a11yOpenPhotoPost: String { L10n.string("posts.a11yOpenPhotoPost", "Open photo post") }
         /// Open {name}’s profile
         public static func a11yOpenProfile(name: String) -> String { L10n.format("posts.a11yOpenProfile", "Open %1$@’s profile", [L10n.Arg.string(name)]) }
+        /// Open text post
+        public static var a11yOpenTextPost: String { L10n.string("posts.a11yOpenTextPost", "Open text post") }
         /// Open video fullscreen
         public static var a11yOpenVideoFullscreen: String { L10n.string("posts.a11yOpenVideoFullscreen", "Open video fullscreen") }
         /// Open video fullscreen, AI generated
         public static var a11yOpenVideoFullscreenAi: String { L10n.string("posts.a11yOpenVideoFullscreenAi", "Open video fullscreen, AI generated") }
+        /// Open video post
+        public static var a11yOpenVideoPost: String { L10n.string("posts.a11yOpenVideoPost", "Open video post") }
         /// Open your profile
         public static var a11yOpenYourProfile: String { L10n.string("posts.a11yOpenYourProfile", "Open your profile") }
         /// Opens the author's profile on its Posts tab
         public static var a11yOpensAuthorProfile: String { L10n.string("posts.a11yOpensAuthorProfile", "Opens the author's profile on its Posts tab") }
+        /// Opens the post
+        public static var a11yOpensPost: String { L10n.string("posts.a11yOpensPost", "Opens the post") }
+        /// Opens these posts
+        public static var a11yOpensPosts: String { L10n.string("posts.a11yOpensPosts", "Opens these posts") }
         /// Opens the author's profile
         public static var a11yOpensProfile: String { L10n.string("posts.a11yOpensProfile", "Opens the author's profile") }
         /// Pause video
@@ -1056,12 +1076,16 @@ extension L10n {
         public static var a11yPlayVideo: String { L10n.string("posts.a11yPlayVideo", "Play video") }
         /// Post comment
         public static var a11yPostComment: String { L10n.string("posts.a11yPostComment", "Post comment") }
+        /// Post filters
+        public static var a11yPostFilters: String { L10n.string("posts.a11yPostFilters", "Post filters") }
         /// Post link
         public static var a11yPostLink: String { L10n.string("posts.a11yPostLink", "Post link") }
         /// Post options
         public static var a11yPostOptions: String { L10n.string("posts.a11yPostOptions", "Post options") }
         /// Previous media
         public static var a11yPreviousMedia: String { L10n.string("posts.a11yPreviousMedia", "Previous media") }
+        /// Profile post views
+        public static var a11yProfileViews: String { L10n.string("posts.a11yProfileViews", "Profile post views") }
         /// QR code for this post
         public static var a11yQr: String { L10n.string("posts.a11yQr", "QR code for this post") }
         /// Seek video
@@ -1072,6 +1096,12 @@ extension L10n {
         public static func a11ySharedFrom(place: String) -> String { L10n.format("posts.a11ySharedFrom", "Shared from %1$@", [L10n.Arg.string(place)]) }
         /// Show comments
         public static var a11yShowComments: String { L10n.string("posts.a11yShowComments", "Show comments") }
+        /// {label}, AI generated
+        public static func a11yTileAi(label: String) -> String { L10n.format("posts.a11yTileAi", "%1$@, AI generated", [L10n.Arg.string(label)]) }
+        /// {label}, dummy post
+        public static func a11yTileDummy(label: String) -> String { L10n.format("posts.a11yTileDummy", "%1$@, dummy post", [L10n.Arg.string(label)]) }
+        /// {label}: {text}
+        public static func a11yTileText(label: String, text: String) -> String { L10n.format("posts.a11yTileText", "%1$@: %2$@", [L10n.Arg.string(label), L10n.Arg.string(text)]) }
         /// Unlike post
         public static var a11yUnlike: String { L10n.string("posts.a11yUnlike", "Unlike post") }
         /// Unmute video
@@ -1082,12 +1112,26 @@ extension L10n {
         public static var a11yVideoProgress: String { L10n.string("posts.a11yVideoProgress", "Video progress") }
         /// Zoomed in
         public static var a11yZoomedIn: String { L10n.string("posts.a11yZoomedIn", "Zoomed in") }
+        /// Zooms in
+        public static var a11yZoomsIn: String { L10n.string("posts.a11yZoomsIn", "Zooms in") }
         /// Add a comment
         public static var addComment: String { L10n.string("posts.addComment", "Add a comment") }
         /// Add a comment…
         public static var addCommentPlaceholder: String { L10n.string("posts.addCommentPlaceholder", "Add a comment…") }
+        /// All media is AI generated
+        public static var aiDisclosureAll: String { L10n.string("posts.aiDisclosureAll", "All media is AI generated") }
+        /// Image is AI generated
+        public static var aiDisclosureImage: String { L10n.string("posts.aiDisclosureImage", "Image is AI generated") }
+        /// Item {number} of {total} is AI generated
+        public static func aiDisclosureItem(number: String, total: String) -> String { L10n.format("posts.aiDisclosureItem", "Item %1$@ of %2$@ is AI generated", [L10n.Arg.string(number), L10n.Arg.string(total)]) }
+        /// {count} of {total} items are AI generated
+        public static func aiDisclosureSome(count: String, total: String) -> String { L10n.format("posts.aiDisclosureSome", "%1$@ of %2$@ items are AI generated", [L10n.Arg.string(count), L10n.Arg.string(total)]) }
+        /// Video is AI generated
+        public static var aiDisclosureVideo: String { L10n.string("posts.aiDisclosureVideo", "Video is AI generated") }
         /// AI generated
         public static var aiGenerated: String { L10n.string("posts.aiGenerated", "AI generated") }
+        /// {count, plural, one {# post with AI media hidden} other {# posts with AI media hidden}}
+        public static func aiHiddenCount(count: Int) -> String { L10n.plural("posts.aiHiddenCount", count: count, english: L10n.Forms(one: "%1$lld post with AI media hidden", other: "%1$lld posts with AI media hidden"), [L10n.Arg.int(count)], countIndex: 0) }
         /// This media is labelled as generated with AI.
         public static var aiInfo: String { L10n.string("posts.aiInfo", "This media is labelled as generated with AI.") }
         /// Photo shared with the post
@@ -1158,6 +1202,10 @@ extension L10n {
         public static var changeAudience: String { L10n.string("posts.changeAudience", "Change who can see this") }
         /// Checking…
         public static var checking: String { L10n.string("posts.checking", "Checking…") }
+        /// Close post
+        public static var closePost: String { L10n.string("posts.closePost", "Close post") }
+        /// Close posts
+        public static var closePosts: String { L10n.string("posts.closePosts", "Close posts") }
         /// Comments are closed because this post wasn’t published.
         public static var closedBlocked: String { L10n.string("posts.closedBlocked", "Comments are closed because this post wasn’t published.") }
         /// Comments open once the automatic check has published your post.
@@ -1282,8 +1330,26 @@ extension L10n {
         public static var expiredBody: String { L10n.string("posts.expiredBody", "The person who shared it may have stopped sharing, or the link was cut off. Ask them for a new link.") }
         /// This link doesn’t work anymore
         public static var expiredTitle: String { L10n.string("posts.expiredTitle", "This link doesn’t work anymore") }
+        /// Close friends
+        public static var filterClose: String { L10n.string("posts.filterClose", "Close friends") }
+        /// Discover
+        public static var filterDiscover: String { L10n.string("posts.filterDiscover", "Discover") }
+        /// Following
+        public static var filterFollowing: String { L10n.string("posts.filterFollowing", "Following") }
+        /// We’ve met
+        public static var filterMet: String { L10n.string("posts.filterMet", "We’ve met") }
+        /// Nearby
+        public static var filterNearby: String { L10n.string("posts.filterNearby", "Nearby") }
+        /// Filter Posts
+        public static var filterTitle: String { L10n.string("posts.filterTitle", "Filter Posts") }
         /// Got it
         public static var gotIt: String { L10n.string("posts.gotIt", "Got it") }
+        /// Posts
+        public static var heading: String { L10n.string("posts.heading", "Posts") }
+        /// here
+        public static var here: String { L10n.string("posts.here", "here") }
+        /// Hide AI-generated media
+        public static var hideAiMedia: String { L10n.string("posts.hideAiMedia", "Hide AI-generated media") }
         /// Keep comment
         public static var keepComment: String { L10n.string("posts.keepComment", "Keep comment") }
         /// Keep post
@@ -1302,16 +1368,34 @@ extension L10n {
         public static var linkWarningLead: String { L10n.string("posts.linkWarningLead", "Anyone with the link can read this post") }
         /// , including whoever it’s forwarded to, until you stop sharing. They don’t need an account.
         public static var linkWarningRest: String { L10n.string("posts.linkWarningRest", ", including whoever it’s forwarded to, until you stop sharing. They don’t need an account.") }
+        /// Posts by city
+        public static var listByCity: String { L10n.string("posts.listByCity", "Posts by city") }
+        /// Profile posts
+        public static var listProfilePosts: String { L10n.string("posts.listProfilePosts", "Profile posts") }
+        /// Couldn’t load more posts.
+        public static var loadMoreError: String { L10n.string("posts.loadMoreError", "Couldn’t load more posts.") }
+        /// Loading posts…
+        public static var loadingPosts: String { L10n.string("posts.loadingPosts", "Loading posts…") }
         /// Make a new link
         public static var makeLink: String { L10n.string("posts.makeLink", "Make a new link") }
         /// Making a link…
         public static var makingLink: String { L10n.string("posts.makingLink", "Making a link…") }
+        /// Map of posts
+        public static var mapOfPosts: String { L10n.string("posts.mapOfPosts", "Map of posts") }
         /// Photo
         public static var mediaPhoto: String { L10n.string("posts.mediaPhoto", "Photo") }
         /// Video
         public static var mediaVideo: String { L10n.string("posts.mediaVideo", "Video") }
         /// {count, plural, other {# more}}
         public static func moreNames(count: Int) -> String { L10n.plural("posts.moreNames", count: count, english: L10n.Forms(other: "%1$lld more"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// No media posts match your filters.
+        public static var noMediaMatch: String { L10n.string("posts.noMediaMatch", "No media posts match your filters.") }
+        /// No media posts match your search and filters.
+        public static var noMediaMatchSearch: String { L10n.string("posts.noMediaMatchSearch", "No media posts match your search and filters.") }
+        /// No posts match your search and filters.
+        public static var noPostsMatch: String { L10n.string("posts.noPostsMatch", "No posts match your search and filters.") }
+        /// No posts to show yet.
+        public static var noPostsYet: String { L10n.string("posts.noPostsYet", "No posts to show yet.") }
         /// Only you can see it.
         public static var onlyYou: String { L10n.string("posts.onlyYou", "Only you can see it.") }
         /// Only you can see it until then.
@@ -1338,16 +1422,28 @@ extension L10n {
         public static var paidRemoved: String { L10n.string("posts.paidRemoved", "Paid partnership label removed.") }
         /// {count, plural, other {# photos}}
         public static func photoCount(count: Int) -> String { L10n.plural("posts.photoCount", count: count, english: L10n.Forms(other: "%1$lld photos"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Hidden by your filter: this post has AI media.
+        public static var pinnedAiHidden: String { L10n.string("posts.pinnedAiHidden", "Hidden by your filter: this post has AI media.") }
         /// Picture-in-Picture is unavailable for this video.
         public static var pipUnavailable: String { L10n.string("posts.pipUnavailable", "Picture-in-Picture is unavailable for this video.") }
         /// Post deleted.
         public static var postDeleted: String { L10n.string("posts.postDeleted", "Post deleted.") }
+        /// {count, plural, other {# posts here}}
+        public static func postsHere(count: Int) -> String { L10n.plural("posts.postsHere", count: count, english: L10n.Forms(other: "%1$lld posts here"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Public posts couldn’t load.
+        public static var publicLoadError: String { L10n.string("posts.publicLoadError", "Public posts couldn’t load.") }
         /// Report comment
         public static var reportComment: String { L10n.string("posts.reportComment", "Report comment") }
         /// Report post
         public static var reportPost: String { L10n.string("posts.reportPost", "Report post") }
+        /// Reset filters
+        public static var resetFilters: String { L10n.string("posts.resetFilters", "Reset filters") }
         /// Saving…
         public static var saving: String { L10n.string("posts.saving", "Saving…") }
+        /// Search posts
+        public static var searchPosts: String { L10n.string("posts.searchPosts", "Search posts") }
+        /// Search posts…
+        public static var searchPostsPlaceholder: String { L10n.string("posts.searchPostsPlaceholder", "Search posts…") }
         /// Share
         public static var share: String { L10n.string("posts.share", "Share") }
         /// Only the author can share a link to this post.
@@ -1368,8 +1464,24 @@ extension L10n {
         public static func sharedFrom(place: String) -> String { L10n.format("posts.sharedFrom", "Shared from: %1$@", [L10n.Arg.string(place)]) }
         /// Shared with you via link
         public static var sharedWithYou: String { L10n.string("posts.sharedWithYou", "Shared with you via link") }
+        /// Post
+        public static var sheetPost: String { L10n.string("posts.sheetPost", "Post") }
+        /// {count, plural, other {# posts from {place}}}
+        public static func sheetPostsFrom(count: Int, place: String) -> String { L10n.plural("posts.sheetPostsFrom", count: count, english: L10n.Forms(other: "%1$lld posts from %2$@"), [L10n.Arg.int(count), L10n.Arg.string(place)], countIndex: 0) }
+        /// Posts at this location
+        public static var sheetPostsHere: String { L10n.string("posts.sheetPostsHere", "Posts at this location") }
+        /// Show more posts
+        public static var showMorePosts: String { L10n.string("posts.showMorePosts", "Show more posts") }
         /// Show {place} on the map
         public static func showOnMap(place: String) -> String { L10n.format("posts.showOnMap", "Show %1$@ on the map", [L10n.Arg.string(place)]) }
+        /// Show post
+        public static var showPost: String { L10n.string("posts.showPost", "Show post") }
+        /// Show results
+        public static var showResults: String { L10n.string("posts.showResults", "Show results") }
+        /// Show them
+        public static var showThem: String { L10n.string("posts.showThem", "Show them") }
+        /// Sort
+        public static var sort: String { L10n.string("posts.sort", "Sort") }
         /// Sound off
         public static var soundOff: String { L10n.string("posts.soundOff", "Sound off") }
         /// Sound on
@@ -1398,6 +1510,8 @@ extension L10n {
         public static var stoppedSharing: String { L10n.string("posts.stoppedSharing", "Stopped sharing. Old links no longer work.") }
         /// Stopping…
         public static var stopping: String { L10n.string("posts.stopping", "Stopping…") }
+        /// This post isn’t available on this device.
+        public static var targetUnavailable: String { L10n.string("posts.targetUnavailable", "This post isn’t available on this device.") }
         /// This post is unavailable.
         public static var unavailable: String { L10n.string("posts.unavailable", "This post is unavailable.") }
         /// This video could not be played.
@@ -1410,5 +1524,19 @@ extension L10n {
         public static func videoTimeOf(time: String, duration: String) -> String { L10n.format("posts.videoTimeOf", "%1$@ of %2$@", [L10n.Arg.string(time), L10n.Arg.string(duration)]) }
         /// View post
         public static var viewPost: String { L10n.string("posts.viewPost", "View post") }
+        /// All visible posts
+        public static var visibilityAll: String { L10n.string("posts.visibilityAll", "All visible posts") }
+        /// Posts shared with close friends
+        public static var visibilityClose: String { L10n.string("posts.visibilityClose", "Posts shared with close friends") }
+        /// Post visibility
+        public static var visibilityLabel: String { L10n.string("posts.visibilityLabel", "Post visibility") }
+        /// Posts shared with people met
+        public static var visibilityMet: String { L10n.string("posts.visibilityMet", "Posts shared with people met") }
+        /// Public posts
+        public static var visibilityPublic: String { L10n.string("posts.visibilityPublic", "Public posts") }
+        /// + Write a post
+        public static var writePost: String { L10n.string("posts.writePost", "+ Write a post") }
+        /// Your latest post
+        public static var yourLatestPost: String { L10n.string("posts.yourLatestPost", "Your latest post") }
     }
 }

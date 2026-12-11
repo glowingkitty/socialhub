@@ -39,6 +39,8 @@ import AiMediaToggle from "#lib/components/AiMediaToggle";
 import SharedVisitPost from "#lib/components/SharedVisitPost";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { connectivity, OFFLINE_FEED } from "../offline";
+import { t } from "../i18n";
+import type { PlainKey } from "../moderation-copy";
 
 export default function PostsPage({ guestPreview }: { guestPreview?: { posts: PublicPost[]; unavailable: boolean } } = {}) {
   useStore();
@@ -126,12 +128,12 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
 
   const openPosts = state.openPosts.map((id) => [...source, ...publicPosts, ...filler].find((post) => post.id === id)).filter((post) => !!post);
 
-  const filters: [CircleFilter, string][] = [
-    ["all", "Nearby"],
-    ["close", "Close friends"],
-    ["met", "We’ve met"],
-    ["following", "Following"],
-    ["discover", "Discover"],
+  const filters: [CircleFilter, PlainKey][] = [
+    ["all", "posts.filterNearby"],
+    ["close", "posts.filterClose"],
+    ["met", "posts.filterMet"],
+    ["following", "posts.filterFollowing"],
+    ["discover", "posts.filterDiscover"],
   ];
 
   useEffect(() => {
@@ -158,7 +160,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
       >
         <div
           role={"tablist"}
-          aria-label={"Post filters"}
+          aria-label={t("posts.a11yPostFilters")}
           className={["sc-postspage", "tabs"].filter(Boolean).join(" ")}
         >
           {filters.map(([value, label], __index) => (
@@ -169,7 +171,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
                 onClick={() => (state.filter = value)}
                 className={["sc-postspage"].filter(Boolean).join(" ")}
               >
-                {value === "close" || value === "met" ? <AudienceIcon kind={value} size={14} /> : null}{label}
+                {value === "close" || value === "met" ? <AudienceIcon kind={value} size={14} /> : null}{t(label)}
               </button>
             </Fragment>
           ))}
@@ -180,10 +182,10 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
           <span
             className={["sc-postspage", "sr-only"].filter(Boolean).join(" ")}
           >
-            {"Post visibility"}
+            {t("posts.visibilityLabel")}
           </span>
           <select
-            aria-label={"Post visibility"}
+            aria-label={t("posts.visibilityLabel")}
             value={state.visibility}
             onChange={(event) => {
               state.visibility = event.currentTarget
@@ -195,21 +197,21 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
               value={"all"}
               className={["sc-postspage"].filter(Boolean).join(" ")}
             >
-              {"All visible posts"}
+              {t("posts.visibilityAll")}
             </option>
             <option
               value={"public"}
               className={["sc-postspage"].filter(Boolean).join(" ")}
             >
-              {"Public posts"}
+              {t("posts.visibilityPublic")}
             </option>
             <option
               value={"met"}
               className={["sc-postspage"].filter(Boolean).join(" ")}
             >
-              {"Posts shared with people met"}
+              {t("posts.visibilityMet")}
             </option>
-            <option value="close">Posts shared with close friends</option>
+            <option value="close">{t("posts.visibilityClose")}</option>
           </select>
         </label>
         <AiMediaToggle />
@@ -222,7 +224,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
             .filter(Boolean)
             .join(" ")}
         >
-          {"+ Write a post"}
+          {t("posts.writePost")}
         </button> : null}
       </div>
     </>
@@ -233,7 +235,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
       <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + ownMedia.length : countable.length} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>
       {openPosts.length ? (
         <PostSheet
-          label={openPosts.length === 1 ? "Post" : `${openPosts.length} posts from ${openPosts[0]!.location?.label ?? "here"}`}
+          label={openPosts.length === 1 ? t("posts.sheetPost") : t("posts.sheetPostsFrom", { count: openPosts.length, place: openPosts[0]!.location?.label ?? t("posts.here") })}
           onClose={() => (state.openPosts = [])}
         >
           {openPosts.map((post) => (
@@ -241,7 +243,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
           ))}
         </PostSheet>
       ) : null}
-      <h1 className="sc-postspage sr-only">Posts</h1>
+      <h1 className="sc-postspage sr-only">{t("posts.heading")}</h1>
       {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}
       <PostsOverview query={ui.search} publicAuthors={publicAuthors}
         top={<SharedVisitPost where="feed" />}
@@ -249,7 +251,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
         ownMedia={ownMedia}
         pinnedCollapsed={!!pinned && aiFilter.hide && hasAiMedia(pinned)}
         aiHidden={aiHidden}
-        notice={guestPreview?.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : undefined}
+        notice={guestPreview?.unavailable ? <p role="status" className="guest-data-label">{t("posts.publicLoadError")}</p> : undefined}
         groups={listGroups}
         map={(guestPreview || FILLER_MIXED || sectionHasItems("posts")) && !!floating.maps.posts}
         grid={floating.postsGrid}
