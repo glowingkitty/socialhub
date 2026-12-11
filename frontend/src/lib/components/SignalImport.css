@@ -65,7 +65,7 @@
 .signal-progress { display: grid; gap: .75rem; justify-items: start; }
 .signal-progress label { display: grid; gap: .5rem; width: 100%; }
 .signal-progress progress { width: 100%; accent-color: var(--accent); }
-.signal-import .signal-error { color: var(--ink); font-weight: 600; }
+.signal-import .signal-error { color: var(--ink); font-weight: 700; }
 .signal-import-shell {
   position: fixed;
   inset: 0;
@@ -160,5 +160,5 @@
   padding: 1rem;
   border-radius: 1rem;
   background: var(--accent-soft);
-  font-weight: 600;
+  font-weight: 700;
 }

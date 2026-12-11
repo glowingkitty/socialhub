@@ -188,7 +188,7 @@ The browser repairs invalid strings and skips unreadable contact records on load
 Contact metadata lives in localStorage. IndexedDB stores photo blobs, and the
 photo loader removes unreadable records. The settings menu has **Contact data
 recovery**, and the browser's render fallback offers the same repair controls.
-Confirming **Reset imported contacts** removes records marked as Signal or Telegram imports.
+Confirming **Reset imported contacts** removes records marked as created by an import.
 An older record is marked when it has the legacy import date note and matching
 Signal link. Older imports without that marker are kept because they may be
 manually added contacts. Local diagnostics report counts only.

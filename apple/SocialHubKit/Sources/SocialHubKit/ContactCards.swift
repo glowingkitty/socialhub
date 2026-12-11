@@ -59,7 +59,7 @@ public enum ContactBook {
     public static let cardPrefix = "contact:"
 
     public static func wasImported(_ contact: SavedContact) -> Bool {
-        contact.importSource == "signal" || contact.importSource == "telegram" ||
+        ["signal", "telegram", "addressBook", "screenshot"].contains(contact.importSource ?? "") ||
         (contact.notes.range(of: #"^Last contact on Signal: \d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil &&
             contact.accounts?.contains { $0.platform == .signal && $0.href == "https://signal.me/#p/\(contact.phone)" } == true)
     }
