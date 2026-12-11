@@ -8,6 +8,8 @@ use socialhub_crypto::{
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+type BlindedEvaluation = (BlindedHandle, Vec<u8>, Vec<u8>);
+
 impl<T: Transport> Client<T> {
     /// Compute keyed digests locally after sending randomized VOPRF points. The pinned key
     /// belongs to the active registry epoch and must come from trusted client configuration.
@@ -32,7 +34,7 @@ impl<T: Transport> Client<T> {
         path: &str,
         permit_epoch: Option<u64>,
         inputs: impl IntoIterator<Item = &'a [u8]>,
-    ) -> Result<Vec<(BlindedHandle, Vec<u8>, Vec<u8>)>> {
+    ) -> Result<Vec<BlindedEvaluation>> {
         let blinds = inputs
             .into_iter()
             .map(BlindedHandle::new)
