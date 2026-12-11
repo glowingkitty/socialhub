@@ -84,6 +84,7 @@ test('photos and a video in one message: device sizes, fixed shapes, grid, viewe
   await expect(viewer.getByText(/3 of 3/)).toBeVisible();
   const video = viewer.locator('video');
   await expect(video).toBeVisible();
+  await expect(video).toHaveAttribute('data-ready', 'true');
   await expect(video).toHaveJSProperty('muted', true);
   await expect(video).toHaveJSProperty('loop', true);
   await expect.poll(() => video.evaluate((element) => (element as HTMLVideoElement).currentTime)).toBeGreaterThan(0);

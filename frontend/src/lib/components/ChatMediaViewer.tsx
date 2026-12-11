@@ -104,6 +104,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [readyVideo, setReadyVideo] = useState<string>();
   const [time, setTime] = useState({ time: 0, duration: item.duration ?? 0 });
   const [busy, setBusy] = useState("");
   const [warning, setWarning] = useState<"download" | "share">();
@@ -175,6 +176,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   }
 
   const backdrop = feed.url ?? thumb.url ?? item.blur;
+  const videoReady = !!full.url && readyVideo === full.url;
   return (
     <div className="viewer-item" data-focus-mode={focused || undefined} onKeyDown={onKeyDown}>
       <div ref={gesture.stage} {...(item.kind === "file" ? {} : gesture.stageHandlers)} className="stage" data-document={item.kind === "file" || undefined} role="group" aria-label="Fullscreen media surface" tabIndex={-1} data-component="PostMediaViewer">
@@ -197,6 +199,8 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               full.url ? <ChatPdfViewer key={full.url} url={full.url} name={item.filename ?? "PDF"} />
                 : <p className="cmv-expired" role="status" data-component="ChatMediaViewer">{full.state === "failed" ? "This PDF couldn’t be loaded. Try Download." : "Opening PDF…"}</p>
             ) : item.kind === "video" ? (
+              <>
+              {backdrop && !videoReady && <img className="viewer-poster" src={backdrop} alt="" draggable={false} />}
               <video
                 ref={video}
                 src={full.url}
@@ -212,8 +216,11 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
                 onPause={() => setPlaying(false)}
                 onTimeUpdate={({ currentTarget }) => setTime({ time: currentTarget.currentTime, duration: currentTarget.duration || item.duration || 0 })}
                 onLoadedMetadata={({ currentTarget }) => gesture.setMediaSize(currentTarget.videoWidth, currentTarget.videoHeight)}
+                onLoadedData={({ currentTarget }) => setReadyVideo(currentTarget.getAttribute("src") ?? undefined)}
+                data-ready={videoReady || undefined}
                 data-component="ChatMediaViewer"
               />
+              </>
             ) : (
               <img
                 src={full.url ?? backdrop}

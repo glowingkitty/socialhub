@@ -28,7 +28,7 @@ async function photo(page, name, width, height, from, to) {
 export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
   await page.getByRole("log", { name: "Messages" }).waitFor();
-  caption("Attach photos and a video: the device makes every size and encrypts each");
+  caption("Attach photos and a video from the device.");
   const files = [
     await photo(page, "harbour.jpg", 1600, 1200, "#ae5136", "#f2dfd2"),
     await photo(page, "tower.jpg", 900, 1600, "#167b80", "#d0ece8"),
@@ -57,6 +57,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await viewer.getByRole("button", { name: "Next media" }).click();
   const player = viewer.locator("video");
   await viewer.getByRole("button", { name: "Pause video" }).waitFor();
+  await viewer.locator("video[data-ready]").waitFor();
   await page.waitForFunction(() => {
     const video = document.querySelector(".chat-media-viewer video");
     return video?.loop && video.muted && video.currentTime > 0;
